@@ -3,6 +3,7 @@ import type {
   Menu,
   MenuSection,
   MenuItem,
+  MenuWithSections,
   CreateMenuRequest,
   UpdateMenuRequest,
   CreateMenuSectionRequest,
@@ -12,35 +13,12 @@ import type {
   PublicMenu,
   PublicMenuDetail,
 } from "@mbe/types";
-import {
-  MenuSchema,
-  MenuSectionSchema,
-  MenuItemSchema,
-  PublicMenuSchema,
-  PublicMenuDetailSchema,
-} from "@mbe/types";
+import { PublicMenuSchema, PublicMenuDetailSchema, menuEndpoints } from "@mbe/types";
 import type { ApiClient } from "./client.js";
 
-/** A menu with its sections, each with its items — what `GET /menus/:menuId` returns. */
-export type MenuWithSections = Menu & {
-  sections: (MenuSection & { items: MenuItem[] })[];
-};
+export type { MenuWithSections };
 
-const MenuWithSectionsSchema: z.ZodSchema<MenuWithSections> = MenuSchema.extend({
-  sections: z.array(MenuSectionSchema.extend({ items: z.array(MenuItemSchema) })),
-});
-
-const menuListSchema = z.object({ data: z.array(MenuSchema) });
 const publicMenuListSchema = z.object({ data: z.array(PublicMenuSchema) });
-const sectionListSchema = z.array(MenuSectionSchema);
-const itemListSchema = z.array(MenuItemSchema);
-
-/** `/api/v1/menus[/a/b/...]?venueId=` — a module function so it is not mistaken for a client method. */
-function menuPath(venueId: string, menuId?: string, ...rest: string[]): string {
-  const segments = menuId === undefined ? [] : [menuId, ...rest];
-  const path = ["/api/v1/menus", ...segments.map(encodeURIComponent)].join("/");
-  return `${path}?venueId=${encodeURIComponent(venueId)}`;
-}
 
 /** `/public/v1/venues/:slug/menus[/:menuSlug]` — the unauthenticated guest routes. */
 function publicMenuPath(venueSlug: string, menuSlug?: string): string {
@@ -50,38 +28,38 @@ function publicMenuPath(venueSlug: string, menuSlug?: string): string {
 
 /**
  * Operator menu management. Every route is venue-scoped through `?venueId=`,
- * so every method takes the venue first; paths match `routes/menus.ts` exactly.
+ * so every method takes the venue first. Each method runs the endpoint
+ * definition the route in `services/reservations/src/routes/menus.ts` is
+ * registered from.
  */
 export class MenusClient {
   constructor(private client: ApiClient) {}
 
   async list(venueId: string): Promise<Menu[]> {
-    const response = await this.client.get<{ data: Menu[] }>(
-      menuPath(venueId),
-      undefined,
-      menuListSchema
-    );
-    return response.data;
+    return (await this.client.call(menuEndpoints.list, { query: { venueId } })).data;
   }
 
   async getById(venueId: string, menuId: string): Promise<MenuWithSections> {
-    return this.client.getOne<MenuWithSections>(
-      menuPath(venueId, menuId),
-      undefined,
-      MenuWithSectionsSchema
-    );
+    return (await this.client.call(menuEndpoints.get, { params: { menuId }, query: { venueId } }))
+      .data;
   }
 
   async create(venueId: string, data: CreateMenuRequest): Promise<Menu> {
-    return this.client.postOne<Menu>(menuPath(venueId), data, MenuSchema);
+    return (await this.client.call(menuEndpoints.create, { query: { venueId }, body: data })).data;
   }
 
   async update(venueId: string, menuId: string, data: UpdateMenuRequest): Promise<Menu> {
-    return this.client.patchOne<Menu>(menuPath(venueId, menuId), data, MenuSchema);
+    return (
+      await this.client.call(menuEndpoints.update, {
+        params: { menuId },
+        query: { venueId },
+        body: data,
+      })
+    ).data;
   }
 
   async delete(venueId: string, menuId: string): Promise<void> {
-    return this.client.delete(menuPath(venueId, menuId));
+    await this.client.call(menuEndpoints.delete, { params: { menuId }, query: { venueId } });
   }
 
   async createSection(
@@ -89,11 +67,13 @@ export class MenusClient {
     menuId: string,
     data: CreateMenuSectionRequest
   ): Promise<MenuSection> {
-    return this.client.postOne<MenuSection>(
-      menuPath(venueId, menuId, "sections"),
-      data,
-      MenuSectionSchema
-    );
+    return (
+      await this.client.call(menuEndpoints.createSection, {
+        params: { menuId },
+        query: { venueId },
+        body: data,
+      })
+    ).data;
   }
 
   async updateSection(
@@ -102,24 +82,31 @@ export class MenusClient {
     sectionId: string,
     data: UpdateMenuSectionRequest
   ): Promise<MenuSection> {
-    return this.client.patchOne<MenuSection>(
-      menuPath(venueId, menuId, "sections", sectionId),
-      data,
-      MenuSectionSchema
-    );
+    return (
+      await this.client.call(menuEndpoints.updateSection, {
+        params: { menuId, sectionId },
+        query: { venueId },
+        body: data,
+      })
+    ).data;
   }
 
   async deleteSection(venueId: string, menuId: string, sectionId: string): Promise<void> {
-    return this.client.delete(menuPath(venueId, menuId, "sections", sectionId));
+    await this.client.call(menuEndpoints.deleteSection, {
+      params: { menuId, sectionId },
+      query: { venueId },
+    });
   }
 
   /** Persists `displayOrder` as each id's index (`PUT /:menuId/sections/order`). */
   async reorderSections(venueId: string, menuId: string, ids: string[]): Promise<MenuSection[]> {
-    return this.client.putOne<MenuSection[]>(
-      menuPath(venueId, menuId, "sections", "order"),
-      { ids },
-      sectionListSchema
-    );
+    return (
+      await this.client.call(menuEndpoints.reorderSections, {
+        params: { menuId },
+        query: { venueId },
+        body: { ids },
+      })
+    ).data;
   }
 
   async createItem(
@@ -128,11 +115,13 @@ export class MenusClient {
     sectionId: string,
     data: CreateMenuItemRequest
   ): Promise<MenuItem> {
-    return this.client.postOne<MenuItem>(
-      menuPath(venueId, menuId, "sections", sectionId, "items"),
-      data,
-      MenuItemSchema
-    );
+    return (
+      await this.client.call(menuEndpoints.createItem, {
+        params: { menuId, sectionId },
+        query: { venueId },
+        body: data,
+      })
+    ).data;
   }
 
   async updateItem(
@@ -142,11 +131,13 @@ export class MenusClient {
     itemId: string,
     data: UpdateMenuItemRequest
   ): Promise<MenuItem> {
-    return this.client.patchOne<MenuItem>(
-      menuPath(venueId, menuId, "sections", sectionId, "items", itemId),
-      data,
-      MenuItemSchema
-    );
+    return (
+      await this.client.call(menuEndpoints.updateItem, {
+        params: { menuId, sectionId, itemId },
+        query: { venueId },
+        body: data,
+      })
+    ).data;
   }
 
   async deleteItem(
@@ -155,7 +146,10 @@ export class MenusClient {
     sectionId: string,
     itemId: string
   ): Promise<void> {
-    return this.client.delete(menuPath(venueId, menuId, "sections", sectionId, "items", itemId));
+    await this.client.call(menuEndpoints.deleteItem, {
+      params: { menuId, sectionId, itemId },
+      query: { venueId },
+    });
   }
 
   /** Persists `displayOrder` as each id's index (`PUT .../items/order`). */
@@ -165,11 +159,13 @@ export class MenusClient {
     sectionId: string,
     ids: string[]
   ): Promise<MenuItem[]> {
-    return this.client.putOne<MenuItem[]>(
-      menuPath(venueId, menuId, "sections", sectionId, "items", "order"),
-      { ids },
-      itemListSchema
-    );
+    return (
+      await this.client.call(menuEndpoints.reorderItems, {
+        params: { menuId, sectionId },
+        query: { venueId },
+        body: { ids },
+      })
+    ).data;
   }
 
   /** Guest-facing, unauthenticated: ACTIVE menus of the venue with this slug. */

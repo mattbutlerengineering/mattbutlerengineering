@@ -142,7 +142,9 @@ describe("MenusClient", () => {
   it("encodes ids in the path and the venue in the query", async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse(null, 204));
     await client.delete("v 1", "m/1");
-    expect(lastCall()[1]).toBe("https://api.test.com/api/v1/menus/m%2F1?venueId=v%201");
+    // `client.call` builds the query with URLSearchParams, so a space is `+`
+    // (form encoding; Fastify decodes both to a space) rather than `%20`.
+    expect(lastCall()[1]).toBe("https://api.test.com/api/v1/menus/m%2F1?venueId=v+1");
   });
 });
 
