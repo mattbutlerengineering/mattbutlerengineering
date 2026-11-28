@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from "vitest";
+import type { FastifyInstance } from "fastify";
 
 // Domain services are injected via buildApp({ services }) (issue #6771), so the
 // migrated public routes need no vi.mock of their service modules.
@@ -39,6 +40,8 @@ import type { VenuePolicy } from "../services/venue.js";
 import type { DepositService } from "../services/deposit.js";
 import type { DomainServices } from "../services/domain-services.js";
 import { createInMemoryPayments, type InMemoryPayments } from "../transitions/in-memory.js";
+import { delegatingPayments } from "../test/delegating-payments.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 import type { Reservation } from "@mbe/types";
 import type { Deposit } from "../generated/prisma/index.js";
 
@@ -123,6 +126,31 @@ const intentOptions = () =>
   opCalls("createPaymentIntent")[0]?.args[0] as
     { customerId?: string; idempotencyKey?: string } | undefined;
 
+// One app for the whole file. Its `payments` is a delegate to the current
+// test's fresh in-memory fake (every beforeEach below assigns a new one), and
+// perTestClientIp gives each test its own rate-limit bucket (this route's own
+// 10/min limiter included), so nothing carries over between tests.
+let app: FastifyInstance;
+let nextTest: () => void;
+
+beforeAll(async () => {
+  app = await buildApp({
+    services: { depositService: injectedDeposits, venueService, reservationService },
+    logger: false,
+    payments: delegatingPayments(() => payments),
+  });
+  await app.ready();
+  ({ nextTest } = perTestClientIp(app));
+});
+
+beforeEach(() => {
+  nextTest();
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
 describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -137,13 +165,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
   it("returns 404 when venue is not found", async () => {
     vi.mocked(resolveVenueId).mockResolvedValueOnce(null);
 
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: TEST_URL,
@@ -154,7 +175,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     expect(response.statusCode).toBe(404);
     const body = response.json<{ detail: string }>();
     expect(body.detail).toContain("test-venue");
-    await app.close();
   });
 
   it("returns 422 when deposits are disabled for the venue", async () => {
@@ -162,13 +182,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
       ...mockVenuePolicy,
       depositEnabled: false,
     });
-
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
 
     const response = await app.inject({
       method: "POST",
@@ -180,7 +193,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     expect(response.statusCode).toBe(422);
     const body = response.json<{ detail: string }>();
     expect(body.detail).toContain("not enabled");
-    await app.close();
   });
 
   it("returns 404 when reservation does not belong to the venue", async () => {
@@ -190,13 +202,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
       ...mockReservation,
       venueId: "other-venue",
     });
-
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
 
     const response = await app.inject({
       method: "POST",
@@ -208,19 +213,11 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     expect(response.statusCode).toBe(404);
     const body = response.json<{ detail: string }>();
     expect(body.detail).toContain("Reservation not found");
-    await app.close();
   });
 
   it("returns 404 when reservation is not found at all", async () => {
     vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce(mockVenuePolicy);
     vi.mocked(reservationService.getById).mockResolvedValueOnce(null);
-
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
 
     const response = await app.inject({
       method: "POST",
@@ -230,17 +227,9 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     });
 
     expect(response.statusCode).toBe(404);
-    await app.close();
   });
 
   it("rejects an empty {} payload with 400", async () => {
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: TEST_URL,
@@ -249,17 +238,9 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     });
 
     expect(response.statusCode).toBe(400);
-    await app.close();
   });
 
   it("rejects an empty-string reservationId with 400", async () => {
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: TEST_URL,
@@ -268,20 +249,12 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     });
 
     expect(response.statusCode).toBe(400);
-    await app.close();
   });
 
   it("returns 409 when a deposit already exists for the reservation (idempotency guard)", async () => {
     vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce(mockVenuePolicy);
     vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);
     vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(mockDeposit);
-
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
 
     const response = await app.inject({
       method: "POST",
@@ -293,7 +266,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     expect(response.statusCode).toBe(409);
     const body = response.json<{ detail: string }>();
     expect(body.detail).toContain("deposit already exists");
-    await app.close();
   });
 
   it("returns 201 with clientSecret on the happy path", async () => {
@@ -309,13 +281,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
       ...mockDeposit,
       stripePaymentIntentId: "pi_test_abc",
     });
-
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
 
     const response = await app.inject({
       method: "POST",
@@ -337,7 +302,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     const createCall = vi.mocked(depositService.create).mock.calls[0]?.[0];
     if (!createCall) throw new Error("expected a create call");
     expect(createCall.stripePaymentIntentId).toBe("pi_test_abc");
-    await app.close();
   });
 
   it("continues without a Stripe customer when createCustomer fails (silent swallow)", async () => {
@@ -359,13 +323,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
       stripePaymentIntentId: "pi_test_xyz",
     });
 
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: TEST_URL,
@@ -384,7 +341,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     const piCreateCall = intentOptions();
     if (!piCreateCall) throw new Error("expected a PaymentIntent create call");
     expect(piCreateCall.customerId).toBeUndefined();
-    await app.close();
   });
 
   it("attaches Stripe customer when guestEmail and guestName are provided", async () => {
@@ -407,13 +363,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
       stripeCustomerId: "cus_abc",
     });
 
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: TEST_URL,
@@ -433,7 +382,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     if (!createCall) throw new Error("expected a create call");
     expect(createCall.stripeCustomerId).toBe("cus_abc");
     expect(createCall.stripePaymentIntentId).toBe("pi_test_cus");
-    await app.close();
   });
 
   it("passes an idempotency key derived from reservationId + amount to Stripe", async () => {
@@ -447,13 +395,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     }));
     vi.mocked(depositService.create).mockResolvedValueOnce(mockDeposit);
 
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: TEST_URL,
@@ -465,7 +406,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     const requestOptions = intentOptions();
     if (!requestOptions) throw new Error("expected PaymentIntent create request options");
     expect(requestOptions.idempotencyKey).toBe("res-1:paymentIntent:2500");
-    await app.close();
   });
 
   it("passes a stable customer idempotency key so guest-path retries reuse the same customer + PaymentIntent", async () => {
@@ -493,13 +433,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
       stripePaymentIntentId: "pi_stable",
       stripeCustomerId: "cus_stable",
     });
-
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
 
     const payload = {
       reservationId: "res-1",
@@ -538,13 +471,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     // Stripe PaymentIntent creation fails with a Stripe error
     payments.failNext("createPaymentIntent", "StripeConnectionError");
 
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: TEST_URL,
@@ -559,7 +485,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     expect(body.detail).toBeTruthy();
     // A failed PaymentIntent must NOT leave a dangling deposit record
     expect(depositService.create).not.toHaveBeenCalled();
-    await app.close();
   });
 
   it("returns 502 problem-details when createCustomer fails with a RETRIABLE Stripe error", async () => {
@@ -571,13 +496,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     // shared idempotency key, so a later retry that succeeds at customer-create
     // would 502 on the param mismatch. Fail-fast so the retry re-attempts cleanly.
     payments.failNext("createCustomer", "StripeConnectionError");
-
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
 
     const response = await app.inject({
       method: "POST",
@@ -593,7 +511,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     // Must not mint a PaymentIntent nor a dangling deposit on a retriable failure.
     expect(opCalls("createPaymentIntent")).toEqual([]);
     expect(depositService.create).not.toHaveBeenCalled();
-    await app.close();
   });
 
   it("proceeds customer-less (201) when createCustomer fails with a NON-retriable Stripe error", async () => {
@@ -613,13 +530,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
       stripePaymentIntentId: "pi_test_noncust",
     });
 
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: TEST_URL,
@@ -634,7 +544,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     const piCreateCall = intentOptions();
     if (!piCreateCall) throw new Error("expected a PaymentIntent create call");
     expect(piCreateCall.customerId).toBeUndefined();
-    await app.close();
   });
 
   it("retriable-fail-then-retry-succeeds yields a consistent PaymentIntent customer param (no idempotency mismatch)", async () => {
@@ -662,13 +571,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
       stripeCustomerId: "cus_retry",
     });
 
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
-
     const payload = {
       reservationId: "res-1",
       guestEmail: "jane@example.com",
@@ -686,17 +588,9 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     const piCreateCall = intentOptions();
     if (!piCreateCall) throw new Error("expected a PaymentIntent create call");
     expect(piCreateCall.customerId).toBe("cus_retry");
-    await app.close();
   });
 
   it("returns 400 when reservationId is missing from body", async () => {
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: TEST_URL,
@@ -705,7 +599,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     });
 
     expect(response.statusCode).toBe(400);
-    await app.close();
   });
 
   it("has dedicated rate limiting configured at 10 req/min, distinct from the service-wide 100/min limiter", async () => {
@@ -714,13 +607,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     // any handler logic, so it must count and reject regardless of what the
     // downstream business logic would have returned.
     vi.mocked(resolveVenueId).mockResolvedValue(null);
-
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
 
     const responses = [];
     for (let i = 0; i < 11; i++) {
@@ -748,8 +634,6 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     const eleventh = responses[10];
     if (!eleventh) throw new Error("expected an 11th response");
     expect(eleventh.statusCode).toBe(429);
-
-    await app.close();
   });
 });
 
@@ -778,19 +662,12 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent ownership proof",
   });
 
   async function post(requestHeaders: Record<string, string>) {
-    const app = await buildApp({
-      services: { depositService: injectedDeposits, venueService, reservationService },
-      logger: false,
-      payments,
-    });
-    await app.ready();
     const response = await app.inject({
       method: "POST",
       url: TEST_URL,
       headers: requestHeaders,
       payload: { reservationId: "res-1", guestEmail: "jane@example.com", guestName: "Jane" },
     });
-    await app.close();
     return response;
   }
 
