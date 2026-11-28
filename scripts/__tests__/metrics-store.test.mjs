@@ -15,6 +15,7 @@ import {
   METRICS,
   read,
   append,
+  previousEntry,
   write,
   readWeekly,
   writeWeekly,
@@ -211,6 +212,14 @@ describe("read/append/write", () => {
     const raw = readFileSync(resolvePath("pr-acceptance", { root }), "utf-8");
     expect(raw).toContain("\n  {");
     expect(JSON.parse(raw)).toHaveLength(2);
+  });
+
+  it("previousEntry returns the row before the last, and null with fewer than two", () => {
+    expect(previousEntry("queue-telemetry", { root })).toBeNull();
+    append("queue-telemetry", { n: 1 }, { root });
+    expect(previousEntry("queue-telemetry", { root })).toBeNull();
+    append("queue-telemetry", { n: 2 }, { root });
+    expect(previousEntry("queue-telemetry", { root })).toEqual({ n: 1 });
   });
 
   it("json-array append recovers from a corrupt existing file", () => {

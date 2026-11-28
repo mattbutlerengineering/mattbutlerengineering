@@ -22,6 +22,7 @@ import {
   type LighthouseMetrics,
   type LighthouseRoute,
   type LighthouseScore,
+  type LighthouseTrend,
   type AcmmMetrics,
   type PrCategoryBreakdownMetrics,
   type PrCategoryBreakdownStats,
@@ -264,6 +265,58 @@ const LIGHTHOUSE_COLUMNS = [
   })),
 ];
 
+/** Each matched route's moved categories as words plus a signed number, never colour alone. */
+function LighthouseTrendNotes({
+  trend,
+  routeCount,
+}: {
+  trend: LighthouseTrend;
+  routeCount: number;
+}) {
+  const since =
+    trend.previousOn == null ? "the previous collection" : formatMeasuredAt(trend.previousOn);
+  const lines = Object.entries(trend.changes).flatMap(([url, byCategory]) =>
+    LIGHTHOUSE_CATEGORIES.flatMap(({ key, label }) => {
+      const delta = byCategory[key];
+      if (delta == null || delta === 0) return [];
+      const sign = delta > 0 ? "+" : "−";
+      return [
+        `${url} ${label}: ${delta > 0 ? "up" : "down"} ${Math.abs(delta)} (${sign}${Math.abs(delta)})`,
+      ];
+    })
+  );
+  return (
+    <div data-testid="lighthouse-trend">
+      {lines.length === 0 ? (
+        <Text className={styles.panelNote}>
+          {routeCount === 0 ? "" : `No score changed since ${since}.`}
+        </Text>
+      ) : (
+        <>
+          <Text className={styles.panelNote}>Change since {since}, in points out of 100:</Text>
+          <ul>
+            {lines.map((line) => (
+              <li key={line}>
+                <Text as="span">{line}</Text>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {trend.newRoutes.length > 0 && (
+        <Text className={styles.panelNote}>
+          No earlier score for: {trend.newRoutes.join(", ")}.
+        </Text>
+      )}
+      {trend.droppedRoutes.length > 0 && (
+        <Text className={styles.panelNote}>
+          No longer measured: {trend.droppedRoutes.join(", ")}.
+        </Text>
+      )}
+    </div>
+  );
+}
+
 /**
  * The latest Lighthouse collection, one row per measured route (#9656). The
  * sensor entry carries that one collection only, so this panel states no trend.
@@ -318,6 +371,9 @@ function LighthousePanel({ lighthouse }: { lighthouse: LighthouseMetrics }) {
           density="compact"
         />
       </div>
+      {lighthouse.trend != null && (
+        <LighthouseTrendNotes trend={lighthouse.trend} routeCount={routeCount} />
+      )}
       {lighthouse.belowGood.length === 0 ? (
         <Text className={styles.panelNote}>Every score is 90 or above.</Text>
       ) : (
