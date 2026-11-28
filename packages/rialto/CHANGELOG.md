@@ -1,5 +1,15 @@
 # @mattbutlerengineering/rialto
 
+## 3.1.18
+
+### Patch Changes
+
+- [#10355](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10355) [`c4bd301`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/c4bd301d9960e210bbcadb84eb445fb9e0e730ce) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Badge no longer accepts the inert `color` attribute: `BadgeProps` omits it, so `<Badge color="red">` fails typecheck instead of silently rendering the neutral style. Use `variant`.
+
+- [#10361](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10361) [`5deee97`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/5deee97197394aae84a669a5fc3c5ae92c5e9b3a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Badge `warning` and `error` text now meets WCAG AA (4.5:1) on its own tinted background in both themes. The text is the status colour mixed 20% toward the primary text colour, so it reads a little deeper in light theme and a little brighter in dark theme; the tint and border are unchanged.
+
+- [#10242](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10242) [`76130f7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/76130f7e91766be4190653192c5ff38c6b3ac417) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - SegmentedControl segments take an optional `ariaLabel`, so a segment whose visible `label` is shortened to fit still gives a screen reader its full name.
+
 ## 3.1.17
 
 ### Patch Changes
