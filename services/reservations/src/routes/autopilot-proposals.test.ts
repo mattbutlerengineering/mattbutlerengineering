@@ -1,8 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import { buildApp } from "../app.js";
 import type { FastifyInstance } from "fastify";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
 import { createMockJWTPayload } from "../test/mocks.js";
+import { delegatingLookup } from "../test/delegating-lookup.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 
 vi.mock("../services/autopilot-proposals.js", () => ({
   autopilotProposalsService: { getProposals: vi.fn() },
@@ -28,39 +30,64 @@ describe("GET /api/v1/reservations/metrics/autopilot-proposals", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  async function buildAs(permissions: string[], lookup?: VenueMembershipLookup) {
+  let nextTest: () => void;
+  // A platform admin never reaches the membership lookup (ADR-020), so a test
+  // that passes none gets one that fails loudly if it is ever consulted.
+  const unexpectedLookup: VenueMembershipLookup = async () => {
+    throw new Error("the venue membership lookup was not expected to run");
+  };
+  let currentLookup: VenueMembershipLookup = unexpectedLookup;
+
+  // One app for the file. Its membership lookup is a delegate to the current
+  // test's own lookup (set by signInAs, reset in beforeEach), and
+  // perTestClientIp gives each test its own rate-limit bucket, so nothing
+  // carries over between tests.
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: delegatingLookup(() => currentLookup),
+    });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  function signInAs(permissions: string[], lookup: VenueMembershipLookup = unexpectedLookup) {
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: createMockJWTPayload({ sub: "auth0|operator", permissions }),
       protectedHeader: { alg: "RS256" },
     } as never);
-    app = await buildApp({ logger: false, ...(lookup && { venueMembershipLookup: lookup }) });
-    await app.ready();
+    currentLookup = lookup;
   }
 
   beforeEach(() => {
+    nextTest();
+    currentLookup = unexpectedLookup;
     vi.mocked(autopilotProposalsService.getProposals).mockResolvedValue(proposals);
   });
 
-  afterEach(async () => {
-    await app?.close();
+  afterEach(() => {
     vi.clearAllMocks();
-    process.env = originalEnv;
   });
 
   it("returns 401 when not authenticated", async () => {
-    await buildAs(["staff"], vi.fn<VenueMembershipLookup>().mockResolvedValue(true));
+    signInAs(["staff"], vi.fn<VenueMembershipLookup>().mockResolvedValue(true));
     const response = await app.inject({ method: "GET", url: `${URL_BASE}?venueId=venue-abc` });
     expect(response.statusCode).toBe(401);
   });
 
   it("returns tonight's proposals for a member of the venue", async () => {
     const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(true);
-    await buildAs(["staff"], lookup);
+    signInAs(["staff"], lookup);
 
     const response = await app.inject({
       method: "GET",
@@ -76,7 +103,7 @@ describe("GET /api/v1/reservations/metrics/autopilot-proposals", () => {
   });
 
   it("passes the service date the Timeline is showing", async () => {
-    await buildAs(["staff"], vi.fn<VenueMembershipLookup>().mockResolvedValue(true));
+    signInAs(["staff"], vi.fn<VenueMembershipLookup>().mockResolvedValue(true));
 
     await app.inject({
       method: "GET",
@@ -91,7 +118,7 @@ describe("GET /api/v1/reservations/metrics/autopilot-proposals", () => {
   });
 
   it("returns 400 for a date that is not a real calendar day", async () => {
-    await buildAs(["admin"]);
+    signInAs(["admin"]);
 
     const response = await app.inject({
       method: "GET",
@@ -104,7 +131,7 @@ describe("GET /api/v1/reservations/metrics/autopilot-proposals", () => {
   });
 
   it("returns 403 for a non-member and never reads proposals", async () => {
-    await buildAs(["staff"], vi.fn<VenueMembershipLookup>().mockResolvedValue(false));
+    signInAs(["staff"], vi.fn<VenueMembershipLookup>().mockResolvedValue(false));
 
     const response = await app.inject({
       method: "GET",

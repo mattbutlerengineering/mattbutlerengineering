@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../app.js";
 import { TooManyAccessTokensError } from "../services/access-token.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -30,7 +31,8 @@ const token = {
 
 const svc = { mint: vi.fn(), list: vi.fn(), revoke: vi.fn() };
 
-async function appAs(sub: string): Promise<FastifyInstance> {
+/** Signs the next request in as `sub`. */
+function signInAs(sub: string): void {
   vi.mocked(jwtVerify).mockResolvedValue({
     payload: {
       sub,
@@ -40,32 +42,44 @@ async function appAs(sub: string): Promise<FastifyInstance> {
     },
     protectedHeader: { alg: "RS256" },
   } as never);
-  const built = await buildApp({ logger: false, services: { accessTokenService: svc as never } });
-  await built.ready();
-  return built;
 }
 
 describe("Access token routes", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(() => {
+  // One app for the file: the token service is an injected mock reset per test,
+  // the caller is whoever signInAs names, and perTestClientIp gives each test
+  // its own rate-limit bucket.
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
       AUTH_BYPASS_IN_TESTS: "true",
     };
+    app = await buildApp({ logger: false, services: { accessTokenService: svc as never } });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
   });
 
-  afterEach(async () => {
-    await app?.close();
-    vi.resetAllMocks();
+  afterAll(async () => {
+    await app.close();
     process.env = originalEnv;
   });
 
+  beforeEach(() => {
+    nextTest();
+  });
+
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+
   it("requires authentication", async () => {
-    app = await appAs("auth0|me");
+    signInAs("auth0|me");
     for (const [method, url] of [
       ["GET", URL],
       ["POST", URL],
@@ -81,7 +95,7 @@ describe("Access token routes", () => {
   });
 
   it("mints a token for the caller and returns the plaintext once", async () => {
-    app = await appAs("auth0|me");
+    signInAs("auth0|me");
     svc.mint.mockResolvedValueOnce({ ...token, token: "mbe_pat_secret" });
 
     const res = await app.inject({
@@ -100,7 +114,7 @@ describe("Access token routes", () => {
   });
 
   it("passes an opt-in write scope through and returns it (#9778)", async () => {
-    app = await appAs("auth0|me");
+    signInAs("auth0|me");
     svc.mint.mockResolvedValueOnce({ ...token, write: true, token: "mbe_pat_secret" });
 
     const res = await app.inject({
@@ -116,7 +130,7 @@ describe("Access token routes", () => {
   });
 
   it("rejects an expiry beyond one year or a blank name with 400", async () => {
-    app = await appAs("auth0|me");
+    signInAs("auth0|me");
     for (const payload of [{ name: "x", expiresInDays: 366 }, { name: "" }, {}]) {
       const res = await app.inject({ method: "POST", url: URL, headers: BEARER, payload });
       expect(res.statusCode).toBe(400);
@@ -125,7 +139,7 @@ describe("Access token routes", () => {
   });
 
   it("refuses an eleventh active token with a problem detail", async () => {
-    app = await appAs("auth0|me");
+    signInAs("auth0|me");
     svc.mint.mockRejectedValueOnce(new TooManyAccessTokensError());
 
     const res = await app.inject({
@@ -143,7 +157,7 @@ describe("Access token routes", () => {
   });
 
   it("lists the caller's tokens", async () => {
-    app = await appAs("auth0|me");
+    signInAs("auth0|me");
     svc.list.mockResolvedValueOnce([token]);
 
     const res = await app.inject({ method: "GET", url: URL, headers: BEARER });
@@ -154,7 +168,7 @@ describe("Access token routes", () => {
   });
 
   it("revokes the caller's token with 204", async () => {
-    app = await appAs("auth0|me");
+    signInAs("auth0|me");
     svc.revoke.mockResolvedValueOnce(true);
 
     const res = await app.inject({ method: "DELETE", url: `${URL}/tok-1`, headers: BEARER });
@@ -164,7 +178,7 @@ describe("Access token routes", () => {
   });
 
   it("answers 404 for another user's or unknown token", async () => {
-    app = await appAs("auth0|me");
+    signInAs("auth0|me");
     svc.revoke.mockResolvedValueOnce(false);
 
     const res = await app.inject({

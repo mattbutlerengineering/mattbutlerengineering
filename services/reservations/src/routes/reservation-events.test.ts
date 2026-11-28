@@ -1,8 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import { buildApp } from "../app.js";
 import type { FastifyInstance } from "fastify";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
 import { createMockJWTPayload } from "../test/mocks.js";
+import { delegatingLookup } from "../test/delegating-lookup.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 
 vi.mock("../services/reservation-events.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -62,24 +64,40 @@ describe("GET /api/v1/reservations/:id/events", () => {
       protectedHeader: { alg: "RS256" },
     } as never);
 
-  beforeEach(async () => {
+  // One app for the file. Its membership lookup is a delegate to the current
+  // test's own `lookup` (a fresh vi.fn from beforeEach), and perTestClientIp
+  // gives each test its own rate-limit bucket, so nothing carries over.
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
       AUTH_BYPASS_IN_TESTS: "true",
     };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: delegatingLookup(() => lookup),
+    });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  beforeEach(() => {
+    nextTest();
     vi.mocked(resolveVenueId).mockResolvedValue("venue_1");
     lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(true);
     asUser(["admin"]);
-    app = await buildApp({ logger: false, venueMembershipLookup: lookup });
-    await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.resetAllMocks();
-    process.env = originalEnv;
   });
 
   it("returns 401 when not authenticated", async () => {
