@@ -61,11 +61,6 @@
       "limit": "2.4 kB"
     },
     {
-      "name": "Availability domain helpers (one hoisted chunk, rollup names it for src once the config writers share the saver, #10403; 7.03 kB measured)",
-      "path": "dist/assets/src-*.js",
-      "limit": "7.5 kB"
-    },
-    {
       "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",
       "path": "dist/assets/ScheduleFormParts-*.js",
       "limit": "3 kB"
