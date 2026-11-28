@@ -3,6 +3,9 @@ import { prettierArgs } from "../check-prettier.mjs";
 import { getJob, loadWorkflow } from "../lib/workflow.mjs";
 
 const WORKFLOW = loadWorkflow("ci.yml");
+const build = getJob(WORKFLOW, "build");
+/** Set by the Build block below; read by the Docs Formatting block. */
+let cacheIndexBuild = -1;
 
 /**
  * `pnpm repo-audit`'s prettier check took 41s of the Build job on main run
@@ -15,11 +18,11 @@ const WORKFLOW = loadWorkflow("ci.yml");
  * the prettier config, so a formatting-rule change never reuses old verdicts.
  */
 describe("ci.yml Build prettier cache", () => {
-  const build = getJob(WORKFLOW, "build");
   const cacheIndex = build.steps.findIndex((s) =>
     /node_modules\/\.cache\/prettier/.test(String(s.with.path ?? ""))
   );
   const cacheStep = build.steps[cacheIndex];
+  cacheIndexBuild = cacheIndex;
 
   it("restores prettier's cache in the Build job", () => {
     expect(cacheStep, "no cache step for node_modules/.cache/prettier").toBeDefined();
@@ -70,5 +73,32 @@ describe("check-prettier enables prettier's cache", () => {
 
   it("does not pass --experimental-cli, which ignores the cache", () => {
     expect(args).not.toContain("--experimental-cli");
+  });
+});
+
+/**
+ * `docs-format` is the other job that runs `pnpm check:prettier` (docs-only
+ * PRs, where `has_code != 'true'` skips Build). It had no cache step, which did
+ * not matter while the invocation ignored the cache: both jobs paid the same
+ * ~41s. Once `--cache` is honoured the two paths diverge — the cached one drops
+ * to ~12s and an uncached one pays prettier's stable-CLI cold cost (~80s
+ * locally), so a docs-only run would get SLOWER. Restoring the same cache under
+ * the same key keeps the change positive on both paths.
+ */
+describe("ci.yml Docs Formatting prettier cache", () => {
+  const docs = getJob(WORKFLOW, "docs-format");
+  const cacheIndex = docs.steps.findIndex((s) =>
+    /node_modules\/\.cache\/prettier/.test(String(s.with?.path ?? ""))
+  );
+
+  it("restores prettier's cache before it checks formatting", () => {
+    expect(cacheIndex, "no cache step for node_modules/.cache/prettier").toBeGreaterThan(-1);
+    const checkIndex = docs.steps.findIndex((s) => /pnpm check:prettier/.test(s.run ?? ""));
+    expect(checkIndex).toBeGreaterThan(-1);
+    expect(cacheIndex).toBeLessThan(checkIndex);
+  });
+
+  it("uses the same key as the Build job, so both jobs share one cache", () => {
+    expect(docs.steps[cacheIndex].with.key).toBe(build.steps[cacheIndexBuild].with.key);
   });
 });
