@@ -16,9 +16,9 @@ function currentViewport(): string {
 }
 
 /**
- * "Send feedback" for signed-in staff. Files a GitHub issue through the agent
- * service, which holds the token; the browser never sees one. Renders nothing
- * while the server reports feedback unavailable (no token configured) or the
+ * "Send feedback" for signed-in staff. Sends a Sentry User Feedback event through
+ * the agent service; the browser never sees a credential. Renders nothing
+ * while the server reports feedback unavailable (Sentry not initialised) or the
  * probe fails, so a broken backend never offers a button that cannot work.
  */
 export function FeedbackControl() {
@@ -58,7 +58,7 @@ export function FeedbackControl() {
       errorTitle: t("feedback.errorTitle"),
       errorBody: t("feedback.errorBody"),
       successTitle: t("feedback.successTitle"),
-      successBody: (number) => t("feedback.successBody", { number }),
+      successBody: () => t("feedback.successBody"),
     }),
     [t]
   );
@@ -80,12 +80,14 @@ export function FeedbackControl() {
       labels={labels}
       contextItems={contextItems}
       describeError={(error) => describeApiError(error, t).detail}
-      onSubmit={(draft) =>
-        api.feedback.submit({
+      onSubmit={async (draft) => {
+        await api.feedback.submit({
           ...draft,
           context: { app: APP_NAME, route: pathname, viewport: currentViewport(), version },
-        })
-      }
+        });
+        // The dialog's contract still carries an issue number; Sentry feedback has none.
+        return { issueNumber: 0 };
+      }}
     />
   );
 }

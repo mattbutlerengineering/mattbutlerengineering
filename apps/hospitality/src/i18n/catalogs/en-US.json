@@ -236,7 +236,8 @@
       "creating": "Creating {{name}}",
       "created": "{{name}} created",
       "venueFailed": "Couldn't create the venue",
-      "venueNotPermitted": "Your account already manages a venue, and only a platform admin can add another. Ask your admin to create this venue.",
+      "venueNotPermitted": "Your account can't add another venue: only an owner or manager of an existing venue can. Ask an owner or manager to create this venue.",
+      "venueCapReached": "Your account has reached the limit of 10 venues, so this one can't be created.",
       "savingHours": "Saving your hours",
       "hoursSaved": "Hours saved",
       "hoursFailed": "Couldn't save your hours",
@@ -4644,7 +4645,7 @@
     "messageHint": "At least 10 characters.",
     "messageTooShort": "Write at least 10 characters.",
     "emailLabel": "Email for follow-up",
-    "emailHint": "Optional. It is never posted publicly.",
+    "emailHint": "Optional. Used only to reply. Feedback is sent to our error-tracking service (Sentry) and is never posted publicly.",
     "emailInvalid": "Enter a valid email address.",
     "contextHeading": "We'll include:",
     "context": {
@@ -4662,7 +4663,7 @@
     "errorTitle": "We couldn't send your feedback",
     "errorBody": "Your message is still here. Check your connection and try again.",
     "successTitle": "Thanks, we got it",
-    "successBody": "Filed as issue #{{number}}."
+    "successBody": "Our team will read it."
   },
   "terminology": {
     "title": "Terminology",

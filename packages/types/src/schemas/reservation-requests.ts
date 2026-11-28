@@ -533,7 +533,7 @@ export const PublicHoldConfirmBodySchema = z.object({
 export const PublicReservationBodySchema = z.object({
   holdId: z.string().min(1),
   guestName: z.string().min(1),
-  guestEmail: z.string().min(1),
+  guestEmail: z.email(),
   guestPhone: z.string().optional(),
   specialRequests: z.string().max(500).optional(),
   /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */

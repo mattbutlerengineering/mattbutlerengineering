@@ -12,6 +12,9 @@ vi.mock("../services/venue.js", async () => ({
   VenueBootstrapForbiddenError: (
     await vi.importActual<typeof VenueServiceModule>("../services/venue.js")
   ).VenueBootstrapForbiddenError,
+  VenueCapReachedError: (await vi.importActual<typeof VenueServiceModule>("../services/venue.js"))
+    .VenueCapReachedError,
+  MAX_VENUES_PER_ACCOUNT: 10,
   venueService: {
     list: vi.fn(),
     listForMember: vi.fn(),
@@ -132,6 +135,7 @@ import {
   venueService,
   venueGroupService,
   VenueBootstrapForbiddenError,
+  VenueCapReachedError,
 } from "../services/venue.js";
 import { VENUE_CREATE_RATE_LIMIT } from "./venues.js";
 import { tableStatusService } from "../services/table-status.js";
@@ -1114,7 +1118,12 @@ describe("Venue Routes", () => {
         } as never);
 
         const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
-        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
+        const hasManagingVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
+        const scopedApp = await buildApp({
+          logger: false,
+          hasAnyVenueMembership,
+          hasManagingVenueMembership,
+        });
         await scopedApp.ready();
 
         const response = await scopedApp.inject({
@@ -1125,7 +1134,46 @@ describe("Venue Routes", () => {
         });
 
         expect(response.statusCode).toBe(403);
+        expect(response.json().detail).toMatch(/owner or manager/i);
         expect(venueService.create).not.toHaveBeenCalled();
+
+        await scopedApp.close();
+        process.env = originalEnv;
+      });
+
+      it("admits an owner or manager of an existing venue to create another (#10445)", async () => {
+        const originalEnv = process.env;
+        process.env = bootstrapEnv(originalEnv);
+        // 14 earlier tests queue mockResolvedValueOnce values; clearAllMocks does
+        // not drain that queue, so an unconsumed one would authenticate this
+        // request as somebody else. The jose factory is a bare vi.fn(), so
+        // resetting loses no default implementation.
+        vi.mocked(jwtVerify).mockReset();
+        vi.mocked(jwtVerify).mockResolvedValueOnce({
+          payload: { ...mockJWTPayload, sub: "auth0|established", permissions: [] },
+          protectedHeader: { alg: "RS256" },
+        } as never);
+
+        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
+        const hasManagingVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
+        const scopedApp = await buildApp({
+          logger: false,
+          hasAnyVenueMembership,
+          hasManagingVenueMembership,
+        });
+        await scopedApp.ready();
+
+        const response = await scopedApp.inject({
+          method: "POST",
+          url: "/api/v1/venues",
+          headers: { authorization: "Bearer established-token" },
+          payload: validBody,
+        });
+
+        expect(response.statusCode).toBe(201);
+        expect(venueService.create).toHaveBeenCalledWith(expect.anything(), "auth0|established", {
+          isAdmin: false,
+        });
 
         await scopedApp.close();
         process.env = originalEnv;
@@ -1231,6 +1279,37 @@ describe("Venue Routes", () => {
           "auth0|admin-1",
           { isAdmin: true }
         );
+
+        await scopedApp.close();
+        process.env = originalEnv;
+      });
+
+      it("maps the per-account venue cap to a 403 problem naming the cap (#10445)", async () => {
+        const originalEnv = process.env;
+        process.env = bootstrapEnv(originalEnv);
+        vi.mocked(jwtVerify).mockReset();
+        vi.mocked(jwtVerify).mockResolvedValueOnce({
+          payload: newUserPayload,
+          protectedHeader: { alg: "RS256" },
+        } as never);
+        vi.mocked(venueService.create).mockRejectedValueOnce(
+          new VenueCapReachedError("auth0|brand-new")
+        );
+
+        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
+        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
+        await scopedApp.ready();
+
+        const response = await scopedApp.inject({
+          method: "POST",
+          url: "/api/v1/venues",
+          headers: { authorization: "Bearer new-user-token" },
+          payload: validBody,
+        });
+
+        expect(response.statusCode).toBe(403);
+        expect(response.json().type).toBe("urn:mbe:problem:venue-cap-reached");
+        expect(response.json().detail).toContain("10");
 
         await scopedApp.close();
         process.env = originalEnv;

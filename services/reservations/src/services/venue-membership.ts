@@ -56,3 +56,19 @@ export function createHasAnyVenueMembership(client: PrismaClient = prisma): HasA
     return count > 0;
   };
 }
+
+/**
+ * "Does this user own or manage ANY venue" lookup, the second argument of
+ * `requireVenueCreateAccess` (#10445). Same fail-closed contract as
+ * `createHasAnyVenueMembership`: a rejection propagates, never `false`.
+ */
+export function createHasManagingVenueMembership(
+  client: PrismaClient = prisma
+): HasAnyVenueMembership {
+  return async (userSub: string): Promise<boolean> => {
+    const count = await client.venueMembership.count({
+      where: { userSub, role: { in: ["owner", "manager"] } },
+    });
+    return count > 0;
+  };
+}

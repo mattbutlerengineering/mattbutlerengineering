@@ -17,14 +17,13 @@ export interface SubmitFeedbackRequest {
 }
 
 export interface SubmittedFeedback {
-  readonly issueNumber: number;
-  readonly url: string;
+  readonly accepted: boolean;
 }
 
 /**
  * Served by agent-api under the gen prefix, which the DigitalOcean ingress
- * already routes to it. The server holds the GitHub token; this client never
- * sees one.
+ * already routes to it. The server forwards feedback to Sentry; this client
+ * holds no credential.
  */
 const API_PREFIX = "/api";
 const FEEDBACK_PATH = `${API_PREFIX}/gen/feedback`;
@@ -36,7 +35,7 @@ export class FeedbackClient {
     return this.client.postOne<SubmittedFeedback>(FEEDBACK_PATH, request);
   }
 
-  /** False when the server has no feedback token, so the UI can hide the control. */
+  /** False when the server has no Sentry client, so the UI can hide the control. */
   async isAvailable(): Promise<boolean> {
     const status = await this.client.getOne<{ available: boolean }>(`${FEEDBACK_PATH}/status`);
     return status.available;

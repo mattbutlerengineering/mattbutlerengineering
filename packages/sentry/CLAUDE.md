@@ -17,11 +17,11 @@ src/
 
 ## Exports
 
-| Entry               | Key exports                                                |
-| ------------------- | ---------------------------------------------------------- |
-| `@mbe/sentry`       | `resolveConfig`, `SentryConfig`                            |
-| `@mbe/sentry/node`  | `initSentry`, `captureRequestError`, `sentryFastifyPlugin` |
-| `@mbe/sentry/react` | `initSentry`, `handleErrorBoundary`, `reportApiError`      |
+| Entry               | Key exports                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------- |
+| `@mbe/sentry`       | `resolveConfig`, `SentryConfig`                                                                     |
+| `@mbe/sentry/node`  | `initSentry`, `captureRequestError`, `sentryFastifyPlugin`, `captureUserFeedback`, `isSentryActive` |
+| `@mbe/sentry/react` | `initSentry`, `handleErrorBoundary`, `reportApiError`                                               |
 
 ## Fastify Plugin (node)
 

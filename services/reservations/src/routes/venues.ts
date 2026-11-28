@@ -30,7 +30,11 @@ import {
   hasPermission,
 } from "@mbe/auth/fastify";
 import { parsePaginationQuery, createListResponseSchema } from "@mbe/database";
-import { VenueBootstrapForbiddenError } from "../services/venue.js";
+import {
+  VenueBootstrapForbiddenError,
+  VenueCapReachedError,
+  MAX_VENUES_PER_ACCOUNT,
+} from "../services/venue.js";
 import { tableStatusService } from "../services/table-status.js";
 import { venueScoped } from "./venue-scope.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
@@ -616,8 +620,8 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/",
     {
-      // ADR-020 third case: admins as before, PLUS an authenticated identity
-      // holding no venue membership at all creating its first venue. Every
+      // ADR-020 third case (amended #10445): admins, PLUS an authenticated identity
+      // holding no venue membership (first venue) or an owner/manager one (another). Every
       // other venue route keeps requireAdmin / requireVenueAccess unchanged.
       // No `config.rateLimit` here, deliberately. Declaring one *replaces* the
       // service-wide onRequest limiter for this route, and this route's cap has
@@ -632,7 +636,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireAuth,
         enforceVenueCreateLimit,
-        requireVenueCreateAccess(fastify.hasAnyVenueMembership),
+        requireVenueCreateAccess(fastify.hasAnyVenueMembership, fastify.hasManagingVenueMembership),
       ],
       schema: {
         summary: "Create a new venue",
@@ -688,6 +692,18 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
         const venue = await venueService.create(request.body, request.user?.raw.sub, { isAdmin });
         return reply.code(201).send({ data: venue });
       } catch (error) {
+        if (error instanceof VenueCapReachedError) {
+          return reply
+            .code(403)
+            .send(
+              createProblemDetails(
+                403,
+                "Forbidden",
+                `An account can create at most ${MAX_VENUES_PER_ACCOUNT} venues`,
+                "urn:mbe:problem:venue-cap-reached"
+              )
+            );
+        }
         if (error instanceof VenueBootstrapForbiddenError) {
           return reply
             .code(403)
@@ -695,7 +711,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
               createProblemDetails(
                 403,
                 "Forbidden",
-                "Admin role required to create additional venues"
+                "Only an owner or manager of an existing venue can create another venue"
               )
             );
         }

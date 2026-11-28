@@ -181,6 +181,36 @@ export function captureHandledError(error: unknown, context: Record<string, stri
   });
 }
 
+export interface UserFeedback {
+  readonly message: string;
+  /** Optional reply-to address the reporter chose to give. */
+  readonly email?: string;
+  /** Each entry becomes a tag, so keep values low-cardinality. */
+  readonly tags: Readonly<Record<string, string>>;
+}
+
+/** True once `initSentry` configured a client (a DSN was present). */
+export function isSentryActive(): boolean {
+  return Sentry.getClient() !== undefined;
+}
+
+/**
+ * Sends a Sentry User Feedback event. Fire-and-forget like every capture; a
+ * no-op in effect when Sentry was never initialised (no SENTRY_DSN).
+ */
+export function captureUserFeedback(feedback: UserFeedback): void {
+  // Feedback events (type "feedback") never reach beforeSend in @sentry/core,
+  // so the shared redaction policy runs here instead.
+  const safe = redactSignal(feedback) as UserFeedback;
+  Sentry.withScope((scope) => {
+    for (const [key, value] of Object.entries(safe.tags)) scope.setTag(key, value);
+    Sentry.captureFeedback({
+      message: safe.message,
+      ...(safe.email ? { email: safe.email } : {}),
+    });
+  });
+}
+
 export const sentryFastifyPlugin = fp(
   async function sentryPlugin(fastify: FastifyInstance) {
     const config = resolveConfig(process.env.SENTRY_DSN);

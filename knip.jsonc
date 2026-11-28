@@ -106,14 +106,13 @@
       "ignoreDependencies": ["prettier", "@mbe/config"],
     },
     // Per service: Prisma client/adapter are imported by the generated client
-    // (ignored); @mbe/sentry is a Docker/turbo build-graph dep;
+    // (ignored); @mbe/sentry is a Docker/turbo build-graph dep (services/users);
     // pg is loaded by the Prisma pg adapter.
     "services/agent": {
       "ignoreDependencies": [
         "@prisma/adapter-pg",
         "@prisma/client",
         "@prisma/client-runtime-utils",
-        "@mbe/sentry",
         "pg",
         "@types/pg",
       ],
