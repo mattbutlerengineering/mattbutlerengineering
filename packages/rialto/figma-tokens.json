@@ -164,24 +164,24 @@
         },
         "warning": {
           "default": {
-            "$value": "#8a6820",
+            "$value": "#7d5e1d",
             "$type": "color",
             "$description": "Warning text, caution banners, pending states"
           },
           "muted": {
-            "$value": "rgb(138 104 32 / 0.1)",
+            "$value": "rgb(125 94 29 / 0.1)",
             "$type": "color",
             "$description": "Warning alert backgrounds, warning badge tints"
           }
         },
         "success": {
           "default": {
-            "$value": "#5e6a2e",
+            "$value": "#5e692e",
             "$type": "color",
             "$description": "Success text, confirmation icons"
           },
           "muted": {
-            "$value": "rgb(94 106 46 / 0.1)",
+            "$value": "rgb(94 105 46 / 0.1)",
             "$type": "color",
             "$description": "Success alert backgrounds, success badge tints"
           }

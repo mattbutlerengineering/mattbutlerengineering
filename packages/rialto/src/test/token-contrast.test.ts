@@ -267,12 +267,7 @@ describe("Dark theme — semantic text on dark surface (4.5:1 minimum)", () => {
 const STATUS_TOKENS = ["error", "warning", "success"] as const;
 const STATUS_SURFACES = ["default", "elevated", "recessed", "tinted"] as const;
 
-const KNOWN_FAILING: Readonly<Record<string, number>> = {
-  // Light theme: warning and success on the parchment/recessed grounds (#10362).
-  "light.warning.recessed": 4.29,
-  "light.warning.tinted": 3.9,
-  "light.success.tinted": 4.45,
-};
+const KNOWN_FAILING: Readonly<Record<string, number>> = {};
 
 const STATUS_THEMES = [
   { name: "light", tokens: colors },

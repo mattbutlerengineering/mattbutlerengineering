@@ -123,7 +123,7 @@ test.describe("Floor plan: live table status colors (#3803)", () => {
       .toBeGreaterThan(0);
 
     // "available" is rialto's success token — green-dominant in both themes
-    // (light #5e6a2e, dark #9aaa4c): green channel exceeds red.
+    // (light #5e692e, dark #9aaa4c): green channel exceeds red.
     expect(availableColor[1]).toBeGreaterThan(availableColor[0]);
 
     // Drive the transition: reservation moves into its seated window.
