@@ -154,7 +154,7 @@ const HISTORY = `${ROUTE}/history`;
 export const isHistoryPage = (pathname: string): boolean =>
   pathname.replace(/\/+$/, "").toLowerCase() === HISTORY;
 
-/** The Seasonal hours list, its editor at `new` and `:scheduleId`. Compare is not built yet (E4.7). */
+/** The Seasonal hours list, its editor at `new` and `:scheduleId`. Compare services at `compare` (E4.7). */
 const SEASONAL = `${ROUTE}/seasonal`;
 
 /** The floor plans, a page of its own; a plan's editor at `:id`. Managers only (#9944 S3). */
@@ -260,12 +260,12 @@ function floorPlansPath(target: AvailabilityTarget): string | undefined {
     : FLOOR_PLANS;
 }
 
-/** The Seasonal hours list and its editor; `undefined` for any other view, and for compare. */
+/** The Seasonal hours list, its editor and Compare services; `undefined` for any other view. */
 function seasonalPath(target: AvailabilityTarget): string | undefined {
   if (target.view !== "seasonal") return undefined;
   if (!target.screen) return SEASONAL;
   if (target.screen === "edit") return `${SEASONAL}/${encodeURIComponent(target.scheduleId)}`;
-  return target.screen === "new" ? `${SEASONAL}/new` : undefined;
+  return `${SEASONAL}/${target.screen}`;
 }
 
 /**
