@@ -93,7 +93,7 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
 
     // 1. Open an empty venue's setup as the Manager.
     await page.goto("availability/calendar");
-    await expect(page.getByRole("heading", { name: "Set your regular week" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Set your regular hours" })).toBeVisible();
     await expect(
       strip(page).getByText(
         "Add a service with its times and days to see what guests can book each day."

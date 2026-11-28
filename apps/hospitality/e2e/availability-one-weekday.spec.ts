@@ -34,7 +34,7 @@ test.describe("Change one weekday of the regular week", () => {
 
     // The week panel on the Schedules layer: a block of different hours for Lunch on Wednesday,
     // saved from today without a drawer or a date.
-    await page.getByRole("radio", { name: "Schedules" }).click();
+    await page.getByRole("radio", { name: "Seasonal hours" }).click();
     const panel = weekPanel(page);
     await panel.getByRole("button", { name: /^Lunch ?, / }).click();
     await panel.getByRole("button", { name: "Different hours on some days" }).first().click();
@@ -71,7 +71,7 @@ test.describe("Change one weekday of the regular week", () => {
     // History names the weekday. It is a page at its own address (C2.6).
     await page.goto("availability/history");
     await expect(
-      page.getByTestId("history-page").getByText(/Changed regular week from .*: Wed$/)
+      page.getByTestId("history-page").getByText(/Changed regular hours from .*: Wed$/)
     ).toBeVisible();
   });
 });

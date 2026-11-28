@@ -30,7 +30,7 @@ test.describe("availability deep links", () => {
     await mockAvailability(page);
     await page.goto("availability?tab=schedules&action=addSchedule");
     await expect(page).toHaveURL(/\/availability\/seasonal\/new$/);
-    await expect(page.getByRole("textbox", { name: /Schedule name/ })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /Seasonal hours name/ })).toBeVisible();
   });
 
   test("garbage params render the landing page: the hub", async ({ mockedPage: page }) => {

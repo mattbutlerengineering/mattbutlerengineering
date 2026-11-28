@@ -77,7 +77,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await page.reload();
     await expect(weekPanel(page)).toBeVisible();
 
-    await expect(layerOption(page, "Schedules")).toBeChecked();
+    await expect(layerOption(page, "Seasonal hours")).toBeChecked();
     // The services are closed lines (#8690): each says its name, hours and days; opening one shows its fields.
     await expect(weekPanel(page).locator('button[id$="-line-header"]')).toHaveCount(2);
     await weekPanel(page)
@@ -104,7 +104,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await expect(page.getByRole("complementary", { name: "Guest preview" })).toBeVisible();
     // Calendar and back returns to the same form.
     await layerOption(page, "Calendar").click();
-    await layerOption(page, "Schedules").click();
+    await layerOption(page, "Seasonal hours").click();
     await expect(weekPanel(page).locator('button[id$="-line-header"]')).toHaveCount(2);
   });
 
@@ -361,9 +361,9 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await firstPaint(page);
     const counter = countInteractions(page);
 
-    await counter.page.getByRole("button", { name: "Add a schedule…" }).click();
+    await counter.page.getByRole("button", { name: "Add seasonal hours…" }).click();
     const drawer = counter.page.getByRole("dialog");
-    await drawer.getByRole("textbox", { name: /Schedule name/ }).fill("Summer hours");
+    await drawer.getByRole("textbox", { name: /Seasonal hours name/ }).fill("Summer hours");
     await drawer.getByLabel("Starting").click();
     await counter.page.getByRole("button", { name: "Next month" }).click();
     await pickerDay(counter.page, start).click();
@@ -436,7 +436,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
       .click();
     await chooseTime(counter.page, weekPanel(counter.page), "Closes", 0, "10:00 PM");
     await weekPanel(counter.page).getByRole("button", { name: "Starting later…" }).click();
-    const drawer = counter.page.getByRole("dialog", { name: "Change regular week" });
+    const drawer = counter.page.getByRole("dialog", { name: "Change regular hours" });
     // The edited draft came with it, and Starting is empty.
     await expect(drawer.locator('[role="combobox"][value="10:00 PM"]')).toHaveCount(1);
     await drawer.getByLabel("Starting").click();
@@ -468,9 +468,9 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await expect(page.getByRole("grid")).toBeVisible();
     await expect(layerOption(page, "Calendar")).toBeChecked();
     await expect(layerOption(page, "Special dates")).toBeVisible();
-    await expect(layerOption(page, "Schedules")).toHaveCount(0);
+    await expect(layerOption(page, "Seasonal hours")).toHaveCount(0);
     await expect(page.getByTestId("week-panel")).toHaveCount(0);
-    for (const name of ["Close…", "Pause online booking", "Add a schedule…"]) {
+    for (const name of ["Close…", "Pause online booking", "Add seasonal hours…"]) {
       await expect(page.getByRole("button", { name })).toHaveCount(0);
     }
     // The Host's ⋯ holds Go to date only; History is the hub's link (availability-hub C2.6).

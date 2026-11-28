@@ -223,12 +223,14 @@ test.describe("the first screen", () => {
   }) => {
     await mockAvailability(page);
     await open(page, DESKTOP);
-    await page.getByRole("radio", { name: "Schedules" }).click();
+    await page.getByRole("radio", { name: "Seasonal hours" }).click();
     // A ghost button is transparent at rest, with a transparent border: it reads as plain text.
-    const fill = await page.getByRole("button", { name: "Add a schedule…" }).evaluate((button) => {
-      const { backgroundColor, backgroundImage } = getComputedStyle(button);
-      return { backgroundColor, backgroundImage };
-    });
+    const fill = await page
+      .getByRole("button", { name: "Add seasonal hours…" })
+      .evaluate((button) => {
+        const { backgroundColor, backgroundImage } = getComputedStyle(button);
+        return { backgroundColor, backgroundImage };
+      });
     expect(fill.backgroundColor !== "rgba(0, 0, 0, 0)" || fill.backgroundImage !== "none").toBe(
       true
     );
@@ -340,7 +342,7 @@ test.describe("375 px: nothing scrolls sideways", () => {
     for (const openDrawer of [
       async () => {
         await open(page);
-        await page.getByRole("radio", { name: "Schedules" }).click({ force: true });
+        await page.getByRole("radio", { name: "Seasonal hours" }).click({ force: true });
         await page.getByRole("button", { name: "Starting later…" }).click();
       },
     ]) {
@@ -608,7 +610,7 @@ test.describe("keyboard and focus", () => {
     await page.keyboard.press("Enter");
     // The save swaps the card for the week panel, and focus goes to its heading.
     await expect(page.getByTestId("week-panel")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Regular week" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Regular hours" })).toBeFocused();
   });
 });
 
@@ -657,7 +659,7 @@ test.describe("axe and small print", () => {
     await mockAvailability(page);
     await mockTwoSchedules(page);
     await open(page);
-    await page.getByRole("radio", { name: "Schedules" }).click({ force: true });
+    await page.getByRole("radio", { name: "Seasonal hours" }).click({ force: true });
     const edit = page.getByRole("button", { name: "Edit Summer patio and rooftop season hours" });
     await expect(edit).toHaveText("Edit");
     await expectNoSideScroll(page);
@@ -690,8 +692,9 @@ test.describe("axe and small print", () => {
     await open(page);
     const main = page.locator("main");
     await expect(main).not.toContainText("Regular week");
+    await expect(main).not.toContainText("Regular hours");
     await expect(main).not.toContainText("Closed");
-    await expect(main).toContainText("Semaine habituelle");
+    await expect(main).toContainText("Heures habituelles");
     await expect(main).toContainText("Fermé");
   });
 });
@@ -700,8 +703,13 @@ test.describe("axe and small print", () => {
 // runs longest, with the date arrows on one row and a long stranded list under them.
 test.describe("375 px: Use schedule's preview fits", () => {
   const CASES = [
-    { locale: "en-US", next: "Next", use: "Use schedule", compare: "Regular week" },
-    { locale: "fr-CA", next: "Suivant", use: "Utiliser un horaire", compare: "Semaine habituelle" },
+    { locale: "en-US", next: "Next", use: "Use seasonal hours", compare: "Regular hours" },
+    {
+      locale: "fr-CA",
+      next: "Suivant",
+      use: "Utiliser des heures saisonnières",
+      compare: "Heures habituelles",
+    },
   ];
   for (const { locale, next, use, compare } of CASES) {
     test(`the dialog and its preview in ${locale}`, async ({ mockedPage: page }) => {

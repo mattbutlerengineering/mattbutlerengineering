@@ -211,9 +211,9 @@ test.describe("Availability, the everyday edits (R1-R11)", () => {
     await firstPaint(page);
     const counter = countInteractions(page);
 
-    await counter.page.getByRole("button", { name: "Add a schedule…" }).click();
+    await counter.page.getByRole("button", { name: "Add seasonal hours…" }).click();
     const drawer = counter.page.getByRole("dialog");
-    await drawer.getByRole("textbox", { name: /Schedule name/ }).fill("Weeknights");
+    await drawer.getByRole("textbox", { name: /Seasonal hours name/ }).fill("Weeknights");
     await drawer.getByRole("button", { name: "Weekdays", exact: true }).click();
     await drawer.getByText("Friday", { exact: true }).click();
     // The chips stay in place: all seven day checkboxes are still there, Friday unticked.
@@ -242,7 +242,7 @@ test.describe("Availability, the everyday edits (R1-R11)", () => {
 
     await counter.page.getByRole("button", { name: /^Duplicate/ }).click();
     const drawer = counter.page.getByRole("dialog");
-    await drawer.getByRole("textbox", { name: /Schedule name/ }).fill("Weeknights late");
+    await drawer.getByRole("textbox", { name: /Seasonal hours name/ }).fill("Weeknights late");
     await drawer.getByRole("button", { name: "Weekdays", exact: true }).click();
     await drawer.getByText("Friday", { exact: true }).click();
     await chooseTime(counter.page, drawer, "Closes", 1, "11:30 PM");
@@ -516,7 +516,7 @@ test.describe("Availability, the everyday edits (R1-R11)", () => {
       /Regular|Lunch|Dinner|Weeknights/
     );
     await expect(page.getByTestId("week-panel")).toHaveCount(0);
-    for (const name of ["Close…", "Pause online booking", "Add a schedule…"]) {
+    for (const name of ["Close…", "Pause online booking", "Add seasonal hours…"]) {
       await expect(page.getByRole("button", { name })).toHaveCount(0);
     }
     await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);

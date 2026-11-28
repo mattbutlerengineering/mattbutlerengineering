@@ -56,7 +56,10 @@ export function tomorrow(): string {
 }
 
 /** The layer control's option (radio today; a tab is accepted too). */
-export function layerOption(page: Page, name: "Schedules" | "Calendar" | "Special dates"): Locator {
+export function layerOption(
+  page: Page,
+  name: "Seasonal hours" | "Calendar" | "Special dates"
+): Locator {
   return page.getByRole("radio", { name }).or(page.getByRole("tab", { name }));
 }
 

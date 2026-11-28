@@ -448,12 +448,12 @@ test.describe("Copy to other days", () => {
     await day(dialog, "Wednesday").click();
     await day(dialog, "Thursday").click();
     await expect(
-      dialog.getByText("Every week… changes your regular week from Nov 9.")
+      dialog.getByText("Every week… changes your regular hours from Nov 9.")
     ).toBeVisible();
     await dialog.getByRole("button", { name: "Every week…" }).click();
 
     // The regular week opens with the copied hours already in, starting with this week.
-    const drawer = counter.page.getByRole("dialog", { name: "Change regular week" });
+    const drawer = counter.page.getByRole("dialog", { name: "Change regular hours" });
     await expect(drawer).toBeVisible();
     await expect(drawer.getByRole("combobox", { name: "Starting" })).toHaveValue("Nov 9, 2026");
     await drawer.getByRole("button", { name: /^Save hours from/ }).click();
@@ -531,6 +531,6 @@ test.describe("Copy to other days", () => {
     await expect(dialog.getByRole("button", { name: "Copy", exact: true })).toBeDisabled();
     await expect(dialog.getByRole("button", { name: "Every week…" })).toBeDisabled();
     expect(store.configPuts).toEqual([]);
-    await expect(page.getByRole("dialog", { name: "Change regular week" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Change regular hours" })).toHaveCount(0);
   });
 });
