@@ -111,12 +111,13 @@ describe("withSharedSchemaCompilers", () => {
     expect(forName({ partySize: 2 })).toBe(false);
   });
 
-  it("reuses one compiled validator after Ajv reorders a shared schema's `type` union", () => {
+  it("reuses one compiled validator after a shared schema's `type` union is reordered", () => {
     const { buildValidator, buildSerializer } = compilers();
-    // Ajv normalises a nullable `type` union in place during compilation, and
-    // the external schemas Fastify hands over are the module-level objects
-    // every buildApp() registers — so the SAME registered schema serialises as
-    // ["null","string"] before the first compile and ["string","null"] after.
+    // fast-json-stringify reorders a multi-type `type` union IN PLACE while
+    // building a serialiser (`schema.type.sort(...)`, index.js:859), and the
+    // external schemas Fastify hands over are the module-level objects every
+    // buildApp() registers — so the SAME registered schema serialises as
+    // ["null","string"] on one build and ["string","null"] on the next.
     // Keying the scope on the raw serialisation therefore invalidates every
     // entry for that scope on the next buildApp(), and all ~600 route schemas
     // recompile (measured: app.ready() 1.4s instead of 70ms).
