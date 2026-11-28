@@ -203,6 +203,7 @@ describe("createErrorRateTracker", () => {
     const snap = tracker.snapshot();
     for (const ep of snap.endpoints) {
       expect(ep.errors).toBe(0);
+      expect(ep.answered).toBe(1);
     }
   });
 
@@ -434,6 +435,19 @@ describe("createErrorRateHealthCheck", () => {
     expect(result.status).toBe("degraded");
     expect(result.message).toContain("/api/v1/diluted (100%)");
     expect(result.message).not.toContain("/api/v1/thin");
+  });
+
+  it("names an endpoint whose unrounded rate is just over the threshold but rounds to it", () => {
+    const tracker = createErrorRateTracker();
+    // 1001 / 10000 = 0.1001 > 10%, but the snapshot rounds the rate to 0.1
+    for (let i = 0; i < 1001; i++) tracker.record("/api/v1/edge", 500);
+    for (let i = 0; i < 8999; i++) tracker.record("/api/v1/edge", 200);
+
+    const snap = tracker.snapshot();
+    expect(snap.degraded).toBe(true);
+    const result = createErrorRateHealthCheck(snap);
+    expect(result.status).toBe("degraded");
+    expect(result.message).toContain("/api/v1/edge");
   });
 
   it("passes through endpoints from the snapshot", () => {

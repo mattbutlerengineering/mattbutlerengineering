@@ -52,8 +52,10 @@ const MIN_ANSWERED_FOR_DEGRADATION = 5;
 const IGNORED_PATHS = new Set(["/health", "/docs", "/reference"]);
 
 // Single owner of the degradation rule, shared by the snapshot and the message.
-function isEndpointDegraded(e: Pick<EndpointErrorRate, "answered" | "rate">): boolean {
-  return e.rate > DEGRADATION_THRESHOLD && e.answered >= MIN_ANSWERED_FOR_DEGRADATION;
+// Reads the counts, not the rounded `rate`, so both callers judge the same value.
+function isEndpointDegraded(e: Pick<EndpointErrorRate, "answered" | "errors">): boolean {
+  const rate = e.answered > 0 ? e.errors / e.answered : 0;
+  return rate > DEGRADATION_THRESHOLD && e.answered >= MIN_ANSWERED_FOR_DEGRADATION;
 }
 
 // 408 (client timeout), 429 (the rate limiter working) and 499 (client closed
@@ -117,7 +119,7 @@ function createErrorRateTracker() {
         rate: Math.round(rate * 1000) / 1000,
       });
 
-      if (isEndpointDegraded({ answered, rate })) {
+      if (isEndpointDegraded({ answered, errors })) {
         degraded = true;
       }
     }

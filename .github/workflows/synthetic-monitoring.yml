@@ -401,3 +401,22 @@ jobs:
               --comment "Auto-closed: system health returned to **healthy** at $(date -u +%Y-%m-%dT%H:%M:%SZ)."
             echo "Closed issue #$ISSUE_NUM"
           done
+
+  # Real guest requests against the public demo venue (#10255). Service health
+  # reads 5xx only, so a 401/404/400 outage or a hung handler reads `ok` there.
+  guest-booking-path:
+    name: Guest Booking Path
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+        with:
+          sparse-checkout: |
+            scripts/check-guest-booking-path.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: Check dates and slots answer for a guest
+        run: |
+          set -o pipefail
+          node scripts/check-guest-booking-path.mjs | tee -a "$GITHUB_STEP_SUMMARY"
