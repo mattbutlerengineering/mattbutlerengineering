@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, Badge, Heading, Text, Spinner, Alert, Table } from "@mattbutlerengineering/rialto";
 import {
   formatSensorStatus,
+  endpointVariant,
   getSensorVariant,
   formatPercent,
   formatRatio,
@@ -220,7 +221,7 @@ function ProductionHealthPanel({
           <div key={endpoint.name} className={styles.sensorRow}>
             <Text className={styles.sensorName}>{endpoint.name}</Text>
             <div className={styles.sensorBadge}>
-              <Badge variant={endpoint.status === "healthy" ? "success" : "error"} size="sm">
+              <Badge variant={endpointVariant(endpoint.status)} size="sm">
                 {endpoint.status}
               </Badge>
             </div>

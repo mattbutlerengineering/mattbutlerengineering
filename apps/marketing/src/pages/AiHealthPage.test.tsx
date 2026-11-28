@@ -278,7 +278,8 @@ describe("AiHealthPage", () => {
             available: true,
             endpoints: [
               { name: "api-health", status: "healthy", http_code: 200, latency_ms: 120 },
-              { name: "marketing-site", status: "down", http_code: 503, latency_ms: null },
+              { name: "marketing-site", status: "unreachable", http_code: null, latency_ms: null },
+              { name: "users-health", status: "degraded", http_code: 200, latency_ms: 80 },
             ],
           },
         },
@@ -288,7 +289,10 @@ describe("AiHealthPage", () => {
     await waitFor(() => {
       expect(screen.getByText("healthy")).toHaveAttribute("data-variant", "success");
     });
-    expect(screen.getByText("down")).toHaveAttribute("data-variant", "error");
+    // The collector's own vocabulary (scripts/check-endpoint.mjs): a degraded endpoint is a
+    // warning, as on the Status page; every other non-healthy value is a failure.
+    expect(screen.getByText("unreachable")).toHaveAttribute("data-variant", "error");
+    expect(screen.getByText("degraded")).toHaveAttribute("data-variant", "warning");
     // Two Sensor Status rows, the Queue Efficiency and ACMM panels, Review Burden, PR Categories.
     const unavailableBadges = screen.getAllByText("Unavailable");
     expect(unavailableBadges.length).toBeGreaterThanOrEqual(6);

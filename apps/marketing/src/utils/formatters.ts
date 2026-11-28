@@ -62,6 +62,17 @@ export function getSensorVariant(available: boolean): "success" | "warning" {
   return available ? "success" : "warning";
 }
 
+/**
+ * Badge variant for a production-health endpoint. The statuses are the
+ * collector's (`scripts/check-endpoint.mjs`): `degraded` answers 200 with a
+ * degraded body, so it warns, as on the Status page; every other non-healthy
+ * value (`unreachable`, `error`, `client-error`, `pattern-mismatch`) failed.
+ */
+export function endpointVariant(status: string): "success" | "warning" | "error" {
+  if (status === "healthy") return "success";
+  return status === "degraded" ? "warning" : "error";
+}
+
 // --- Number / date formatters ---
 
 /**
