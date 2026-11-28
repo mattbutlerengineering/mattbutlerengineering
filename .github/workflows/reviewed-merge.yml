@@ -74,6 +74,7 @@ jobs:
       - name: Merge
         env:
           MERGE_TOKEN: ${{ secrets.AUTOMATION_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
           if [ -z "$MERGE_TOKEN" ]; then
@@ -82,6 +83,12 @@ jobs:
           fi
           jq -c 'select(.action == "merge")' decisions.jsonl | while read -r d; do
             pr=$(echo "$d" | jq -r .pr)
+            sha=$(echo "$d" | jq -r .sha)
+            # #10168: CI Gate green on the current head + a tier:* label, or no merge.
+            if ! GH_TOKEN="$GITHUB_TOKEN" node scripts/merge-guard.mjs check --pr "$pr" --sha "$sha"; then
+              echo "::warning::#$pr merge-guard refused"
+              continue
+            fi
             echo "$d" | jq '{merge_method: "squash", sha, commit_title: .commitTitle}' > "merge-$pr.json"
             if ! GH_TOKEN="$MERGE_TOKEN" gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/merge" --input "merge-$pr.json" --jq '"merged #'"$pr"' as \(.sha)"'; then
               echo "::warning::#$pr merge refused (head moved, conflict, or branch rules)"

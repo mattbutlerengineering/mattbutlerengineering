@@ -113,8 +113,13 @@ step on anything but a clean pass.
    Otherwise follow `.claude/implement-queue.md` § merge-command:
 
    ```bash
+   node scripts/merge-guard.mjs check --pr <N> --sha <headRefOid>
    gh pr merge <N> --auto --squash --delete-branch --match-head-commit <headRefOid>
    ```
+
+   Run the guard as its own Bash call first (#10168). Exit 1 means `CI Gate` is
+   not green on the current head, or no `tier:*` label is present: do not run
+   the merge line; report `held — merge-guard: <reason>`.
 
    `<headRefOid>` is the literal SHA step 1 read, the head step 4 reviewed.
    If GitHub refuses because the head moved, stop and report

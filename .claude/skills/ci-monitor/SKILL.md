@@ -175,6 +175,7 @@ Dispatch the Reviewer (per the [Reviewer Contract](../../../docs/agents/reviewer
 **On Reviewer `"pass"` (score ≥ 7):**
 
 ```bash
+node scripts/merge-guard.mjs check --pr <PR_NUMBER>   # exit 1 = refuse (#10168): do not merge
 gh pr merge <PR_NUMBER> --squash --delete-branch
 CONSECUTIVE_FAILURES=0  # reset on successful fix
 ```
