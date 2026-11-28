@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { TableShapeMetadataSchema } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { DEMO_VENUE_ID, DEMO_VENUE_SLUG, ensureDemoVenue } from "./demo-venue.js";
 
@@ -111,6 +112,17 @@ describe("ensureDemoVenue", () => {
       expect(t.minCovers).toBeLessThanOrEqual(t.maxCovers);
       expect(typeof t.shapeMetadata.x).toBe("number");
       expect(typeof t.shapeMetadata.y).toBe("number");
+    }
+  });
+
+  it("writes only shapes the read schema accepts, so tables and floor-plan responses validate (#10275)", async () => {
+    const { prisma, tx } = fakePrisma();
+    await ensureDemoVenue(prisma);
+    const created = tx.table.upsert.mock.calls.map((c) => c[0].create);
+    expect(created.length).toBeGreaterThan(0);
+    for (const t of created) {
+      const parsed = TableShapeMetadataSchema.safeParse(t.shapeMetadata);
+      expect(parsed.success, `${t.name}: ${JSON.stringify(t.shapeMetadata)}`).toBe(true);
     }
   });
 

@@ -28,7 +28,7 @@ const DEMO_TABLES = [
     minCovers: 1,
     maxCovers: 2,
     location: "window",
-    shape: { shape: "round", radius: 30, x: 80, y: 80 },
+    shape: { shape: "circle", width: 60, height: 60, x: 80, y: 80 },
   },
   {
     name: "Table 2",
@@ -37,7 +37,7 @@ const DEMO_TABLES = [
     minCovers: 1,
     maxCovers: 2,
     location: "window",
-    shape: { shape: "round", radius: 30, x: 80, y: 180 },
+    shape: { shape: "circle", width: 60, height: 60, x: 80, y: 180 },
   },
   {
     name: "Table 3",

@@ -222,6 +222,13 @@ describe("TablesClient", () => {
       await expect(makeClient().get("t1")).rejects.toBeInstanceOf(ApiValidationError);
     });
 
+    it("throws ApiValidationError when list() receives the legacy demo-venue round shape (#10275)", async () => {
+      const legacy = { ...fakeTable, shapeMetadata: { shape: "round", radius: 30, x: 80, y: 80 } };
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: [legacy], pagination: fakePagination }));
+
+      await expect(makeClient().list()).rejects.toBeInstanceOf(ApiValidationError);
+    });
+
     it("throws ApiValidationError when create() receives a malformed table", async () => {
       mockFetch.mockResolvedValueOnce(jsonResponse({ data: { id: "t1" } }));
 
