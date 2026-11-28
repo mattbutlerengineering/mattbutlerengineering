@@ -37,7 +37,7 @@ function needsOf(jobName) {
 }
 
 describe("ci.yml lint critical path", () => {
-  it.each(["build", "migrations", "rls-integration"])(
+  it.each(["build"])(
     "%s does not wait for static-checks (lint, typecheck, architecture audit)",
     (job) => {
       expect(needsOf(job)).not.toContain("static-checks");
@@ -50,24 +50,19 @@ describe("ci.yml lint critical path", () => {
 });
 
 describe("ci.yml migrations ordering", () => {
-  it("migrations waits for Prepare only (#10010: nothing consumes Typecheck output)", () => {
-    expect(needsOf("migrations")).toEqual(["prepare"]);
+  it("build, which hosts the migration checks (#10012), waits for Prepare only", () => {
+    expect(needsOf("build")).toEqual(["prepare"]);
   });
 });
 
 describe("ci.yml prepare/typecheck parallelism", () => {
-  it.each(["build", "rls-integration"])(
-    "%s uses Prepare outputs and runs alongside Typecheck",
-    (job) => {
-      expect(needsOf(job)).toContain("prepare");
-      expect(needsOf(job)).not.toContain("static-checks");
-    }
-  );
+  it.each(["build"])("%s uses Prepare outputs and runs alongside Typecheck", (job) => {
+    expect(needsOf(job)).toContain("prepare");
+    expect(needsOf(job)).not.toContain("static-checks");
+  });
 
-  it("CI Gate still requires static-checks, Build, and RLS Integration", () => {
-    expect(needsOf("ci-gate")).toEqual(
-      expect.arrayContaining(["static-checks", "build", "rls-integration"])
-    );
+  it("CI Gate still requires static-checks and Build (which hosts RLS Integration, #10012)", () => {
+    expect(needsOf("ci-gate")).toEqual(expect.arrayContaining(["static-checks", "build"]));
   });
 });
 
@@ -79,12 +74,8 @@ describe("ci.yml prepare/typecheck parallelism", () => {
  * Integrity 14:46:17-14:47:01, CI Gate 14:47:03).
  */
 describe("ci.yml integrity critical path", () => {
-  it("repo-checks (integrity, dependency sync, ratchet) does not wait for build", () => {
-    expect(needsOf("repo-checks")).not.toContain("build");
-  });
-
-  it("CI Gate still requires repo-checks", () => {
-    expect(needsOf("ci-gate")).toContain("repo-checks");
+  it("static-checks (hosting integrity, dependency sync, ratchet, #10012) does not wait for build", () => {
+    expect(needsOf("static-checks")).not.toContain("build");
   });
 });
 

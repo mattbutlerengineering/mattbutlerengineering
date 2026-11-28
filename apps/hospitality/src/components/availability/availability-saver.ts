@@ -43,6 +43,8 @@ export interface SaveRequest {
   readonly scopeConflicts?: ScopeConflictMode;
   /** Omitted: no Undo is offered. */
   readonly undoTitle?: string;
+  /** For a caller that learns its venue per call; wins over the one the hook was given. */
+  readonly venueId?: string;
 }
 
 /** The one classifier for a config-save error. */
@@ -85,7 +87,7 @@ export function refusalSentence(refusal: SaveRefusal, t: TFunction): string {
  * Failure wording and layout stay with the caller.
  */
 export function useAvailabilitySaver(
-  venueId: string,
+  venueId: string | undefined,
   opts?: {
     /** Injected here so an Undo can outlive the child that saved. */
     readonly offerUndo?: (title: string, saved: AvailabilityConfigSaveResult) => void;
@@ -96,8 +98,10 @@ export function useAvailabilitySaver(
 
   const save = async (req: SaveRequest): Promise<SaveResult> => {
     try {
+      const target = req.venueId ?? venueId;
+      if (target === undefined) throw new Error("useAvailabilitySaver: no venue to save against");
       const saved = await mutateAsync({
-        venueId,
+        venueId: target,
         body: {
           expectedVersion: req.baseVersion,
           changes: req.changes,

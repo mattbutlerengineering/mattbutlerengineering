@@ -236,12 +236,12 @@ describe("depcheck tool pin", () => {
   });
 });
 
-describe("repo-checks job (hosts Dependency Sync) in ci.yml", () => {
+describe("static-checks job (hosts Dependency Sync, #10012) in ci.yml", () => {
   // Parsed textually rather than with a YAML library, matching the precedent
   // in ci-node-matrix.test.mjs and pulumi-cli-pin.test.mjs.
   it("declares timeout-minutes", () => {
     const workflow = readFileSync(join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
-    const jobStart = workflow.indexOf("\n  repo-checks:");
+    const jobStart = workflow.indexOf("\n  static-checks:");
     expect(jobStart).toBeGreaterThan(-1);
     const rest = workflow.slice(jobStart + 1);
     const nextJob = rest.slice(1).search(/\n {2}[\w-]+:/);
