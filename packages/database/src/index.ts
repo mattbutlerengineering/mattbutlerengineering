@@ -147,13 +147,11 @@ export function createDatabase<T extends PrismaLike>(
   }
 
   function getPoolStats(): PoolStats {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const p = pool as any;
-    const total = p.totalCount ?? 0;
-    const idle = p.idleCount ?? 0;
+    const total = pool.totalCount ?? 0;
+    const idle = pool.idleCount ?? 0;
     // pg-pool has no activeCount getter; checked-out connections = total - idle.
     const active = Math.max(total - idle, 0);
-    const waiting = p.waitingCount ?? 0;
+    const waiting = pool.waitingCount ?? 0;
     return {
       total,
       active,
