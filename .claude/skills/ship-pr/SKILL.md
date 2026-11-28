@@ -44,8 +44,10 @@ step on anything but a clean pass.
    frontmatter), stop here and report `held — <label>`: nothing is written to
    the PR, no review is dispatched, and nothing is merged.
 
-   Only once holds clear, and only if `--ready` was passed, run
-   `gh pr ready <N>`.
+   Only once holds clear, and only if `--ready` was passed, confirm the
+   draft's `ci.yml` run exists (`gh run list --branch <branch> --event
+pull_request`), then run `gh pr ready <N>`. A same-second ready leaves
+   `CI Gate` `BLOCKED`; recover with `gh pr update-branch <N>` (#10282).
 
 2. **Fast-path decision.**
 
