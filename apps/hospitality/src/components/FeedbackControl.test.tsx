@@ -35,7 +35,7 @@ describe("FeedbackControl", () => {
     isAvailable.mockResolvedValue(true);
   });
 
-  it("renders nothing when the server has no feedback token", async () => {
+  it("renders nothing when the server reports feedback unavailable", async () => {
     isAvailable.mockResolvedValue(false);
     renderControl();
 
@@ -52,7 +52,7 @@ describe("FeedbackControl", () => {
   });
 
   it("shows what will be attached and submits with that context", async () => {
-    submit.mockResolvedValue({ issueNumber: 55, url: "https://github.com/o/r/issues/55" });
+    submit.mockResolvedValue({ accepted: true });
     const user = userEvent.setup();
     renderControl();
 
@@ -70,7 +70,8 @@ describe("FeedbackControl", () => {
       message: "Walk-in button is hard to find.",
       context: { app: "hospitality", route: "/reservations" },
     });
-    expect(await screen.findByText(/issue #55/)).toBeInTheDocument();
+    expect(await screen.findByText("Our team will read it.")).toBeInTheDocument();
+    expect(screen.queryByText(/issue #/)).not.toBeInTheDocument();
   });
 
   it("keeps the draft and says why when the server refuses", async () => {

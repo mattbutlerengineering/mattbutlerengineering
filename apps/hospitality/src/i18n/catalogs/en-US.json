@@ -4644,7 +4644,7 @@
     "messageHint": "At least 10 characters.",
     "messageTooShort": "Write at least 10 characters.",
     "emailLabel": "Email for follow-up",
-    "emailHint": "Optional. It is never posted publicly.",
+    "emailHint": "Optional. Used only to reply. Feedback is sent to our error-tracking service (Sentry) and is never posted publicly.",
     "emailInvalid": "Enter a valid email address.",
     "contextHeading": "We'll include:",
     "context": {
@@ -4662,7 +4662,7 @@
     "errorTitle": "We couldn't send your feedback",
     "errorBody": "Your message is still here. Check your connection and try again.",
     "successTitle": "Thanks, we got it",
-    "successBody": "Filed as issue #{{number}}."
+    "successBody": "Our team will read it."
   },
   "terminology": {
     "title": "Terminology",
