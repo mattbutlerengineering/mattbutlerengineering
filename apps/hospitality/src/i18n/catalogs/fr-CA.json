@@ -82,7 +82,7 @@
       },
       "hours": {
         "label": "Heures",
-        "description": "Votre semaine habituelle"
+        "description": "Quand vous êtes ouvert"
       },
       "settings": {
         "label": "Paramètres",
@@ -2380,7 +2380,7 @@
     "duplicate": "Dupliquer",
     "layer": {
       "regularWeek": "Heures habituelles",
-      "intro": "Votre semaine habituelle. Les autres heures saisonnières et les dates spéciales la modifient les jours qu’elles couvrent.",
+      "intro": "Votre semaine type. Les autres heures saisonnières et les dates spéciales la modifient les jours qu’elles couvrent.",
       "add": "Ajouter des heures saisonnières…",
       "other": "Autres heures saisonnières",
       "booking": "Réservation : {{rules}} · Modifier",
@@ -2817,7 +2817,7 @@
         "date": "Cette date seulement",
         "weekday": "Chaque {{weekday}} à partir du {{date}}",
         "schedule": "Partout où “{{name}}” est utilisé",
-        "regularWeekday": "Chaque {{weekday}} de la semaine habituelle"
+        "regularWeekday": "Chaque {{weekday}} des heures habituelles"
       },
       "until": "Jusqu’au",
       "noEnd": "Sans date de fin",

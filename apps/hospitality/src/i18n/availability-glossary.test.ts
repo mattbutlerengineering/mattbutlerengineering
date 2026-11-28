@@ -270,6 +270,13 @@ function at(catalog: unknown, key: string): unknown {
     );
 }
 
+/** Every string in a catalog, as [dotted key, value]. */
+function allLeaves(node: unknown, path: string): readonly (readonly [string, string])[] {
+  if (typeof node === "string") return [[path, node]];
+  if (node === null || typeof node !== "object") return [];
+  return Object.entries(node).flatMap(([k, v]) => allLeaves(v, path === "" ? k : `${path}.${k}`));
+}
+
 /** The outside keys of a catalog, placed under a governed namespace so the checker reads them. */
 function lifted(catalog: unknown): Readonly<Record<string, unknown>> {
   return {
@@ -288,13 +295,19 @@ describe("Glossary terms outside the availability namespaces (#10290)", () => {
     expect(checkAvailabilityGlossary(catalogs, NONE)).toEqual([]);
   });
 
+  // Nothing in either catalog needs the old name of the weekly pattern, so the whole catalog is checked.
   it.each([
-    ["es-MX", esMX, /semana habitual/i],
-    ["fr-CA", frCA, /semaine habituelle/i],
-  ] as const)("uses no retired wording in the %s values", (_locale, catalog, retired) => {
-    const stale = OUTSIDE_KEYS.filter((key) => retired.test(String(at(catalog, key))));
-    expect(stale).toEqual([]);
-  });
+    ["es-MX", esMX, /semanas? habitual(es)?/i],
+    ["fr-CA", frCA, /semaines? habituelles?/i],
+  ] as const)(
+    "uses the retired name of Regular hours nowhere in %s",
+    (_locale, catalog, retired) => {
+      const stale = allLeaves(catalog, "")
+        .filter(([, value]) => retired.test(value))
+        .map(([key]) => key);
+      expect(stale).toEqual([]);
+    }
+  );
 
   it.each([
     ["en-US", enUS],

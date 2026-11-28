@@ -2817,7 +2817,7 @@
         "date": "Solo esta fecha",
         "weekday": "Cada {{weekday}} desde el {{date}}",
         "schedule": "En todas partes donde se usa “{{name}}”",
-        "regularWeekday": "Todos los {{weekday}} de la semana habitual"
+        "regularWeekday": "Todos los {{weekday}} del horario habitual"
       },
       "until": "Hasta",
       "noEnd": "Sin fecha final",
