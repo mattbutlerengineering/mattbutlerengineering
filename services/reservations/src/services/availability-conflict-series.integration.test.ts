@@ -14,7 +14,7 @@ import { createClosure } from "./closure-command.js";
  * has already bumped the version (uncommitted). The conflict must report the committed version and
  * name the teammate's change, not the bump that is about to roll back.
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it.
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it.
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const RLS_SUITE_LOCK_KEY = 5369;

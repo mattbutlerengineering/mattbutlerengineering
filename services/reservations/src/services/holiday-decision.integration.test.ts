@@ -14,7 +14,7 @@ import { venueService } from "./venue.js";
  * visible nor writable under another venue's context (RLS), a row whose decision the reader
  * does not know is skipped, and deleting a venue removes its rows (the FK cascades).
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it. Shares the
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it. Shares the
  * FORCE-toggling suites' advisory lock so it never sees their window.
  */
 const DATABASE_URL = process.env.DATABASE_URL;

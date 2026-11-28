@@ -13,7 +13,7 @@ import { getClosureImpact } from "./closure-impact-store.js";
  * hold are all refused by `closure-apply`'s `targetTaken`, so the impact must propose `null` for
  * them, and a proposal it does make must be one the save accepts.
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it. Shares the FORCE-toggling
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it. Shares the FORCE-toggling
  * suites' advisory lock so it never sees their window.
  */
 const DATABASE_URL = process.env.DATABASE_URL;

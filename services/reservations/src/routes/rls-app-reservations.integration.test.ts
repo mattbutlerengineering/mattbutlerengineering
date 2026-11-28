@@ -33,7 +33,7 @@ import { withVenueScopedQueries } from "../services/venue-scoped-prisma.js";
  * RLS suites CI runs still passed (155 tests); these tests fail.
  *
  * Skips when `DATABASE_URL` is unset. CI's `test` job has no Postgres; the
- * `rls-integration` job in `.github/workflows/ci.yml` runs this file against
+ * `build` job's RLS integration step in `.github/workflows/ci.yml` runs this file against
  * a non-superuser owner role. Shares `pg_advisory_lock` key 5369 with the
  * suites that toggle FORCE.
  */

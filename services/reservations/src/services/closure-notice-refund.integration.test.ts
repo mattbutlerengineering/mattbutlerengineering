@@ -25,7 +25,7 @@ import { createInMemoryPayments } from "../transitions/in-memory.js";
  * change stays `pending` (even one estimating 0), and the job, with Stripe mocked at the
  * PaymentsPort boundary, pays what Stripe says.
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it. Shares the FORCE-toggling
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it. Shares the FORCE-toggling
  * suites' advisory lock so it never sees their window.
  */
 const DATABASE_URL = process.env.DATABASE_URL;

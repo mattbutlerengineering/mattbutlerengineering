@@ -15,7 +15,7 @@ import { TableShapeMetadataSchema } from "@mbe/types";
  * venue, not only one; a NULL-venue row documents what RLS makes unreachable. Re-running the SQL
  * proves idempotency.
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it (owner role has CREATEDB).
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it (owner role has CREATEDB).
  */
 const DATABASE_URL = process.env.DATABASE_URL;
 const MIGRATIONS = join(import.meta.dirname, "../../prisma/migrations");

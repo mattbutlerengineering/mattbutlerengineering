@@ -267,7 +267,7 @@ jobs:
         # src/lib/server/utils.ts) for every later step in this job that
         # runs `turbo` (via `pnpm typecheck`/`lint`/`build`/`turbo
         # test:coverage`). Wired into the jobs that actually invoke turbo
-        # tasks (static-checks, test, build, rls-integration) rather than the
+        # tasks (static-checks, test, build) rather than the
         # shared setup-workspace action, so jobs with no turbo task don't pay
         # for a cache server they'd never use. Pinned by commit SHA per repo
         # convention.
