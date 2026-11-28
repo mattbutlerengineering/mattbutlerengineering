@@ -81,6 +81,14 @@ describe("useAvailabilitySaver", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it("saves against the venue a request names, over the one the hook was given", async () => {
+    const { result } = setup(undefined, "venue-1");
+    await act(async () => {
+      await result.current.save({ ...REQUEST, venueId: "venue-2" });
+    });
+    expect(saveConfig.mock.calls[0]![0]).toBe("venue-2");
+  });
+
   it("maps a 409 with its winning change, version and changes since", async () => {
     saveConfig.mockRejectedValueOnce(
       problem(409, "version-conflict", { winningChange: winning, currentVersion: 8 })
