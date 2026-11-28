@@ -34,6 +34,18 @@ describe("GuestsPage search field", () => {
     expect(stacked?.[1]).toMatch(/flex:\s*none/);
   });
 
+  it("keeps the Add Guest button at its natural width, and applies that to the primary Button (#10283)", () => {
+    const button = CSS.match(/\n\.addGuest \{([^}]*)\}/)?.[1] ?? "";
+    expect(button).toMatch(/flex:\s*none/);
+    const labelled = TSX.match(/<Button\b[^>]*addGuest[^>]*>\s*\{t\("guests\.addGuest"\)\}/);
+    expect(labelled).not.toBeNull();
+  });
+
+  it("wraps the page header, so the caption never leaves it or scrolls <main> (#10283)", () => {
+    const header = CSS.match(/\n\.header \{([^}]*)\}/)?.[1] ?? "";
+    expect(header).toMatch(/flex-wrap:\s*wrap/);
+  });
+
   it("applies the class to the Input that carries the search label", () => {
     const inputs = TSX.match(/<Input\b[\s\S]*?\/>/g) ?? [];
     const searchInput = inputs.find((el) => el.includes('aria-label={t("guests.search.label")}'));
