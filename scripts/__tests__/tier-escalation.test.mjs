@@ -214,6 +214,13 @@ describe("classifyPaths: agent-instruction files are above T1 (#10174)", () => {
     expect(classifyPaths([".claude/acmm/state.json"]).tier).toBe(1);
   });
 
+  it("exempts only the exact improvement-loop log (#10416)", () => {
+    expect(classifyPaths([".claude/improvement-loop/log.md"]).tier).toBe(1);
+    expect(classifyPaths([".claude/improvement-loop/other.md"]).tier).toBe(3);
+    expect(classifyPaths([".claude/improvement-loop/log.md.bak"]).tier).toBe(3);
+    expect(classifyPaths([".github/auto-qa-tuning.json"]).tier).toBe(3);
+  });
+
   it.each(GUARDRAIL_PATHS)(
     "a %s PR with has-pr and no needs-review is not auto-mergeable",
     (path) => {

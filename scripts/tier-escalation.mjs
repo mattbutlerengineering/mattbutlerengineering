@@ -91,10 +91,17 @@ const AGENT_INSTRUCTION_FILES = new Set([
   "docs/agents-reference.md",
 ]);
 
+// Automation-only output nothing reads as instructions: the ACMM state file (#5878)
+// and the learning loop's append-only routine history (#10416). Exact paths only.
+const AUTOMATION_OUTPUT_FILES = new Set([
+  ".claude/acmm/state.json",
+  ".claude/improvement-loop/log.md",
+]);
+
 const isAgentInstructionPath = (f) =>
   AGENT_INSTRUCTION_FILES.has(f) ||
   /^docs\/routines\//.test(f) ||
-  (/^\.claude\//.test(f) && f !== ".claude/acmm/state.json");
+  (/^\.claude\//.test(f) && !AUTOMATION_OUTPUT_FILES.has(f));
 
 export const RULES = [
   // T4 — critical
