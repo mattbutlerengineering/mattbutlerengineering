@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
 import { buildApp } from "../app.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 import type { DomainServices } from "../services/domain-services.js";
 import type { FastifyInstance } from "fastify";
 
@@ -146,7 +147,11 @@ describe("Guest Routes", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // One app per describe: both services are injected mocks cleared per test,
+  // and the global rate-limit bucket is rotated per test (perTestClientIp).
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
@@ -155,11 +160,19 @@ describe("Guest Routes", () => {
     };
     app = await buildApp({ logger: false, services: { guestService, venueService } });
     await app.ready();
+    ({ nextTest } = perTestClientIp(app));
   });
 
-  afterEach(async () => {
-    await app.close();
+  beforeEach(() => {
+    nextTest();
+  });
+
+  afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
     process.env = originalEnv;
   });
 

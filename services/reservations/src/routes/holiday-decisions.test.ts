@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { VenueRoleLookup } from "@mbe/auth/fastify";
 import {
@@ -7,6 +7,7 @@ import {
   ProblemDetailsSchema,
 } from "@mbe/types";
 import { buildApp } from "../app.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -68,7 +69,12 @@ describe("holiday decision routes", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // One app per describe: the service is an injected mock reset per test, and
+  // the global rate-limit bucket is rotated per test (perTestClientIp). Tests
+  // that need role/membership lookups baked in build their own via asCaller().
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
@@ -76,11 +82,19 @@ describe("holiday decision routes", () => {
       AUTH_BYPASS_IN_TESTS: "true",
     };
     app = await appWith();
+    ({ nextTest } = perTestClientIp(app));
   });
 
-  afterEach(async () => {
-    await app.close();
+  beforeEach(() => {
+    nextTest();
+  });
+
+  afterEach(() => {
     vi.resetAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
     process.env = originalEnv;
   });
 

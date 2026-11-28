@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../app.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
 
 vi.mock("../services/database.js", async () => {
@@ -43,7 +44,12 @@ describe("Floor plan section routes", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // One app per file: the section service is an injected mock reset per test,
+  // and the global rate-limit bucket is rotated per test (perTestClientIp). The
+  // 403 test builds its own app because its membership lookup is baked in.
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
@@ -55,11 +61,19 @@ describe("Floor plan section routes", () => {
       services: { floorPlanSectionService: svc as never },
     });
     await app.ready();
+    ({ nextTest } = perTestClientIp(app));
   });
 
-  afterEach(async () => {
-    await app.close();
+  beforeEach(() => {
+    nextTest();
+  });
+
+  afterEach(() => {
     vi.resetAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
     process.env = originalEnv;
   });
 

@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
 import { buildApp } from "../app.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 import type { FastifyInstance } from "fastify";
 import type { DomainServices } from "../services/domain-services.js";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
@@ -87,7 +88,11 @@ const mockDateAvailability = [
 describe("Availability Routes", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
-  beforeEach(async () => {
+  // One app per describe: both services are injected mocks reset per test, and
+  // the global rate-limit bucket is rotated per test (perTestClientIp).
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
@@ -96,6 +101,11 @@ describe("Availability Routes", () => {
     };
     app = await buildApp({ logger: false, services: { availabilityService, venueService } });
     await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  beforeEach(() => {
+    nextTest();
     // clearAllMocks keeps unconsumed mockResolvedValueOnce queues (the 400
     // tests never reach getById) and persistent mockResolvedValue values, so
     // reset the faked services outright (#10219).
@@ -104,7 +114,7 @@ describe("Availability Routes", () => {
     vi.clearAllMocks();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
     process.env = originalEnv;
   });

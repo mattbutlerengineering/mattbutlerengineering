@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 import { buildApp } from "../app.js";
 import type { FastifyInstance } from "fastify";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
@@ -161,24 +162,36 @@ describe("GET /api/v1/reservations/metrics/daily", () => {
   // Platform admin skips the venue-membership lookup (ADR-020); these suites test wiring, not venue authz.
   const mockJWTPayload = createMockJWTPayload({ permissions: ["admin"] });
 
-  beforeEach(async () => {
+  // One app per describe: the database is a shared mock cleared per test, and
+  // the global rate-limit bucket is rotated per test (perTestClientIp).
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
       AUTH_BYPASS_IN_TESTS: "true",
     };
+    app = await buildApp({ logger: false });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  beforeEach(() => {
+    nextTest();
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: mockJWTPayload,
       protectedHeader: { alg: "RS256" },
     } as never);
-    app = await buildApp({ logger: false });
-    await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
     process.env = originalEnv;
   });
 
