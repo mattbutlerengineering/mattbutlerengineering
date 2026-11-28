@@ -7,7 +7,7 @@
 import { toJSONSchema, type ZodType } from "zod";
 
 import { UserPreferencesSchema, UserSchema } from "./user.js";
-import { ReservationSchema } from "./reservation.js";
+import { ReservationSchema, ReservationHoldSchema } from "./reservation.js";
 import {
   TableSchema,
   TableShapeMetadataSchema,
@@ -322,6 +322,9 @@ export const publicVenueConfigJsonSchema = toFastifyJsonSchema(
   PublicVenueConfigSchema
 );
 
+/** `$id` of the hand-written hold schema the reservations holds plugin registers. */
+export const RESERVATION_HOLD_SCHEMA_ID = "ReservationHold";
+
 // ── Guest schemas ─────────────────────────────────────────────
 export const guestJsonSchema = toFastifyJsonSchema("Guest", GuestSchema);
 
@@ -335,6 +338,10 @@ export const guestSegmentJsonSchema = toFastifyJsonSchema("GuestSegment", GuestS
 export const SHARED_RESPONSE_REFS: ReadonlyMap<unknown, string> = new Map<unknown, string>([
   [GuestSchema, `${guestJsonSchema.$id}#`],
   [GuestSegmentSchema, `${guestSegmentJsonSchema.$id}#`],
+  [ReservationSchema, `${reservationJsonSchema.$id}#`],
+  // Registered by the reservations holds plugin (hand-written, routes/holds.ts);
+  // that service's tests pin its `$id` to this ref.
+  [ReservationHoldSchema, `${RESERVATION_HOLD_SCHEMA_ID}#`],
 ]);
 
 export const guestRecognitionJsonSchema = toFastifyJsonSchema(

@@ -27,8 +27,9 @@ import { resolveGuestLink } from "../services/guest-link.js";
 // Session ID header name
 const SESSION_ID_HEADER = "x-session-id";
 
-// Schema for ReservationHold
-const HoldSchema = {
+// Schema for ReservationHold. Exported for the test pinning its `$id` to the
+// `ReservationHold#` ref endpoint definitions emit (`SHARED_RESPONSE_REFS`).
+export const HoldSchema = {
   $id: "ReservationHold",
   type: "object",
   description: "A temporary hold on a reservation slot",

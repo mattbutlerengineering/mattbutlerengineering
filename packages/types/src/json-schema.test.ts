@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, expectTypeOf } from "vitest";
 import { z } from "zod";
+import { ReservationSchema, ReservationHoldSchema } from "./schemas/reservation.js";
+import type { ReservationHold } from "./availability.js";
 import {
   userPreferencesJsonSchema,
   userJsonSchema,
@@ -355,8 +357,54 @@ describe("toResponseJsonSchema (endpoint definitions → Fastify response schema
   });
 
   it("maps exactly the entities whose $id the shared Fastify schemas assign", () => {
-    expect([...SHARED_RESPONSE_REFS.values()].sort()).toEqual(["Guest#", "GuestSegment#"]);
+    expect([...SHARED_RESPONSE_REFS.values()].sort()).toEqual([
+      "Guest#",
+      "GuestSegment#",
+      "Reservation#",
+      "ReservationHold#",
+    ]);
     expect(guestJsonSchema.$id).toBe("Guest");
     expect(guestSegmentJsonSchema.$id).toBe("GuestSegment");
+    expect(reservationJsonSchema.$id).toBe("Reservation");
+    // ReservationHold is registered by the holds plugin's hand-written schema
+    // (services/reservations/src/routes/holds.ts); the reservations service
+    // pins that its `$id` matches this ref.
+    expect(SHARED_RESPONSE_REFS.get(ReservationHoldSchema)).toBe("ReservationHold#");
+  });
+
+  it("emits Reservation# and ReservationHold# refs the way hand-written routes spell them", () => {
+    expect(
+      toResponseJsonSchema(
+        z.object({ data: ReservationSchema, manageToken: z.string().optional() })
+      )
+    ).toEqual({
+      type: "object",
+      properties: { data: { $ref: "Reservation#" }, manageToken: { type: "string" } },
+    });
+    expect(toResponseJsonSchema(z.object({ data: ReservationHoldSchema }))).toEqual({
+      type: "object",
+      properties: { data: { $ref: "ReservationHold#" } },
+    });
+    expect(toResponseJsonSchema(z.object({ data: z.array(ReservationSchema) }))).toEqual({
+      type: "object",
+      properties: { data: { type: "array", items: { $ref: "Reservation#" } } },
+    });
+  });
+
+  it("ReservationHoldSchema parses a hold as the holds routes return it", () => {
+    const hold = {
+      id: "h1",
+      venueId: "v1",
+      tableId: "t1",
+      date: "2026-12-01",
+      startTime: "2026-12-01T19:00:00.000Z",
+      endTime: "2026-12-01T21:00:00.000Z",
+      partySize: 4,
+      sessionId: "s1",
+      expiresAt: "2026-12-01T18:10:00.000Z",
+      createdAt: "2026-12-01T18:00:00.000Z",
+    };
+    expect(ReservationHoldSchema.parse(hold)).toEqual(hold);
+    expectTypeOf<z.infer<typeof ReservationHoldSchema>>().toEqualTypeOf<ReservationHold>();
   });
 });
