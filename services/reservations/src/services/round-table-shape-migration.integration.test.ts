@@ -96,7 +96,8 @@ describe.skipIf(!DATABASE_URL)("convert_round_table_shapes_to_circle (scratch da
     });
     await insertTable("t-a-noradius", venueA, { shape: "round", x: 1, y: 2 });
     await insertTable("t-a-null", venueA, null);
-    // venue_id NULL is invisible to every session under RLS, so no migration can reach it.
+    // A session venue that matches no row: the migration must set its own per-venue context,
+    // or FORCE RLS lets the UPDATE match zero rows and the assertions below fail.
     await scratch.query(`SELECT set_config('app.venue_id', 'none', false)`);
 
     for (const folder of folders.filter((f) => f >= CONVERT_MIGRATION)) {
