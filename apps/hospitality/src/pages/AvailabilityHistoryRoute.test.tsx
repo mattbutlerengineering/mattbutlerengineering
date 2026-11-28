@@ -141,6 +141,24 @@ describe("History at /availability/history", () => {
     expect(address(router)).toBe("/availability");
   });
 
+  it("Back from History puts focus on the hub's heading, as from every other hub page", async () => {
+    const router = renderAt("/availability");
+    await userEvent.setup().click(historyLink());
+    await waitFor(() => expect(page()).toBeInTheDocument());
+    await back(router);
+    // The hub mounts afresh, so it takes focus as on any arrival (#10292).
+    const heading = screen.getByRole("heading", { level: 1, name: "Availability" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    // And it stays there once the frames after it have run: nothing moves it to the History link.
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    await act(async () => {
+      await frame();
+      await frame();
+      await frame();
+    });
+    expect(heading).toHaveFocus();
+  });
+
   it("View day lands on the calendar with that date in the address", async () => {
     const router = renderAt("/availability/history");
     fireEvent.click(within(page()).getByRole("button", { name: "View day" }));

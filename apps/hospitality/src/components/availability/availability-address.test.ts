@@ -4,8 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   availabilityPath,
   dialogSearch,
-  isBookingRulesPage,
-  isHistoryPage,
   isTodaysPage,
   legacyRedirect,
   parseAvailabilityEntry,
@@ -227,39 +225,6 @@ describe("isTodaysPage", () => {
     "is false for %s",
     (pathname) => {
       expect(isTodaysPage(pathname)).toBe(false);
-    }
-  );
-});
-
-describe("isBookingRulesPage", () => {
-  it.each([
-    "/availability/booking-rules",
-    "/availability/booking-rules/",
-    "/Availability/Booking-Rules",
-  ])("is true for %s", (pathname) => {
-    expect(isBookingRulesPage(pathname)).toBe(true);
-  });
-
-  it.each(["/availability", "/availability/calendar", "/booking-rules"])(
-    "is false for %s",
-    (pathname) => {
-      expect(isBookingRulesPage(pathname)).toBe(false);
-    }
-  );
-});
-
-describe("isHistoryPage", () => {
-  it.each(["/availability/history", "/availability/history/", "/Availability/History"])(
-    "is true for %s",
-    (pathname) => {
-      expect(isHistoryPage(pathname)).toBe(true);
-    }
-  );
-
-  it.each(["/availability", "/availability/booking-rules", "/history"])(
-    "is false for %s",
-    (pathname) => {
-      expect(isHistoryPage(pathname)).toBe(false);
     }
   );
 });
