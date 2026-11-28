@@ -263,7 +263,11 @@ async function runVenueStage(
   } catch (err) {
     if (err instanceof ApiClientError && err.problemDetails.status === 403) {
       throw new VenueNotPermittedError(
-        localeRuntime.i18n.t("onboarding.stagePanel.venueNotPermitted")
+        localeRuntime.i18n.t(
+          err.problemDetails.type === "urn:mbe:problem:venue-cap-reached"
+            ? "onboarding.stagePanel.venueCapReached"
+            : "onboarding.stagePanel.venueNotPermitted"
+        )
       );
     }
     throw withFallback(err, localeRuntime.i18n.t("onboarding.stagePanel.venueFailed"));

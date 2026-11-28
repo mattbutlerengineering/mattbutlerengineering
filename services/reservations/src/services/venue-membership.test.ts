@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import {
   createHasAnyVenueMembership,
+  createHasManagingVenueMembership,
   createVenueMembershipLookup,
   createVenueRoleLookup,
 } from "./venue-membership.js";
@@ -143,5 +144,28 @@ describe("createVenueRoleLookup", () => {
     await expect(createVenueRoleLookup(client)("auth0|user-1", "venue-1")).rejects.toThrow(
       "db is down"
     );
+  });
+});
+
+describe("createHasManagingVenueMembership", () => {
+  it("counts only owner or manager rows for the userSub", async () => {
+    const client = makeFakePrismaClient(1);
+    const hasManaging = createHasManagingVenueMembership(client);
+
+    expect(await hasManaging("auth0|user-1")).toBe(true);
+    expect(client.venueMembership.count).toHaveBeenCalledWith({
+      where: { userSub: "auth0|user-1", role: { in: ["owner", "manager"] } },
+    });
+  });
+
+  it("resolves false when the user holds only staff rows", async () => {
+    expect(await createHasManagingVenueMembership(makeFakePrismaClient(0))("auth0|u")).toBe(false);
+  });
+
+  it("propagates a query rejection instead of resolving false", async () => {
+    const client = {
+      venueMembership: { count: vi.fn().mockRejectedValue(new Error("db is down")) },
+    } as unknown as PrismaClient;
+    await expect(createHasManagingVenueMembership(client)("auth0|u")).rejects.toThrow("db is down");
   });
 });
