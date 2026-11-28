@@ -19,6 +19,16 @@ export const PRETTIER_TARGETS = [".", ".claude/**/*.md"];
 // Passing any --ignore-path replaces prettier's defaults, so name both.
 const BASE_IGNORE_FILES = [".gitignore", ".prettierignore"];
 
+/**
+ * Name of the generated shipped-run ignore file. Ignore patterns resolve
+ * relative to the ignore file's directory, so it must live in the repo root (a
+ * tmpdir file silently matches nothing). The name is FIXED, with no pid: the
+ * experimental CLI's cache bucket id hashes the `--ignore-path` list, so a name
+ * that varies per run can never hit a warm cache. Gitignored -- see runCheck
+ * for why it is left in place rather than removed.
+ */
+export const IGNORE_FILE_NAME = ".check-prettier.ignore";
+
 /** @param {string[]} files tracked repo-relative posix paths */
 export function shippedRunIgnoreLines(files) {
   return shippedRunDirs(files).map((dir) => `${dir}/**/*.md`);
@@ -35,30 +45,27 @@ export function prettierArgs(extraIgnorePath, targets = PRETTIER_TARGETS) {
     "--check",
     // ci.yml's Build job and its `docs-format` job both restore
     // node_modules/.cache/prettier, but prettier only SKIPS unchanged files
-    // when `--cache` is passed. Without it the restore was dead weight and
-    // the check re-read the whole repo on every run (54.7s of the audit
-    // step's 69s on run 46182678874).
+    // when `--cache` is passed. Without it the restore was dead weight and the
+    // check re-read the whole repo on every run (54.7s of the audit step's 69s
+    // on run 46182678874). #10437 added `--cache`; this is the other half.
     //
-    // `--experimental-cli` is deliberately absent, and NOT because it ignores
-    // a cache -- it honours one fine. Its `cacheVersion` hashes the RESOLVED
-    // `--ignore-path` list (node_modules/prettier/internal/experimental-cli.mjs,
-    // `ignoreManualFilesPaths`), and `runCheck` below hands it a filename
-    // containing `process.pid`, so the bucket id rotates on every invocation
-    // and can never hit. Given a stable ignore filename it is much the faster
-    // option (measured 0.65s warm against this CLI's ~12s). Taking that needs
-    // its own change: a content-stable name reintroduces the collision between
-    // two concurrent runs that the pid avoids, and the experimental CLI rejects
-    // `--cache-strategy` outright, so the safety argument below would have to
-    // be re-established against its cache. Tracked for a follow-up; do not
-    // re-add the flag here without it.
-    // Pinned by scripts/__tests__/ci-prettier-cache.test.mjs.
+    // `--experimental-cli` is the CLI that can actually hit a warm cache here.
+    // It never ignored one -- its `cacheVersion` hashes the resolved
+    // `--ignore-path` list, and `runCheck` used to hand it a filename
+    // containing `process.pid`, so the bucket id rotated every invocation.
+    // With IGNORE_FILE_NAME fixed it wins on both axes (same tree, 2026-11-28):
+    // 40.9s cold / 1.5s warm against the stable CLI's 79.2s / 12.3s. It
+    // parallelises the cold pass, so there is no cache-miss penalty to trade.
+    "--experimental-cli",
     "--cache",
-    // Not the default `metadata` (mtime + size): a fresh CI checkout gives
-    // every file a new mtime, so a restored cache would never hit. Content
-    // hashing is also why a restored cache cannot false-pass -- a file whose
-    // content changed is re-checked however old the cache is.
-    "--cache-strategy",
-    "content",
+    // No `--cache-strategy`: the experimental CLI DELETED the option and exits
+    // non-zero if it is passed ("the metadata strategy is no longer
+    // supported"). That deletion is what keeps the safety argument intact --
+    // content hashing is its only strategy, so a fresh CI checkout's new mtimes
+    // are irrelevant and a file whose content changed is always re-checked.
+    // Its cache also honours a cached FALSE verdict, so a misformatted file is
+    // reported, not skipped. Verified at source level and with an
+    // mtime-held/content-changed probe; see ci-prettier-cache.test.mjs.
     ...ignores.flatMap((p) => ["--ignore-path", p]),
     ...targets,
   ];
@@ -73,23 +80,31 @@ export function runCheck(targets = PRETTIER_TARGETS) {
   })
     .split("\n")
     .filter(Boolean);
-  // Ignore patterns resolve relative to the ignore file's directory, so it
-  // must live in the repo root (a tmpdir file silently matches nothing).
-  const ignoreFile = path.join(root, `.check-prettier-${process.pid}.ignore`);
+  const ignoreFile = path.join(root, IGNORE_FILE_NAME);
+  // Written atomically and deliberately NOT removed. `process.pid` used to be
+  // in the name so two concurrent runs could not share one path; now that the
+  // name is fixed they do share it, and DELETING it is the half that would
+  // race. Prettier reads the ignore file once at startup and treats an
+  // unreadable one as empty, so a delete landing in another run's startup would
+  // silently re-check shipped-run markdown. A rename is atomic, so a concurrent
+  // reader sees either the old file or the new one and never a partial write,
+  // and two runs over one tree write identical bytes anyway.
+  const tmpFile = `${ignoreFile}.${process.pid}.tmp`;
   try {
-    fs.writeFileSync(ignoreFile, `${shippedRunIgnoreLines(tracked).join("\n")}\n`);
-    const result = spawnSync(
-      path.join(root, "node_modules/.bin/prettier"),
-      prettierArgs(ignoreFile, targets),
-      {
-        cwd: root,
-        stdio: "inherit",
-      }
-    );
-    return result.status ?? 1;
+    fs.writeFileSync(tmpFile, `${shippedRunIgnoreLines(tracked).join("\n")}\n`);
+    fs.renameSync(tmpFile, ignoreFile);
   } finally {
-    fs.rmSync(ignoreFile, { force: true });
+    fs.rmSync(tmpFile, { force: true });
   }
+  const result = spawnSync(
+    path.join(root, "node_modules/.bin/prettier"),
+    prettierArgs(ignoreFile, targets),
+    {
+      cwd: root,
+      stdio: "inherit",
+    }
+  );
+  return result.status ?? 1;
 }
 
 function main() {
