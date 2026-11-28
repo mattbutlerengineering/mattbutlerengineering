@@ -1,23 +1,23 @@
 {
   "schema": "acmm-report/v2",
-  "generatedAt": "2026-11-27T13:35:02.476Z",
+  "generatedAt": "2026-11-28T12:47:39.129Z",
   "repo": {
     "currentLevel": 5,
     "levelName": "Semi-Automated",
     "role": "Operator",
-    "lastRun": "2026-11-27T13:34:59.973Z",
+    "lastRun": "2026-11-28T12:47:37.038Z",
     "summary": {
       "detected": 73,
       "total": 83,
       "coverage": 0.8795180722891566
     },
     "behavioral": {
-      "ciFlakeRate": 0.021,
-      "agentPrAcceptanceRate": 0.9905362776025236,
-      "agentPrRevertRate": 0.0031847133757961785,
+      "ciFlakeRate": 0.016145307769929364,
+      "agentPrAcceptanceRate": 0.9841269841269841,
+      "agentPrRevertRate": 0,
       "evalPassRate": 0.8,
       "evalsStale": false,
-      "evalsLastRun": "2026-11-20T15:59:17.181Z"
+      "evalsLastRun": "2026-11-28T05:41:11.853Z"
     },
     "checks": {
       "acmm:prereq-test-suite": {
@@ -275,7 +275,7 @@
         "level": 3,
         "name": "ci-flake-rate",
         "passed": true,
-        "value": 0.021,
+        "value": 0.016145307769929364,
         "threshold": 0.2,
         "unverifiable": false
       },
@@ -283,7 +283,7 @@
         "level": 4,
         "name": "agent-pr-acceptance",
         "passed": true,
-        "value": 0.9905362776025236,
+        "value": 0.9841269841269841,
         "threshold": 0.5,
         "unverifiable": false
       },
@@ -291,7 +291,7 @@
         "level": 5,
         "name": "auto-qa-tuning-history",
         "passed": true,
-        "value": 68,
+        "value": 70,
         "threshold": 1,
         "unverifiable": false
       },
@@ -299,7 +299,7 @@
         "level": 6,
         "name": "agent-pr-revert-rate",
         "passed": true,
-        "value": 0.0031847133757961785,
+        "value": 0,
         "threshold": 0.1,
         "unverifiable": false
       },
@@ -307,7 +307,7 @@
         "level": 6,
         "name": "human-touch-ratio",
         "passed": true,
-        "value": 0.01592356687898089,
+        "value": 0.013440860215053764,
         "threshold": 0.5,
         "unverifiable": false
       }
