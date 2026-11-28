@@ -398,4 +398,43 @@ describe("AvailabilityHoursPage", () => {
     renderPage(scopeOf({ state: null, load: "loading" }));
     expect(screen.getByRole("status", { name: "Loading regular hours" })).toBeInTheDocument();
   });
+
+  // #10384: stacked (a phone), the bar sits after the draft's notes and preview so its bottom-stuck
+  // rule keeps it in view while they are read; side by side (wide) it stays the form's next Tab stop.
+  describe("save bar placement (#10384)", () => {
+    const realObserver = globalThis.ResizeObserver;
+    const widthOf = (width: number) => {
+      globalThis.ResizeObserver = class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe() {
+          this.callback([{ contentRect: { width } } as ResizeObserverEntry], this as never);
+        }
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+    };
+    afterEach(() => {
+      globalThis.ResizeObserver = realObserver;
+    });
+    const follows = (a: HTMLElement, b: HTMLElement) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    it("follows the draft notes on a narrow page once the form is dirty", () => {
+      widthOf(343);
+      renderPage(scopeOf());
+      fireEvent.click(lunchMonday());
+      expect(
+        follows(screen.getByTestId("draft-notes"), screen.getByTestId("editor-save-bar"))
+      ).toBe(true);
+    });
+
+    it("stays the form's next Tab stop, before the notes, on a wide page", () => {
+      widthOf(1100);
+      renderPage(scopeOf());
+      fireEvent.click(lunchMonday());
+      expect(
+        follows(screen.getByTestId("editor-save-bar"), screen.getByTestId("draft-notes"))
+      ).toBe(true);
+    });
+  });
 });

@@ -427,4 +427,272 @@ describe("Menu routes", () => {
       ]);
     });
   });
+
+  // Wire-contract pins for the routes' move onto typed endpoint definitions
+  // (#9657): exact bodies, so a serializer or status change cannot pass unnoticed.
+  describe("wire contract", () => {
+    const JSON_TYPE = "application/json; charset=utf-8";
+    const ITEMS = `${MENUS_URL}/menu-1/sections/sec-1/items`;
+    const SECTIONS = `${MENUS_URL}/menu-1/sections`;
+
+    const send = (
+      method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
+      url: string,
+      payload?: object
+    ) => app.inject({ method, url, headers: ADMIN, ...(payload ? { payload } : {}) });
+
+    it("answers every success body byte for byte, null fields included", async () => {
+      menuService.list.mockResolvedValueOnce([menu]);
+      menuService.create.mockResolvedValueOnce(menu);
+      menuService.update.mockResolvedValueOnce({ ...menu, name: "Lunch" });
+      menuService.createSection.mockResolvedValueOnce(section);
+      menuService.updateSection.mockResolvedValueOnce(section);
+      menuService.reorderSections.mockResolvedValueOnce([section]);
+      menuService.createItem.mockResolvedValueOnce(item);
+      menuService.updateItem.mockResolvedValueOnce(item);
+      menuService.reorderItems.mockResolvedValueOnce([item]);
+      const withSections = { ...menu, sections: [{ ...section, items: [item] }] };
+      menuService.getById.mockResolvedValueOnce(withSections);
+
+      const cases = [
+        [await send("GET", `${MENUS_URL}${Q}`), 200, { data: [menu] }],
+        [
+          await send("POST", `${MENUS_URL}${Q}`, { name: "Dinner", slug: "dinner" }),
+          201,
+          { data: menu },
+        ],
+        [await send("GET", `${MENUS_URL}/menu-1${Q}`), 200, { data: withSections }],
+        [
+          await send("PATCH", `${MENUS_URL}/menu-1${Q}`, { name: "Lunch" }),
+          200,
+          { data: { ...menu, name: "Lunch" } },
+        ],
+        [await send("POST", `${SECTIONS}${Q}`, { name: "Starters" }), 201, { data: section }],
+        [await send("PUT", `${SECTIONS}/order${Q}`, { ids: ["sec-1"] }), 200, { data: [section] }],
+        [
+          await send("PATCH", `${SECTIONS}/sec-1${Q}`, { name: "Starters" }),
+          200,
+          { data: section },
+        ],
+        [
+          await send("POST", `${ITEMS}${Q}`, { name: "Soup", priceCents: 850 }),
+          201,
+          { data: item },
+        ],
+        [await send("PUT", `${ITEMS}/order${Q}`, { ids: ["item-1"] }), 200, { data: [item] }],
+        [await send("PATCH", `${ITEMS}/item-1${Q}`, { name: "Soup" }), 200, { data: item }],
+      ] as const;
+
+      for (const [res, status, body] of cases) {
+        expect(res.statusCode).toBe(status);
+        expect(res.headers["content-type"]).toBe(JSON_TYPE);
+        expect(res.body).toBe(JSON.stringify(body));
+      }
+    });
+
+    it("answers each delete 204 with an empty body", async () => {
+      menuService.delete.mockResolvedValueOnce(true);
+      menuService.deleteSection.mockResolvedValueOnce(true);
+      menuService.deleteItem.mockResolvedValueOnce(true);
+
+      for (const url of [`${MENUS_URL}/menu-1`, `${SECTIONS}/sec-1`, `${ITEMS}/item-1`]) {
+        const res = await send("DELETE", `${url}${Q}`);
+        expect(res.statusCode).toBe(204);
+        expect(res.body).toBe("");
+      }
+    });
+
+    it("answers the 404 problem body of each not-found route", async () => {
+      menuService.getById.mockResolvedValueOnce(null);
+      menuService.update.mockResolvedValueOnce(null);
+      menuService.delete.mockResolvedValueOnce(false);
+      menuService.createSection.mockResolvedValueOnce(null);
+      menuService.reorderSections.mockResolvedValueOnce(null);
+      menuService.updateSection.mockResolvedValueOnce(null);
+      menuService.deleteSection.mockResolvedValueOnce(false);
+      menuService.createItem.mockResolvedValueOnce(null);
+      menuService.reorderItems.mockResolvedValueOnce(null);
+      menuService.updateItem.mockResolvedValueOnce(null);
+      menuService.deleteItem.mockResolvedValueOnce(false);
+
+      const detail = (res: { statusCode: number; json: () => { detail: string } }) => [
+        res.statusCode,
+        res.json().detail,
+      ];
+      expect([
+        detail(await send("GET", `${MENUS_URL}/x${Q}`)),
+        detail(await send("PATCH", `${MENUS_URL}/x${Q}`, { name: "n" })),
+        detail(await send("DELETE", `${MENUS_URL}/x${Q}`)),
+        detail(await send("POST", `${SECTIONS}${Q}`, { name: "n" })),
+        detail(await send("PUT", `${SECTIONS}/order${Q}`, { ids: ["a"] })),
+        detail(await send("PATCH", `${SECTIONS}/x${Q}`, { name: "n" })),
+        detail(await send("DELETE", `${SECTIONS}/x${Q}`)),
+        detail(await send("POST", `${ITEMS}${Q}`, { name: "n", priceCents: 1 })),
+        detail(await send("PUT", `${ITEMS}/order${Q}`, { ids: ["a"] })),
+        detail(await send("PATCH", `${ITEMS}/x${Q}`, { name: "n" })),
+        detail(await send("DELETE", `${ITEMS}/x${Q}`)),
+      ]).toEqual([
+        [404, "Menu not found"],
+        [404, "Menu not found"],
+        [404, "Menu not found"],
+        [404, "Menu not found"],
+        [404, "Menu section not found"],
+        [404, "Menu section not found"],
+        [404, "Menu section not found"],
+        [404, "Menu section not found"],
+        [404, "Menu item not found"],
+        [404, "Menu item not found"],
+        [404, "Menu item not found"],
+      ]);
+    });
+
+    it("answers the exact 404 problem body", async () => {
+      menuService.getById.mockResolvedValueOnce(null);
+      const res = await send("GET", `${MENUS_URL}/x${Q}`);
+      expect(res.json()).toEqual({
+        type: "about:blank",
+        title: "Not Found",
+        status: 404,
+        detail: "Menu not found",
+      });
+    });
+
+    it("answers the exact 409 problem body", async () => {
+      menuService.create.mockRejectedValueOnce(new MenuSlugConflictError("dinner"));
+      const res = await send("POST", `${MENUS_URL}${Q}`, { name: "Dinner", slug: "dinner" });
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "A menu with slug "dinner" already exists for this venue",
+          "status": 409,
+          "title": "Conflict",
+          "type": "about:blank",
+        }
+      `);
+    });
+
+    it("answers the exact 401 and 400 problem bodies", async () => {
+      const unauthenticated = await app.inject({ method: "GET", url: `${MENUS_URL}${Q}` });
+      expect(unauthenticated.statusCode).toBe(401);
+      expect(unauthenticated.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Missing or invalid authorization header",
+          "status": 401,
+          "title": "Unauthorized",
+          "type": "about:blank",
+        }
+      `);
+
+      const missingVenue = await send("GET", MENUS_URL);
+      expect(missingVenue.statusCode).toBe(400);
+      expect(missingVenue.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'venueId' must have required property 'venueId'",
+          "details": {
+            "validation": [
+              {
+                "instancePath": "",
+                "keyword": "required",
+                "message": "must have required property 'venueId'",
+                "params": {
+                  "missingProperty": "venueId",
+                },
+                "schemaPath": "#/required",
+              },
+            ],
+          },
+          "instance": "/api/v1/menus",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badBody = await send("POST", `${MENUS_URL}${Q}`, {
+        name: "Dinner",
+        slug: "Not A Slug",
+      });
+      expect(badBody.statusCode).toBe(400);
+      expect(badBody.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'slug' must match pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$"",
+          "details": {
+            "validation": [
+              {
+                "instancePath": "/slug",
+                "keyword": "pattern",
+                "message": "must match pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$"",
+                "params": {
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                },
+                "schemaPath": "#/properties/slug/pattern",
+              },
+            ],
+          },
+          "instance": "/api/v1/menus?venueId=venue-1",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badReorder = await send("PUT", `${SECTIONS}/order${Q}`, { ids: [] });
+      expect(badReorder.statusCode).toBe(400);
+      expect(badReorder.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'ids' must NOT have fewer than 1 items",
+          "details": {
+            "validation": [
+              {
+                "instancePath": "/ids",
+                "keyword": "minItems",
+                "message": "must NOT have fewer than 1 items",
+                "params": {
+                  "limit": 1,
+                },
+                "schemaPath": "#/properties/ids/minItems",
+              },
+            ],
+          },
+          "instance": "/api/v1/menus/menu-1/sections/order?venueId=venue-1",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+    });
+
+    it("answers the exact 403 problem body to a non-member", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: {
+          sub: "auth0|outsider",
+          iss: "https://test.auth0.com/",
+          aud: "https://api.example.com",
+          permissions: [],
+        },
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      const scopedApp = await buildApp({
+        logger: false,
+        venueMembershipLookup: vi.fn<VenueMembershipLookup>().mockResolvedValue(false),
+        services: { menuService: menuService as never },
+      });
+      await scopedApp.ready();
+      const res = await scopedApp.inject({
+        method: "GET",
+        url: `${MENUS_URL}${Q}`,
+        headers: { authorization: "Bearer outsider-token" },
+      });
+      await scopedApp.close();
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "You do not have access to this venue",
+          "status": 403,
+          "title": "Forbidden",
+          "type": "about:blank",
+        }
+      `);
+    });
+  });
 });

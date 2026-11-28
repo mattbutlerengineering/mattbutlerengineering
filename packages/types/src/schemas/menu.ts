@@ -37,6 +37,11 @@ export const MenuItemSchema = z.object({
   displayOrder: z.number().int(),
 });
 
+/** A menu with its sections, each with its items — what `GET /menus/:menuId` returns. */
+export const MenuWithSectionsSchema = MenuSchema.extend({
+  sections: z.array(MenuSectionSchema.extend({ items: z.array(MenuItemSchema) })),
+});
+
 /** Guest-facing menu summary: no status, venue id or timestamps. */
 export const PublicMenuSchema = z.object({
   id: z.string(),
@@ -100,6 +105,7 @@ export type MenuItemStatus = z.infer<typeof MenuItemStatusSchema>;
 export type Menu = z.infer<typeof MenuSchema>;
 export type MenuSection = z.infer<typeof MenuSectionSchema>;
 export type MenuItem = z.infer<typeof MenuItemSchema>;
+export type MenuWithSections = z.infer<typeof MenuWithSectionsSchema>;
 export type PublicMenu = z.infer<typeof PublicMenuSchema>;
 export type PublicMenuItem = z.infer<typeof PublicMenuItemSchema>;
 export type PublicMenuSection = z.infer<typeof PublicMenuSectionSchema>;

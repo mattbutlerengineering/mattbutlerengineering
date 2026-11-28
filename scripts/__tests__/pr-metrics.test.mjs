@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildAcceptanceEntry, filterPrsInWindow } from "../pr-metrics.mjs";
+import { buildAcceptanceEntry, fetchClosedPrsInRange, filterPrsInWindow } from "../pr-metrics.mjs";
 import { isAgentPr } from "../../plugins/acmm/scripts/agent-pr.js";
 
 /**
@@ -120,6 +120,53 @@ describe("buildAcceptanceEntry AI-PR identification", () => {
     const entry = buildAcceptanceEntry([], 90, "2026-06-10");
     expect(entry.window_days).toBe(90);
     expect(entry.date).toBe("2026-06-10");
+  });
+});
+
+describe("fetchClosedPrsInRange (#10399)", () => {
+  const searchOf = (args) => args[args.indexOf("--search") + 1];
+  const fakeClient = (respond) => {
+    const calls = [];
+    return {
+      calls,
+      pr: {
+        list: (args) => {
+          calls.push(args);
+          return respond(searchOf(args));
+        },
+      },
+    };
+  };
+  const many = (n, start = 1) => Array.from({ length: n }, (_, i) => pr(start + i));
+
+  it("scopes the query to the window with a date range search", () => {
+    const client = fakeClient(() => many(3));
+    const out = fetchClosedPrsInRange(client, "2026-11-01", "2026-11-28", 10);
+    expect(out).toHaveLength(3);
+    expect(client.calls).toHaveLength(1);
+    expect(searchOf(client.calls[0])).toBe("closed:2026-11-01..2026-11-28");
+    expect(client.calls[0]).toContain("10");
+  });
+
+  it("splits a range whose result count hits the limit instead of returning a short count", () => {
+    const client = fakeClient((s) => {
+      if (s === "closed:2026-11-01..2026-11-04") return many(4);
+      if (s === "closed:2026-11-01..2026-11-02") return many(2, 1);
+      return many(2, 3);
+    });
+    const out = fetchClosedPrsInRange(client, "2026-11-01", "2026-11-04", 4);
+    expect(out.map((p) => p.number).sort()).toEqual([1, 2, 3, 4]);
+    // Pin the halves: a gap or overlap at the midpoint would still dedupe to [1..4].
+    expect(client.calls.map(searchOf)).toEqual([
+      "closed:2026-11-01..2026-11-04",
+      "closed:2026-11-01..2026-11-02",
+      "closed:2026-11-03..2026-11-04",
+    ]);
+  });
+
+  it("throws when a single day reaches the limit", () => {
+    const client = fakeClient(() => many(4));
+    expect(() => fetchClosedPrsInRange(client, "2026-11-01", "2026-11-01", 4)).toThrow(/truncated/);
   });
 });
 

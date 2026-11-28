@@ -546,6 +546,168 @@
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
     "responseSha256": "430842b75d2d2298d82191b266e658fb10c1fc08691c0838cebe616fdfe238cd"
   },
+  "menuEndpoints.list": {
+    "method": "GET",
+    "url": "/api/v1/menus",
+    "request": {
+      "querystring": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "56400c018b8eb6775ba3b17f504f6493378e362aa224022b62cea8b6c36a6b42",
+    "responseSha256": "82dec023f54a5f0a0967f0d6f50485b6f7b9ed9523971733d481cbb2d496a79e"
+  },
+  "menuEndpoints.create": {
+    "method": "POST",
+    "url": "/api/v1/menus",
+    "request": {
+      "querystring": ["venueId"],
+      "body": ["description", "displayOrder", "name", "slug", "status"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "5fda0efcfe43b54d241bf112853ea55e0889d617d722c680a2baa4bb4756a944",
+    "responseSha256": "727ad85c0e818ee8f37500b13244477657377c4b07a59297d7b43b3c1836439e"
+  },
+  "menuEndpoints.get": {
+    "method": "GET",
+    "url": "/api/v1/menus/:menuId",
+    "request": {
+      "params": ["menuId"],
+      "querystring": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "0233ed25b54e72b2eeb1b6edf29b08ca9ae100aa4e472b4e06f56078b2f3fd33",
+    "responseSha256": "6f5732adf7b76a55823e2948841cf3e9e4954a317af4d71a6958d5919d671bda"
+  },
+  "menuEndpoints.update": {
+    "method": "PATCH",
+    "url": "/api/v1/menus/:menuId",
+    "request": {
+      "params": ["menuId"],
+      "querystring": ["venueId"],
+      "body": ["description", "displayOrder", "name", "slug", "status"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "fcdd1a5f9dd57092b32f4c0f4763bf1a55de2c4c4cf59f37455886461e86ee27",
+    "responseSha256": "1d19a54a5c649393c5ea19b37be4dc6de7646e816ab76a0fc4ee5a00e60600e2"
+  },
+  "menuEndpoints.delete": {
+    "method": "DELETE",
+    "url": "/api/v1/menus/:menuId",
+    "request": {
+      "params": ["menuId"],
+      "querystring": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "0233ed25b54e72b2eeb1b6edf29b08ca9ae100aa4e472b4e06f56078b2f3fd33",
+    "responseSha256": "2e52f863b6c24efc09c3406b5a2dc829c8ec2f35981472eef52efb16daf7fff4"
+  },
+  "menuEndpoints.createSection": {
+    "method": "POST",
+    "url": "/api/v1/menus/:menuId/sections",
+    "request": {
+      "params": ["menuId"],
+      "querystring": ["venueId"],
+      "body": ["displayOrder", "name"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "af4c785d24b13accd722cafe1cd73ee517e9fccea7524f817fc5225ade93fda0",
+    "responseSha256": "c3d1af32c21437813c2b43457e895e188fd8da71ceadb8dd26b1bf9a7dfdeb0a"
+  },
+  "menuEndpoints.reorderSections": {
+    "method": "PUT",
+    "url": "/api/v1/menus/:menuId/sections/order",
+    "request": {
+      "params": ["menuId"],
+      "querystring": ["venueId"],
+      "body": ["ids"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "d20ce33ea484c2a4d82d18550ff1af18b935b9c428a0e04b14020e7a5315ae75",
+    "responseSha256": "4e164f5bb4861b2eaa17560b5d8648254e9db499ab944098523f3a79c6fd1070"
+  },
+  "menuEndpoints.updateSection": {
+    "method": "PATCH",
+    "url": "/api/v1/menus/:menuId/sections/:sectionId",
+    "request": {
+      "params": ["menuId", "sectionId"],
+      "querystring": ["venueId"],
+      "body": ["displayOrder", "name"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "2330fb431a7ad9663de5adb6a6c41160edbedca9fdc4fe33025d17f1da63f6b4",
+    "responseSha256": "4bd7c2949672f353820e9795910b6e6eb0006d42c544511340788b66c9530be6"
+  },
+  "menuEndpoints.deleteSection": {
+    "method": "DELETE",
+    "url": "/api/v1/menus/:menuId/sections/:sectionId",
+    "request": {
+      "params": ["menuId", "sectionId"],
+      "querystring": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "9f21f0d9e3917d81d450306918b58d16b7164f458d9ea50eeef551233befe96a",
+    "responseSha256": "2e52f863b6c24efc09c3406b5a2dc829c8ec2f35981472eef52efb16daf7fff4"
+  },
+  "menuEndpoints.createItem": {
+    "method": "POST",
+    "url": "/api/v1/menus/:menuId/sections/:sectionId/items",
+    "request": {
+      "params": ["menuId", "sectionId"],
+      "querystring": ["venueId"],
+      "body": ["description", "displayOrder", "name", "priceCents", "status"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "81022e34e0c21fbfac7a751e43d131a540271b647685f26b350b16190e470c65",
+    "responseSha256": "3cce8ad415d310ec09b696130e066169aef51710e8e6bb9fbfea4f4a30419313"
+  },
+  "menuEndpoints.reorderItems": {
+    "method": "PUT",
+    "url": "/api/v1/menus/:menuId/sections/:sectionId/items/order",
+    "request": {
+      "params": ["menuId", "sectionId"],
+      "querystring": ["venueId"],
+      "body": ["ids"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "744fe37f638e881ed52d9f20348fc634ee1110eb414788fef219d26fe95a962d",
+    "responseSha256": "2c3a08f750ae70cd3d092ca6c51a22bb776cb5733ba343821d165d49f875db7b"
+  },
+  "menuEndpoints.updateItem": {
+    "method": "PATCH",
+    "url": "/api/v1/menus/:menuId/sections/:sectionId/items/:itemId",
+    "request": {
+      "params": ["itemId", "menuId", "sectionId"],
+      "querystring": ["venueId"],
+      "body": ["description", "displayOrder", "name", "priceCents", "status"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "eaafcc6837d1e4cca784d8410415eef0c194d1fa86c40220b33e670f1c7ab745",
+    "responseSha256": "c37a4e1e7a5b70cd00bb2658f0e5525b9159a44eafc9c83f11e4b2d78a4e0f28"
+  },
+  "menuEndpoints.deleteItem": {
+    "method": "DELETE",
+    "url": "/api/v1/menus/:menuId/sections/:sectionId/items/:itemId",
+    "request": {
+      "params": ["itemId", "menuId", "sectionId"],
+      "querystring": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "0c02858a29eaeb8fe8db3f3551ceff0d361121904bb2ca453444544e9b97c330",
+    "responseSha256": "2e52f863b6c24efc09c3406b5a2dc829c8ec2f35981472eef52efb16daf7fff4"
+  },
   "endOfServiceEndpoints.get": {
     "method": "GET",
     "url": "/api/v1/reservations/metrics/end-of-service",

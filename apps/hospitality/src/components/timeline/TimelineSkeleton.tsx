@@ -2,7 +2,8 @@ import { useTranslation } from "react-i18next";
 import { Skeleton, Text } from "@mattbutlerengineering/rialto";
 import styles from "./TimelineSkeleton.module.css";
 
-const HEADER_HEIGHT = 40;
+// Tracks HEADER_HEIGHT in TimelineGrid.tsx (hour band + now strip), so loading does not shift rows.
+const HEADER_HEIGHT = 68;
 const ROW_HEIGHT = 60;
 const ROW_COUNT = 5;
 
