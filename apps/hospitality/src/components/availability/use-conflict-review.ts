@@ -1,14 +1,8 @@
 import { useState } from "react";
 import type { AvailabilityConfig, AvailabilityConfigState } from "@mbe/types";
 import { reapplyDraft, scheduleChangesSince, type ScheduleChangeSince } from "./conflict-review.js";
+import { usePinnedState, winnerLoaded } from "./availability-saver.js";
 import { seedServices, type DraftService } from "./draft-changes.js";
-
-interface Baseline {
-  readonly config: AvailabilityConfig;
-  readonly version: number;
-  /** The schedule the draft's rows were seeded from, fixed when the drawer opened. */
-  readonly scheduleId: string | undefined;
-}
 
 /**
  * What the draft is. An `edit` changes a schedule that exists, so a colleague's change to that
@@ -38,6 +32,8 @@ interface Input {
   /** The name field is a rename of `scheduleId` (edit), not the name of a new schedule. */
   readonly name: string | null;
   readonly conflicted: boolean;
+  /** The version the 409 named; `null` from an older server, or while nothing is refused. */
+  readonly currentVersion: number | null;
   readonly clearConflict: () => void;
   /**
    * Replaces the draft with the answer the Manager chose. `baseline` is the version the draft was
@@ -77,18 +73,17 @@ const rowsOf = (config: AvailabilityConfig, scheduleId: string | undefined): Dra
  */
 export function useConflictReview(input: Input) {
   const { kind, state, services, name, conflicted } = input;
-  const [baseline, setBaseline] = useState<Baseline>(() => ({
-    config: state.config,
-    version: state.version,
-    scheduleId: input.scheduleId,
-  }));
-  const pinned = baseline.scheduleId;
+  const { base, rebase: rebaseState } = usePinnedState(state, false);
+  // The schedule the draft's rows were seeded from, fixed when the drawer opened.
+  const [pinnedId, setPinnedId] = useState(input.scheduleId);
+  const baseline = { config: base.config, version: base.version };
+  const pinned = pinnedId;
   const latestId = kind === "regularWeek" ? input.scheduleId : pinned;
   const nameIn = (config: AvailabilityConfig) =>
     config.schedules.find((s) => s.id === pinned)?.name ?? "";
 
   const baselineServices = rowsOf(baseline.config, pinned);
-  const loaded = state.version !== baseline.version;
+  const loaded = winnerLoaded(state, base, input.currentVersion);
   const compared =
     conflicted && loaded && kind !== "draft" && pinned && latestId
       ? scheduleChangesSince(baseline.config, state.config, pinned, latestId)
@@ -97,8 +92,10 @@ export function useConflictReview(input: Input) {
   const changes = kind === "regularWeek" ? { ...compared, gone: false } : compared;
   const review: ConflictReview | null = conflicted ? { kind, loaded, changes } : null;
 
-  const rebase = () =>
-    setBaseline({ config: state.config, version: state.version, scheduleId: input.scheduleId });
+  const rebase = () => {
+    rebaseState();
+    setPinnedId(input.scheduleId);
+  };
   const settle = (next: () => void) => {
     rebase();
     next();

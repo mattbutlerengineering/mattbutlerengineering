@@ -12,21 +12,16 @@ import {
 } from "@mattbutlerengineering/rialto";
 import { weekdayIndexOf, type ResolvedDay } from "@mbe/availability";
 import {
-  type AvailabilityChangeSummary,
-  type AvailabilityConfigSaveResult,
   type AvailabilityConfigState,
-  type ConflictChangesSince,
   type ScopeConflictMode,
   type StrandedReservation,
 } from "@mbe/types";
-import { useSaveAvailabilityConfig } from "../../hooks/useAvailability.js";
 import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useViewport } from "../../hooks/useViewport.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
 import { AvailabilityGuestPreview } from "./AvailabilityGuestPreview.js";
 import { ConflictDialog } from "./ConflictDialog.js";
-import { availabilityProblemOf } from "./conflict-problem.js";
+import { useAvailabilitySaver, usePinnedBase } from "./availability-saver.js";
 import { conflictLines } from "./conflict-lines.js";
 import { reapplyDraft, servicesChangedSince } from "./conflict-review.js";
 import { keepParked, parkedName, switchScope, type ParkedEdit } from "./scope-switch.js";
@@ -84,12 +79,6 @@ export interface AvailabilityDayEditorProps {
 }
 
 interface EditState {
-  /**
-   * The config the draft was made against. It follows reloads until the first change; from then
-   * on a refetch must not move the version a save is checked against, or the compare-and-set
-   * would stop catching someone else's change.
-   */
-  readonly base: AvailabilityConfigState;
   readonly scope: EditScope;
   readonly services: DraftService[];
   /** The rows the draft started from; the draft is dirty while it differs. */
@@ -130,7 +119,6 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
   const format = useVenueFormat();
   const phone = useViewport() === "phone";
   const offerUndo = useAvailabilityUndo();
-  const { mutateAsync, isPending } = useSaveAvailabilityConfig();
   const choiceLabelId = useId();
   const saveBlockId = useId();
 
@@ -138,23 +126,28 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
   const [failure, setFailure] = useState<Failure | null>(null);
   // A save that reaches more than one date is confirmed in a second step, never by the select.
   const [confirming, setConfirming] = useState(false);
-  // `seen` is the version the 409 reported, read by the server just before the change it names, so
-  // Overwrite goes against what the dialog shows. Absent from an older server: no Overwrite then.
-  const [conflict, setConflict] = useState<{
-    readonly winningChange: AvailabilityChangeSummary | null;
-    readonly changesSince?: ConflictChangesSince;
-    readonly seen: number | null;
-    readonly again: boolean;
-  } | null>(null);
+  // True once an Overwrite was itself refused: the dialog says it changed again.
+  const [again, setAgain] = useState(false);
+  // The base follows reloads until the first change; from then on a refetch must not move the
+  // version a save is checked against, or the compare-and-set would stop catching someone else's
+  // change. The saver reloads after a lost race.
+  const saver = useAvailabilitySaver(venueId, {
+    offerUndo: (title, saved) => offerUndo({ venueId, saved, title }),
+  });
+  const pinned = usePinnedBase(saver, { state, follow: !holdsEdits(edit) });
+  const conflict = pinned.conflict;
+  const { isPending } = saver;
 
   // Nothing to lose yet, so a reload simply replaces what the editor shows and will save against.
   // `day` is resolved from `state` by the caller, so the two rows and the version stay in step.
-  if (edit && !holdsEdits(edit) && edit.base.version !== state.version) {
+  if (edit && !holdsEdits(edit)) {
     const seed = seedServices(state.config, day, edit.scope);
-    setEdit({ ...edit, base: state, services: seed, baseline: seed, unsaved: [], overridden: [] });
+    if (!servicesEqual(edit.baseline, seed)) {
+      setEdit({ ...edit, services: seed, baseline: seed, unsaved: [], overridden: [] });
+    }
   }
 
-  const { config } = edit?.base ?? state;
+  const { config } = pinned.base;
   const scope = edit?.scope;
   const dates = useMemo(
     () => (scope ? scopeDates(scope, { config, timezone, today }) : []),
@@ -236,7 +229,6 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
     const seed = seedServices(config, day, first);
     focusRowRef.current = addService ? "new" : row;
     update({
-      base: state,
       scope: first,
       // "+ Add service" adds one: the Manager asked for a row, not for the editor around it.
       services: addService ? [...seed, nextServiceRow(seed, config)] : seed,
@@ -310,9 +302,8 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
 
   const submit = async (overwrite: boolean) => {
     if (!edit) return;
-    // Overwrite goes against the version the dialog showed, never one read at click time.
-    const expectedVersion = overwrite ? conflict?.seen : edit.base.version;
-    if (expectedVersion === null || expectedVersion === undefined) return;
+    // Overwrite goes against the version the dialog showed; an older server named none.
+    if (overwrite && conflict?.currentVersion == null) return;
     setFailure(null);
     const changes = buildDraftChanges({
       config,
@@ -323,68 +314,53 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
       leaveOut: edit.mode === "keep" && dates.length > 1 && !ruleScope ? own : [],
       today,
     });
-    let saved: AvailabilityConfigSaveResult;
-    try {
-      saved = await mutateAsync({
-        venueId,
-        body: {
-          expectedVersion,
-          changes,
-          // A single date is an explicit choice; there is nothing to keep or replace.
-          scopeConflicts: conflictMode,
-        },
-      });
-    } catch (error) {
-      rejectSave(error, overwrite);
-      return;
-    }
-    offerUndo({
-      venueId,
-      saved,
-      title:
-        previewDates.length > 1 || (scheduleId !== null && previewDates[0] !== date)
-          ? t("availability.editor.savedMany", { count: writtenCount })
-          : t("availability.editor.savedOne", {
-              date: format.formatCalendarDate(date, {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
+    const result = await pinned.save(
+      {
+        changes,
+        // A single date is an explicit choice; there is nothing to keep or replace.
+        scopeConflicts: conflictMode,
+        undoTitle:
+          previewDates.length > 1 || (scheduleId !== null && previewDates[0] !== date)
+            ? t("availability.editor.savedMany", { count: writtenCount })
+            : t("availability.editor.savedOne", {
+                date: format.formatCalendarDate(date, {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                }),
               }),
+      },
+      { overwrite }
+    );
+    switch (result.kind) {
+      case "saved":
+        setAgain(false);
+        onFinished(true);
+        return;
+      case "version_conflict":
+        setAgain(overwrite);
+        return;
+      case "invalid":
+        setFailure({ messages: result.issues.map((i) => i.message) });
+        return;
+      case "stranded":
+        setFailure({
+          messages: [
+            t(ruleScope ? "availability.editor.strandedRule" : "availability.editor.stranded", {
+              count: result.reservations.length,
             }),
-    });
-    setConflict(null);
-    onFinished(true);
-  };
-
-  const rejectSave = (error: unknown, overwrote: boolean) => {
-    const problem = availabilityProblemOf(error);
-    if (problem?.code === "version-conflict") {
-      setConflict({
-        winningChange: problem.winningChange ?? null,
-        ...(problem.changesSince ? { changesSince: problem.changesSince } : {}),
-        seen: problem.currentVersion ?? null,
-        again: overwrote,
-      });
-      // Someone else's change is in; reload so the calendar and the next edit see it.
-      onStale?.();
-    } else if (problem?.code === "invalid-config" && problem.issues?.length) {
-      setFailure({ messages: problem.issues.map((i) => i.message) });
-    } else if (problem?.code === "stranded-bookings") {
-      setFailure({
-        messages: [
-          t(ruleScope ? "availability.editor.strandedRule" : "availability.editor.stranded", {
-            count: problem.reservations?.length ?? 0,
-          }),
-        ],
-        stranded: problem.reservations ?? [],
-      });
-    } else {
-      setFailure({ messages: [describeApiError(error).detail] });
+          ],
+          stranded: result.reservations,
+        });
+        return;
+      case "failed":
+        setFailure({ messages: [result.detail] });
+        return;
     }
   };
 
   const discardMine = () => {
-    setConflict(null);
+    pinned.settle();
     onDirtyChange(false);
     onStale?.();
     onFinished(false);
@@ -393,9 +369,7 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
   // Reapply and Start over lay the draft on, or drop it for, the version that won: the one the 409
   // named, which the reload then brings in as `state` and `day`.
   const latestRows = edit ? seedServices(state.config, day, edit.scope) : [];
-  const latestLoaded =
-    edit !== null &&
-    (conflict?.seen != null ? state.version >= conflict.seen : state.version > edit.base.version);
+  const latestLoaded = edit !== null && pinned.latestLoaded;
   const draftScope = edit?.scope;
   // A schedule that was deleted or archived leaves nothing to lay the draft over.
   const scopeGone =
@@ -403,10 +377,9 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
     !state.config.schedules.some((x) => x.id === draftScope.scheduleId && !x.archivedAt);
   const settleOn = (services: DraftService[]) => {
     if (!edit) return;
-    setConflict(null);
+    pinned.settle();
     update({
       ...edit,
-      base: state,
       services,
       baseline: latestRows,
       parked: [],
@@ -755,11 +728,11 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
             onStartOver: () => settleOn(latestRows),
             ...(onStale ? { onReload: onStale } : {}),
           }}
-          ready={conflict.seen !== null}
-          changedAgain={conflict.again}
+          ready={conflict.currentVersion !== null}
+          changedAgain={again}
           onOverwrite={() => void submit(true)}
           onDiscard={discardMine}
-          onBack={() => setConflict(null)}
+          onBack={pinned.dismiss}
         />
       )}
     </Stack>
