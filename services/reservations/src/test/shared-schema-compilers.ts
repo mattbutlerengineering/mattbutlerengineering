@@ -52,12 +52,63 @@ const stockSerializerFactory = (
   fastifyRequire("@fastify/fast-json-stringify-compiler") as () => SerializerFactory
 )();
 
+/**
+ * Serialises the compiler scope (external schemas + compiler options) with
+ * every `type` union in a stable order.
+ *
+ * `fast-json-stringify` reorders a multi-type `type` union **in place** while
+ * building a serialiser: `buildMultiTypeSerializer` runs
+ * `schema.type.sort(t1 => t1 === 'null' ? -1 : 1)` (index.js:859 at 6.3.0),
+ * and `Array.prototype.sort` mutates the array it is called on. The
+ * comparator takes one argument, so it is not a well-defined ordering and the
+ * member order it leaves behind is not stable. (Ajv does not do this: its
+ * only `type`-array write is `types.push("null")` under `nullable: true`,
+ * which appends and never reorders.)
+ *
+ * The external schemas Fastify hands the compilers are the module-level JSON
+ * Schema objects that `registerSchemas` and the route plugins register on
+ * every `buildApp()`, so each build reorders a few more of those arrays, and
+ * a registered schema that serialises as `{"type":["null","string"]}` on one
+ * build serialises as `{"type":["string","null"]}` on the next. Keying the
+ * scope on the raw serialisation therefore orphans every entry cached under
+ * the previous spelling, and all ~600 route validators and serialisers
+ * recompile. Measured over 10 sequential `buildApp()` calls in one worker,
+ * `app.ready()` cost 1.4 s on a build whose scope had moved and 70 ms on one
+ * whose scope held; 4 of the 10 moved.
+ *
+ * Why sorting the key is safe — and what it must not be extended to.
+ * `type` member order is **not** semantically inert: under Fastify's default
+ * `coerceTypes`, `["null","string"]` coerces `0` to `null` where
+ * `["string","null"]` coerces it to `"0"`. What makes this sound is that the
+ * sort touches only the cache key: the schema object handed to the stock
+ * compiler is passed through untouched, so no compiled function changes. Two
+ * scopes that collide under the sorted key are therefore the same
+ * module-level schema set at two points in its own in-place reordering, and
+ * sharing one compiled function across them pins the worker to the ordering
+ * of its first build instead of recompiling against whichever spelling the
+ * shared object happens to hold — the behaviour becomes deterministic rather
+ * than drifting, which it was not before.
+ *
+ * For the same reason this must never be extended to the route-schema half of
+ * the key, nor to `anyOf`/`oneOf` branch order or property order, where order
+ * decides which branch serialises and in what order keys are emitted. Those
+ * are left exactly as given, so two genuinely different schema sets still get
+ * their own compilers.
+ */
+function scopeKey(externalSchemas: unknown, opts: unknown): string {
+  return JSON.stringify([externalSchemas, opts], (key, value) =>
+    key === "type" && Array.isArray(value) && value.every((member) => typeof member === "string")
+      ? [...value].sort()
+      : value
+  );
+}
+
 const serializerCache = new Map<string, Serializer>();
 const validatorCache = new Map<string, Validator>();
 
 const memoizedValidatorFactory: ValidatorFactory = (externalSchemas, opts) => {
   const build = stockValidatorFactory(externalSchemas, opts);
-  const scope = JSON.stringify([externalSchemas, opts]);
+  const scope = scopeKey(externalSchemas, opts);
   return (def) => {
     // `ValidatorCompiler.buildValidatorFunction` reads only `schema` — it
     // comments `method`, `url` and `httpPart` out — so the schema and the
@@ -75,7 +126,7 @@ const memoizedValidatorFactory: ValidatorFactory = (externalSchemas, opts) => {
 
 const memoizedSerializerFactory: SerializerFactory = (externalSchemas, opts) => {
   const build = stockSerializerFactory(externalSchemas, opts);
-  const scope = JSON.stringify([externalSchemas, opts]);
+  const scope = scopeKey(externalSchemas, opts);
   return (def) => {
     const { schema, httpStatus, contentType } = def;
     const key = `${scope}${JSON.stringify([schema, httpStatus, contentType])}`;

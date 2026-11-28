@@ -111,6 +111,48 @@ describe("withSharedSchemaCompilers", () => {
     expect(forName({ partySize: 2 })).toBe(false);
   });
 
+  it("reuses one compiled validator after a shared schema's `type` union is reordered", () => {
+    const { buildValidator, buildSerializer } = compilers();
+    // fast-json-stringify reorders a multi-type `type` union IN PLACE while
+    // building a serialiser (`schema.type.sort(...)`, index.js:859), and the
+    // external schemas Fastify hands over are the module-level objects every
+    // buildApp() registers — so the SAME registered schema serialises as
+    // ["null","string"] on one build and ["string","null"] on the next.
+    // Keying the scope on the raw serialisation therefore invalidates every
+    // entry for that scope on the next buildApp(), and all ~600 route schemas
+    // recompile (measured: app.ready() 1.4s instead of 70ms).
+    const before = { Table: { $id: "Table", properties: { name: { type: ["null", "string"] } } } };
+    const after = { Table: { $id: "Table", properties: { name: { type: ["string", "null"] } } } };
+
+    const first = buildValidator(before, { customOptions: {} })({
+      schema: structuredClone(BODY_SCHEMA),
+      httpPart: "body",
+    });
+    const second = buildValidator(after, { customOptions: {} })({
+      schema: structuredClone(BODY_SCHEMA),
+      httpPart: "body",
+    });
+    expect(second).toBe(first);
+
+    const firstSerializer = buildSerializer(before, {})({ schema: structuredClone(BODY_SCHEMA) });
+    const secondSerializer = buildSerializer(after, {})({ schema: structuredClone(BODY_SCHEMA) });
+    expect(secondSerializer).toBe(firstSerializer);
+  });
+
+  it("still keeps validators separate when the external schemas really differ", () => {
+    const { buildValidator } = compilers();
+    const withName = buildValidator(
+      { Table: { $id: "Table", properties: { name: { type: "string" } } } },
+      { customOptions: {} }
+    )({ schema: structuredClone(BODY_SCHEMA), httpPart: "body" });
+    const withLabel = buildValidator(
+      { Table: { $id: "Table", properties: { label: { type: "string" } } } },
+      { customOptions: {} }
+    )({ schema: structuredClone(BODY_SCHEMA), httpPart: "body" });
+
+    expect(withLabel).not.toBe(withName);
+  });
+
   it("keeps validators separate per external-schema scope", () => {
     const { buildValidator } = compilers();
     const plain = buildValidator(
