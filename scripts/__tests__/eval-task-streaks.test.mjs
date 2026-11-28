@@ -97,20 +97,51 @@ const JUDGED = { turns: 9, costUsd: 0.4, judgeResult: { passed: false, confidenc
 describe("classifyTaskStreaks: unjudged rows are skipped, never counted or resetting (#10139 review)", () => {
   it("does not count non-runs (0 turns, $0) as judged failures", () => {
     const history = [
-      at(1, [task("a", false, JUDGED)]),
-      at(2, [task("a", false, NON_RUN)]),
-      at(3, [task("a", false, NON_RUN)]),
+      at(1, [task("a", false, JUDGED), task("b", true, JUDGED)]),
+      at(2, [task("a", false, NON_RUN), task("b", true, JUDGED)]),
+      at(3, [task("a", false, NON_RUN), task("b", true, JUDGED)]),
     ];
     expect(classifyTaskStreaks(history)).toMatchObject({ status: "ok", alarms: [] });
   });
 
   it("does not count rows where the judge threw as judged failures", () => {
     const history = [
-      at(1, [task("a", false, JUDGED)]),
-      at(2, [task("a", false, JUDGE_THREW)]),
-      at(3, [task("a", false, JUDGE_THREW)]),
+      at(1, [task("a", false, JUDGED), task("b", true, JUDGED)]),
+      at(2, [task("a", false, JUDGE_THREW), task("b", true, JUDGED)]),
+      at(3, [task("a", false, JUDGE_THREW), task("b", true, JUDGED)]),
     ];
     expect(classifyTaskStreaks(history)).toMatchObject({ status: "ok", alarms: [] });
+  });
+
+  it("is undeterminable, with a reason, when every newest-row task is unjudged (#10390)", () => {
+    const history = [
+      at(1, [task("a", false, JUDGED), task("b", true, JUDGED)]),
+      at(2, [task("a", false, NON_RUN), task("b", false, JUDGE_THREW)]),
+    ];
+    const verdict = classifyTaskStreaks(history);
+    expect(verdict.status).toBe("undeterminable");
+    expect(verdict.reason).not.toBe("");
+    expect(verdict.unjudged).toEqual(["a", "b"]);
+    expect(verdict.alarms).toEqual([]);
+  });
+
+  it("lists newest-row unjudged task ids on an ok verdict (#10390)", () => {
+    const history = [
+      at(1, [task("a", true, JUDGED), task("b", true, JUDGED)]),
+      at(2, [task("a", true, JUDGED), task("b", false, NON_RUN)]),
+    ];
+    expect(classifyTaskStreaks(history)).toMatchObject({ status: "ok", unjudged: ["b"] });
+  });
+
+  it("lists unjudged task ids on an alarm verdict and an empty list when all judged (#10390)", () => {
+    const failing = [
+      at(1, [task("a", false, JUDGED), task("b", true, JUDGED)]),
+      at(2, [task("a", false, JUDGED), task("b", true, JUDGED)]),
+      at(3, [task("a", false, JUDGED), task("b", false, NON_RUN)]),
+    ];
+    expect(classifyTaskStreaks(failing)).toMatchObject({ status: "alarm", unjudged: ["b"] });
+    const healthy = [at(1, [task("a", true, JUDGED)])];
+    expect(classifyTaskStreaks(healthy)).toMatchObject({ status: "ok", unjudged: [] });
   });
 
   it("a non-run between judged failures neither counts nor resets", () => {

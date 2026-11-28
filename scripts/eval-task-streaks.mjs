@@ -99,6 +99,15 @@ export function classifyTaskStreaks(entries, { threshold = STREAK_THRESHOLD } = 
     return { status: "undeterminable", reason: "no eval history rows with tasks", alarms: [] };
   }
   const latest = usable[usable.length - 1];
+  const unjudged = latest.tasks.filter((t) => judgedOutcome(t) === null).map((t) => t.taskId);
+  if (unjudged.length === latest.tasks.length) {
+    return {
+      status: "undeterminable",
+      reason: "no task in the newest eval row has a verdict (non-runs or judge failures)",
+      alarms: [],
+      unjudged,
+    };
+  }
   const alarms = latest.tasks.flatMap(({ taskId }) => {
     const outcomes = usable.flatMap((e) => {
       const found = e.tasks.find((t) => t.taskId === taskId);
@@ -117,7 +126,7 @@ export function classifyTaskStreaks(entries, { threshold = STREAK_THRESHOLD } = 
         ]
       : [];
   });
-  return { status: alarms.length > 0 ? "alarm" : "ok", reason: "", alarms };
+  return { status: alarms.length > 0 ? "alarm" : "ok", reason: "", alarms, unjudged };
 }
 
 /** Parse and classify raw JSONL; a truncated newest line is undeterminable, never ok. */
