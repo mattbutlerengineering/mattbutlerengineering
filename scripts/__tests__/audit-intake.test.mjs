@@ -13,7 +13,9 @@ import {
   findRelated,
   hasMarker,
   matchByDesign,
+  issueListQueries,
   renderComment,
+  shouldSkip,
 } from "../audit-intake.mjs";
 
 const MARK = "Found by the daily site audit (goal: daily-mattbutlerengineering-com-audit).";
@@ -289,5 +291,41 @@ describe("analyze edge cases", () => {
     expect(text).toContain("<!-- audit-intake -->");
     expect(text).toContain("#9957");
     expect(text).toContain("needs-evidence");
+  });
+});
+
+describe("review fixes (#10455)", () => {
+  const now = new Date("2026-11-28T18:00:00Z");
+  it("skips when needs-evidence is already on the issue, so a restored ready sticks", () => {
+    expect(shouldSkip({ labels: ["needs-evidence", "ready"], comments: [] })).toBe(true);
+  });
+  it("skips when the intake comment already exists", () => {
+    expect(shouldSkip({ labels: ["ready"], comments: ["x", "<!-- audit-intake -->\n## y"] })).toBe(
+      true
+    );
+  });
+  it("does not skip a fresh issue", () => {
+    expect(shouldSkip({ labels: ["ready"], comments: ["hi"] })).toBe(false);
+  });
+  it("lists an old closed reference as context but does not fail on it", async () => {
+    const issue = { number: 5, title: "/metrics Test count", body: `see #9000\n\n${MARK}` };
+    const r = await analyze(issue, { ...deps, now });
+    expect(r.related.map((x) => x.number)).toEqual([9000]);
+    expect(r.related[0].counted).toBe(false);
+    expect(r.failed).toBe(false);
+  });
+  it("still counts a referenced issue closed inside the window", async () => {
+    const issue = { number: 5, title: "/metrics Test count", body: `see #9957\n\n${MARK}` };
+    const r = await analyze(issue, { ...deps, now });
+    expect(r.failed).toBe(true);
+  });
+  it("queries open issues plus closed since the cutoff, not a fixed newest-300", () => {
+    const q = issueListQueries(now);
+    expect(q).toHaveLength(2);
+    expect(q[0]).toEqual(expect.arrayContaining(["--state", "open"]));
+    expect(q[1]).toEqual(
+      expect.arrayContaining(["--state", "closed", "--search", "closed:>=2026-10-29"])
+    );
+    expect(q.flat()).not.toContain("300");
   });
 });

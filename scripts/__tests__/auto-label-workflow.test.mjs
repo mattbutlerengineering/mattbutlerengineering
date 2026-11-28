@@ -130,12 +130,17 @@ describe("auto-label.yml audit rule respects claimed issues (#9895)", () => {
     expect(computeLabels("[Audit] UX: slow page", [])).toContain("ready");
   });
 
-  it.each(["in-progress", "has-pr", "blocked", "tracking", "ready-for-human", "needs-human"])(
-    "does not mark an audit issue ready when it already carries %s",
-    (label) => {
-      expect(computeLabels("[Audit] UX: slow page", [label])).not.toContain("ready");
-    }
-  );
+  it.each([
+    "in-progress",
+    "has-pr",
+    "blocked",
+    "tracking",
+    "ready-for-human",
+    "needs-human",
+    "needs-evidence",
+  ])("does not mark an audit issue ready when it already carries %s", (label) => {
+    expect(computeLabels("[Audit] UX: slow page", [label])).not.toContain("ready");
+  });
 
   it("passes the issue's current labels to the script from the event payload", () => {
     expect(WORKFLOW).toMatch(

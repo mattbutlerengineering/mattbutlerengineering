@@ -157,11 +157,13 @@ export function findRelated({ number, title, body, path }, issues, now = new Dat
     const recent =
       issue.state === "OPEN" || (issue.closedAt && Date.parse(issue.closedAt) >= cutoff);
     if (referenced.has(issue.number)) {
+      // An old closed reference is context only: it is listed, never a finding.
       out.push({
         number: issue.number,
         title: issue.title,
         state: issue.state,
-        why: "referenced in the body",
+        why: recent ? "referenced in the body" : "referenced in the body; older, context only",
+        counted: Boolean(recent),
       });
       continue;
     }
@@ -177,10 +179,19 @@ export function findRelated({ number, title, body, path }, issues, now = new Dat
         title: issue.title,
         state: issue.state,
         why: `same page, shared words: ${shared.slice(0, 5).join(", ")}`,
+        counted: true,
       });
     }
   }
   return out;
+}
+
+/**
+ * True when the issue was already checked or a human has acted on the result: it
+ * carries `needs-evidence`, or the intake comment exists. A restored `ready` then sticks.
+ */
+export function shouldSkip({ labels = [], comments = [] }) {
+  return labels.includes("needs-evidence") || comments.some((c) => c.includes(COMMENT_MARKER));
 }
 
 /**
@@ -226,7 +237,8 @@ export async function analyze(
     result.notes.push(`Issue search failed (${err.message}); duplicates were not checked.`);
   }
   result.byDesign = path ? matchByDesign(path, text) : [];
-  result.failed = result.absent.length + result.related.length + result.byDesign.length > 0;
+  const counted = result.related.filter((r) => r.counted).length;
+  result.failed = result.absent.length + counted + result.byDesign.length > 0;
   return result;
 }
 
@@ -246,7 +258,9 @@ export function renderComment(result) {
     lines.push(...result.absent.map((s) => `- "${s}"`), "");
   }
   if (result.related.length > 0) {
-    lines.push("**Related issues** (open, or closed in the last 30 days):");
+    lines.push(
+      "**Related issues** (open, or closed in the last 30 days; references to older issues are context only):"
+    );
     lines.push(
       ...result.related.map(
         (r) => `- #${r.number} (${r.state.toLowerCase()}): ${r.title} (${r.why})`
@@ -288,28 +302,57 @@ export async function fetchPageSource(path, get = httpText) {
   return `${html}\n${parts.join("\n")}`;
 }
 
-function ghIssues() {
-  const out = execFileSync(
-    "gh",
+/** `gh issue list` argument sets: every open issue, plus those closed inside the window. */
+export function issueListQueries(now = new Date()) {
+  const since = new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const fields = ["--json", "number,title,state,closedAt,body"];
+  return [
+    ["issue", "list", "--state", "open", "--limit", "1000", ...fields],
     [
       "issue",
       "list",
       "--state",
-      "all",
+      "closed",
+      "--search",
+      `closed:>=${since}`,
       "--limit",
-      "300",
-      "--json",
-      "number,title,state,closedAt,body",
+      "1000",
+      ...fields,
+    ],
+  ];
+}
+
+function ghIssues() {
+  return issueListQueries().flatMap((args) =>
+    JSON.parse(execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }))
+  );
+}
+
+function ghComments(number) {
+  const out = execFileSync(
+    "gh",
+    [
+      "api",
+      `repos/${process.env.GH_REPO}/issues/${number}/comments`,
+      "--paginate",
+      "--jq",
+      ".[].body",
     ],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
   );
-  return JSON.parse(out);
+  return out ? [out] : [];
 }
 
 async function main() {
   const { ISSUE_NUMBER, ISSUE_TITLE, ISSUE_BODY, GITHUB_OUTPUT } = process.env;
   if (!hasMarker(ISSUE_BODY)) {
     process.stdout.write("No audit marker line; nothing to do.\n");
+    return;
+  }
+  const labels = JSON.parse(process.env.ISSUE_LABELS || "[]");
+  if (shouldSkip({ labels, comments: ghComments(ISSUE_NUMBER) })) {
+    process.stdout.write("Already checked (needs-evidence or intake comment); skipping.\n");
+    if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, "failed=false\n");
     return;
   }
   const result = await analyze(

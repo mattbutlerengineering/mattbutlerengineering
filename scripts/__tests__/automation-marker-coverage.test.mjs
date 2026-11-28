@@ -20,6 +20,8 @@ const SCRIPT_ALLOWLIST = {
   "reviewed-merge.mjs":
     "reads comments only; the `reviewed-merge:` first line is a parsed contract",
   "collect-shipped-features.mjs": "reads comments only",
+  "audit-intake.mjs":
+    "reads comments only; the workflow posts with GITHUB_TOKEN (bot, excluded by isBotActor())",
   "visual-diff-comment.mjs": "builds the standing-comment prefix; posting is publish-visual-diffs",
   "close-recovered-regressions.mjs": null, // marked
 };
