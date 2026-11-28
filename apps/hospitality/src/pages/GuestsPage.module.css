@@ -17,6 +17,17 @@
   flex-shrink: 0;
 }
 
+/* The search Input's wrapper is a flex item with no sizing, so it stays at the input's intrinsic
+   168px and clips longer placeholders (#10262). The longest, fr-CA "Rechercher des clients...",
+   measured 178.7px plus 26px of padding and border = 204.7px, so a 13rem (208px) basis fits it
+   and the field grows into whatever its row has left. Same approach as ReservationsPage's
+   .search: min() lets it shrink only when the row itself is narrower. At 480px and below the
+   controls stack in a column, where a basis would size the height, so it is dropped there. */
+.search {
+  flex: 1 1 13rem;
+  min-inline-size: min(100%, 13rem);
+}
+
 /* Segments grid */
 .segmentsGrid {
   display: grid;
@@ -230,5 +241,9 @@
   .headerControls {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .search {
+    flex: none;
   }
 }

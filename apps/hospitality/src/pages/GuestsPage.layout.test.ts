@@ -1,0 +1,42 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+// CSS modules are not applied in jsdom, so the sizing is pinned on the source rules (#10262).
+const CSS = readFileSync(resolve(process.cwd(), "src/pages/GuestsPage.module.css"), "utf-8");
+const TSX = readFileSync(
+  resolve(process.cwd(), "src/components/crm/SearchOrchestrator.tsx"),
+  "utf-8"
+);
+
+/**
+ * Width the longest search placeholder needs, in rem: fr-CA "Rechercher des clients..." measured
+ * 178.7px in a real browser at the input's 16px, plus 26px of padding and border.
+ */
+const LONGEST_PLACEHOLDER_REM = (178.7 + 26) / 16;
+
+/** The `.search` rule that sits outside any media query. */
+const search = CSS.match(/\n\.search \{([^}]*)\}/)?.[1] ?? "";
+
+describe("GuestsPage search field", () => {
+  it("has a flex basis that fits the longest placeholder, and grows", () => {
+    const basis = search.match(/flex:\s*1 1 ([\d.]+)rem/);
+    expect(Number(basis?.[1])).toBeGreaterThanOrEqual(LONGEST_PLACEHOLDER_REM);
+  });
+
+  it("never shrinks below that width, except to fit a narrower row", () => {
+    const floor = search.match(/min-inline-size:\s*min\(100%,\s*([\d.]+)rem\)/);
+    expect(Number(floor?.[1])).toBeGreaterThanOrEqual(LONGEST_PLACEHOLDER_REM);
+  });
+
+  it("drops the basis where the controls stack, because there it would size the height", () => {
+    const stacked = CSS.match(/@media \(max-width: 480px\) \{[\s\S]*?\.search \{([^}]*)\}/);
+    expect(stacked?.[1]).toMatch(/flex:\s*none/);
+  });
+
+  it("applies the class to the Input that carries the search label", () => {
+    const inputs = TSX.match(/<Input\b[\s\S]*?\/>/g) ?? [];
+    const searchInput = inputs.find((el) => el.includes('aria-label={t("guests.search.label")}'));
+    expect(searchInput).toMatch(/className=\{styles\.search\}/);
+  });
+});

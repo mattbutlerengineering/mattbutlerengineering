@@ -236,9 +236,10 @@ export function AdminPage() {
 
       <Divider spacing="compact" />
 
-      <Card>
+      <Card className={styles.card}>
         <div className={styles.toolbar}>
           <Input
+            className={styles.search}
             aria-label={t("admin.search.label")}
             placeholder={t("admin.search.placeholder")}
             value={searchQuery}
@@ -246,6 +247,7 @@ export function AdminPage() {
             startIcon={SearchIcon}
           />
           <SegmentedControl
+            className={styles.status}
             segments={statusSegments(t)}
             value={statusFilter}
             onChange={handleStatusFilterChange}
