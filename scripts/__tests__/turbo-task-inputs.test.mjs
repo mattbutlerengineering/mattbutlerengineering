@@ -290,3 +290,92 @@ describe("package-level typecheck inputs extend the root list", () => {
     expect(inputs[0]).toBe("$TURBO_EXTENDS$");
   });
 });
+
+/**
+ * A committed visual baseline is not an input to the app's own unit suite.
+ *
+ * The defect (#10009): root `turbo.json` declared no `inputs` for
+ * `test:coverage`, so turbo hashed `$TURBO_DEFAULT$` -- every tracked file in
+ * the package, `e2e/screenshots/*.png` among them. Measured on `main`, 50 of
+ * the 591 commits in the 7 days to 2026-11-28 changed nothing but baseline
+ * PNGs (21 hospitality, 19 marketing, 4 rialto-web, 2 rialto, 4 root-level),
+ * and `ci.yml`'s `has_code` filter excludes `*.png`, so each of those skipped
+ * the whole chain as a PR and then ran it in full on the push to `main`
+ * (`EVENT_NAME != pull_request` forces `has_code=true`). The app's vitest run
+ * cannot read a PNG, so every one of those legs re-executed a suite whose
+ * result could not have changed.
+ *
+ * Why this is not a false-pass risk, checked per app rather than assumed: no
+ * vitest file any of the three apps `include`s reads `e2e/screenshots/`.
+ * `workflow-coverage.test.ts` lists `readdirSync(__dirname)` filtered to
+ * `.spec.ts`, `noise-floor-coverage.test.ts` reads spec and CSS text, and
+ * `journey-recorder.test.ts` drives a fake page in memory.
+ *
+ * Why `scripts/turbo.json` deliberately keeps them in `$TURBO_ROOT$/apps/**`:
+ * `visual-baselines-match-ledger.test.mjs` runs
+ * `git ls-files apps/<app>/e2e/screenshots` and fails on a baseline that
+ * outlives its route (#10235). Its verdict depends on the SET of tracked PNG
+ * names, so excluding them there would let a commit that adds an orphan
+ * baseline replay a stale pass. Narrow the exclusion, never that guard.
+ */
+describe("app test:coverage hashes ignore committed visual baselines", () => {
+  /** The three apps that commit Playwright baselines under `e2e/screenshots/`. */
+  const APPS = [
+    ["@mbe/hospitality", "apps/hospitality"],
+    ["@mbe/marketing", "apps/marketing"],
+    ["@mbe/rialto-web", "apps/rialto-web"],
+  ];
+
+  /** One dry-run returns all three apps' `test:coverage` hashes. */
+  function appCoverageHashes() {
+    const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+    delete env.TURBO_TOKEN;
+    delete env.TURBO_TEAM;
+    const stdout = execFileSync(
+      TURBO_BIN,
+      ["run", "test:coverage", ...APPS.map(([pkg]) => `--filter=${pkg}`), "--dry-run=json"],
+      { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+    );
+    const { tasks } = JSON.parse(stdout);
+    return Object.fromEntries(
+      APPS.map(([pkg]) => {
+        const task = tasks.find((t) => t.taskId === `${pkg}#test:coverage`);
+        if (!task) throw new Error(`dry-run has no task ${pkg}#test:coverage`);
+        return [pkg, task.hash];
+      })
+    );
+  }
+
+  /** Newest-first is irrelevant; any one tracked baseline proves the glob. */
+  const aBaseline = (dir) => {
+    const tracked = execFileSync("git", ["ls-files", `${dir}/e2e/screenshots`], {
+      cwd: ROOT,
+      encoding: "utf8",
+    })
+      .split("\n")
+      .filter((p) => p.endsWith(".png"));
+    if (tracked.length === 0) throw new Error(`${dir} commits no baseline PNGs`);
+    return join(ROOT, tracked[0]);
+  };
+
+  const baseline = appCoverageHashes();
+
+  it.each(APPS)(
+    "%s: regenerating a baseline PNG leaves its hash unchanged",
+    { timeout: 120_000 },
+    (pkg, dir) => {
+      const mutated = withAppendedProbe(aBaseline(dir), () => appCoverageHashes());
+      expect(mutated[pkg]).toBe(baseline[pkg]);
+    }
+  );
+
+  it(
+    "a real source change still moves the hash (the exclusion is not a blanket one)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/hospitality/src/test/setup.ts");
+      const mutated = withAppendedProbe(target, () => appCoverageHashes());
+      expect(mutated["@mbe/hospitality"]).not.toBe(baseline["@mbe/hospitality"]);
+    }
+  );
+});
