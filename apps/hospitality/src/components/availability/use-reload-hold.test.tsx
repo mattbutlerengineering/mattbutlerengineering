@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { openCopyToOtherDays } from "../../test/copy-hours.js";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState } from "@mbe/types";
@@ -69,11 +69,20 @@ describe("the hold after the Manager's own save", () => {
   beforeEach(() => {
     // Faked down to the timer kinds the hold's own `setTimeout` uses. `shouldAdvanceTime` keeps
     // even those ticking in real time, so findBy's polling and react-query still fire on their
-    // own; only the helpers below jump ahead. Faking `setInterval`/`clearInterval` as well (or
-    // taking vitest's default set, which includes them) passes the first test and then leaves
-    // the Copy dialog half-faded in the DOM for every later one — 17 of 25 failed on
-    // `copyToFriday`'s wait for it to go. Measured, not deduced: the mechanism behind that
-    // carry-over is unexplained, so the set stays narrow.
+    // own; only the helpers below jump ahead.
+    //
+    // `setInterval`/`clearInterval` must stay real, and vitest's default `toFake` set — which
+    // includes them — breaks this file: the first test passes and every later one leaves the
+    // Copy dialog half-faded in the DOM and focus unmoved, so `copyToFriday`'s wait for both
+    // times out (17 of 25 failed). jsdom drives `requestAnimationFrame` and its focus fixup from
+    // one module-scope `setInterval` handle (`jsdom/lib/jsdom/browser/Window.js`,
+    // `renderingUpdateNodejsInterval`), `scheduleRenderingUpdate()` is a no-op while that handle
+    // is non-null, and the only `clearInterval` for it sits inside the callback. Faked, the
+    // handle is created on the fake clock, `vi.useRealTimers()` discards that clock without the
+    // callback ever running again, and the handle stays non-null for the rest of the file: no
+    // animation frame is ever drained again, so framer-motion's exit on the Dialog never
+    // completes. `requestAnimationFrame` and `performance` stay real for the same reason —
+    // jsdom passes `performance.now()` into those callbacks.
     vi.useFakeTimers({
       shouldAdvanceTime: true,
       toFake: ["setTimeout", "clearTimeout", "Date"],
@@ -126,8 +135,9 @@ describe("the hold after the Manager's own save", () => {
   const edit = () => screen.getByRole("button", { name: "Edit Lunch" });
   /**
    * The button appears only once the hold has lasted `HOLD_OFFER_MS`. Jumps that on fake time
-   * instead of sleeping it: the calls below spent ~20 of this file's 34 seconds asleep, on the
-   * CI leg that sets the critical path (#10009).
+   * instead of sleeping it: the 11 calls below, plus the one explicit sleep, spent ~12 of this
+   * file's 34 seconds asleep (the hold starts during `copyToFriday`, so each call only ever
+   * waited the remainder), on the CI leg that sets the critical path (#10009).
    */
   const findReload = async () => {
     await act(async () => {
@@ -146,14 +156,18 @@ describe("the hold after the Manager's own save", () => {
     const dialog = await openCopyToOtherDays();
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Saturday" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Copy to Sat" }));
-    await vi.waitFor(() => expect(edit()).toHaveAttribute("aria-disabled", "true"));
+    // Testing Library's `waitFor`, not vitest's: vitest's polls real time AND spends 50 ms of
+    // fake time per poll, so it would burn the hold's own clock here and leave the age guard in
+    // "offers no reload during a normal reload" with almost no margin. This one polls on the
+    // unfaked `setInterval` and moves no fake time, so only the jumps below do.
+    await waitFor(() => expect(edit()).toHaveAttribute("aria-disabled", "true"));
     await act(async () => {
       await Promise.resolve();
     });
     // The Dialog hands focus back to the control that opened it in an animation frame after it
     // closes. Until that frame has passed, focus is still on its way, and a test that moves focus
     // now races it. Wait for the dialog to be gone and for focus to have landed.
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(
         screen.queryByRole("dialog", { name: /Copy .* to other days/ })
       ).not.toBeInTheDocument();
