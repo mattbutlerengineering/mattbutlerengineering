@@ -52,7 +52,7 @@ export interface ScheduleEditorTarget {
 }
 
 /** The heading the page moves focus to once quick setup's save has landed. */
-export const REGULAR_WEEK_HEADING_ID = "availability-regular-week-heading";
+const REGULAR_WEEK_HEADING_ID = "availability-regular-week-heading";
 
 /**
  * The Schedules layer (ux.md S-Avail2): the regular week as an editable form with its guest
