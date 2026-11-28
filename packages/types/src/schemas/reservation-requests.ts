@@ -208,7 +208,7 @@ export const UpdateTablePositionsBodySchema = z.object({
   positions: z.array(
     z.object({
       tableId: z.string(),
-      shapeMetadata: JsonObjectSchema,
+      shapeMetadata: TableShapeMetadataSchema,
     })
   ),
 });
