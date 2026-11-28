@@ -6,6 +6,7 @@ import { formatMinute } from "./format-minute.js";
 import { serviceDayInstant } from "./instant.js";
 import { validateConfig } from "./validate-config.js";
 import { resolveDay } from "./resolve-day.js";
+import { runPipeline } from "./pipeline/run-pipeline.js";
 import { judge, listSlots, type BookingChannel, type BookingSnapshot } from "./slots.js";
 
 /**
@@ -331,6 +332,70 @@ describe("engine correctness (property)", () => {
       { numRuns: 300 }
     );
   });
+});
+
+// ── The pipeline (ADR-037) against judge ───────────────────────────────────────────────────────
+
+/** Limits that make soft verdicts reachable: the generated scenarios carry no settings. */
+const limitsArb = fc.record({
+  partySize: fc.integer({ min: 1, max: 5 }),
+  maxPartySize: fc.option(fc.integer({ min: 1, max: 4 }), { nil: undefined }),
+  maxCoversPerSlot: fc.option(fc.integer({ min: 1, max: 6 }), { nil: undefined }),
+  reason: fc.constantFrom(undefined, "  ", "Regular"),
+});
+
+describe("pipeline agrees with judge (property)", () => {
+  it("reaches the same verdict for every probed instant, channel and override", () => {
+    fc.assert(
+      fc.property(scenarioArb, limitsArb, ({ date, snapshot }, limits) => {
+        const withLimits: BookingSnapshot = {
+          ...snapshot,
+          settings: {
+            ...(limits.maxPartySize === undefined ? {} : { maxPartySize: limits.maxPartySize }),
+            ...(limits.maxCoversPerSlot === undefined
+              ? {}
+              : { pacingRules: [{ maxCoversPerSlot: limits.maxCoversPerSlot }] }),
+          },
+        };
+        const base = serviceDayInstant(date, 0, snapshot.timezone)?.getTime();
+        if (base === undefined) return;
+        // Absolute 15-minute steps over the date and its past-midnight tail, one nudged off-grid.
+        for (let step = 0; step < 120; step++) {
+          for (const nudge of [0, 300_000]) {
+            const start = new Date(base + step * 900_000 + nudge);
+            for (const channel of CHANNELS) {
+              const request = {
+                start,
+                partySize: limits.partySize,
+                channel,
+                ...(limits.reason === undefined ? {} : { override: { reason: limits.reason } }),
+              };
+              const verdict = judge(withLimits, request, NOW);
+              const result = runPipeline(withLimits, request, NOW);
+              const label = `${start.toISOString()} ${channel} ${verdict.kind}`;
+              if (verdict.kind === "ok") {
+                expect(result.outcome, label).toBe("available");
+                expect(result.overridden, label).toBeUndefined();
+              } else if (verdict.kind === "ok_with_override") {
+                expect(result.outcome, label).toBe("available");
+                expect([...(result.overridden ?? [])].sort(), label).toEqual(
+                  [...verdict.limits].sort()
+                );
+              } else if (verdict.kind === "soft") {
+                expect(result.outcome, label).toBe(
+                  channel === "phone" ? "needs_override" : "unavailable"
+                );
+                expect([...result.softLimits].sort(), label).toEqual([...verdict.limits].sort());
+              } else {
+                expect(result.outcome, label).toBe("unavailable");
+              }
+            }
+          }
+        }
+      }),
+      { numRuns: 150 }
+    );
+  }, 60_000);
 });
 
 // ── Legacy configs: the pre-change functions as the oracle ─────────────────────────────────────
