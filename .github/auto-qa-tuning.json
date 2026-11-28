@@ -493,11 +493,17 @@
       "trigger": "threshold-auto-tuner",
       "adjustments": ["acmm: 1.974 → 1.999 (headroom)", "ci-fix: 1.315 → 1.321 (headroom)"],
       "note": "Auto-tuned 2 sensor threshold(s) from verification results: acmm, ci-fix."
+    },
+    {
+      "date": "2026-11-28",
+      "trigger": "threshold-auto-tuner",
+      "adjustments": ["acmm: 1.999 → 2 (headroom)", "ci-fix: 1.321 → 1.322 (headroom)"],
+      "note": "Auto-tuned 2 sensor threshold(s) from verification results: acmm, ci-fix."
     }
   ],
   "sensorSensitivity": {
-    "ci-fix": 1.321,
-    "acmm": 1.999,
+    "ci-fix": 1.322,
+    "acmm": 2,
     "bug": 0.9
   }
 }
