@@ -136,12 +136,6 @@ describe("Table Routes", () => {
       AUTH_AUDIENCE: "https://api.example.com",
       AUTH_BYPASS_IN_TESTS: "true",
     };
-    // #10219: a nested describe sets a persistent `resolveVenueId` value
-    // ("venue-own"), and `clearAllMocks` keeps it, so under shuffled order the
-    // table routes resolved the wrong venue and returned 404. Restore the
-    // module default before every test.
-    vi.mocked(resolveVenueId).mockReset();
-    vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
     stubEvents = new ReservationEventEmitter();
     vi.spyOn(stubEvents, "emitTableUpdated");
     app = await buildApp({
@@ -155,6 +149,12 @@ describe("Table Routes", () => {
 
   beforeEach(() => {
     nextTest();
+    // #10219: a nested describe sets a persistent `resolveVenueId` value
+    // ("venue-own"), and `clearAllMocks` keeps it, so under shuffled order the
+    // table routes resolved the wrong venue and returned 404. Restore the
+    // module default before every test (this runs per test, not once per file).
+    vi.mocked(resolveVenueId).mockReset();
+    vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
   });
 
   afterEach(() => {
