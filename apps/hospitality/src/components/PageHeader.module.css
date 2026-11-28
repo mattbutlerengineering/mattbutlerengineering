@@ -6,6 +6,13 @@
   margin-block-end: var(--rialto-space-md);
 }
 
+/* The title takes focus only from script (useFocusAfter, tabIndex -1) so a screen reader lands on
+   the new page. It is not a control, so it gets no ring; :focus rather than :focus-visible because
+   script focus after a keyboard action would still match :focus-visible (#10263). */
+.header h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
 .withAside {
   display: flex;
   justify-content: space-between;
