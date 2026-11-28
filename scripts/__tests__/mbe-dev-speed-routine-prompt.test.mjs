@@ -24,13 +24,13 @@ const frontmatter = Object.fromEntries(
 const LEDGER_ISSUE = 10180;
 
 describe("docs/routines/mbe-dev-speed.md", () => {
-  it("documents the hourly cadence the live trigger runs on", () => {
+  it("documents the every-3-hours cadence the live trigger runs on", () => {
     expect(frontmatter).toMatchObject({
       trigger_id: "trig_01VrmRCQDPuMKjcrbuP7sj2t",
-      cron: "57 * * * *",
+      cron: "57 */3 * * *",
     });
     expect(JSON.parse(read("scripts/routines/mbe-dev-speed.json")).periodDays).toBe(1);
-    expect(read("docs/scheduled-tasks.md")).toContain("hourly at :57 (`57 * * * *`");
+    expect(read("docs/scheduled-tasks.md")).toContain("every 3 hours at :57 (`57 */3 * * *`");
   });
 
   it("measures with the script's flags, never the newest-N window", () => {
