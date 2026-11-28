@@ -73,8 +73,8 @@ const depositProperties = {
  * staff once `FORCE ROW LEVEL SECURITY` lands. Each route therefore resolves
  * the venue through the deposit's own reservation and declares it with
  * `venueScoped` (`./venue-scope.ts`), which runs the deposit work inside that
- * context. This ADDS venue resolution; it does not replace `requireAdmin`,
- * which still gates all six routes.
+ * context. This ADDS venue resolution. `requireAdmin` still gates the four
+ * writes; `venueScoped`'s "member" access gates the three reads (#9942).
  *
  * An unresolvable venue — reservation deleted, or `Reservation.venueId` NULL —
  * fails closed with a 404 rather than proceeding venue-less. The deposit is

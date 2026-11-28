@@ -150,6 +150,39 @@ describe("deposit routes: venue membership vs platform admin (#9942)", () => {
     });
   });
 
+  describe("the venue is resolved from the entity, never from the client's venueId", () => {
+    it("denies a member of venue A who names venue A but addresses a reservation of venue B", async () => {
+      vi.mocked(resolveVenueId).mockImplementation(async (kind, key) =>
+        kind === "reservation" && key === "res_B" ? "venue_B" : null
+      );
+      lookup.mockImplementation(async (_user, venueId) => venueId === "venue_A");
+
+      const response = await app.inject({
+        method: "GET",
+        url: `${BASE}?reservationId=res_B&venueId=venue_A`,
+        headers: AUTH,
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(lookup).toHaveBeenCalledWith(expect.anything(), "venue_B");
+      expect(lookup).not.toHaveBeenCalledWith(expect.anything(), "venue_A");
+      expect(mockDepositDb.findUnique).not.toHaveBeenCalled();
+      expect(mockDepositDb.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("resolves ?reservationId= through the reservation", async () => {
+      await app.inject({ method: "GET", url: BY_RESERVATION, headers: AUTH });
+
+      expect(resolveVenueId).toHaveBeenCalledWith("reservation", "res_1");
+    });
+
+    it("resolves /:id through the deposit", async () => {
+      await app.inject({ method: "GET", url: `${BASE}/dep_1`, headers: AUTH });
+
+      expect(resolveVenueId).toHaveBeenCalledWith("deposit", "dep_1");
+    });
+  });
+
   describe("write routes keep the platform-admin gate", () => {
     it.each([
       ["POST /deposits", "POST", BASE, { reservationId: "res_1", amountCents: 5000 }],
