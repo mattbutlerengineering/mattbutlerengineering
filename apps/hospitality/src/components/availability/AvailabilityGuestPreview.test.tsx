@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { axe } from "vitest-axe";
@@ -90,18 +90,30 @@ function liveRegion(): HTMLElement {
   return region;
 }
 
-/** Waits out the debounce; results are then awaited with findBy. */
+/**
+ * Jumps the debounce; results are then awaited with findBy. Fake time, not a real
+ * 450 ms sleep per call: this file called `settle` ~35 times and spent 16 of its 21
+ * seconds asleep, on the CI leg that sets the critical path (#10009).
+ */
 async function settle() {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, DEBOUNCE + 50));
+    await vi.advanceTimersByTimeAsync(DEBOUNCE + 50);
   });
 }
 
 describe("AvailabilityGuestPreview", () => {
   beforeEach(() => {
+    // `shouldAdvanceTime` keeps the clock ticking in real time as well, so everything
+    // that is not this debounce — findBy's polling, react-query, the rialto Select's
+    // animation frame — still fires on its own, exactly as it did on real timers.
+    // Only `settle` jumps ahead.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     previewConfig.mockReset();
     previewConfig.mockResolvedValue(result());
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("prints the first and last time a guest can book, not the close", async () => {
