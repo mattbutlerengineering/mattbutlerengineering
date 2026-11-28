@@ -17,6 +17,8 @@ import { NightOfCard } from "../components/manage-reservation/NightOfCard.js";
 import { PartyInviteCard } from "../components/manage-reservation/PartyInviteCard.js";
 import { VenueCancelledCard } from "../components/manage-reservation/VenueCancelledCard.js";
 import { CancelReservationDialog } from "../components/timeline/CancelReservationDialog.js";
+import { evaluateCancellationQuote, withQuotedFeeNote } from "../hooks/useCancellationQuote.js";
+import { useVenuePolicy } from "../hooks/useVenuePolicy.js";
 import { buildReservationIcs, downloadIcsFile } from "../utils/ics.js";
 import { buildGoogleCalendarUrl, buildOutlookCalendarUrl } from "../utils/calendarLinks.js";
 import { specialRequestsText } from "../utils/reservation-display.js";
@@ -131,6 +133,24 @@ function ManageReservationPageContent() {
     currencyCode: "USD",
   });
 
+  // A guest can be charged a late/no-show fee on self-service cancel (server:
+  // reservation-cancellation.ts evaluates one whenever the manage-token route's
+  // initiator isn't "staff" — which, reached by manage token rather than a staff
+  // session, it never is here) — quote it before they confirm, the same quote
+  // TimelinePage shows staff. Reads `useVenuePolicy` directly rather than through
+  // `useCancellationQuote`, whose `isAdmin` derivation needs an auth session this
+  // guest page doesn't have.
+  const { policy: cancellationPolicy, currencyCode } = useVenuePolicy(data?.venue?.slug);
+  const cancellationQuote = data?.reservation
+    ? evaluateCancellationQuote(
+        cancellationPolicy,
+        new Date(data.reservation.startTime),
+        currencyCode?.toLowerCase() ?? "usd",
+        undefined,
+        "guest"
+      )
+    : null;
+
   // Ticks so the night-of layout switches at venue midnight and the signal window opens and closes.
   const now = useNow(NIGHT_OF_TICK_MS);
 
@@ -153,7 +173,7 @@ function ManageReservationPageContent() {
   const handleCancelConfirm = async (reason: string, note: string): Promise<void> => {
     await publicApiClient.reservations.cancelManaged(token!, {
       cancellationReason: reason,
-      cancellationNote: note,
+      cancellationNote: withQuotedFeeNote(note, cancellationQuote),
     });
     await refetch();
     setShowCancelDialog(false);
@@ -442,6 +462,7 @@ function ManageReservationPageContent() {
               setShowCancelDialog(false);
               returnFocusTo(cancelTriggerRef.current);
             }}
+            quote={cancellationQuote}
           />
         )}
       </Stack>

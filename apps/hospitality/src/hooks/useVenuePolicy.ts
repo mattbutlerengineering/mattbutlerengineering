@@ -1,43 +1,60 @@
 /**
- * Fetches the venue cancellation policy for use in the staff cancel dialog.
+ * Fetches the venue cancellation policy for use in a cancel dialog — the staff
+ * timeline dialog and the guest self-service manage-reservation page.
  *
  * Uses the public `/public/v1/venues/:slug` endpoint (same source as the booking
- * widget) which is the only API surface that exposes deposit/policy fields.
- * No auth required, but we still use the api client for consistency.
+ * widget) which is the only API surface that exposes deposit/policy fields. No
+ * auth required, so this uses `usePublicApiClient` rather than the authenticated
+ * client — the guest manage-reservation page renders with no `AuthProvider`
+ * nearby, and the staff dashboard's own session token would be wasted on a
+ * request that never checks it.
  */
 import { useQuery } from "@tanstack/react-query";
 import { reportHandledError } from "@mbe/sentry/react";
-import { useApiClient } from "./useApiClient.js";
+import { usePublicApiClient } from "./usePublicApiClient.js";
 import type { CancellationPolicy } from "@mbe/cancellation-policy";
 
 const VENUE_POLICY_QUERY_KEY = "venue-policy" as const;
+
+interface VenuePolicyResult {
+  policy: CancellationPolicy | null;
+  /** The venue's currency, read from the same fetch — lets a caller format a fee without a second request. */
+  currencyCode: string | null;
+}
+
+const NO_POLICY: VenuePolicyResult = { policy: null, currencyCode: null };
 
 /**
  * Returns the cancellation policy for a venue by slug.
  * Returns `null` when no deposit is enabled or policy fields are absent.
  */
-export function useVenuePolicy(slug: string | undefined): {
-  policy: CancellationPolicy | null;
+export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
   isLoading: boolean;
 } {
-  const api = useApiClient();
+  const api = usePublicApiClient();
 
   const query = useQuery({
     queryKey: [VENUE_POLICY_QUERY_KEY, slug],
-    queryFn: async (): Promise<CancellationPolicy | null> => {
-      if (!slug) return null;
+    queryFn: async (): Promise<VenuePolicyResult> => {
+      if (!slug) return NO_POLICY;
       try {
-        const { deposit } = await api.venues.getPublicConfig(slug);
-        if (!deposit.enabled || deposit.amountCents == null) return null;
+        const config = await api.venues.getPublicConfig(slug);
+        const { deposit } = config;
+        if (!deposit.enabled || deposit.amountCents == null) {
+          return { policy: null, currencyCode: config.currencyCode };
+        }
         return {
-          depositAmountCents: deposit.amountCents,
-          freeCancellationHours: deposit.freeCancellationHours,
-          lateCancellationFeePercent: deposit.lateCancellationFeePercent,
-          noShowFeePercent: deposit.noShowFeePercent,
+          policy: {
+            depositAmountCents: deposit.amountCents,
+            freeCancellationHours: deposit.freeCancellationHours,
+            lateCancellationFeePercent: deposit.lateCancellationFeePercent,
+            noShowFeePercent: deposit.noShowFeePercent,
+          },
+          currencyCode: config.currencyCode,
         };
       } catch (error) {
         reportHandledError(error, "venue-policy");
-        return null;
+        return NO_POLICY;
       }
     },
     enabled: !!slug,
@@ -45,7 +62,8 @@ export function useVenuePolicy(slug: string | undefined): {
   });
 
   return {
-    policy: query.data ?? null,
+    policy: query.data?.policy ?? null,
+    currencyCode: query.data?.currencyCode ?? null,
     isLoading: query.isLoading,
   };
 }
