@@ -708,6 +708,129 @@
     "requestSha256": "0c02858a29eaeb8fe8db3f3551ceff0d361121904bb2ca453444544e9b97c330",
     "responseSha256": "2e52f863b6c24efc09c3406b5a2dc829c8ec2f35981472eef52efb16daf7fff4"
   },
+  "floorPlanEndpoints.list": {
+    "method": "GET",
+    "url": "/api/v1/floor-plans",
+    "request": {
+      "querystring": ["limit", "page", "venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "60f9a31d6c356f83ff1cafd0cbda06973260023781d8e88d8d4c7dd8ddadb9c6",
+    "responseSha256": "0bbfdcfc63a2d6d1bcfcbf49e0d4f97f71b2aef0d1b9c56b1a350b716c8fe7b7"
+  },
+  "floorPlanEndpoints.getActiveForVenue": {
+    "method": "GET",
+    "url": "/api/v1/floor-plans/venue/:venueId/active",
+    "request": {
+      "params": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "ae387b2bc0b71adb9a1e6241f87dae98cccad819000512b1b2a878365135cd15",
+    "responseSha256": "a9b456388669cd08bd006a18dd45370d87354d62e047015dae6861a3da474f5f"
+  },
+  "floorPlanEndpoints.get": {
+    "method": "GET",
+    "url": "/api/v1/floor-plans/:id",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "a9b456388669cd08bd006a18dd45370d87354d62e047015dae6861a3da474f5f"
+  },
+  "floorPlanEndpoints.create": {
+    "method": "POST",
+    "url": "/api/v1/floor-plans",
+    "request": {
+      "body": ["isActive", "layoutJson", "name", "venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "eea9ceb45b3c362ce437802f804027453815834c7be33760352d697fdc78173c",
+    "responseSha256": "6c25abdd5ff8fbf3d02052c20cc640e8e8f506223ce6beb0a7ba7c99bb6a1c16"
+  },
+  "floorPlanEndpoints.clone": {
+    "method": "POST",
+    "url": "/api/v1/floor-plans/:id/clone",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "6c25abdd5ff8fbf3d02052c20cc640e8e8f506223ce6beb0a7ba7c99bb6a1c16"
+  },
+  "floorPlanEndpoints.update": {
+    "method": "PATCH",
+    "url": "/api/v1/floor-plans/:id",
+    "request": {
+      "params": ["id"],
+      "body": ["isActive", "layoutJson", "name"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "7a31aac6b9f3650494a638aa83d6164de7f5d251e4a6ceb6252c0c8268b8312a",
+    "responseSha256": "a9b456388669cd08bd006a18dd45370d87354d62e047015dae6861a3da474f5f"
+  },
+  "floorPlanEndpoints.activate": {
+    "method": "POST",
+    "url": "/api/v1/floor-plans/:id/activate",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "a9b456388669cd08bd006a18dd45370d87354d62e047015dae6861a3da474f5f"
+  },
+  "floorPlanEndpoints.updateTablePositions": {
+    "method": "POST",
+    "url": "/api/v1/floor-plans/tables/positions",
+    "request": {
+      "body": ["floorPlanId", "positions"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a182b1238b9f650dc6f420e6d8d0dfa044819a3920f5396a6f00d2108e62ffe0",
+    "responseSha256": "1a9bd3f02cd52a234ae8593350194b3c5c8eb94545114dc00b4aab70034b255a"
+  },
+  "floorPlanEndpoints.assignTable": {
+    "method": "POST",
+    "url": "/api/v1/floor-plans/tables/:tableId/assign",
+    "request": {
+      "params": ["tableId"],
+      "body": ["floorPlanId", "shapeMetadata"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "0b6eef922b1c6fa5e84a26ae3fa85b9dca8457eaaecfd59ec65842e8b2236bf1",
+    "responseSha256": "7064ccf727daf36550ed76aeeef7671612a1798effdcb590516cbda95275b952"
+  },
+  "floorPlanEndpoints.removeTable": {
+    "method": "POST",
+    "url": "/api/v1/floor-plans/tables/:tableId/remove",
+    "request": {
+      "params": ["tableId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "66a877be5a415b8313cb50bc75970264eede157dca01ade646ab196402cc55cd",
+    "responseSha256": "7064ccf727daf36550ed76aeeef7671612a1798effdcb590516cbda95275b952"
+  },
+  "floorPlanEndpoints.delete": {
+    "method": "DELETE",
+    "url": "/api/v1/floor-plans/:id",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "2e52f863b6c24efc09c3406b5a2dc829c8ec2f35981472eef52efb16daf7fff4"
+  },
   "endOfServiceEndpoints.get": {
     "method": "GET",
     "url": "/api/v1/reservations/metrics/end-of-service",
