@@ -220,6 +220,18 @@ describe("AvailabilityHoursPage", () => {
     expect(saveButton()).toBeEnabled();
   });
 
+  it("keeps the heading outline in order once the draft's guest preview shows (#10379)", async () => {
+    renderPage(scopeOf());
+    fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-02" } });
+    const preview = await screen.findByRole("heading", { name: "Guest preview" });
+    // Under the page's h1, not the h3 it is inside a dialog's h2.
+    expect(preview.tagName).toBe("H2");
+    const levels = screen.getAllByRole("heading").map((h) => Number(h.tagName.slice(1)));
+    levels.forEach((level, i) => {
+      if (i > 0) expect(level - levels[i - 1]!).toBeLessThanOrEqual(1);
+    });
+  });
+
   it("puts Save within 6 Tab presses of the open service's closing time", async () => {
     // Walkthrough 10's venue: Dinner every day, on the shared days, beside Lunch on weekdays.
     let n = 0;

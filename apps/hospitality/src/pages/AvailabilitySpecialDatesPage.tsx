@@ -9,10 +9,12 @@ import {
 import { SpecialDatesTab } from "../components/availability/SpecialDatesTab.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
+import { useAvailabilityConfig } from "../hooks/useAvailability.js";
 import { useVenueFloorPlanSections } from "../hooks/useFloorPlans.js";
 import { useAvailabilityScope, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
-import styles from "./AvailabilityClosuresPage.module.css";
+import { describeApiError } from "../lib/describe-api-error.js";
+import styles from "./AvailabilitySpecialDatesPage.module.css";
 
 /**
  * `availability/special-dates` (#9944 S2c): the special dates and holidays list, a page of its own
@@ -56,6 +58,9 @@ function SpecialDatesBody({ scope }: { readonly scope: AvailabilityScope }) {
     [sections.data]
   );
   const navigate = useNavigate();
+  // A failed refresh of the hours on hand: the list's drawers offer Retry (`onStale`) beside it.
+  const config = useAvailabilityConfig({ venueId });
+  const reloadError = config.data && config.error ? describeApiError(config.error).detail : null;
   if (!venueId) {
     return (
       <Text variant="body" color="secondary">
@@ -86,6 +91,7 @@ function SpecialDatesBody({ scope }: { readonly scope: AvailabilityScope }) {
       timezone={scope.timezone}
       today={scope.today}
       onStale={refresh}
+      reloadError={reloadError}
       isManager={scope.isManager}
       sectionNames={sectionNames}
       onOpenDay={(date) => void navigate(availabilityPath({ view: "calendar", date }))}
