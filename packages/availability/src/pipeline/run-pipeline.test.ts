@@ -1,6 +1,6 @@
 import type { AvailabilityConfig, DateRule } from "@mbe/types";
 import { describe, expect, it } from "vitest";
-import type { BookingSnapshot, EngineTable } from "../slots.js";
+import { judge, type BookingSnapshot, type EngineTable } from "../slots.js";
 import { GATES, REASON_CODES } from "./reason-codes.js";
 import { runPipeline } from "./run-pipeline.js";
 
@@ -351,5 +351,54 @@ describe("runPipeline", () => {
       NOW
     );
     expect(result).toMatchObject({ outcome: "available", serviceDate: DATE });
+  });
+
+  describe("agrees with judge on paths the property test does not generate", () => {
+    const closedDay = withRules({ id: "c", kind: "closure", targetKind: "venue", startsOn: DATE });
+
+    it("moves a booking kept through a closure within its service date (keep_notify)", () => {
+      const request = { ...phone("18:00"), movingFrom: at("17:30") };
+      expect(judge(closedDay, request, NOW).kind).toBe("ok");
+      expect(runPipeline(closedDay, request, NOW).outcome).toBe("available");
+      // Without movingFrom the closure still refuses, in both.
+      expect(judge(closedDay, phone("18:00"), NOW).kind).toBe("hard");
+      expect(runPipeline(closedDay, phone("18:00"), NOW).outcome).toBe("unavailable");
+    });
+
+    it("keeps table blocks in force for a kept booking", () => {
+      const blocked = withRules(
+        { id: "c", kind: "closure", targetKind: "venue", startsOn: DATE },
+        { id: "t", kind: "closure", targetKind: "tables", tableIds: ["t-4"], startsOn: DATE }
+      );
+      const request = { ...phone("18:00"), movingFrom: at("17:30"), tableId: "t-4" };
+      expect(judge(blocked, request, NOW)).toEqual({ kind: "hard", reason: "table_blocked" });
+      const result = runPipeline(blocked, request, NOW);
+      expect(result).toMatchObject({ outcome: "unavailable", code: "no_table", stoppedAt: 8 });
+      expect(result.steps[7]?.facts).toMatchObject({ tableIssue: "table_blocked" });
+    });
+
+    it("names the table problem for a table that is too small, not a clash", () => {
+      const request = { ...phone("17:00", 3), tableId: "t-2" };
+      expect(judge(snapshot(), request, NOW)).toEqual({
+        kind: "hard",
+        reason: "table_unavailable",
+      });
+      const result = runPipeline(snapshot(), request, NOW);
+      expect(result).toMatchObject({ outcome: "unavailable", code: "no_table" });
+      expect(result.steps[7]?.facts).toMatchObject({ tableIssue: "table_unavailable" });
+    });
+  });
+
+  it("gives an online guest past last seating the soft code, as a refusal and not an override", () => {
+    // judge says outside_service here; ADR-037 and ADR-039 give it its own code, so a caller
+    // that reads the outcome (not the code) cannot mistake it for something staff may override.
+    expect(judge(snapshot(), online("19:00"), NOW)).toEqual({
+      kind: "hard",
+      reason: "outside_service",
+    });
+    expect(runPipeline(snapshot(), online("19:00"), NOW)).toMatchObject({
+      outcome: "unavailable",
+      code: "after_last_seating",
+    });
   });
 });
