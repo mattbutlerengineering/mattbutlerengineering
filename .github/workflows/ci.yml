@@ -25,7 +25,7 @@ on:
   # Bare workflow_dispatch trigger — lets other workflows (e.g. drift-fix.yml)
   # dispatch a CI run on a branch after a GITHUB_TOKEN-created PR, working
   # around GitHub's anti-recursion rule (workflow_dispatch is a documented
-  # exception). Every job below is event-agnostic; the migrations job's
+  # exception). Every job below is event-agnostic; the build job's migration
   # dry-run steps are pull_request-only at the step level, so a dispatch run
   # still completes and reports CI Gate on the dispatched ref's head SHA.
   workflow_dispatch:
