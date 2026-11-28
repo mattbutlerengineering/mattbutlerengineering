@@ -1,50 +1,3 @@
-## 2026-11-14 — mbe-evening (implement-queue)
-
-Phase 0 preflight: `main` green (0 failures in last 5 runs), `main-strictness.mjs` → `strict: true`, base-freshness → `fresh` (0 commits behind, ~2h old). No open PRs or `in-progress` issues needed straggler handling (merge train empty).
-
-Phase 1 claim: **0 issues claimed.** Only one `ready` issue existed (#8864 "Availability hierarchy"), and it carries `needs-human` — a page redefinition call ("this isn't really venue setup... redefine what it actually is"), not an independently implementable task. No batch composed, no workers dispatched, no `metrics/queue-telemetry.jsonl` rows to persist this iteration.
-
-## 2026-11-14 — mbe-evening (progress-tracker)
-
-### Metrics
-
-| Metric                                                    | Value                                                                  | Band                  |
-| --------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------- |
-| Created (7d, audit+ci-fix)                                | 40 (20 audit + 20 ci-fix)                                              | —                     |
-| Closed (7d, audit+ci-fix)                                 | 30 (16 audit + 14 ci-fix)                                              | —                     |
-| Closure Rate                                              | 75.0%                                                                  | Yellow (50-80%)       |
-| Time-to-Close (mean)                                      | ~13.4h                                                                 | Green (<24h)          |
-| Agent Success (has-pr/(has-pr+failed), snapshot)          | 4/4 = 100% (after this run's auto-retry)                               | Green (>70%)          |
-| CI Pass (main, last 20 runs, skipped excluded)            | 13/13 completed non-skipped = 100%                                     | Green                 |
-| Queue (ready, open)                                       | 2 (was 1 at Step-1 claim time; #8566 re-queued by this step)           | Green (<5)            |
-| Stale (ready>7d)                                          | 0                                                                      | Green                 |
-| Blocked (agent-failed, open)                              | 0 (was 1; auto-retried this run)                                       | Green                 |
-| Skipped (agent-skip, open)                                | 0                                                                      | Green                 |
-| Daily/7d Spend (attributed, `agent-spend/sessions.jsonl`) | $0 today, $2.44 (7d, 6 sessions)                                       | Green                 |
-| Queue worker usage (7d, `queue-telemetry.jsonl`)          | 6 sessions, 1,169,635 tokens, **cost unknown** (74 rows missing usage) | not $0 — unattributed |
-| Cost/Issue                                                | unknown (no attributed $ to divide)                                    | —                     |
-
-### Patterns
-
-- **Nothing to claim, for a legitimate reason.** Step 1 (implement-queue) found exactly one `ready` issue, and it's `needs-human`: "redefine what [the venue-setup page] actually is" is a product/design call, not a mechanical implementation task. Zero issues claimed is the correct outcome here, not a queue failure.
-- **`apps-visual.yml` ("Apps Visual Regression") instability persists into its 3rd day.** #8781 (51.5% failure rate) and #8780 (3 consecutive main-push failures) were already open and unresolved in yesterday's (2026-11-13) log entry; still open today. This is now a 3-day-consistent pattern per the skill's own threshold — flagging for the Owner rather than filing a `meta-improvement` issue myself this run, since the two tracking issues already exist and a third would just duplicate them.
-- **Stale `has-pr` labels on already-merged work.** #8817 and #8778 both carry `has-pr`, but their linked PRs (#8836, #8812) merged on 2026-11-13. Single-run observation, not filed — worth a label-hygiene sweep if it recurs.
-- Reverts (7d): 1 — within the >3/week alarm threshold, no action needed.
-
-### Recommendations
-
-- Apps Visual Regression (#8781/#8780) has now sat open and recurring for 3 days straight across two evening reports; worth the Owner's attention directly rather than another automated pass, since implement-queue keeps deprioritizing it as a global-zone `ci-fix` behind other work.
-- #8864 needs a human product decision on what the page becomes before it can be decomposed into `ready` agent work; it is correctly held, not stuck.
-- No new `meta-improvement` issue filed this run (2 max/run budget untouched) — the two candidate patterns above (visual-regression persistence, stale has-pr labels) are each single-additional-observation, not yet warranting a fresh issue over the existing trackers.
-
-### Skipped Issues
-
-0 open `agent-skip` issues — nothing to review.
-
-### Auto-retry
-
-Re-queued 1 stale `agent-failed` issue (3+ days, capped at 2/run) back to `ready`: #8566 (`api-failures: GET /api/v1/floor-plan-sections — p95 2182 ms`).
-
 ## 2026-11-14 — mbe-ui-quality
 
 - **State:** `state.mjs checkout` exit 0, `source: branch` (head `874a43ca`, merged `origin/main` `249ed1f4`, resolved `metrics/ui-quality-ledger.jsonl` by rule). All three app builds succeeded — no `unreachable:build` rows.
@@ -1186,6 +1139,18 @@ A full `pnpm lint` first failed in `@mbe/agent-service` with `Cannot find module
 **AI issue feedback:** budgets refreshed (90d window, 200 total across categories). `agent-failed` halved to budget 1 (50% rejection, n=2); all other categories default budget=3.
 **Skill proposals:** 0 — not the configured skill-extraction day (Friday; today is Saturday).
 **Threshold notes:** false positive rate (wontfix+rejected)/total over all-time feedback = 27.5% (43 wontfix + 12 rejected / 200) — healthy, under the 30% loosen-threshold line (down from 29.0% last run). Fix effectiveness (last 30d, non-skip verifications) = 66.7% (12/18) — below last run's 80% (12/15), but 3 of this window's non-skip entries are today's confirmed false positives from the `verifyBug` bug just fixed; excluding them gives 80% (12/15), flat with last run and above the 50% review-trigger line either way. No threshold-tuning action needed. `verify-fixes.mjs`'s own auto-tuner applied 2 headroom adjustments: `acmm` 1.974→1.999, `ci-fix` 1.315→1.321.
+
+## 2026-11-28 — mbe-learning-loop (11am PT fire)
+
+**Sensors:** 19/19 available — ✅ Healthy (acmm L5 73/83 criteria, ciHealth 100% (3/3), mutationScore 98.21% PASS (110/393 killed), 2 flaky (1,057,154 runs, 56 SHAs), metricsFreshness 0 unhealthy, queueEfficiency composite 0.897).
+**Regressions:** 0 detected by `sensor-report.mjs` (`metrics/sensor-report.json` regressions array empty) — no fix-protocol work triggered this fire.
+**Sentry triage:** skipped — `whoami` returned Authorization Expired, same as every prior fire this week.
+**Verifications:** 5 checked (48h window). 1 verified (#10371, `ci-fix: E2E Screenshots is flapping at 54.2% failures` — CI pass rate on main back to 100%, 3/3), 0 failed/reopened, 4 skipped (#10390, #10381 no matching verifier for their labels; #10379, #10377 no completed CI runs to verify against yet).
+**AI issue feedback:** budgets refreshed (90d window, 200-row sample). `sentry` halved to budget 1 (100% rejected, n=1 — a single data point, not a trend). All other categories (`audit`, `ci-fix`, `meta-improvement`, `feature`, `agent-failed`, `acmm`, `dependencies`) default budget=3.
+**Skill proposals:** 0 — not the configured skill-extraction day (Friday; today is Saturday).
+**Threshold notes:** false positive rate (wontfix+rejected)/total over all-time feedback = 41.5% (77 wontfix + 6 rejected / 200) — over the 30% loosen-threshold line, and a sharper jump than the 27.5%→29.0%→32.5% range the last three fires logged. Overwhelmingly concentrated in one category: `ci-fix` alone is 57/68 wontfix (83.8%), while its own `rejected`-only rate stays healthy at 4.4% — the budget-halving mechanism in `collect-ai-issue-feedback.mjs` keys on `rejected`, not `wontfix`, so `ci-fix`'s budget correctly stayed at 3 and nothing needs halving by that rule. This reads as the same "fix-forward" signal-uninformative pattern `prCategoryMetrics` already flags for `ci-fix`-adjacent categories (repeatedly-regenerated flap/health issues that get superseded and closed `wontfix` rather than genuinely rejected), not a new quality drop — and the 200-row sample is a fixed-size recent window, not a true 90-day population, so a single day's heavy `ci-fix` churn (issues: 200 created/200 closed in the last 7d per this fire's sensor report) can swing the ratio on its own. Not escalated to a threshold change this fire; flagging to watch whether it holds above 30% on the next fire once today's churn ages out of the window. Fix effectiveness (last 30d, non-skip verifications) = 68.4% (13/19) — healthy, above the 50% floor, no action. `verify-fixes.mjs`'s own auto-tuner applied 2 headroom adjustments: `acmm` 1.999→2, `ci-fix` 1.321→1.322.
+
+**Note:** this is the second `mbe-learning-loop` fire today — the first ran ~04:47Z (off-schedule; see that entry above and its "two concurrent instances" section) and already merged PR #10146 fixing `verifyBug`'s cancelled-CI-run bug. This fire is the regular ~19:11Z (11am PT) scheduled run; reported to the Owner as a possible duplicate-dispatch signal rather than acted on here, since the cause is in the RemoteTrigger configuration, not the repo.
 
 ## 2026-11-28 — mbe-weekly-improve
 
