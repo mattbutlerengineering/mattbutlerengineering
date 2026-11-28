@@ -20,14 +20,14 @@ There are exactly three soft limits: **last seating** (`after_last_seating`), **
 - For a guest channel a soft limit is a hard stop with that code.
 - For the phone channel the pipeline notes the soft limit and carries on. If the run ends with only soft limits hit, the outcome is `needs_override`.
 - An override requires a reason. With a reason the booking proceeds. Without one it is refused with the code of the first soft limit hit.
-- The reason and the limits it overrode are stored on the booking, so a later re-check of that booking does not stop on the same limits.
+- The reason and the limits it overrode are stored on the booking. **New behaviour, not built:** today a move or edit re-judges the booking with only the new request's override, so moving an overridden booking without sending a reason is refused with `soft-limit`. Under this ADR a later re-check of that booking does not stop on the limits it already overrode. This is tracked in #10473.
 - `after_last_seating` is its own code. `outside_service` means only a hard miss: outside service hours, off the grid for an online guest, or a local time that does not exist (a DST gap).
 
 Every other refusal is hard for every channel.
 
 ## Consequences
 
-- The list matches `SOFT_LIMITS` in the engine today, so no venue loses or gains an override.
+- The list matches the `SoftLimit` type in `packages/availability/src/slots.ts` today (and `SOFT_LIMITS` in `packages/types`), so no venue loses or gains an override.
 - A refusal still carries exactly one code (ADR-037), including an override without a reason.
 - Adding a fourth soft limit is a new ADR, not a code change.
 
