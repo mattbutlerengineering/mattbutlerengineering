@@ -881,7 +881,12 @@ async function siblingsClipped(input: Locator): Promise<string[]> {
     const name = (node: Element) => (node.textContent ?? "").trim().slice(0, 24) || node.tagName;
     for (const sibling of Array.from(toolbar.children)) {
       if (sibling.contains(el)) continue;
-      for (const control of Array.from(sibling.querySelectorAll("button, [role=radio]"))) {
+      // The sibling itself counts: Guests' "Add Guest" is a direct child of its toolbar, and
+      // `querySelectorAll` never matches the element it is called on (#10283 review).
+      const controls = [sibling, ...Array.from(sibling.querySelectorAll("*"))].filter((node) =>
+        node.matches("button, [role=radio]")
+      );
+      for (const control of controls) {
         const rect = control.getBoundingClientRect();
         if (rect.right > right + slack || rect.left < left - slack) {
           failures.push(
@@ -931,14 +936,30 @@ async function headerOverflow(input: Locator): Promise<string[]> {
     const right = box.right - px("border-right-width") - px("padding-right");
     const slack = 0.5; // sub-pixel layout rounding
     const failures: string[] = [];
-    for (const child of Array.from(header.children)) {
-      const rect = child.getBoundingClientRect();
+    // Every element in the header, not only its children: a control can overhang a container
+    // that is itself inside the header (#10283: "Add Guest" ended 14px past it).
+    for (const node of Array.from(header.querySelectorAll("*"))) {
+      const rect = node.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) continue;
       if (rect.right > right + slack || rect.left < left - slack) {
-        const text = (child.textContent ?? "").trim().slice(0, 24) || child.tagName;
+        const text = (node.textContent ?? "").trim().slice(0, 24) || node.tagName;
         failures.push(
           `"${text}" spans ${rect.left.toFixed(1)}-${rect.right.toFixed(1)}px, header content box ${left.toFixed(1)}-${right.toFixed(1)}px`
         );
       }
+    }
+    // The controls are one row of controls, or a column of them: wrapping onto a second row of
+    // its own leaves dead space (#10283: 85px against 39px at 481 to 768px).
+    const kids = Array.from(toolbar?.children ?? []).map((c) => c.getBoundingClientRect().height);
+    const tall = Math.max(...kids);
+    const stacked = getComputedStyle(toolbar as HTMLElement).flexDirection.startsWith("column");
+    const rowGap = Number.parseFloat(getComputedStyle(toolbar as HTMLElement).rowGap) || 0;
+    const allowed = stacked ? kids.reduce((a, b) => a + b, 0) + rowGap * (kids.length - 1) : tall;
+    const controlsHeight = (toolbar as HTMLElement).getBoundingClientRect().height;
+    if (controlsHeight > allowed + 1) {
+      failures.push(
+        `controls are ${controlsHeight.toFixed(1)}px tall, one ${stacked ? "column" : "row"} is ${allowed.toFixed(1)}px`
+      );
     }
     const main = document.querySelector("main");
     if (main && main.scrollWidth > main.clientWidth) {
