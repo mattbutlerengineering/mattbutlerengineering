@@ -254,6 +254,50 @@ describe("Dark theme — semantic text on dark surface (4.5:1 minimum)", () => {
   });
 });
 
+// ── Status tokens on every surface (#10362) ───────────────────────────────────
+//
+// Every status token (error, warning, success) as 4.5:1 text on surface,
+// surface-elevated, surface-recessed and surface-tinted, in both themes.
+//
+// KNOWN_FAILING is the explicit, exact list of pairs that do not yet pass,
+// with their measured ratio (2 d.p.). The light-theme second pass empties it.
+// The test asserts each listed pair STILL fails (so the list cannot rot: fix a
+// pair and the test tells you to delete its entry) and every other pair passes.
+
+const STATUS_TOKENS = ["error", "warning", "success"] as const;
+const STATUS_SURFACES = ["default", "elevated", "recessed", "tinted"] as const;
+
+const KNOWN_FAILING: Readonly<Record<string, number>> = {
+  // Light theme: warning and success on the parchment/recessed grounds (#10362).
+  "light.warning.recessed": 4.29,
+  "light.warning.tinted": 3.9,
+  "light.success.tinted": 4.45,
+};
+
+const STATUS_THEMES = [
+  { name: "light", tokens: colors },
+  { name: "dark", tokens: darkColors },
+] as const;
+
+describe.each(STATUS_THEMES)("Status tokens on every surface — $name theme", ({ name, tokens }) => {
+  const c = tokens.color;
+  describe.each(STATUS_TOKENS)("%s", (status) => {
+    it.each(STATUS_SURFACES)(`${status} on surface %s (4.5:1)`, (ground) => {
+      const bg = c.surface[ground].$value;
+      const fg = resolveOn(c.semantic[status].default.$value, bg);
+      const ratio = contrastRatio(fg, bg);
+      const key = `${name}.${status}.${ground}`;
+      const known = KNOWN_FAILING[key];
+      if (known === undefined) {
+        expect(ratio).toBeGreaterThanOrEqual(4.5);
+      } else {
+        expect(ratio, `${key} now passes: remove it from KNOWN_FAILING`).toBeLessThan(4.5);
+        expect(Math.round(ratio * 100) / 100).toBe(known);
+      }
+    });
+  });
+});
+
 // ── Signature palette (rialto-signature-pass, ADR-035) ─────────────────────────
 //
 // Every pair in docs/features/rialto-signature-pass/ux.md § Contrast checks,

@@ -152,8 +152,8 @@
   --rialto-focus-gap: #1e1c1a;
 
   /* ── Semantic ─────────────────────────────────── */
-  --rialto-error: #e06050;
-  --rialto-error-muted: rgb(224 96 80 / 0.15);
+  --rialto-error: #e2695a;
+  --rialto-error-muted: rgb(226 105 90 / 0.15);
   --rialto-warning: #d4a030;
   --rialto-warning-muted: rgb(212 160 48 / 0.15);
   --rialto-success: #9aaa4c;
