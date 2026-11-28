@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 vi.mock("ai", () => ({
@@ -92,15 +92,21 @@ function ndjson(payload: string): unknown[] {
 describe("POST /api/gen/onboarding", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
-    resetOnboardingSpendForTests();
+  beforeAll(async () => {
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  beforeEach(() => {
+    resetOnboardingSpendForTests();
+  });
+
+  afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   it("returns 401 without auth", async () => {

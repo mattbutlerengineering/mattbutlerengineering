@@ -5,7 +5,7 @@
  * exact body bytes, and framing of every event type. They must stay green
  * before and after the factory refactor to prove behavioral equivalence.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 vi.mock("ai", () => ({
@@ -105,14 +105,17 @@ async function* mockStream<T>(items: T[]): AsyncGenerator<T> {
 describe("removed gen-chat route", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   it("POST /api/gen/chat is not registered", async () => {
@@ -131,14 +134,17 @@ describe("removed gen-chat route", () => {
 describe("gen-agent wire contract (application/x-ndjson)", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   it("Content-Type is exactly application/x-ndjson; charset=utf-8", async () => {

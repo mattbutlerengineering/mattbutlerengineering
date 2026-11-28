@@ -9,7 +9,7 @@
  * Uses @mbe/auth/fastify mock to control request.user directly per test,
  * bypassing JWT verification — the same pattern used in gen-specs.test.ts.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { AuthUser } from "@mbe/auth/fastify";
 
@@ -119,15 +119,21 @@ const nullOwnerSession = { ...ownerSession, userId: null };
 describe("Session Routes — Authorization", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
-    currentUser = OWNER_USER;
+  beforeAll(async () => {
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  beforeEach(() => {
+    currentUser = OWNER_USER;
+  });
+
+  afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   describe("GET /v1/sessions/:id — owner-or-admin", () => {
