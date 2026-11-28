@@ -1,5 +1,15 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { isPrismaNotFound, isPrismaForeignKeyViolation } from "./index.js";
+
+// `@types/pg` 8.23.1 already declares `totalCount`/`idleCount`/`waitingCount`
+// as readonly numbers on `pg.Pool`, so `getPoolStats` needs no `any` escape
+// to read them — a cast would hide a future typo (e.g. `idelCount`) from
+// `pnpm typecheck` instead of failing it.
+it("getPoolStats reads pg.Pool's counts without an `as any` escape", () => {
+  const source = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  expect(source).not.toMatch(/\bas any\b/);
+});
 
 // Dynamic imports via `await import("./index.js")` hit a cold module load
 // on every test (vi.resetModules() runs in beforeEach). Under parallel turbo
