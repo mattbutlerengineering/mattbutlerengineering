@@ -19,11 +19,18 @@ name: Preview Teardown Sweep
 # group, and its `2>/dev/null` delete that reports failure and already-gone
 # identically).
 #
-# Deliberately dispatch-only, not scheduled: it deletes production
-# infrastructure, so a human decides when it runs and a human types `confirm`.
-# Without that input it reports and deletes nothing.
+# Runs daily on a schedule WITH deletion on (Owner decision on #4670: the
+# orphans kept coming back, 4 then 7, and the gate fails closed — only
+# `mbe-preview-<pr>-<app>` Workers whose PR is CLOSED or MERGED are deleted;
+# open, unknown, or failed-lookup PRs and every other name are skipped).
+# `workflow_dispatch` keeps its dry-run default: it deletes only when a human
+# ticks `confirm`. The schedule-vs-dispatch switch is the CONFIRM expression
+# below; a dispatch without the input evaluates to false.
 
 on:
+  schedule:
+    # Daily, off-minute to avoid GitHub's :00/:30 scheduled-run congestion.
+    - cron: "17 9 * * *"
   workflow_dispatch:
     inputs:
       confirm:
@@ -65,7 +72,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.MBE_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CONFIRM: ${{ inputs.confirm }}
+          CONFIRM: ${{ github.event_name == 'schedule' || inputs.confirm }}
         run: |
           # GitHub's default shell is `bash -e` with NO pipefail, so a gate
           # whose exit code is the point must ask for it explicitly. This step

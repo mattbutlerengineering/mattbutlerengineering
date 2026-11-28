@@ -61,8 +61,9 @@
  *     to `pr-state-unknown` and skip. There is no branch that deletes because
  *     a lookup was inconclusive.
  *   - Dry run is the default. Deleting requires an explicit `--confirm`, which
- *     `.github/workflows/preview-teardown.yml` only passes when a human types
- *     it into the `workflow_dispatch` form.
+ *     `.github/workflows/preview-teardown.yml` passes on its daily schedule or
+ *     when a human ticks `confirm` in the `workflow_dispatch` form. The gates
+ *     above apply identically either way.
  *
  * Design follows the house pattern (`merge-queue-eligibility.mjs`,
  * `ci-gate-status.mjs`, `rescue-automation-prs.mjs`): the decisions are pure
