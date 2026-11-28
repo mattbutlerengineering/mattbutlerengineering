@@ -921,11 +921,6 @@ describe("AvailabilityDayEditor", () => {
       expect(onStale).toHaveBeenCalled();
     });
 
-    it("reloads the config when the save is refused as out of date", async () => {
-      const { onStale } = await raiseConflict();
-      expect(onStale).toHaveBeenCalled();
-    });
-
     it("shows a failed Overwrite inside the conflict dialog, not behind it", async () => {
       const { dialog, onFinished } = await raiseConflict();
       save.mockRejectedValueOnce(

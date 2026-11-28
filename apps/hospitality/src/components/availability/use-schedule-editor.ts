@@ -180,6 +180,7 @@ export function useScheduleEditor(props: ScheduleEditorInput) {
     services: [],
     name: editing ? name : null,
     conflicted: saver.conflicted,
+    currentVersion: saver.conflict?.currentVersion ?? null,
     clearConflict: saver.clearConflict,
     apply: (next) => {
       const gone = !state.config.schedules.some((s) => s.id === sourceScheduleId);

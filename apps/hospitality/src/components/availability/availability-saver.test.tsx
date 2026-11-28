@@ -286,3 +286,24 @@ describe("usePinnedBase", () => {
     expect(hook.result.current.conflict).toBeNull();
   });
 });
+
+describe("usePinnedBase dismiss", () => {
+  it("closes the review but keeps the pinned base", async () => {
+    saveConfig.mockRejectedValueOnce(problem(409, "version-conflict", { currentVersion: 8 }));
+    const hook = renderHook(
+      ({ state }: { state: AvailabilityConfigState }) => {
+        const saver = useAvailabilitySaver("venue-1");
+        return usePinnedBase(saver, { state, follow: false });
+      },
+      { wrapper, initialProps: { state: stateAt(7) } }
+    );
+    await act(async () => {
+      await hook.result.current.save({ changes: CHANGES });
+    });
+    expect(hook.result.current.conflict).not.toBeNull();
+    hook.rerender({ state: stateAt(8) });
+    act(() => hook.result.current.dismiss());
+    expect(hook.result.current.conflict).toBeNull();
+    expect(hook.result.current.base.version).toBe(7);
+  });
+});

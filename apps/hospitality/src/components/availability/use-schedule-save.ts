@@ -16,6 +16,8 @@ export interface SaveConflict {
   /** The change that won; `null` when the server recorded none. */
   readonly winningChange: AvailabilityChangeSummary | null;
   readonly changesSince?: ConflictChangesSince;
+  /** The version the 409 named; `null` from an older server. */
+  readonly currentVersion: number | null;
 }
 
 /**
@@ -50,6 +52,7 @@ export function useScheduleSave(
         onStale();
         setConflict({
           winningChange: refusal.winningChange,
+          currentVersion: refusal.currentVersion,
           ...(refusal.changesSince ? { changesSince: refusal.changesSince } : {}),
         });
         setFailure([t("availabilitySchedules.conflict")]);

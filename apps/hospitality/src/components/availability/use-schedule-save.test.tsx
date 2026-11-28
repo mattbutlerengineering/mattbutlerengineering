@@ -72,6 +72,7 @@ describe("useScheduleSave", () => {
     expect(result.current.conflict).toEqual({
       winningChange: winning("chg-8"),
       changesSince,
+      currentVersion: 8,
     });
   });
 

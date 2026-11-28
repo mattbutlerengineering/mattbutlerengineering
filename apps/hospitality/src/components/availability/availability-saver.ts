@@ -120,6 +120,29 @@ export function useAvailabilitySaver(
   return { save, isPending };
 }
 
+/**
+ * The state a draft was built on. Following re-pins on each reload (a draft with nothing to lose);
+ * without `follow` the base is fixed until `rebase`.
+ */
+export function usePinnedState(state: AvailabilityConfigState, follow: boolean) {
+  const [pinned, setPinned] = useState(state);
+  // Following re-pins during render, so the base the draft froze is the last one it followed.
+  if (follow && pinned !== state) setPinned(state);
+  return { base: follow ? state : pinned, rebase: () => setPinned(state) };
+}
+
+/**
+ * The winning version has loaded once state reaches the version the 409 named; an older server
+ * names none, so any newer version than the base will do.
+ */
+export function winnerLoaded(
+  state: AvailabilityConfigState,
+  base: AvailabilityConfigState,
+  currentVersion: number | null
+): boolean {
+  return currentVersion !== null ? state.version >= currentVersion : state.version > base.version;
+}
+
 type Conflict = Extract<SaveRefusal, { kind: "version_conflict" }>;
 
 /**
@@ -133,19 +156,9 @@ export function usePinnedBase(
   input: { readonly state: AvailabilityConfigState; readonly follow: boolean }
 ) {
   const { state, follow } = input;
-  const [pinned, setPinned] = useState(state);
+  const { base, rebase } = usePinnedState(state, follow);
   const [conflict, setConflict] = useState<Conflict | null>(null);
-  // Following re-pins during render, so the base the draft froze is the last one it followed.
-  if (follow && pinned !== state) setPinned(state);
-  const base = follow ? state : pinned;
-
-  // The winning version has loaded once state reaches the version the 409 named; an older server
-  // names none, so any newer version than the base will do.
-  const latestLoaded =
-    conflict !== null &&
-    (conflict.currentVersion !== null
-      ? state.version >= conflict.currentVersion
-      : state.version > base.version);
+  const latestLoaded = conflict !== null && winnerLoaded(state, base, conflict.currentVersion);
 
   const save = async (
     req: Omit<SaveRequest, "baseVersion">,
@@ -167,8 +180,10 @@ export function usePinnedBase(
     conflict,
     latestLoaded,
     save,
+    /** Closes the review and keeps the base: the next save is checked against it again. */
+    dismiss: () => setConflict(null),
     settle: () => {
-      setPinned(state);
+      rebase();
       setConflict(null);
     },
   };

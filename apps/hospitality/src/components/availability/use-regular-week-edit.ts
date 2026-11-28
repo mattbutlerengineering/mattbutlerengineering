@@ -106,6 +106,7 @@ export function useRegularWeekEdit(input: RegularWeekEditInput) {
     services: [],
     name: null,
     conflicted: saver.conflicted,
+    currentVersion: saver.conflict?.currentVersion ?? null,
     clearConflict: saver.clearConflict,
     apply: ({ baseline }) =>
       edit(reapplyWeek({ base: weekOf(baseline), draft, latest: weekOf(state.config) })),
