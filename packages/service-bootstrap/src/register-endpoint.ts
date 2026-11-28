@@ -50,6 +50,18 @@ export interface RegisterEndpointOptions<D extends AnyEndpointDefinition> {
     RawReplyDefaultExpression,
     RouteGenericOf<D>
   >;
+  /**
+   * Route-level `config` (e.g. `{ rateLimit: { max: 20, timeWindow: "1 minute" } }`),
+   * handed to `fastify.route` unchanged. Server-only, like `docs`, so it lives at
+   * the route and never in the client-safe definition. Note a route-level
+   * `rateLimit` replaces the global limiter for that route (gotchas-fastify.md).
+   */
+  readonly config?: RouteShorthandOptions<
+    RawServerDefault,
+    RawRequestDefaultExpression,
+    RawReplyDefaultExpression,
+    RouteGenericOf<D>
+  >["config"];
 }
 
 /** The URL relative to the plugin prefix; `""` becomes `"/"` (today's spelling). */
@@ -69,6 +81,22 @@ function assertParamsMatchPath(def: AnyEndpointDefinition): void {
   if (segments.join(",") !== keys.join(",")) {
     throw new Error(
       `${def.method} ${def.path}: params keys [${keys.join(", ")}] do not match path segments [${segments.join(", ")}]`
+    );
+  }
+}
+
+/**
+ * Node lower-cases incoming header names, and a custom validator compiler
+ * (the reservations test harness) skips Fastify's lower-casing of header
+ * schema keys, so a mixed-case declared name would never match.
+ */
+function assertHeaderNamesLowercase(def: AnyEndpointDefinition): void {
+  const shouting = Object.keys(def.headers?.shape ?? {}).filter(
+    (name) => name !== name.toLowerCase()
+  );
+  if (shouting.length > 0) {
+    throw new Error(
+      `${def.method} ${def.path}: header names must be lower-case: [${shouting.join(", ")}]`
     );
   }
 }
@@ -99,10 +127,12 @@ export function registerEndpoint<D extends AnyEndpointDefinition>(
 ): void {
   const url = relativeUrl(fastify.prefix, def);
   assertParamsMatchPath(def);
+  assertHeaderNamesLowercase(def);
   successResponse(def);
 
   const schema: FastifySchema = {
     ...options.docs,
+    ...(def.headers && { headers: toRequestJsonSchema(def.headers) }),
     ...(def.params && { params: toRequestJsonSchema(def.params) }),
     ...(def.query && { querystring: toRequestJsonSchema(def.query) }),
     ...(def.body && { body: toRequestJsonSchema(def.body) }),
@@ -113,6 +143,7 @@ export function registerEndpoint<D extends AnyEndpointDefinition>(
     method: def.method,
     url,
     schema,
+    ...(options.config !== undefined && { config: options.config }),
     ...(options.preHandler && { preHandler: options.preHandler }),
     handler: options.handler,
   });

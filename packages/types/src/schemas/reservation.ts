@@ -68,6 +68,25 @@ export const ReservationSchema = z.object({
   updatedAt: z.string(),
 });
 
+/**
+ * A temporary hold on a reservation slot (`ReservationHold` in
+ * availability.ts). Its Fastify schema is the hand-written `ReservationHold`
+ * the holds plugin registers; a response body using this schema emits
+ * `$ref: "ReservationHold#"` (see `SHARED_RESPONSE_REFS`).
+ */
+export const ReservationHoldSchema = z.object({
+  id: z.string(),
+  venueId: z.string(),
+  tableId: z.string(),
+  date: z.string(),
+  startTime: z.string(),
+  endTime: z.string(),
+  partySize: z.number(),
+  sessionId: z.string(),
+  expiresAt: z.string(),
+  createdAt: z.string(),
+});
+
 export const DepositStatusSchema = z.enum([
   "pending",
   "held",
