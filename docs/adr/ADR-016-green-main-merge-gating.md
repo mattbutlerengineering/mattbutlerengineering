@@ -13,8 +13,10 @@ date: 2026-06-30
 > ADR's own goal of `main` never breaking. The `test` job now runs a single
 > Node 22 matrix on every trigger; see `.claude/rules/gotchas.md` for the
 > full rationale and evidence. Everything else in this ADR — the single
-> required check, advisory checks, coverage-threshold dedup, `strict` branch
-> protection — is unaffected.
+> required check, advisory checks, coverage-threshold dedup — is unaffected.
+>
+> **Amended 2026-11-28 (#10253):** `main` is not `strict`; non-strict is the
+> accepted policy (see "Branch protection" and "Alternatives Considered").
 
 ## Context
 
@@ -43,7 +45,7 @@ The per-PR critical path (create → merge) is kept lean so the merge-blocking j
 
 ### Branch protection
 
-- `main` is **`strict`**: a branch must be up-to-date with `main` before it can merge (forces rebase/update-branch when `main` advances).
+- `main` is **not `strict`** (amended 2026-11-28, #10253). Measured 2026-11-28: `{"strict": false, "contexts": ["CI Gate"]}`. A `BEHIND` PR is mergeable. Non-strict is the accepted policy: ADR-023/ADR-027 zone-spread batching depends on it, per-SHA CI on `main` (#10205) checks every merged tree after the fact, and `strict` would add an update-branch run to most PRs while the CI queue is the bottleneck (#10009, ADR-036). `scripts/main-strictness.mjs` still fails closed to strict when the setting cannot be read (e.g. a 403); that stays the safe default.
 - **No admin-merge through red checks.** A failing required check blocks merge for everyone, including maintainers.
 
 ### Recovery
@@ -63,7 +65,7 @@ The per-PR critical path (create → merge) is kept lean so the merge-blocking j
 
 **Trade-offs:**
 
-- `strict` mode means a busy `main` forces frequent update-branch/rebase cycles on open PRs; this is accepted as the cost of never merging against a stale base.
+- Non-strict `main` means a PR can merge against a stale base, so a post-merge desync is possible (#10202: #10186 merged before `CI Gate` ran and left `main`'s Test job red). Accepted; per-SHA CI on `main` (#10205) detects it.
 - Advisory-but-visible checks can be misread as "blocking"; the policy must be documented so agents do not wait on `Hospitality E2E` or `codecov/patch`.
 - Concentrating the gate in one aggregate job means a misconfiguration of `CI Gate` itself is high-impact — its composition is version-controlled and reviewed.
 - Folding coverage enforcement into the required `test` job means a coverage-tooling failure fails `CI Gate` directly (the retired standalone gate was advisory-by-omission). This is intended — coverage is meant to block — and the enforcement step is kept minimal and self-contained to limit its blast radius.
@@ -82,6 +84,10 @@ Rejected because the volume of agent-authored PRs makes human review-per-merge i
 
 Rejected because it erodes the green-main invariant — once red merges are normalized, `main` breakage becomes routine and every downstream branch pays for it.
 
+### Strict branch protection (require up-to-date branch)
+
+Rejected (reversed 2026-11-28, #10253). `strict` forces revalidation against current `main`, but it adds an update-branch CI run to most PRs while the CI queue is the bottleneck (#10009), and it defeats the zone-spread batching of ADR-023/ADR-027.
+
 ### Non-strict branch protection (merge against stale base)
 
-Rejected because merging a branch that passed CI against an old `main` can still break `main` post-merge (e.g. a lockfile or generated-artifact desync); `strict` forces revalidation against current `main`.
+**Accepted** (amended 2026-11-28, #10253; originally rejected). Residual risk: a branch that passed CI against an old `main` can still break `main` post-merge (e.g. a lockfile or generated-artifact desync, as in #10202). Detector: per-SHA CI on `main` (#10205) verifies every merged tree after the fact, and the green-main recovery rule above applies when it goes red.
