@@ -191,6 +191,24 @@ describe("withSharedSchemaCompilers", () => {
     expect(validate.errors).toBeNull();
   });
 
+  it("coerces a root-level body in place, as the compiled Ajv function does under Fastify", () => {
+    const { buildValidator } = compilers();
+    const validate = buildValidator(
+      {},
+      { customOptions: { coerceTypes: true } }
+    )({ schema: { type: "integer" }, httpPart: "body" }) as ValidateFn & {
+      schemaEnv?: unknown;
+      (data: unknown, ctx: { parentData: unknown; parentDataProperty: string }): unknown;
+    };
+
+    // Fastify passes the parent only to a validator that carries Ajv's `schemaEnv`
+    // (lib/validation.js); without both, a root scalar is validated but never replaced.
+    expect(validate.schemaEnv).toBeTruthy();
+    const request = { body: "5" as unknown };
+    expect(validate(request.body, { parentData: request, parentDataProperty: "body" })).toBe(true);
+    expect(request.body).toBe(5);
+  });
+
   it("serializes through the deferred serializer exactly as the compiled one would", () => {
     const { buildSerializer } = compilers();
     const serialize = buildSerializer({}, {})({ schema: structuredClone(BODY_SCHEMA) });

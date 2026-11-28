@@ -120,7 +120,10 @@ function scopeKey(externalSchemas: unknown, opts: unknown): string {
 const serializerCache = new Map<string, Serializer>();
 const validatorCache = new Map<string, Validator>();
 
-type CompiledValidator = ((data: unknown) => unknown) & { errors?: unknown };
+type CompiledValidator = ((data: unknown, ctx?: unknown) => unknown) & {
+  errors?: unknown;
+  schemaEnv?: unknown;
+};
 
 /** Every deferred compile created in this worker, with the route it serves. */
 const deferredCompiles: { route: string; force: () => unknown }[] = [];
@@ -132,17 +135,22 @@ const routeLabel = (def: RouteSchemaDef, part: string | undefined): string =>
  * A validator that compiles on first call. Fastify reads a failed
  * validation's details from the function's own `errors` property (Ajv's
  * convention), so the compiled function's `errors` is copied across after
- * every call.
+ * every call, and the data context Fastify passes is forwarded.
  */
 function deferredValidator(route: string, compile: () => CompiledValidator): CompiledValidator {
   let compiled: CompiledValidator | undefined;
   const force = (): CompiledValidator => (compiled ??= compile());
-  const validate: CompiledValidator = (data) => {
+  const validate: CompiledValidator = (data, ctx) => {
     const fn = force();
-    const result = fn(data);
+    const result = fn(data, ctx);
     validate.errors = fn.errors;
     return result;
   };
+  // Fastify hands a validator the request as `parentData` only when it carries
+  // Ajv's `schemaEnv`, and Ajv needs that parent to replace a root-level value
+  // it coerced. Every function wrapped here is an Ajv one, so say so up front
+  // rather than compiling to find out.
+  validate.schemaEnv = true;
   deferredCompiles.push({ route, force });
   return validate;
 }
