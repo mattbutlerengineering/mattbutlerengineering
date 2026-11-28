@@ -213,7 +213,7 @@ Adding a route also needs an RLS sweep fixture: add an entry to
 `rls-route-sweep.fixtures-public.ts`), then run
 `pnpm exec vitest run src/routes/venue-scope-coverage.test.ts` locally. It
 fails if a route declares no scope and has no reason, or has no fixture, and
-needs no database. The Postgres-backed sweep runs in CI's `rls-integration` job.
+needs no database. The Postgres-backed sweep runs in the RLS steps of CI's `build` job.
 
 ## Commands
 

@@ -21,7 +21,7 @@
  *   2. `skipped` stays allowed because it is legitimate: docs-only PRs skip
  *      the whole Build chain (prepare sets has_code=false), and jobs like
  *      a11y-attribution and containers (and the PR-only steps of
- *      repo-checks / migrations) skip by their own `if:` conditions.
+ *      static-checks / build) skip by their own `if:` conditions.
  *   3. Because a skipped root cascades `skipped` to every dependent (which
  *      reads identically to a legitimate skip), the root of the chain is
  *      checked explicitly:
@@ -50,14 +50,7 @@ export const PASSING_RESULTS = new Set(["success", "skipped"]);
 const ROOT_JOB = "prepare";
 
 /** ci.yml jobs gated only on `needs.prepare.outputs.has_code == 'true'`. */
-export const BUILD_CHAIN_JOBS = [
-  "static-checks",
-  "repo-checks",
-  "build",
-  "test",
-  "migrations",
-  "rls-integration",
-];
+export const BUILD_CHAIN_JOBS = ["static-checks", "build", "test"];
 
 function isPlainObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);

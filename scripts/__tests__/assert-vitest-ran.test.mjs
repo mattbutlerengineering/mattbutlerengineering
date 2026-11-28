@@ -121,8 +121,8 @@ describe("ci.yml — RLS integration job wiring (#5369)", () => {
     // Scoped to this job's own block: ci.yml carries another --outputFile
     // (rialto's a11y run), and an unscoped match reads that one instead.
     const job = CI_WORKFLOW.slice(
-      CI_WORKFLOW.indexOf("  rls-integration:"),
-      CI_WORKFLOW.indexOf("  report-health:")
+      CI_WORKFLOW.indexOf("  build:\n    name: Build"),
+      CI_WORKFLOW.indexOf("  a11y-attribution:")
     );
     const written = job.match(/--outputFile=(\S+)/)?.[1];
 
@@ -150,6 +150,7 @@ describe("ci.yml — RLS integration job wiring (#5369)", () => {
 
   it("is wired into ci-gate's needs, so a failure there blocks merges", () => {
     const gateSection = CI_WORKFLOW.slice(CI_WORKFLOW.indexOf("ci-gate:"));
-    expect(gateSection).toContain("rls-integration");
+    // #10012: the RLS suites run as steps of the Build job, which CI Gate needs.
+    expect(gateSection).toContain("build,");
   });
 });
