@@ -199,11 +199,14 @@ export function isSentryActive(): boolean {
  * no-op in effect when Sentry was never initialised (no SENTRY_DSN).
  */
 export function captureUserFeedback(feedback: UserFeedback): void {
+  // Feedback events (type "feedback") never reach beforeSend in @sentry/core,
+  // so the shared redaction policy runs here instead.
+  const safe = redactSignal(feedback) as UserFeedback;
   Sentry.withScope((scope) => {
-    for (const [key, value] of Object.entries(feedback.tags)) scope.setTag(key, value);
+    for (const [key, value] of Object.entries(safe.tags)) scope.setTag(key, value);
     Sentry.captureFeedback({
-      message: feedback.message,
-      ...(feedback.email ? { email: feedback.email } : {}),
+      message: safe.message,
+      ...(safe.email ? { email: safe.email } : {}),
     });
   });
 }

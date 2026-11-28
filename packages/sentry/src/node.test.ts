@@ -613,6 +613,21 @@ describe("captureUserFeedback", () => {
 
     expect(mockCaptureFeedback).toHaveBeenCalledWith({ message: "No contact given" });
   });
+
+  // Feedback events (type "feedback") skip beforeSend in @sentry/core, so the
+  // shared redaction policy must run before captureFeedback is called.
+  it("redacts secret-shaped message and tag values before sending", () => {
+    const fakeScope = { setTag: vi.fn() };
+    mockWithScope.mockImplementation((fn: (scope: typeof fakeScope) => void) => fn(fakeScope));
+
+    captureUserFeedback({
+      message: "Checkout shows sk_live_abcdefgh1 on screen",
+      tags: { route: "/pay?t=sk_live_abcdefgh1" },
+    });
+
+    expect(mockCaptureFeedback).toHaveBeenCalledWith({ message: "[redacted]" });
+    expect(fakeScope.setTag).toHaveBeenCalledWith("route", "[redacted]");
+  });
 });
 
 describe("isSentryActive", () => {
