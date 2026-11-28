@@ -26,6 +26,9 @@ const APPS = ["marketing", "hospitality"];
 /** The ui-quality VIEWPORTS both specs capture (scripts/ui-quality/config.mjs). */
 const VIEWPORTS = ["1280x720", "375x812"];
 
+/** Extra captures per route, mirroring `EXTRA_VIEWPORTS` in the hospitality spec (#10235). */
+const EXTRA_VIEWPORTS = { hospitality: { profile: ["1280x1100"] } };
+
 const pageRoutes = (app) =>
   read("metrics/ui-quality-ledger.jsonl")
     .split("\n")
@@ -71,9 +74,25 @@ describe.each(APPS)("%s committed visual baselines", (app) => {
     expect(spec).toContain("toHaveScreenshot(`${slug(route)}@${width}x${height}.png`");
   });
 
+  it("keeps its extra captures in step with the spec", () => {
+    const spec = read(`apps/${app}/e2e/visual.spec.ts`);
+    const extras = EXTRA_VIEWPORTS[app] ?? {};
+    for (const [route, viewports] of Object.entries(extras)) {
+      expect(pageRoutes(app)).toContain(route);
+      for (const viewport of viewports) {
+        const [width, height] = viewport.split("x");
+        expect(spec).toContain(`${route}: [{ width: ${width}, height: ${height} }]`);
+      }
+    }
+  });
+
   it("holds no PNG that no ledger page row produces", () => {
     const produced = new Set(
-      pageRoutes(app).flatMap((route) => VIEWPORTS.map((viewport) => baselineName(route, viewport)))
+      pageRoutes(app).flatMap((route) =>
+        [...VIEWPORTS, ...(EXTRA_VIEWPORTS[app]?.[route] ?? [])].map((viewport) =>
+          baselineName(route, viewport)
+        )
+      )
     );
     expect(produced.size).toBeGreaterThan(0);
     const orphaned = committedBaselines(app).filter((name) => !produced.has(name));
