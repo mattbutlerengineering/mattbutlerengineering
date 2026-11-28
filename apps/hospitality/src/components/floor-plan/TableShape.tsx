@@ -56,7 +56,7 @@ const FALLBACK_COLORS: Record<"light" | "dark", Record<ColorKey, string>> = {
   dark: {
     available: "#9aaa4c",
     "reserved-soon": "#d4a23a",
-    seated: "#e06050",
+    seated: "#e2695a",
     "needs-bussing": "#d4a030",
     inactive: "#4a4643",
     selectedStroke: "#d4a23a",
