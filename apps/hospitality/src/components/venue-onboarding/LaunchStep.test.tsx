@@ -350,6 +350,22 @@ describe("LaunchStep", () => {
     expect(screen.queryByText(/Your venue is saved/)).toBeNull();
   });
 
+  it("shows the message with no Retry when the account may not create another venue (#9942)", () => {
+    const launch: LaunchProgress = {
+      ...INITIAL_LAUNCH_PROGRESS,
+      failedStage: "venue",
+      errorKind: "venueNotPermitted",
+      errorMessage: "Your account already manages a venue.",
+    };
+    renderLaunchStep({ launch, onRetry: vi.fn() });
+
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Your account already manages a venue."
+    );
+    expect(screen.queryByText("Retry")).toBeNull();
+    expect(screen.queryByText(/Retry picks up at/)).toBeNull();
+  });
+
   it("does not render ErrorRetryBanner when onRetry is not provided, even with a failedStage", () => {
     const launch: LaunchProgress = {
       ...INITIAL_LAUNCH_PROGRESS,

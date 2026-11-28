@@ -60,7 +60,9 @@ const depositProperties = {
 };
 
 /**
- * Admin deposit routes.
+ * Deposit routes. The three reads (`GET /`, `GET /:id`) gate on venue
+ * membership via `venueScoped`; the four writes (create, capture, refund,
+ * forfeit) keep `requireAdmin` — they move money (#9942).
  *
  * Venue scoping (ADR-026, issue #5382): `requireAdmin` is a stateless,
  * platform-wide role check, and every route here is addressed by an opaque
@@ -71,8 +73,8 @@ const depositProperties = {
  * staff once `FORCE ROW LEVEL SECURITY` lands. Each route therefore resolves
  * the venue through the deposit's own reservation and declares it with
  * `venueScoped` (`./venue-scope.ts`), which runs the deposit work inside that
- * context. This ADDS venue resolution; it does not replace `requireAdmin`,
- * which still gates all six routes.
+ * context. This ADDS venue resolution. `requireAdmin` still gates the four
+ * writes; `venueScoped`'s "member" access gates the three reads (#9942).
  *
  * An unresolvable venue — reservation deleted, or `Reservation.venueId` NULL —
  * fails closed with a 404 rather than proceeding venue-less. The deposit is
@@ -180,7 +182,8 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/",
     {
-      preHandler: [requireAuth, requireAdmin, requireDepositSelector],
+      // Read: venue membership (venueScoped, access "member"), not platform admin (#9942).
+      preHandler: [requireAuth, requireDepositSelector],
       schema: {
         summary: "Get a reservation's deposit, or list a venue's deposits for a date",
         operationId: "getDeposits",
@@ -248,7 +251,8 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id",
     {
-      preHandler: [requireAuth, requireAdmin],
+      // Read: venue membership (venueScoped, access "member"), not platform admin (#9942).
+      preHandler: [requireAuth],
       schema: {
         summary: "Get deposit by ID",
         operationId: "getDepositById",

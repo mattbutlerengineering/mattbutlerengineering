@@ -270,7 +270,12 @@ export function LaunchStep({
         <LaunchStagePanel progress={launch} draft={floorPlan} venueName={basicInfo.name} />
       )}
 
-      {launch.failedStage !== null && onRetry && (
+      {launch.failedStage !== null && launch.errorKind === "venueNotPermitted" && (
+        // A Retry would send the same request and get the same 403, so offer none.
+        <ErrorRetryBanner error={launch.errorMessage ?? ""} />
+      )}
+
+      {launch.failedStage !== null && launch.errorKind !== "venueNotPermitted" && onRetry && (
         <>
           <Text variant="caption" color="secondary">
             {t(

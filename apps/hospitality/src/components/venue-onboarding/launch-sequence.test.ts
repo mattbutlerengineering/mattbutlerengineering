@@ -567,6 +567,46 @@ describe("launch-sequence", () => {
       expect(result.createdTableNames).toEqual([]);
     });
 
+    it("names a 403 on venue create as not-permitted, with a message that is not the server's bare detail (#9942)", async () => {
+      const api = makeFakeApi();
+      api.venues.create = vi
+        .fn()
+        .mockRejectedValue(apiError(403, "Admin role required to create additional venues"));
+
+      const result = await runLaunchSequence(
+        api,
+        makeDraft(),
+        VENUE_PAYLOAD,
+        INITIAL_LAUNCH_PROGRESS,
+        vi.fn(),
+        HOURS
+      );
+
+      expect(result.failedStage).toBe("venue");
+      expect(result.errorKind).toBe("venueNotPermitted");
+      expect(result.errorMessage).toBe(
+        "Your account already manages a venue, and only a platform admin can add another. Ask your admin to create this venue."
+      );
+      expect(api.floorPlans.create).not.toHaveBeenCalled();
+    });
+
+    it("leaves errorKind unset for other venue failures", async () => {
+      const api = makeFakeApi();
+      api.venues.create = vi.fn().mockRejectedValue(apiError(400, "slug taken"));
+
+      const result = await runLaunchSequence(
+        api,
+        makeDraft(),
+        VENUE_PAYLOAD,
+        INITIAL_LAUNCH_PROGRESS,
+        vi.fn(),
+        HOURS
+      );
+
+      expect(result.errorKind).toBeUndefined();
+      expect(result.errorMessage).toContain("slug taken");
+    });
+
     it("stops at a venue failure without calling anything else, and returns instead of throwing", async () => {
       const api = makeFakeApi();
       api.venues.create = vi.fn().mockRejectedValue(new Error("Venue slug already exists"));

@@ -350,31 +350,6 @@ describe("Deposit API routes", () => {
       expect(mockDepositDb.findUnique).not.toHaveBeenCalled();
     });
 
-    it("returns 403 as non-admin", async () => {
-      vi.mocked(requireAuth).mockImplementationOnce(async (request: { user?: unknown }) => {
-        request.user = {
-          sub: "auth0|guest-456",
-          iss: "https://test.auth0.com/",
-          aud: "https://api.example.com",
-          exp: Math.floor(Date.now() / 1000) + 3600,
-          iat: Math.floor(Date.now() / 1000),
-          email: "guest@example.com",
-          email_verified: true,
-          name: "Guest User",
-          picture: "https://example.com/pic.jpg",
-          permissions: [],
-        };
-      });
-
-      const response = await app.inject({
-        method: "GET",
-        url: `${DEPOSITS_URL}?reservationId=res-123`,
-        headers: { authorization: ADMIN_TOKEN },
-      });
-
-      expect(response.statusCode).toBe(403);
-    });
-
     it("reads inside the reservation's resolved venue context (ADR-026)", async () => {
       const observed: { current: string | null | undefined } = { current: undefined };
       mockDepositDb.findUnique.mockImplementationOnce(async () => {
@@ -445,31 +420,6 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(400);
       expect(mockDepositDb.findMany).not.toHaveBeenCalled();
-    });
-
-    it("returns 403 as non-admin", async () => {
-      vi.mocked(requireAuth).mockImplementationOnce(async (request: { user?: unknown }) => {
-        request.user = {
-          sub: "auth0|guest-456",
-          iss: "https://test.auth0.com/",
-          aud: "https://api.example.com",
-          exp: Math.floor(Date.now() / 1000) + 3600,
-          iat: Math.floor(Date.now() / 1000),
-          email: "guest@example.com",
-          email_verified: true,
-          name: "Guest User",
-          picture: "https://example.com/pic.jpg",
-          permissions: [],
-        };
-      });
-
-      const response = await app.inject({
-        method: "GET",
-        url: `${DEPOSITS_URL}?venueId=${VENUE_ID}&date=2026-01-25`,
-        headers: { authorization: ADMIN_TOKEN },
-      });
-
-      expect(response.statusCode).toBe(403);
     });
 
     it("runs inside the requested venue's context (ADR-026)", async () => {
@@ -702,16 +652,6 @@ describe("Deposit API routes", () => {
         url: DEPOSITS_URL,
         headers: { authorization: ADMIN_TOKEN },
         payload: { reservationId: "res-123", amountCents: 5000 },
-      });
-
-      expect(response.statusCode).toBe(403);
-    });
-
-    it("returns 403 for GET /api/v1/deposits/:id as non-admin", async () => {
-      const response = await app.inject({
-        method: "GET",
-        url: depositUrl("dep-123"),
-        headers: { authorization: ADMIN_TOKEN },
       });
 
       expect(response.statusCode).toBe(403);
