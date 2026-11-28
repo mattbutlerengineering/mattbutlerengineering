@@ -42,11 +42,14 @@ const SETTINGS_PATH = join(REPO_ROOT, ".claude", "settings.json");
 
 const settings = JSON.parse(readFileSync(SETTINGS_PATH, "utf8"));
 
-/** Every `command` hook whose matcher applies to a Write tool call. */
+const EDIT_TOOLS = ["Edit", "Write", "MultiEdit"];
+const matchesTool = (entry, tool) => new RegExp(`^(?:${entry.matcher ?? ""})$`).test(tool);
+
+/** Every `command` hook whose matcher applies to any file-editing tool call. */
 function writeHookCommands() {
   const events = [...(settings.hooks?.PreToolUse ?? []), ...(settings.hooks?.PostToolUse ?? [])];
   return events
-    .filter((entry) => new RegExp(entry.matcher ?? "").test("Write"))
+    .filter((entry) => EDIT_TOOLS.some((tool) => matchesTool(entry, tool)))
     .flatMap((entry) => entry.hooks ?? [])
     .filter((hook) => hook.type === "command")
     .map((hook) => hook.command);
@@ -134,6 +137,23 @@ describe(".claude/settings.json hook contract", () => {
   it("is valid JSON with a hooks block", () => {
     expect(settings.hooks).toBeTypeOf("object");
     expect(writeHookCommands().length).toBeGreaterThan(0);
+  });
+
+  // #10495: MultiEdit edits files too, so every edit-handling PostToolUse entry must match it.
+  it("wires the post-edit dispatcher under a matcher covering every editing tool", () => {
+    const entry = (settings.hooks?.PostToolUse ?? []).find((e) =>
+      (e.hooks ?? []).some((h) => h.command.includes("post-edit.sh"))
+    );
+    expect(entry).toBeDefined();
+    for (const tool of EDIT_TOOLS) {
+      expect(matchesTool(entry, tool), `${tool} not matched by ${entry.matcher}`).toBe(true);
+    }
+    const editEntries = (settings.hooks?.PostToolUse ?? []).filter((e) =>
+      ["Edit", "Write"].some((tool) => matchesTool(e, tool))
+    );
+    for (const e of editEntries) {
+      expect(matchesTool(e, "MultiEdit"), `PostToolUse ${e.matcher} misses MultiEdit`).toBe(true);
+    }
   });
 
   it("references no CLAUDE_FILE_PATH variable (Claude Code never exports one)", () => {
