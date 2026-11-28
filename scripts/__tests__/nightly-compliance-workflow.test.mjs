@@ -230,6 +230,16 @@ describe("nightly-compliance.yml Run gating scripts step", () => {
   it("still captures each script's exit status via if, not a masked bare call", () => {
     expect(step).toMatch(/if node "\$script"[^\n]*; then/);
   });
+
+  // Regression test for #10381: telemetry left main for the metrics-data branch
+  // (#9865), and metrics-store throws without a .metrics-data checkout. The pull
+  // ran after this loop, so check-queue-telemetry-dupes failed every night.
+  it("runs after the metrics-data checkout, so telemetry-reading checks can find it", () => {
+    const names = WORKFLOW.jobs.scan.steps.map((s) => s.name);
+    const pull = names.indexOf("Check out metrics-data");
+    expect(pull, "nightly-compliance.yml has no metrics-data checkout step").toBeGreaterThan(-1);
+    expect(pull).toBeLessThan(names.indexOf("Run gating scripts"));
+  });
 });
 
 describe("nightly-compliance.yml Run ACMM audit step", () => {
