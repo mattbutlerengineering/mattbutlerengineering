@@ -76,7 +76,10 @@ export function DatePartySelector({
 
   const renderedMaxPartySize = Math.min(maxPartySize, MAX_RENDERED_PARTY_SIZE_BUTTONS);
   const partySizes = Array.from({ length: renderedMaxPartySize }, (_, i) => i + 1);
+  // Genuinely over the venue's real cap (shows the "call the venue" note) — distinct from
+  // merely being beyond the rendered button grid, which the overflow button can still reach.
   const isOverflowSelected = partySize > maxPartySize;
+  const isOverflowButtonActive = partySize > renderedMaxPartySize;
 
   // #4981: the date input's `min` attribute only guides the native picker —
   // a typed (or pasted) past date is still accepted, so canProceed must
@@ -171,11 +174,11 @@ export function DatePartySelector({
           ))}
           <Button
             type="button"
-            aria-pressed={isOverflowSelected}
-            onClick={() => onPartySizeChange(maxPartySize + 1)}
+            aria-pressed={isOverflowButtonActive}
+            onClick={() => onPartySizeChange(renderedMaxPartySize + 1)}
             className={[
               styles.partyButton,
-              isOverflowSelected ? styles.partyButtonActive : "",
+              isOverflowButtonActive ? styles.partyButtonActive : "",
             ].join(" ")}
           >
             {maxPartySize}+
