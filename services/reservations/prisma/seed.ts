@@ -5,6 +5,7 @@ import {
   writeAvailabilityConfig,
 } from "../src/services/availability-migration.js";
 import { SEED_VENUES, type SeedVenue } from "../src/test/seed-venues.js";
+import { SEED_TABLE_SHAPES_A, SEED_TABLE_SHAPES_B } from "../src/test/seed-table-shapes.js";
 
 const prisma = new PrismaClient();
 
@@ -105,7 +106,6 @@ async function main() {
       minCovers: 1,
       maxCovers: 2,
       location: "window",
-      shapeMetadata: { shape: "round", radius: 30 },
     },
     {
       name: "Table 2",
@@ -114,7 +114,6 @@ async function main() {
       minCovers: 1,
       maxCovers: 2,
       location: "window",
-      shapeMetadata: { shape: "round", radius: 30 },
     },
     {
       name: "Table 3",
@@ -123,7 +122,6 @@ async function main() {
       minCovers: 2,
       maxCovers: 4,
       location: "center",
-      shapeMetadata: { shape: "square", width: 60, height: 60 },
     },
     {
       name: "Booth A",
@@ -132,7 +130,6 @@ async function main() {
       minCovers: 2,
       maxCovers: 6,
       location: "wall",
-      shapeMetadata: { shape: "rectangle", width: 80, height: 50 },
     },
     {
       name: "Private Room",
@@ -141,7 +138,6 @@ async function main() {
       minCovers: 4,
       maxCovers: 10,
       location: "private",
-      shapeMetadata: { shape: "rectangle", width: 120, height: 80 },
     },
   ] as const;
 
@@ -159,7 +155,7 @@ async function main() {
           minCovers: cfg.minCovers,
           maxCovers: cfg.maxCovers,
           location: cfg.location,
-          shapeMetadata: cfg.shapeMetadata,
+          shapeMetadata: SEED_TABLE_SHAPES_A[cfg.name],
           priority: cfg.location === "window" ? 2 : cfg.location === "private" ? 0 : 1,
         },
       })
@@ -175,7 +171,6 @@ async function main() {
       minCovers: 1,
       maxCovers: 4,
       location: "terrace",
-      shapeMetadata: { shape: "round", radius: 40 },
     },
     {
       name: "Lounge 2",
@@ -184,7 +179,6 @@ async function main() {
       minCovers: 1,
       maxCovers: 4,
       location: "terrace",
-      shapeMetadata: { shape: "round", radius: 40 },
     },
     {
       name: "High Top 1",
@@ -193,7 +187,6 @@ async function main() {
       minCovers: 1,
       maxCovers: 2,
       location: "bar",
-      shapeMetadata: { shape: "round", radius: 25 },
     },
     {
       name: "High Top 2",
@@ -202,7 +195,6 @@ async function main() {
       minCovers: 1,
       maxCovers: 2,
       location: "bar",
-      shapeMetadata: { shape: "round", radius: 25 },
     },
     {
       name: "VIP Booth",
@@ -211,7 +203,6 @@ async function main() {
       minCovers: 4,
       maxCovers: 8,
       location: "corner",
-      shapeMetadata: { shape: "rectangle", width: 100, height: 60 },
     },
   ] as const;
 
@@ -229,7 +220,7 @@ async function main() {
           minCovers: cfg.minCovers,
           maxCovers: cfg.maxCovers,
           location: cfg.location,
-          shapeMetadata: cfg.shapeMetadata,
+          shapeMetadata: SEED_TABLE_SHAPES_B[cfg.name],
           priority: cfg.location === "corner" ? 0 : 1,
         },
       })
