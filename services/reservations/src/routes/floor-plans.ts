@@ -1,23 +1,13 @@
 import type { FastifyPluginAsync } from "fastify";
 import {
-  type FloorPlan,
-  type Table,
-  type ApiResponse,
-  type ProblemDetails,
-  type PaginatedResponse,
   type CreateFloorPlanRequest,
   type UpdateFloorPlanRequest,
-  type UpdateTablePositionRequest,
-  type TableShapeMetadata,
   createProblemDetails,
+  floorPlanEndpoints,
   titleForStatus,
-  listFloorPlansQueryJsonSchema,
-  createFloorPlanBodyJsonSchema,
-  updateFloorPlanBodyJsonSchema,
-  updateTablePositionsBodyJsonSchema,
-  assignTableBodyJsonSchema,
 } from "@mbe/types";
 import { requireAuth, hasPermission } from "@mbe/auth/fastify";
+import { registerEndpoint } from "@mbe/service-bootstrap";
 import { parsePaginationQuery } from "@mbe/database";
 import { actorNameOf } from "../services/actor-name.js";
 import { inNamedVenueContext } from "./named-venue.js";
@@ -57,28 +47,25 @@ const tableParamVenue = {
   notFound: TABLE_NOT_FOUND,
 } as const;
 
+/**
+ * Floor plan routes. Each registers from its `floorPlanEndpoints` definition
+ * (#9657), which declares the request schemas and the success response.
+ */
 export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
   // Domain services come from the buildApp seam (issue #3357); tests inject fakes
   // via buildApp({ services }).
   const { floorPlanService, tableService } = fastify.services;
 
-  fastify.get<{
-    Querystring: { venueId?: string; page?: string; limit?: string };
-    Reply: PaginatedResponse<FloorPlan> | ProblemDetails;
-  }>(
-    "/",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "List floor plans visible to the caller",
-        description:
-          "Returns a paginated list of floor plans. Platform admins see floor plans " +
-          "for every venue; other callers are scoped to venues they are a member of. " +
-          "Optionally filter by venueId.",
-        querystring: listFloorPlansQueryJsonSchema,
-      },
+  registerEndpoint(fastify, floorPlanEndpoints.list, {
+    docs: {
+      summary: "List floor plans visible to the caller",
+      description:
+        "Returns a paginated list of floor plans. Platform admins see floor plans " +
+        "for every venue; other callers are scoped to venues they are a member of. " +
+        "Optionally filter by venueId.",
     },
-    async (request, reply) => {
+    preHandler: requireAuth,
+    handler: async (request, reply) => {
       const { page, limit } = parsePaginationQuery(request.query);
       const user = request.user;
 
@@ -99,24 +86,13 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
           ? floorPlanService.list(page, limit, request.query.venueId)
           : floorPlanService.listForMember(user.raw.sub, page, limit, request.query.venueId)
       );
-    }
-  );
-
-  fastify.get<{ Params: { venueId: string }; Reply: ApiResponse<FloorPlan> | ProblemDetails }>(
-    "/venue/:venueId/active",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Get active floor plan for venue",
-        params: {
-          type: "object",
-          properties: {
-            venueId: { type: "string" },
-          },
-        },
-      },
     },
-    venueScoped({ venue: "params" }, async (_request, reply, { venueId }) => {
+  });
+
+  registerEndpoint(fastify, floorPlanEndpoints.getActiveForVenue, {
+    docs: { summary: "Get active floor plan for venue" },
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: "params" }, async (_request, reply, { venueId }) => {
       const floorPlan = await floorPlanService.getActiveByVenueId(venueId);
       if (!floorPlan) {
         return reply
@@ -124,113 +100,69 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
           .send(createProblemDetails(404, "Not Found", "No active floor plan found for venue"));
       }
       return { data: floorPlan };
-    })
-  );
+    }),
+  });
 
-  fastify.get<{ Params: { id: string }; Reply: ApiResponse<FloorPlan> | ProblemDetails }>(
-    "/:id",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Get floor plan by ID",
-        params: {
-          type: "object",
-          properties: {
-            id: { type: "string" },
-          },
-        },
-      },
-    },
-    venueScoped(
+  registerEndpoint(fastify, floorPlanEndpoints.get, {
+    docs: { summary: "Get floor plan by ID" },
+    preHandler: requireAuth,
+    handler: venueScoped(
       { venue: { ...floorPlanVenue, load: (id) => floorPlanService.getById(id) } },
       async (_request, _reply, { entity: floorPlan }) => ({ data: floorPlan })
-    )
-  );
+    ),
+  });
 
-  fastify.post<{ Body: CreateFloorPlanRequest; Reply: ApiResponse<FloorPlan> | ProblemDetails }>(
-    "/",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Create floor plan",
-        body: createFloorPlanBodyJsonSchema,
-      },
-    },
-    venueScoped({ venue: "body" }, async (request, reply) => {
-      const floorPlan = await floorPlanService.create(request.body);
+  registerEndpoint(fastify, floorPlanEndpoints.create, {
+    docs: { summary: "Create floor plan" },
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: "body" }, async (request, reply) => {
+      // The write schema leaves `layoutJson` open (saved plans may predate the layout
+      // schema); the service stores it as given, as it did when the body was typed by hand.
+      const floorPlan = await floorPlanService.create(
+        request.body as unknown as CreateFloorPlanRequest
+      );
       return reply.code(201).send({ data: floorPlan });
-    })
-  );
+    }),
+  });
 
-  fastify.post<{ Params: { id: string }; Reply: ApiResponse<FloorPlan> | ProblemDetails }>(
-    "/:id/clone",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Clone floor plan",
-        description: "Creates a copy of the floor plan and all its tables.",
-        params: {
-          type: "object",
-          properties: {
-            id: { type: "string" },
-          },
-        },
-      },
+  registerEndpoint(fastify, floorPlanEndpoints.clone, {
+    docs: {
+      summary: "Clone floor plan",
+      description: "Creates a copy of the floor plan and all its tables.",
     },
-    venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
       const cloned = await floorPlanService.clone(request.params.id);
       if (!cloned) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", FLOOR_PLAN_NOT_FOUND));
       }
       fastify.reservationEvents.emitFloorPlanCreated(cloned);
       return reply.code(201).send({ data: cloned });
-    })
-  );
+    }),
+  });
 
-  fastify.patch<{
-    Params: { id: string };
-    Body: UpdateFloorPlanRequest;
-    Reply: ApiResponse<FloorPlan> | ProblemDetails;
-  }>(
-    "/:id",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Update floor plan",
-        params: {
-          type: "object",
-          properties: {
-            id: { type: "string" },
-          },
-        },
-        body: updateFloorPlanBodyJsonSchema,
-      },
-    },
-    venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
-      const floorPlan = await floorPlanService.update(request.params.id, request.body);
+  registerEndpoint(fastify, floorPlanEndpoints.update, {
+    docs: { summary: "Update floor plan" },
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
+      const floorPlan = await floorPlanService.update(
+        request.params.id,
+        request.body as UpdateFloorPlanRequest
+      );
       if (!floorPlan) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", FLOOR_PLAN_NOT_FOUND));
       }
       return { data: floorPlan };
-    })
-  );
+    }),
+  });
 
-  fastify.post<{ Params: { id: string }; Reply: ApiResponse<FloorPlan> | ProblemDetails }>(
-    "/:id/activate",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Set floor plan as active",
-        description: "Activates this floor plan and deactivates all others for the same venue.",
-        params: {
-          type: "object",
-          properties: {
-            id: { type: "string" },
-          },
-        },
-      },
+  registerEndpoint(fastify, floorPlanEndpoints.activate, {
+    docs: {
+      summary: "Set floor plan as active",
+      description: "Activates this floor plan and deactivates all others for the same venue.",
     },
-    venueScoped(
+    preHandler: requireAuth,
+    handler: venueScoped(
       { venue: { ...floorPlanVenue, load: (id) => floorPlanService.getById(id) } },
       async (_request, reply, { entity: floorPlan }) => {
         const updated = await floorPlanService.setActive(floorPlan.id, floorPlan.venueId);
@@ -239,23 +171,16 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
         }
         return { data: updated };
       }
-    )
-  );
+    ),
+  });
 
-  fastify.post<{
-    Body: { floorPlanId: string; positions: UpdateTablePositionRequest[] };
-    Reply: { data: Table[] } | ProblemDetails;
-  }>(
-    "/tables/positions",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Bulk update table positions",
-        description: "Updates the position and metadata for multiple tables in a floor plan.",
-        body: updateTablePositionsBodyJsonSchema,
-      },
+  registerEndpoint(fastify, floorPlanEndpoints.updateTablePositions, {
+    docs: {
+      summary: "Bulk update table positions",
+      description: "Updates the position and metadata for multiple tables in a floor plan.",
     },
-    venueScoped(
+    preHandler: requireAuth,
+    handler: venueScoped(
       {
         venue: {
           entity: "floor_plan",
@@ -301,34 +226,18 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
         );
         return { data: updatedTables };
       }
-    )
-  );
+    ),
+  });
 
-  fastify.post<{
-    Params: { tableId: string };
-    Body: { floorPlanId: string; shapeMetadata?: TableShapeMetadata };
-    Reply: { data: Table } | ProblemDetails;
-  }>(
-    "/tables/:tableId/assign",
-    {
-      // Scoped to the *table* being mutated (:tableId), not the floor plan
-      // named in the body — see issue #5008. The body's floorPlanId can
-      // legitimately belong to the caller's own venue while :tableId belongs
-      // to someone else's; authorizing on the body let a caller re-point
-      // another venue's table onto their own floor plan.
-      preHandler: requireAuth,
-      schema: {
-        summary: "Assign table to floor plan",
-        params: {
-          type: "object",
-          properties: {
-            tableId: { type: "string" },
-          },
-        },
-        body: assignTableBodyJsonSchema,
-      },
-    },
-    venueScoped({ venue: tableParamVenue }, async (request, reply) => {
+  registerEndpoint(fastify, floorPlanEndpoints.assignTable, {
+    docs: { summary: "Assign table to floor plan" },
+    // Scoped to the *table* being mutated (:tableId), not the floor plan
+    // named in the body — see issue #5008. The body's floorPlanId can
+    // legitimately belong to the caller's own venue while :tableId belongs
+    // to someone else's; authorizing on the body let a caller re-point
+    // another venue's table onto their own floor plan.
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: tableParamVenue }, async (request, reply) => {
       const table = await floorPlanService.assignTableToFloorPlan(
         request.params.tableId,
         request.body.floorPlanId,
@@ -338,50 +247,30 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.code(404).send(createProblemDetails(404, "Not Found", TABLE_NOT_FOUND));
       }
       return { data: table };
-    })
-  );
+    }),
+  });
 
-  fastify.post<{ Params: { tableId: string }; Reply: { data: Table } | ProblemDetails }>(
-    "/tables/:tableId/remove",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Remove table from floor plan",
-        params: {
-          type: "object",
-          properties: {
-            tableId: { type: "string" },
-          },
-        },
-      },
-    },
-    venueScoped({ venue: tableParamVenue }, async (request, reply) => {
+  registerEndpoint(fastify, floorPlanEndpoints.removeTable, {
+    docs: { summary: "Remove table from floor plan" },
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: tableParamVenue }, async (request, reply) => {
       const table = await floorPlanService.removeTableFromFloorPlan(request.params.tableId);
       if (!table) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", TABLE_NOT_FOUND));
       }
       return { data: table };
-    })
-  );
+    }),
+  });
 
-  fastify.delete<{ Params: { id: string }; Reply: void | ProblemDetails }>(
-    "/:id",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Delete floor plan",
-        description:
-          "Deletes a floor plan that is not active. A plan whose tables have any " +
-          "reservation or hold is archived instead, so booking history keeps its table.",
-        params: {
-          type: "object",
-          properties: {
-            id: { type: "string" },
-          },
-        },
-      },
+  registerEndpoint(fastify, floorPlanEndpoints.delete, {
+    docs: {
+      summary: "Delete floor plan",
+      description:
+        "Deletes a floor plan that is not active. A plan whose tables have any " +
+        "reservation or hold is archived instead, so booking history keeps its table.",
     },
-    venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
       const outcome = await floorPlanService.delete(request.params.id, {
         actorId: request.user?.id ?? "unknown",
         actorName: actorNameOf(request.user),
@@ -396,6 +285,6 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
       }
       // "deleted" or "archived": either way the plan is gone for the caller.
       return reply.code(204).send();
-    })
-  );
+    }),
+  });
 };

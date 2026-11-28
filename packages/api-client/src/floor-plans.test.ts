@@ -227,6 +227,17 @@ describe("FloorPlansClient", () => {
     });
   });
 
+  describe("path encoding", () => {
+    it("encodes the id, since `client.call` interpolates it into the endpoint path", async () => {
+      mockFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+      await makeClient().delete("fp/1 x");
+
+      const [url] = mockFetch.mock.calls[0]!;
+      expect(url).toBe("https://api.test.com/api/v1/floor-plans/fp%2F1%20x");
+    });
+  });
+
   describe("error handling", () => {
     it("propagates 404 errors", async () => {
       mockFetch.mockResolvedValueOnce(

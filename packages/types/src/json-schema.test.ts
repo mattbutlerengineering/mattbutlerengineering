@@ -391,6 +391,24 @@ describe("toResponseJsonSchema (endpoint definitions → Fastify response schema
     });
   });
 
+  it("writes an exclusive bound as the numeric form fast-json-stringify compiles", () => {
+    // openapi-3.0 spells `.positive()` as `minimum: 0, exclusiveMinimum: true`, which
+    // the serializer's draft-07 validator rejects ("exclusiveMinimum must be number"),
+    // answering 500 at the first response.
+    expect(toResponseJsonSchema(z.object({ width: z.number().positive() }))).toEqual({
+      type: "object",
+      properties: { width: { type: "number", exclusiveMinimum: 0 } },
+    });
+    expect(toResponseJsonSchema(z.object({ n: z.number().min(1).max(5) }))).toEqual({
+      type: "object",
+      properties: { n: { type: "number", minimum: 1, maximum: 5 } },
+    });
+    expect(toResponseJsonSchema(z.object({ n: z.number().lt(9) }))).toEqual({
+      type: "object",
+      properties: { n: { type: "number", exclusiveMaximum: 9 } },
+    });
+  });
+
   it("ReservationHoldSchema parses a hold as the holds routes return it", () => {
     const hold = {
       id: "h1",

@@ -1160,6 +1160,280 @@ describe("Floor Plan Routes", () => {
       expect(response.statusCode).toBe(404);
     });
   });
+
+  // Wire-contract pins for the routes' move onto typed endpoint definitions
+  // (#9657): exact bodies, so a serializer or status change cannot pass unnoticed.
+  describe("wire contract", () => {
+    const JSON_TYPE = "application/json; charset=utf-8";
+    const ADMIN = { "x-auth-bypass": "true" };
+    const PAGINATION = {
+      page: 1,
+      limit: 10,
+      total: 1,
+      totalPages: 1,
+      hasNext: false,
+      hasPrev: false,
+    };
+    const SHAPE = mockTable.shapeMetadata;
+
+    const send = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) =>
+      app.inject({ method, url, headers: ADMIN, ...(payload ? { payload } : {}) });
+
+    it("answers every success body byte for byte, null fields included", async () => {
+      const nullShape = { ...mockTable, floorPlanId: null, shapeMetadata: null };
+      const inactive = { ...mockFloorPlan, isActive: false };
+      vi.mocked(floorPlanService.list).mockResolvedValueOnce({
+        data: [mockFloorPlan],
+        pagination: PAGINATION,
+      });
+      vi.mocked(floorPlanService.getActiveByVenueId).mockResolvedValueOnce(mockFloorPlan);
+      vi.mocked(floorPlanService.getById).mockResolvedValueOnce(mockFloorPlan);
+      vi.mocked(floorPlanService.create).mockResolvedValueOnce(mockFloorPlan);
+      vi.mocked(floorPlanService.clone).mockResolvedValueOnce(inactive);
+      vi.mocked(floorPlanService.update).mockResolvedValueOnce(inactive);
+      vi.mocked(floorPlanService.getById).mockResolvedValueOnce(inactive);
+      vi.mocked(floorPlanService.setActive).mockResolvedValueOnce(mockFloorPlan);
+      vi.mocked(tableService.listVenueIdsByIds).mockResolvedValueOnce([
+        { id: "table-123", venueId: "venue-1" },
+      ]);
+      vi.mocked(floorPlanService.bulkUpdateTablePositions).mockResolvedValueOnce([mockTable]);
+      vi.mocked(floorPlanService.assignTableToFloorPlan).mockResolvedValueOnce(mockTable);
+      vi.mocked(floorPlanService.removeTableFromFloorPlan).mockResolvedValueOnce(nullShape);
+      vi.mocked(floorPlanService.getById).mockResolvedValueOnce({
+        ...mockFloorPlan,
+        venueId: "venue-1",
+      });
+
+      const cases = [
+        [
+          await send("GET", FLOOR_PLANS_URL),
+          200,
+          { data: [mockFloorPlan], pagination: PAGINATION },
+        ],
+        [
+          await send("GET", `${FLOOR_PLANS_URL}/venue/venue-1/active`),
+          200,
+          { data: mockFloorPlan },
+        ],
+        [await send("GET", `${FLOOR_PLANS_URL}/floor-plan-123`), 200, { data: mockFloorPlan }],
+        [
+          await send("POST", FLOOR_PLANS_URL, {
+            venueId: "venue-1",
+            name: "Main Dining",
+            layoutJson: { width: 1200, height: 800 },
+          }),
+          201,
+          { data: mockFloorPlan },
+        ],
+        [await send("POST", `${FLOOR_PLANS_URL}/floor-plan-123/clone`), 201, { data: inactive }],
+        [
+          await send("PATCH", `${FLOOR_PLANS_URL}/floor-plan-123`, { isActive: false }),
+          200,
+          { data: inactive },
+        ],
+        [
+          await send("POST", `${FLOOR_PLANS_URL}/floor-plan-123/activate`),
+          200,
+          { data: mockFloorPlan },
+        ],
+        [
+          await send("POST", POSITIONS_URL, {
+            floorPlanId: "floor-plan-123",
+            positions: [{ tableId: "table-123", shapeMetadata: SHAPE }],
+          }),
+          200,
+          { data: [mockTable] },
+        ],
+        [
+          await send("POST", `${FLOOR_PLANS_URL}/tables/table-123/assign`, {
+            floorPlanId: "floor-plan-123",
+            shapeMetadata: SHAPE,
+          }),
+          200,
+          { data: mockTable },
+        ],
+        [
+          await send("POST", `${FLOOR_PLANS_URL}/tables/table-123/remove`),
+          200,
+          { data: nullShape },
+        ],
+      ] as const;
+
+      for (const [res, status, body] of cases) {
+        expect(res.statusCode).toBe(status);
+        expect(res.headers["content-type"]).toBe(JSON_TYPE);
+        expect(res.body).toBe(JSON.stringify(body));
+      }
+    });
+
+    it("answers the delete 204 with an empty body", async () => {
+      vi.mocked(floorPlanService.delete).mockResolvedValueOnce("deleted");
+      const res = await send("DELETE", `${FLOOR_PLANS_URL}/floor-plan-123`);
+      expect(res.statusCode).toBe(204);
+      expect(res.body).toBe("");
+    });
+
+    it("answers the 404 problem body of each not-found route", async () => {
+      vi.mocked(floorPlanService.getActiveByVenueId).mockResolvedValueOnce(null);
+      vi.mocked(floorPlanService.clone).mockResolvedValueOnce(null);
+      vi.mocked(floorPlanService.update).mockResolvedValueOnce(null);
+      vi.mocked(floorPlanService.assignTableToFloorPlan).mockResolvedValueOnce(null);
+      vi.mocked(floorPlanService.removeTableFromFloorPlan).mockResolvedValueOnce(null);
+      vi.mocked(floorPlanService.delete).mockResolvedValueOnce("not_found");
+
+      const detail = (res: { statusCode: number; json: () => { detail: string } }) => [
+        res.statusCode,
+        res.json().detail,
+      ];
+      expect([
+        detail(await send("GET", `${FLOOR_PLANS_URL}/venue/venue-1/active`)),
+        detail(await send("POST", `${FLOOR_PLANS_URL}/x/clone`)),
+        detail(await send("PATCH", `${FLOOR_PLANS_URL}/x`, { name: "n" })),
+        detail(
+          await send("POST", `${FLOOR_PLANS_URL}/tables/x/assign`, {
+            floorPlanId: "floor-plan-123",
+          })
+        ),
+        detail(await send("POST", `${FLOOR_PLANS_URL}/tables/x/remove`)),
+        detail(await send("DELETE", `${FLOOR_PLANS_URL}/x`)),
+      ]).toEqual([
+        [404, "No active floor plan found for venue"],
+        [404, "Floor plan not found"],
+        [404, "Floor plan not found"],
+        [404, "Table not found"],
+        [404, "Table not found"],
+        [404, "Floor plan not found"],
+      ]);
+    });
+
+    it("answers the exact 404, 409 and 403 problem bodies", async () => {
+      vi.mocked(floorPlanService.clone).mockResolvedValueOnce(null);
+      expect((await send("POST", `${FLOOR_PLANS_URL}/x/clone`)).json()).toEqual({
+        type: "about:blank",
+        title: "Not Found",
+        status: 404,
+        detail: "Floor plan not found",
+      });
+
+      vi.mocked(floorPlanService.delete).mockResolvedValueOnce("has_upcoming");
+      const conflict = await send("DELETE", `${FLOOR_PLANS_URL}/floor-plan-123`);
+      expect(conflict.statusCode).toBe(409);
+      expect(conflict.json()).toEqual({
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        detail:
+          "Move or cancel the upcoming reservations on this floor plan's tables before deleting it",
+      });
+
+      vi.mocked(floorPlanService.getById).mockResolvedValueOnce(mockFloorPlan);
+      vi.mocked(tableService.listVenueIdsByIds).mockResolvedValueOnce([
+        { id: "table-9", venueId: "other-venue" },
+      ]);
+      const crossVenue = await send("POST", POSITIONS_URL, {
+        floorPlanId: "floor-plan-123",
+        positions: [{ tableId: "table-9", shapeMetadata: SHAPE }],
+      });
+      expect(crossVenue.statusCode).toBe(403);
+      expect(crossVenue.json()).toEqual({
+        type: "about:blank",
+        title: "Forbidden",
+        status: 403,
+        detail: "One or more tables do not belong to the floor plan's venue",
+      });
+    });
+
+    it("answers the exact 401 and 400 problem bodies", async () => {
+      const unauthenticated = await app.inject({ method: "GET", url: FLOOR_PLANS_URL });
+      expect(unauthenticated.statusCode).toBe(401);
+      expect(unauthenticated.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Missing or invalid authorization header",
+          "status": 401,
+          "title": "Unauthorized",
+          "type": "about:blank",
+        }
+      `);
+
+      const badCreate = await send("POST", FLOOR_PLANS_URL, { venueId: "venue-1" });
+      expect(badCreate.statusCode).toBe(400);
+      expect(badCreate.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'name' must have required property 'name'",
+          "details": {
+            "validation": [
+              {
+                "instancePath": "",
+                "keyword": "required",
+                "message": "must have required property 'name'",
+                "params": {
+                  "missingProperty": "name",
+                },
+                "schemaPath": "#/required",
+              },
+            ],
+          },
+          "instance": "/api/v1/floor-plans",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badPositions = await send("POST", POSITIONS_URL, {
+        floorPlanId: "floor-plan-123",
+        positions: [{ tableId: "table-123", shapeMetadata: { x: 1 } }],
+      });
+      expect(badPositions.statusCode).toBe(400);
+      expect(badPositions.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'positions/0/shapeMetadata' must have required property 'y'",
+          "details": {
+            "validation": [
+              {
+                "instancePath": "/positions/0/shapeMetadata",
+                "keyword": "required",
+                "message": "must have required property 'y'",
+                "params": {
+                  "missingProperty": "y",
+                },
+                "schemaPath": "#/properties/positions/items/properties/shapeMetadata/required",
+              },
+            ],
+          },
+          "instance": "/api/v1/floor-plans/tables/positions",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badAssign = await send("POST", `${FLOOR_PLANS_URL}/tables/t1/assign`, {});
+      expect(badAssign.statusCode).toBe(400);
+      expect(badAssign.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'floorPlanId' must have required property 'floorPlanId'",
+          "details": {
+            "validation": [
+              {
+                "instancePath": "",
+                "keyword": "required",
+                "message": "must have required property 'floorPlanId'",
+                "params": {
+                  "missingProperty": "floorPlanId",
+                },
+                "schemaPath": "#/required",
+              },
+            ],
+          },
+          "instance": "/api/v1/floor-plans/tables/t1/assign",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+    });
+  });
 });
 
 /**
