@@ -360,6 +360,17 @@ describe("POST /public/v1/venues/:slug/reservations", () => {
     expect(response.statusCode).toBe(400);
   });
 
+  it("rejects a malformed guestEmail with 400", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/reservations",
+      headers: SESSION_HEADERS,
+      payload: { holdId: "hold_1", guestName: "Jane", guestEmail: "not-an-email" },
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
   it("rejects specialRequests exceeding 500 characters with 400", async () => {
     const tooLongRequests = "x".repeat(501);
 
