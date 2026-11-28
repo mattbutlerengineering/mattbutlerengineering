@@ -100,12 +100,17 @@ section 4.
    section per finding: its root cause, evidence and fix. Verify the base is
    `main`.
 9. Never open a second pull request while your routine already has one open;
-   finish or hand off the open one first. Open it as a draft (`--draft`;
-   drafts skip CI) while you add commits, and mark it ready once, before the
-   review in section 3. After that, push once per review round. Never push to
-   a pull request whose CI is queued or running, because each push cancels
-   that run. A non-draft PR opened while the CI queue is saturated is blocked
-   by `scripts/pr-budget.mjs`.
+   finish or hand off the open one first. A PR that will get only one push
+   opens ready, not as a draft. A batched PR opens as a draft (`--draft`;
+   drafts skip CI) while you add commits, and is marked ready once, before the
+   review in section 3, only after its draft-stage `ci.yml` run exists
+   (`gh run list --branch <branch> --event pull_request`); never run
+   `gh pr ready` in the same second the draft opens, because the `CI Gate`
+   can then read `BLOCKED` with a green real run (#10282). Recovery:
+   `gh pr update-branch <N>`. After that, push once per review round. Never
+   push to a pull request whose CI is queued or running, because each push
+   cancels that run. A non-draft PR opened while the CI queue is saturated is
+   blocked by `scripts/pr-budget.mjs`.
 
 Never bundle a finding that section 3 holds for the Owner (security, policy, or
 a guardrail path) with fixes `reviewed-merge.yml` can merge: give it its own

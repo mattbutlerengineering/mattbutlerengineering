@@ -150,7 +150,7 @@ Your job is to:
    gh pr view --json baseRefName --jq .baseRefName   # must print: main
    ```
 
-   If the PR budget hook (`scripts/pr-budget.mjs`, #10188) blocks `gh pr create` because the CI queue is saturated, rerun the same command with `--draft` and report the PR as a draft; the orchestrator marks it ready (`gh pr ready <N>`) once the queue drains. Never retry without `--draft` in a loop.
+   If the PR budget hook (`scripts/pr-budget.mjs`, #10188) blocks `gh pr create` because the CI queue is saturated, rerun the same command with `--draft` and report the PR as a draft; the orchestrator marks it ready (`gh pr ready <N>`) once the queue drains and the draft's `ci.yml` run exists (`gh run list --branch <b> --event pull_request`); never in the same second the draft opens (#10282). A PR that will get one push opens ready, not draft. Never retry without `--draft` in a loop.
 
    Worktree branches can fork from the wrong base — always pass `--base main` and verify. Do NOT merge the PR; the merge train in the main session handles that.
 

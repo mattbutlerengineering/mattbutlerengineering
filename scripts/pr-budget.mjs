@@ -75,7 +75,7 @@ export function decidePrBudget({
       `PR budget: ${queuedPrRuns} PR CI runs are queued or running (threshold ${threshold}), #10188.`,
       "A non-draft PR adds a full CI run to a saturated queue. Instead:",
       "  - add this change as a commit to your open PR (one PR per batch), or",
-      "  - open it with --draft (drafts skip CI) and mark it ready once the batch is complete, or",
+      "  - open it with --draft (drafts skip CI) and mark it ready once the batch is complete and its draft ci.yml run exists (#10282), or",
       "  - wait for the queue to drain.",
       "Security fixes, a red main, or a deploy unblocker: prefix the command with PR_BUDGET_OVERRIDE=1.",
     ].join("\n"),
