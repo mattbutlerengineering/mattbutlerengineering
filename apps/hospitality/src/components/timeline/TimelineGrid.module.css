@@ -1,5 +1,9 @@
-/* The frame holds the scroller and the quiet-night overlay side by side (ux.md Screen 7). */
+/* The frame holds the scroller and the quiet-night overlay side by side (ux.md Screen 7).
+   --timeline-now-strip-height tracks NOW_STRIP_HEIGHT in TimelineGrid.tsx, which sets it inline;
+   it is declared here too for the phantom-token guard (see .emptyNightAnchor). */
 .gridFrame {
+  --timeline-now-strip-height: 28px;
+
   position: relative;
 }
 
@@ -42,11 +46,12 @@
   flex-shrink: 0;
 }
 
-/* Hour header cells */
+/* Hour header cells. The heading centres in the hour band; the strip beneath it is the now chip's. */
 .hourHeader {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding-block-end: var(--timeline-now-strip-height);
   border-inline-end: 1px solid var(--rialto-border);
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
@@ -165,13 +170,16 @@
   border-radius: 50%;
 }
 
-/* "8:04 PM" on an opaque gold chip just below the header band (#10036, #10062). Bare gold text
-   was drawn through the hour heading and read 2.8:1; centred in the band, the chip covered the
-   heading beside it ('7 PM' at 19:10). Below the band it never meets a heading. The now-line
-   hands it --timeline-header-height inline. */
+/* "8:04 PM" on an opaque gold chip in the header's own now strip (#10036, #10062, #10086). Bare
+   gold text was drawn through the hour heading and read 2.8:1; centred in the hour band, the chip
+   covered the heading beside it ('7 PM' at 19:10); below the header it covered the guest name of
+   a first-row booking. In the strip it meets neither. The now-line hands it
+   --timeline-header-height inline; the frame hands it --timeline-now-strip-height. */
 .currentTimeLabel {
   position: absolute;
-  inset-block-start: calc(var(--timeline-header-height) + var(--rialto-space-2xs));
+  inset-block-start: calc(
+    var(--timeline-header-height) - var(--timeline-now-strip-height) + var(--rialto-space-2xs)
+  );
   inset-inline-start: var(--rialto-space-2xs);
   padding-block: var(--rialto-space-2xs);
   padding-inline: var(--rialto-space-xs);
@@ -239,6 +247,6 @@
  * mobile. Values track HEADER_HEIGHT and TABLE_COLUMN_WIDTH in TimelineGrid.tsx.
  */
 .emptyNightAnchor {
-  --timeline-header-height: 40px;
+  --timeline-header-height: 68px;
   --timeline-table-column-width: 120px;
 }

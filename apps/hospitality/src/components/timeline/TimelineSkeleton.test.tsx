@@ -19,11 +19,11 @@ describe("TimelineSkeleton (A9.1 skeleton half)", () => {
     expect(region.textContent).not.toMatch(/\d/);
   });
 
-  it("draws a 40 px header row and five 60 px rows as aria-hidden bars", () => {
+  it("draws a 68 px header row and five 60 px rows as aria-hidden bars", () => {
     const { container } = render(<TimelineSkeleton />);
     const bars = Array.from(container.querySelectorAll<HTMLElement>('[aria-hidden="true"]'));
     expect(bars.map((bar) => bar.style.height)).toEqual([
-      "40px",
+      "68px",
       "60px",
       "60px",
       "60px",

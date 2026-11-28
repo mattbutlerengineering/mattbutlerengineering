@@ -22,7 +22,14 @@ import styles from "./TimelineGrid.module.css";
 
 const HOUR_WIDTH = 120;
 const ROW_HEIGHT = 60;
-const HEADER_HEIGHT = 40;
+// The header is the hour band plus a strip of its own for the now chip (#10086): the chip is
+// opaque, so anywhere else it covers an hour heading or a first-row guest name.
+const HOUR_BAND_HEIGHT = 40;
+const NOW_STRIP_HEIGHT = 28;
+const HEADER_HEIGHT = HOUR_BAND_HEIGHT + NOW_STRIP_HEIGHT;
+const GRID_FRAME_STYLE = {
+  "--timeline-now-strip-height": `${NOW_STRIP_HEIGHT}px`,
+} as React.CSSProperties;
 const TABLE_COLUMN_WIDTH = 120;
 const MOBILE_BREAKPOINT = 768;
 const MOBILE_HOUR_WIDTH = 60;
@@ -232,7 +239,7 @@ export function TimelineGrid({
   const showMobileView = isMobile && tables.length > 0;
 
   return (
-    <div className={styles.gridFrame}>
+    <div className={styles.gridFrame} style={GRID_FRAME_STYLE}>
       <NowLineScroller
         scrollRef={scrollRef}
         currentTimeOffset={currentTimeOffset}
