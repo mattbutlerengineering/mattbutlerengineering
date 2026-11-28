@@ -143,16 +143,8 @@ export const readHoursService = (location: { readonly search: string }): string 
 export const readSeasonalCopy = (location: { readonly search: string }): string | null =>
   new URLSearchParams(location.search).get("copy") || null;
 
-/** Whether a pathname is the booking rules drawer. In any case, as the router matches it. */
-export const isBookingRulesPage = (pathname: string): boolean =>
-  pathname.replace(/\/+$/, "").toLowerCase() === BOOKING_RULES;
-
-/** The History drawer, over the hub. */
+/** History, a page of its own. */
 const HISTORY = `${ROUTE}/history`;
-
-/** Whether a pathname is the History drawer. In any case, as the router matches it. */
-export const isHistoryPage = (pathname: string): boolean =>
-  pathname.replace(/\/+$/, "").toLowerCase() === HISTORY;
 
 /** The Seasonal hours list, its editor at `new` and `:scheduleId`. Compare services at `compare` (E4.7). */
 const SEASONAL = `${ROUTE}/seasonal`;

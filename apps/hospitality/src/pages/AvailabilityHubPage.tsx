@@ -5,8 +5,6 @@ import { Link, Navigate, useLocation } from "react-router";
 import { Heading, Skeleton, Text } from "@mattbutlerengineering/rialto";
 import {
   availabilityPath,
-  isBookingRulesPage,
-  isHistoryPage,
   legacyRedirect,
   readAvailabilityAddress,
 } from "../components/availability/availability-address.js";
@@ -28,12 +26,7 @@ import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useAvailabilityHub } from "../hooks/useAvailabilityHub.js";
 import { useAvailabilityScope, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
-import {
-  UNLESS_COVERED,
-  useFocusAfter,
-  type FocusAfterApi,
-  type FocusTarget,
-} from "../hooks/useFocusAfter.js";
+import { UNLESS_COVERED, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useNow } from "../hooks/useNow.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
@@ -65,49 +58,15 @@ AvailabilityHubPage.displayName = "AvailabilityHubPage";
 
 const HISTORY_LINK = "hub-history";
 
-/**
- * Puts focus on the control that opens a drawer once that drawer closes: row 5's action for
- * booking rules, the History link for History. The hub is the same mounted page under a drawer's
- * route and its own, so it sees the pathname leave the drawer. Without this a drawer that opened
- * without an opener (loaded by its address) would hand focus back to the page
- * body, and closing History by Back would too. A Host has no action on row 5 and keeps the
- * heading's request.
- */
-function useFocusAfterDrawers(
-  pathname: string,
-  isManager: boolean,
-  focusAfter: FocusAfterApi["focusAfter"]
-) {
-  const previous = useRef(pathname);
-  useEffect(() => {
-    const left = previous.current;
-    previous.current = pathname;
-    if (left === pathname) return;
-    const target: FocusTarget | null =
-      isManager && isBookingRulesPage(left)
-        ? { kind: "firstIn", testId: "hub-row-5" }
-        : isHistoryPage(left)
-          ? { kind: "testId", testId: HISTORY_LINK }
-          : null;
-    if (!target) return;
-    // The closing drawer hands focus back to whatever held it when it opened, a frame after it
-    // closes (rialto useReturnFocus), so the request waits two frames and lands after that.
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => focusAfter(target));
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [pathname, isManager, focusAfter]);
-}
-
 function AvailabilityHub({ children }: { readonly children?: ReactNode }) {
   const { t } = useTranslation();
   const scope = useAvailabilityScope();
   const { venueId } = scope;
-  const location = useLocation();
   const { focusAfter } = useFocusAfter();
   // Arriving on the hub puts focus on its heading, so a screen reader starts at the top of it, or
   // on the row an editor just saved. A drawer already open over the hub keeps focus: the heading
-  // is behind it.
+  // is behind it. Booking rules and History are pages at sibling routes, so the hub mounts afresh
+  // on the way back from either and this is the only focus request it makes.
   const returnRow = useRef<string | null>(null);
   useEffect(() => {
     // Taken once per mount: a ref keeps it for the second run of a strict-mode effect.
@@ -115,7 +74,6 @@ function AvailabilityHub({ children }: { readonly children?: ReactNode }) {
     const row = returnRow.current;
     focusAfter(row ? { kind: "firstIn", testId: row } : { kind: "pageHeading" }, UNLESS_COVERED);
   }, [focusAfter]);
-  useFocusAfterDrawers(location.pathname, scope.isManager, focusAfter);
 
   const readiness = useVenueReadiness();
   // Before launch a Manager sees the launch steps here (#10032).

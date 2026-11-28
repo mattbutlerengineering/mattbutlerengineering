@@ -179,6 +179,8 @@ test.describe("Availability hub", () => {
     await expect(page.getByRole("dialog", { name: "History" })).toHaveCount(0);
     await back();
     await expect(page.getByTestId("history-page")).toHaveCount(0);
+    // The hub mounts afresh, so focus lands on its heading, as from every other hub page (#10292).
+    await expect(page.getByRole("heading", { level: 1, name: "Availability" })).toBeFocused();
   });
 
   test("a Host reads the same rows and sees no edit control", async ({ mockedPage: page }) => {
