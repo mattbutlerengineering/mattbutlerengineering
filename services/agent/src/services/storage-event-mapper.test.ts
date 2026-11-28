@@ -6,6 +6,7 @@ import type {
   ToolResultEvent,
   AssistantTextEvent,
   TurnMetricsEvent,
+  SessionEvent,
 } from "@mbe/agent-core";
 
 describe("mapForStorage", () => {
@@ -208,5 +209,25 @@ describe("projectEvent", () => {
   it("stores plain message events verbatim", () => {
     const [start] = buildBugFixFixture();
     expect(start && projectEvent(start)).toEqual({ type: "session:start", data: start?.data });
+  });
+
+  it("recovers from a malformed session:* payload instead of masking it as a non-JSON message", () => {
+    // Shape drift between producer and consumer: valid JSON, a recognized
+    // session:* type, but missing the fields mapForStorage expects.
+    const malformed = JSON.stringify({
+      type: "session:tool_use",
+      toolUseId: "tu_x",
+      toolName: "Read",
+    });
+    const event: SessionEvent = {
+      type: "session:message",
+      timestamp: new Date().toISOString(),
+      data: { message: malformed },
+    };
+
+    const result = projectEvent(event);
+
+    expect(result?.type).toBe("session:tool_use");
+    expect(result?.data).toMatchObject({ toolName: "Read", toolInput: {} });
   });
 });
