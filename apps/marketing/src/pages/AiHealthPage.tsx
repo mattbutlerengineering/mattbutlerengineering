@@ -268,8 +268,8 @@ const LIGHTHOUSE_COLUMNS = [
 /**
  * Each matched route's moved categories as words plus a signed number, never
  * colour alone. "No score changed" is only said of scores that were compared:
- * with none scored on both sides the note says so, and a category scored now
- * but not before is named rather than read as unchanged (#10359).
+ * with none scored on both sides the note says so, and a category scored on
+ * one side only is named rather than read as unchanged (#10359).
  */
 function LighthouseTrendNotes({ trend }: { trend: LighthouseTrend }) {
   const since =
@@ -283,6 +283,12 @@ function LighthouseTrendNotes({ trend }: { trend: LighthouseTrend }) {
       byCategory[key] == null ? [] : [`${url} ${label} ${byCategory[key]}`]
     )
   );
+  const noLongerScored = Object.entries(trend.noLongerScored).flatMap(([url, byCategory]) =>
+    LIGHTHOUSE_CATEGORIES.flatMap(({ key, label }) =>
+      byCategory[key] == null ? [] : [`${url} ${label} (was ${byCategory[key]})`]
+    )
+  );
+  const oneSided = newlyScored.length + noLongerScored.length > 0;
   const lines = Object.entries(trend.changes).flatMap(([url, byCategory]) =>
     LIGHTHOUSE_CATEGORIES.flatMap(({ key, label }) => {
       const delta = byCategory[key];
@@ -301,7 +307,7 @@ function LighthouseTrendNotes({ trend }: { trend: LighthouseTrend }) {
             ? `No score could be compared with ${
                 trend.previousOn == null ? since : `the collection from ${since}`
               }.`
-            : `No ${newlyScored.length > 0 ? "compared score" : "score"} changed since ${since}.`}
+            : `No ${oneSided ? "compared score" : "score"} changed since ${since}.`}
         </Text>
       ) : (
         <>
@@ -317,6 +323,9 @@ function LighthouseTrendNotes({ trend }: { trend: LighthouseTrend }) {
       )}
       {newlyScored.length > 0 && (
         <Text className={styles.panelNote}>Newly scored: {newlyScored.join(", ")}.</Text>
+      )}
+      {noLongerScored.length > 0 && (
+        <Text className={styles.panelNote}>No longer scored: {noLongerScored.join(", ")}.</Text>
       )}
       {trend.newRoutes.length > 0 && (
         <Text className={styles.panelNote}>

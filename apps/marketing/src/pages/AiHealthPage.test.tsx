@@ -944,6 +944,62 @@ describe("AiHealthPage", () => {
           expect(panel.queryByText(/No (compared )?score changed/)).not.toBeInTheDocument();
         });
 
+        it("names a category that lost its score instead of folding it into 'no score changed'", async () => {
+          const panel = await renderPanel({
+            available: true,
+            surfaces: [{ url: "/a.html", scores: { performance: 0.9 } }],
+            previous: {
+              collected_on: "2026-11-16",
+              surfaces: [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }],
+            },
+          });
+          expect(
+            panel.getByText("No compared score changed since November 16, 2026.")
+          ).toBeInTheDocument();
+          expect(panel.getByText("No longer scored: /a.html SEO (was 63).")).toBeInTheDocument();
+          expect(panel.queryByText(/No score changed/)).not.toBeInTheDocument();
+          expect(panel.queryByText(/Newly scored/)).not.toBeInTheDocument();
+        });
+
+        it("names both a newly scored and a no longer scored category on one route", async () => {
+          const panel = await renderPanel({
+            available: true,
+            surfaces: [{ url: "/a.html", scores: { performance: 0.9, a11y: 1 } }],
+            previous: {
+              collected_on: "2026-11-16",
+              surfaces: [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }],
+            },
+          });
+          expect(
+            panel.getByText("No compared score changed since November 16, 2026.")
+          ).toBeInTheDocument();
+          expect(panel.getByText("Newly scored: /a.html Accessibility 100.")).toBeInTheDocument();
+          expect(panel.getByText("No longer scored: /a.html SEO (was 63).")).toBeInTheDocument();
+        });
+
+        it("says no score could be compared when a matched route only lost categories", async () => {
+          const panel = await renderPanel({
+            available: true,
+            surfaces: [
+              { url: "/a.html", scores: {} },
+              { url: "/b.html", scores: { seo: 1 } },
+            ],
+            previous: {
+              collected_on: "2026-11-16",
+              surfaces: [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }],
+            },
+          });
+          expect(
+            panel.getByText(
+              "No score could be compared with the collection from November 16, 2026."
+            )
+          ).toBeInTheDocument();
+          expect(
+            panel.getByText("No longer scored: /a.html Performance (was 90), /a.html SEO (was 63).")
+          ).toBeInTheDocument();
+          expect(panel.queryByText(/No (compared )?score changed/)).not.toBeInTheDocument();
+        });
+
         it("falls back to 'the previous collection' when the previous date is not a date", async () => {
           const panel = await renderPanel({
             available: true,

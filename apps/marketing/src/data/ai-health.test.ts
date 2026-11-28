@@ -765,8 +765,39 @@ describe("normalizeSensorReport — lighthouse (#9656)", () => {
         );
         expect(trend?.changes).toEqual({});
         expect(trend?.newlyScored).toEqual({});
+        expect(trend?.noLongerScored).toEqual({});
         expect(trend?.newRoutes).toEqual(["/new.html"]);
         expect(trend?.droppedRoutes).toEqual(["/gone.html"]);
+      });
+
+      it("names a category scored before that has no score now, with the score it had", () => {
+        const trend = trendOf(
+          [{ url: "/a.html", scores: { performance: 0.9 } }],
+          [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }]
+        );
+        expect(trend?.changes).toEqual({ "/a.html": { performance: 0 } });
+        expect(trend?.newlyScored).toEqual({});
+        expect(trend?.noLongerScored).toEqual({ "/a.html": { seo: 63 } });
+      });
+
+      it("keeps newly scored and no longer scored categories apart on one route", () => {
+        const trend = trendOf(
+          [{ url: "/a.html", scores: { performance: 0.9, a11y: 1 } }],
+          [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }]
+        );
+        expect(trend?.changes).toEqual({ "/a.html": { performance: 0 } });
+        expect(trend?.newlyScored).toEqual({ "/a.html": { a11y: 100 } });
+        expect(trend?.noLongerScored).toEqual({ "/a.html": { seo: 63 } });
+      });
+
+      it("compares nothing when a matched route only lost categories", () => {
+        const trend = trendOf(
+          [{ url: "/a.html", scores: {} }],
+          [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }]
+        );
+        expect(trend?.changes).toEqual({ "/a.html": {} });
+        expect(trend?.newlyScored).toEqual({});
+        expect(trend?.noLongerScored).toEqual({ "/a.html": { performance: 90, seo: 63 } });
       });
     });
 
@@ -787,6 +818,7 @@ describe("normalizeSensorReport — lighthouse (#9656)", () => {
           previousOn: null,
           changes: { "/a.html": { performance: -9 } },
           newlyScored: { "/a.html": { a11y: 100, seo: 63 } },
+          noLongerScored: {},
           newRoutes: ["/new.html"],
           droppedRoutes: [],
         },
@@ -801,6 +833,7 @@ describe("normalizeSensorReport — lighthouse (#9656)", () => {
           previousOn: "2026-11-16",
           changes: { "/a.html": {} },
           newlyScored: { "/a.html": { performance: 90, a11y: 100, seo: 63 } },
+          noLongerScored: {},
           newRoutes: ["/new.html"],
           droppedRoutes: [],
         },
