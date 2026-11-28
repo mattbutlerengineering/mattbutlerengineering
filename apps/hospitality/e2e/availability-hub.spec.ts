@@ -173,10 +173,12 @@ test.describe("Availability hub", () => {
     );
     await page.getByTestId("hub-history").click();
     await expect(page).toHaveURL(/\/availability\/history$/);
-    await expect(page.getByRole("dialog", { name: "History" })).toBeVisible();
-    await back();
+    // A page, not a drawer over the hub (#10277): its own level-1 heading, and no dialog.
+    await expect(page.getByTestId("history-page")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
     await expect(page.getByRole("dialog", { name: "History" })).toHaveCount(0);
-    await expect(page.getByTestId("hub-history")).toBeFocused();
+    await back();
+    await expect(page.getByTestId("history-page")).toHaveCount(0);
   });
 
   test("a Host reads the same rows and sees no edit control", async ({ mockedPage: page }) => {
@@ -673,8 +675,8 @@ test.describe("Availability hub: Close and Pause", () => {
   });
 });
 
-test.describe("History over the hub (C2.6)", () => {
-  test("loading its address opens the drawer with focus inside, and View day opens that day on the calendar", async ({
+test.describe("History at its own address (C2.6)", () => {
+  test("loading its address opens the page with focus on its heading, and View day opens that day on the calendar", async ({
     mockedPage: page,
   }) => {
     await mockDemoVenue(page);
@@ -707,11 +709,13 @@ test.describe("History over the hub (C2.6)", () => {
     );
     await page.setViewportSize(DESKTOP);
     await page.goto("availability/history");
-    const history = page.getByRole("dialog", { name: "History" });
+    const history = page.getByTestId("history-page");
     await expect(history).toBeVisible();
-    // PRD 18: focus is inside the drawer, and the hub is beneath it.
-    await expect(history.locator(":focus")).toHaveCount(1);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Availability");
+    // History is a page (#10277): focus lands on its level-1 heading, and the hub is not beneath it.
+    await expect(page.getByRole("dialog", { name: "History" })).toHaveCount(0);
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText("History");
+    await expect(heading).toBeFocused();
     await expect(history.getByRole("button", { name: "Undo" })).toBeVisible();
 
     await history.getByRole("button", { name: "View day" }).click();
