@@ -2,6 +2,20 @@ import { defineVitestConfig } from "@mbe/config/vitest/react";
 
 export default defineVitestConfig({
   include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
+  // Everything not named here runs under node with no setup file. This replaces an
+  // `environmentMatchGlobs` entry that carved `scripts/**` out to node: vitest 5 has no
+  // such option, so it was silently ignored and those files went back to jsdom
+  // (scripts/__tests__/vitest-removed-options.test.mjs now fails on the dead option).
+  // Component tests are `.test.tsx`; the DOM-needing `.test.ts` files are the hook and
+  // `use*` tests plus the two named below. A `.test.ts` left out that needs the DOM
+  // fails at once with "document is not defined" — name it here.
+  domInclude: [
+    "src/**/*.test.tsx",
+    "src/hooks/**/*.test.ts",
+    "src/**/use*.test.ts",
+    "src/components/_ambient/ambient-canvas.test.ts",
+    "src/utils/feedback.test.ts",
+  ],
   coverage: {
     include: ["src/**/*.{ts,tsx}"],
     exclude: [
@@ -26,7 +40,6 @@ export default defineVitestConfig({
     },
     test: {
       setupFiles: ["./src/test/setup.ts"],
-      environmentMatchGlobs: [["scripts/**/*.test.ts", "node"]],
       // 15s, not the 5s vitest default: slowest test measured warm is 3.405s
       // (scripts/all-artifacts.drift.test.ts, a full introspectComponents()
       // parse) — only 1.47x under the default. A pnpm-lock.yaml touch
