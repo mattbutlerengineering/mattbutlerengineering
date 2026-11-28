@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withSharedSchemaCompilers } from "./shared-schema-compilers.js";
+import { compileDeferredSchemas, withSharedSchemaCompilers } from "./shared-schema-compilers.js";
 
 type RouteSchemaDef = {
   schema: unknown;
@@ -171,5 +171,51 @@ describe("withSharedSchemaCompilers", () => {
     });
 
     expect(coerced).not.toBe(plain);
+  });
+
+  it("reports a failed validation's details on the function Fastify holds", () => {
+    const { buildValidator } = compilers();
+    const validate = buildValidator(
+      {},
+      { customOptions: {} }
+    )({ schema: structuredClone(BODY_SCHEMA), httpPart: "body" }) as ValidateFn;
+
+    // Fastify reads `validate.errors` right after a `false` (Ajv's convention).
+    expect(validate({ partySize: 0 })).toBe(false);
+    expect(validate.errors).toEqual([
+      expect.objectContaining({ keyword: "minimum", instancePath: "/partySize" }),
+    ]);
+
+    // A later valid call clears them, as the compiled Ajv function does.
+    expect(validate({ partySize: 2 })).toBe(true);
+    expect(validate.errors).toBeNull();
+  });
+
+  it("serializes through the deferred serializer exactly as the compiled one would", () => {
+    const { buildSerializer } = compilers();
+    const serialize = buildSerializer({}, {})({ schema: structuredClone(BODY_SCHEMA) });
+
+    // fast-json-stringify drops keys the schema does not declare.
+    expect(serialize({ partySize: 2, secret: "x" })).toBe('{"partySize":2}');
+  });
+
+  // Declared last: it leaves a broken schema in this worker's deferred list.
+  it("defers a broken schema to first use, and compileDeferredSchemas names its route", () => {
+    const { buildValidator } = compilers();
+    const broken = {
+      schema: { type: "object", properties: { partySize: { type: "not-a-json-type" } } },
+      method: "POST",
+      url: "/api/v1/broken-for-this-test",
+      httpPart: "body",
+    };
+
+    // Building does not compile, so it does not throw...
+    const validate = buildValidator({}, { customOptions: {} })(broken) as ValidateFn;
+    // ...the first request to the route does...
+    expect(() => validate({ partySize: 2 })).toThrow(/schema is invalid/);
+    // ...and so does the one place that forces every deferred compile.
+    expect(() => compileDeferredSchemas()).toThrow(
+      /Failed building the schema for POST \/api\/v1\/broken-for-this-test \(body\)/
+    );
   });
 });

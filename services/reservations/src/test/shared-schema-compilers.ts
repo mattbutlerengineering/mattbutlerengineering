@@ -28,6 +28,20 @@ import type { FastifyServerOptions } from "fastify";
  * `buildValidator` is that header schemas are no longer lower-cased before
  * compiling; the only header schemas in this service key on the already
  * lower-case `x-session-id`.
+ *
+ * Compilation is also deferred to first use (#10190). A vitest worker is one
+ * test file, so the memo above never helped a file's FIRST `buildApp()`: every
+ * file that builds the app compiled all ~600 route schemas to exercise one or
+ * two routes, and that first build was most of the file's run time. Each
+ * factory now hands Fastify a thin function that compiles its schema on the
+ * first request that reaches it, then calls straight through. A request sees
+ * exactly the validator and serializer it saw before.
+ *
+ * What moved is WHEN a broken schema is reported: no longer by `app.ready()`
+ * in every file, but on the first request to that route. So that a schema no
+ * test requests cannot rot unseen, `route-schemas-compile.test.ts` builds the
+ * app once and forces every deferred compile with
+ * {@link compileDeferredSchemas}. Keep that test.
  */
 
 type RouteSchemaDef = {
@@ -106,6 +120,58 @@ function scopeKey(externalSchemas: unknown, opts: unknown): string {
 const serializerCache = new Map<string, Serializer>();
 const validatorCache = new Map<string, Validator>();
 
+type CompiledValidator = ((data: unknown) => unknown) & { errors?: unknown };
+
+/** Every deferred compile created in this worker, with the route it serves. */
+const deferredCompiles: { route: string; force: () => unknown }[] = [];
+
+const routeLabel = (def: RouteSchemaDef, part: string | undefined): string =>
+  `${def.method ?? "?"} ${def.url ?? "?"} (${part ?? "schema"})`;
+
+/**
+ * A validator that compiles on first call. Fastify reads a failed
+ * validation's details from the function's own `errors` property (Ajv's
+ * convention), so the compiled function's `errors` is copied across after
+ * every call.
+ */
+function deferredValidator(route: string, compile: () => CompiledValidator): CompiledValidator {
+  let compiled: CompiledValidator | undefined;
+  const force = (): CompiledValidator => (compiled ??= compile());
+  const validate: CompiledValidator = (data) => {
+    const fn = force();
+    const result = fn(data);
+    validate.errors = fn.errors;
+    return result;
+  };
+  deferredCompiles.push({ route, force });
+  return validate;
+}
+
+function deferredSerializer(route: string, compile: () => Serializer): Serializer {
+  let compiled: Serializer | undefined;
+  const force = (): Serializer => (compiled ??= compile());
+  deferredCompiles.push({ route, force });
+  return (data) => force()(data);
+}
+
+/**
+ * Compiles every route schema whose compile is still deferred in this worker
+ * and returns how many deferred schemas exist. Throws, naming the route, on
+ * the first schema that does not compile — what `app.ready()` reported before
+ * compilation was deferred.
+ */
+export function compileDeferredSchemas(): number {
+  for (const { route, force } of deferredCompiles) {
+    try {
+      force();
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`Failed building the schema for ${route}: ${reason}`, { cause: error });
+    }
+  }
+  return deferredCompiles.length;
+}
+
 const memoizedValidatorFactory: ValidatorFactory = (externalSchemas, opts) => {
   const build = stockValidatorFactory(externalSchemas, opts);
   const scope = scopeKey(externalSchemas, opts);
@@ -118,7 +184,10 @@ const memoizedValidatorFactory: ValidatorFactory = (externalSchemas, opts) => {
     const key = `${scope}${JSON.stringify([def.schema, def.httpPart])}`;
     const hit = validatorCache.get(key);
     if (hit) return hit;
-    const validator = build(def);
+    const validator = deferredValidator(
+      routeLabel(def, def.httpPart),
+      () => build(def) as CompiledValidator
+    );
     validatorCache.set(key, validator);
     return validator;
   };
@@ -132,7 +201,10 @@ const memoizedSerializerFactory: SerializerFactory = (externalSchemas, opts) => 
     const key = `${scope}${JSON.stringify([schema, httpStatus, contentType])}`;
     const hit = serializerCache.get(key);
     if (hit) return hit;
-    const serializer = build(def);
+    const serializer = deferredSerializer(
+      routeLabel(def, httpStatus === undefined ? undefined : `response ${httpStatus}`),
+      () => build(def)
+    );
     serializerCache.set(key, serializer);
     return serializer;
   };

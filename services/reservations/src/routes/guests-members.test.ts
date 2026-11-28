@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { jwtVerify } from "jose";
 import { buildApp } from "../app.js";
 import type { DomainServices } from "../services/domain-services.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -35,10 +36,30 @@ const headers = { "x-auth-bypass": "true" };
 describe("Regulars Club member routes (#9626)", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  // One app for the file: its services and notification port are injected
+  // mocks set up again in beforeEach and cleared after every test, and
+  // perTestClientIp gives each test its own rate-limit bucket.
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env.AUTH_AUTHORITY = "https://test.auth0.com";
     process.env.AUTH_AUDIENCE = "https://api.example.com";
     process.env.AUTH_BYPASS_IN_TESTS = "true";
+    app = await buildApp({
+      logger: false,
+      services: { guestService, venueService },
+      notificationPort: notificationPort as never,
+    });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    nextTest();
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: { sub: "auth0|user-123", email: "test@example.com", email_verified: true },
       protectedHeader: { alg: "RS256" },
@@ -59,16 +80,9 @@ describe("Regulars Club member routes (#9626)", () => {
       revokedAt: null,
     });
     notificationPort.sendClosureEmail.mockResolvedValue(undefined);
-    app = await buildApp({
-      logger: false,
-      services: { guestService, venueService },
-      notificationPort: notificationPort as never,
-    });
-    await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
   });
 

@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../app.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 import { DuplicateConfirmNonceError } from "../services/access-token-audit.js";
 
 vi.mock("../services/database.js", async () => {
@@ -32,20 +33,18 @@ describe("write audit for write-scoped tokens (#9780)", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // One app for the file: the token, audit and reservation services are
+  // injected mocks set up in beforeEach and reset after every test, and
+  // perTestClientIp gives each test its own rate-limit bucket.
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
     delete process.env.AUTH_BYPASS_IN_TESTS;
-    tokens.authenticate.mockImplementation(async (t: string) => {
-      if (t === "mbe_pat_writer") return { id: "tok-2", userSub: "auth0|me", write: true };
-      if (t === "mbe_pat_reader") return { id: "tok-1", userSub: "auth0|me", write: false };
-      return null;
-    });
-    audit.record.mockResolvedValue("audit-1");
-    audit.recordStatus.mockResolvedValue(undefined);
     app = await buildApp({
       logger: false,
       services: {
@@ -55,12 +54,27 @@ describe("write audit for write-scoped tokens (#9780)", () => {
       },
     });
     await app.ready();
+    ({ nextTest } = perTestClientIp(app));
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
-    vi.resetAllMocks();
     process.env = originalEnv;
+  });
+
+  beforeEach(() => {
+    nextTest();
+    tokens.authenticate.mockImplementation(async (t: string) => {
+      if (t === "mbe_pat_writer") return { id: "tok-2", userSub: "auth0|me", write: true };
+      if (t === "mbe_pat_reader") return { id: "tok-1", userSub: "auth0|me", write: false };
+      return null;
+    });
+    audit.record.mockResolvedValue("audit-1");
+    audit.recordStatus.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.resetAllMocks();
   });
 
   it("writes one row for an allowlisted write, then records the status", async () => {
