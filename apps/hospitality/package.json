@@ -56,6 +56,11 @@
       "limit": "2.9 kB"
     },
     {
+      "name": "Availability saver + closures hook (one hoisted chunk, rollup names it for useClosures once useScheduleSave runs on the saver and every schedule surface shares it, #10402; 2.02 kB (2,021 B) measured)",
+      "path": "dist/assets/useClosures-*.js",
+      "limit": "2.4 kB"
+    },
+    {
       "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",
       "path": "dist/assets/ScheduleFormParts-*.js",
       "limit": "3 kB"

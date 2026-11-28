@@ -49,7 +49,7 @@ export interface FormConflictDialogProps {
  *
  * Overwrite is off in all of them, pending the Owner (availability-hub E4.3 review): it would write
  * the Manager's whole draft over the colleague's version without the dialog saying what is lost.
- * `useScheduleSave().overwrite` stays, pinned by its own tests, and no form calls it.
+ * `useScheduleSave` has no `overwrite`: the saver owns Overwrite, and no form calls it.
  */
 export function FormConflictDialog(props: FormConflictDialogProps) {
   const { saver, review, returnFocus } = props;
