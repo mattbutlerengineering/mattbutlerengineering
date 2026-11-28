@@ -139,6 +139,12 @@ describe("marker and extraction", () => {
       "scored  from 19 sensors",
     ]);
   });
+
+  it("decodes HTML entities once, never twice", () => {
+    // "&amp;quot;" is the literal text "&quot;", not a double quote.
+    expect(findAbsent(['say "hi"'], "say &amp;quot;hi&amp;quot;")).toEqual(['say "hi"']);
+    expect(findAbsent(["Tom & Jerry"], "Tom &amp; Jerry")).toEqual([]);
+  });
 });
 
 describe("page chunk discovery", () => {

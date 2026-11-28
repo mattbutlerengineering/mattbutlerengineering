@@ -85,9 +85,10 @@ export function extractClaims(body) {
 
 const normalize = (s) =>
   s
-    .replace(/&amp;/g, "&")
     .replace(/&#x27;|&#39;|&apos;/g, "'")
     .replace(/&quot;/g, '"')
+    // &amp; last, so "&amp;quot;" decodes once to "&quot;", not twice to '"'.
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .toLowerCase();
 
