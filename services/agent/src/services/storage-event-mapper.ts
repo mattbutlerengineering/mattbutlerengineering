@@ -41,7 +41,7 @@ export function mapForStorage(event: MappedEvent): { type: string; data: Record<
       type: event.type,
       data: {
         toolName: event.toolName,
-        toolInput: summarizeToolInput(event.toolInput),
+        toolInput: summarizeToolInput(event.toolInput ?? {}),
       },
     };
   }
@@ -86,13 +86,14 @@ export function mapForStorage(event: MappedEvent): { type: string; data: Record<
 export const projectEvent: EventProjector = (event: SessionEvent) => {
   const eventData = event.data as { message?: string };
   if (typeof eventData.message === "string") {
+    let parsed: MappedEvent | undefined;
     try {
-      const parsed = JSON.parse(eventData.message) as MappedEvent;
-      if (parsed && typeof parsed.type === "string" && parsed.type.startsWith("session:")) {
-        return mapForStorage(parsed);
-      }
+      parsed = JSON.parse(eventData.message) as MappedEvent;
     } catch {
       // Not JSON — fall through to plain message storage.
+    }
+    if (parsed && typeof parsed.type === "string" && parsed.type.startsWith("session:")) {
+      return mapForStorage(parsed);
     }
   }
   return { type: event.type, data: event.data };
