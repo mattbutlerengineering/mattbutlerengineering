@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Banner, Button, Text, useToast } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, DateRule } from "@mbe/types";
-import { useSaveAvailabilityConfig } from "../../hooks/useAvailability.js";
 import { useReopenClosure } from "../../hooks/useClosures.js";
 import { useNow } from "../../hooks/useNow.js";
 import { useRefreshAvailability } from "../../hooks/useRefreshAvailability.js";
@@ -15,6 +14,7 @@ import { pauseEnd, pauseEndText } from "./pause-end.js";
 import { minuteText } from "./closure-band.js";
 import { conflictOf } from "./conflict-problem.js";
 import { onlineSeatingLeft } from "./online-seatings.js";
+import { refusalSentence, useAvailabilitySaver } from "./availability-saver.js";
 
 export interface OnlinePausedBannerProps {
   readonly venueId: string;
@@ -33,7 +33,7 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
   const { t } = useTranslation();
   const { toast } = useToast();
   const reopen = useReopenClosure();
-  const saveConfig = useSaveAvailabilityConfig();
+  const saver = useAvailabilitySaver(venueId);
   const refresh = useRefreshAvailability();
   const [resuming, setResuming] = useState(false);
   const format = useVenueFormat();
@@ -49,6 +49,13 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
   const end = pauseEnd(rule, today);
   const others = (rule.bookingTypes ?? []).filter((channel) => channel !== "online");
 
+  const refused = (description: string) =>
+    toast({
+      title: t(waiting ? "availability.paused.removeError" : "availability.paused.resumeError"),
+      description,
+      variant: "error",
+    });
+
   const resume = async () => {
     setResuming(true);
     try {
@@ -63,14 +70,15 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
         });
       } else {
         // The pause also holds another channel: take online out of it and leave the rest paused.
-        await saveConfig.mutateAsync({
-          venueId,
-          body: {
-            expectedVersion: state.version,
-            changes: { upsert: { dateRules: [{ ...rule, bookingTypes: others }] }, remove: {} },
-            scopeConflicts: "keep",
-          },
+        const result = await saver.save({
+          changes: { upsert: { dateRules: [{ ...rule, bookingTypes: others }] }, remove: {} },
+          baseVersion: state.version,
+          scopeConflicts: "keep",
         });
+        if (result.kind !== "saved") {
+          refused(refusalSentence(result, t));
+          return;
+        }
       }
       toast({
         title: t(waiting ? "availability.paused.removed" : "availability.paused.resumed"),
@@ -79,11 +87,7 @@ export function OnlinePausedBanner({ venueId, state, rule, canResume }: OnlinePa
     } catch (error) {
       // A retry must not resend the version that just lost.
       if (conflictOf(error)?.code === "version-conflict") refresh();
-      toast({
-        title: t(waiting ? "availability.paused.removeError" : "availability.paused.resumeError"),
-        description: describeApiError(error).detail,
-        variant: "error",
-      });
+      refused(describeApiError(error).detail);
     } finally {
       setResuming(false);
     }

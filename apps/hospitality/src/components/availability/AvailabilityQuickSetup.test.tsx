@@ -6,6 +6,8 @@ import type { AvailabilityConfigState } from "@mbe/types";
 const mutateAsync = vi.hoisted(() => vi.fn());
 const revertAsync = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => vi.fn());
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 
 vi.mock("../../hooks/useAvailability.js", () => ({
   useSaveAvailabilityConfig: () => ({ mutateAsync }),
@@ -122,11 +124,11 @@ describe("AvailabilityQuickSetup", () => {
 
   it("explains a lost race, refetches the version, and keeps the values", async () => {
     mutateAsync.mockRejectedValue(problem(409, "version-conflict", "Version conflict"));
-    const { onStale } = setup();
+    setup();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /Someone else just changed availability/
     );
-    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Service name")).toHaveValue("Dinner");
   });
 
