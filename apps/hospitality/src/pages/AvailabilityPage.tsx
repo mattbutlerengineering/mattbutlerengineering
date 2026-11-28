@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Skeleton, Stack, Text } from "@mattbutlerengineering/rialto";
 import { resolveDay } from "@mbe/availability";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -25,6 +25,7 @@ import { AvailabilityDayDrawer } from "../components/availability/AvailabilityDa
 import { AvailabilityHeaderActions } from "../components/availability/AvailabilityHeaderActions.js";
 import {
   availabilityPath,
+  legacyRedirect,
   parseAvailabilityEntry,
   type CloseTarget,
 } from "../components/availability/availability-address.js";
@@ -100,6 +101,13 @@ const CLOSED: OpenTarget = { date: null };
  */
 export function AvailabilityPage() {
   const rootRef = useRef<HTMLDivElement>(null);
+  const { search } = useLocation();
+  // The Schedules and Special dates tabs and the add-schedule action are pages of their own now,
+  // so an old address (bookmark, history) lands on the page that does its job (#9944).
+  const entry = parseAvailabilityEntry(search);
+  const retired = entry.action !== undefined || (entry.tab && entry.tab !== "calendar");
+  const moved = retired ? legacyRedirect(search) : null;
+  if (moved) return <Navigate to={moved} replace />;
   return (
     <div ref={rootRef} className={styles.page}>
       {/* The layout mounts the blocked-undo dialog, after the Close and Pause it hosts. */}
@@ -126,11 +134,11 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
   const today = venueDate(now, timeZone);
 
   const [view, setView] = useState<CalendarView>("month");
-  // How another page opened this one (?tab=, ?action=, ?date=, ?from=setup), read once on mount.
+  // How another page opened this one (?date=, ?from=setup), read once on mount.
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [entry] = useState(() => parseAvailabilityEntry(searchParams));
-  // A ?date= (History's View day) opens that day on Calendar; beside another layer it is ignored.
+  // A ?date= (History's View day) opens that day.
   const [openOn] = useState(() => entry.date ?? null);
   // `null` follows today until the viewer navigates.
   const [chosenAnchor, setChosenAnchor] = useState<string | null>(openOn ?? null);
@@ -545,8 +553,8 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
           {nudge}
         </div>
       )}
-      {/* A phone has no row to spare above the first day (the nudge's rule); a Manager reads the
-          week on the Schedules layer, a Host has no other place to read it. */}
+      {/* A phone has no row to spare above the first day (the nudge's rule), where a Manager
+          reads the week on Regular hours. */}
       {config.data && !(onPhone && isManager) && (
         <RegularWeekLine config={config.data.config} timeZone={timeZone} now={now} />
       )}

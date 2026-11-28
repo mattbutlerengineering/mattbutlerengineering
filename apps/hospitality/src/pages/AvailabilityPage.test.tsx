@@ -548,25 +548,26 @@ describe("AvailabilityPage", () => {
   });
 
   describe("the entry contract (?tab=, ?closeSection=, ?from=setup)", () => {
-    const schedulesTab = () => screen.queryByRole("radio", { name: "Seasonal hours" });
-
-    it("does not show a Host the Schedules tab", () => {
-      team.value = { viewerRole: "host" };
-      renderPage();
-      expect(schedulesTab()).not.toBeInTheDocument();
+    it("sends an old ?tab=schedules address to Regular hours, keeping from=setup", async () => {
+      renderPage("/availability/calendar?tab=schedules&from=setup");
+      await waitFor(() =>
+        expect(screen.getByTestId("location")).toHaveTextContent("/availability/hours?from=setup")
+      );
     });
 
-    it("gives a Manager the calendar for ?tab=schedules: Regular hours is a page of its own", () => {
-      renderPage("/availability/calendar?tab=schedules");
-      expect(screen.getByRole("grid")).toBeInTheDocument();
-      expect(schedulesTab()).not.toBeInTheDocument();
+    it("sends an old ?tab=special address to Special dates", async () => {
+      renderPage("/availability/calendar?tab=special");
+      await waitFor(() =>
+        expect(screen.getByTestId("location")).toHaveTextContent(/^\/availability\/special-dates/)
+      );
     });
 
-    it("gives a Host the calendar for ?tab=schedules", () => {
+    it("sends a Host the same way: the hours page holds its own gate", async () => {
       team.value = { viewerRole: "host" };
       renderPage("/availability/calendar?tab=schedules");
-      expect(screen.getByRole("grid")).toBeInTheDocument();
-      expect(schedulesTab()).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByTestId("location")).toHaveTextContent(/^\/availability\/hours/)
+      );
     });
 
     it("renders the default page for garbage params", () => {
@@ -615,15 +616,14 @@ describe("AvailabilityPage", () => {
     });
 
     it("no longer reads ?closeSection= on today's page", () => {
-      renderPage("/availability/calendar?tab=schedules&closeSection=sec-1&from=setup");
+      renderPage("/availability/calendar?tab=calendar&closeSection=sec-1&from=setup");
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    it("opens no editor for ?action=addSchedule on another layer", () => {
+    it("sends an old ?action=addSchedule address to the new seasonal hours page", async () => {
       renderPage("/availability/calendar?tab=calendar&action=addSchedule");
-      expect(screen.queryByRole("dialog", { name: "New seasonal hours" })).not.toBeInTheDocument();
-      expect(screen.getByTestId("location")).toHaveTextContent(
-        "/availability/calendar?tab=calendar"
+      await waitFor(() =>
+        expect(screen.getByTestId("location")).toHaveTextContent(/^\/availability\/seasonal\/new/)
       );
     });
 
@@ -1600,7 +1600,8 @@ describe("AvailabilityPage layers", () => {
     ).toEqual(["Go to date"]);
   });
 
-  describe.each([["schedules"], ["calendar"], ["special"]] as const)("from the %s layer", (tab) => {
+  describe("from the calendar", () => {
+    const tab = "calendar";
     it("opens Close… and Pause online booking from the header", async () => {
       renderPage(`/availability/calendar?tab=${tab}`);
       fireEvent.click(headerButton("Close…"));
@@ -1774,10 +1775,9 @@ describe("the Availability route table", () => {
   }
   const address = (router: ReturnType<typeof renderRoutes>) =>
     `${router.state.location.pathname}${router.state.location.search}`;
-  it("shows the calendar at calendar?tab=special, the Special dates tab being retired", async () => {
+  it("sends calendar?tab=special to Special dates, the tab being retired", async () => {
     const router = renderRoutes("/availability/calendar?tab=special");
-    expect(screen.getByRole("grid")).toBeInTheDocument();
-    await waitFor(() => expect(address(router)).toBe("/availability/calendar?tab=calendar"));
+    await waitFor(() => expect(address(router)).toBe("/availability/special-dates"));
   });
 
   it("sends the old ?tab=special there with a replace, so Back leaves Availability", async () => {
