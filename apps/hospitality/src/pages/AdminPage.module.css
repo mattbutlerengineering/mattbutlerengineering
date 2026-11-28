@@ -20,10 +20,32 @@
   margin-block-end: var(--rialto-space-md);
 }
 
+/* The search Input's wrapper is a flex item with no sizing, so it stays at the input's intrinsic
+   168px and clips longer placeholders (#10262). The longest, fr-CA "Rechercher par nom ou
+   courriel...", measured 243.2px; the search icon takes the input's start padding to 36px, so
+   with 12px at the end and 2px of border it needs 293.2px. A 19rem (304px) basis fits it, and the
+   field grows into whatever its row has left. Same approach as ReservationsPage's .search:
+   min() lets it shrink only when the toolbar itself is narrower. Where the toolbar stacks in a
+   column (below) a basis would size the height, so it is dropped there. */
+.search {
+  flex: 1 1 19rem;
+  min-inline-size: min(100%, 19rem);
+}
+
 @media (max-width: 640px) {
   .toolbar {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .search {
+    flex: none;
+  }
+
+  /* The Card's 24px padding leaves a 375px phone 293px of toolbar, 0.2px short of the fr-CA
+     placeholder; 16px (--rialto-space-md) leaves 309px. Doubled class to outrank rialto's. */
+  .card.card {
+    padding: var(--rialto-space-md);
   }
 }
 

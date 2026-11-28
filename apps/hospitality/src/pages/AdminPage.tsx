@@ -236,9 +236,10 @@ export function AdminPage() {
 
       <Divider spacing="compact" />
 
-      <Card>
+      <Card className={styles.card}>
         <div className={styles.toolbar}>
           <Input
+            className={styles.search}
             aria-label={t("admin.search.label")}
             placeholder={t("admin.search.placeholder")}
             value={searchQuery}

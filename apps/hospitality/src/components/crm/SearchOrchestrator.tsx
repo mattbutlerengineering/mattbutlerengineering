@@ -33,6 +33,7 @@ export function SearchOrchestrator({
     <>
       <div className={styles.headerControls}>
         <Input
+          className={styles.search}
           type="text"
           aria-label={t("guests.search.label")}
           placeholder={t("guests.search.placeholder")}
