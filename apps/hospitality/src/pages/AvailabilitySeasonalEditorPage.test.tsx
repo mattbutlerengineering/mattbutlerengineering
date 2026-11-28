@@ -185,6 +185,18 @@ describe("AvailabilitySeasonalEditorPage", () => {
     await waitFor(() => expect(screen.getByText("Seasonal list")).toBeVisible());
   });
 
+  it("keeps the heading outline in order once the draft's guest preview shows", async () => {
+    renderPage("/availability/seasonal/wk");
+    closeLunchLater();
+    const preview = await screen.findByRole("heading", { name: "Guest preview" });
+    // Straight under the page's h1: no h2 comes between them.
+    expect(preview.tagName).toBe("H2");
+    const levels = screen.getAllByRole("heading").map((h) => Number(h.tagName.slice(1)));
+    levels.forEach((level, i) => {
+      if (i > 0) expect(level - levels[i - 1]!).toBeLessThanOrEqual(1);
+    });
+  });
+
   it("keeps the draft and asks first when the Manager leaves with a change", async () => {
     renderPage("/availability/seasonal/wk");
     fireEvent.change(nameField(), { target: { value: "Weeknights" } });

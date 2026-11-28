@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import type { AvailabilityConfig } from "@mbe/types";
@@ -115,6 +115,19 @@ describe("AvailabilitySeasonalComparePage", () => {
       screen.queryByText("Compare needs a service that two or more seasonal hours run.")
     ).not.toBeInTheDocument();
     expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the heading outline in order once the draft's guest preview shows", async () => {
+    renderPage("/availability/seasonal/compare");
+    fireEvent.click(screen.getByRole("combobox", { name: "Weeknight · Booking" }));
+    fireEvent.click(screen.getByRole("option", { name: "Phone only" }));
+    const preview = await screen.findByRole("heading", { name: "Guest preview" });
+    // Under the page's h1; it stays an h3 under the Schedules tab's "Compare services" h2.
+    expect(preview.tagName).toBe("H2");
+    const levels = screen.getAllByRole("heading").map((h) => Number(h.tagName.slice(1)));
+    levels.forEach((level, i) => {
+      if (i > 0) expect(level - levels[i - 1]!).toBeLessThanOrEqual(1);
+    });
   });
 
   it("shows a loading status while the config loads", () => {
