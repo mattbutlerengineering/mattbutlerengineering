@@ -1,9 +1,9 @@
 ---
 trigger_id: trig_01VrmRCQDPuMKjcrbuP7sj2t
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
-cron: "57 * * * *"
+cron: "57 */3 * * *"
 model: claude-opus-5
-cadence: Hourly at :57
+cadence: Every 3 hours at :57
 ---
 
 # mbe-dev-speed
@@ -37,8 +37,8 @@ revert PR for a change that made things slower. This narrows section 4 of
 `fix-protocol.md` for this routine only. An issue remains for an Owner-only
 decision.
 
-**Cadence (Owner, 2026-11-27, #10162).** Hourly at :57. The two-open-PR cap,
-the backlog rule in STEP 2 and the 20-run verdict gate keep an hourly fire from
+**Cadence (Owner, 2026-11-28, #10448).** Every 3 hours at :57 (was hourly, #10162). Fires ran 56 to 94 min, so hourly fires overlapped and overwrote each other's ledger rows. The two-open-PR cap,
+the backlog rule in STEP 2 and the 20-run verdict gate keep a fire from
 adding CI load or scoring a change on too few runs. Most fires refresh the
 ledger and open nothing.
 
@@ -48,7 +48,7 @@ read by `scripts/routine-liveness.mjs` through `scripts/routines/mbe-dev-speed.j
 ## Prompt
 
 ```text
-You are the hourly mbe-dev-speed routine for the mattbutlerengineering monorepo. You run in an isolated cloud checkout; never commit directly to main. Your job: measure how long development takes, keep the ledger of bottlenecks and changes tried up to date, score earlier changes, and land ONE pull request against the biggest bottleneck you can fix with a small change. The standing goal is ADR-036: PR CI push to `CI Gate` p90 under 15 minutes (tracking issue #10009). Read `docs/routines/fix-protocol.md` before you change anything; it governs every PR you create, except where this prompt says otherwise.
+You are the mbe-dev-speed routine for the mattbutlerengineering monorepo. You run in an isolated cloud checkout; never commit directly to main. Your job: measure how long development takes, keep the ledger of bottlenecks and changes tried up to date, score earlier changes, and land ONE pull request against the biggest bottleneck you can fix with a small change. The standing goal is ADR-036: PR CI push to `CI Gate` p90 under 15 minutes (tracking issue #10009). Read `docs/routines/fix-protocol.md` before you change anything; it governs every PR you create, except where this prompt says otherwise.
 
 GitHub access: GraphQL-backed `gh` subcommands (`gh pr list/view`, `gh issue list/view/comment`) answer HTTP 403 in this sandbox. Use `gh api` REST calls with the full path `repos/mattbutlerengineering/mattbutlerengineering/...`, or the GitHub MCP tools (load them with ToolSearch).
 

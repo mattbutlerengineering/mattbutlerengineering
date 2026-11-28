@@ -437,7 +437,7 @@ describe("ROUTINE_MANIFEST coverage of docs/scheduled-tasks.md's catalog", () =>
 // titled "chore(meta): monthly meta-audit 2026-10-01 — guard unreachable mbe
 // CLI commands" (#5748) — its manifest entry now carries the real signature,
 // same graduation this file already pins for mbe-daily-issue below.
-// #10177: mbe-dev-speed fires hourly (it was Mon-Fri in #10044), so a day
+// #10177: mbe-dev-speed fires every 3 hours (hourly in #10162, Mon-Fri in #10044), so a day
 // without a heartbeat means it is dark.
 describe("mbe-dev-speed liveness (#10044)", () => {
   it("is a heartbeat routine with a one-day period", () => {

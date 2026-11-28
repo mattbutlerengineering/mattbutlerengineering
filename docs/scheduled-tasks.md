@@ -597,7 +597,7 @@ new weekday schedule slot** (see Plan budget below).
 > This section describes intent; the file is the prompt. Manifest:
 > `scripts/routines/mbe-dev-speed.json` (heartbeat signature, `periodDays: 1`).
 
-- **When:** hourly at :57 (`57 * * * *`; Owner, 2026-11-27, #10162). Model: opus.
+- **When:** every 3 hours at :57 (`57 */3 * * *`; Owner, 2026-11-28, #10448; was hourly, #10162). Model: opus.
 - **What it does:** runs `scripts/dev-speed-report.mjs` over 7 days (push to
   `CI Gate` p50/p90, per-job queue wait and run time, merge to deployed), then
   rewrites its ledger, the body of #10180: the current bottlenecks, and every
@@ -642,7 +642,7 @@ it does **not** count against the claude.ai plan quota):
 - Fri: + `mbe-weekly-improve` (opus) + `mbe-doc-rot` (sonnet) → 7
 - Sun: + `mbe-weekly-retro` (opus) → 6
 - 1st of month: + `mbe-monthly-meta-audit` (opus) → 6 (or briefly 8 if the 1st is a Fri)
-- Hourly: + `mbe-dev-speed` (opus) → up to 24 more runs a day; most refresh the ledger and open nothing
+- Every 3 hours: + `mbe-dev-speed` (opus) → up to 8 more runs a day; most refresh the ledger and open nothing
 
 `mbe-hourly-fix` (added 2026-11-28, #10151) adds up to 24 sonnet fires a day; a fire whose PR is still open exits after one heartbeat.
 
