@@ -243,6 +243,7 @@
       "creating": "Création de {{name}}",
       "created": "{{name}} créé",
       "venueFailed": "Impossible de créer l’établissement",
+      "venueNotPermitted": "Votre compte gère déjà un établissement, et seul un administrateur de la plateforme peut en ajouter un autre. Demandez à votre administrateur de créer cet établissement.",
       "savingHours": "Enregistrement de vos heures",
       "hoursSaved": "Heures enregistrées",
       "hoursFailed": "Impossible d’enregistrer vos heures",

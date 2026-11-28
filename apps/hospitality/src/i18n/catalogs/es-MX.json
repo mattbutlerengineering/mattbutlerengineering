@@ -243,6 +243,7 @@
       "creating": "Creando {{name}}",
       "created": "{{name}} creado",
       "venueFailed": "No se pudo crear el local",
+      "venueNotPermitted": "Tu cuenta ya administra un local, y solo un administrador de la plataforma puede agregar otro. Pide a tu administrador que cree este local.",
       "savingHours": "Guardando tu horario",
       "hoursSaved": "Horario guardado",
       "hoursFailed": "No se pudo guardar tu horario",

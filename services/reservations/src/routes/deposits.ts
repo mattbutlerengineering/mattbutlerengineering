@@ -60,7 +60,9 @@ const depositProperties = {
 };
 
 /**
- * Admin deposit routes.
+ * Deposit routes. The three reads (`GET /`, `GET /:id`) gate on venue
+ * membership via `venueScoped`; the four writes (create, capture, refund,
+ * forfeit) keep `requireAdmin` — they move money (#9942).
  *
  * Venue scoping (ADR-026, issue #5382): `requireAdmin` is a stateless,
  * platform-wide role check, and every route here is addressed by an opaque
@@ -180,7 +182,8 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/",
     {
-      preHandler: [requireAuth, requireAdmin, requireDepositSelector],
+      // Read: venue membership (venueScoped, access "member"), not platform admin (#9942).
+      preHandler: [requireAuth, requireDepositSelector],
       schema: {
         summary: "Get a reservation's deposit, or list a venue's deposits for a date",
         operationId: "getDeposits",
@@ -248,7 +251,8 @@ export const depositRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/:id",
     {
-      preHandler: [requireAuth, requireAdmin],
+      // Read: venue membership (venueScoped, access "member"), not platform admin (#9942).
+      preHandler: [requireAuth],
       schema: {
         summary: "Get deposit by ID",
         operationId: "getDepositById",

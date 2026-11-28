@@ -236,6 +236,7 @@
       "creating": "Creating {{name}}",
       "created": "{{name}} created",
       "venueFailed": "Couldn't create the venue",
+      "venueNotPermitted": "Your account already manages a venue, and only a platform admin can add another. Ask your admin to create this venue.",
       "savingHours": "Saving your hours",
       "hoursSaved": "Hours saved",
       "hoursFailed": "Couldn't save your hours",
