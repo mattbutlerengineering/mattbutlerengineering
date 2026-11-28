@@ -79,13 +79,13 @@
   /* Error alert backgrounds, error badge tints */
   --rialto-error-muted: rgb(184 74 60 / 0.1);
   /* Warning text, caution banners, pending states */
-  --rialto-warning: #8a6820;
+  --rialto-warning: #7d5e1d;
   /* Warning alert backgrounds, warning badge tints */
-  --rialto-warning-muted: rgb(138 104 32 / 0.1);
+  --rialto-warning-muted: rgb(125 94 29 / 0.1);
   /* Success text, confirmation icons */
-  --rialto-success: #5e6a2e;
+  --rialto-success: #5e692e;
   /* Success alert backgrounds, success badge tints */
-  --rialto-success-muted: rgb(94 106 46 / 0.1);
+  --rialto-success-muted: rgb(94 105 46 / 0.1);
 
   /* ── Neon (NeonSign tube tones — lit tube text and strokes only, never fills) ─ */
   /* Red neon tube (AA on the recessed housing and its glow wash) */
@@ -252,13 +252,13 @@
   /* Error alert backgrounds, error badge tints */
   --rialto-error-muted: rgb(184 74 60 / 0.1);
   /* Warning text, caution banners, pending states */
-  --rialto-warning: #8a6820;
+  --rialto-warning: #7d5e1d;
   /* Warning alert backgrounds, warning badge tints */
-  --rialto-warning-muted: rgb(138 104 32 / 0.1);
+  --rialto-warning-muted: rgb(125 94 29 / 0.1);
   /* Success text, confirmation icons */
-  --rialto-success: #5e6a2e;
+  --rialto-success: #5e692e;
   /* Success alert backgrounds, success badge tints */
-  --rialto-success-muted: rgb(94 106 46 / 0.1);
+  --rialto-success-muted: rgb(94 105 46 / 0.1);
 
   /* ── Neon (NeonSign tube tones — lit tube text and strokes only, never fills) ─ */
   /* Red neon tube (AA on the recessed housing and its glow wash) */
