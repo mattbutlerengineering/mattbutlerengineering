@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { applyChanges, collapseDayNamedSchedules } from "@mbe/availability";
-import { MemoryRouter, Outlet, Route, Routes } from "react-router";
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfig, VenueTeam } from "@mbe/types";
 import { DEMO_WEEK_CONFIG } from "../utils/demo-week.fixture.js";
@@ -98,9 +98,15 @@ const underLayout = (
   </Routes>
 );
 
+function Where() {
+  const location = useLocation();
+  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+}
+
 function renderPage(url = "/availability?tab=calendar") {
   return render(
     <MemoryRouter initialEntries={[url]}>
+      <Where />
       <ToastProvider>
         <main>{underLayout}</main>
       </ToastProvider>
@@ -199,7 +205,7 @@ describe("AvailabilityPage regular-week line", () => {
       screen.getByText("Thanksgiving is Thu, Nov 26 and isn't planned yet.")
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Plan holidays" }));
-    expect(screen.getByRole("radio", { name: "Special dates" })).toBeChecked();
+    expect(screen.getByTestId("location")).toHaveTextContent("/availability/special-dates");
   });
 
   it("says nothing of a holiday to a Host, or of one decided Open as usual", () => {
@@ -323,7 +329,7 @@ describe("AvailabilityPage on a migrated venue", () => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
   });
 
-  it("reads a collapsed venue as one regular week, with no day-named schedule, and still offers the Schedules tab", () => {
+  it("reads a collapsed venue as one regular week, with no day-named schedule, ", () => {
     read.config = collapsed();
     const { container } = renderPage();
     expect(
@@ -332,41 +338,11 @@ describe("AvailabilityPage on a migrated venue", () => {
       )
     ).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Thu–Fri hours/);
-    expect(screen.getByRole("radio", { name: "Seasonal hours" })).toBeInTheDocument();
   });
 
-  it("shows the collapsed week in the Schedules layer's week form, the Thu–Fri close as a block", () => {
-    read.config = collapsed();
-    renderPage("/availability");
-    const form = screen.getByTestId("week-panel");
-    // The one Dinner service is a line: its summary names the Thu–Fri block, and opening it shows the fields.
-    fireEvent.click(within(form).getByRole("button", { name: /^Dinner, / }));
-    expect(within(form).getByDisplayValue("Dinner")).toBeInTheDocument();
-    // The Thu–Fri close is a block of different hours on the one Dinner row, not a schedule.
-    const block = within(form).getByRole("group", { name: "Dinner: different hours" });
-    expect(
-      within(block)
-        .getAllByRole("checkbox")
-        .filter((c) => (c as HTMLInputElement).checked)
-        .map((c) => c.closest("label")?.textContent)
-    ).toEqual(["Thu", "Fri"]);
-  });
-
-  it("carries the collapsed week into Change regular hours from Starting later…", () => {
-    read.config = collapsed();
-    renderPage("/availability");
-    fireEvent.click(screen.getByRole("button", { name: "Starting later…" }));
-    const drawer = screen.getByRole("dialog", { name: "Change regular hours" });
-    expect(within(drawer).getByDisplayValue("Dinner")).toBeInTheDocument();
-    expect(
-      within(drawer).getByRole("group", { name: "Dinner: different hours" })
-    ).toBeInTheDocument();
-  });
-
-  it("keeps the Schedules tab and the day-named schedule for a venue not yet collapsed", () => {
+  it("keeps the day-named schedule for a venue not yet collapsed", () => {
     read.config = oldShapeMigrated();
     renderPage();
-    expect(screen.getByRole("radio", { name: "Seasonal hours" })).toBeInTheDocument();
     expect(
       screen.getByText("Regular hours: Dinner 5:00 PM–10:00 PM, last seating 9:00 PM Mon–Wed")
     ).toBeInTheDocument();

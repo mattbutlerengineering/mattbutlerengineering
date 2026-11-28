@@ -71,14 +71,14 @@
       "limit": "7.1 kB"
     },
     {
-      "name": "Special dates tab (lazy chunk: the list, its rows, holiday decisions and edit wiring, a chunk of its own once the Special dates page loads it, availability-hub L3.3 / #9944 S2c; 9.15 kB brotlied measured)",
-      "path": "dist/assets/SpecialDatesTab-*.js",
-      "limit": "9.6 kB"
-    },
-    {
       "name": "Regular week line (lazy chunk shared by the Special dates page and the old Availability page, #9944 S2c; 2.54 kB brotlied measured)",
       "path": "dist/assets/regular-week-line-*.js",
       "limit": "2.9 kB"
+    },
+    {
+      "name": "Special dates page (lazy chunk: the dates list and its editors, #9944 S2c; the old shared Special dates tab chunk folded into it once the Availability page stopped importing the tab, #9944 S6a; 9.38 kB (9,384 B) measured)",
+      "path": "dist/assets/AvailabilitySpecialDatesPage-*.js",
+      "limit": "10 kB"
     },
     {
       "name": "Closures and pauses page (lazy chunk: the grouped list, its row and outcome lines, and the Edit, Reopen, Resume, Restore and Retry wiring, availability-hub L3.2; 3.9 kB (3,904 B) measured)",

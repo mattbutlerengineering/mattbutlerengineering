@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Skeleton, Stack, Text } from "@mattbutlerengineering/rialto";
 import { resolveDay } from "@mbe/availability";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -23,22 +23,16 @@ import { AvailabilityToolbar } from "../components/availability/AvailabilityTool
 import { scheduleNameText } from "../components/availability/day-summary.js";
 import { AvailabilityDayDrawer } from "../components/availability/AvailabilityDayDrawer.js";
 import { AvailabilityHeaderActions } from "../components/availability/AvailabilityHeaderActions.js";
-import { AvailabilityScheduleControls } from "../components/availability/AvailabilityScheduleControls.js";
 import {
   availabilityPath,
+  legacyRedirect,
   parseAvailabilityEntry,
-  type AvailabilityTab,
   type CloseTarget,
 } from "../components/availability/availability-address.js";
 import { closeTargetForDates } from "../components/availability/close-dialog-start.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { ScheduleEditorDrawer } from "../components/availability/ScheduleEditorDrawer.js";
-import {
-  REGULAR_WEEK_HEADING_ID,
-  SchedulesTab,
-  type ScheduleEditorTarget,
-} from "../components/availability/SchedulesTab.js";
-import { SpecialDatesTab } from "../components/availability/SpecialDatesTab.js";
+import { type ScheduleEditorTarget } from "../components/availability/SchedulesTab.js";
 import {
   shiftAnchor,
   visibleDates,
@@ -85,12 +79,6 @@ interface Closing {
   readonly onSaved?: () => void;
 }
 
-/** Another layer, and what to do once there (Go to date, Compare services, open a day). */
-interface TabMove {
-  readonly tab: AvailabilityTab;
-  readonly then?: "goToDate" | "compare" | { readonly openDay: string };
-}
-
 /**
  * What the drawer shows: one date, or the dates picked in the selection bar (`fixedDates`).
  * A move can carry the Close dialog (`closing`), which opens only once the guard lets it through.
@@ -113,19 +101,19 @@ const CLOSED: OpenTarget = { date: null };
  */
 export function AvailabilityPage() {
   const rootRef = useRef<HTMLDivElement>(null);
+  const { search } = useLocation();
+  // The Schedules and Special dates tabs and the add-schedule action are pages of their own now,
+  // so an old address (bookmark, history) lands on the page that does its job (#9944).
+  const entry = parseAvailabilityEntry(search);
+  const retired = entry.action !== undefined || (entry.tab && entry.tab !== "calendar");
+  const moved = retired ? legacyRedirect(search) : null;
+  if (moved) return <Navigate to={moved} replace />;
   return (
     <div ref={rootRef} className={styles.page}>
       {/* The layout mounts the blocked-undo dialog, after the Close and Pause it hosts. */}
       <AvailabilityContent rootRef={rootRef} />
     </div>
   );
-}
-
-/** The Regular week heading: where quick setup's save lands once the week panel replaces the card. */
-function focusRegularWeekHeading(root: HTMLElement | null): boolean {
-  const heading = root?.querySelector<HTMLElement>(`#${REGULAR_WEEK_HEADING_ID}`);
-  heading?.focus();
-  return !!heading;
 }
 
 /** The day to focus, or failing that the calendar's Tab stop, or its first day. */
@@ -146,32 +134,26 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
   const today = venueDate(now, timeZone);
 
   const [view, setView] = useState<CalendarView>("month");
-  // How another page opened this one (?tab=, ?action=, ?date=, ?from=setup), read once on mount.
+  // How another page opened this one (?date=, ?from=setup), read once on mount.
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [entry] = useState(() => parseAvailabilityEntry(searchParams));
-  // A ?date= (History's View day) opens that day on Calendar; beside another layer it is ignored.
-  const [openOn] = useState(() => ((entry.tab ?? "calendar") === "calendar" ? entry.date : null));
+  // A ?date= (History's View day) opens that day.
+  const [openOn] = useState(() => entry.date ?? null);
   // `null` follows today until the viewer navigates.
   const [chosenAnchor, setChosenAnchor] = useState<string | null>(openOn ?? null);
   const [target, setTarget] = useState<OpenTarget>(openOn ? { date: openOn } : CLOSED);
   const openDate = target.date;
   const { openClose, openPause } = useAvailabilityScope();
-  // The schedule editor and Compare services are the page's: the header ⋯ and the day drawer
-  // open them as well as the Schedules layer.
+  // The schedule editor is the page's: the header ⋯ and the day drawer open it.
   const [editor, setEditor] = useState<ScheduleEditorTarget | null>(null);
-  const [comparing, setComparing] = useState(false);
   const [goToOpen, setGoToOpen] = useState(false);
   // The day Go to date went to. The dialog hands focus back to its trigger a frame after it
   // closes, so focus moves to the day only once that has happened (see the effect below).
   const [jumpTo, setJumpTo] = useState<string | null>(null);
-  // `null` until the viewer picks one: a Manager then lands on Schedules, a Host on Calendar.
-  const [chosenTab, setChosenTab] = useState<AvailabilityTab | null>(
-    entry.tab ?? (openOn ? "calendar" : null)
-  );
-  // An action and a day are not reopened by a refresh, so those params go once read.
+  // A day is not reopened by a refresh, so that param goes once read.
   useEffect(() => {
-    const once = ["action", "date"];
+    const once = ["date"];
     if (!once.some((name) => searchParams.has(name))) return;
     const rest = new URLSearchParams(searchParams);
     for (const name of once) rest.delete(name);
@@ -233,36 +215,16 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
       }
     }
   );
-  // The week panel's and Compare services' unsaved rows are lost when the Schedules layer goes,
-  // so leaving it asks first. Go to date and Compare services move layers, then run.
-  const [schedulesDirty, setSchedulesDirty] = useState(false);
-  const applyTab = ({ tab: next, then }: TabMove) => {
-    setChosenTab(next);
-    if (next !== "schedules") setComparing(false);
-    if (then === "goToDate") setGoToOpen(true);
-    if (then === "compare") setComparing(true);
-    // The day opens only once the layer has actually changed, so Keep editing leaves no target behind.
-    if (typeof then === "object") {
-      guard.request({ date: then.openDay });
-      moveTo(then.openDay);
-    }
-  };
   const access = useManagerAccess();
   const isManager = access.isManager;
   // Role pending: a skeleton for everyone, never the calendar (a Manager would see it flash).
-  // Only a Manager has the Schedules layer: a Host who opens ?tab=schedules gets the calendar.
-  const tab: AvailabilityTab | "pending" = access.isPending
-    ? "pending"
-    : chosenTab === "schedules" && !isManager
-      ? "calendar"
-      : (chosenTab ?? (isManager ? "schedules" : "calendar"));
-  const tabGuard = useDiscardGuard<TabMove>(
-    (move) => {
-      setSchedulesDirty(false);
-      applyTab(move);
-    },
-    tab === "schedules" && schedulesDirty
-  );
+  const tab: "calendar" | "pending" = access.isPending ? "pending" : "calendar";
+  // Go to date and a day open on the calendar, which is this page's only view since the hours
+  // and Special dates moved to pages of their own (#9944).
+  const openDayOnCalendar = (date: string) => {
+    guard.request({ date });
+    moveTo(date);
+  };
   const format = useVenueFormat();
   const dates = useMemo(() => visibleDates(view, anchor), [view, anchor]);
   const days = useAvailabilityDays({
@@ -306,8 +268,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
     } else if (source && wasEmpty.current) {
       wasEmpty.current = false;
       if (document.activeElement === document.body) {
-        // On another layer (?tab=calendar) there is no heading: the calendar takes the focus.
-        if (!focusRegularWeekHeading(rootRef.current)) focusCalendar(rootRef.current, null);
+        focusCalendar(rootRef.current, null);
       }
     }
   }, [source, rootRef]);
@@ -330,17 +291,6 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
   });
   const teamRead = useVenueTeam({ venueId: selectedVenueId });
   const team = teamRead.data;
-  const entryReady = isManager && !!config.data;
-  // On a venue with no hours the quick-setup card stands in for the page: the entry is spent, not
-  // held back to pop open when that card saves.
-  const emptyVenue = config.data?.source === "empty";
-  // ?action=addSchedule opens the seeded schedule editor, once, for a Manager who is on Schedules.
-  const entryActionRef = useRef(entry.action);
-  useEffect(() => {
-    if (!entryReady || entryActionRef.current === undefined) return;
-    if (!emptyVenue && tab === "schedules") setEditor({ mode: "new", seed: "regular" });
-    entryActionRef.current = undefined;
-  }, [entryReady, emptyVenue, tab]);
   // A read that has never answered. A refresh failing over data on hand is the drawer's to say.
   const failedReads = [
     days.error ? days : null,
@@ -371,25 +321,9 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
     ? shownOnlinePause(config.data.config, timeZone, today, minutesOfDayIn(now, timeZone))
     : null;
 
-  // Another layer, asking first when this one holds unsaved edits.
-  const changeTab = (move: TabMove) => {
-    if (guard.dirty) guard.request(CLOSED);
-    else if (tab === "schedules" && move.tab !== "schedules") tabGuard.request(move);
-    else applyTab(move);
-  };
-  // The address names the open layer (#9944): the Availability rail beside the page links its
-  // layers and marks the one the address names. A new ?tab= moves the layer as a tab press would,
-  // asking first over unsaved edits; once the layer has settled, the address is written to match,
-  // which puts it back when the viewer keeps editing.
-  const addressTab = parseAvailabilityEntry(searchParams).tab ?? null;
-  const [followedTab, setFollowedTab] = useState(addressTab);
-  if (addressTab !== followedTab) {
-    setFollowedTab(addressTab);
-    if (addressTab && tab !== "pending" && addressTab !== tab) changeTab({ tab: addressTab });
-  }
-  const asking = tabGuard.pending !== null || guard.pending !== null;
+  // The address names the open view for the rail beside the page (#9944): the calendar.
   useEffect(() => {
-    if (tab === "pending" || asking || searchParams.get("tab") === tab) return;
+    if (tab === "pending" || searchParams.get("tab") === tab) return;
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -398,7 +332,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
       },
       { replace: true }
     );
-  }, [tab, asking, searchParams, setSearchParams]);
+  }, [tab, searchParams, setSearchParams]);
   const regularSchedule = config.data?.config.schedules.find((s) => s.isRegular && !s.archivedAt);
   // A Host keeps Go to date; the rest is the Manager's. While the role or the config
   // is read the actions show disabled, and a config that failed to load has nothing to open.
@@ -412,17 +346,13 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
               onClose: () => openClose({ kind: "venue" }),
               onPause: !pause ? openPause : undefined,
               onCompareServices: () =>
-                tab === "schedules"
-                  ? setComparing(true)
-                  : changeTab({ tab: "schedules", then: "compare" }),
+                void navigate(availabilityPath({ view: "seasonal", screen: "compare" })),
               onDuplicateRegularWeek: regularSchedule
                 ? () => setEditor({ mode: "duplicate", sourceId: regularSchedule.id })
                 : undefined,
             }
           : {})}
-        onGoToDate={() =>
-          tab === "calendar" ? setGoToOpen(true) : changeTab({ tab: "calendar", then: "goToDate" })
-        }
+        onGoToDate={() => setGoToOpen(true)}
       />
     );
   const pageHeader = (actions: ReactNode, description?: ReactNode) => (
@@ -589,7 +519,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
         config={config.data.config}
         today={today}
         serviceDate={serviceDate}
-        onPlan={() => changeTab({ tab: "special" })}
+        onPlan={() => void navigate(availabilityPath({ view: "specialDates" }))}
       />
     ) : null;
 
@@ -623,8 +553,8 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
           {nudge}
         </div>
       )}
-      {/* A phone has no row to spare above the first day (the nudge's rule); a Manager reads the
-          week on the Schedules layer, a Host has no other place to read it. */}
+      {/* A phone has no row to spare above the first day (the nudge's rule), where a Manager
+          reads the week on Regular hours. */}
       {config.data && !(onPhone && isManager) && (
         <RegularWeekLine config={config.data.config} timeZone={timeZone} now={now} />
       )}
@@ -746,55 +676,14 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
     </Stack>
   );
 
-  // Until the layer's config has loaded there is nothing to show but a skeleton (or the banner).
-  const loading = config.error ? null : <Skeleton variant="text" lines={6} />;
-  const layer =
-    tab === "pending" ? (
-      <Skeleton variant="text" lines={6} />
-    ) : tab === "schedules" ? (
-      config.data ? (
-        <SchedulesTab
-          venueId={selectedVenueId}
-          state={config.data}
-          timezone={timeZone}
-          today={today}
-          serviceDate={serviceDate}
-          onStale={() => void config.refetch()}
-          refreshError={config.error ? describeApiError(config.error).detail : null}
-          onDirtyChange={setSchedulesDirty}
-          onEditorChange={setEditor}
-          comparing={comparing}
-          onComparingChange={setComparing}
-        />
-      ) : (
-        loading
-      )
-    ) : tab === "special" ? (
-      config.data ? (
-        <SpecialDatesTab
-          venueId={selectedVenueId}
-          state={config.data}
-          timezone={timeZone}
-          today={today}
-          onStale={() => void config.refetch()}
-          reloadError={config.error ? describeApiError(config.error).detail : null}
-          isManager={isManager}
-          sectionNames={sectionNames}
-          onOpenDay={(date) => changeTab({ tab: "calendar", then: { openDay: date } })}
-        />
-      ) : (
-        loading
-      )
-    ) : (
-      calendarLayer
-    );
+  const layer = tab === "pending" ? <Skeleton variant="text" lines={6} /> : calendarLayer;
 
   const weekChanges = config.data && tab !== "pending" && (
     <WeekChanges
       venueId={selectedVenueId}
       config={config.data.config}
-      onOpenDay={(date) => changeTab({ tab: "calendar", then: { openDay: date } })}
-      onPlanHolidays={() => changeTab({ tab: "special" })}
+      onOpenDay={openDayOnCalendar}
+      onPlanHolidays={() => void navigate(availabilityPath({ view: "specialDates" }))}
       sectionNames={sectionNames}
       isManager={isManager}
     />
@@ -821,13 +710,6 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
       )}
       {loadFailureBanner}
       {!onPhone && weekChanges}
-      {tab !== "pending" && (
-        <AvailabilityScheduleControls
-          isManager={isManager}
-          tab={tab}
-          onTabChange={(next) => changeTab({ tab: next })}
-        />
-      )}
       {layer}
       <GoToDateDialog
         open={goToOpen}
@@ -852,13 +734,6 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
           onClose={() => setEditor(null)}
         />
       )}
-      <DiscardChangesDialog
-        open={tabGuard.pending !== null}
-        date={null}
-        title={t("availabilitySchedules.discard.title")}
-        onDiscard={tabGuard.confirmDiscard}
-        onKeepEditing={tabGuard.keepEditing}
-      />
       <DiscardChangesDialog
         open={guard.pending !== null}
         date={openDate}

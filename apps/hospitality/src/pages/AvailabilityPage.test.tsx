@@ -548,37 +548,31 @@ describe("AvailabilityPage", () => {
   });
 
   describe("the entry contract (?tab=, ?closeSection=, ?from=setup)", () => {
-    const schedulesTab = () => screen.queryByRole("radio", { name: "Seasonal hours" });
-
-    it("shows a Manager the Schedules tab on a one-schedule venue", () => {
-      renderPage();
-      expect(schedulesTab()).toBeInTheDocument();
+    it("sends an old ?tab=schedules address to Regular hours, keeping from=setup", async () => {
+      renderPage("/availability/calendar?tab=schedules&from=setup");
+      await waitFor(() =>
+        expect(screen.getByTestId("location")).toHaveTextContent("/availability/hours?from=setup")
+      );
     });
 
-    it("does not show a Host the Schedules tab", () => {
-      team.value = { viewerRole: "host" };
-      renderPage();
-      expect(schedulesTab()).not.toBeInTheDocument();
+    it("sends an old ?tab=special address to Special dates", async () => {
+      renderPage("/availability/calendar?tab=special");
+      await waitFor(() =>
+        expect(screen.getByTestId("location")).toHaveTextContent(/^\/availability\/special-dates/)
+      );
     });
 
-    it("opens Schedules for ?tab=schedules", () => {
-      renderPage("/availability/calendar?tab=schedules");
-      expect(schedulesTab()).toBeChecked();
-      expect(screen.getByRole("heading", { level: 2, name: "Regular hours" })).toBeInTheDocument();
-      expect(screen.queryByRole("grid")).not.toBeInTheDocument();
-    });
-
-    it("gives a Host the calendar for ?tab=schedules", () => {
+    it("sends a Host the same way: the hours page holds its own gate", async () => {
       team.value = { viewerRole: "host" };
       renderPage("/availability/calendar?tab=schedules");
-      expect(screen.getByRole("grid")).toBeInTheDocument();
-      expect(schedulesTab()).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByTestId("location")).toHaveTextContent(/^\/availability\/hours/)
+      );
     });
 
     it("renders the default page for garbage params", () => {
       renderPage("/availability/calendar?tab=%00&closeSection=&from=nowhere&x=1");
-      // No valid tab: a Manager lands on Schedules.
-      expect(screen.getByRole("radio", { name: "Seasonal hours" })).toBeChecked();
+      expect(screen.getByRole("grid")).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Back to Availability" })).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
@@ -622,23 +616,14 @@ describe("AvailabilityPage", () => {
     });
 
     it("no longer reads ?closeSection= on today's page", () => {
-      renderPage("/availability/calendar?tab=schedules&closeSection=sec-1&from=setup");
+      renderPage("/availability/calendar?tab=calendar&closeSection=sec-1&from=setup");
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
-    it("opens the seeded schedule editor on Schedules for ?action=addSchedule, once", async () => {
-      renderPage("/availability/calendar?action=addSchedule&from=setup");
-      expect(await screen.findByRole("dialog", { name: "New seasonal hours" })).toBeInTheDocument();
-      expect(screen.getByRole("radio", { name: "Seasonal hours" })).toBeChecked();
-      expect(screen.getByLabelText("Starting")).toHaveValue("");
-      expect(screen.getByTestId("location")).toHaveTextContent("/availability/calendar?from=setup");
-    });
-
-    it("opens no editor for ?action=addSchedule on another layer", () => {
+    it("sends an old ?action=addSchedule address to the new seasonal hours page", async () => {
       renderPage("/availability/calendar?tab=calendar&action=addSchedule");
-      expect(screen.queryByRole("dialog", { name: "New seasonal hours" })).not.toBeInTheDocument();
-      expect(screen.getByTestId("location")).toHaveTextContent(
-        "/availability/calendar?tab=calendar"
+      await waitFor(() =>
+        expect(screen.getByTestId("location")).toHaveTextContent(/^\/availability\/seasonal\/new/)
       );
     });
 
@@ -648,13 +633,6 @@ describe("AvailabilityPage", () => {
       configSource.value = "rows";
       view.rerender(page("/availability/calendar?action=addSchedule"));
       expect(screen.queryByRole("dialog", { name: "New seasonal hours" })).not.toBeInTheDocument();
-    });
-
-    it("opens no editor for a Host who follows ?action=addSchedule", () => {
-      team.value = { viewerRole: "host" };
-      renderPage("/availability/calendar?action=addSchedule");
-      expect(screen.queryByRole("dialog", { name: "New seasonal hours" })).not.toBeInTheDocument();
-      expect(screen.getByRole("radio", { name: "Calendar" })).toBeChecked();
     });
   });
 
@@ -730,7 +708,7 @@ describe("AvailabilityPage", () => {
 
   it("opens the ?date= day on Calendar when the address names no layer", async () => {
     renderPage("/availability/calendar?date=2026-10-30");
-    expect(screen.getByRole("radio", { name: "Calendar" })).toBeChecked();
+    expect(screen.getByRole("grid")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: /Friday, October 30/ })).toBeInTheDocument();
     // The day is not reopened by a refresh; the layer is named instead, for the rail (#9944).
     await waitFor(() =>
@@ -738,20 +716,6 @@ describe("AvailabilityPage", () => {
         /^\/availability\/calendar\?tab=calendar$/
       )
     );
-  });
-
-  it("ignores a ?date= beside another layer, and leaves no day for Calendar to open later", async () => {
-    renderPage("/availability/calendar?tab=schedules&date=2026-10-30");
-    expect(screen.getByRole("radio", { name: "Seasonal hours" })).toBeChecked();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getByTestId("location")).toHaveTextContent(
-        /^\/availability\/calendar\?tab=schedules$/
-      )
-    );
-    fireEvent.click(screen.getByRole("radio", { name: "Calendar" }));
-    expect(screen.getByRole("radio", { name: "Calendar" })).toBeChecked();
-    expect(screen.queryByRole("dialog", { name: /October 30/ })).not.toBeInTheDocument();
   });
 
   it("ignores a ?date= that is not a real day", () => {
@@ -1430,16 +1394,6 @@ describe("AvailabilityPage", () => {
     expect(document.activeElement).toHaveAttribute("data-date");
   });
 
-  it("hands focus to the Regular hours heading when quick setup's save removes the focused button (#7980)", () => {
-    configSource.value = "empty";
-    const { rerender } = renderPage("/availability/calendar");
-    configSource.value = "rows";
-    rerender(page("/availability/calendar"));
-    expect(document.activeElement).toBe(
-      screen.getByRole("heading", { level: 2, name: "Regular hours" })
-    );
-  });
-
   it("has no axe violations", async () => {
     vi.useRealTimers();
     const { container } = renderPage();
@@ -1613,7 +1567,6 @@ describe("AvailabilityPage layers", () => {
     vi.useRealTimers();
   });
 
-  const layerRadio = (name: string) => screen.getByRole("radio", { name });
   const headerButton = (name: string) => screen.getByRole("button", { name });
 
   it("shows the skeleton, and no calendar or layer control, while the role is pending", () => {
@@ -1625,18 +1578,17 @@ describe("AvailabilityPage layers", () => {
     expect(headerButton("Close…")).toBeDisabled();
   });
 
-  it("lands a Manager on Schedules", () => {
+  it("lands a Manager on the calendar, with no layer control (#9944 S6a)", () => {
     renderPage("/availability/calendar");
-    expect(layerRadio("Seasonal hours")).toBeChecked();
-    expect(screen.getByTestId("week-panel")).toBeInTheDocument();
-    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    expect(screen.getByRole("grid")).toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Availability view" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("week-panel")).not.toBeInTheDocument();
   });
 
   it("lands a Host on Calendar, with no Schedules layer and only Go to date in ⋯", () => {
     team.value = { viewerRole: "host" };
     renderPage("/availability/calendar");
-    expect(layerRadio("Calendar")).toBeChecked();
-    expect(screen.queryByRole("radio", { name: "Seasonal hours" })).not.toBeInTheDocument();
+    expect(screen.getByRole("grid")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Close…" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pause online booking" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add seasonal hours…" })).not.toBeInTheDocument();
@@ -1648,36 +1600,8 @@ describe("AvailabilityPage layers", () => {
     ).toEqual(["Go to date"]);
   });
 
-  it("opens Calendar for ?tab=calendar, and lists the layers in order", () => {
-    renderPage("/availability/calendar?tab=calendar");
-    expect(layerRadio("Calendar")).toBeChecked();
-    expect(screen.getByRole("grid")).toBeInTheDocument();
-    expect(
-      within(screen.getByRole("radiogroup", { name: "Availability view" }))
-        .getAllByRole("radio")
-        .map((r) => r.textContent)
-    ).toEqual(["Seasonal hours", "Calendar", "Special dates"]);
-  });
-
-  it("first paint for a Manager on a one-schedule venue has 7 controls outside the week panel", () => {
-    renderPage("/availability/calendar");
-    const panel = screen.getByTestId("week-panel");
-    const controls = Array.from(
-      document.body.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea")
-      // The rail renders in the app sidebar, not on the page.
-    ).filter((el) => !panel.contains(el) && !el.closest('[data-testid="sidebar-slot"]'));
-    expect(controls.map((el) => el.textContent || el.getAttribute("aria-label"))).toEqual([
-      "Close…",
-      "Pause online booking",
-      "⋯",
-      "Seasonal hours",
-      "Calendar",
-      "Special dates",
-      "Add seasonal hours…",
-    ]);
-  });
-
-  describe.each([["schedules"], ["calendar"], ["special"]] as const)("from the %s layer", (tab) => {
+  describe("from the calendar", () => {
+    const tab = "calendar";
     it("opens Close… and Pause online booking from the header", async () => {
       renderPage(`/availability/calendar?tab=${tab}`);
       fireEvent.click(headerButton("Close…"));
@@ -1709,15 +1633,15 @@ describe("AvailabilityPage layers", () => {
       fireEvent.click(headerButton("More actions"));
       fireEvent.click(screen.getByRole("menuitem", { name: "Go to date" }));
       expect(await screen.findByRole("dialog", { name: "Go to date" })).toBeInTheDocument();
-      expect(layerRadio("Calendar")).toBeChecked();
     });
 
-    it("goes to Schedules and opens Compare services from ⋯", async () => {
+    it("opens Compare services on its own page from ⋯", async () => {
       renderPage(`/availability/calendar?tab=${tab}`);
       fireEvent.click(headerButton("More actions"));
       fireEvent.click(screen.getByRole("menuitem", { name: "Compare services" }));
-      expect(await screen.findByRole("heading", { name: "Compare services" })).toBeInTheDocument();
-      expect(layerRadio("Seasonal hours")).toBeChecked();
+      await waitFor(() =>
+        expect(screen.getByTestId("location")).toHaveTextContent("/availability/seasonal/compare")
+      );
     });
 
     it("shows the paused banner above the layer control", () => {
@@ -1775,71 +1699,23 @@ describe("AvailabilityPage layers", () => {
     );
   });
 
-  it("asks before leaving Schedules with an edited week, and stays on Keep editing", () => {
-    renderPage("/availability/calendar");
-    const closes = screen.getAllByLabelText("Closes")[0] as HTMLInputElement;
-    expect(closes).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add another service" }));
-    fireEvent.click(layerRadio("Calendar"));
-    const ask = screen.getByRole("alertdialog", { name: "Discard your changes?" });
-    fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
-    expect(layerRadio("Seasonal hours")).toBeChecked();
-    fireEvent.click(layerRadio("Calendar"));
-    fireEvent.click(
-      within(screen.getByRole("alertdialog", { name: "Discard your changes?" })).getByRole(
-        "button",
-        {
-          name: "Discard",
-        }
-      )
-    );
-    expect(layerRadio("Calendar")).toBeChecked();
-  });
-
   describe("beside the rail (#9944), which links layers of this same page", () => {
     const rail = () => screen.getByRole("navigation", { name: "Availability sections" });
     const where = () => screen.getByTestId("location").textContent ?? "";
 
-    it("writes the open layer to the address, so the rail can mark it", () => {
+    it("writes the calendar to the address, so the rail can mark it", () => {
       renderPage("/availability/calendar");
-      expect(layerRadio("Seasonal hours")).toBeChecked();
-      expect(where()).toContain("tab=schedules");
-      fireEvent.click(layerRadio("Calendar"));
       expect(where()).toContain("tab=calendar");
       expect(within(rail()).getByRole("link", { name: "Calendar" })).toHaveAttribute(
         "aria-current",
         "page"
       );
     });
-
-    it("follows a rail link to another layer without a remount", () => {
-      renderPage("/availability/calendar?tab=schedules");
-      fireEvent.click(within(rail()).getByRole("link", { name: "Calendar" }));
-      expect(layerRadio("Calendar")).toBeChecked();
-      expect(within(rail()).getByRole("link", { name: "Calendar" })).toHaveAttribute(
-        "aria-current",
-        "page"
-      );
-    });
-
-    it("asks before a rail link leaves an edited week, and Keep editing keeps the layer and its mark", () => {
-      renderPage("/availability/calendar");
-      fireEvent.click(screen.getByRole("button", { name: "Add another service" }));
-      fireEvent.click(within(rail()).getByRole("link", { name: "Calendar" }));
-      const ask = screen.getByRole("alertdialog", { name: "Discard your changes?" });
-      fireEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
-      expect(layerRadio("Seasonal hours")).toBeChecked();
-      expect(where()).toContain("tab=schedules");
-      expect(within(rail()).getByRole("link", { name: "Regular hours" })).toHaveAttribute(
-        "aria-current",
-        "page"
-      );
-    });
   });
 
-  it("opens the ?date= day on Calendar for a Manager, whose landing layer is Schedules", () => {
+  it("opens the ?date= day on Calendar for a Manager", () => {
     renderPage("/availability/calendar?tab=calendar&date=2026-10-30");
-    expect(layerRadio("Calendar")).toBeChecked();
+    expect(screen.getByRole("grid")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: /Friday, October 30/ })).toBeInTheDocument();
   });
 });
@@ -1899,12 +1775,9 @@ describe("the Availability route table", () => {
   }
   const address = (router: ReturnType<typeof renderRoutes>) =>
     `${router.state.location.pathname}${router.state.location.search}`;
-  const layerRadio = (name: string) => screen.getByRole("radio", { name });
-
-  it("shows today's Special dates tab at calendar?tab=special", () => {
+  it("sends calendar?tab=special to Special dates, the tab being retired", async () => {
     const router = renderRoutes("/availability/calendar?tab=special");
-    expect(layerRadio("Special dates")).toBeChecked();
-    expect(address(router)).toBe("/availability/calendar?tab=special");
+    await waitFor(() => expect(address(router)).toBe("/availability/special-dates"));
   });
 
   it("sends the old ?tab=special there with a replace, so Back leaves Availability", async () => {
