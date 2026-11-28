@@ -1,6 +1,62 @@
 {
-  "generatedAt": "2026-11-25T14:03:17.000Z",
+  "generatedAt": "2026-11-28T05:02:54.000Z",
   "features": [
+    {
+      "slug": "availability-root-cause-for-any-day-guide-slot-trace-explain-this-day-tracking-10045",
+      "title": "Availability root cause for any day: guide, slot trace, Explain this day (tracking)",
+      "trackingIssue": 10045,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-11-27T23:19:10.000Z",
+      "lastMergedAt": "2026-11-28T05:02:54.000Z",
+      "wallClockHours": 6.1,
+      "liveUrl": "/hospitality/availability",
+      "children": [
+        {
+          "issue": 10034,
+          "title": "feat(hospitality): a How availability works guide, so venues understand why a time is or isn't bookable",
+          "prs": [
+            {
+              "number": 10057,
+              "title": "feat(hospitality): a How availability works guide for venue staff",
+              "mergedAt": "2026-11-27T23:19:10.000Z",
+              "mergeCommit": "23a67a124e8aa644d713e6937be6f557706edade",
+              "reviewVerdict": "flag",
+              "ciGate": "failure"
+            }
+          ]
+        },
+        {
+          "issue": 10046,
+          "title": "feat(availability): per-day slot trace (why each time is bookable or not) and a staff endpoint for it",
+          "prs": [
+            {
+              "number": 10074,
+              "title": "feat(availability): per-day slot trace and staff endpoint (mbe-feature-drain #10046)",
+              "mergedAt": "2026-11-28T02:33:05.000Z",
+              "mergeCommit": "2800f9c5bdf013dc0740519f57223bf57287eed5",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10047,
+          "title": "feat(hospitality): Explain this day: see the availability rules and the result for every time on any date",
+          "prs": [
+            {
+              "number": 10103,
+              "title": "feat(hospitality): Explain this day, the availability rules and result for every time on a date",
+              "mergedAt": "2026-11-28T05:02:54.000Z",
+              "mergeCommit": "17edd6d35ae8b679d84b08600a500effdb4dd070",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "widen-mutation-pilot-to-services-reservations-9599",
       "title": "Widen mutation pilot to services/reservations",

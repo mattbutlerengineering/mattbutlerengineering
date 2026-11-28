@@ -115,5 +115,7 @@ describe("check:prettier skips shipped pipeline runs only (#9078)", () => {
     expect(output).not.toContain("__probe_shipped.md");
     // The wrapper's temporary ignore file is cleaned up.
     expect(readdirSync(ROOT).filter((f) => f.startsWith(".check-prettier-"))).toEqual([]);
-  }, 120_000);
+    // A whole-repo prettier run: measured 143.8 s on the 2026-11-28 nightly (#10381), past
+    // the old 120 s, while the rest of the scripts suite shared the 2-core runner.
+  }, 300_000);
 });

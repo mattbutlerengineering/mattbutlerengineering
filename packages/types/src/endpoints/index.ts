@@ -20,6 +20,8 @@ export { availabilityConfigEndpoints, AVAILABILITY_CONFIG_PREFIX } from "./avail
 export { holidayDecisionEndpoints } from "./holiday-decisions.js";
 export { accessTokenEndpoints } from "./access-tokens.js";
 export { depositStatusEndpoints, RESERVATION_DEPOSIT_STATUS_PATH } from "./deposit-status.js";
+export { floorPlanSectionEndpoints, FLOOR_PLAN_SECTIONS_PREFIX } from "./floor-plan-sections.js";
+export { venueTeamEndpoints } from "./venue-team.js";
 export { menuEndpoints, MENUS_PREFIX } from "./menus.js";
 export {
   endOfServiceEndpoints,

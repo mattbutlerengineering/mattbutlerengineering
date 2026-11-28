@@ -273,4 +273,79 @@ describe("Venue team routes", () => {
     expect(res.statusCode).toBe(403);
     expect(svc.setHostEmergencyClose).not.toHaveBeenCalled();
   });
+
+  // Wire-contract pins for the GET's move onto a typed endpoint definition
+  // (#9657): exact bodies, so a serializer or status change cannot pass unnoticed.
+  describe("GET wire contract", () => {
+    it("answers the exact team body and drops keys outside the team allowlist", async () => {
+      signInAs("staff");
+      svc.get.mockResolvedValueOnce({
+        ...team,
+        venueId: VENUE,
+        members: team.members.map((member) => ({ ...member, email: "x@example.com" })),
+      });
+
+      const res = await app.inject({ method: "GET", url: TEAM_URL, headers: BEARER });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.headers["content-type"]).toBe("application/json; charset=utf-8");
+      expect(res.body).toBe(JSON.stringify({ data: team }));
+    });
+
+    it("answers the 401 problem body", async () => {
+      const res = await app.inject({ method: "GET", url: TEAM_URL });
+
+      expect(res.statusCode).toBe(401);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Missing or invalid authorization header",
+          "status": 401,
+          "title": "Unauthorized",
+          "type": "about:blank",
+        }
+      `);
+      expect(svc.get).not.toHaveBeenCalled();
+    });
+
+    it("answers the 403 problem body to a non-member", async () => {
+      signInAs("staff");
+      const scoped = await buildApp({
+        logger: false,
+        venueMembershipLookup: async () => false,
+        services: { venueTeamService: svc as never },
+      });
+      await scoped.ready();
+
+      const res = await scoped.inject({ method: "GET", url: TEAM_URL, headers: BEARER });
+      await scoped.close();
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "You do not have access to this venue",
+          "status": 403,
+          "title": "Forbidden",
+          "type": "about:blank",
+        }
+      `);
+      expect(svc.get).not.toHaveBeenCalled();
+    });
+
+    it("answers the 404 problem body when the venue is gone", async () => {
+      signInAs("manager");
+      svc.get.mockResolvedValueOnce(null);
+
+      const res = await app.inject({ method: "GET", url: TEAM_URL, headers: BEARER });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Venue not found",
+          "status": 404,
+          "title": "Not Found",
+          "type": "about:blank",
+        }
+      `);
+    });
+  });
 });
