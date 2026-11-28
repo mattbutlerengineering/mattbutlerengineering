@@ -39,6 +39,8 @@
   display: flex;
   align-items: center;
   padding-inline: var(--rialto-space-sm);
+  /* Same strip as .hourHeader, so "Tables" lines up with the hour headings. */
+  padding-block-end: var(--timeline-now-strip-height);
   background: var(--rialto-surface-recessed);
   border-inline-end: 1px solid var(--rialto-border);
   font-weight: var(--rialto-weight-medium);
