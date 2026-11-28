@@ -468,6 +468,13 @@ export function toLighthouseScore(raw: unknown): LighthouseScore | null {
   return { value, band };
 }
 
+/** A date string only when it parses; formatting an unparseable one throws at render. */
+function readDate(value: unknown): string | null {
+  const text = readString(value);
+  if (text == null || !/^\d{4}-\d{2}-\d{2}/.test(text)) return null;
+  return Number.isNaN(Date.parse(text)) ? null : text;
+}
+
 /** Extracts the safe view model for the lighthouse panel from the raw sensor entry. */
 function normalizeLighthouse(sensors: Record<string, unknown>): LighthouseMetrics {
   const lighthouse = asRecord(sensors.lighthouse);
@@ -493,7 +500,7 @@ function normalizeLighthouse(sensors: Record<string, unknown>): LighthouseMetric
         ? LIGHTHOUSE_SUMMARY_MISSING_EXPLANATION
         : (describeSensorGap(lighthouse) ?? readString(lighthouse.note)),
     // Every surface of one row carries that row's date.
-    collectedOn: readString(surfaces[0]?.last_audit),
+    collectedOn: readDate(surfaces[0]?.last_audit),
     routes,
     belowGood: LIGHTHOUSE_CATEGORIES.map(({ key, label }) => ({
       label,

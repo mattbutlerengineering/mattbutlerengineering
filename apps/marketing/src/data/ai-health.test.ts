@@ -660,6 +660,20 @@ describe("normalizeSensorReport — lighthouse (#9656)", () => {
     expect(lighthouse.collectedOn).toBeNull();
   });
 
+  it.each(["", "n/a", "2026-13-45"])(
+    "drops a collection date that is not a date (%j), so the caption cannot throw",
+    (lastAudit) => {
+      const { lighthouse } = normalizeSensorReport(
+        report({
+          available: true,
+          surfaces: [{ url: "/index.html", scores: { seo: 1 }, last_audit: lastAudit }],
+        })
+      );
+      expect(lighthouse.routes).toHaveLength(1);
+      expect(lighthouse.collectedOn).toBeNull();
+    }
+  );
+
   it("explains the registry's summary_missing reason", () => {
     const { lighthouse } = normalizeSensorReport(
       report({ available: false, reason: "summary_missing" })

@@ -910,6 +910,15 @@ describe("AiHealthPage", () => {
       expect(panel.getByText("needs first run")).toBeInTheDocument();
     });
 
+    it("still draws the table when the collection date is not a date", async () => {
+      const panel = await renderPanel({
+        available: true,
+        surfaces: [{ url: "/index.html", scores: { seo: 1 }, last_audit: "n/a" }],
+      });
+      expect(panel.getByRole("table")).toBeInTheDocument();
+      expect(panel.getByText("/index.html")).toBeInTheDocument();
+    });
+
     it("says no routes were reported rather than drawing an empty table", async () => {
       const panel = await renderPanel({ available: true, surfaces: [] });
       expect(panel.getByText("No routes reported.")).toBeInTheDocument();
