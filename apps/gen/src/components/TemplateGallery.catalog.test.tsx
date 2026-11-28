@@ -16,20 +16,12 @@ const offCatalog = readdirSync(COMPONENTS_DIR).filter(
   (entry) => statSync(join(COMPONENTS_DIR, entry)).isDirectory() && !offered.has(entry)
 );
 
-// Plain-language asks for things the catalog cannot render (rialto has no chart
-// components at all, so "chart" is off-catalog even though no component says so).
-const OFF_CATALOG_CONCEPTS = [
-  "chart",
-  "calendar",
-  "date picker",
-  "hover card",
-  "segmented control",
-  "text area",
-  "progress bar",
-  "meter",
-  "slider",
-  "toast",
-];
+// Plain-language asks for things the catalog cannot render. BarChart is the one
+// chart on offer and prompts name it outright, so a bare "chart" stays off-catalog.
+// Calendar, DatePicker and Toast have catalog metadata marked `include: false`.
+// Hover card, segmented control, text area, progress bar, meter and slider left
+// this list once their components joined the catalog (#9443, #9524).
+const OFF_CATALOG_CONCEPTS = ["chart", "calendar", "date picker", "toast"];
 
 describe("TEMPLATES against the offered catalog", () => {
   it("audits the real catalog, not an empty one", () => {
