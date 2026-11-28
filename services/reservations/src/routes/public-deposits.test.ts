@@ -251,6 +251,17 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     expect(response.statusCode).toBe(400);
   });
 
+  it("rejects a malformed guestEmail with 400", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: TEST_URL,
+      headers,
+      payload: { reservationId: "res-1", guestEmail: "not-an-email", guestName: "Jane" },
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
   it("returns 409 when a deposit already exists for the reservation (idempotency guard)", async () => {
     vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce(mockVenuePolicy);
     vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);

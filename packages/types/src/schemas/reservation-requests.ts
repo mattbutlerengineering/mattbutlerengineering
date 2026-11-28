@@ -493,7 +493,7 @@ export const PublicAvailabilityDatesQuerySchema = z.object({
 
 export const PublicDepositBodySchema = z.object({
   reservationId: z.string().min(1),
-  guestEmail: z.string().optional(),
+  guestEmail: z.email().optional(),
   guestName: z.string().optional(),
 });
 
