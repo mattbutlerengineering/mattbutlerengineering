@@ -174,8 +174,15 @@ Dispatch the Reviewer (per the [Reviewer Contract](../../../docs/agents/reviewer
 
 **On Reviewer `"pass"` (score ≥ 7):**
 
+First run the guard as its own step (#10168):
+
 ```bash
-node scripts/merge-guard.mjs check --pr <PR_NUMBER>   # exit 1 = refuse (#10168): do not merge
+node scripts/merge-guard.mjs check --pr <PR_NUMBER>
+```
+
+Exit 1 means do not run the merge below: `CI Gate` is not green on the current head, or no `tier:*` label exists. Only on exit 0:
+
+```bash
 gh pr merge <PR_NUMBER> --squash --delete-branch
 CONSECUTIVE_FAILURES=0  # reset on successful fix
 ```

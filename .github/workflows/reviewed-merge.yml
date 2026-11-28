@@ -24,6 +24,8 @@ permissions:
   contents: read
   pull-requests: read
   checks: read
+  # merge-guard reads the `CI Gate` commit status (a StatusContext) via the rollup.
+  statuses: read
 
 # GitHub cancels the PENDING run of a concurrency group when a newer run
 # queues, even with `cancel-in-progress: false` (82% of runs cancelled, #10192),
@@ -75,6 +77,7 @@ jobs:
         env:
           MERGE_TOKEN: ${{ secrets.AUTOMATION_PAT }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -o pipefail
           if [ -z "$MERGE_TOKEN" ]; then
