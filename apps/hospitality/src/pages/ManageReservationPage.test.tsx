@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, fireEvent, within, act } from "@testing-library/react";
 import { ManageReservationPage } from "./ManageReservationPage.js";
+import { evaluateCancellationQuote } from "../hooks/useCancellationQuote.js";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { formatLongDateWithYear, formatTimeIn } from "../utils/format.js";
@@ -39,6 +40,19 @@ vi.mock("../components/manage-reservation/ChangeBookingDialog.js", () => ({
 vi.mock("../components/manage-reservation/PartyInviteCard.js", () => ({
   PartyInviteCard: ({ token }: { token: string }) => <div data-testid="party-invite">{token}</div>,
 }));
+
+// Stubbed except in the "cancellation fee disclosure" suite below: the real hook fetches the
+// venue policy via a second network call, which would consume these tests' queued fetch
+// responses. `policy: null` matches today's default (no policy fetched) so every other test's
+// behavior is unchanged.
+const mockUseVenuePolicy = vi.fn();
+vi.mock("../hooks/useVenuePolicy.js", async (importOriginal) => {
+  const actual = await importOriginal<object>();
+  return {
+    ...actual,
+    useVenuePolicy: (slug: unknown) => mockUseVenuePolicy(slug),
+  };
+});
 
 const mockBuildIcs = vi.fn();
 vi.mock("../utils/ics.js", async (importOriginal) => {
@@ -134,6 +148,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockSearchParams.delete("token");
   mockSearchParams.delete("rebook");
+  mockUseVenuePolicy.mockReturnValue({ policy: null, currencyCode: null, isLoading: false });
 });
 
 describe("ManageReservationPage", () => {
@@ -270,6 +285,60 @@ describe("ManageReservationPage", () => {
       expect(cancelCall).toBeDefined();
       const headers = (cancelCall![1] as RequestInit).headers as Record<string, string>;
       expect(headers.Authorization).toBe("Bearer valid-token-abc");
+    });
+  });
+
+  describe("cancellation fee disclosure (guest cancel never showed a charged fee)", () => {
+    const policy = {
+      depositAmountCents: 5000,
+      freeCancellationHours: 2,
+      lateCancellationFeePercent: 50,
+      noShowFeePercent: 100,
+    };
+    // 1h out, inside the 2h free window → a late fee, evaluated the same way the staff
+    // dialog's quote is (evaluateCancellationQuote), with initiator fixed to "guest" (a
+    // manage-token cancel is never a staff cancel, whoever is signed in elsewhere).
+    const reservationStart = new Date(Date.now() + 60 * 60 * 1000);
+    const expectedQuote = evaluateCancellationQuote(
+      policy,
+      reservationStart,
+      "usd",
+      undefined,
+      "guest"
+    );
+
+    it("shows the fee the guest will be charged before they confirm, and records it on the executed cancel", async () => {
+      mockUseVenuePolicy.mockReturnValue({ policy, currencyCode: "USD", isLoading: false });
+      mockSearchParams.set("token", "valid-token-abc");
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse(
+          makeManagedPayload({ reservation: { startTime: reservationStart.toISOString() } })
+        )
+      );
+
+      renderPage();
+      await waitFor(() => expect(screen.getByText("Jane Doe")).toBeDefined());
+
+      fireEvent.click(screen.getByRole("button", { name: /cancel reservation/i }));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByTestId("cancellation-fee-banner").textContent).toContain(
+        expectedQuote!.label
+      );
+
+      mockFetch.mockResolvedValueOnce(makeOkResponse({ data: { status: "CANCELLED" } }));
+      mockFetch.mockResolvedValueOnce(
+        makeOkResponse(makeManagedPayload({ reservation: { status: "CANCELLED" } }))
+      );
+      fireEvent.click(within(dialog).getByRole("button", { name: /^cancel reservation$/i }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+      const cancelCall = mockFetch.mock.calls.find(
+        (call) =>
+          (call[1] as RequestInit | undefined)?.method === "DELETE" &&
+          String(call[0]).includes("/public/v1/reservations/manage")
+      );
+      const body = JSON.parse((cancelCall![1] as RequestInit).body as string);
+      expect(body.cancellationNote).toContain(expectedQuote!.label);
     });
   });
 
