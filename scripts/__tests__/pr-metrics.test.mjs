@@ -156,6 +156,12 @@ describe("fetchClosedPrsInRange (#10399)", () => {
     });
     const out = fetchClosedPrsInRange(client, "2026-11-01", "2026-11-04", 4);
     expect(out.map((p) => p.number).sort()).toEqual([1, 2, 3, 4]);
+    // Pin the halves: a gap or overlap at the midpoint would still dedupe to [1..4].
+    expect(client.calls.map(searchOf)).toEqual([
+      "closed:2026-11-01..2026-11-04",
+      "closed:2026-11-01..2026-11-02",
+      "closed:2026-11-03..2026-11-04",
+    ]);
   });
 
   it("throws when a single day reaches the limit", () => {
