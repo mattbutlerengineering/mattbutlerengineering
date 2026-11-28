@@ -27,7 +27,7 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
   useToast: () => ({ toast, dismiss: vi.fn() }),
 }));
 
-import { AvailabilityHistoryDrawer } from "./AvailabilityHistoryDrawer.js";
+import { AvailabilityHistoryPage } from "./AvailabilityHistoryPage.js";
 import { StrandedRevertDialog } from "./StrandedRevertDialog.js";
 
 // jsdom cannot compute colour contrast; token contrast is covered in rialto.
@@ -64,27 +64,24 @@ function loaded(items: AvailabilityChangeEntry[], total = items.length) {
   });
 }
 
-type Props = React.ComponentProps<typeof AvailabilityHistoryDrawer>;
+type Props = React.ComponentProps<typeof AvailabilityHistoryPage>;
 
-function renderDrawer(props: Partial<Props> = {}) {
-  const onClose = vi.fn();
+function renderPage(props: Partial<Props> = {}) {
   const onOpenDay = vi.fn();
   const utils = render(
     <main>
-      <AvailabilityHistoryDrawer
-        open
+      <AvailabilityHistoryPage
         venueId="venue-1"
         viewerRole="manager"
-        onClose={onClose}
         onOpenDay={onOpenDay}
         {...props}
       />
     </main>
   );
-  return { ...utils, onClose, onOpenDay };
+  return { ...utils, onOpenDay };
 }
 
-describe("AvailabilityHistoryDrawer", () => {
+describe("AvailabilityHistoryPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // jsdom has no scrollIntoView; the Select's listbox calls it when it opens.
@@ -93,9 +90,15 @@ describe("AvailabilityHistoryDrawer", () => {
     loaded([NEWEST, OLDER]);
   });
 
+  it("is a page with a History heading, not a dialog", () => {
+    renderPage();
+    expect(screen.getByRole("heading", { level: 1, name: "History" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "History" })).not.toBeInTheDocument();
+  });
+
   it("lists entries newest first, saying who and what in plain words", () => {
-    renderDrawer();
-    const dialog = screen.getByRole("dialog", { name: "History" });
+    renderPage();
+    const dialog = screen.getByTestId("history-page");
     const rows = within(dialog).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Availability updated: 1 added, 0 changed, 0 removed");
@@ -116,8 +119,8 @@ describe("AvailabilityHistoryDrawer", () => {
         detail: { code: "week_rearranged", startsOn: "2026-11-06", weekdays: [5] },
       }),
     ]);
-    renderDrawer();
-    const rows = within(screen.getByRole("dialog", { name: "History" })).getAllByRole("listitem");
+    renderPage();
+    const rows = within(screen.getByTestId("history-page")).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Changed regular hours from Nov 6: Fri");
     expect(rows[1]).toHaveTextContent("Something a newer server says");
   });
@@ -128,8 +131,8 @@ describe("AvailabilityHistoryDrawer", () => {
       entry({ id: "ana", actorId: "auth0|ana", actorName: "Ana Ruiz", revertible: false }),
       entry({ id: "gone", actorId: "auth0|gone", actorName: null, revertible: false }),
     ]);
-    renderDrawer();
-    const rows = within(screen.getByRole("dialog", { name: "History" })).getAllByRole("listitem");
+    renderPage();
+    const rows = within(screen.getByTestId("history-page")).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent(/by you/i);
     expect(rows[0]).not.toHaveTextContent("Me Myself");
     expect(rows[1]).toHaveTextContent(/by Ana Ruiz/);
@@ -138,19 +141,19 @@ describe("AvailabilityHistoryDrawer", () => {
 
   // The button reads "Undo" (availability-hub C2.6); it still sends the same revert call.
   it("offers Undo only where the server says it is possible, and only to a Manager", () => {
-    renderDrawer();
+    renderPage();
     expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(1);
   });
 
   it("shows a Host the history without any Undo", () => {
-    renderDrawer({ viewerRole: "host" });
+    renderPage({ viewerRole: "host" });
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
   it("reverts against the version it read and confirms with a toast", async () => {
     mutateAsync.mockResolvedValue({ version: 8, changeId: "chg-3" });
-    renderDrawer();
+    renderPage();
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
 
@@ -180,7 +183,7 @@ describe("AvailabilityHistoryDrawer", () => {
         "/revert"
       )
     );
-    renderDrawer();
+    renderPage();
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
 
@@ -220,13 +223,7 @@ describe("AvailabilityHistoryDrawer", () => {
     );
     render(
       <main>
-        <AvailabilityHistoryDrawer
-          open
-          venueId="venue-1"
-          viewerRole="manager"
-          onClose={vi.fn()}
-          onOpenDay={vi.fn()}
-        />
+        <AvailabilityHistoryPage venueId="venue-1" viewerRole="manager" onOpenDay={vi.fn()} />
         <StrandedRevertDialog />
       </main>
     );
@@ -269,13 +266,7 @@ describe("AvailabilityHistoryDrawer", () => {
     );
     render(
       <main>
-        <AvailabilityHistoryDrawer
-          open
-          venueId="venue-1"
-          viewerRole="manager"
-          onClose={vi.fn()}
-          onOpenDay={vi.fn()}
-        />
+        <AvailabilityHistoryPage venueId="venue-1" viewerRole="manager" onOpenDay={vi.fn()} />
         <StrandedRevertDialog />
       </main>
     );
@@ -302,38 +293,38 @@ describe("AvailabilityHistoryDrawer", () => {
       entry({ id: "a", notifiedGuests: true, revertible: false }),
       entry({ id: "b", revertedById: "z", revertible: false }),
     ]);
-    renderDrawer();
+    renderPage();
     const rows = screen.getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Guests were told");
     expect(rows[1]).toHaveTextContent("Undone");
   });
 
   it("links an entry to its day", () => {
-    const { onOpenDay } = renderDrawer();
+    const { onOpenDay } = renderPage();
     fireEvent.click(screen.getAllByRole("button", { name: "View day" })[0]!);
     expect(onOpenDay).toHaveBeenCalledWith("2026-11-06");
   });
 
   it("says so when nothing has changed yet", () => {
     loaded([]);
-    renderDrawer();
+    renderPage();
     expect(screen.getByText("No changes yet.")).toBeInTheDocument();
   });
 
   it("shows a skeleton while loading and a retry when the read fails", () => {
     changes.mockReturnValue({ data: null, isLoading: true, error: null, refetch: vi.fn() });
-    const { unmount } = renderDrawer();
+    const { unmount } = renderPage();
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
     unmount();
     const refetch = vi.fn();
     changes.mockReturnValue({ data: null, isLoading: false, error: new Error("x"), refetch });
-    renderDrawer();
+    renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalled();
   });
 
   it("asks for only the viewer's own changes when filtered to Me", () => {
-    renderDrawer();
+    renderPage();
     fireEvent.click(screen.getByRole("combobox", { name: "Person" }));
     fireEvent.click(screen.getByRole("option", { name: "Only me" }));
     expect(changes).toHaveBeenLastCalledWith(
@@ -349,7 +340,7 @@ describe("AvailabilityHistoryDrawer", () => {
     ["Tonight changes", "tonight"],
     ["Tonight ended", "tonight_end"],
   ])("asks for kind %s when the Type filter picks it", (label, kind) => {
-    renderDrawer();
+    renderPage();
     fireEvent.click(screen.getByRole("combobox", { name: "Type" }));
     fireEvent.click(screen.getByRole("option", { name: label }));
     expect(changes).toHaveBeenLastCalledWith(
@@ -371,7 +362,7 @@ describe("AvailabilityHistoryDrawer", () => {
 
     it("words a closure with a full date and the cancelled count, never the stored English", () => {
       loaded([closure({})]);
-      renderDrawer();
+      renderPage();
       expect(firstRow()).toHaveTextContent("Closed Thu, Dec 24: 14 bookings cancelled");
       expect(firstRow()).not.toHaveTextContent("2026-12-24");
       expect(firstRow()).not.toHaveTextContent("Closure saved for");
@@ -384,7 +375,7 @@ describe("AvailabilityHistoryDrawer", () => {
           outcome: { cancelled: 1, moved: 2, kept: 1, closeEarly: false },
         }),
       ]);
-      renderDrawer();
+      renderPage();
       expect(firstRow()).toHaveTextContent(
         "Closed Thu, Dec 24 to Sat, Dec 26: 1 booking cancelled, 2 bookings moved, and 1 booking kept"
       );
@@ -405,7 +396,7 @@ describe("AvailabilityHistoryDrawer", () => {
           },
         }),
       ]);
-      renderDrawer();
+      renderPage();
       expect(firstRow()).toHaveTextContent("Closed Mon, Nov 2: no bookings affected");
     });
 
@@ -422,19 +413,19 @@ describe("AvailabilityHistoryDrawer", () => {
           },
         }),
       ]);
-      renderDrawer();
+      renderPage();
       expect(firstRow()).toHaveTextContent("Closed from Mon, Nov 2 onward: 2 bookings cancelled");
     });
 
     it("says onward for an open-ended row saved before the rule's dates were recorded", () => {
       loaded([closure({ affectedTo: null })]);
-      renderDrawer();
+      renderPage();
       expect(firstRow()).toHaveTextContent("Closed from Thu, Dec 24 onward: 14 bookings cancelled");
     });
 
     it("uses singular forms for a single moved and a single kept booking", () => {
       loaded([closure({ outcome: { cancelled: 0, moved: 1, kept: 1, closeEarly: false } })]);
-      renderDrawer();
+      renderPage();
       expect(firstRow()).toHaveTextContent(
         "Closed Thu, Dec 24: 1 booking moved and 1 booking kept"
       );
@@ -442,7 +433,7 @@ describe("AvailabilityHistoryDrawer", () => {
 
     it("says when no booking was affected", () => {
       loaded([closure({ outcome: { cancelled: 0, moved: 0, kept: 0, closeEarly: false } })]);
-      renderDrawer();
+      renderPage();
       expect(firstRow()).toHaveTextContent("Closed Thu, Dec 24: no bookings affected");
     });
 
@@ -455,7 +446,7 @@ describe("AvailabilityHistoryDrawer", () => {
           affectedTo: "2026-12-24",
         }),
       ]);
-      renderDrawer();
+      renderPage();
       expect(firstRow()).toHaveTextContent("Reopened Thu, Dec 24");
       expect(firstRow()).not.toHaveTextContent("Closure reopened");
     });
@@ -469,13 +460,13 @@ describe("AvailabilityHistoryDrawer", () => {
           outcome: { cancelled: 1, moved: 0, kept: 0, closeEarly: true },
         }),
       ]);
-      renderDrawer();
+      renderPage();
       expect(firstRow()).toHaveTextContent("Closed early Mon, Oct 26: 1 booking cancelled");
     });
 
     it("falls back to the stored summary for a closure row saved without counts", () => {
       loaded([closure({ outcome: undefined })]);
-      renderDrawer();
+      renderPage();
       expect(firstRow()).toHaveTextContent(
         "Closure saved for 2026-12-24: 14 cancelled, 0 moved, 0 kept"
       );
@@ -483,13 +474,13 @@ describe("AvailabilityHistoryDrawer", () => {
 
     it("falls back to the stored summary for kinds it does not word", () => {
       loaded([NEWEST]);
-      renderDrawer();
+      renderPage();
       expect(firstRow()).toHaveTextContent("Availability updated: 1 added, 0 changed, 0 removed");
     });
   });
 
   it("has no axe violations", async () => {
-    renderDrawer();
+    renderPage();
     expect((await axe(document.body, AXE_OPTIONS)).violations).toEqual([]);
   });
 });

@@ -11,8 +11,8 @@ import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { AvailabilityHubPage } from "./AvailabilityHubPage.js";
 
 /**
- * History at its own address (availability-hub C2.6): a drawer over the hub, with the hub and the
- * drawer route mounted as `main.tsx` mounts them. Back closes it; View day lands on the calendar
+ * History at its own address (availability-hub C2.6): a page of its own, with the hub and the
+ * History route mounted as `main.tsx` mounts them. Back leaves it; View day lands on the calendar
  * with the date in the address.
  */
 
@@ -87,14 +87,7 @@ function renderAt(url: string) {
         element: <Outlet context={scope()} />,
         children: [
           { index: true, element: <AvailabilityHubPage /> },
-          {
-            path: "history",
-            element: (
-              <AvailabilityHubPage>
-                <AvailabilityHistoryRoute />
-              </AvailabilityHubPage>
-            ),
-          },
+          { path: "history", element: <AvailabilityHistoryRoute /> },
           { path: "calendar", element: <div>Calendar page</div> },
         ],
       },
@@ -116,7 +109,7 @@ function renderAt(url: string) {
 const address = (router: ReturnType<typeof renderAt>) =>
   `${router.state.location.pathname}${router.state.location.search}`;
 const historyLink = () => screen.getByRole("link", { name: "History" });
-const drawer = () => screen.getByRole("dialog", { name: "History" });
+const page = () => screen.getByTestId("history-page");
 const back = async (router: ReturnType<typeof renderAt>) => {
   await act(() => router.navigate(-1));
 };
@@ -129,59 +122,38 @@ describe("History at /availability/history", () => {
     role.pending = false;
   });
 
-  it("loaded by its address, opens the drawer over the hub with focus inside", async () => {
+  it("loaded by its address, renders History as a page with no hub or dialog around it", () => {
     renderAt("/availability/history");
-    expect(drawer()).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: "Availability" })).toBeInTheDocument();
-    await waitFor(() => expect(drawer()).toContainElement(document.activeElement as HTMLElement));
+    expect(page()).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "History" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "History" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { level: 1, name: "Availability" })
+    ).not.toBeInTheDocument();
   });
 
-  it("closing a drawer loaded by its address replaces it with the hub, focus on the History link", async () => {
-    const router = renderAt("/availability/history?from=setup");
-    fireEvent.click(within(drawer()).getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(address(router)).toBe("/availability?from=setup"));
-    await waitFor(() => expect(historyLink()).toHaveFocus());
-    // A replace: the entry before is the one before the drawer.
-    await back(router);
-    expect(address(router)).toBe("/setup");
-  });
-
-  it("opened from the hub's History link, Back closes it and focus returns to the link", async () => {
+  it("opened from the hub's History link, Back returns to the hub", async () => {
     const router = renderAt("/availability");
     await userEvent.setup().click(historyLink());
     await waitFor(() => expect(address(router)).toBe("/availability/history"));
-    expect(drawer()).toBeInTheDocument();
-
+    expect(page()).toBeInTheDocument();
     await back(router);
     expect(address(router)).toBe("/availability");
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "History" })).not.toBeInTheDocument()
-    );
-    await waitFor(() => expect(historyLink()).toHaveFocus());
-  });
-
-  it("Close, when opened from the hub, goes back to the hub's own entry", async () => {
-    const router = renderAt("/availability");
-    await userEvent.setup().click(historyLink());
-    await waitFor(() => expect(drawer()).toBeInTheDocument());
-    fireEvent.click(within(drawer()).getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(address(router)).toBe("/availability"));
-    expect(router.state.historyAction).toBe("POP");
   });
 
   it("View day lands on the calendar with that date in the address", async () => {
     const router = renderAt("/availability/history");
-    fireEvent.click(within(drawer()).getByRole("button", { name: "View day" }));
+    fireEvent.click(within(page()).getByRole("button", { name: "View day" }));
     await waitFor(() => expect(address(router)).toBe("/availability/calendar?date=2026-11-20"));
     expect(screen.getByText("Calendar page")).toBeInTheDocument();
-    // The drawer's entry was replaced, so Back does not reopen it.
+    // A step forward: Back returns to History.
     await back(router);
-    expect(address(router)).toBe("/setup");
+    expect(address(router)).toBe("/availability/history");
   });
 
   it("offers a Manager Undo, which sends the same revert call", async () => {
     renderAt("/availability/history");
-    fireEvent.click(within(drawer()).getByRole("button", { name: "Undo" }));
+    fireEvent.click(within(page()).getByRole("button", { name: "Undo" }));
     await waitFor(() =>
       expect(mutateAsync).toHaveBeenCalledWith({
         venueId: "venue-1",
@@ -194,14 +166,14 @@ describe("History at /availability/history", () => {
   it("offers no Undo while the role is still being read", () => {
     role.pending = true;
     renderAt("/availability/history");
-    expect(within(drawer()).getByRole("button", { name: "View day" })).toBeInTheDocument();
-    expect(within(drawer()).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    expect(within(page()).getByRole("button", { name: "View day" })).toBeInTheDocument();
+    expect(within(page()).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
   it("shows a Host the list with View day and no Undo", () => {
     role.isManager = false;
     renderAt("/availability/history");
-    expect(within(drawer()).getByRole("button", { name: "View day" })).toBeInTheDocument();
-    expect(within(drawer()).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    expect(within(page()).getByRole("button", { name: "View day" })).toBeInTheDocument();
+    expect(within(page()).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 });

@@ -332,17 +332,12 @@ test.describe("375 px: nothing scrolls sideways", () => {
     expect(clear!.x + clear!.width).toBeLessThanOrEqual(PHONE.width);
   });
 
-  test("History and the schedule drawers take the whole screen", async ({ mockedPage: page }) => {
+  test("The schedule drawers take the whole screen", async ({ mockedPage: page }) => {
     await mockAvailability(page);
     await page.route(`${base}/availability/changes*`, (route) =>
       route.fulfill(json({ items: [], total: 0, offset: 0 }))
     );
     for (const openDrawer of [
-      // History is a drawer over the hub at its own address (availability-hub C2.6).
-      async () => {
-        await page.setViewportSize(PHONE);
-        await page.goto("availability/history");
-      },
       async () => {
         await open(page);
         await page.getByRole("radio", { name: "Schedules" }).click({ force: true });

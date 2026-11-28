@@ -69,10 +69,10 @@ describe("hospitality adapter", () => {
       "apps/hospitality/src/components/availability/BookingRulesRoute.tsx",
       "apps/hospitality/src/main.tsx",
     ]);
+    // History is a page of its own (#9944 S5b), not a drawer over the hub.
     expect(byRoute["availability/history"].kind).toBe("page");
     expect(byRoute["availability/history"].source_files).toEqual([
       "apps/hospitality/src/components/availability/AvailabilityHistoryRoute.tsx",
-      "apps/hospitality/src/pages/AvailabilityHubPage.tsx",
       "apps/hospitality/src/main.tsx",
     ]);
     expect(byRoute["availability/calendar"].kind).toBe("page");
