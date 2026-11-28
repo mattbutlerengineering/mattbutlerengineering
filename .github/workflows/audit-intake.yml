@@ -1,0 +1,67 @@
+name: audit-intake
+
+# Gate for daily-site-audit issues (#10425). The external audit's prompt is not in
+# this repo, but every issue it files carries the marker line
+# `Found by the daily site audit`. This checks such an issue on arrival
+# (scripts/audit-intake.mjs): quoted text absent from the live page, related open or
+# recently closed issues, and documented by-design behaviour. On a finding it posts
+# one comment, adds `needs-evidence` and removes `ready`, so no worker run is spent.
+#
+# Also runs when `ready` is added: auto-label.yml adds `ready` to [Audit] issues
+# after they open, and would otherwise win the race against this workflow.
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: audit-intake-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  intake:
+    if: >-
+      contains(github.event.issue.body, 'Found by the daily site audit') &&
+      !contains(toJSON(github.event.issue.labels.*.name), 'needs-evidence') &&
+      (github.event.action == 'opened' || github.event.label.name == 'ready')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Untrusted inputs are read from env only; never inlined in shell.
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      ISSUE_TITLE: ${{ github.event.issue.title }}
+      ISSUE_BODY: ${{ github.event.issue.body }}
+      ISSUE_LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Check the issue
+        id: check
+        run: node scripts/audit-intake.mjs
+
+      - name: Comment once
+        if: steps.check.outputs.failed == 'true'
+        run: |
+          # No pipefail on purpose: grep -q exits early and would SIGPIPE gh, turning a match into "no comment yet".
+          if gh api "repos/$GH_REPO/issues/$ISSUE_NUMBER/comments" --paginate --jq '.[].body' | grep -q 'audit-intake'; then
+            echo "Already commented."
+            exit 0
+          fi
+          gh issue comment "$ISSUE_NUMBER" --body-file audit-intake-comment.md
+
+      - name: Hold for evidence
+        if: steps.check.outputs.failed == 'true'
+        run: |
+          gh label create needs-evidence --color "fbca04" --description "Audit finding needs proof it is real" --force >/dev/null 2>&1 || true
+          gh issue edit "$ISSUE_NUMBER" --add-label needs-evidence --remove-label ready
