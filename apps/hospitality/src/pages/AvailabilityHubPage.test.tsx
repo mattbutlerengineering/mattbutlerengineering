@@ -243,6 +243,37 @@ describe("AvailabilityHubPage", () => {
     expect(within(row(5)).getByRole("link", { name: "Edit Booking rules" })).toHaveFocus();
   });
 
+  it("puts focus on the heading when Back leaves History, as on every hub page (#10292)", async () => {
+    // History is a sibling page, not a drawer over the hub, so Back remounts the hub.
+    const router = createMemoryRouter(
+      [
+        {
+          path: "availability",
+          element: <Outlet context={scopeOf()} />,
+          children: [
+            { index: true, element: <AvailabilityHubPage /> },
+            { path: "history", element: <div>History page</div> },
+          ],
+        },
+      ],
+      { initialEntries: ["/availability", "/availability/history"], initialIndex: 1 }
+    );
+    render(
+      <main>
+        <RouterProvider router={router} />
+      </main>
+    );
+    await act(() => router.navigate(-1));
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    await act(async () => {
+      await frame();
+      await frame();
+      await frame();
+    });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    expect(screen.getByTestId("hub-history")).not.toHaveFocus();
+  });
+
   it("lists the five rows in the order they win, under the line that says so", () => {
     renderHub(scopeOf());
     expect(screen.getByRole("heading", { level: 2, name: "Your rules" })).toBeInTheDocument();

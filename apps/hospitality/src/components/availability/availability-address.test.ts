@@ -5,7 +5,6 @@ import {
   availabilityPath,
   dialogSearch,
   isBookingRulesPage,
-  isHistoryPage,
   isTodaysPage,
   legacyRedirect,
   parseAvailabilityEntry,
@@ -244,22 +243,6 @@ describe("isBookingRulesPage", () => {
     "is false for %s",
     (pathname) => {
       expect(isBookingRulesPage(pathname)).toBe(false);
-    }
-  );
-});
-
-describe("isHistoryPage", () => {
-  it.each(["/availability/history", "/availability/history/", "/Availability/History"])(
-    "is true for %s",
-    (pathname) => {
-      expect(isHistoryPage(pathname)).toBe(true);
-    }
-  );
-
-  it.each(["/availability", "/availability/booking-rules", "/history"])(
-    "is false for %s",
-    (pathname) => {
-      expect(isHistoryPage(pathname)).toBe(false);
     }
   );
 });

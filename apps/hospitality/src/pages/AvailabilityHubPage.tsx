@@ -6,7 +6,6 @@ import { Heading, Skeleton, Text } from "@mattbutlerengineering/rialto";
 import {
   availabilityPath,
   isBookingRulesPage,
-  isHistoryPage,
   legacyRedirect,
   readAvailabilityAddress,
 } from "../components/availability/availability-address.js";
@@ -66,12 +65,12 @@ AvailabilityHubPage.displayName = "AvailabilityHubPage";
 const HISTORY_LINK = "hub-history";
 
 /**
- * Puts focus on the control that opens a drawer once that drawer closes: row 5's action for
- * booking rules, the History link for History. The hub is the same mounted page under a drawer's
- * route and its own, so it sees the pathname leave the drawer. Without this a drawer that opened
- * without an opener (loaded by its address) would hand focus back to the page
- * body, and closing History by Back would too. A Host has no action on row 5 and keeps the
- * heading's request.
+ * Puts focus on row 5's action once the booking-rules drawer closes. The hub is the same mounted
+ * page under the drawer's route and its own, so it sees the pathname leave the drawer. Without
+ * this a drawer that opened without an opener (loaded by its address) would hand focus back to
+ * the page body. A Host has no action on row 5 and keeps the heading's request. History is a
+ * page of its own, so Back from it remounts the hub and the heading takes focus, as on every
+ * other hub page.
  */
 function useFocusAfterDrawers(
   pathname: string,
@@ -83,13 +82,8 @@ function useFocusAfterDrawers(
     const left = previous.current;
     previous.current = pathname;
     if (left === pathname) return;
-    const target: FocusTarget | null =
-      isManager && isBookingRulesPage(left)
-        ? { kind: "firstIn", testId: "hub-row-5" }
-        : isHistoryPage(left)
-          ? { kind: "testId", testId: HISTORY_LINK }
-          : null;
-    if (!target) return;
+    if (!isManager || !isBookingRulesPage(left)) return;
+    const target: FocusTarget = { kind: "firstIn", testId: "hub-row-5" };
     // The closing drawer hands focus back to whatever held it when it opened, a frame after it
     // closes (rialto useReturnFocus), so the request waits two frames and lands after that.
     let frame = requestAnimationFrame(() => {
