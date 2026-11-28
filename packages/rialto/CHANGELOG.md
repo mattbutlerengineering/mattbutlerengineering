@@ -1,5 +1,13 @@
 # @mattbutlerengineering/rialto
 
+## 3.1.19
+
+### Patch Changes
+
+- [#10430](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10430) [`8672a2c`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/8672a2c750869e408cb9438ef2c7517098933c36) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Lighten the dark theme `--rialto-error` from `#e06050` to `#e2695a` so error text clears 4.5:1 on `surface-elevated` (4.21 before, 4.52 now) and stays above 4.5:1 on `surface` (5.18). `token-contrast.test.ts` now checks every status token on all four surfaces in both themes.
+
+- [#10453](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10453) [`ec2b813`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ec2b8139550a94674d0f048d667af6d7dcb6492b) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Darken the light-theme `--rialto-warning` (#8a6820 to #7d5e1d) and `--rialto-success` (#5e6a2e to #5e692e) so both clear 4.5:1 as text on surface, elevated, recessed and tinted. Their muted tints follow.
+
 ## 3.1.18
 
 ### Patch Changes
