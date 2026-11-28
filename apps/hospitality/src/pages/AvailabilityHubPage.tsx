@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation } from "react-router";
@@ -45,28 +45,26 @@ const ResumePauseDialog = lazy(() =>
  * which rule decides a date. An old address (`?tab=`, `?action=addSchedule`, `?closeSection=`)
  * still lands on the view it named, with a replace, so Back does not loop.
  *
- * A drawer route (`booking-rules`, `history`) renders the hub too, with its drawer as `children`, so the
- * rows stay beneath the drawer and closing it leaves the hub as it was.
+ * Booking rules and History are pages of their own at sibling routes (`booking-rules`, `history`).
  */
-export function AvailabilityHubPage({ children }: { readonly children?: ReactNode }) {
+export function AvailabilityHubPage() {
   const { search } = useLocation();
   const old = legacyRedirect(search);
-  return old ? <Navigate to={old} replace /> : <AvailabilityHub>{children}</AvailabilityHub>;
+  return old ? <Navigate to={old} replace /> : <AvailabilityHub />;
 }
 
 AvailabilityHubPage.displayName = "AvailabilityHubPage";
 
 const HISTORY_LINK = "hub-history";
 
-function AvailabilityHub({ children }: { readonly children?: ReactNode }) {
+function AvailabilityHub() {
   const { t } = useTranslation();
   const scope = useAvailabilityScope();
   const { venueId } = scope;
   const { focusAfter } = useFocusAfter();
   // Arriving on the hub puts focus on its heading, so a screen reader starts at the top of it, or
-  // on the row an editor just saved. A drawer already open over the hub keeps focus: the heading
-  // is behind it. Booking rules and History are pages at sibling routes, so the hub mounts afresh
-  // on the way back from either and this is the only focus request it makes.
+  // on the row an editor just saved. Booking rules and History are pages at sibling routes, so
+  // the hub mounts afresh on the way back from either and this is the only focus request it makes.
   const returnRow = useRef<string | null>(null);
   useEffect(() => {
     // Taken once per mount: a ref keeps it for the second run of a strict-mode effect.
@@ -103,25 +101,22 @@ function AvailabilityHub({ children }: { readonly children?: ReactNode }) {
       />
       {showStrip && <SetupProgressStrip readiness={readiness} />}
       {venueId ? (
-        <HubBody scope={scope} underDrawer={children != null} />
+        <HubBody scope={scope} />
       ) : (
         <Text variant="body" color="secondary">
           {t("availability.noVenue")}
         </Text>
       )}
-      {children}
     </div>
   );
 }
 
 interface HubBodyProps {
   readonly scope: AvailabilityScope;
-  /** A drawer route is open over the hub, so the hub does not leave its address. */
-  readonly underDrawer: boolean;
 }
 
 /** Below the header: loading, the load failure, the empty venue, or the date check and the rows. */
-function HubBody({ scope, underDrawer }: HubBodyProps) {
+function HubBody({ scope }: HubBodyProps) {
   const { t } = useTranslation();
   const { load, loadError, rolePending, isManager, refresh } = scope;
   const hub = useAvailabilityHub(scope);
@@ -145,8 +140,6 @@ function HubBody({ scope, underDrawer }: HubBodyProps) {
     );
   }
   if (hub.kind === "emptyVenue") {
-    // Booking rules can be set before any hours: the redirect happens once the drawer has closed.
-    if (isManager && underDrawer) return null;
     return isManager ? (
       // Regular hours shows the first-setup card; `from=setup` is carried.
       <Navigate to={availabilityPath({ view: "hours", ...(from && { from }) })} replace />
