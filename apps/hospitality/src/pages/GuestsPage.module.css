@@ -8,6 +8,11 @@
   justify-content: space-between;
   margin-block-end: var(--rialto-space-lg);
   gap: var(--rialto-space-md);
+  /* The title block, the controls (flex-shrink: 0) and the result-count caption do not always fit
+     one row: at 769 to 815px (fr-CA) and 769 to 829px (es-MX) the caption was squeezed to one word
+     and pushed past the header's edge, and <main> scrolled sideways (#10283). Wrapping moves it to
+     its own row only where it must, and needs no breakpoint per locale. */
+  flex-wrap: wrap;
 }
 
 .headerControls {
@@ -15,17 +20,30 @@
   align-items: center;
   gap: var(--rialto-space-sm);
   flex-shrink: 0;
+  /* With the caption's auto margin below, the free space of a row is split between the two, which
+     lays three items out exactly as space-between did; where one of them wraps onto a row of its
+     own it sits at the end of that row, under the controls it describes, not far left (#10283). */
+  margin-inline-start: auto;
 }
 
 /* The search Input's wrapper is a flex item with no sizing, so it stays at the input's intrinsic
    168px and clips longer placeholders (#10262). The longest, fr-CA "Rechercher des clients...",
    measured 178.7px plus 26px of padding and border = 204.7px, so a 13rem (208px) basis fits it
    and the field grows into whatever its row has left. Same approach as ReservationsPage's
-   .search: min() lets it shrink only when the row itself is narrower. At 480px and below the
-   controls stack in a column, where a basis would size the height, so it is dropped there. */
+   .search. The floor is a plain 13rem, not min(100%, 13rem): a percentage minimum counts as 0
+   when the controls are sized to their content, so they came out 14px narrower than the field
+   plus the button and "Add Guest" overhung them (#10283); the row is never narrower than 13rem
+   (375px leaves 343px). At 480px and below the controls stack in a column, where a basis would
+   size the height, so it is dropped there. */
 .search {
   flex: 1 1 13rem;
-  min-inline-size: min(100%, 13rem);
+  min-inline-size: 13rem;
+}
+
+/* The search field's 13rem basis must come out of the field, not the button: measured, it took
+   14px from "Add Guest" (en-US 92px against a natural 106px) wherever the row had no slack (#10283). */
+.addGuest {
+  flex: none;
 }
 
 /* Segments grid */
@@ -44,6 +62,7 @@
 .resultCount {
   display: block;
   margin-block-end: var(--rialto-space-sm);
+  margin-inline-start: auto; /* see .headerControls */
 }
 
 /* Table (desktop) */
@@ -212,6 +231,14 @@
   .header {
     flex-direction: column;
     align-items: stretch;
+    /* Wrapping a column would make .headerControls 85px tall instead of 39px (#10283). */
+    flex-wrap: nowrap;
+  }
+
+  /* In a column the auto margins would shrink-wrap the items to the end instead of stretching. */
+  .headerControls,
+  .resultCount {
+    margin-inline-start: 0;
   }
 
   .headerControls {

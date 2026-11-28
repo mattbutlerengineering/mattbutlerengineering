@@ -881,7 +881,12 @@ async function siblingsClipped(input: Locator): Promise<string[]> {
     const name = (node: Element) => (node.textContent ?? "").trim().slice(0, 24) || node.tagName;
     for (const sibling of Array.from(toolbar.children)) {
       if (sibling.contains(el)) continue;
-      for (const control of Array.from(sibling.querySelectorAll("button, [role=radio]"))) {
+      // The sibling itself counts: Guests' "Add Guest" is a direct child of its toolbar, and
+      // `querySelectorAll` never matches the element it is called on (#10283 review).
+      const controls = [sibling, ...Array.from(sibling.querySelectorAll("*"))].filter((node) =>
+        node.matches("button, [role=radio]")
+      );
+      for (const control of controls) {
         const rect = control.getBoundingClientRect();
         if (rect.right > right + slack || rect.left < left - slack) {
           failures.push(
@@ -890,9 +895,9 @@ async function siblingsClipped(input: Locator): Promise<string[]> {
         }
       }
       for (const node of [sibling, ...Array.from(sibling.querySelectorAll("*"))]) {
-        // A Button always reports a few px of scrollWidth past its box (constant at every
-        // width and locale: 7px on "Add Guest"), and the button check above covers its edges.
-        if (node.tagName === "BUTTON") continue;
+        // Buttons are checked like any other node: measured at 1px steps, "Add Guest" reports
+        // 0px of excess at every width where it keeps its natural width, and 7px only where a
+        // sibling's flex basis squeezes it (#10283).
         const overflowX = getComputedStyle(node).overflowX;
         if (overflowX !== "visible" && node.scrollWidth > node.clientWidth + 1) {
           failures.push(
@@ -903,6 +908,73 @@ async function siblingsClipped(input: Locator): Promise<string[]> {
     }
     return failures;
   });
+}
+
+/**
+ * Routes whose page header row (the parent of the search field's toolbar) is checked: every child
+ * of it must end inside its content box, and `<main>` must not scroll sideways (#10283: on Guests
+ * the result-count caption was pushed past the header at 769 to 829px). Reservations and Admin
+ * keep their search field in a toolbar below the header, not in this row, so they are not listed.
+ */
+const PAGE_HEADER_ROUTES: ReadonlySet<string> = new Set(["guests"]);
+
+/** One message per header child outside the header's content box, and one if `<main>` scrolls. */
+async function headerOverflow(input: Locator): Promise<string[]> {
+  return input.evaluate((el: HTMLInputElement) => {
+    let toolbar: HTMLElement | null = el.parentElement;
+    while (toolbar) {
+      const hasOther = Array.from(toolbar.children).some((child) => !child.contains(el));
+      if (hasOther && getComputedStyle(toolbar).display.includes("flex")) break;
+      toolbar = toolbar.parentElement;
+    }
+    const header = toolbar?.parentElement;
+    if (!header) throw new Error("search toolbar has no page header row");
+    const box = header.getBoundingClientRect();
+    const style = getComputedStyle(header);
+    const px = (property: string) => Number.parseFloat(style.getPropertyValue(property)) || 0;
+    const left = box.left + px("border-left-width") + px("padding-left");
+    const right = box.right - px("border-right-width") - px("padding-right");
+    const slack = 0.5; // sub-pixel layout rounding
+    const failures: string[] = [];
+    // Every element in the header, not only its children: a control can overhang a container
+    // that is itself inside the header (#10283: "Add Guest" ended 14px past it).
+    for (const node of Array.from(header.querySelectorAll("*"))) {
+      const rect = node.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) continue;
+      if (rect.right > right + slack || rect.left < left - slack) {
+        const text = (node.textContent ?? "").trim().slice(0, 24) || node.tagName;
+        failures.push(
+          `"${text}" spans ${rect.left.toFixed(1)}-${rect.right.toFixed(1)}px, header content box ${left.toFixed(1)}-${right.toFixed(1)}px`
+        );
+      }
+    }
+    // The controls are one row of controls, or a column of them: wrapping onto a second row of
+    // its own leaves dead space (#10283: 85px against 39px at 481 to 768px).
+    const kids = Array.from(toolbar?.children ?? []).map((c) => c.getBoundingClientRect().height);
+    const tall = Math.max(...kids);
+    const stacked = getComputedStyle(toolbar as HTMLElement).flexDirection.startsWith("column");
+    const rowGap = Number.parseFloat(getComputedStyle(toolbar as HTMLElement).rowGap) || 0;
+    const allowed = stacked ? kids.reduce((a, b) => a + b, 0) + rowGap * (kids.length - 1) : tall;
+    const controlsHeight = (toolbar as HTMLElement).getBoundingClientRect().height;
+    if (controlsHeight > allowed + 1) {
+      failures.push(
+        `controls are ${controlsHeight.toFixed(1)}px tall, one ${stacked ? "column" : "row"} is ${allowed.toFixed(1)}px`
+      );
+    }
+    const main = document.querySelector("main");
+    if (main && main.scrollWidth > main.clientWidth) {
+      failures.push(
+        `<main> scrolls sideways: scrollWidth ${main.scrollWidth} > clientWidth ${main.clientWidth}`
+      );
+    }
+    return failures;
+  });
+}
+
+/** Both toolbar checks for one width: controls beside the search field, then the header row. */
+async function toolbarProblems(input: Locator, route: SearchRoute): Promise<string[]> {
+  const beside = await siblingsClipped(input);
+  return PAGE_HEADER_ROUTES.has(route) ? [...beside, ...(await headerOverflow(input))] : beside;
 }
 
 /** Gated routes whose search placeholder is checked, with the catalog keys of that field. */
@@ -968,7 +1040,7 @@ async function expectSearchPlaceholderFits(
     `${where}: placeholder "${placeholder}" needs ${textWidth.toFixed(1)}px, its input has room for ${room.toFixed(1)}px`
   ).toBeLessThanOrEqual(room);
   expect(
-    await siblingsClipped(input),
+    await toolbarProblems(input, route),
     `${where}: a control beside the search field is cut off`
   ).toEqual([]);
   if (viewport.width !== DESKTOP.width) return;
@@ -988,7 +1060,7 @@ async function expectSearchPlaceholderFits(
     // From the phone width up: Reservations' status filter is already cut off at 320 to 352px
     // (es-MX) and 320 to 336px (fr-CA), unrelated to its search basis.
     if (width >= PHONE.width) {
-      for (const failure of await siblingsClipped(input))
+      for (const failure of await toolbarProblems(input, route))
         cutOff.push(`${width}px wide: ${failure}`);
     }
     return at;

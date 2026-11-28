@@ -24,14 +24,49 @@ describe("GuestsPage search field", () => {
     expect(Number(basis?.[1])).toBeGreaterThanOrEqual(LONGEST_PLACEHOLDER_REM);
   });
 
-  it("never shrinks below that width, except to fit a narrower row", () => {
-    const floor = search.match(/min-inline-size:\s*min\(100%,\s*([\d.]+)rem\)/);
+  it("never shrinks below that width, as a length and not a percentage (#10283)", () => {
+    // A percentage minimum counts as 0 when .headerControls is sized to its content, so the
+    // controls came out 14px narrower than the field plus the button and "Add Guest" overhung.
+    const floor = search.match(/min-inline-size:\s*([\d.]+)rem\s*;/);
     expect(Number(floor?.[1])).toBeGreaterThanOrEqual(LONGEST_PLACEHOLDER_REM);
+    expect(search).not.toMatch(/min-inline-size:[^;]*%/);
   });
 
   it("drops the basis where the controls stack, because there it would size the height", () => {
     const stacked = CSS.match(/@media \(max-width: 480px\) \{[\s\S]*?\.search \{([^}]*)\}/);
     expect(stacked?.[1]).toMatch(/flex:\s*none/);
+  });
+
+  it("keeps the Add Guest button at its natural width, and applies that to the primary Button (#10283)", () => {
+    const button = CSS.match(/\n\.addGuest \{([^}]*)\}/)?.[1] ?? "";
+    expect(button).toMatch(/flex:\s*none/);
+    const labelled = TSX.match(/<Button\b[^>]*addGuest[^>]*>\s*\{t\("guests\.addGuest"\)\}/);
+    expect(labelled).not.toBeNull();
+  });
+
+  it("wraps the page header, so the caption never leaves it or scrolls <main> (#10283)", () => {
+    const header = CSS.match(/\n\.header \{([^}]*)\}/)?.[1] ?? "";
+    expect(header).toMatch(/flex-wrap:\s*wrap/);
+  });
+
+  it("stops wrapping the header where it is a column, so the controls stay one row tall (#10283)", () => {
+    const narrow = CSS.match(/@media \(max-width: 768px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const header = narrow.match(/\.header \{([^}]*)\}/)?.[1] ?? "";
+    expect(header).toMatch(/flex-direction:\s*column/);
+    expect(header).toMatch(/flex-wrap:\s*nowrap/);
+  });
+
+  it("pushes the controls and the caption to the end of their row with auto margins (#10283)", () => {
+    const controls = CSS.match(/\n\.headerControls \{([^}]*)\}/)?.[1] ?? "";
+    const caption = CSS.match(/\n\.resultCount \{([^}]*)\}/)?.[1] ?? "";
+    expect(controls).toMatch(/margin-inline-start:\s*auto/);
+    expect(caption).toMatch(/margin-inline-start:\s*auto/);
+  });
+
+  it("clears those auto margins in the column layout, where they would stop the stretch", () => {
+    const narrow = CSS.match(/@media \(max-width: 768px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const reset = narrow.match(/\.headerControls,\s*\.resultCount \{([^}]*)\}/)?.[1] ?? "";
+    expect(reset).toMatch(/margin-inline-start:\s*0/);
   });
 
   it("applies the class to the Input that carries the search label", () => {

@@ -40,7 +40,7 @@ export function SearchOrchestrator({
           value={searchQuery}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value)}
         />
-        <Button variant="primary" onClick={onAddGuest}>
+        <Button className={styles.addGuest} variant="primary" onClick={onAddGuest}>
           {t("guests.addGuest")}
         </Button>
       </div>
