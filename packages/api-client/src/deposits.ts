@@ -1,10 +1,9 @@
 import { z } from "zod";
 import type { Deposit, DepositStatusView } from "@mbe/types";
-import { DepositSchema, DepositStatusViewSchema } from "@mbe/types";
+import { DepositSchema, depositStatusEndpoints } from "@mbe/types";
 import type { ApiClient } from "./client.js";
 
 const DEPOSIT_BASE_PATH = "/api/v1/deposits";
-const RESERVATION_BASE_PATH = "/api/v1/reservations";
 
 const depositListSchema = z.array(DepositSchema);
 
@@ -62,11 +61,8 @@ export class DepositsClient {
    * only. `null` when the reservation has no deposit.
    */
   async getStatusByReservation(reservationId: string): Promise<DepositStatusView | null> {
-    return this.client.getOne<DepositStatusView | null>(
-      `${RESERVATION_BASE_PATH}/${encodeURIComponent(reservationId)}/deposit-status`,
-      undefined,
-      DepositStatusViewSchema.nullable()
-    );
+    return (await this.client.call(depositStatusEndpoints.get, { params: { id: reservationId } }))
+      .data;
   }
 
   /**

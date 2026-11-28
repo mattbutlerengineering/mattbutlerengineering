@@ -189,4 +189,154 @@ describe("Access token routes", () => {
 
     expect(res.statusCode).toBe(404);
   });
+
+  // Wire-contract pins for the move onto typed endpoint definitions (#9657):
+  // exact bodies, so a serializer or status change cannot pass unnoticed.
+  describe("wire contract", () => {
+    it("drops fields outside the token allowlist when listing and minting", async () => {
+      signInAs("auth0|me");
+      svc.list.mockResolvedValueOnce([{ ...token, tokenHash: "h", userSub: "auth0|me" }]);
+      svc.mint.mockResolvedValueOnce({ ...token, token: "mbe_pat_secret", tokenHash: "h" });
+
+      const listed = await app.inject({ method: "GET", url: URL, headers: BEARER });
+      const minted = await app.inject({
+        method: "POST",
+        url: URL,
+        headers: BEARER,
+        payload: { name: "x" },
+      });
+
+      expect(listed.body).toBe(JSON.stringify({ data: [token] }));
+      expect(minted.body).toBe(JSON.stringify({ data: { ...token, token: "mbe_pat_secret" } }));
+    });
+
+    it("accepts an unknown body key and passes it to the service", async () => {
+      signInAs("auth0|me");
+      svc.mint.mockResolvedValueOnce({ ...token, token: "mbe_pat_secret" });
+
+      const res = await app.inject({
+        method: "POST",
+        url: URL,
+        headers: BEARER,
+        payload: { name: "x", extra: 1 },
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(svc.mint.mock.calls[0]).toMatchInlineSnapshot(`
+        [
+          "auth0|me",
+          {
+            "extra": 1,
+            "name": "x",
+          },
+        ]
+      `);
+    });
+
+    it("answers the 400 problem body for a missing name", async () => {
+      signInAs("auth0|me");
+
+      const res = await app.inject({ method: "POST", url: URL, headers: BEARER, payload: {} });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'name' must have required property 'name'",
+          "details": {
+            "validation": [
+              {
+                "instancePath": "",
+                "keyword": "required",
+                "message": "must have required property 'name'",
+                "params": {
+                  "missingProperty": "name",
+                },
+                "schemaPath": "#/required",
+              },
+            ],
+          },
+          "instance": "/api/v1/me/tokens",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+    });
+
+    it("answers the 401 problem body", async () => {
+      const res = await app.inject({ method: "GET", url: URL });
+
+      expect(res.statusCode).toBe(401);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Missing or invalid authorization header",
+          "status": 401,
+          "title": "Unauthorized",
+          "type": "about:blank",
+        }
+      `);
+    });
+
+    it("answers the 409 problem body at the token cap", async () => {
+      signInAs("auth0|me");
+      svc.mint.mockRejectedValueOnce(new TooManyAccessTokensError());
+
+      const res = await app.inject({
+        method: "POST",
+        url: URL,
+        headers: BEARER,
+        payload: { name: "x" },
+      });
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "You can hold at most 10 active access tokens. Revoke one first.",
+          "status": 409,
+          "title": "Conflict",
+          "type": "about:blank",
+        }
+      `);
+    });
+
+    it("answers the 404 problem body for an unknown token and an empty 204 on revoke", async () => {
+      signInAs("auth0|me");
+      svc.revoke.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+      const missing = await app.inject({ method: "DELETE", url: `${URL}/nope`, headers: BEARER });
+      const revoked = await app.inject({ method: "DELETE", url: `${URL}/tok-1`, headers: BEARER });
+
+      expect(missing.statusCode).toBe(404);
+      expect(missing.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Token not found",
+          "status": 404,
+          "title": "Not Found",
+          "type": "about:blank",
+        }
+      `);
+      expect(revoked.statusCode).toBe(204);
+      expect(revoked.body).toBe("");
+    });
+
+    it("answers a session caller the 404 problem body on the current-token route", async () => {
+      signInAs("auth0|me");
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/v1/me/access-token",
+        headers: BEARER,
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "This is not a personal access token.",
+          "status": 404,
+          "title": "Not Found",
+          "type": "about:blank",
+        }
+      `);
+    });
+  });
 });
