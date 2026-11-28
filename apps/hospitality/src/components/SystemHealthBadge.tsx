@@ -10,16 +10,16 @@ import styles from "./SystemHealthBadge.module.css";
 
 const POLL_INTERVAL_MS = 60_000;
 
-function statusColor(status: string): "green" | "yellow" | "red" | "neutral" {
+function statusVariant(status: string): "success" | "warning" | "error" | "neutral" {
   switch (status) {
     case "healthy":
     case "ok":
-      return "green";
+      return "success";
     case "degraded":
-      return "yellow";
+      return "warning";
     case "unhealthy":
     case "error":
-      return "red";
+      return "error";
     default:
       return "neutral";
   }
@@ -105,7 +105,7 @@ export function SystemHealthBadge() {
       <div className={styles.panel}>
         <div className={styles.header}>
           <Text className={styles.title}>{t("health.title")}</Text>
-          <Badge color={statusColor(health.status)} size="sm">
+          <Badge variant={statusVariant(health.status)} size="sm">
             {statusText(t, health.status)}
           </Badge>
         </div>

@@ -16,8 +16,8 @@ vi.mock("../hooks/useApiClient.js", () => ({
 }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
-  Badge: ({ children, color }: { children: React.ReactNode; color?: string }) => (
-    <span data-testid="badge" data-color={color}>
+  Badge: ({ children, variant }: { children: React.ReactNode; variant?: string }) => (
+    <span data-testid="badge" data-variant={variant}>
       {children}
     </span>
   ),
@@ -275,6 +275,29 @@ describe("SystemHealthBadge", () => {
     expect(screen.getByText("Deploys")).toBeDefined();
     // No per-service breakdown without `checks`.
     expect(screen.queryByText("42ms")).toBeNull();
+  });
+
+  // #10349: the badge passed `color`, which rialto's Badge does not have, so
+  // every status rendered in the neutral style.
+  it.each([
+    ["healthy", "success"],
+    ["degraded", "warning"],
+    ["unhealthy", "error"],
+  ] as const)("passes the %s status to Badge as the %s variant", async (status, variant) => {
+    vi.mocked(useAuth).mockReturnValue(
+      makeAuthResult({ user: makeAuthUser({ raw: makeJWTPayload({ permissions: ["admin"] }) }) })
+    );
+    const systemFn = vi.fn().mockResolvedValue(makeCoarseHealth({ status }));
+    vi.mocked(useApiClient).mockReturnValue(makeApiClient(systemFn));
+
+    await act(async () => {
+      render(<SystemHealthBadge />);
+    });
+
+    const badge = await screen.findByTestId("badge");
+    expect(badge.getAttribute("data-variant")).toBe(variant);
+    // Status stays in text, never colour alone.
+    expect(badge.textContent).not.toBe("");
   });
 });
 

@@ -21,7 +21,7 @@ function FeatureCard({ feature }: { readonly feature: ShippedFeature }) {
           </Heading>
         </Link>
         {feature.liveUrl !== null && (
-          <Badge color="green" size="sm">
+          <Badge variant="success" size="sm">
             Live
           </Badge>
         )}

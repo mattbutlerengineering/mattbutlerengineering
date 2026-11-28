@@ -18,7 +18,9 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   }) => <Tag className={className}>{children}</Tag>,
   Button: ({ children }: { children?: ReactNode }) => <button>{children}</button>,
   Card: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  Badge: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  Badge: ({ children, variant }: { children?: ReactNode; variant?: string }) => (
+    <span data-variant={variant}>{children}</span>
+  ),
   Skeleton: () => <div data-testid="skeleton" />,
   Icon: () => <div />,
   Spinner: () => <div data-testid="spinner" />,
@@ -159,5 +161,53 @@ describe("StatusPage", () => {
     const overall = screen.getByTestId("overall-status");
     expect(within(overall).getByText("Degraded")).toBeInTheDocument();
     expect(within(overall).queryByText("Operational")).not.toBeInTheDocument();
+  });
+
+  // #10349: the badges passed `color`, which rialto's Badge does not have, so
+  // "Down" and "Operational" rendered in the same neutral grey.
+  describe("status badge variants (#10349)", () => {
+    it("gives Operational the success variant and Degraded the warning variant", async () => {
+      mockFetch.mockImplementation((url: string) => {
+        if (url === "/sensor-report.json") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              sensors: { e2eStability: { available: false, reason: "no_runs" } },
+            }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ status: "ok", version: "1.0.0" }),
+        });
+      });
+      render(<StatusPage />);
+      const overall = screen.getByTestId("overall-status");
+      await waitFor(() => {
+        expect(within(overall).getByText("Degraded")).toBeInTheDocument();
+      });
+      // Overall badge and the E2E signal card.
+      const degraded = screen.getAllByText("Degraded");
+      expect(degraded.length).toBeGreaterThanOrEqual(2);
+      for (const badge of degraded) expect(badge).toHaveAttribute("data-variant", "warning");
+      // Service cards and static-site cards.
+      const operational = screen.getAllByText("Operational");
+      expect(operational.length).toBeGreaterThanOrEqual(2);
+      for (const badge of operational) expect(badge).toHaveAttribute("data-variant", "success");
+    });
+
+    it("gives Down the error variant", async () => {
+      mockFetch.mockRejectedValue(new Error("Network Error"));
+      render(<StatusPage />);
+      const down = await screen.findAllByText("Down");
+      for (const badge of down) expect(badge).toHaveAttribute("data-variant", "error");
+    });
+
+    it("keeps the still-checking overall badge neutral", () => {
+      mockFetch.mockImplementation(() => new Promise(() => {}));
+      render(<StatusPage />);
+      const overall = screen.getByTestId("overall-status");
+      expect(within(overall).getByText("Checking...")).toHaveAttribute("data-variant", "neutral");
+    });
   });
 });

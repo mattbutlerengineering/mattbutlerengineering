@@ -11,7 +11,9 @@ import styles from "./Badge.module.css";
  *   Connected
  * </Badge>
  */
-export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
+// `color` is omitted so `<Badge color="red">` fails typecheck: the legacy HTML
+// attribute is inert here, and status colour comes from `variant` (#10349).
+export interface BadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, "color"> {
   variant?: "neutral" | "accent" | "success" | "warning" | "error";
   /** Compact or default size */
   size?: "sm" | "md";

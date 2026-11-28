@@ -11,16 +11,16 @@ export interface ServiceStatus {
   readonly note?: string;
 }
 
-// --- Status color / label / overall ---
+// --- Status badge variant / label / overall ---
 
-export function statusColor(status: string): "green" | "yellow" | "red" | "neutral" {
+export function statusVariant(status: string): "success" | "warning" | "error" | "neutral" {
   switch (status) {
     case "ok":
-      return "green";
+      return "success";
     case "degraded":
-      return "yellow";
+      return "warning";
     case "error":
-      return "red";
+      return "error";
     default:
       return "neutral";
   }
@@ -54,8 +54,23 @@ export function formatSensorStatus(available: boolean): string {
   return available ? "Available" : "Unavailable";
 }
 
-export function getSensorColor(available: boolean): "green" | "red" {
-  return available ? "green" : "red";
+/**
+ * Badge variant for a sensor row. Unavailable is `warning`, not `error`: a
+ * sensor with no reading is a measurement gap, not a failing system (#10349).
+ */
+export function getSensorVariant(available: boolean): "success" | "warning" {
+  return available ? "success" : "warning";
+}
+
+/**
+ * Badge variant for a production-health endpoint. The statuses are the
+ * collector's (`scripts/check-endpoint.mjs`): `degraded` answers 200 with a
+ * degraded body, so it warns, as on the Status page; every other non-healthy
+ * value (`unreachable`, `error`, `client-error`, `pattern-mismatch`) failed.
+ */
+export function endpointVariant(status: string): "success" | "warning" | "error" {
+  if (status === "healthy") return "success";
+  return status === "degraded" ? "warning" : "error";
 }
 
 // --- Number / date formatters ---

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   formatSensorStatus,
-  getSensorColor,
+  getSensorVariant,
   formatPercent,
   formatTimestamp,
   describeSensorGap,
@@ -37,13 +37,13 @@ describe("formatSensorStatus", () => {
   });
 });
 
-describe("getSensorColor", () => {
-  it("returns green for available sensor", () => {
-    expect(getSensorColor(true)).toBe("green");
+describe("getSensorVariant", () => {
+  it("returns success for available sensor", () => {
+    expect(getSensorVariant(true)).toBe("success");
   });
 
-  it("returns red for unavailable sensor", () => {
-    expect(getSensorColor(false)).toBe("red");
+  it("returns warning for unavailable sensor", () => {
+    expect(getSensorVariant(false)).toBe("warning");
   });
 });
 

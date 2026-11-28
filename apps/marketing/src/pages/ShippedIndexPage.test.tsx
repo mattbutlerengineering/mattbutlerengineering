@@ -11,7 +11,9 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   },
   Text: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   Card: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  Badge: ({ children, variant }: { children: ReactNode; variant?: string }) => (
+    <span data-variant={variant}>{children}</span>
+  ),
 }));
 
 const mockData = vi.hoisted(() => ({ features: [] as unknown[] }));
@@ -92,6 +94,8 @@ describe("ShippedIndexPage", () => {
     const links = screen.getAllByRole("link");
     expect(links.map((l) => l.getAttribute("href"))).toEqual(["/shipped/b", "/shipped/a"]);
     expect(screen.getAllByText("Live")).toHaveLength(1);
+    // #10349: the variant must reach Badge, or the Live badge renders neutral grey.
+    expect(screen.getByText("Live")).toHaveAttribute("data-variant", "success");
     expect(screen.getAllByText(/built in 2 days/)).toHaveLength(2);
     expect(screen.getAllByText(/1 child issue\b/)).toHaveLength(2);
     expect(screen.getAllByText(/1 merged PR\b/)).toHaveLength(2);
