@@ -482,7 +482,7 @@ test.describe("The Today line (T1, T2)", () => {
         await expect(items(page).getByText("Lunch closed", { exact: true })).toBeVisible();
         await expect(region.getByRole("link", { name: "Change tonight" })).toBeVisible();
         await expect(page.getByTestId("week-panel")).toHaveCount(0);
-        for (const buttonName of ["Close…", "Pause online booking", "Add a schedule…"]) {
+        for (const buttonName of ["Close…", "Pause online booking", "Add seasonal hours…"]) {
           await expect(page.getByRole("button", { name: buttonName })).toHaveCount(0);
         }
         await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);

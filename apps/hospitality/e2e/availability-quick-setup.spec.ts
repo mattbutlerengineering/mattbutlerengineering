@@ -17,7 +17,7 @@ test.describe("Availability quick setup (F1)", () => {
     // The old entry point lands on the hub, which sends a Manager with no hours to first setup.
     await mockedPage.goto("setup/hours");
     await expect(mockedPage).toHaveURL(/\/availability\/hours$/);
-    await expect(mockedPage.getByRole("heading", { name: "Set your regular week" })).toBeVisible();
+    await expect(mockedPage.getByRole("heading", { name: "Set your regular hours" })).toBeVisible();
 
     await mockedPage.getByRole("button", { name: "Dinner" }).click();
     await mockedPage.getByRole("button", { name: "Weekdays" }).click();

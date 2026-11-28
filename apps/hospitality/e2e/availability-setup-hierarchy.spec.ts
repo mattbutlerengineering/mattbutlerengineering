@@ -278,11 +278,11 @@ test.describe("Setup hierarchy: the layered Availability page", () => {
       .click();
     await visit(PRIMARY_WEEK);
     await page.getByRole("button", { name: "Starting later…" }).click();
-    await expect(page.getByRole("dialog", { name: "Change regular week" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Change regular hours" })).toBeVisible();
     await visit(STARTING_LATER);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Add a schedule…" }).click();
-    await expect(page.getByRole("textbox", { name: /Schedule name/ })).toBeVisible();
+    await page.getByRole("button", { name: "Add seasonal hours…" }).click();
+    await expect(page.getByRole("textbox", { name: /Seasonal hours name/ })).toBeVisible();
     await visit(ADD_SCHEDULE);
     await page.keyboard.press("Escape");
     await layerOption(page, "Special dates").click();
@@ -320,7 +320,7 @@ test.describe("Setup hierarchy: the layered Availability page", () => {
     await visit(PRIMARY_FLOOR_PLAN_EDITOR);
     await mockEmptyVenue(page, { derive: true });
     await page.goto("availability/calendar");
-    await expect(page.getByRole("heading", { name: "Set your regular week" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Set your regular hours" })).toBeVisible();
     await visit(QUICK_SETUP_CARD);
 
     const rows = RESOURCE_TYPES.map((type) => {
@@ -366,7 +366,7 @@ test.describe("Setup hierarchy: the layered Availability page", () => {
     await mockBarSection(page);
     const venue = await mockEmptyVenue(page, { derive: true });
     await page.goto("availability/calendar");
-    await expect(page.getByRole("heading", { name: "Set your regular week" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Set your regular hours" })).toBeVisible();
     const quickSetup = countInteractions(page);
 
     // Lunch Mon–Fri, Dinner Tue–Sun closing 12:00 AM on Fri–Sat (the demo week without Brunch).
@@ -500,9 +500,9 @@ test.describe("Setup hierarchy: the layered Availability page", () => {
     await viewAsHost(page);
     await page.goto("availability/calendar");
     await expect(page.getByRole("grid")).toBeVisible();
-    await expect(layerOption(page, "Schedules")).toHaveCount(0);
+    await expect(layerOption(page, "Seasonal hours")).toHaveCount(0);
     await expect(page.getByTestId("week-panel")).toHaveCount(0);
-    for (const name of ["Close…", "Pause online booking", "Add a schedule…"]) {
+    for (const name of ["Close…", "Pause online booking", "Add seasonal hours…"]) {
       await expect(page.getByRole("button", { name })).toHaveCount(0);
     }
     await page.getByRole("button", { name: "More actions" }).click();
@@ -530,7 +530,7 @@ test.describe("First paint and night-of actions (PRD 15, 21)", () => {
     expect(count, controls.join("\n")).toBeLessThanOrEqual(9);
     // Every control removed from first paint is one interaction away (PRD 7): a visible
     // "Add a schedule…" is how a one-schedule Manager learns schedules exist (PRD 19).
-    expect(controls).toContain("button: Add a schedule…");
+    expect(controls).toContain("button: Add seasonal hours…");
   });
 
   test("PRD 21: Close… and Pause online booking are one interaction on a desktop", async ({
@@ -588,7 +588,7 @@ test.describe("The demo runs as written (PRD 23)", () => {
     // After: the same first layer onboarding had, filled with the saved week and the guest strip.
     const panel = weekPanel(page);
     await expect(panel).toBeVisible();
-    await expect(layerOption(page, "Schedules")).toBeChecked();
+    await expect(layerOption(page, "Seasonal hours")).toBeChecked();
     await expect(panel.getByRole("button", { name: /^Lunch ?, 11:30 AM/ })).toBeVisible();
     await expect(panel.getByRole("button", { name: /^Dinner ?, 5:00 PM/ })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Guest preview" })).toBeVisible();
@@ -603,14 +603,14 @@ test.describe("The demo runs as written (PRD 23)", () => {
     await layerOption(down.page, "Special dates").click();
     expect(down.count()).toBe(1);
     await expect(layerOption(page, "Special dates")).toBeChecked();
-    await layerOption(page, "Schedules").click();
+    await layerOption(page, "Seasonal hours").click();
     await expect(panel.locator('button[id$="-line-header"]')).toHaveCount(2);
 
     // Schedules: one interaction to the editor, closed again, the same first layer.
     const schedules = countInteractions(page);
-    await schedules.page.getByRole("button", { name: "Add a schedule…" }).click();
+    await schedules.page.getByRole("button", { name: "Add seasonal hours…" }).click();
     const drawer = page.getByRole("dialog");
-    await expect(drawer.getByRole("textbox", { name: /Schedule name/ })).toBeVisible();
+    await expect(drawer.getByRole("textbox", { name: /Seasonal hours name/ })).toBeVisible();
     expect(schedules.count()).toBe(1);
     await drawer.getByRole("button", { name: "Cancel" }).click();
     await expect(drawer).toBeHidden();
@@ -635,7 +635,7 @@ test.describe("The demo runs as written (PRD 9)", () => {
     // The hub sends a Manager of an empty venue on to first setup at Regular hours.
     await page.goto("availability");
     await expect(page).toHaveURL(/\/availability\/hours$/);
-    await expect(page.getByRole("heading", { name: "Set your regular week" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Set your regular hours" })).toBeVisible();
     await setTwoServiceVariedWeek(page);
     await page.getByRole("button", { name: "Save and open bookings" }).click();
     await expect.poll(() => venue.savedBody()).not.toBeNull();

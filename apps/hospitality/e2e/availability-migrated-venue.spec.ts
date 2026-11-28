@@ -73,13 +73,13 @@ test.describe("A migrated venue", () => {
 
     await expect(
       page.getByText(
-        "Regular week: Dinner 5:00 PM–10:00 PM, last seating 9:00 PM Mon–Fri, Thu–Fri until 11:00 PM, last seating 10:00 PM"
+        "Regular hours: Dinner 5:00 PM–10:00 PM, last seating 9:00 PM Mon–Fri, Thu–Fri until 11:00 PM, last seating 10:00 PM"
       )
     ).toBeVisible();
     await expect(page.getByRole("grid")).toBeVisible();
     expect(await page.locator("body").innerText()).not.toMatch(/Thu–Fri hours/);
     await expect(page.getByRole("radio", { name: "Calendar" })).toBeVisible();
-    await page.getByRole("radio", { name: "Schedules" }).click();
+    await page.getByRole("radio", { name: "Seasonal hours" }).click();
     await expect(page.getByRole("grid")).toBeHidden();
     expect(await page.locator("body").innerText()).not.toMatch(/Thu–Fri hours/);
   });
@@ -89,9 +89,9 @@ test.describe("A migrated venue", () => {
     await page.goto("availability?tab=calendar");
 
     await expect(
-      page.getByText("Regular week: Dinner 5:00 PM–10:00 PM, last seating 9:00 PM Mon–Wed")
+      page.getByText("Regular hours: Dinner 5:00 PM–10:00 PM, last seating 9:00 PM Mon–Wed")
     ).toBeVisible();
-    await expect(page.getByRole("radio", { name: "Schedules" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Seasonal hours" })).toBeVisible();
     // The day-named schedule shows on the calendar, so its absence above is not an empty page.
     await expect(page.getByText("Thu–Fri hours").first()).toBeVisible();
   });

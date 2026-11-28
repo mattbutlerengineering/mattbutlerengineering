@@ -51,7 +51,7 @@ test.describe("Next 7 days (#9933)", () => {
     );
 
     await firstPaint(page);
-    await expect(layerOption(page, "Schedules")).toBeChecked();
+    await expect(layerOption(page, "Seasonal hours")).toBeChecked();
 
     const week = page.getByRole("region", { name: "Next 7 days" });
     const short = calendarDate(closed, { weekday: "short", month: "short", day: "numeric" });

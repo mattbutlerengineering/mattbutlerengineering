@@ -108,7 +108,7 @@ test("a stranded refusal lists each booking, and its link opens that booking", a
   context,
 }) => {
   const mock = await mockAvailability(page);
-  const dialog = await openDay(page, /Regular week/);
+  const dialog = await openDay(page, /Regular hours/);
   await dialog.getByRole("button", { name: /^Edit/ }).first().click();
   await dialog.getByRole("button", { name: /^Remove/ }).click();
   mock.nextPut = {
@@ -143,7 +143,7 @@ test("a stranded list stays out of the alert, and a long name wraps", async ({
   mockedPage: page,
 }) => {
   const mock = await mockAvailability(page);
-  const dialog = await openDay(page, /Regular week/);
+  const dialog = await openDay(page, /Regular hours/);
   await dialog.getByRole("button", { name: /^Edit/ }).first().click();
   await dialog.getByRole("button", { name: /^Remove/ }).click();
   mock.nextPut = {
@@ -187,7 +187,7 @@ test.describe("Reload hours", () => {
 
   test("a normal reload moves nothing and offers no button", async ({ mockedPage: page }) => {
     const mock = await mockAvailability(page, COPYABLE);
-    await openDay(page, /Regular week/);
+    await openDay(page, /Regular hours/);
     const copy = page.getByRole("button", { name: "Copy hours…" });
     const before = await copy.boundingBox();
 
@@ -206,7 +206,7 @@ test.describe("Reload hours", () => {
     mockedPage: page,
   }) => {
     const mock = await mockAvailability(page, COPYABLE);
-    await openDay(page, /Regular week/);
+    await openDay(page, /Regular hours/);
     // A replica behind the writes: the read answers with a version older than the save.
     mock.readVersion = mock.version;
     await copyToOtherDays(page);
@@ -223,7 +223,7 @@ test.describe("Reload hours", () => {
     mockedPage: page,
   }) => {
     const mock = await mockAvailability(page, COPYABLE);
-    await openDay(page, /Regular week/);
+    await openDay(page, /Regular hours/);
     mock.holdReads();
     await copyToOtherDays(page);
     const reload = page.getByRole("button", { name: "Reload hours" });
@@ -241,7 +241,7 @@ test.describe("Reload hours", () => {
     mockedPage: page,
   }) => {
     const mock = await mockAvailability(page, COPYABLE);
-    await openDay(page, /Regular week/);
+    await openDay(page, /Regular hours/);
     mock.holdReads();
     await copyToOtherDays(page);
     const reload = page.getByRole("button", { name: "Reload hours" });
@@ -257,7 +257,7 @@ test.describe("Reload hours", () => {
     mockedPage: page,
   }) => {
     const mock = await mockAvailability(page, COPYABLE);
-    const dialog = await openDay(page, /Regular week/);
+    const dialog = await openDay(page, /Regular hours/);
     await copyToOtherDays(page);
 
     await page.getByRole("button", { name: "Undo" }).dblclick();
@@ -352,8 +352,8 @@ test("Undo is offered after saving a new schedule, and reverts it", async ({
   const mock = await mockAvailability(page);
   await page.goto("availability/calendar?tab=schedules");
   // Add a schedule… opens the schedule editor, seeded from the regular week.
-  await page.getByRole("button", { name: "Add a schedule…" }).click();
-  await page.getByRole("textbox", { name: /Schedule name/ }).fill("Spare");
+  await page.getByRole("button", { name: "Add seasonal hours…" }).click();
+  await page.getByRole("textbox", { name: /Seasonal hours name/ }).fill("Spare");
   // The seeded service is named, so it offers no chips: rename it by hand.
   await page
     .getByRole("dialog")
@@ -398,7 +398,7 @@ test("a refused Undo lists its bookings above the Close dialog that is open (#80
       }),
     })
   );
-  const day = await openDay(page, /Regular week/);
+  const day = await openDay(page, /Regular hours/);
   await page.getByRole("button", { name: "Copy hours…" }).click();
   const copy = page.getByRole("dialog", { name: /to other days/ });
   await copy.getByRole("button", { name: "Every day" }).click();
@@ -454,8 +454,8 @@ test("a refused Undo names each stranded booking with a link, outside the alert 
   );
   await page.goto("availability/calendar?tab=schedules");
   // Add a schedule… opens the schedule editor, seeded from the regular week.
-  await page.getByRole("button", { name: "Add a schedule…" }).click();
-  await page.getByRole("textbox", { name: /Schedule name/ }).fill("Spare");
+  await page.getByRole("button", { name: "Add seasonal hours…" }).click();
+  await page.getByRole("textbox", { name: /Seasonal hours name/ }).fill("Spare");
   // The seeded service is named, so it offers no chips: rename it by hand.
   await page
     .getByRole("dialog")
@@ -493,11 +493,13 @@ test("the day drawer's Why this day reads in French (#8089)", async ({ mockedPag
   await page.locator("[data-date]").first().waitFor();
   await page.locator("button[data-date]").nth(20).click();
   const layers = page.getByRole("dialog").locator("ol li");
-  await expect(layers.nth(0)).toContainText("Semaine habituelle");
+  await expect(layers.nth(0)).toContainText("Heures habituelles");
   await expect(layers.nth(0)).toContainText("Dinner 17 h 00 – 23 h 00");
   await expect(layers.nth(1)).toContainText("Fermé");
   await expect(layers.nth(1)).toContainText("Toute la journée");
+  // Neither the name the server sends nor the en-US copy for it.
   await expect(page.getByRole("dialog").getByText("Regular week")).toHaveCount(0);
+  await expect(page.getByRole("dialog").getByText("Regular hours")).toHaveCount(0);
   await expect(page.getByRole("dialog").getByText("All day")).toHaveCount(0);
 });
 

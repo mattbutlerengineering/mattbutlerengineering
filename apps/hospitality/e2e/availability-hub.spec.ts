@@ -147,7 +147,7 @@ test.describe("Availability hub", () => {
     await back();
     await edit(2, "Add Seasonal hours").click();
     await expect(page).toHaveURL(/\/availability\/seasonal\/new$/);
-    await expect(page.getByRole("textbox", { name: /Schedule name/ })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /Seasonal hours name/ })).toBeVisible();
     await back();
     await edit(3, "Edit Special dates and holidays").click();
     await expect(layer("Special dates")).toBeChecked();

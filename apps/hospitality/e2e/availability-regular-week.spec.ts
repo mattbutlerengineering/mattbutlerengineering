@@ -93,7 +93,7 @@ test.describe("Change regular week (F-UW)", () => {
 
     await mockedPage.getByRole("button", { name: "Starting later…" }).click();
     await expect(
-      mockedPage.getByText("This becomes your regular week: open Tue–Sat.")
+      mockedPage.getByText("This becomes your regular hours: open Tue–Sat.")
     ).toBeVisible();
 
     await mockedPage.getByLabel("Starting").click();
@@ -113,7 +113,7 @@ test.describe("Change regular week (F-UW)", () => {
     await mockTueSatVenue(mockedPage);
     await mockedPage.goto("availability/calendar?tab=schedules");
 
-    const drawer = mockedPage.getByRole("dialog", { name: "Change regular week" });
+    const drawer = mockedPage.getByRole("dialog", { name: "Change regular hours" });
     await mockedPage.getByRole("button", { name: "Starting later…" }).click();
     await expect(drawer).toBeVisible();
     // The week panel behind the drawer has the same fields: type in the drawer's.
@@ -141,7 +141,7 @@ test.describe("Change regular week (F-UW)", () => {
     await mockTueSatVenue(mockedPage);
     await mockedPage.goto("availability/calendar?tab=schedules");
 
-    const drawer = mockedPage.getByRole("dialog", { name: "Change regular week" });
+    const drawer = mockedPage.getByRole("dialog", { name: "Change regular hours" });
     await mockedPage.getByRole("button", { name: "Starting later…" }).click();
     await drawer.getByRole("textbox", { name: "Service name" }).first().fill("Dinner late");
 
@@ -209,7 +209,7 @@ test.describe("Change regular week (F-UW)", () => {
         );
         await mockedPage.goto("availability/calendar?tab=schedules");
         await mockedPage.getByRole("button", { name: "Starting later…" }).click();
-        const drawer = mockedPage.getByRole("dialog", { name: "Change regular week" });
+        const drawer = mockedPage.getByRole("dialog", { name: "Change regular hours" });
         await expect(drawer.getByText(/Make a change to see what guests will see/)).toBeVisible();
 
         await mockedPage.getByLabel("Starting").click();
@@ -263,7 +263,7 @@ test.describe("Change regular week (F-UW)", () => {
       const stranded = drawer.getByText("1 réservation serait hors de ces heures");
       await stranded.scrollIntoViewIfNeeded();
       await expect(stranded).toBeVisible();
-      await expect(drawer.getByText("Semaine habituelle").first()).toBeVisible();
+      await expect(drawer.getByText("Heures habituelles").first()).toBeVisible();
 
       const wide = await drawer.evaluate((root) =>
         [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))]
@@ -672,7 +672,7 @@ test.describe("Change regular week: name suggestion (#7981)", () => {
         expect(results.violations).toEqual([]);
         await chip.click();
         await expect(
-          mockedPage.getByLabel(fr ? /^Nom de l’horaire/ : /Schedule name/)
+          mockedPage.getByLabel(fr ? /^Nom des heures saisonnières/ : /Seasonal hours name/)
         ).not.toHaveValue("");
         await expect(chip).toBeHidden();
       });
@@ -709,7 +709,7 @@ test.describe("Saving the regular week again and again (#8688)", () => {
       await expect(
         panel.getByRole("button", { name: new RegExp(`^Dinner ?, .*–${closes}`), expanded: false })
       ).toBeVisible();
-      await expect(page.getByText("Other schedules", { exact: true })).toHaveCount(0);
+      await expect(page.getByText("Other seasonal hours", { exact: true })).toHaveCount(0);
     }
   });
 });
