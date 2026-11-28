@@ -259,6 +259,35 @@ describe("hook seam: the PreToolUse guard blocks protected paths", () => {
     SEAM_TIMEOUT_MS
   );
 
+  // #10458: MultiEdit edits files too, so the guard's matcher must cover it.
+  it(
+    "is wired under a matcher that covers MultiEdit, with the same file_path payload",
+    () => {
+      const entry = (settings.hooks?.PreToolUse ?? []).find((e) =>
+        (e.hooks ?? []).some((h) => h.command === guard())
+      );
+      expect(entry).toBeDefined();
+      for (const tool of ["Edit", "Write", "MultiEdit"]) {
+        expect(new RegExp(`^(?:${entry.matcher})$`).test(tool)).toBe(true);
+      }
+      const multiEditPayload = JSON.stringify({
+        tool_name: "MultiEdit",
+        tool_input: {
+          file_path: "/repo/pnpm-lock.yaml",
+          edits: [{ old_string: "a", new_string: "b" }],
+        },
+      });
+      const result = spawnSync("bash", ["-c", guard()], {
+        cwd: REPO_ROOT,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: REPO_ROOT },
+        input: multiEditPayload,
+        encoding: "utf8",
+      });
+      expect(result.status).toBe(2);
+    },
+    SEAM_TIMEOUT_MS
+  );
+
   // #10434: only an EXISTING migration.sql is protected; creating a new
   // (data-only) migration must be allowed.
   describe("migration.sql", () => {
