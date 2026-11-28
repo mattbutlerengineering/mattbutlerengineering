@@ -243,6 +243,44 @@ describe("DatePartySelector", () => {
     });
   });
 
+  // #4979 reintroduced at the 20-button render cap: a venue's real maxPartySize can exceed
+  // MAX_RENDERED_PARTY_SIZE_BUTTONS, but the overflow option always jumped straight to
+  // maxPartySize + 1 — a size that is by definition over the limit — so a party the venue
+  // actually allows (e.g. 21 of 25) could never be selected without calling the venue.
+  describe("maxPartySize beyond the rendered button cap", () => {
+    it("selects the first unreachable size, not maxPartySize + 1, when the overflow option is clicked", () => {
+      const onPartySizeChange = vi.fn();
+      render(
+        <DatePartySelector
+          {...defaultProps}
+          maxPartySize={25}
+          onPartySizeChange={onPartySizeChange}
+        />
+      );
+      fireEvent.click(screen.getByText("25+"));
+      expect(onPartySizeChange).toHaveBeenCalledWith(21);
+    });
+
+    it("enables 'Find Available Times' for an overflow size still within maxPartySize", () => {
+      render(
+        <DatePartySelector
+          {...defaultProps}
+          maxPartySize={25}
+          partySize={21}
+          selectedDate="2026-05-20"
+          minDate="2020-01-01"
+        />
+      );
+      const btn = screen.getByText("Find Available Times");
+      expect(btn).toHaveProperty("disabled", false);
+    });
+
+    it("does not show the 'call the venue' note for an overflow size still within maxPartySize", () => {
+      render(<DatePartySelector {...defaultProps} maxPartySize={25} partySize={21} />);
+      expect(screen.queryByText(/contact the venue directly/i)).toBeNull();
+    });
+  });
+
   // #4981: "today" for the min-date bound must track the venue's clock, not
   // the guest's device or a UTC midnight boundary.
   describe("venueTimezone", () => {
