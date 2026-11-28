@@ -53,9 +53,11 @@ export function prettierArgs(extraIgnorePath, targets = PRETTIER_TARGETS) {
     // It never ignored one -- its `cacheVersion` hashes the resolved
     // `--ignore-path` list, and `runCheck` used to hand it a filename
     // containing `process.pid`, so the bucket id rotated every invocation.
-    // With IGNORE_FILE_NAME fixed it wins on both axes (same tree, 2026-11-28):
-    // 40.9s cold / 1.5s warm against the stable CLI's 79.2s / 12.3s. It
-    // parallelises the cold pass, so there is no cache-miss penalty to trade.
+    // With IGNORE_FILE_NAME fixed it wins on both axes. It parallelises the
+    // cold pass, so there is no cache-miss penalty to trade. The measured pair
+    // lives in ci-prettier-cache.test.mjs rather than being repeated here --
+    // two copies of a figure taken on different runs is how this file ended up
+    // quoting four different cold costs.
     "--experimental-cli",
     "--cache",
     // No `--cache-strategy`: the experimental CLI DELETED the option and exits
