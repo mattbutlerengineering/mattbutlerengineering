@@ -142,8 +142,8 @@
       }
     },
     "hours": {
-      "heading": "Semana habitual",
-      "intro": "Tus servicios y los días en que funcionan. Cámbialo cuando quieras en Disponibilidad → Horarios.",
+      "heading": "Horario habitual",
+      "intro": "Tus servicios y los días en que funcionan. Cámbialo cuando quieras en Disponibilidad → Horario habitual.",
       "atLeastOne": "Al menos un día debe estar abierto"
     },
     "settings": {
@@ -220,7 +220,7 @@
       "tables": "Mesas",
       "noTables": "Sin mesas: tu cronograma seguirá vacío hasta que agregues algunas",
       "resumeSaved": "Tu local está guardado. Al reintentar se continúa en {{stage}}.",
-      "changeLater": "Cámbialos después en Disponibilidad → Horarios.",
+      "changeLater": "Cámbialos después en Disponibilidad → Horario habitual.",
       "resumeNoVenue": "Al reintentar se continúa en {{stage}}.",
       "launchButton": "Lanzar local",
       "celebrationTables_one": "Tu local está en vivo con {{count}} mesa",
@@ -677,7 +677,7 @@
       "closedOn_one": "Cerrado, abre el {{weekday}} a la {{time}}",
       "closedOn_other": "Cerrado, abre el {{weekday}} a las {{time}}",
       "closedOn_many": "Cerrado, abre el {{weekday}} a las {{time}}",
-      "unset": "Sin semana habitual definida",
+      "unset": "Sin horario habitual definido",
       "weekdays": {
         "monday": "lunes",
         "tuesday": "martes",
@@ -1468,9 +1468,9 @@
     },
     "timeSlot": {
       "changeSearch": "← Cambiar fecha o número de personas",
-      "noHoursStaffHeading": "No hay semana habitual configurada",
-      "noHoursStaffDescription": "Este restaurante aún no tiene una semana habitual configurada, así que los clientes no pueden ver disponibilidad ni reservar una mesa.",
-      "setHours": "Configurar la semana habitual",
+      "noHoursStaffHeading": "No hay horario habitual configurado",
+      "noHoursStaffDescription": "Este restaurante aún no tiene un horario habitual configurado, así que los clientes no pueden ver disponibilidad ni reservar una mesa.",
+      "setHours": "Configurar el horario habitual",
       "noHoursGuestHeading": "Aún no aceptamos reservas en línea",
       "noHoursGuestDescription": "Este restaurante aún no ha configurado las reservas en línea. Comunícate directamente con ellos para reservar una mesa.",
       "noTimesHeading": "No hay horarios disponibles",
@@ -2817,7 +2817,7 @@
         "date": "Solo esta fecha",
         "weekday": "Cada {{weekday}} desde el {{date}}",
         "schedule": "En todas partes donde se usa “{{name}}”",
-        "regularWeekday": "Todos los {{weekday}} de la semana habitual"
+        "regularWeekday": "Todos los {{weekday}} del horario habitual"
       },
       "until": "Hasta",
       "noEnd": "Sin fecha final",

@@ -82,7 +82,7 @@
       },
       "hours": {
         "label": "Heures",
-        "description": "Votre semaine habituelle"
+        "description": "Quand vous êtes ouvert"
       },
       "settings": {
         "label": "Paramètres",
@@ -142,8 +142,8 @@
       }
     },
     "hours": {
-      "heading": "Semaine habituelle",
-      "intro": "Vos services et les jours où ils ont lieu. Modifiez-la en tout temps dans Disponibilité → Horaires.",
+      "heading": "Heures habituelles",
+      "intro": "Vos services et les jours où ils ont lieu. Modifiez-les en tout temps dans Disponibilité → Heures habituelles.",
       "atLeastOne": "Au moins un jour doit être ouvert"
     },
     "settings": {
@@ -220,7 +220,7 @@
       "tables": "Tables",
       "noTables": "Aucune table — votre chronologie restera vide tant que vous n’en ajoutez pas",
       "resumeSaved": "Votre établissement est enregistré. Une nouvelle tentative reprend à l’étape {{stage}}.",
-      "changeLater": "Modifiez-les plus tard dans Disponibilité → Horaires.",
+      "changeLater": "Modifiez-les plus tard dans Disponibilité → Heures habituelles.",
       "resumeNoVenue": "Une nouvelle tentative reprend à l’étape {{stage}}.",
       "launchButton": "Lancer l’établissement",
       "celebrationTables_one": "Votre établissement est en ligne avec {{count}} table",
@@ -677,7 +677,7 @@
       "closedOn_one": "Fermé, ouvre {{weekday}} à {{time}}",
       "closedOn_other": "Fermé, ouvre {{weekday}} à {{time}}",
       "closedOn_many": "Fermé, ouvre {{weekday}} à {{time}}",
-      "unset": "Aucune semaine habituelle définie",
+      "unset": "Aucune heure habituelle définie",
       "weekdays": {
         "monday": "lundi",
         "tuesday": "mardi",
@@ -1468,9 +1468,9 @@
     },
     "timeSlot": {
       "changeSearch": "← Changer la date ou le nombre de personnes",
-      "noHoursStaffHeading": "Aucune semaine habituelle définie",
-      "noHoursStaffDescription": "Cet établissement n’a pas encore de semaine habituelle, donc les clients ne peuvent ni voir les disponibilités ni réserver une table.",
-      "setHours": "Configurer la semaine habituelle",
+      "noHoursStaffHeading": "Aucune heure habituelle définie",
+      "noHoursStaffDescription": "Cet établissement n’a pas encore d’heures habituelles, donc les clients ne peuvent ni voir les disponibilités ni réserver une table.",
+      "setHours": "Configurer les heures habituelles",
       "noHoursGuestHeading": "Aucune réservation en ligne pour le moment",
       "noHoursGuestDescription": "Cet établissement n’a pas encore configuré la réservation en ligne. Veuillez communiquer directement avec lui pour réserver une table.",
       "noTimesHeading": "Aucune heure disponible",
@@ -2380,7 +2380,7 @@
     "duplicate": "Dupliquer",
     "layer": {
       "regularWeek": "Heures habituelles",
-      "intro": "Votre semaine habituelle. Les autres heures saisonnières et les dates spéciales la modifient les jours qu’elles couvrent.",
+      "intro": "Votre semaine type. Les autres heures saisonnières et les dates spéciales la modifient les jours qu’elles couvrent.",
       "add": "Ajouter des heures saisonnières…",
       "other": "Autres heures saisonnières",
       "booking": "Réservation : {{rules}} · Modifier",
@@ -2817,7 +2817,7 @@
         "date": "Cette date seulement",
         "weekday": "Chaque {{weekday}} à partir du {{date}}",
         "schedule": "Partout où “{{name}}” est utilisé",
-        "regularWeekday": "Chaque {{weekday}} de la semaine habituelle"
+        "regularWeekday": "Chaque {{weekday}} des heures habituelles"
       },
       "until": "Jusqu’au",
       "noEnd": "Sans date de fin",

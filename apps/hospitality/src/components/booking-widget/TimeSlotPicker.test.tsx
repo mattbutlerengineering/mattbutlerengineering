@@ -500,7 +500,7 @@ describe("TimeSlotPicker", () => {
       );
 
       expect(screen.queryByText("No available times")).toBeNull();
-      const setHoursBtn = screen.getByText("Set up regular week");
+      const setHoursBtn = screen.getByText("Set up regular hours");
       fireEvent.click(setHoursBtn);
       expect(onSetHours).toHaveBeenCalled();
     });
@@ -511,13 +511,13 @@ describe("TimeSlotPicker", () => {
       );
 
       expect(screen.queryByText("No available times")).toBeNull();
-      expect(screen.queryByText("Set up regular week")).toBeNull();
+      expect(screen.queryByText("Set up regular hours")).toBeNull();
       expect(screen.getByTestId("empty-state")).toBeDefined();
     });
 
     it("defaults to the guest audience when not specified", () => {
       render(<TimeSlotPicker {...defaultProps} slots={[]} hasOperatingHours={false} />);
-      expect(screen.queryByText("Set up regular week")).toBeNull();
+      expect(screen.queryByText("Set up regular hours")).toBeNull();
       expect(screen.queryByText("No available times")).toBeNull();
     });
 
@@ -526,7 +526,7 @@ describe("TimeSlotPicker", () => {
         <TimeSlotPicker {...defaultProps} slots={[]} hasOperatingHours={true} audience="staff" />
       );
       expect(screen.getByText("No available times")).toBeDefined();
-      expect(screen.queryByText("Set up regular week")).toBeNull();
+      expect(screen.queryByText("Set up regular hours")).toBeNull();
     });
 
     it("takes priority over the waitlist option when hours aren't configured", () => {

@@ -731,7 +731,7 @@ describe("HomePage", () => {
 
       renderPage();
 
-      const sign = screen.getByRole("img", { name: "No regular week set" });
+      const sign = screen.getByRole("img", { name: "No regular hours set" });
       expect(sign.getAttribute("data-state")).toBe("unset");
     });
 

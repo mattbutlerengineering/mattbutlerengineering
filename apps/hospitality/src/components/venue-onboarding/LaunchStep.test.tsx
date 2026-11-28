@@ -140,7 +140,7 @@ describe("LaunchStep", () => {
   it("says under the Guest preview where these hours are changed after launch", () => {
     renderLaunchStep();
 
-    expect(screen.getByText("Change these later in Availability → Schedules.")).toBeTruthy();
+    expect(screen.getByText("Change these later in Availability → Regular hours.")).toBeTruthy();
   });
 
   it("prints the service's own defaults for blank settings: no limit ahead, a party of 8", () => {

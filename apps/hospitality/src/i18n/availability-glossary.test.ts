@@ -240,3 +240,83 @@ describe("Availability glossary", () => {
     expect(checkAvailabilityGlossary(REAL, LEGACY_KEYS)).toEqual([]);
   });
 });
+
+/**
+ * Keys outside the availability namespaces that name the weekly pattern (#10290). Their sections
+ * (onboarding, home, bookingWidget) are not governed as a whole, so these keys are pinned one by one.
+ */
+const OUTSIDE_KEYS = [
+  "onboarding.hours.heading",
+  "onboarding.hours.intro",
+  "onboarding.launch.changeLater",
+  "home.openSign.unset",
+  "bookingWidget.timeSlot.noHoursStaffHeading",
+  "bookingWidget.timeSlot.noHoursStaffDescription",
+  "bookingWidget.timeSlot.setHours",
+] as const;
+
+/** The keys that tell a Manager where to change the weekly pattern later. */
+const PATH_KEYS = ["onboarding.hours.intro", "onboarding.launch.changeLater"] as const;
+
+function at(catalog: unknown, key: string): unknown {
+  return key
+    .split(".")
+    .reduce<unknown>(
+      (node, part) =>
+        node !== null && typeof node === "object"
+          ? (node as Readonly<Record<string, unknown>>)[part]
+          : undefined,
+      catalog
+    );
+}
+
+/** Every string in a catalog, as [dotted key, value]. */
+function allLeaves(node: unknown, path: string): readonly (readonly [string, string])[] {
+  if (typeof node === "string") return [[path, node]];
+  if (node === null || typeof node !== "object") return [];
+  return Object.entries(node).flatMap(([k, v]) => allLeaves(v, path === "" ? k : `${path}.${k}`));
+}
+
+/** The outside keys of a catalog, placed under a governed namespace so the checker reads them. */
+function lifted(catalog: unknown): Readonly<Record<string, unknown>> {
+  return {
+    availabilityHub: Object.fromEntries(OUTSIDE_KEYS.map((key) => [key, at(catalog, key)])),
+  };
+}
+
+describe("Glossary terms outside the availability namespaces (#10290)", () => {
+  it("uses no retired word in the en-US or en-GB values", () => {
+    const catalogs: GlossaryCatalogs = {
+      "en-US": lifted(enUS),
+      "es-MX": lifted(esMX),
+      "fr-CA": lifted(frCA),
+      "en-GB": lifted(enGB),
+    };
+    expect(checkAvailabilityGlossary(catalogs, NONE)).toEqual([]);
+  });
+
+  // Nothing in either catalog needs the old name of the weekly pattern, so the whole catalog is checked.
+  it.each([
+    ["es-MX", esMX, /semanas? habitual(es)?/i],
+    ["fr-CA", frCA, /semaines? habituelles?/i],
+  ] as const)(
+    "uses the retired name of Regular hours nowhere in %s",
+    (_locale, catalog, retired) => {
+      const stale = allLeaves(catalog, "")
+        .filter(([, value]) => retired.test(value))
+        .map(([key]) => key);
+      expect(stale).toEqual([]);
+    }
+  );
+
+  it.each([
+    ["en-US", enUS],
+    ["es-MX", esMX],
+    ["fr-CA", frCA],
+  ] as const)("points a Manager at the Regular hours row in %s", (_locale, catalog) => {
+    const row = String(at(catalog, "availabilityHub.routes.regularHours"));
+    for (const key of PATH_KEYS) {
+      expect(String(at(catalog, key))).toContain(`→ ${row}.`);
+    }
+  });
+});
