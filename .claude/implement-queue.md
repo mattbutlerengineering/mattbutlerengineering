@@ -182,8 +182,11 @@ It always exits 0 with a decision (2 = usage error; 1 = `gh` could not fetch the
 - `fastPath: true` → skip review and enqueue immediately, pinned to the head the decision ran on (`<headRefOid>` from `gh pr view <N> --json headRefOid`; see [merge-command](#merge-command)):
 
   ```bash
+  node scripts/merge-guard.mjs check --pr <N> --sha <headRefOid>
   gh pr merge <N> --auto --squash --delete-branch --match-head-commit <headRefOid>
   ```
+
+  Run the guard as its own Bash call first; exit 1 (refuse) means do not run the merge line ([merge-command](#merge-command)).
 
 - `holdForHuman: true` → a changed file matches a gate path (`GATE_PATH_MATCHERS` in the script, pinned to `GATE_PATHS` in `@mbe/agent-core`, and independent of the dist so it holds even when the dist cannot be trusted: ADRs, design docs, PRDs, architecture docs). These always hold for a human merge (ADR-0087); the PR is still reviewed, then held.
 - otherwise → fall through to the `reviewers` hook, dispatching the universal reviewer plus every name in `reviewers`.
@@ -277,8 +280,11 @@ it had already altered.
 **On all-pass verdict:** enqueue immediately — a review-gate pass plus green CI is the whole bar, unless a changed file matches a gate path (`holdForHuman` in the `fast-path` hook's `node scripts/fast-path-decision.mjs check --pr <N>` JSON), which holds the PR for a human merge:
 
 ```bash
+node scripts/merge-guard.mjs check --pr <N> --sha <headRefOid>
 gh pr merge <N> --auto --squash --delete-branch --match-head-commit <headRefOid>
 ```
+
+**Guard first, as its own Bash call (#10168).** `merge-guard.mjs` exits 1 and prints the reason unless `CI Gate` is green on the current head (`gate-missing`, `gate-unattributed`, `pending`, `failed` and `unknown` all refuse) and a `tier:*` label is present. On exit 1 do not run the merge line: report the PR as `held — merge-guard: <reason>`. This refuses only an _absent_ tier label; it does not re-introduce a tier hold ([No tier hold](#no-tier-hold)).
 
 `<headRefOid>` is the literal head SHA the review passed (read with `gh pr view <N> --json headRefOid` before dispatching reviewers). GitHub then refuses the merge, or the auto-merge, if anything was pushed after review, so a push during review can never merge unreviewed commits. On that refusal, re-run the review gate on the new head; never drop the flag to get the merge through.
 

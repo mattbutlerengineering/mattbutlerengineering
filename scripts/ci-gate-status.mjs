@@ -374,7 +374,7 @@ function run() {
  * .../check-runs` 404s (confirmed live against this repo while building this
  * fix).
  */
-function fetchHeadShaCheckRuns(headSha) {
+export function fetchHeadShaCheckRuns(headSha) {
   try {
     const response = JSON.parse(
       execFileSync(
