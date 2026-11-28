@@ -247,6 +247,7 @@ export function AdminPage() {
             startIcon={SearchIcon}
           />
           <SegmentedControl
+            className={styles.status}
             segments={statusSegments(t)}
             value={statusFilter}
             onChange={handleStatusFilterChange}

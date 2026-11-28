@@ -854,6 +854,57 @@ async function placeholderFit(input: Locator): Promise<PlaceholderFit> {
   });
 }
 
+/**
+ * The controls beside a search field that its basis can squeeze out of the toolbar (#10262: the
+ * Admin status filter shrank from 190px to 110px under a 19rem search field and lost "Unverified").
+ * The toolbar is the nearest ancestor of the input that is a flex container with another child.
+ * Each other child is checked two ways: every button or radio inside it ends inside the
+ * toolbar's content box, and nothing inside it is clipped by its own overflow (a segment track
+ * that shrank reports `scrollWidth > clientWidth`). Returns one message per failure.
+ */
+async function siblingsClipped(input: Locator): Promise<string[]> {
+  return input.evaluate((el: HTMLInputElement) => {
+    let toolbar: HTMLElement | null = el.parentElement;
+    while (toolbar) {
+      const hasOther = Array.from(toolbar.children).some((child) => !child.contains(el));
+      if (hasOther && getComputedStyle(toolbar).display.includes("flex")) break;
+      toolbar = toolbar.parentElement;
+    }
+    if (!toolbar) throw new Error("search field has no flex toolbar with a sibling control");
+    const box = toolbar.getBoundingClientRect();
+    const style = getComputedStyle(toolbar);
+    const px = (property: string) => Number.parseFloat(style.getPropertyValue(property)) || 0;
+    const left = box.left + px("border-left-width") + px("padding-left");
+    const right = box.right - px("border-right-width") - px("padding-right");
+    const slack = 0.5; // sub-pixel layout rounding
+    const failures: string[] = [];
+    const name = (node: Element) => (node.textContent ?? "").trim().slice(0, 24) || node.tagName;
+    for (const sibling of Array.from(toolbar.children)) {
+      if (sibling.contains(el)) continue;
+      for (const control of Array.from(sibling.querySelectorAll("button, [role=radio]"))) {
+        const rect = control.getBoundingClientRect();
+        if (rect.right > right + slack || rect.left < left - slack) {
+          failures.push(
+            `"${name(control)}" spans ${rect.left.toFixed(1)}-${rect.right.toFixed(1)}px, toolbar content box ${left.toFixed(1)}-${right.toFixed(1)}px`
+          );
+        }
+      }
+      for (const node of [sibling, ...Array.from(sibling.querySelectorAll("*"))]) {
+        // A Button always reports a few px of scrollWidth past its box (constant at every
+        // width and locale: 7px on "Add Guest"), and the button check above covers its edges.
+        if (node.tagName === "BUTTON") continue;
+        const overflowX = getComputedStyle(node).overflowX;
+        if (overflowX !== "visible" && node.scrollWidth > node.clientWidth + 1) {
+          failures.push(
+            `"${name(node)}" clips its content: scrollWidth ${node.scrollWidth} > clientWidth ${node.clientWidth}`
+          );
+        }
+      }
+    }
+    return failures;
+  });
+}
+
 /** Gated routes whose search placeholder is checked, with the catalog keys of that field. */
 const SEARCH_FIELDS = {
   reservations: {
@@ -866,7 +917,7 @@ const SEARCH_FIELDS = {
 
 /**
  * Where each route's width scan starts. Admin's fr-CA placeholder (243.2px, plus 50px of icon,
- * padding and border) cannot fit the 238px a 320px viewport leaves its toolbar, and 352 to 359px
+ * padding and border) cannot fit the 254px a 320px viewport leaves its toolbar, and 352 to 359px
  * is still short; the phone width the issue names (375px) is where Admin starts. Staff dashboard
  * below that is not supported by this check (#10262).
  */
@@ -916,11 +967,16 @@ async function expectSearchPlaceholderFits(
     textWidth,
     `${where}: placeholder "${placeholder}" needs ${textWidth.toFixed(1)}px, its input has room for ${room.toFixed(1)}px`
   ).toBeLessThanOrEqual(room);
+  expect(
+    await siblingsClipped(input),
+    `${where}: a control beside the search field is cut off`
+  ).toEqual([]);
   if (viewport.width !== DESKTOP.width) return;
 
   const { to, step } = SEARCH_SCAN;
   const from = SCAN_FROM[route];
   const clipped: string[] = [];
+  const cutOff: string[] = [];
   const measureAt = async (width: number): Promise<PlaceholderFit> => {
     await page.setViewportSize({ width, height: viewport.height });
     const at = await placeholderFit(input);
@@ -928,6 +984,12 @@ async function expectSearchPlaceholderFits(
       clipped.push(
         `${width}px wide: needs ${at.textWidth.toFixed(1)}px, room for ${at.room.toFixed(1)}px`
       );
+    }
+    // From the phone width up: Reservations' status filter is already cut off at 320 to 352px
+    // (es-MX) and 320 to 336px (fr-CA), unrelated to its search basis.
+    if (width >= PHONE.width) {
+      for (const failure of await siblingsClipped(input))
+        cutOff.push(`${width}px wide: ${failure}`);
     }
     return at;
   };
@@ -942,6 +1004,12 @@ async function expectSearchPlaceholderFits(
   expect(
     clipped,
     `${locale} ${route}: placeholder "${placeholder}" is clipped between ${from}px and ${SEARCH_SCAN.to}px`
+  ).toEqual([]);
+  // Sampled every `step` px only: a band of control clipping narrower than that could slip
+  // between samples (the bands measured for #10262 were 40px or more).
+  expect(
+    cutOff,
+    `${locale} ${route}: a control beside the search field is cut off between ${from}px and ${to}px`
   ).toEqual([]);
 }
 

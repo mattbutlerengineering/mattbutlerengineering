@@ -18,6 +18,15 @@
   align-items: flex-end;
   gap: var(--rialto-space-md);
   margin-block-end: var(--rialto-space-md);
+  /* Wraps like ReservationsPage's toolbar: the search field's 19rem floor would otherwise squeeze
+     the status filter and cut its segments off at 768 to 886px (#10262). */
+  flex-wrap: wrap;
+}
+
+/* The status filter keeps its full width; when it and the search field do not fit on one row,
+   the search field wraps to its own row instead of shrinking it. */
+.status {
+  flex: none;
 }
 
 /* The search Input's wrapper is a flex item with no sizing, so it stays at the input's intrinsic

@@ -32,6 +32,18 @@ describe("AdminPage search field", () => {
     expect(stacked?.[1]).toMatch(/flex:\s*none/);
   });
 
+  it("wraps the toolbar, so the search field's floor never squeezes the status filter", () => {
+    const toolbar = CSS.match(/\n\.toolbar \{([^}]*)\}/)?.[1] ?? "";
+    expect(toolbar).toMatch(/flex-wrap:\s*wrap/);
+  });
+
+  it("keeps the status filter at its full width, and applies that to the SegmentedControl", () => {
+    const status = CSS.match(/\n\.status \{([^}]*)\}/)?.[1] ?? "";
+    expect(status).toMatch(/flex:\s*none/);
+    const control = TSX.match(/<SegmentedControl\b[\s\S]*?\/>/)?.[0] ?? "";
+    expect(control).toMatch(/className=\{styles\.status\}/);
+  });
+
   it("trims the Card padding on a phone so 375px still fits the fr-CA placeholder", () => {
     const card = CSS.match(/@media \(max-width: 640px\) \{[\s\S]*?\.card\.card \{([^}]*)\}/);
     expect(card?.[1]).toMatch(/padding:\s*var\(--rialto-space-md\)/);
