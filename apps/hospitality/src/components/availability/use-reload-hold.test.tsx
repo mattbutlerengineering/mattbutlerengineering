@@ -76,13 +76,15 @@ describe("the hold after the Manager's own save", () => {
     // Copy dialog half-faded in the DOM and focus unmoved, so `copyToFriday`'s wait for both
     // times out (17 of 25 failed). jsdom drives `requestAnimationFrame` and its focus fixup from
     // one module-scope `setInterval` handle (`jsdom/lib/jsdom/browser/Window.js`,
-    // `renderingUpdateNodejsInterval`), `scheduleRenderingUpdate()` is a no-op while that handle
-    // is non-null, and the only `clearInterval` for it sits inside the callback. Faked, the
-    // handle is created on the fake clock, `vi.useRealTimers()` discards that clock without the
-    // callback ever running again, and the handle stays non-null for the rest of the file: no
-    // animation frame is ever drained again, so framer-motion's exit on the Dialog never
-    // completes. `requestAnimationFrame` and `performance` stay real for the same reason —
-    // jsdom passes `performance.now()` into those callbacks.
+    // `renderingUpdateNodejsInterval`), and `scheduleRenderingUpdate()` is a no-op while that
+    // handle is non-null. The only `clearInterval` that can run while frames are pending is
+    // `stopRenderingUpdatesIfIdle()`, reached from the interval callback (also from
+    // `cancelAnimationFrame`; `stopAllTimers()` clears it on window close). Faked, the handle is
+    // created on the fake clock and `vi.useRealTimers()` discards that clock without the
+    // callback ever running again, so nothing drains an animation frame for the rest of the
+    // file and framer-motion's exit on the Dialog never completes. `requestAnimationFrame` and
+    // `performance` stay real for a different reason: jsdom passes `performance.now()` into the
+    // frame callbacks, so faking either garbles the frame timestamp.
     vi.useFakeTimers({
       shouldAdvanceTime: true,
       toFake: ["setTimeout", "clearTimeout", "Date"],
