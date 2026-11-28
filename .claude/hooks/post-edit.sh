@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PostToolUse dispatcher for Edit|Write (#9068).
+# PostToolUse dispatcher for Edit|Write|MultiEdit (#9068, #10495).
 #
 # Replaces seven separate settings.json entries that each spawned
 # `node hook-input.mjs` (plus a bash) per edit. The payload is parsed ONCE here
