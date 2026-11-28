@@ -1,63 +1,56 @@
 {
-  "collected_at": "2026-11-28T04:56:48.625Z",
+  "collected_at": "2026-11-28T19:08:11.338Z",
   "period_days": 90,
   "categories": {
-    "audit": {
-      "total": 47,
-      "accepted": 37,
-      "rejected": 5,
-      "wontfix": 5,
-      "rejection_rate": 0.10638297872340426
-    },
-    "feature": {
-      "total": 96,
-      "accepted": 84,
-      "rejected": 1,
-      "wontfix": 11,
-      "rejection_rate": 0.010416666666666666
-    },
-    "ci-fix": {
-      "total": 34,
-      "accepted": 11,
-      "rejected": 4,
-      "wontfix": 19,
-      "rejection_rate": 0.11764705882352941
-    },
     "meta-improvement": {
-      "total": 14,
-      "accepted": 11,
+      "total": 20,
+      "accepted": 16,
       "rejected": 0,
-      "wontfix": 3,
+      "wontfix": 4,
       "rejection_rate": 0
     },
-    "sentry": {
-      "total": 5,
-      "accepted": 1,
-      "rejected": 1,
-      "wontfix": 3,
-      "rejection_rate": 0.2
+    "ci-fix": {
+      "total": 65,
+      "accepted": 6,
+      "rejected": 3,
+      "wontfix": 56,
+      "rejection_rate": 0.046153846153846156
     },
-    "agent-failed": {
-      "total": 2,
-      "accepted": 1,
+    "audit": {
+      "total": 30,
+      "accepted": 24,
+      "rejected": 1,
+      "wontfix": 5,
+      "rejection_rate": 0.03333333333333333
+    },
+    "feature": {
+      "total": 83,
+      "accepted": 71,
+      "rejected": 1,
+      "wontfix": 11,
+      "rejection_rate": 0.012048192771084338
+    },
+    "sentry": {
+      "total": 1,
+      "accepted": 0,
       "rejected": 1,
       "wontfix": 0,
-      "rejection_rate": 0.5
+      "rejection_rate": 1
     },
-    "acmm": {
-      "total": 2,
-      "accepted": 0,
+    "agent-failed": {
+      "total": 1,
+      "accepted": 1,
       "rejected": 0,
-      "wontfix": 2,
+      "wontfix": 0,
       "rejection_rate": 0
     }
   },
   "budgets": {
     "audit": 3,
     "ci-fix": 3,
-    "agent-failed": 1,
+    "agent-failed": 3,
     "meta-improvement": 3,
-    "sentry": 3,
+    "sentry": 1,
     "acmm": 3,
     "feature": 3,
     "dependencies": 3
