@@ -233,11 +233,6 @@ describe("hook seam: the PreToolUse guard blocks protected paths", () => {
     ["a .env file", "/repo/services/users/.env", "Do not edit .env files"],
     ["the lockfile", "/repo/pnpm-lock.yaml", "Never edit pnpm-lock.yaml"],
     [
-      "an applied migration",
-      "/repo/services/users/prisma/migrations/20260101_init/migration.sql",
-      "Do not edit existing migrations",
-    ],
-    [
       "production Pulumi config",
       "/repo/infrastructure/pulumi/Pulumi.prod.yaml",
       "Production Pulumi config",
@@ -263,6 +258,43 @@ describe("hook seam: the PreToolUse guard blocks protected paths", () => {
     },
     SEAM_TIMEOUT_MS
   );
+
+  // #10434: only an EXISTING migration.sql is protected; creating a new
+  // (data-only) migration must be allowed.
+  describe("migration.sql", () => {
+    let dir;
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), "hook-migration-"));
+      mkdirSync(join(dir, "prisma", "migrations", "20260101_init"), { recursive: true });
+      writeFileSync(join(dir, "prisma", "migrations", "20260101_init", "migration.sql"), "--\n");
+    });
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it(
+      "blocks editing an existing migration with exit 2",
+      () => {
+        const result = runGuard(
+          join(dir, "prisma", "migrations", "20260101_init", "migration.sql")
+        );
+        expect(result.status).toBe(2);
+        expect(result.stderr).toContain("Do not edit existing migrations");
+      },
+      SEAM_TIMEOUT_MS
+    );
+
+    it(
+      "allows creating a new migration.sql",
+      () => {
+        const result = runGuard(
+          join(dir, "prisma", "migrations", "20260202_data", "migration.sql")
+        );
+        expect(result.status).toBe(0);
+      },
+      SEAM_TIMEOUT_MS
+    );
+  });
 });
 /** Every `command` hook whose matcher applies to a Bash tool call. */
 function bashHookCommands() {
