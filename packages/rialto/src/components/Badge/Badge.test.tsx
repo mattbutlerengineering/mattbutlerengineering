@@ -85,4 +85,15 @@ describe("Badge", () => {
       expect(screen.getByLabelText("status badge")).toBeInTheDocument();
     });
   });
+
+  describe("props contract", () => {
+    // #10349: 14 call sites passed `color="red"`, which type-checked through
+    // HTMLAttributes and did nothing. `typecheck` covers this file, so the
+    // directive below fails the build if `color` ever becomes assignable again.
+    it("rejects the inert `color` attribute at the type level", () => {
+      // @ts-expect-error -- `color` is omitted from BadgeProps; use `variant`.
+      render(<Badge color="red">Down</Badge>);
+      expect(screen.getByText("Down").className).toMatch(/neutral/);
+    });
+  });
 });

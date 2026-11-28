@@ -8,11 +8,7 @@ import { REAL_LIGHTHOUSE_SENSOR } from "../data/lighthouse-sensor.fixture.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Card: ({ children, className }: any) => <div className={className}>{children}</div>,
-  Badge: ({ children, color, variant }: any) => (
-    <span data-color={color} data-variant={variant}>
-      {children}
-    </span>
-  ),
+  Badge: ({ children, variant }: any) => <span data-variant={variant}>{children}</span>,
   // Same markup as rialto's Table: column headers, then one row of cells per
   // data row, each through the column's `render`.
   Table: ({ columns, data, rowKey }: any) => (
@@ -250,15 +246,53 @@ describe("AiHealthPage", () => {
     });
   });
 
-  it("shows green badge for available sensors and red for unavailable", async () => {
+  // #10349: these badges passed `color`, which rialto's Badge does not have, so
+  // every one rendered neutral. An unavailable sensor is a measurement gap the
+  // page explains (describeSensorGap), not an outage, hence warning, not error.
+  it("gives available sensors the success variant and unavailable ones warning", async () => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => MOCK_REPORT });
     renderPage();
     await waitFor(() => {
-      const greenBadges = screen.getAllByText("Available");
-      const redBadges = screen.getAllByText("Unavailable");
-      expect(greenBadges.length).toBeGreaterThan(0);
-      expect(redBadges.length).toBeGreaterThan(0);
+      const availableBadges = screen.getAllByText("Available");
+      // Sensor Status rows plus the Review Burden, Production Health and PR Categories panels.
+      const unavailableBadges = screen.getAllByText("Unavailable");
+      expect(availableBadges.length).toBeGreaterThan(0);
+      expect(unavailableBadges.length).toBeGreaterThanOrEqual(4);
+      for (const badge of availableBadges) expect(badge).toHaveAttribute("data-variant", "success");
+      for (const badge of unavailableBadges) {
+        expect(badge).toHaveAttribute("data-variant", "warning");
+      }
     });
+  });
+
+  it("gives the Queue Efficiency and ACMM unavailable badges and each endpoint status a variant (#10349)", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...MOCK_REPORT,
+        sensors: {
+          ...MOCK_REPORT.sensors,
+          acmm: { available: false },
+          queueEfficiency: { available: false },
+          productionHealth: {
+            available: true,
+            endpoints: [
+              { name: "api-health", status: "healthy", http_code: 200, latency_ms: 120 },
+              { name: "marketing-site", status: "down", http_code: 503, latency_ms: null },
+            ],
+          },
+        },
+      }),
+    });
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("healthy")).toHaveAttribute("data-variant", "success");
+    });
+    expect(screen.getByText("down")).toHaveAttribute("data-variant", "error");
+    // Two Sensor Status rows, the Queue Efficiency and ACMM panels, Review Burden, PR Categories.
+    const unavailableBadges = screen.getAllByText("Unavailable");
+    expect(unavailableBadges.length).toBeGreaterThanOrEqual(6);
+    for (const badge of unavailableBadges) expect(badge).toHaveAttribute("data-variant", "warning");
   });
 
   it("says why an unavailable sensor is unavailable instead of a bare badge (#7581)", async () => {

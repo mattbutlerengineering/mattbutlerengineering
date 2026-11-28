@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Card, Badge, Spinner, Heading, Text } from "@mattbutlerengineering/rialto";
-import { statusColor, statusLabel, overallStatus } from "../utils/formatters.js";
+import { statusVariant, statusLabel, overallStatus } from "../utils/formatters.js";
 import type { ServiceStatus } from "../utils/formatters.js";
 import {
   STATUS_SERVICES as SERVICES,
@@ -144,7 +144,7 @@ export function StatusPage() {
       <header className={styles.header}>
         <Heading level={1}>System Status</Heading>
         <div className={styles.overallStatus} data-testid="overall-status">
-          <Badge color={statusColor(overall)} size="md">
+          <Badge variant={statusVariant(overall)} size="md">
             {overall === "loading" ? "Checking..." : statusLabel(overall)}
           </Badge>
         </div>
@@ -166,7 +166,9 @@ export function StatusPage() {
                 {service.status === "loading" ? (
                   <Spinner size="sm" />
                 ) : (
-                  <Badge color={statusColor(service.status)}>{statusLabel(service.status)}</Badge>
+                  <Badge variant={statusVariant(service.status)}>
+                    {statusLabel(service.status)}
+                  </Badge>
                 )}
               </div>
               {/* Always rendered so the card keeps its height when probe results land (#9888). */}
@@ -196,7 +198,7 @@ export function StatusPage() {
                 {site.status === "loading" ? (
                   <Spinner size="sm" />
                 ) : (
-                  <Badge color={statusColor(site.status)}>{statusLabel(site.status)}</Badge>
+                  <Badge variant={statusVariant(site.status)}>{statusLabel(site.status)}</Badge>
                 )}
               </div>
               <Text className={styles.meta}>{latencyLabel(site)}</Text>
@@ -214,7 +216,9 @@ export function StatusPage() {
               {e2eSensor.status === "loading" ? (
                 <Spinner size="sm" />
               ) : (
-                <Badge color={statusColor(e2eSensor.status)}>{statusLabel(e2eSensor.status)}</Badge>
+                <Badge variant={statusVariant(e2eSensor.status)}>
+                  {statusLabel(e2eSensor.status)}
+                </Badge>
               )}
             </div>
             {e2eSensor.note && <Text className={styles.signalNote}>{e2eSensor.note}</Text>}

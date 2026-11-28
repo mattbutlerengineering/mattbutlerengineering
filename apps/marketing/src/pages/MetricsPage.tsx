@@ -181,7 +181,7 @@ export function MetricsPage() {
             <Card key={gate.name} className={styles.gateCard}>
               <div className={styles.gateHeader}>
                 <Text className={styles.gateName}>{gate.name.replace(/-/g, " ")}</Text>
-                <Badge color={gate.passed ? "green" : "red"} size="sm">
+                <Badge variant={gate.passed ? "success" : "error"} size="sm">
                   {gate.passed ? "Pass" : "Fail"}
                 </Badge>
               </div>

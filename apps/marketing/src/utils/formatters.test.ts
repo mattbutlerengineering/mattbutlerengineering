@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
-  statusColor,
+  statusVariant,
   statusLabel,
   overallStatus,
   formatSensorStatus,
-  getSensorColor,
+  getSensorVariant,
   formatPercent,
   formatRatio,
   formatDate,
@@ -15,22 +15,22 @@ import {
 } from "./formatters.js";
 import type { ServiceStatus } from "./formatters.js";
 
-describe("statusColor", () => {
-  it("returns green for ok", () => {
-    expect(statusColor("ok")).toBe("green");
+describe("statusVariant", () => {
+  it("returns success for ok", () => {
+    expect(statusVariant("ok")).toBe("success");
   });
 
-  it("returns yellow for degraded", () => {
-    expect(statusColor("degraded")).toBe("yellow");
+  it("returns warning for degraded", () => {
+    expect(statusVariant("degraded")).toBe("warning");
   });
 
-  it("returns red for error", () => {
-    expect(statusColor("error")).toBe("red");
+  it("returns error for error", () => {
+    expect(statusVariant("error")).toBe("error");
   });
 
   it("returns neutral for unknown status", () => {
-    expect(statusColor("loading")).toBe("neutral");
-    expect(statusColor("unknown")).toBe("neutral");
+    expect(statusVariant("loading")).toBe("neutral");
+    expect(statusVariant("unknown")).toBe("neutral");
   });
 });
 
@@ -94,13 +94,13 @@ describe("formatSensorStatus", () => {
   });
 });
 
-describe("getSensorColor", () => {
-  it("returns green for available", () => {
-    expect(getSensorColor(true)).toBe("green");
+describe("getSensorVariant", () => {
+  it("returns success for available", () => {
+    expect(getSensorVariant(true)).toBe("success");
   });
 
-  it("returns red for unavailable", () => {
-    expect(getSensorColor(false)).toBe("red");
+  it("returns warning for unavailable", () => {
+    expect(getSensorVariant(false)).toBe("warning");
   });
 });
 

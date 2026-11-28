@@ -178,7 +178,7 @@ export interface SensorReport {
 
 export {
   formatSensorStatus,
-  getSensorColor,
+  getSensorVariant,
   formatPercent,
   formatTimestamp,
 } from "../utils/formatters.js";

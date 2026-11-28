@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, Badge, Heading, Text, Spinner, Alert, Table } from "@mattbutlerengineering/rialto";
 import {
   formatSensorStatus,
-  getSensorColor,
+  getSensorVariant,
   formatPercent,
   formatRatio,
   formatMeasuredAt,
@@ -66,7 +66,7 @@ function QueueEfficiencyPanel({ queueEfficiency }: { queueEfficiency: QueueEffic
         <div className={styles.sensorRow}>
           <Text className={styles.sensorName}>{sensorLabel("queueEfficiency")}</Text>
           <div className={styles.sensorBadge}>
-            <Badge color="red" size="sm">
+            <Badge variant="warning" size="sm">
               Unavailable
             </Badge>
           </div>
@@ -140,7 +140,7 @@ function ReviewBurdenPanel({ reviewBurden }: { reviewBurden: ReviewBurdenMetrics
         <div className={styles.sensorRow}>
           <Text className={styles.sensorName}>{sensorLabel("reviewBurden")}</Text>
           <div className={styles.sensorBadge}>
-            <Badge color="red" size="sm">
+            <Badge variant="warning" size="sm">
               Unavailable
             </Badge>
           </div>
@@ -204,7 +204,7 @@ function ProductionHealthPanel({
         <div className={styles.sensorRow}>
           <Text className={styles.sensorName}>{sensorLabel("productionHealth")}</Text>
           <div className={styles.sensorBadge}>
-            <Badge color="red" size="sm">
+            <Badge variant="warning" size="sm">
               Unavailable
             </Badge>
           </div>
@@ -220,7 +220,7 @@ function ProductionHealthPanel({
           <div key={endpoint.name} className={styles.sensorRow}>
             <Text className={styles.sensorName}>{endpoint.name}</Text>
             <div className={styles.sensorBadge}>
-              <Badge color={endpoint.status === "healthy" ? "green" : "red"} size="sm">
+              <Badge variant={endpoint.status === "healthy" ? "success" : "error"} size="sm">
                 {endpoint.status}
               </Badge>
             </div>
@@ -278,7 +278,7 @@ function LighthousePanel({ lighthouse }: { lighthouse: LighthouseMetrics }) {
           <div className={styles.sensorRow}>
             <Text className={styles.sensorName}>{sensorLabel("lighthouse")}</Text>
             <div className={styles.sensorBadge}>
-              <Badge variant="error" size="sm">
+              <Badge variant="warning" size="sm">
                 Unavailable
               </Badge>
             </div>
@@ -342,7 +342,7 @@ function AcmmPanel({ acmm }: { acmm: AcmmMetrics }) {
         <div className={styles.sensorRow}>
           <Text className={styles.sensorName}>{sensorLabel("acmm")}</Text>
           <div className={styles.sensorBadge}>
-            <Badge color="red" size="sm">
+            <Badge variant="warning" size="sm">
               Unavailable
             </Badge>
           </div>
@@ -416,7 +416,7 @@ function PrCategoryBreakdownPanel({ breakdown }: { breakdown: PrCategoryBreakdow
       <div className={styles.sensorRow}>
         <Text className={styles.sensorName}>{sensorLabel("prCategoryMetrics")}</Text>
         <div className={styles.sensorBadge}>
-          <Badge color="red" size="sm">
+          <Badge variant="warning" size="sm">
             Unavailable
           </Badge>
         </div>
@@ -671,7 +671,7 @@ export function AiHealthPage() {
                 )}
               </div>
               <div className={styles.sensorBadge}>
-                <Badge color={getSensorColor(sensor.available === true)} size="sm">
+                <Badge variant={getSensorVariant(sensor.available === true)} size="sm">
                   {formatSensorStatus(sensor.available === true)}
                 </Badge>
               </div>
