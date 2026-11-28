@@ -24,18 +24,23 @@ export function shippedRunIgnoreLines(files) {
   return shippedRunDirs(files).map((dir) => `${dir}/**/*.md`);
 }
 
-/** @param {string} [extraIgnorePath] */
-export function prettierArgs(extraIgnorePath) {
+/**
+ * @param {string} [extraIgnorePath]
+ * @param {string[]} [targets] defaults to the full PRETTIER_TARGETS scan; a
+ *   test narrows this to avoid re-scanning the whole repo per run (#10381).
+ */
+export function prettierArgs(extraIgnorePath, targets = PRETTIER_TARGETS) {
   const ignores = [...BASE_IGNORE_FILES, ...(extraIgnorePath ? [extraIgnorePath] : [])];
   return [
     "--experimental-cli",
     "--check",
     ...ignores.flatMap((p) => ["--ignore-path", p]),
-    ...PRETTIER_TARGETS,
+    ...targets,
   ];
 }
 
-function main() {
+/** @param {string[]} [targets] see {@link prettierArgs} */
+export function runCheck(targets = PRETTIER_TARGETS) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const tracked = execFileSync("git", ["ls-files", "docs/features", "docs/fixes"], {
     cwd: root,
@@ -50,16 +55,24 @@ function main() {
     fs.writeFileSync(ignoreFile, `${shippedRunIgnoreLines(tracked).join("\n")}\n`);
     const result = spawnSync(
       path.join(root, "node_modules/.bin/prettier"),
-      prettierArgs(ignoreFile),
+      prettierArgs(ignoreFile, targets),
       {
         cwd: root,
         stdio: "inherit",
       }
     );
-    process.exitCode = result.status ?? 1;
+    return result.status ?? 1;
   } finally {
     fs.rmSync(ignoreFile, { force: true });
   }
+}
+
+function main() {
+  // No CLI args in production use (`pnpm check:prettier` passes none); a test
+  // passes an explicit target list to scope the scan instead of checking the
+  // whole repo on every run.
+  const argTargets = process.argv.slice(2);
+  process.exitCode = runCheck(argTargets.length > 0 ? argTargets : undefined);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();

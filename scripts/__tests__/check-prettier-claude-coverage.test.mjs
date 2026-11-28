@@ -106,7 +106,15 @@ describe("check:prettier skips shipped pipeline runs only (#9078)", () => {
     mkdirSync(resolve(ROOT, LIVE_DIR), { recursive: true });
     for (const p of probes) writeFileSync(p, BAD);
 
-    const result = spawnSync("node", [resolve(ROOT, WRAPPER)], { cwd: ROOT, encoding: "utf8" });
+    // All three probes live under docs/, so scoping the wrapper's scan to
+    // that one target (instead of the whole-repo default) still covers the
+    // assertions below while avoiding a full-repo prettier pass per run —
+    // that pass alone measured 143s in CI, over this test's own 120s budget
+    // under concurrent-worker load (#10381).
+    const result = spawnSync("node", [resolve(ROOT, WRAPPER), "docs"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
     const output = result.stdout + result.stderr;
 
     expect(result.status).not.toBe(0);
