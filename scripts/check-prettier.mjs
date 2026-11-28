@@ -32,8 +32,21 @@ export function shippedRunIgnoreLines(files) {
 export function prettierArgs(extraIgnorePath, targets = PRETTIER_TARGETS) {
   const ignores = [...BASE_IGNORE_FILES, ...(extraIgnorePath ? [extraIgnorePath] : [])];
   return [
-    "--experimental-cli",
     "--check",
+    // ci.yml's Build job restores node_modules/.cache/prettier before
+    // `pnpm repo-audit`, but prettier only SKIPS unchanged files when
+    // `--cache` is passed. Without it the restore was dead weight and the
+    // check re-read the whole repo on every run (54.7s of the audit step's
+    // 69s on run 46182678874). `--experimental-cli` is deliberately absent:
+    // it maintains a cache bucket but never skips from it, so it silently
+    // undoes this. Pinned by scripts/__tests__/ci-prettier-cache.test.mjs.
+    "--cache",
+    // Not the default `metadata` (mtime + size): a fresh CI checkout gives
+    // every file a new mtime, so a restored cache would never hit. Content
+    // hashing is also why a restored cache cannot false-pass -- a file whose
+    // content changed is re-checked however old the cache is.
+    "--cache-strategy",
+    "content",
     ...ignores.flatMap((p) => ["--ignore-path", p]),
     ...targets,
   ];

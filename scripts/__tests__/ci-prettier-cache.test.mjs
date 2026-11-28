@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { prettierArgs } from "../check-prettier.mjs";
 import { getJob, loadWorkflow } from "../lib/workflow.mjs";
 
 const WORKFLOW = loadWorkflow("ci.yml");
@@ -35,5 +36,39 @@ describe("ci.yml Build prettier cache", () => {
     const auditIndex = build.steps.findIndex((s) => /pnpm repo-audit/.test(s.run ?? ""));
     expect(auditIndex).toBeGreaterThan(-1);
     expect(cacheIndex).toBeLessThan(auditIndex);
+  });
+});
+
+/**
+ * The cache step above is only worth its restore if prettier actually consults
+ * the cache. It did not: `prettierArgs` passed `--experimental-cli` and no
+ * `--cache`, and prettier only skips unchanged files when `--cache` is given.
+ * Measured on CI run 46182678874 (Build): the restore hit its restore-key in
+ * 0.13s and `repo-audit: prettier` then re-checked every file in 54.7s of the
+ * step's 69s. Locally the experimental CLI writes a cache bucket but never
+ * skips from it (37.7s cold, 42.5s and 41.6s warm), while the stable CLI with
+ * `--cache --cache-strategy content` goes 97.8s cold to 13.1s warm.
+ *
+ * `content` is required, not cosmetic: the default `metadata` strategy keys on
+ * mtime and size, and a fresh CI checkout gives every file a new mtime, so a
+ * restored cache would never hit. Keying on content is also what makes a
+ * restored cache unable to false-pass — a file whose content changed is
+ * re-checked however old the cache is — which is the guarantee the cache
+ * step's own comment claims.
+ */
+describe("check-prettier enables prettier's cache", () => {
+  const args = prettierArgs();
+
+  it("passes --cache so the restored cache is read", () => {
+    expect(args).toContain("--cache");
+  });
+
+  it("keys the cache on file content, not mtime", () => {
+    expect(args).toContain("--cache-strategy");
+    expect(args[args.indexOf("--cache-strategy") + 1]).toBe("content");
+  });
+
+  it("does not pass --experimental-cli, which ignores the cache", () => {
+    expect(args).not.toContain("--experimental-cli");
   });
 });
