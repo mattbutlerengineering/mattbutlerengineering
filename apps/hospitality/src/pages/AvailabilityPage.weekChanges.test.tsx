@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Outlet, Route, Routes } from "react-router";
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfig, DateRule, VenueTeam } from "@mbe/types";
 import { DEMO_WEEK_CONFIG } from "../utils/demo-week.fixture.js";
@@ -78,9 +78,15 @@ import { AvailabilityPage } from "./AvailabilityPage.js";
 
 const SCOPE = { openClose: vi.fn(), openPause: vi.fn() };
 
+function Where() {
+  const location = useLocation();
+  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+}
+
 function renderPage(url = "/availability") {
   return render(
     <MemoryRouter initialEntries={[url]}>
+      <Where />
       <ToastProvider>
         <main>
           <Routes>
@@ -147,29 +153,18 @@ describe("AvailabilityPage: Next 7 days", () => {
     team.isLoading = false;
   });
 
-  it("shows a Manager, on the Schedules tab they land on, a closure 3 days out", () => {
+  it("shows a Manager a closure 3 days out", () => {
     renderPage();
-    expect(screen.getByRole("radio", { name: "Seasonal hours" })).toBeChecked();
     expect(
       within(week()).getByRole("button", { name: "Sat, Nov 7 · Closed, show the day" })
     ).toBeInTheDocument();
   });
 
-  it("switches to Calendar with that day's drawer open when a row is tapped", () => {
+  it("opens that day's drawer when a row is tapped", () => {
     renderPage();
     fireEvent.click(
       within(week()).getByRole("button", { name: "Sat, Nov 7 · Closed, show the day" })
     );
-    expect(screen.getByRole("radio", { name: "Calendar" })).toBeChecked();
-    expect(screen.getByRole("dialog", { name: /November 7/ })).toBeInTheDocument();
-  });
-
-  it("opens the day from Special dates too", () => {
-    renderPage("/availability?tab=special");
-    fireEvent.click(
-      within(week()).getByRole("button", { name: "Sat, Nov 7 · Closed, show the day" })
-    );
-    expect(screen.getByRole("radio", { name: "Calendar" })).toBeChecked();
     expect(screen.getByRole("dialog", { name: /November 7/ })).toBeInTheDocument();
   });
 
@@ -191,7 +186,7 @@ describe("AvailabilityPage: Next 7 days", () => {
     read.config = withRules();
     renderPage();
     fireEvent.click(within(week()).getByRole("button", { name: "Plan holidays" }));
-    expect(screen.getByRole("radio", { name: "Special dates" })).toBeChecked();
+    expect(screen.getByTestId("location")).toHaveTextContent("/availability/special-dates");
   });
 
   it("hands a holiday 7 days out to the calendar's nudge at 00:30 in an overnight service", () => {
