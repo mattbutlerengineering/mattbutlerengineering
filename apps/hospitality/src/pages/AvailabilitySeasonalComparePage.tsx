@@ -72,6 +72,7 @@ export function AvailabilitySeasonalComparePage() {
         onStale={refresh}
         refreshError={refreshError}
         onDirtyChange={setDirty}
+        headingLevel={2}
         onEditSchedule={(scheduleId) =>
           void navigate(availabilityPath({ view: "seasonal", screen: "edit", scheduleId }))
         }

@@ -203,6 +203,8 @@ export function SeasonalHoursEditor(props: SeasonalHoursEditorProps) {
             baseVersion={review.baselineVersion}
             idle={e.block === "conflict" ? "conflict" : e.dirty ? "fields" : "untouched"}
             fieldsReason={previewOverlapReason(issues, draft, t, (day) => e.dayName(day))}
+            // Straight under the page's h1, so the preview title is an h2.
+            headingLevel={2}
           />
         </Stack>
       </div>
