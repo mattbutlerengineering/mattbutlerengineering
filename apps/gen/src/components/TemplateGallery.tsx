@@ -73,10 +73,11 @@ export const TEMPLATES: readonly Template[] = [
   {
     id: "survey-form",
     title: "Survey Form",
-    description: "Customer feedback survey with rating selects, comment fields, and step tabs",
+    description:
+      "Post-visit guest survey with rating sliders, an occasion select, a comments box, and a progress bar",
     category: "Forms",
     prompt:
-      "Customer feedback survey with Select fields for 1-5 rating scales, Input fields for free-text comments, Checkboxes for multiple-choice questions, and Tabs for the survey steps",
+      "Post-visit guest feedback survey with sliders for rating the food, service, and atmosphere from 1 to 5, a select for the occasion they were celebrating, checkboxes for what they would come back for, a text area for anything else they want to tell the kitchen, and a progress bar showing how far through the survey they are",
   },
 
   // Data Display
@@ -156,10 +157,10 @@ export const TEMPLATES: readonly Template[] = [
   {
     id: "preferences-panel",
     title: "Preferences Panel",
-    description: "Settings screen with toggle switches and a theme tab switcher",
+    description: "Settings screen with toggle switches and a segmented theme switcher",
     category: "Forms",
     prompt:
-      "User preferences screen with a list of Toggles for feature settings and Tabs to switch between light, dark, and system theme",
+      "User preferences screen with a list of toggles for feature settings and a segmented control to switch between light, dark, and system theme",
   },
 
   // Feedback
@@ -194,10 +195,10 @@ export const TEMPLATES: readonly Template[] = [
   {
     id: "capacity-monitor",
     title: "Capacity Monitor",
-    description: "Storage and quota usage as headline counters with status badges",
+    description: "Covers booked against each room's limit as meters with warning badges",
     category: "Feedback",
     prompt:
-      "System capacity monitor showing storage, memory, and quota usage as Stat counters beside their limits, with a Badge in a warning state when nearing capacity",
+      "Tonight's capacity monitor for a restaurant, showing covers booked against the limit for the dining room, the bar, and the patio as meters, each with a badge that turns to a warning once that room is nearly full",
   },
 
   // Data Display (continued)
@@ -294,10 +295,11 @@ export const TEMPLATES: readonly Template[] = [
   {
     id: "command-search-palette",
     title: "Command Search Palette",
-    description: "Command search with a combobox and tooltip explanations for unavailable commands",
+    description:
+      "Command palette with hover previews of guests and tooltip explanations for unavailable commands",
     category: "Feedback",
     prompt:
-      "Command search Dialog for quickly jumping to actions and pages, with a Combobox of results, a Text description of each result, and disabled-state Tooltips explaining why an unavailable command can't be run",
+      "Command palette for a restaurant manager to jump to tonight's reservations, the floor plan, or a guest's profile by typing, with a hover card previewing each guest result and a tooltip on any unavailable command explaining why it can't be run right now",
   },
   {
     id: "delete-confirmation-flow",
@@ -370,6 +372,44 @@ export const TEMPLATES: readonly Template[] = [
     category: "Data Display",
     prompt:
       "Activity log panel showing a long feed of recent events inside a fixed-height ScrollArea, so the feed scrolls independently without scrolling the page itself",
+  },
+  {
+    id: "floor-plan-browser",
+    title: "Floor Plan Browser",
+    description:
+      "Venue, rooms, and tables as an expandable tree with a right-click menu on each table",
+    category: "Data Display",
+    prompt:
+      "Floor plan browser for a restaurant shown as a tree, with the venue at the top, its rooms beneath it, and each room's tables inside, plus a right-click menu on any table to rename it, move it to another room, or take it out of service",
+  },
+
+  // Forms (continued)
+  {
+    id: "menu-item-editor",
+    title: "Menu Item Editor",
+    description: "Add-a-dish screen with a plate photo, price, description, and dietary tags",
+    category: "Forms",
+    prompt:
+      "Add-a-dish screen for a restaurant menu with a photo upload for the plate, fields for the name and price, a text area for the description, and a tags field for dietary labels like vegan, gluten-free, and contains nuts",
+  },
+  {
+    id: "guest-list-import",
+    title: "Guest List Import",
+    description:
+      "Guest spreadsheet upload with import progress and a table of the rows that need fixing",
+    category: "Forms",
+    prompt:
+      "Guest list import screen where a manager drops in a CSV file exported from their old booking system, watches a progress bar while the rows are checked, and then sees a table of the rows that could not be imported, each with a short tag naming the reason, such as missing phone number or duplicate guest",
+  },
+
+  // Dashboards (continued)
+  {
+    id: "manager-back-office",
+    title: "Manager Back Office",
+    description: "Staff app home with a sidebar, a theme toggle, and tonight's headline numbers",
+    category: "Dashboards",
+    prompt:
+      "Back-office home screen for a restaurant manager with a sidebar linking to Reservations, Floor plan, Guests, and Reports, a light and dark theme toggle in the top bar, and tonight's covers, open tables, and no-shows as headline numbers",
   },
 ] as const;
 

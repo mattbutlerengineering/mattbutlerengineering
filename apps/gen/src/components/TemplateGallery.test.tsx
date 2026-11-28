@@ -91,9 +91,9 @@ describe("TemplateGallery", () => {
 
   it("renders per-category sidebar counts matching the template catalog", () => {
     render(<TemplateGallery {...defaultProps} />);
-    expect(screen.getByRole("button", { name: /^Dashboards/ }).textContent).toContain("3");
-    expect(screen.getByRole("button", { name: /^Forms/ }).textContent).toContain("10");
-    expect(screen.getByRole("button", { name: /^Data Display/ }).textContent).toContain("12");
+    expect(screen.getByRole("button", { name: /^Dashboards/ }).textContent).toContain("4");
+    expect(screen.getByRole("button", { name: /^Forms/ }).textContent).toContain("12");
+    expect(screen.getByRole("button", { name: /^Data Display/ }).textContent).toContain("13");
     expect(screen.getByRole("button", { name: /^Marketing/ }).textContent).toContain("6");
     expect(screen.getByRole("button", { name: /^Feedback/ }).textContent).toContain("7");
   });
