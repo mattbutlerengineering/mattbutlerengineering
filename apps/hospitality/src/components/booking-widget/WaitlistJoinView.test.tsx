@@ -175,6 +175,28 @@ describe("WaitlistJoinView", () => {
     expect(screen.getByTestId("input-error")).toBeDefined();
   });
 
+  it("accepts a short, non-US phone number the server itself accepts (#validatePhone mirrors >=7 digits)", async () => {
+    const onJoined = vi.fn();
+    mockApi.publicVenue.joinWaitlist.mockResolvedValue({
+      statusToken: "tok-2",
+      position: 1,
+      estimatedWaitMinutes: 10,
+    });
+
+    render(<WaitlistJoinView {...DEFAULT_PROPS} onJoined={onJoined} />);
+    fireEvent.change(screen.getByTestId("input-name"), { target: { value: "Jane Doe" } });
+    fireEvent.change(screen.getByTestId("input-phone"), { target: { value: "555-1234" } });
+    fireEvent.click(screen.getByText(/Join Waitlist/i));
+
+    await waitFor(() => {
+      expect(onJoined).toHaveBeenCalled();
+    });
+    expect(mockApi.publicVenue.joinWaitlist).toHaveBeenCalledWith(
+      "test-venue",
+      expect.objectContaining({ guestPhone: "555-1234" })
+    );
+  });
+
   it("calls onBack when back button is clicked", () => {
     const onBack = vi.fn();
     render(<WaitlistJoinView {...DEFAULT_PROPS} onBack={onBack} />);
