@@ -128,8 +128,8 @@ export interface ProductionHealthSensor {
 /**
  * `lighthouse` sensor entry shape — see `scripts/sensors-registry.mjs`'s
  * `lighthouse` registry entry, which reads the newest summary row written by
- * `.github/workflows/lighthouse.yml`. It carries that one row only: there is
- * no previous row or delta in the entry, so nothing here can state a trend.
+ * `.github/workflows/lighthouse.yml`, plus `previous` — the row before it —
+ * once a second collection exists (#10350); with one row, nothing can state a trend.
  * Scores are 0–1; a category Lighthouse could not score is absent.
  */
 export interface LighthouseSensor {
@@ -142,6 +142,13 @@ export interface LighthouseSensor {
     readonly scores?: Readonly<Record<string, number>>;
     readonly last_audit?: string | null;
   }>;
+  readonly previous?: {
+    readonly collected_on?: string | null;
+    readonly surfaces?: ReadonlyArray<{
+      readonly url?: string;
+      readonly scores?: Readonly<Record<string, number>>;
+    }>;
+  };
 }
 
 /**
@@ -278,6 +285,22 @@ export type LighthouseRoute = { readonly url: string } & {
   readonly [K in LighthouseCategoryKey]: LighthouseScore | null;
 };
 
+/**
+ * Change since the previous collection. Routes are matched by URL; a category
+ * missing a score on either side has no entry, so it never reads as a change
+ * from zero.
+ */
+export interface LighthouseTrend {
+  /** Date (YYYY-MM-DD) of the previous collection, when it said. */
+  readonly previousOn: string | null;
+  /** Per matched route, the signed change in points for each category scored on both sides. */
+  readonly changes: Readonly<Record<string, Partial<Record<LighthouseCategoryKey, number>>>>;
+  /** Routes measured now but not in the previous collection. */
+  readonly newRoutes: readonly string[];
+  /** Routes in the previous collection but not measured now. */
+  readonly droppedRoutes: readonly string[];
+}
+
 /** Safe view model for the lighthouse panel — empty when unavailable. */
 export interface LighthouseMetrics {
   readonly available: boolean;
@@ -286,6 +309,8 @@ export interface LighthouseMetrics {
   /** Date (YYYY-MM-DD) of the collection the routes come from. */
   readonly collectedOn: string | null;
   readonly routes: ReadonlyArray<LighthouseRoute>;
+  /** Null unless the sensor carried a previous collection to compare with. */
+  readonly trend: LighthouseTrend | null;
   /** Per category, the routes scoring below the good band. Categories with none are omitted. */
   readonly belowGood: ReadonlyArray<{ readonly label: string; readonly urls: readonly string[] }>;
 }
@@ -475,6 +500,49 @@ function readDate(value: unknown): string | null {
   return Number.isNaN(Date.parse(text)) ? null : text;
 }
 
+/** Builds the trend against the sensor's previous collection; null when it has none. */
+function normalizeLighthouseTrend(
+  lighthouse: Record<string, unknown>,
+  routes: ReadonlyArray<LighthouseRoute>
+): LighthouseTrend | null {
+  const previous = asRecord(lighthouse.previous);
+  const rawPrevious = Array.isArray(previous.surfaces) ? previous.surfaces : [];
+  const previousRoutes = rawPrevious
+    .map(asRecord)
+    .filter((s) => readString(s.url) != null)
+    .map((s) => {
+      const scores = asRecord(s.scores);
+      return {
+        url: readString(s.url) ?? "",
+        ...Object.fromEntries(
+          LIGHTHOUSE_CATEGORIES.map(({ key }) => [key, toLighthouseScore(scores[key])])
+        ),
+      } as LighthouseRoute;
+    });
+  if (previousRoutes.length === 0) return null;
+
+  const before = new Map(previousRoutes.map((route) => [route.url, route]));
+  const changes: Record<string, Partial<Record<LighthouseCategoryKey, number>>> = {};
+  for (const route of routes) {
+    const earlier = before.get(route.url);
+    if (earlier == null) continue;
+    const routeChanges: Partial<Record<LighthouseCategoryKey, number>> = {};
+    for (const { key } of LIGHTHOUSE_CATEGORIES) {
+      const now = route[key];
+      const then = earlier[key];
+      if (now != null && then != null) routeChanges[key] = now.value - then.value;
+    }
+    changes[route.url] = routeChanges;
+  }
+  const nowUrls = new Set(routes.map((route) => route.url));
+  return {
+    previousOn: readDate(previous.collected_on),
+    changes,
+    newRoutes: routes.filter((route) => !before.has(route.url)).map((route) => route.url),
+    droppedRoutes: previousRoutes.filter((route) => !nowUrls.has(route.url)).map((r) => r.url),
+  };
+}
+
 /** Extracts the safe view model for the lighthouse panel from the raw sensor entry. */
 function normalizeLighthouse(sensors: Record<string, unknown>): LighthouseMetrics {
   const lighthouse = asRecord(sensors.lighthouse);
@@ -502,6 +570,7 @@ function normalizeLighthouse(sensors: Record<string, unknown>): LighthouseMetric
     // Every surface of one row carries that row's date.
     collectedOn: readDate(surfaces[0]?.last_audit),
     routes,
+    trend: available ? normalizeLighthouseTrend(lighthouse, routes) : null,
     belowGood: LIGHTHOUSE_CATEGORIES.map(({ key, label }) => ({
       label,
       urls: routes

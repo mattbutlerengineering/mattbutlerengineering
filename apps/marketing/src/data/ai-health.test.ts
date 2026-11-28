@@ -674,6 +674,72 @@ describe("normalizeSensorReport — lighthouse (#9656)", () => {
     }
   );
 
+  describe("trend since the previous collection (#10350)", () => {
+    const current = [
+      {
+        url: "/a.html",
+        scores: { performance: 0.9, a11y: 1, seo: 0.63 },
+        last_audit: "2026-11-23",
+      },
+      { url: "/new.html", scores: { performance: 0.8 }, last_audit: "2026-11-23" },
+    ];
+    const withPrevious = (previous: unknown) =>
+      normalizeSensorReport(report({ available: true, surfaces: current, previous })).lighthouse;
+
+    it("has no trend with one collection", () => {
+      expect(withPrevious(undefined).trend).toBeNull();
+    });
+
+    it("states the change per matched route and category in points", () => {
+      const { trend } = withPrevious({
+        collected_on: "2026-11-16",
+        surfaces: [{ url: "/a.html", scores: { performance: 0.99, a11y: 1, seo: 0.63 } }],
+      });
+      expect(trend?.previousOn).toBe("2026-11-16");
+      expect(trend?.changes["/a.html"]).toEqual({ performance: -9, a11y: 0, seo: 0 });
+    });
+
+    it("gives a route with no earlier score no change, and lists it as new", () => {
+      const { trend } = withPrevious({
+        collected_on: "2026-11-16",
+        surfaces: [{ url: "/a.html", scores: { performance: 0.99 } }],
+      });
+      expect(trend?.changes["/new.html"]).toBeUndefined();
+      expect(trend?.newRoutes).toEqual(["/new.html"]);
+    });
+
+    it("lists a route that was dropped since the previous collection", () => {
+      const { trend } = withPrevious({
+        collected_on: "2026-11-16",
+        surfaces: [
+          { url: "/a.html", scores: { performance: 0.99 } },
+          { url: "/gone.html", scores: { performance: 0.5 } },
+        ],
+      });
+      expect(trend?.droppedRoutes).toEqual(["/gone.html"]);
+    });
+
+    it("gives no change for a category unscored on either side", () => {
+      const { trend } = withPrevious({
+        collected_on: "2026-11-16",
+        surfaces: [{ url: "/a.html", scores: { performance: 0.99, seo: 0.5 } }],
+      });
+      // a11y unscored before; seo scored before, but present now: change; best-practices unscored both.
+      expect(trend?.changes["/a.html"]).toEqual({ performance: -9, seo: 13 });
+      const reverse = normalizeSensorReport(
+        report({
+          available: true,
+          surfaces: [{ url: "/a.html", scores: { performance: 0.9 } }],
+          previous: {
+            collected_on: "2026-11-16",
+            surfaces: [{ url: "/a.html", scores: { performance: 0.9, seo: 0.5 } }],
+          },
+        })
+      ).lighthouse.trend;
+      expect(reverse?.changes["/a.html"]).toEqual({ performance: 0 });
+    });
+  });
+
   it("explains the registry's summary_missing reason", () => {
     const { lighthouse } = normalizeSensorReport(
       report({ available: false, reason: "summary_missing" })
@@ -703,6 +769,7 @@ describe("normalizeSensorReport — lighthouse (#9656)", () => {
         unavailableReason: null,
         collectedOn: null,
         routes: [],
+        trend: null,
         belowGood: [],
       });
     }

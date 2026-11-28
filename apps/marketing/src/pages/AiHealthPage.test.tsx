@@ -850,6 +850,47 @@ describe("AiHealthPage", () => {
       expect(panel.queryByText(/since|previous|trend|change/i)).not.toBeInTheDocument();
     });
 
+    describe("change since the previous collection (#10350)", () => {
+      const surfaces = [
+        { url: "/a.html", scores: { performance: 0.9, a11y: 1 }, last_audit: "2026-11-23" },
+        { url: "/b.html", scores: { performance: 0.99 }, last_audit: "2026-11-23" },
+        { url: "/new.html", scores: { performance: 0.8 }, last_audit: "2026-11-23" },
+      ];
+
+      it("says each change in words and signed points, naming the previous date", async () => {
+        const panel = await renderPanel({
+          available: true,
+          surfaces,
+          previous: {
+            collected_on: "2026-11-16",
+            surfaces: [
+              { url: "/a.html", scores: { performance: 0.99, a11y: 1 } },
+              { url: "/b.html", scores: { performance: 0.9 } },
+              { url: "/gone.html", scores: { performance: 0.5 } },
+            ],
+          },
+        });
+        expect(panel.getByText(/Change since November 16, 2026/)).toBeInTheDocument();
+        expect(panel.getByText("/a.html Performance: down 9 (−9)")).toBeInTheDocument();
+        expect(panel.getByText("/b.html Performance: up 9 (+9)")).toBeInTheDocument();
+        expect(panel.queryByText(/a11y|Accessibility: /i)).not.toBeInTheDocument();
+        expect(panel.getByText(/No earlier score for: \/new\.html/)).toBeInTheDocument();
+        expect(panel.getByText(/No longer measured: \/gone\.html/)).toBeInTheDocument();
+      });
+
+      it("says nothing moved when every matched score is unchanged", async () => {
+        const panel = await renderPanel({
+          available: true,
+          surfaces: [surfaces[0]],
+          previous: {
+            collected_on: "2026-11-16",
+            surfaces: [{ url: "/a.html", scores: { performance: 0.9, a11y: 1 } }],
+          },
+        });
+        expect(panel.getByText(/No score changed since November 16, 2026/)).toBeInTheDocument();
+      });
+    });
+
     it("shows a low score as low: the number, a text band, and a count of affected routes", async () => {
       const panel = await renderPanel(REAL_LIGHTHOUSE_SENSOR);
       const acmm = within(panel.getByText("/acmm.html").closest("tr")!);
