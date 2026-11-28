@@ -167,10 +167,16 @@ export function shouldFailFast(state, triggerEvent, hasCheckRuns) {
  * expects: `"true"` -> `true`, `"false"` -> `false`, anything else
  * (missing, empty) -> `undefined` ("unverified", never "verified empty").
  *
+ * Not exported: the only caller is the CLI block below. deploy-services.yml's
+ * `Wait for CI` job checks out the circuit-breaker ref into `.circuit-state`
+ * (`path:`), and knip's github-actions plugin resolves that job's `run:`
+ * script paths against it — so this file is no longer discovered as a knip
+ * entry and every export here is checked for a real consumer (#10378).
+ *
  * @param {string|undefined} arg
  * @returns {boolean|undefined}
  */
-export function parseHasCheckRuns(arg) {
+function parseHasCheckRuns(arg) {
   if (arg === "true") return true;
   if (arg === "false") return false;
   return undefined;

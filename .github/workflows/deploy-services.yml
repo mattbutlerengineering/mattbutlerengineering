@@ -79,7 +79,12 @@ jobs:
           sparse-checkout-cone-mode: false
           ref: circuit-breaker-state
           # A second checkout must land in its own directory: without `path`
-          # it would wipe the main checkout above.
+          # it would wipe the main checkout above. Side effect to know about:
+          # knip's github-actions plugin resolves this job's `run:` script
+          # paths against the last checkout path, so scripts this job runs
+          # (scripts/deploy-ci-precondition.mjs) are no longer knip ENTRIES.
+          # Their exports must each have a real consumer or `check:knip`
+          # fails on an unused export (#10378).
           path: .circuit-state
 
       - name: Check state
