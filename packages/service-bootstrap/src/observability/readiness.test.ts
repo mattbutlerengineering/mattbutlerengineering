@@ -1,6 +1,13 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { createReadinessTracker, registerStandardChecks } from "./readiness.js";
 import { buildJwksUrl } from "./auth0-jwks.js";
+
+// Safety net for tests below that call vi.useFakeTimers(): an assertion
+// failure before their own vi.useRealTimers() would otherwise leak fake
+// timers into later tests.
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("createReadinessTracker", () => {
   it("returns not ready when no checks are registered", async () => {
@@ -111,7 +118,11 @@ describe("createReadinessTracker", () => {
       callOrder.push("fast-end");
     });
 
-    await tracker.evaluate();
+    vi.useFakeTimers();
+    const snapshotPromise = tracker.evaluate();
+    await vi.advanceTimersByTimeAsync(50);
+    await snapshotPromise;
+    vi.useRealTimers();
 
     // Both checks should start before either finishes
     expect(callOrder[0]).toBe("slow-start");
@@ -169,7 +180,11 @@ describe("registerStandardChecks", () => {
       fetchFn: mockFetch,
     });
 
-    const snapshot = await tracker.evaluate();
+    vi.useFakeTimers();
+    const snapshotPromise = tracker.evaluate();
+    await vi.advanceTimersByTimeAsync(50);
+    const snapshot = await snapshotPromise;
+    vi.useRealTimers();
 
     expect(snapshot.ready).toBe(true);
     expect(snapshot.checks[0]).toEqual({ name: "database", status: "ok" });
@@ -190,7 +205,11 @@ describe("registerStandardChecks", () => {
       fetchFn: mockFetch,
     });
 
-    const snapshot = await tracker.evaluate();
+    vi.useFakeTimers();
+    const snapshotPromise = tracker.evaluate();
+    await vi.advanceTimersByTimeAsync(50);
+    const snapshot = await snapshotPromise;
+    vi.useRealTimers();
 
     expect(snapshot.ready).toBe(true);
     expect(snapshot.checks[1]).toEqual({ name: "auth", status: "ok" });
@@ -210,7 +229,11 @@ describe("registerStandardChecks", () => {
       fetchFn: mockFetch,
     });
 
-    const snapshot = await tracker.evaluate();
+    vi.useFakeTimers();
+    const snapshotPromise = tracker.evaluate();
+    await vi.advanceTimersByTimeAsync(50);
+    const snapshot = await snapshotPromise;
+    vi.useRealTimers();
 
     expect(snapshot.ready).toBe(false);
     expect(snapshot.checks[0]).toEqual({
@@ -242,7 +265,11 @@ describe("registerStandardChecks", () => {
       jwksTimeoutMs: 10,
     });
 
-    const snapshot = await tracker.evaluate();
+    vi.useFakeTimers();
+    const snapshotPromise = tracker.evaluate();
+    await vi.advanceTimersByTimeAsync(100);
+    const snapshot = await snapshotPromise;
+    vi.useRealTimers();
 
     expect(snapshot.ready).toBe(false);
     expect(snapshot.checks[1]).toMatchObject({
@@ -262,7 +289,11 @@ describe("registerStandardChecks", () => {
       fetchFn: mockFetch,
     });
 
-    const snapshot = await tracker.evaluate();
+    vi.useFakeTimers();
+    const snapshotPromise = tracker.evaluate();
+    await vi.advanceTimersByTimeAsync(50);
+    const snapshot = await snapshotPromise;
+    vi.useRealTimers();
 
     expect(snapshot.ready).toBe(false);
     expect(snapshot.checks[1]).toEqual({
