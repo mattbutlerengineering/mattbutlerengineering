@@ -2,6 +2,7 @@
  * #10425: gate daily-site-audit issues at intake. The four fixtures are the real
  * bodies of #10394, #10395, #10396 and #10421 (all non-defects), copied verbatim.
  */
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import {
   analyze,
@@ -297,6 +298,21 @@ describe("analyze edge cases", () => {
     expect(text).toContain("<!-- audit-intake -->");
     expect(text).toContain("#9957");
     expect(text).toContain("needs-evidence");
+  });
+});
+
+describe("workflow concurrency (#10468)", () => {
+  const yml = readFileSync(
+    new URL("../../.github/workflows/audit-intake.yml", import.meta.url),
+    "utf8"
+  );
+  it("has no workflow-level concurrency, so skipped runs cannot cancel an effective one", () => {
+    expect(yml).not.toMatch(/^concurrency:/m);
+  });
+  it("keeps the per-issue concurrency group on the job", () => {
+    expect(yml).toMatch(
+      /^ {4}concurrency:\n {6}group: audit-intake-\$\{\{ github\.event\.issue\.number \}\}\n {6}cancel-in-progress: false/m
+    );
   });
 });
 

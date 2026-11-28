@@ -7,8 +7,8 @@ name: audit-intake
 # recently closed issues, and documented by-design behaviour. On a finding it posts
 # one comment, adds `needs-evidence` and removes `ready`, so no worker run is spent.
 #
-# Also runs when `ready` is added: auto-label.yml adds `ready` to [Audit] issues
-# after they open, and would otherwise win the race against this workflow.
+# Also runs when a non-bot actor adds `ready` (the filing app at creation, or a human).
+# auto-label's own `ready` uses GITHUB_TOKEN and cannot trigger this.
 
 on:
   issues:
@@ -17,12 +17,13 @@ on:
 permissions:
   issues: write
 
-concurrency:
-  group: audit-intake-${{ github.event.issue.number }}
-  cancel-in-progress: false
-
 jobs:
   intake:
+    # Job level, not workflow level: a run whose job is skipped never takes the group,
+    # so an unrelated `labeled` event cannot cancel a pending effective run.
+    concurrency:
+      group: audit-intake-${{ github.event.issue.number }}
+      cancel-in-progress: false
     if: >-
       contains(github.event.issue.body, 'Found by the daily site audit') &&
       !contains(toJSON(github.event.issue.labels.*.name), 'needs-evidence') &&
