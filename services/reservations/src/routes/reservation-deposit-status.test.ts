@@ -183,4 +183,86 @@ describe("GET /api/v1/reservations/:id/deposit-status", () => {
     expect(missing.json()).toEqual(otherVenue.json());
     expect(mockDepositDb.findUnique).not.toHaveBeenCalled();
   });
+
+  // Wire-contract pins for the move onto a typed endpoint definition (#9657):
+  // exact bodies, so a serializer or status change cannot pass unnoticed.
+  describe("wire contract", () => {
+    it("serializes set optional fields and JSON content type", async () => {
+      mockDepositDb.findUnique.mockResolvedValue({
+        ...row,
+        status: "uncollectable",
+        uncollectableAt: new Date("2026-11-23T10:00:00.000Z"),
+        postCaptureRefundCents: 700,
+        refundAmountCents: null,
+      });
+
+      const response = await app.inject({ method: "GET", url: URL, headers: AUTH });
+
+      expect(response.headers["content-type"]).toBe("application/json; charset=utf-8");
+      expect(response.body).toBe(
+        JSON.stringify({
+          data: {
+            status: "uncollectable",
+            amountCents: 5000,
+            currency: "usd",
+            heldAt: "2026-11-20T10:00:00.000Z",
+            appliedAt: "2026-11-21T10:00:00.000Z",
+            refundedAt: "2026-11-22T10:00:00.000Z",
+            forfeitedAt: null,
+            uncollectableAt: "2026-11-23T10:00:00.000Z",
+            postCaptureRefundCents: 700,
+            refundAmountCents: null,
+          },
+        })
+      );
+    });
+
+    it("answers the 401 problem body", async () => {
+      const response = await app.inject({ method: "GET", url: URL });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Missing or invalid authorization header",
+          "status": 401,
+          "title": "Unauthorized",
+          "type": "about:blank",
+        }
+      `);
+    });
+
+    it("answers the 403 problem body to a non-member", async () => {
+      lookup.mockResolvedValue(false);
+
+      const response = await app.inject({ method: "GET", url: URL, headers: AUTH });
+
+      expect(response.statusCode).toBe(403);
+      expect(response.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "You do not have access to this venue",
+          "status": 403,
+          "title": "Forbidden",
+          "type": "about:blank",
+        }
+      `);
+    });
+
+    it("answers a platform admin 404 for an unknown reservation", async () => {
+      asUser(["admin"]);
+      vi.mocked(resolveVenueId).mockResolvedValue(null);
+
+      const response = await app.inject({ method: "GET", url: URL, headers: AUTH });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Reservation not found",
+          "status": 404,
+          "title": "Not Found",
+          "type": "about:blank",
+        }
+      `);
+      expect(mockDepositDb.findUnique).not.toHaveBeenCalled();
+    });
+  });
 });

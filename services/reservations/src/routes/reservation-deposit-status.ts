@@ -1,35 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
-import type { DepositStatusView, ProblemDetails } from "@mbe/types";
+import { depositStatusEndpoints, type DepositStatusView } from "@mbe/types";
 import { requireAuth } from "@mbe/auth/fastify";
+import { registerEndpoint } from "@mbe/service-bootstrap";
 import { venueScoped } from "./venue-scope.js";
 import type { Deposit } from "../generated/prisma/index.js";
-
-const DEPOSIT_STATUSES = [
-  "pending",
-  "held",
-  "applied",
-  "refunded",
-  "partial_refunded",
-  "forfeited",
-  "uncollectable",
-];
-
-const nullableString = { type: ["string", "null"] };
-const nullableInteger = { type: ["integer", "null"] };
-
-/** The response allowlist: Fastify's serializer drops every property not named here. */
-const depositStatusProperties = {
-  status: { type: "string", enum: DEPOSIT_STATUSES },
-  amountCents: { type: "integer" },
-  currency: { type: "string" },
-  heldAt: nullableString,
-  appliedAt: nullableString,
-  refundedAt: nullableString,
-  forfeitedAt: nullableString,
-  uncollectableAt: nullableString,
-  postCaptureRefundCents: nullableInteger,
-  refundAmountCents: nullableInteger,
-};
 
 const iso = (value: Date | null): string | null => (value ? value.toISOString() : null);
 
@@ -52,51 +26,27 @@ function toDepositStatusView(deposit: Deposit): DepositStatusView {
 /**
  * Read-only deposit status for any venue member (#9558). The admin
  * `GET /api/v1/deposits` route stays admin-only because it returns Stripe ids
- * and sits beside the money-moving POSTs; this route answers only the
- * allowlisted fields above.
+ * and sits beside the money-moving POSTs; this route answers only the fields
+ * of `DepositStatusViewSchema`, the response allowlist: Fastify's serializer
+ * drops every property the endpoint definition does not name.
  */
 export const reservationDepositStatusRoutes: FastifyPluginAsync = async (fastify) => {
   const { depositService } = fastify.services;
 
-  fastify.get<{
-    Params: { id: string };
-    Reply: { data: DepositStatusView | null } | ProblemDetails;
-  }>(
-    "/:id/deposit-status",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Get a reservation's deposit status",
-        operationId: "getReservationDepositStatus",
-        description:
-          "Venue-member read of a reservation's deposit: status, amount, currency and " +
-          "lifecycle timestamps only. `data` is null when the reservation has no deposit. " +
-          "Never returns Stripe identifiers or payment details.",
-        tags: ["Reservations"],
-        security: [{ bearerAuth: [] }],
-        params: {
-          type: "object",
-          required: ["id"],
-          properties: { id: { type: "string" } },
-        },
-        response: {
-          200: {
-            description: "The deposit status, or null when there is no deposit",
-            type: "object",
-            properties: {
-              data: {
-                anyOf: [{ type: "object", properties: depositStatusProperties }, { type: "null" }],
-              },
-            },
-          },
-          401: { description: "Authentication required", $ref: "Error#" },
-          403: { description: "No access to the reservation's venue", $ref: "Error#" },
-          404: { description: "Reservation not found", $ref: "Error#" },
-        },
-      },
+  registerEndpoint(fastify, depositStatusEndpoints.get, {
+    docs: {
+      summary: "Get a reservation's deposit status",
+      operationId: "getReservationDepositStatus",
+      description:
+        "Venue-member read of a reservation's deposit: status, amount, currency and " +
+        "lifecycle timestamps only. `data` is null when the reservation has no deposit. " +
+        "Never returns Stripe identifiers or payment details.",
+      tags: ["Reservations"],
+      security: [{ bearerAuth: [] }],
     },
+    preHandler: requireAuth,
     // An unknown id and another venue's id are indistinguishable to a non-admin.
-    venueScoped(
+    handler: venueScoped(
       {
         venue: {
           entity: "reservation",
@@ -108,6 +58,6 @@ export const reservationDepositStatusRoutes: FastifyPluginAsync = async (fastify
         const deposit = await depositService.getByReservationId(request.params.id);
         return { data: deposit ? toDepositStatusView(deposit) : null };
       }
-    )
-  );
+    ),
+  });
 };

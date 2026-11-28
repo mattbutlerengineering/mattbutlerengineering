@@ -18,6 +18,8 @@ export {
 export { guestsEndpoints, GUESTS_PREFIX } from "./guests.js";
 export { availabilityConfigEndpoints, AVAILABILITY_CONFIG_PREFIX } from "./availability-config.js";
 export { holidayDecisionEndpoints } from "./holiday-decisions.js";
+export { accessTokenEndpoints } from "./access-tokens.js";
+export { depositStatusEndpoints, RESERVATION_DEPOSIT_STATUS_PATH } from "./deposit-status.js";
 export {
   endOfServiceEndpoints,
   END_OF_SERVICE_PATH,
