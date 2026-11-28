@@ -46,78 +46,54 @@ async function build(options: FeedbackRouteOptions): Promise<FastifyInstance> {
 
 describe("POST /api/gen/feedback", () => {
   let app: FastifyInstance;
-  const createIssue = vi.fn();
+  const sendFeedback = vi.fn();
 
   beforeEach(() => {
     currentUserId = "user-1";
-    createIssue.mockReset();
-    createIssue.mockResolvedValue({
-      number: 321,
-      url: "https://github.com/o/r/issues/321",
-    });
+    sendFeedback.mockReset();
   });
 
   afterEach(async () => {
     await app.close();
   });
 
-  it("files an issue and answers the standard envelope", async () => {
-    app = await build({ createIssue, isConfigured: () => true });
+  it("sends the feedback to the Sentry sink and answers 202, with no GitHub token set", async () => {
+    vi.stubEnv("FEEDBACK_GITHUB_TOKEN", "");
+    vi.stubEnv("GITHUB_TOKEN", "");
+    app = await build({ sendFeedback, isConfigured: () => true });
     const res = await app.inject({ method: "POST", url: "/api/gen/feedback", payload: VALID_BODY });
+    vi.unstubAllEnvs();
 
-    expect(res.statusCode).toBe(201);
-    expect(res.json()).toEqual({
-      success: true,
-      data: { issueNumber: 321, url: "https://github.com/o/r/issues/321" },
-      error: null,
+    expect(res.statusCode).toBe(202);
+    expect(res.json()).toEqual({ success: true, data: { accepted: true }, error: null });
+    expect(sendFeedback).toHaveBeenCalledOnce();
+    expect(sendFeedback.mock.calls[0]![0]).toEqual({
+      message: VALID_BODY.message,
+      email: undefined,
+      tags: {
+        feedbackType: "bug",
+        app: "hospitality",
+        route: "/timeline",
+        viewport: "1280x800",
+        version: "abc1234",
+        userId: "user-1",
+      },
     });
-    const input = createIssue.mock.calls[0]![0] as {
-      title: string;
-      body: string;
-      labels: string[];
-    };
-    expect(input.title).toBe(
-      "[Feedback] bug: The timeline freezes when I drag a booking onto a closed tab"
-    );
-    expect(input.labels).toEqual(["feedback", "needs-triage"]);
-    expect(input.labels).not.toContain("ready");
-    expect(input.body).toContain("hospitality");
-    expect(input.body).toContain("/timeline");
-    expect(input.body).toContain("user-1");
   });
 
-  it("never writes the reporter email into the issue", async () => {
-    app = await build({ createIssue, isConfigured: () => true });
+  it("forwards the optional reporter email to the sink", async () => {
+    app = await build({ sendFeedback, isConfigured: () => true });
     await app.inject({
       method: "POST",
       url: "/api/gen/feedback",
       payload: { ...VALID_BODY, email: "reporter@example.com" },
     });
 
-    const input = createIssue.mock.calls[0]![0] as { title: string; body: string };
-    expect(input.title).not.toContain("reporter@example.com");
-    expect(input.body).not.toContain("reporter@example.com");
-  });
-
-  it("neutralizes mentions and closing keywords in the message", async () => {
-    app = await build({ createIssue, isConfigured: () => true });
-    await app.inject({
-      method: "POST",
-      url: "/api/gen/feedback",
-      payload: {
-        ...VALID_BODY,
-        message: "ping @mattbutlerengineering and closes #12 ``` break out",
-      },
-    });
-
-    const input = createIssue.mock.calls[0]![0] as { title: string; body: string };
-    expect(input.body).not.toMatch(/@mattbutler/);
-    expect(input.body).not.toMatch(/#12/);
-    expect(input.body).toContain("````\n");
+    expect(sendFeedback.mock.calls[0]![0]).toMatchObject({ email: "reporter@example.com" });
   });
 
   it("rejects a too-short message with a friendly 400", async () => {
-    app = await build({ createIssue, isConfigured: () => true });
+    app = await build({ sendFeedback, isConfigured: () => true });
     const res = await app.inject({
       method: "POST",
       url: "/api/gen/feedback",
@@ -126,11 +102,11 @@ describe("POST /api/gen/feedback", () => {
 
     expect(res.statusCode).toBe(400);
     expect(res.json().detail).toMatch(/at least 10/);
-    expect(createIssue).not.toHaveBeenCalled();
+    expect(sendFeedback).not.toHaveBeenCalled();
   });
 
   it("rejects an over-length message with a friendly 400", async () => {
-    app = await build({ createIssue, isConfigured: () => true });
+    app = await build({ sendFeedback, isConfigured: () => true });
     const res = await app.inject({
       method: "POST",
       url: "/api/gen/feedback",
@@ -142,7 +118,7 @@ describe("POST /api/gen/feedback", () => {
   });
 
   it("rejects an unknown type", async () => {
-    app = await build({ createIssue, isConfigured: () => true });
+    app = await build({ sendFeedback, isConfigured: () => true });
     const res = await app.inject({
       method: "POST",
       url: "/api/gen/feedback",
@@ -154,43 +130,45 @@ describe("POST /api/gen/feedback", () => {
 
   it("answers 401 without a signed-in user", async () => {
     currentUserId = undefined;
-    app = await build({ createIssue, isConfigured: () => true });
+    app = await build({ sendFeedback, isConfigured: () => true });
     const res = await app.inject({ method: "POST", url: "/api/gen/feedback", payload: VALID_BODY });
 
     expect(res.statusCode).toBe(401);
-    expect(createIssue).not.toHaveBeenCalled();
+    expect(sendFeedback).not.toHaveBeenCalled();
   });
 
-  it("fails closed with 503 when no GitHub token is configured", async () => {
-    app = await build({ createIssue, isConfigured: () => false });
+  it("fails closed with 503 when Sentry is not initialised", async () => {
+    app = await build({ sendFeedback, isConfigured: () => false });
     const res = await app.inject({ method: "POST", url: "/api/gen/feedback", payload: VALID_BODY });
 
     expect(res.statusCode).toBe(503);
     expect(res.json().detail).toBe("Feedback is not available right now.");
-    expect(createIssue).not.toHaveBeenCalled();
+    expect(sendFeedback).not.toHaveBeenCalled();
   });
 
-  it("answers a retryable 502 when GitHub fails, without leaking the cause", async () => {
-    createIssue.mockRejectedValue(new Error("Bad credentials ghp_secret"));
-    app = await build({ createIssue, isConfigured: () => true });
+  it("answers a retryable 502 when the sink throws, without leaking the cause", async () => {
+    sendFeedback.mockImplementation(() => {
+      throw new Error("transport failed https://key@sentry.io/1");
+    });
+    app = await build({ sendFeedback, isConfigured: () => true });
     const res = await app.inject({ method: "POST", url: "/api/gen/feedback", payload: VALID_BODY });
 
     expect(res.statusCode).toBe(502);
-    expect(res.body).not.toContain("ghp_secret");
+    expect(res.body).not.toContain("sentry.io");
   });
 
   it("limits each user to 5 submissions per hour", async () => {
-    app = await build({ createIssue, isConfigured: () => true });
+    app = await build({ sendFeedback, isConfigured: () => true });
     const send = () =>
       app.inject({ method: "POST", url: "/api/gen/feedback", payload: VALID_BODY });
 
-    for (let i = 0; i < 5; i++) expect((await send()).statusCode).toBe(201);
+    for (let i = 0; i < 5; i++) expect((await send()).statusCode).toBe(202);
     const sixth = await send();
     expect(sixth.statusCode).toBe(429);
     expect(sixth.headers["retry-after"]).toBeDefined();
 
     currentUserId = "user-2";
-    expect((await send()).statusCode).toBe(201);
+    expect((await send()).statusCode).toBe(202);
   });
 });
 
@@ -201,9 +179,9 @@ describe("GET /api/gen/feedback/status", () => {
     await app.close();
   });
 
-  it("reports availability from the token check", async () => {
+  it("reports availability from the Sentry check", async () => {
     currentUserId = "user-1";
-    app = await build({ createIssue: vi.fn(), isConfigured: () => false });
+    app = await build({ sendFeedback: vi.fn(), isConfigured: () => false });
     const res = await app.inject({ method: "GET", url: "/api/gen/feedback/status" });
 
     expect(res.statusCode).toBe(200);

@@ -4756,7 +4756,7 @@
     "messageHint": "Mínimo 10 caracteres.",
     "messageTooShort": "Escribe al menos 10 caracteres.",
     "emailLabel": "Correo para dar seguimiento",
-    "emailHint": "Opcional. Nunca se publica.",
+    "emailHint": "Opcional. Solo se usa para responderte. Los comentarios se envían a nuestro servicio de seguimiento de errores (Sentry) y nunca se publican.",
     "emailInvalid": "Ingresa un correo válido.",
     "contextHeading": "Incluiremos:",
     "context": {
@@ -4774,7 +4774,7 @@
     "errorTitle": "No pudimos enviar tus comentarios",
     "errorBody": "Tu mensaje sigue aquí. Revisa tu conexión e inténtalo de nuevo.",
     "successTitle": "Gracias, lo recibimos",
-    "successBody": "Registrado como la incidencia #{{number}}."
+    "successBody": "Nuestro equipo lo leerá."
   },
   "terminology": {
     "title": "Terminología",

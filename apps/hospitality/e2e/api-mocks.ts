@@ -566,18 +566,14 @@ export async function mockApi(page: Page): Promise<SseMock> {
   );
   await page.route("**/api/v1/users/me/preferences", (route) => jsonResponse(route, "user-me"));
 
-  // In-app feedback (agent-api). The GitHub call is never reached from a spec:
-  // the status probe says it is available and a submit answers a fixed issue.
+  // In-app feedback (agent-api). No Sentry event is sent from a spec:
+  // the status probe says it is available and a submit is acknowledged.
   await page.route("**/api/gen/feedback/status", (route) => jsonOk(route, { available: true }));
   await page.route("**/api/gen/feedback", (route) =>
     route.fulfill({
-      status: 201,
+      status: 202,
       contentType: "application/json",
-      body: JSON.stringify({
-        success: true,
-        data: { issueNumber: 4242, url: "https://github.com/o/r/issues/4242" },
-        error: null,
-      }),
+      body: JSON.stringify({ success: true, data: { accepted: true }, error: null }),
     })
   );
   await page.route("**/api/v1/users?*", (route) => {

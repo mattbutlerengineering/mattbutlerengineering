@@ -4756,7 +4756,7 @@
     "messageHint": "Au moins 10 caractères.",
     "messageTooShort": "Écrivez au moins 10 caractères.",
     "emailLabel": "Courriel pour le suivi",
-    "emailHint": "Facultatif. Il n'est jamais publié.",
+    "emailHint": "Facultatif. Utilisé seulement pour vous répondre. Les commentaires sont envoyés à notre service de suivi des erreurs (Sentry) et ne sont jamais publiés.",
     "emailInvalid": "Entrez une adresse courriel valide.",
     "contextHeading": "Nous joindrons :",
     "context": {
@@ -4774,7 +4774,7 @@
     "errorTitle": "Nous n'avons pas pu envoyer vos commentaires",
     "errorBody": "Votre message est toujours là. Vérifiez votre connexion et réessayez.",
     "successTitle": "Merci, c'est bien reçu",
-    "successBody": "Enregistré sous le ticket #{{number}}."
+    "successBody": "Notre équipe le lira."
   },
   "terminology": {
     "title": "Terminologie",

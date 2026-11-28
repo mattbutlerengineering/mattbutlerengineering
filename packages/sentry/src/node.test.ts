@@ -1,22 +1,37 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const { mockSentryInit, mockWithScope, mockCaptureException, mockCaptureMessage } = vi.hoisted(
-  () => ({
-    mockSentryInit: vi.fn(),
-    mockWithScope: vi.fn(),
-    mockCaptureException: vi.fn(),
-    mockCaptureMessage: vi.fn(),
-  })
-);
+const {
+  mockSentryInit,
+  mockWithScope,
+  mockCaptureException,
+  mockCaptureMessage,
+  mockCaptureFeedback,
+  mockGetClient,
+} = vi.hoisted(() => ({
+  mockSentryInit: vi.fn(),
+  mockWithScope: vi.fn(),
+  mockCaptureException: vi.fn(),
+  mockCaptureMessage: vi.fn(),
+  mockCaptureFeedback: vi.fn(),
+  mockGetClient: vi.fn(),
+}));
 
 vi.mock("@sentry/node", () => ({
   init: mockSentryInit,
   withScope: mockWithScope,
   captureException: mockCaptureException,
   captureMessage: mockCaptureMessage,
+  captureFeedback: mockCaptureFeedback,
+  getClient: mockGetClient,
 }));
 
-import { captureHandledError, captureRequestError, initSentry } from "./node.js";
+import {
+  captureHandledError,
+  captureRequestError,
+  captureUserFeedback,
+  initSentry,
+  isSentryActive,
+} from "./node.js";
 
 // Helper to build a fake Fastify instance for plugin testing
 function buildFakeFastify() {
@@ -567,5 +582,44 @@ describe("captureHandledError", () => {
     expect(fakeScope.setTag).toHaveBeenCalledWith("transition", "modified");
     expect(fakeScope.setTag).toHaveBeenCalledWith("port", "messaging");
     expect(mockCaptureException).toHaveBeenCalledWith(error);
+  });
+});
+
+describe("captureUserFeedback", () => {
+  it("sends a Sentry user feedback event with the tags on its scope", () => {
+    const fakeScope = { setTag: vi.fn() };
+    mockWithScope.mockImplementation((fn: (scope: typeof fakeScope) => void) => fn(fakeScope));
+
+    captureUserFeedback({
+      message: "The timeline froze",
+      email: "a@example.com",
+      tags: { feedbackType: "bug", route: "/timeline" },
+    });
+
+    expect(fakeScope.setTag).toHaveBeenCalledWith("feedbackType", "bug");
+    expect(fakeScope.setTag).toHaveBeenCalledWith("route", "/timeline");
+    expect(mockCaptureFeedback).toHaveBeenCalledWith({
+      message: "The timeline froze",
+      email: "a@example.com",
+    });
+  });
+
+  it("omits the email when none was given", () => {
+    mockWithScope.mockImplementation((fn: (scope: { setTag: () => void }) => void) =>
+      fn({ setTag: vi.fn() })
+    );
+
+    captureUserFeedback({ message: "No contact given", tags: {} });
+
+    expect(mockCaptureFeedback).toHaveBeenCalledWith({ message: "No contact given" });
+  });
+});
+
+describe("isSentryActive", () => {
+  it("is true only when a Sentry client exists", () => {
+    mockGetClient.mockReturnValue(undefined);
+    expect(isSentryActive()).toBe(false);
+    mockGetClient.mockReturnValue({ getDsn: () => undefined });
+    expect(isSentryActive()).toBe(true);
   });
 });
