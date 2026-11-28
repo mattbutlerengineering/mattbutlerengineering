@@ -150,7 +150,9 @@ test.describe("Availability hub", () => {
     await expect(page.getByRole("textbox", { name: /Seasonal hours name/ })).toBeVisible();
     await back();
     await edit(3, "Edit Special dates and holidays").click();
-    await expect(layer("Special dates")).toBeChecked();
+    // Special dates and holidays is a page of its own (#9944 S2c), no longer a layer of the calendar.
+    await expect(page).toHaveURL(/\/availability\/special-dates$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Special dates" })).toBeVisible();
     await back();
     // Closures and pauses is a page of its own (L3.2).
     await edit(4, "View Closures and pauses").click();

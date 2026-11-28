@@ -243,10 +243,10 @@ test.describe("Setup hierarchy: the layered Availability page", () => {
     await rail(page).getByRole("link", { name: "Seasonal hours" }).click();
     await expect(page).toHaveURL(/\/availability\/seasonal$/);
 
-    // Special dates: the Special dates layer.
+    // Special dates: a page of its own (#9944 S2c), no longer a layer of the calendar.
     await rail(page).getByRole("link", { name: "Special dates" }).click();
     await expect(page).toHaveURL(/\/availability\/special-dates/);
-    await expect(layerOption(page, "Special dates")).toBeChecked();
+    await expect(page.getByRole("heading", { level: 1, name: "Special dates" })).toBeVisible();
 
     // Booking: its drawer, at the address the Availability hub opens it at (availability-hub C2.5).
     await rail(page).getByRole("link", { name: "Booking rules" }).click();
