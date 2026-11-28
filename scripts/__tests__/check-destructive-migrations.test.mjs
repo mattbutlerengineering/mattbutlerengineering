@@ -155,45 +155,62 @@ describe("check-destructive-migrations", () => {
 
   describe("CLI against a fixture repo (#10143)", () => {
     const MIGRATION = "services/users-api/prisma/migrations/20260101_x/migration.sql";
-    let dir;
+    // #10447: fixture setup (several git spawns) plus a cold node start exceeds
+    // the global 15 s test budget under a parallel full-suite run. The test
+    // timeout sits well above the child timeout so a hung child fails via
+    // `result.error`, not via an opaque vitest timeout.
+    const TEST_TIMEOUT_MS = 45000;
+    const CHILD_TIMEOUT_MS = 30000;
+    const dirs = [];
     afterEach(() => {
-      if (dir) fs.rmSync(dir, { recursive: true, force: true });
-      dir = undefined;
+      for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
     });
 
-    test("blocks an unapproved destructive migration committed since origin/main", () => {
-      dir = fixtureRepo({ [MIGRATION]: 'ALTER TABLE "Venue" DROP COLUMN "legacyId";\n' });
-      const result = spawnSync("node", [SCRIPT_PATH], {
+    function run(files, args = []) {
+      const dir = fixtureRepo(files);
+      dirs.push(dir);
+      const result = spawnSync("node", [SCRIPT_PATH, ...args], {
         cwd: dir,
         encoding: "utf-8",
-        timeout: 15000,
+        timeout: CHILD_TIMEOUT_MS,
       });
-      expect(result.status).toBe(1);
-      expect(result.stdout).toContain("DROP COLUMN");
-    });
+      // A spawn timeout or launch failure must fail loudly, never as a bare status mismatch.
+      expect(result.error).toBeUndefined();
+      return result;
+    }
 
-    test("passes the same migration once it carries the approval marker", () => {
-      dir = fixtureRepo({
-        [MIGRATION]:
-          '-- DESTRUCTIVE: legacy column unused since #1\nALTER TABLE "Venue" DROP COLUMN "legacyId";\n',
-      });
-      const result = spawnSync("node", [SCRIPT_PATH], {
-        cwd: dir,
-        encoding: "utf-8",
-        timeout: 15000,
-      });
-      expect(result.status).toBe(0);
-    });
+    test(
+      "blocks an unapproved destructive migration committed since origin/main",
+      () => {
+        const result = run({ [MIGRATION]: 'ALTER TABLE "Venue" DROP COLUMN "legacyId";\n' });
+        expect(result.status).toBe(1);
+        expect(result.stdout).toContain("DROP COLUMN");
+      },
+      TEST_TIMEOUT_MS
+    );
 
-    test("treats a base ref that looks like an option as a ref, not a flag", () => {
-      dir = fixtureRepo({ [MIGRATION]: 'ALTER TABLE "Venue" DROP COLUMN "legacyId";\n' });
-      const result = spawnSync("node", [SCRIPT_PATH, "--octopus"], {
-        cwd: dir,
-        encoding: "utf-8",
-        timeout: 15000,
-      });
-      expect(result.status).toBe(BASE_UNRESOLVABLE_EXIT);
-    });
+    test(
+      "passes the same migration once it carries the approval marker",
+      () => {
+        const result = run({
+          [MIGRATION]:
+            '-- DESTRUCTIVE: legacy column unused since #1\nALTER TABLE "Venue" DROP COLUMN "legacyId";\n',
+        });
+        expect(result.status).toBe(0);
+      },
+      TEST_TIMEOUT_MS
+    );
+
+    test(
+      "treats a base ref that looks like an option as a ref, not a flag",
+      () => {
+        const result = run({ [MIGRATION]: 'ALTER TABLE "Venue" DROP COLUMN "legacyId";\n' }, [
+          "--octopus",
+        ]);
+        expect(result.status).toBe(BASE_UNRESOLVABLE_EXIT);
+      },
+      TEST_TIMEOUT_MS
+    );
   });
 
   describe("ci.yml migrations job checkout depth", () => {
