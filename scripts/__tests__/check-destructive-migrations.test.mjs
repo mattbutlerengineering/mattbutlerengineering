@@ -196,7 +196,7 @@ describe("check-destructive-migrations", () => {
     });
   });
 
-  describe("ci.yml migrations job checkout depth", () => {
+  describe("ci.yml build job (hosts the migration checks, #10012) checkout depth", () => {
     // Failing closed turns a silent miss into a red job, which only helps if
     // the job can resolve origin/main in the first place. It can today, but
     // only incidentally: the `fetch-depth: 0` it relies on is commented as
@@ -210,7 +210,7 @@ describe("check-destructive-migrations", () => {
 
     test("checks out full history so origin/main resolves", () => {
       const lines = WORKFLOW.split("\n");
-      const jobStart = lines.findIndex((l) => /^ {2}migrations:\s*$/.test(l));
+      const jobStart = lines.findIndex((l) => /^ {2}build:\s*$/.test(l));
       expect(jobStart).toBeGreaterThan(-1);
 
       const after = lines.slice(jobStart + 1);

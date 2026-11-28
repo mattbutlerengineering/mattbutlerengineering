@@ -21,6 +21,10 @@ const RETIRED = [
   "hadolint",
   "trivy",
   "test-coverage-gate",
+  // #10012: folded into static-checks (repo-checks) and build (the other two).
+  "repo-checks",
+  "migrations",
+  "rls-integration",
 ];
 
 describe("ci.yml job consolidation (#10010)", () => {
@@ -29,7 +33,7 @@ describe("ci.yml job consolidation (#10010)", () => {
   });
 
   it("keeps the critical-path jobs", () => {
-    for (const id of ["prepare", "build", "test", "rls-integration", "ci-gate"]) {
+    for (const id of ["prepare", "build", "test", "ci-gate"]) {
       expect(CI.jobs[id]).toBeDefined();
     }
   });
@@ -42,8 +46,8 @@ describe("ci.yml job consolidation (#10010)", () => {
     expect(job.needs).toEqual(["prepare"]);
   });
 
-  it("repo-checks keeps each check as a named step", () => {
-    const job = getJob(CI, "repo-checks");
+  it("static-checks also hosts the repo checks as named steps (#10012)", () => {
+    const job = getJob(CI, "static-checks");
     for (const name of [
       /Dependency/,
       /instruction rot/,
@@ -56,10 +60,37 @@ describe("ci.yml job consolidation (#10010)", () => {
     expect(getStep(job, /visual/i).if).toContain("pull_request");
   });
 
-  it("migrations absorbs the PR-only dry run", () => {
-    const job = getJob(CI, "migrations");
+  it("build absorbs the migration checks and the PR-only dry run (#10012)", () => {
+    const job = getJob(CI, "build");
     expect(job.needs).toEqual(["prepare"]);
+    expect(job.services.postgres).toBeDefined();
+    expect(getStep(job, /destructive migrations/)).not.toBeNull();
     expect(getStep(job, /dry-run/i)).not.toBeNull();
+  });
+
+  it("build absorbs RLS integration and still proves the suites ran (#10012)", () => {
+    const job = getJob(CI, "build");
+    expect(getStep(job, /Run RLS integration suites/)).not.toBeNull();
+    expect(getStep(job, /Prove the suites actually ran/).run).toContain("assert-vitest-ran.mjs");
+  });
+
+  // #10012: every job a push asks for takes a runner slot and its own queue wait.
+  // The unconditional jobs of a code PR (everything but the conditional
+  // containers, a11y, storybook, docs-format and main-only report-health) were
+  // 10; fewer than 7 would mean a leg was dropped, more would undo the fan-out cut.
+  it("a code PR fans out to at most 7 unconditional jobs (#10012)", () => {
+    const conditional = [
+      "containers",
+      "a11y-attribution",
+      "storybook-tests",
+      "docs-format",
+      "report-health",
+    ];
+    const always = Object.keys(CI.jobs).filter((id) => !conditional.includes(id));
+    // prepare, static-checks, build, test (3 matrix legs), ci-gate
+    expect(always.sort()).toEqual(["build", "ci-gate", "prepare", "static-checks", "test"]);
+    const legs = CI.jobs.test.strategy.matrix.leg.length;
+    expect(always.length - 1 + legs).toBeLessThanOrEqual(7);
   });
 
   it("container scans run only when Dockerfiles, build context or lockfile changed", () => {
@@ -84,14 +115,7 @@ describe("ci.yml job consolidation (#10010)", () => {
   // #10064: change detection is Prepare's first step, not its own job, so the
   // required path is Prepare -> leaf jobs -> CI Gate (three queued hops, not four).
   describe("detect-changes folded into prepare (#10064)", () => {
-    const BUILD_CHAIN = [
-      "static-checks",
-      "repo-checks",
-      "build",
-      "test",
-      "migrations",
-      "rls-integration",
-    ];
+    const BUILD_CHAIN = ["static-checks", "build", "test"];
 
     it("has no separate detect-changes job", () => {
       expect(CI.jobs["detect-changes"]).toBeUndefined();
