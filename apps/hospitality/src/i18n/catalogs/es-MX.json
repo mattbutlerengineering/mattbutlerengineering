@@ -244,6 +244,7 @@
       "created": "{{name}} creado",
       "venueFailed": "No se pudo crear el local",
       "venueNotPermitted": "Tu cuenta no puede agregar otro local: solo un propietario o gerente de un local existente puede hacerlo. Pide a un propietario o gerente que cree este local.",
+      "venueCapReached": "Tu cuenta alcanzó el límite de 10 locales, así que no se puede crear este.",
       "savingHours": "Guardando tu horario",
       "hoursSaved": "Horario guardado",
       "hoursFailed": "No se pudo guardar tu horario",

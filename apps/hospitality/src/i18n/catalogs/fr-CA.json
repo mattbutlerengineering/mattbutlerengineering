@@ -244,6 +244,7 @@
       "created": "{{name}} créé",
       "venueFailed": "Impossible de créer l’établissement",
       "venueNotPermitted": "Votre compte ne peut pas ajouter un autre établissement : seul un propriétaire ou un gérant d'un établissement existant le peut. Demandez à un propriétaire ou à un gérant de créer cet établissement.",
+      "venueCapReached": "Votre compte a atteint la limite de 10 établissements; celui-ci ne peut pas être créé.",
       "savingHours": "Enregistrement de vos heures",
       "hoursSaved": "Heures enregistrées",
       "hoursFailed": "Impossible d’enregistrer vos heures",

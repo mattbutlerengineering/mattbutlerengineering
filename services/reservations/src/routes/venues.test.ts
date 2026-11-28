@@ -12,6 +12,9 @@ vi.mock("../services/venue.js", async () => ({
   VenueBootstrapForbiddenError: (
     await vi.importActual<typeof VenueServiceModule>("../services/venue.js")
   ).VenueBootstrapForbiddenError,
+  VenueCapReachedError: (await vi.importActual<typeof VenueServiceModule>("../services/venue.js"))
+    .VenueCapReachedError,
+  MAX_VENUES_PER_ACCOUNT: 10,
   venueService: {
     list: vi.fn(),
     listForMember: vi.fn(),
@@ -132,6 +135,7 @@ import {
   venueService,
   venueGroupService,
   VenueBootstrapForbiddenError,
+  VenueCapReachedError,
 } from "../services/venue.js";
 import { VENUE_CREATE_RATE_LIMIT } from "./venues.js";
 import { tableStatusService } from "../services/table-status.js";
@@ -1275,6 +1279,37 @@ describe("Venue Routes", () => {
           "auth0|admin-1",
           { isAdmin: true }
         );
+
+        await scopedApp.close();
+        process.env = originalEnv;
+      });
+
+      it("maps the per-account venue cap to a 403 problem naming the cap (#10445)", async () => {
+        const originalEnv = process.env;
+        process.env = bootstrapEnv(originalEnv);
+        vi.mocked(jwtVerify).mockReset();
+        vi.mocked(jwtVerify).mockResolvedValueOnce({
+          payload: newUserPayload,
+          protectedHeader: { alg: "RS256" },
+        } as never);
+        vi.mocked(venueService.create).mockRejectedValueOnce(
+          new VenueCapReachedError("auth0|brand-new")
+        );
+
+        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
+        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
+        await scopedApp.ready();
+
+        const response = await scopedApp.inject({
+          method: "POST",
+          url: "/api/v1/venues",
+          headers: { authorization: "Bearer new-user-token" },
+          payload: validBody,
+        });
+
+        expect(response.statusCode).toBe(403);
+        expect(response.json().type).toBe("urn:mbe:problem:venue-cap-reached");
+        expect(response.json().detail).toContain("10");
 
         await scopedApp.close();
         process.env = originalEnv;

@@ -590,6 +590,34 @@ describe("launch-sequence", () => {
       expect(api.floorPlans.create).not.toHaveBeenCalled();
     });
 
+    it("shows the cap message, not the owner-or-manager one, when the server names the venue cap (#10445)", async () => {
+      const api = makeFakeApi();
+      api.venues.create = vi.fn().mockRejectedValue(
+        new ApiClientError(
+          {
+            type: "urn:mbe:problem:venue-cap-reached",
+            title: "Forbidden",
+            status: 403,
+            detail: "cap",
+          },
+          "POST",
+          "/api/v1/venues"
+        )
+      );
+
+      const result = await runLaunchSequence(
+        api,
+        makeDraft(),
+        VENUE_PAYLOAD,
+        INITIAL_LAUNCH_PROGRESS,
+        vi.fn(),
+        HOURS
+      );
+
+      expect(result.failedStage).toBe("venue");
+      expect(result.errorMessage).toContain("10 venues");
+    });
+
     it("leaves errorKind unset for other venue failures", async () => {
       const api = makeFakeApi();
       api.venues.create = vi.fn().mockRejectedValue(apiError(400, "slug taken"));

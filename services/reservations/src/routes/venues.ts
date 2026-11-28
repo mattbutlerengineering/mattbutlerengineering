@@ -30,7 +30,11 @@ import {
   hasPermission,
 } from "@mbe/auth/fastify";
 import { parsePaginationQuery, createListResponseSchema } from "@mbe/database";
-import { VenueBootstrapForbiddenError } from "../services/venue.js";
+import {
+  VenueBootstrapForbiddenError,
+  VenueCapReachedError,
+  MAX_VENUES_PER_ACCOUNT,
+} from "../services/venue.js";
 import { tableStatusService } from "../services/table-status.js";
 import { venueScoped } from "./venue-scope.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
@@ -688,6 +692,18 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
         const venue = await venueService.create(request.body, request.user?.raw.sub, { isAdmin });
         return reply.code(201).send({ data: venue });
       } catch (error) {
+        if (error instanceof VenueCapReachedError) {
+          return reply
+            .code(403)
+            .send(
+              createProblemDetails(
+                403,
+                "Forbidden",
+                `An account can create at most ${MAX_VENUES_PER_ACCOUNT} venues`,
+                "urn:mbe:problem:venue-cap-reached"
+              )
+            );
+        }
         if (error instanceof VenueBootstrapForbiddenError) {
           return reply
             .code(403)
