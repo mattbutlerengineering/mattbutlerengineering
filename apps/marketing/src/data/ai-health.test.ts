@@ -738,6 +738,76 @@ describe("normalizeSensorReport — lighthouse (#9656)", () => {
       ).lighthouse.trend;
       expect(reverse?.changes["/a.html"]).toEqual({ performance: 0 });
     });
+
+    describe("scores that could not be compared (#10359)", () => {
+      const trendOf = (surfaces: unknown, previousSurfaces: unknown) =>
+        normalizeSensorReport(
+          report({
+            available: true,
+            surfaces,
+            previous: { collected_on: "2026-11-16", surfaces: previousSurfaces },
+          })
+        ).lighthouse.trend;
+
+      it("names a category scored now that had no score before, apart from the compared ones", () => {
+        const trend = trendOf(
+          [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }],
+          [{ url: "/a.html", scores: { performance: 0.9 } }]
+        );
+        expect(trend?.changes).toEqual({ "/a.html": { performance: 0 } });
+        expect(trend?.newlyScored).toEqual({ "/a.html": { seo: 63 } });
+      });
+
+      it("compares nothing and newly scores nothing when no route matches", () => {
+        const trend = trendOf(
+          [{ url: "/new.html", scores: { performance: 0.8 } }],
+          [{ url: "/gone.html", scores: { performance: 0.5 } }]
+        );
+        expect(trend?.changes).toEqual({});
+        expect(trend?.newlyScored).toEqual({});
+        expect(trend?.newRoutes).toEqual(["/new.html"]);
+        expect(trend?.droppedRoutes).toEqual(["/gone.html"]);
+      });
+    });
+
+    it.each([
+      { name: "previous is a string", previous: "x", expected: null },
+      {
+        name: "previous surfaces are not route records",
+        previous: { surfaces: [null, 5, { url: 1 }] },
+        expected: null,
+      },
+      {
+        name: "previous date is not a date",
+        previous: {
+          collected_on: "garbage",
+          surfaces: [{ url: "/a.html", scores: { performance: 0.99 } }],
+        },
+        expected: {
+          previousOn: null,
+          changes: { "/a.html": { performance: -9 } },
+          newlyScored: { "/a.html": { a11y: 100, seo: 63 } },
+          newRoutes: ["/new.html"],
+          droppedRoutes: [],
+        },
+      },
+      {
+        name: "previous scores are strings",
+        previous: {
+          collected_on: "2026-11-16",
+          surfaces: [{ url: "/a.html", scores: { performance: "0.9" } }],
+        },
+        expected: {
+          previousOn: "2026-11-16",
+          changes: { "/a.html": {} },
+          newlyScored: { "/a.html": { performance: 90, a11y: 100, seo: 63 } },
+          newRoutes: ["/new.html"],
+          droppedRoutes: [],
+        },
+      },
+    ])("does not throw when $name (#10359)", ({ previous, expected }) => {
+      expect(withPrevious(previous).trend).toEqual(expected);
+    });
   });
 
   it("explains the registry's summary_missing reason", () => {

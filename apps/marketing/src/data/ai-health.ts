@@ -295,6 +295,11 @@ export interface LighthouseTrend {
   readonly previousOn: string | null;
   /** Per matched route, the signed change in points for each category scored on both sides. */
   readonly changes: Readonly<Record<string, Partial<Record<LighthouseCategoryKey, number>>>>;
+  /**
+   * Per matched route, the score now (0–100) of each category that had none in
+   * the previous collection (#10359). Routes with none are omitted.
+   */
+  readonly newlyScored: Readonly<Record<string, Partial<Record<LighthouseCategoryKey, number>>>>;
   /** Routes measured now but not in the previous collection. */
   readonly newRoutes: readonly string[];
   /** Routes in the previous collection but not measured now. */
@@ -523,21 +528,26 @@ function normalizeLighthouseTrend(
 
   const before = new Map(previousRoutes.map((route) => [route.url, route]));
   const changes: Record<string, Partial<Record<LighthouseCategoryKey, number>>> = {};
+  const newlyScored: Record<string, Partial<Record<LighthouseCategoryKey, number>>> = {};
   for (const route of routes) {
     const earlier = before.get(route.url);
     if (earlier == null) continue;
     const routeChanges: Partial<Record<LighthouseCategoryKey, number>> = {};
+    const routeNewlyScored: Partial<Record<LighthouseCategoryKey, number>> = {};
     for (const { key } of LIGHTHOUSE_CATEGORIES) {
       const now = route[key];
       const then = earlier[key];
       if (now != null && then != null) routeChanges[key] = now.value - then.value;
+      else if (now != null) routeNewlyScored[key] = now.value;
     }
     changes[route.url] = routeChanges;
+    if (Object.keys(routeNewlyScored).length > 0) newlyScored[route.url] = routeNewlyScored;
   }
   const nowUrls = new Set(routes.map((route) => route.url));
   return {
     previousOn: readDate(previous.collected_on),
     changes,
+    newlyScored,
     newRoutes: routes.filter((route) => !before.has(route.url)).map((route) => route.url),
     droppedRoutes: previousRoutes.filter((route) => !nowUrls.has(route.url)).map((r) => r.url),
   };

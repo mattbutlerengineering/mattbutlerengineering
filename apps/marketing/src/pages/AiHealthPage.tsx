@@ -265,16 +265,24 @@ const LIGHTHOUSE_COLUMNS = [
   })),
 ];
 
-/** Each matched route's moved categories as words plus a signed number, never colour alone. */
-function LighthouseTrendNotes({
-  trend,
-  routeCount,
-}: {
-  trend: LighthouseTrend;
-  routeCount: number;
-}) {
+/**
+ * Each matched route's moved categories as words plus a signed number, never
+ * colour alone. "No score changed" is only said of scores that were compared:
+ * with none scored on both sides the note says so, and a category scored now
+ * but not before is named rather than read as unchanged (#10359).
+ */
+function LighthouseTrendNotes({ trend }: { trend: LighthouseTrend }) {
   const since =
     trend.previousOn == null ? "the previous collection" : formatMeasuredAt(trend.previousOn);
+  const comparedCount = Object.values(trend.changes).reduce(
+    (count, byCategory) => count + Object.keys(byCategory).length,
+    0
+  );
+  const newlyScored = Object.entries(trend.newlyScored).flatMap(([url, byCategory]) =>
+    LIGHTHOUSE_CATEGORIES.flatMap(({ key, label }) =>
+      byCategory[key] == null ? [] : [`${url} ${label} ${byCategory[key]}`]
+    )
+  );
   const lines = Object.entries(trend.changes).flatMap(([url, byCategory]) =>
     LIGHTHOUSE_CATEGORIES.flatMap(({ key, label }) => {
       const delta = byCategory[key];
@@ -289,7 +297,11 @@ function LighthouseTrendNotes({
     <div data-testid="lighthouse-trend">
       {lines.length === 0 ? (
         <Text className={styles.panelNote}>
-          {routeCount === 0 ? "" : `No score changed since ${since}.`}
+          {comparedCount === 0
+            ? `No score could be compared with ${
+                trend.previousOn == null ? since : `the collection from ${since}`
+              }.`
+            : `No ${newlyScored.length > 0 ? "compared score" : "score"} changed since ${since}.`}
         </Text>
       ) : (
         <>
@@ -302,6 +314,9 @@ function LighthouseTrendNotes({
             ))}
           </ul>
         </>
+      )}
+      {newlyScored.length > 0 && (
+        <Text className={styles.panelNote}>Newly scored: {newlyScored.join(", ")}.</Text>
       )}
       {trend.newRoutes.length > 0 && (
         <Text className={styles.panelNote}>
@@ -318,8 +333,9 @@ function LighthouseTrendNotes({
 }
 
 /**
- * The latest Lighthouse collection, one row per measured route (#9656). The
- * sensor entry carries that one collection only, so this panel states no trend.
+ * The latest Lighthouse collection, one row per measured route (#9656). When
+ * the sensor entry also carries the collection before it, the change since
+ * then is stated under the table (#10350); with one collection, no trend is.
  */
 function LighthousePanel({ lighthouse }: { lighthouse: LighthouseMetrics }) {
   const captionId = useId();
@@ -371,9 +387,7 @@ function LighthousePanel({ lighthouse }: { lighthouse: LighthouseMetrics }) {
           density="compact"
         />
       </div>
-      {lighthouse.trend != null && (
-        <LighthouseTrendNotes trend={lighthouse.trend} routeCount={routeCount} />
-      )}
+      {lighthouse.trend != null && <LighthouseTrendNotes trend={lighthouse.trend} />}
       {lighthouse.belowGood.length === 0 ? (
         <Text className={styles.panelNote}>Every score is 90 or above.</Text>
       ) : (
