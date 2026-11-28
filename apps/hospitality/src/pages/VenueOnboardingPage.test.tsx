@@ -627,11 +627,11 @@ describe("VenueOnboardingPage", () => {
     fireEvent.click(screen.getByText("Next"));
 
     // Step 3 — operating hours (must toggle at least one day)
-    expect(screen.getByText("Regular week")).toBeTruthy();
+    expect(screen.getByText("Regular hours")).toBeTruthy();
     // The intro names where the same week lives after launch (PRD criterion 20).
     expect(
       screen.getByText(
-        "Your services and the days they run. Change it any time in Availability → Schedules."
+        "Your services and the days they run. Change them any time in Availability → Regular hours."
       )
     ).toBeTruthy();
     fillRegularWeek();
@@ -712,7 +712,7 @@ describe("VenueOnboardingPage", () => {
 
     expect(screen.getAllByText("Choose a time.")).toHaveLength(3);
     expect(screen.getByText("Give this service a name.")).toBeTruthy();
-    expect(screen.getByText("Regular week")).toBeTruthy();
+    expect(screen.getByText("Regular hours")).toBeTruthy();
   });
 
   it("keeps Next gated while the quick-setup card is invalid, and says why", () => {

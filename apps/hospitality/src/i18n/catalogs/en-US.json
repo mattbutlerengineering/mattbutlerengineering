@@ -141,8 +141,8 @@
       }
     },
     "hours": {
-      "heading": "Regular week",
-      "intro": "Your services and the days they run. Change it any time in Availability → Schedules.",
+      "heading": "Regular hours",
+      "intro": "Your services and the days they run. Change them any time in Availability → Regular hours.",
       "atLeastOne": "At least one day must be open"
     },
     "settings": {
@@ -214,7 +214,7 @@
       "tables": "Tables",
       "noTables": "No tables — your Timeline stays empty until you add some",
       "resumeSaved": "Your venue is saved. Retry picks up at {{stage}}.",
-      "changeLater": "Change these later in Availability → Schedules.",
+      "changeLater": "Change these later in Availability → Regular hours.",
       "resumeNoVenue": "Retry picks up at {{stage}}.",
       "launchButton": "Launch Venue",
       "celebrationTables_one": "Your venue is live with {{count}} table",
@@ -661,7 +661,7 @@
       "closedToday_other": "Closed, opens at {{time}}",
       "closedOn_one": "Closed, opens {{weekday}} at {{time}}",
       "closedOn_other": "Closed, opens {{weekday}} at {{time}}",
-      "unset": "No regular week set",
+      "unset": "No regular hours set",
       "weekdays": {
         "monday": "Monday",
         "tuesday": "Tuesday",
@@ -1433,9 +1433,9 @@
     },
     "timeSlot": {
       "changeSearch": "← Change date or party size",
-      "noHoursStaffHeading": "No regular week set",
-      "noHoursStaffDescription": "This venue doesn't have a regular week yet, so guests can't see availability or book a table.",
-      "setHours": "Set up regular week",
+      "noHoursStaffHeading": "No regular hours set",
+      "noHoursStaffDescription": "This venue doesn't have regular hours yet, so guests can't see availability or book a table.",
+      "setHours": "Set up regular hours",
       "noHoursGuestHeading": "Not taking online bookings yet",
       "noHoursGuestDescription": "This venue hasn't set up online reservations yet. Please contact them directly to book a table.",
       "noTimesHeading": "No available times",
