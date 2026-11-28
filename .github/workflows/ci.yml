@@ -189,6 +189,20 @@ jobs:
 
       - uses: ./.github/actions/setup-workspace
 
+      - name: Restore prettier cache
+        # Same cache and the same key as the Build job, so the two jobs that run
+        # `pnpm check:prettier` share one entry. Not optional once
+        # scripts/check-prettier.mjs passes `--cache`: prettier skips unchanged
+        # files only from a restored cache, so an uncached docs-only run would
+        # pay the stable CLI's full cold cost (~80s local) where Build pays ~12s.
+        # Pinned by scripts/__tests__/ci-prettier-cache.test.mjs.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/prettier
+          key: prettier-${{ hashFiles('pnpm-lock.yaml', '.prettierrc.js', '.prettierignore') }}-${{ github.sha }}
+          restore-keys: |
+            prettier-${{ hashFiles('pnpm-lock.yaml', '.prettierrc.js', '.prettierignore') }}-
+
       - name: Check formatting
         run: pnpm check:prettier
 
