@@ -190,7 +190,7 @@ describe("AvailabilitySeasonalListPage", () => {
     renderPage(scopeOf());
     expect(screen.getByRole("link", { name: "Edit one service across all hours" })).toHaveAttribute(
       "href",
-      "/availability/calendar?tab=schedules"
+      "/availability/seasonal/compare"
     );
   });
 

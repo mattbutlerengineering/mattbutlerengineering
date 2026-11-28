@@ -113,6 +113,11 @@ const AvailabilitySeasonalListPage = lazy(() =>
     default: m.AvailabilitySeasonalListPage,
   }))
 );
+const AvailabilitySeasonalComparePage = lazy(() =>
+  import("./pages/AvailabilitySeasonalComparePage.js").then((m) => ({
+    default: m.AvailabilitySeasonalComparePage,
+  }))
+);
 const AvailabilitySeasonalEditorPage = lazy(() =>
   import("./pages/AvailabilitySeasonalEditorPage.js").then((m) => ({
     default: m.AvailabilitySeasonalEditorPage,
@@ -452,6 +457,17 @@ const router = createBrowserRouter(
                     <RequireManager redirectTo={availabilityPath({ view: "hub" })}>
                       <Suspense fallback={<LoadingPage />}>
                         <AvailabilitySeasonalEditorPage />
+                      </Suspense>
+                    </RequireManager>
+                  ),
+                },
+                {
+                  // One service across all hours. A Host lands on the hub.
+                  path: "seasonal/compare",
+                  element: (
+                    <RequireManager redirectTo={availabilityPath({ view: "hub" })}>
+                      <Suspense fallback={<LoadingPage />}>
+                        <AvailabilitySeasonalComparePage />
                       </Suspense>
                     </RequireManager>
                   ),
