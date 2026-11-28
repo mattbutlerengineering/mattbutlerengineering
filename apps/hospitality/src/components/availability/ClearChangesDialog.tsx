@@ -1,9 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog, useToast } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState } from "@mbe/types";
-import { useSaveAvailabilityConfig } from "../../hooks/useAvailability.js";
 import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
-import { describeApiError } from "../../lib/describe-api-error.js";
+import { refusalSentence, useAvailabilitySaver } from "./availability-saver.js";
 import { buildClearChanges, ownSingleDateRules } from "./selection-actions.js";
 
 export interface ClearChangesDialogProps {
@@ -24,36 +23,30 @@ export interface ClearChangesDialogProps {
  * a modal and would hide an inline alert.
  */
 export function ClearChangesDialog(props: ClearChangesDialogProps) {
-  const { open, venueId, state, dates, onClose, onFinished, onStale } = props;
+  const { open, venueId, state, dates, onClose, onFinished } = props;
   const { t } = useTranslation();
   const { toast } = useToast();
   const offerUndo = useAvailabilityUndo();
-  const { mutateAsync } = useSaveAvailabilityConfig();
+  const saver = useAvailabilitySaver(venueId, {
+    offerUndo: (title, saved) => offerUndo({ venueId, saved, title }),
+  });
 
   // Only dates with an own change of theirs are touched; say that number, not the selection's.
   const changing = new Set(ownSingleDateRules(state.config, dates).map((r) => r.startsOn)).size;
 
   const confirm = async () => {
-    try {
-      const saved = await mutateAsync({
-        venueId,
-        body: {
-          expectedVersion: state.version,
-          changes: buildClearChanges(state.config, dates),
-          scopeConflicts: "replace",
-        },
-      });
-      offerUndo({
-        venueId,
-        saved,
-        title: t("availability.selection.clearDialog.saved", { count: changing }),
-      });
+    const result = await saver.save({
+      changes: buildClearChanges(state.config, dates),
+      baseVersion: state.version,
+      scopeConflicts: "replace",
+      undoTitle: t("availability.selection.clearDialog.saved", { count: changing }),
+    });
+    if (result.kind === "saved") {
       onFinished();
-    } catch (error) {
-      onStale();
-      toast({ variant: "error", title: describeApiError(error).detail, duration: 8000 });
-      onClose();
+      return;
     }
+    toast({ variant: "error", title: refusalSentence(result, t), duration: 8000 });
+    onClose();
   };
 
   return (

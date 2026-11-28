@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { TFunction } from "i18next";
 import {
   type AvailabilityChangeSummary,
   type AvailabilityConfigChanges,
@@ -62,6 +63,20 @@ export function saveRefusalOf(error: unknown): SaveRefusal {
     return { kind: "stranded", reservations: problem.reservations ?? [] };
   }
   return { kind: "failed", detail: describeApiError(error).detail };
+}
+
+/** The default sentence for a refusal, for surfaces with no wording of their own. */
+export function refusalSentence(refusal: SaveRefusal, t: TFunction): string {
+  switch (refusal.kind) {
+    case "version_conflict":
+      return t("availabilitySchedules.conflict");
+    case "invalid":
+      return refusal.issues.map((i) => i.message).join(" ");
+    case "stranded":
+      return t("availabilitySchedules.stranded", { count: refusal.reservations.length });
+    case "failed":
+      return refusal.detail;
+  }
 }
 
 /**
