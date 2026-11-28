@@ -2,8 +2,8 @@
  * The only place an Availability address is built or read (availability-hub architecture.md
  * "Address module"). Callers name a target; this module decides the address.
  *
- * The hub is the index; booking rules and History are drawers over it at `booking-rules` and
- * `history`, and regular hours is a page of its own at `hours`. Until the item
+ * The hub is the index; booking rules and History are pages of their own at `booking-rules` and
+ * `history`, and so is regular hours at `hours`. Until the item
  * that builds any other view lands, its target resolves to the tab of today's page that does the
  * same job, so no link leads to a missing view. Today's page is mounted at `calendar`.
  * The item that builds a view gives its target its own path in `availabilityPath`; old addresses
@@ -130,7 +130,7 @@ const PAGE_TAB: Readonly<Record<AvailabilityView["view"], AvailabilityTab | unde
   map: undefined,
 };
 
-/** The booking rules drawer, over the hub. */
+/** Booking rules, a page of its own. */
 const BOOKING_RULES = `${ROUTE}/booking-rules`;
 /** Regular hours, a page of its own (`?service=` names the service to open). */
 const HOURS = `${ROUTE}/hours`;
@@ -183,7 +183,7 @@ export function readExplainAddress(location: { readonly search: string }): {
 }
 
 /**
- * The views with a path of their own: the hub, the drawers over it, regular hours, and Closures
+ * The views with a path of their own: the hub, booking rules, History, regular hours, and Closures
  * and pauses. The Availability map is retired (#10032): the rail in the sidebar shows the same
  * tree, so its target lands on the hub, and `/availability/map` redirects there.
  */
