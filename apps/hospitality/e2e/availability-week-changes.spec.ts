@@ -2,12 +2,12 @@ import type { AvailabilityConfig, DateRule } from "@mbe/types";
 import { test, expect } from "./fixtures.js";
 import { buildAvailabilityConfigFixture } from "./api-mocks.js";
 import { localDay } from "./local-day.js";
-import { firstPaint, layerOption, pinToday } from "./helpers/scenario-fixtures.js";
+import { calendarPaint, pinToday } from "./helpers/scenario-fixtures.js";
 
 /**
- * #9933: "Next 7 days" sits under the page header on every layer. A Manager lands on Schedules,
- * sees a venue closure three days out listed there, and tapping it opens that day's drawer on
- * Calendar. The config is F-one (`mockApi`) plus that one closure.
+ * #9933: "Next 7 days" sits under the calendar's page header. A Manager lands on the calendar,
+ * sees a venue closure three days out listed there, and tapping it opens that day's drawer.
+ * The config is F-one (`mockApi`) plus that one closure.
  */
 
 /** A `YYYY-MM-DD` as the app writes it, read as a civil date (never through the runner's zone). */
@@ -50,8 +50,7 @@ test.describe("Next 7 days (#9933)", () => {
         : route.fallback()
     );
 
-    await firstPaint(page);
-    await expect(layerOption(page, "Seasonal hours")).toBeChecked();
+    await calendarPaint(page);
 
     const week = page.getByRole("region", { name: "Next 7 days" });
     const short = calendarDate(closed, { weekday: "short", month: "short", day: "numeric" });
@@ -59,7 +58,7 @@ test.describe("Next 7 days (#9933)", () => {
     await expect(row).toBeVisible();
     await row.click();
 
-    await expect(layerOption(page, "Calendar")).toBeChecked();
+    await expect(page).toHaveURL(/\/availability\/calendar(\?|$)/);
     const long = calendarDate(closed, { weekday: "long", month: "long", day: "numeric" });
     await expect(page.getByRole("dialog", { name: long, exact: true })).toBeVisible();
   });

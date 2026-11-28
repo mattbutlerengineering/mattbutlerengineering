@@ -310,34 +310,37 @@ test("Close: a failed Next moves focus to the first problem", async ({ mockedPag
   await expect(dialog.getByRole("checkbox", { name: "Online" })).toBeFocused();
 });
 
-test("Change regular week says why Save is off", async ({ mockedPage: page }) => {
+// Regular hours (`availability/hours`) always has a start date (Starting reads today until another
+// is picked), so the old drawer's "Choose a start date to save." has no place there. What still
+// turns its Save off with a reason is a problem in the form: here, a new service with no name.
+test("Regular hours says why Save is off", async ({ mockedPage: page }) => {
   await mockAvailability(page);
-  await page.goto("availability/calendar?tab=schedules");
-  // The week panel's Starting later… opens Change regular week (the dated frame of the same form).
-  await page.getByRole("button", { name: "Starting later…" }).click();
-  const drawer = page.getByRole("dialog");
-  await expect(drawer.getByText("Choose a start date to save.")).toBeVisible();
-  await expect(drawer.getByRole("button", { name: /^Save/ })).toBeDisabled();
+  await page.goto("availability/hours");
+  const panel = page.getByTestId("week-panel");
+  await panel.getByRole("button", { name: "Add another service" }).click();
+  const bar = panel.getByTestId("editor-save-bar");
+  await expect(bar.getByText("Fix the problems above to save.")).toBeVisible();
+  // Off, and still in the Tab order: a disabled button could not be reached to hear why.
+  await expect(bar.getByRole("button", { name: /^Save/ })).toHaveAttribute("aria-disabled", "true");
 });
 
-test("Change regular week offers no start date after the end date", async ({
-  mockedPage: page,
-}) => {
+// A start and an end date together are seasonal hours' (Regular hours has a start date only), so
+// the rule is the Seasonal hours editor's.
+test("Seasonal hours offers no start date after the end date", async ({ mockedPage: page }) => {
   await mockAvailability(page);
-  await page.goto("availability/calendar?tab=schedules");
-  // The week panel's Starting later… opens Change regular week (the dated frame of the same form).
-  await page.getByRole("button", { name: "Starting later…" }).click();
-  const drawer = page.getByRole("dialog");
-  // The picker's own day cells: the page calendar's date sits on a button inside its cell.
+  await page.goto("availability/seasonal/new");
+  const drawer = page.getByTestId("seasonal-editor");
+  // The picker's own day cells: no other calendar is on this page.
   const offeredDays = page.locator('[role="gridcell"][data-date]:not([aria-disabled]):visible');
 
-  await drawer.getByRole("combobox", { name: "Ending" }).click();
+  // The page's dates are typed fields: Arrow Down opens the calendar.
+  await drawer.getByRole("combobox", { name: "Ending" }).press("ArrowDown");
   const end = offeredDays.nth(3);
   const endDate = (await end.getAttribute("data-date")) ?? "";
   await end.click();
   // Let the Ending panel finish closing, so only the Starting panel is counted.
   await expect(offeredDays).toHaveCount(0);
-  await drawer.getByRole("combobox", { name: "Starting" }).click();
+  await drawer.getByRole("combobox", { name: "Starting" }).press("ArrowDown");
   await expect(offeredDays.first()).toBeVisible();
   const offered = await offeredDays.evaluateAll((cells) =>
     cells.map((cell) => cell.getAttribute("data-date") ?? "")
@@ -346,24 +349,28 @@ test("Change regular week offers no start date after the end date", async ({
   expect(offered.filter((date) => date > endDate)).toEqual([]);
 });
 
+/**
+ * Saves new seasonal hours named "Spare" from the list's Add (`availability/seasonal/new`, a page
+ * where the old Schedules layer had a drawer), and waits for the toast that offers Undo.
+ */
+async function saveSpareSeasonalHours(page: Page): Promise<void> {
+  await page.goto("availability/seasonal");
+  await page.getByRole("link", { name: "Add seasonal hours" }).click();
+  const editor = page.getByTestId("seasonal-editor");
+  await editor.getByRole("textbox", { name: /Seasonal hours name/ }).fill("Spare");
+  // The seeded service is named, so it offers no chips: rename it by hand.
+  await editor.getByRole("textbox", { name: "Service name" }).first().fill("Brunch");
+  await editor.getByRole("button", { name: "Weekdays", exact: true }).click();
+  await editor.getByTestId("editor-save-bar").getByRole("button", { name: /^Save/ }).click();
+  await expect(page.getByText("Spare saved")).toBeVisible();
+}
+
 test("Undo is offered after saving a new schedule, and reverts it", async ({
   mockedPage: page,
 }) => {
   const mock = await mockAvailability(page);
-  await page.goto("availability/calendar?tab=schedules");
-  // Add a schedule… opens the schedule editor, seeded from the regular week.
-  await page.getByRole("button", { name: "Add seasonal hours…" }).click();
-  await page.getByRole("textbox", { name: /Seasonal hours name/ }).fill("Spare");
-  // The seeded service is named, so it offers no chips: rename it by hand.
-  await page
-    .getByRole("dialog")
-    .getByRole("textbox", { name: "Service name" })
-    .first()
-    .fill("Brunch");
-  await page.getByRole("dialog").getByRole("button", { name: "Weekdays", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Spare saved")).toBeVisible();
-  // By keyboard, with the drawer that offered it gone: focus must not fall to the page body.
+  await saveSpareSeasonalHours(page);
+  // By keyboard, with the editor that offered it gone: focus must not fall to the page body.
   await page.getByRole("button", { name: "Undo" }).focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => mock.reverts).toBe(1);
@@ -452,19 +459,7 @@ test("a refused Undo names each stranded booking with a link, outside the alert 
       }),
     })
   );
-  await page.goto("availability/calendar?tab=schedules");
-  // Add a schedule… opens the schedule editor, seeded from the regular week.
-  await page.getByRole("button", { name: "Add seasonal hours…" }).click();
-  await page.getByRole("textbox", { name: /Seasonal hours name/ }).fill("Spare");
-  // The seeded service is named, so it offers no chips: rename it by hand.
-  await page
-    .getByRole("dialog")
-    .getByRole("textbox", { name: "Service name" })
-    .first()
-    .fill("Brunch");
-  await page.getByRole("dialog").getByRole("button", { name: "Weekdays", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Spare saved")).toBeVisible();
+  await saveSpareSeasonalHours(page);
   await page.getByRole("button", { name: "Undo" }).click();
 
   const dialog = page.getByRole("dialog", { name: "These bookings would lose their service" });
@@ -573,8 +568,7 @@ test("a refused reopen lists each booking with a link, outside its alert (#8043)
       }),
     })
   );
-  await page.goto("availability?tab=calendar");
-  await page.getByRole("radio", { name: "Special dates" }).click({ force: true });
+  await page.goto("availability/special-dates");
   await page.getByRole("button", { name: /^Remove closure for/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Reopen", exact: true }).click();

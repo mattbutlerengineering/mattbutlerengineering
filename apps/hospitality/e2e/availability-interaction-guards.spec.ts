@@ -1,6 +1,5 @@
 import { test, expect } from "./fixtures.js";
 import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
-import { weekPanel } from "./helpers/first-paint.js";
 import { countInteractions } from "./helpers/interaction-counter.js";
 import {
   DEMO_WEEK_VIA_SCHEDULES_COUNT,
@@ -35,8 +34,8 @@ test.describe("Interaction guards (agent stand-in counts)", () => {
 
     await setUniformBistroWeek(counter.page);
 
-    // The save lands on the week panel (Schedules layer), not the calendar.
-    await expect(weekPanel(mockedPage)).toBeVisible();
+    // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
+    await expect(mockedPage.locator("button[data-date]").first()).toBeVisible();
     expect(state.savedBody()).toMatchObject({ expectedVersion: 3 });
     expect(counter.count()).toBeLessThanOrEqual(UNIFORM_BISTRO_BASELINE);
   });
@@ -51,8 +50,8 @@ test.describe("Interaction guards (agent stand-in counts)", () => {
 
     await setLargeSetup(counter.page);
 
-    // The save lands on the week panel (Schedules layer), not the calendar.
-    await expect(weekPanel(mockedPage)).toBeVisible();
+    // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
+    await expect(mockedPage.locator("button[data-date]").first()).toBeVisible();
     expect(state.savedBody()).toMatchObject({ expectedVersion: 3 });
     expect(counter.count()).toBeLessThanOrEqual(LARGE_SETUP_BASELINE);
   });
@@ -69,8 +68,8 @@ test.describe("Interaction guards (agent stand-in counts)", () => {
     const quickSetup = countInteractions(mockedPage);
     await setDemoWeek(quickSetup.page);
     await quickSetup.page.getByRole("button", { name: "Save and open bookings" }).click();
-    // The save lands on the week panel (Schedules layer), not the calendar.
-    await expect(weekPanel(mockedPage)).toBeVisible();
+    // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
+    await expect(mockedPage.locator("button[data-date]").first()).toBeVisible();
     expect(direct.savedBody()).toMatchObject({ expectedVersion: 3 });
 
     // Dinner Tue–Sun, closing later on Fri and Sat (the base hours keep Tue–Thu and Sun, the set

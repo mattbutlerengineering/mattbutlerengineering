@@ -5,9 +5,13 @@ import { firstPaint } from "./helpers/scenario-fixtures.js";
 
 /**
  * #8690: the regular-week form is calm on first paint and its Save stays in reach. On the
- * one-schedule fixture at 1280x800 the Schedules layer (form included) has at most 20 controls and
- * is at most 1.2 screens tall; after one time change Save is inside the viewport at 1280x800 and
+ * one-schedule fixture at 1280x800 Regular hours (form included) has at most 20 controls and is at
+ * most 1.5 screens tall; after one time change Save is inside the viewport at 1280x800 and
  * 375x812 without scrolling.
+ *
+ * The form is a page of its own (`availability/hours`, #9944 S6a), which opens with the first
+ * service's line open, where the old Schedules layer opened with every line closed and fit 1.2
+ * screens. The height bound is that page's own (availability-hub PRD 7: 1.5 screens).
  */
 
 /**
@@ -54,7 +58,7 @@ test.describe("Calm regular week (#8690)", () => {
     await mockedPage.clock.setFixedTime(NO_HOLIDAY_WEEK);
   });
 
-  test("first paint at 1280x800 has at most 20 controls and fits 1.2 screens", async ({
+  test("first paint at 1280x800 has at most 20 controls and fits 1.5 screens", async ({
     mockedPage: page,
   }) => {
     await page.setViewportSize(DESKTOP);
@@ -66,7 +70,7 @@ test.describe("Calm regular week (#8690)", () => {
       description: `${count}: ${controls.join(" | ")}`,
     });
     expect(count, controls.join("\n")).toBeLessThanOrEqual(20);
-    expect(await screensTall(page)).toBeLessThanOrEqual(1.2);
+    expect(await screensTall(page)).toBeLessThanOrEqual(1.5);
   });
 
   for (const [label, viewport] of [

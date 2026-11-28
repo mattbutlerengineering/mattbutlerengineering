@@ -7,14 +7,15 @@ import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
 import { countInteractions } from "./helpers/interaction-counter.js";
 import { setUniformBistroWeek } from "./helpers/quick-setup-scenarios.js";
 import {
+  calendarPaint,
   captureConfigPuts,
   dinnerOnlyConfig,
   firstPaint,
-  layerOption,
   mockNoopPreview,
   nextMonthDay,
   pickerDay,
   pinToday,
+  railLink,
   tomorrow,
 } from "./helpers/scenario-fixtures.js";
 import { weekPanel } from "./helpers/first-paint.js";
@@ -22,9 +23,10 @@ import { localDay } from "./local-day.js";
 
 /**
  * The PRD 18 scenarios (docs/features/availability-setup-hierarchy/prd.md; walkthroughs W10-W22 in
- * ux.md). Each starts on `/availability` first paint, after the Manager role has settled and the
- * Schedules layer has painted its week panel, counts Locator actions through `countInteractions`,
- * and ends saved within the PRD's budget. Counts are agent stand-in evidence, not a timed
+ * ux.md). Each starts on the first paint of the page that does its job (Regular hours for the
+ * week, the Seasonal hours list, or the calendar for a date, Close… and Pause; #9944 gave each a
+ * page of its own), after the Manager role has settled, counts Locator actions through
+ * `countInteractions`, and ends saved within the PRD's budget. Counts are agent stand-in evidence, not a timed
  * walkthrough. Each test records its count as an annotation.
  *
  * Fixtures (ux.md): F-one is the `mockedPage` venue (Lunch 11:30 AM / last seating 2:00 PM /
@@ -68,21 +70,22 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await pinToday(mockedPage);
   });
 
-  test("W10: after quick setup the first layer is the same week form, in 0 interactions", async ({
+  test("W10: after quick setup Regular hours is the same week form, in 0 interactions", async ({
     mockedPage: page,
   }) => {
     await mockEmptyVenue(page, { derive: true });
-    await page.goto("availability/calendar");
+    // First setup is Regular hours' own card; its save returns to the hub.
+    await page.goto("availability/hours");
     await setUniformBistroWeek(page);
-    await page.reload();
-    await expect(weekPanel(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/availability$/);
+    await firstPaint(page);
 
-    await expect(layerOption(page, "Seasonal hours")).toBeChecked();
-    // The services are closed lines (#8690): each says its name, hours and days; opening one shows its fields.
+    // The services are lines (#8690): each says its name, hours and days. The first is open on
+    // arrival and shows its fields; opening another shows that one's.
     await expect(weekPanel(page).locator('button[id$="-line-header"]')).toHaveCount(2);
-    await weekPanel(page)
-      .getByRole("button", { name: /^Lunch ?, 11:30 AM.*Mon–Fri/ })
-      .click();
+    await expect(
+      weekPanel(page).getByRole("button", { name: /^Lunch ?, 11:30 AM.*Mon–Fri/, expanded: true })
+    ).toBeVisible();
     await expect(weekPanel(page).getByRole("textbox", { name: "Service name" })).toHaveValue(
       "Lunch"
     );
@@ -102,9 +105,10 @@ test.describe("Availability scenarios (PRD 18)", () => {
     }
     await weekPanel(page).getByRole("button", { name: "Guest preview" }).click();
     await expect(page.getByRole("complementary", { name: "Guest preview" })).toBeVisible();
-    // Calendar and back returns to the same form.
-    await layerOption(page, "Calendar").click();
-    await layerOption(page, "Seasonal hours").click();
+    // The calendar and back, through the rail, returns to the same form.
+    await railLink(page, "Calendar").click();
+    await expect(page.getByRole("grid")).toBeVisible();
+    await railLink(page, "Regular hours").click();
     await expect(weekPanel(page).locator('button[id$="-line-header"]')).toHaveCount(2);
   });
 
@@ -123,7 +127,9 @@ test.describe("Availability scenarios (PRD 18)", () => {
     const days = panel.getByRole("group", { name: "Dinner runs on" });
     await days.getByText("Sunday", { exact: true }).click();
     await days.getByText("Monday", { exact: true }).click();
-    await expect(page.getByText("Changes apply from today", { exact: false })).toBeVisible();
+    await expect(
+      page.getByText("Applies to every date these hours cover, starting today.")
+    ).toBeVisible();
     // The stranded-bookings check (the draft preview) runs before the save lands.
     await expect.poll(() => previews.requests()).toBeGreaterThan(0);
     await savePanel(counter.page).click();
@@ -159,14 +165,14 @@ test.describe("Availability scenarios (PRD 18)", () => {
   test("S3 / W13: brunch on weekends only, beside a weekday lunch (budget 6)", async ({
     mockedPage: page,
   }) => {
-    // F-bistro: Lunch and Dinner Mon–Fri, saved through quick setup, then the first layer again.
+    // F-bistro: Lunch and Dinner Mon–Fri, saved through quick setup, then Regular hours again.
     await mockEmptyVenue(page, { derive: true });
-    await page.goto("availability/calendar");
+    await page.goto("availability/hours");
     await setUniformBistroWeek(page);
-    await page.reload();
+    await expect(page).toHaveURL(/\/availability$/);
     await mockNoopPreview(page);
     const state = await captureConfigPuts(page);
-    await expect(weekPanel(page)).toBeVisible();
+    await firstPaint(page);
     const counter = countInteractions(page);
     const panel = weekPanel(counter.page);
 
@@ -217,7 +223,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
   test("S5 / W15: close all day on one holiday (budget 6)", async ({ mockedPage: page }) => {
     const holiday = nextMonthDay(24);
     const state = await mockClosures(page, { config: F_ONE_CONFIG });
-    await firstPaint(page);
+    await calendarPaint(page);
     const counter = countInteractions(page);
 
     await counter.page.getByRole("button", { name: "Close…", exact: true }).click();
@@ -243,7 +249,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
       closeDate: holiday,
       bookings: 14,
     });
-    await firstPaint(page);
+    await calendarPaint(page);
     const counter = countInteractions(page);
 
     await counter.page.getByRole("button", { name: "Close…", exact: true }).click();
@@ -272,10 +278,9 @@ test.describe("Availability scenarios (PRD 18)", () => {
     const puts = await captureConfigPuts(page);
     await mockNoopPreview(page);
     const date = tomorrow();
-    await firstPaint(page);
+    await calendarPaint(page);
     const counter = countInteractions(page);
 
-    await layerOption(counter.page, "Calendar").click();
     await counter.page.locator(`[data-date="${date}"]`).first().click();
     const drawer = counter.page.getByRole("dialog");
     await drawer.getByRole("button", { name: "Edit Dinner" }).click();
@@ -299,7 +304,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
     const from = nextMonthDay(15);
     const to = nextMonthDay(22);
     const state = await mockClosures(page, { config: F_ONE_CONFIG });
-    await firstPaint(page);
+    await calendarPaint(page);
     const counter = countInteractions(page);
 
     await counter.page.getByRole("button", { name: "Close…", exact: true }).click();
@@ -325,7 +330,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
     const from = nextMonthDay(15);
     const to = nextMonthDay(22);
     const state = await mockClosures(page, { config: F_ONE_CONFIG, closeDate: from, bookings: 14 });
-    await firstPaint(page);
+    await calendarPaint(page);
     const counter = countInteractions(page);
 
     await counter.page.getByRole("button", { name: "Close…", exact: true }).click();
@@ -358,19 +363,25 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await mockNoopPreview(page);
     const start = nextMonthDay(10);
     const end = nextMonthDay(20);
-    await firstPaint(page);
+    // Seasonal hours are a list and an editor page of their own (#9944): the list is first paint.
+    await page.goto("availability/seasonal");
+    await expect(page.getByRole("link", { name: "Add seasonal hours" })).toBeVisible();
     const counter = countInteractions(page);
 
-    await counter.page.getByRole("button", { name: "Add seasonal hours…" }).click();
-    const drawer = counter.page.getByRole("dialog");
+    await counter.page.getByRole("link", { name: "Add seasonal hours" }).click();
+    const drawer = counter.page.getByTestId("seasonal-editor");
     await drawer.getByRole("textbox", { name: /Seasonal hours name/ }).fill("Summer hours");
-    await drawer.getByLabel("Starting").click();
-    await counter.page.getByRole("button", { name: "Next month" }).click();
-    await pickerDay(counter.page, start).click();
-    await drawer.getByLabel("Ending").click();
-    await pickerDay(counter.page, end).click();
-    await chooseTime(counter.page, drawer, "Closes", 1, "11:30 PM");
-    await drawer.getByRole("button", { name: "Save", exact: true }).click();
+    // The page's dates are typed: a date and Enter, two interactions each.
+    const starting = drawer.getByRole("combobox", { name: "Starting" });
+    await starting.fill(start);
+    await starting.press("Enter");
+    const ending = drawer.getByRole("combobox", { name: "Ending" });
+    await ending.fill(end);
+    await ending.press("Enter");
+    // The services are lines with the first one open (#8690): open Dinner's to reach its close.
+    await drawer.getByRole("button", { name: /^Dinner ?, / }).click();
+    await chooseTime(counter.page, drawer, "Closes", 0, "11:30 PM");
+    await drawer.getByTestId("editor-save-bar").getByRole("button", { name: /^Save/ }).click();
 
     await expect.poll(() => puts.bodies().length).toBe(1);
     const { upsert } = puts.last().changes;
@@ -407,7 +418,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
 
   test("S10 / W20: pause online booking for tonight (budget 3)", async ({ mockedPage: page }) => {
     const state = await mockClosures(page, { config: F_ONE_CONFIG });
-    await firstPaint(page);
+    await calendarPaint(page);
     const counter = countInteractions(page);
 
     await counter.page.getByRole("button", { name: "Pause online booking" }).click();
@@ -422,7 +433,7 @@ test.describe("Availability scenarios (PRD 18)", () => {
     record("S10", counter.count(), 3);
   });
 
-  test("W21: Starting later… carries the edited week into Change regular week", async ({
+  test("W21: a later Starting date saves the edited week from that date", async ({
     mockedPage: page,
   }) => {
     const puts = await captureConfigPuts(page);
@@ -430,18 +441,19 @@ test.describe("Availability scenarios (PRD 18)", () => {
     const later = tomorrow();
     await firstPaint(page);
     const counter = countInteractions(page);
+    const panel = weekPanel(counter.page);
 
-    await weekPanel(counter.page)
-      .getByRole("button", { name: /^Dinner ?, / })
-      .click();
-    await chooseTime(counter.page, weekPanel(counter.page), "Closes", 0, "10:00 PM");
-    await weekPanel(counter.page).getByRole("button", { name: "Starting later…" }).click();
-    const drawer = counter.page.getByRole("dialog", { name: "Change regular hours" });
-    // The edited draft came with it, and Starting is empty.
-    await expect(drawer.locator('[role="combobox"][value="10:00 PM"]')).toHaveCount(1);
-    await drawer.getByLabel("Starting").click();
+    await panel.getByRole("button", { name: /^Dinner ?, / }).click();
+    await chooseTime(counter.page, panel, "Closes", 0, "10:00 PM");
+    // Starting is the same page's field (it was the "Starting later…" drawer): it reads today
+    // until another date is picked, and the edit made before it stays in the form.
+    await panel.getByRole("combobox", { name: "Starting" }).click();
     await pickerDay(counter.page, later).click();
-    await drawer.getByRole("button", { name: /^Save hours from/ }).click();
+    await expect(panel.locator('[role="combobox"][value="10:00 PM"]')).toHaveCount(1);
+    await expect(
+      page.getByText(/^Applies to every date these hours cover, starting /)
+    ).not.toHaveText(/starting today\.$/);
+    await panel.getByRole("button", { name: /^Save from / }).click();
 
     await expect.poll(() => puts.bodies().length).toBe(1);
     expect(puts.last().changes.upsert.assignments?.find((a) => a.startsOn)?.startsOn).toBe(later);
@@ -466,11 +478,12 @@ test.describe("Availability scenarios (PRD 18)", () => {
     await page.goto("availability/calendar");
 
     await expect(page.getByRole("grid")).toBeVisible();
-    await expect(layerOption(page, "Calendar")).toBeChecked();
-    await expect(layerOption(page, "Special dates")).toBeVisible();
-    await expect(layerOption(page, "Seasonal hours")).toHaveCount(0);
     await expect(page.getByTestId("week-panel")).toHaveCount(0);
-    for (const name of ["Close…", "Pause online booking", "Add seasonal hours…"]) {
+    // A Host reads Special dates on its own page, and the rail offers no editor.
+    await expect(railLink(page, "Special dates")).toBeVisible();
+    await expect(railLink(page, "Regular hours")).toHaveCount(0);
+    await expect(railLink(page, "Seasonal hours")).toHaveCount(0);
+    for (const name of ["Close…", "Pause online booking"]) {
       await expect(page.getByRole("button", { name })).toHaveCount(0);
     }
     // The Host's ⋯ holds Go to date only; History is the hub's link (availability-hub C2.6).

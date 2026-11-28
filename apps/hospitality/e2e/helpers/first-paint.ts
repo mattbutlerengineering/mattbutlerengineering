@@ -77,8 +77,8 @@ export async function countFirstPaintControls(
 }
 
 /**
- * The week panel (form and footer) on the Schedules layer: the thing the page is for, so PRD 15
- * does not count what is inside it. The page marks it `data-testid="week-panel"`.
+ * The week panel (form and footer) on Regular hours (`availability/hours`): the thing the page is
+ * for, so PRD 15 does not count what is inside it. The page marks it `data-testid="week-panel"`.
  */
 export function weekPanel(page: Page): Locator {
   return page.getByTestId("week-panel");

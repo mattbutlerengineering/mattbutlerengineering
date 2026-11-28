@@ -1,6 +1,5 @@
 import { test, expect } from "./fixtures.js";
 import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
-import { weekPanel } from "./helpers/first-paint.js";
 
 /**
  * F1 (docs/features/venue-availability/ux.md): a Manager at a venue with no hours sets the
@@ -56,8 +55,8 @@ test.describe("Availability quick setup (F1)", () => {
     await mockedPage.getByRole("button", { name: "Weekdays" }).click();
     await mockedPage.getByRole("button", { name: "Save and open bookings" }).click();
 
-    // The save lands on the week panel (Schedules layer), not the calendar.
-    await expect(weekPanel(mockedPage)).toBeVisible();
+    // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
+    await expect(mockedPage.locator("button[data-date]").first()).toBeVisible();
     expect(state.savedBody()).toMatchObject({ expectedVersion: 3 });
   });
 
