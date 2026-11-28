@@ -399,11 +399,11 @@
       "semantic": {
         "error": {
           "default": {
-            "$value": "#e06050",
+            "$value": "#e2695a",
             "$type": "color"
           },
           "muted": {
-            "$value": "rgb(224 96 80 / 0.15)",
+            "$value": "rgb(226 105 90 / 0.15)",
             "$type": "color"
           }
         },
