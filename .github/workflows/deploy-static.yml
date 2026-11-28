@@ -39,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
 
-      # The breaker read was its own job (`circuit-check`) until #10399. Its
+      # The breaker read was its own job (`circuit-check`) until #10411. Its
       # work is a 3-6s read of one file, but a separate runner job pays a
       # separate runner acquisition, and on this capped account that cost a
       # median 57s (mean 79s, p90 150s) across the 21 of the 30 newest
