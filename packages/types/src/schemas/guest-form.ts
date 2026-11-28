@@ -22,7 +22,7 @@ export const AddGuestFormSchema = z
     email: z.string().email("Please enter a valid email address").or(z.literal("")),
     phone: z
       .string()
-      .regex(/^[+\d\s\-().]{7,}$/, "Please enter a valid phone number")
+      .regex(/^(?=.*\d)[+\d\s\-().]{7,}$/, "Please enter a valid phone number")
       .or(z.literal("")),
     notes: z.string(),
   })
