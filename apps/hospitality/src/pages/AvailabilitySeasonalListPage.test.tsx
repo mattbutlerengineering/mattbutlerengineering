@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
+import { addDays, applyChanges, resolveDay, validateConfig } from "@mbe/availability";
 import type { AvailabilityConfig, AvailabilityConfigState } from "@mbe/types";
 
 const save = vi.hoisted(() => vi.fn());
@@ -16,6 +17,7 @@ vi.mock("../contexts/VenueContext.js", () => ({
 
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { fixtureConfig } from "../components/availability/resolved-day-fixtures.js";
+import { currentServiceDate } from "../utils/current-service-date.js";
 import { AvailabilitySeasonalListPage } from "./AvailabilitySeasonalListPage.js";
 
 const TODAY = "2026-10-25";
@@ -96,9 +98,16 @@ describe("AvailabilitySeasonalListPage", () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    // The page reads the service date from the clock: pin it to TODAY (noon in Los Angeles) so
+    // the dated rules below stay ahead of it.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${TODAY}T19:00:00.000Z`));
     save.mockResolvedValue({ version: 8, changeId: "chg" });
   });
-  afterEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+  });
 
   it("is headed Seasonal hours, takes focus there, and links back to Availability", () => {
     renderPage(scopeOf());
@@ -220,5 +229,121 @@ describe("AvailabilitySeasonalListPage", () => {
   it("shows skeleton rows while loading", () => {
     renderPage(scopeOf({ state: null, load: "loading" }));
     expect(screen.getByRole("status", { name: "Loading seasonal hours" })).toBeInTheDocument();
+  });
+});
+
+describe("AvailabilitySeasonalListPage: seasonal hours whose dates are over (#10369)", () => {
+  // 10:00 PM on Sunday 2026-10-25 in Los Angeles; already 2026-10-26 in UTC, so a UTC date would
+  // count a set ending "today" as over.
+  const NOW = new Date("2026-10-26T05:00:00.000Z");
+  const serviceDate = currentServiceDate(threeSchedules(), "America/Los_Angeles", NOW);
+  const yesterday = addDays(serviceDate, -1);
+  const FRIDAY = "2026-10-30";
+
+  /** Summer: every day from June 1, ending on `endsOn`, winning over the regular week. */
+  function withSummer(endsOn: string, startsOn = "2026-06-01"): AvailabilityConfig {
+    const config = threeSchedules();
+    return {
+      ...config,
+      schedules: [
+        ...config.schedules,
+        { id: "summer", name: "Summer", kind: "alternate", isRegular: false },
+      ],
+      scheduleServices: [
+        ...config.scheduleServices,
+        ...fixtureConfig().scheduleServices.map((s) => ({
+          ...s,
+          id: `${s.id}-summer`,
+          scheduleId: "summer",
+          closesAt: s.closesAt - 60,
+          lastSeatingAt: s.lastSeatingAt - 60,
+        })),
+      ],
+      assignments: [
+        ...config.assignments,
+        {
+          id: "as-summer",
+          scheduleId: "summer",
+          weekdays: [0, 1, 2, 3, 4, 5, 6],
+          startsOn,
+          endsOn,
+          precedence: 2,
+        },
+      ],
+    };
+  }
+
+  beforeAll(() => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    save.mockResolvedValue({ version: 8, changeId: "chg" });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("reads the service date in the venue's time zone, not UTC", () => {
+    expect(serviceDate).toBe("2026-10-25");
+    expect(NOW.toISOString().slice(0, 10)).toBe("2026-10-26");
+  });
+
+  it("lets a Manager delete a set whose last date was yesterday, with confirm and Undo", async () => {
+    const config = withSummer(yesterday);
+    renderPage(scopeOf({ state: stateOf(config) }));
+    const summer = within(rowOf("Summer"));
+    expect(summer.queryByText(/Can’t delete/)).not.toBeInTheDocument();
+    fireEvent.click(summer.getByRole("button", { name: "Delete Summer" }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" })
+    );
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    const changes = save.mock.calls[0]![0].body.changes;
+    expect(changes).toEqual({
+      upsert: {},
+      remove: { schedules: ["summer"], assignments: ["as-summer"] },
+    });
+    await waitFor(() => expect(offerUndo).toHaveBeenCalledTimes(1));
+    expect(offerUndo.mock.calls[0]![0]).toBe("Summer deleted");
+
+    // Today and every later date resolve exactly as before: the set only described the past.
+    const after = applyChanges(config, changes, NOW.toISOString());
+    expect(validateConfig(after)).toEqual([]);
+    const resolve = (c: AvailabilityConfig, date: string) => {
+      const { explanation: _explanation, ...day } = resolveDay(
+        { timezone: "America/Los_Angeles", config: c },
+        date
+      );
+      return day;
+    };
+    for (const date of [serviceDate, FRIDAY]) {
+      expect(resolve(after, date)).toEqual(resolve(config, date));
+    }
+    // Friday runs the regular week's hours, not Summer's shorter ones.
+    expect(resolve(after, FRIDAY).scheduleId).toBe("regular");
+  });
+
+  it("keeps Delete off, with the reason as text, for a set whose last date is today", () => {
+    renderPage(scopeOf({ state: stateOf(withSummer(serviceDate)) }));
+    const summer = within(rowOf("Summer"));
+    const del = summer.getByRole("button", { name: "Delete Summer" });
+    expect(del).toBeDisabled();
+    const reason = summer.getByText(/Can’t delete/);
+    expect(reason).toBeVisible();
+    expect(del).toHaveAccessibleDescription(reason.textContent ?? "");
+  });
+
+  it("keeps Delete off, with the reason as text, for a set that starts on a future date", () => {
+    renderPage(scopeOf({ state: stateOf(withSummer("2027-08-31", "2027-06-01")) }));
+    const summer = within(rowOf("Summer"));
+    expect(summer.getByRole("button", { name: "Delete Summer" })).toBeDisabled();
+    expect(summer.getByText(/Can’t delete/)).toBeVisible();
+  });
+
+  it("shows a Host no Delete, even for a set that is over", () => {
+    renderPage(scopeOf({ isManager: false, state: stateOf(withSummer(yesterday)) }));
+    expect(within(rowOf("Summer")).queryByRole("button", { name: /Delete/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Delete/ })).toBeNull();
   });
 });

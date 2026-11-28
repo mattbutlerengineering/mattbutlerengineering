@@ -122,7 +122,8 @@ function SeasonalList({ venueId, state, scope, address }: ListProps) {
     const saved = await saver.save(
       venueId,
       state,
-      buildDeleteScheduleChanges(deleting.id),
+      // With the config, a set that is over takes its ended assignments and rules with it.
+      buildDeleteScheduleChanges(deleting.id, config),
       "replace"
     );
     if (saved) scope.offerUndo(t("availabilitySchedules.deleted", { name: deleting.name }), saved);
@@ -143,7 +144,7 @@ function SeasonalList({ venueId, state, scope, address }: ListProps) {
               key={schedule.id}
               schedule={schedule}
               where={usage(schedule)}
-              unused={isScheduleUnused(config, schedule.id)}
+              unused={isScheduleUnused(config, schedule.id, serviceDate)}
               inRules={!config.assignments.some((a) => a.scheduleId === schedule.id)}
               editable={scope.isManager}
               address={address}
