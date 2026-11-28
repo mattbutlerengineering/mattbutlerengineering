@@ -52,12 +52,39 @@ const stockSerializerFactory = (
   fastifyRequire("@fastify/fast-json-stringify-compiler") as () => SerializerFactory
 )();
 
+/**
+ * Serialises the compiler scope (external schemas + compiler options) with
+ * every `type` union in a stable order.
+ *
+ * Ajv normalises a nullable `type` union **in place** while compiling, moving
+ * `"null"` to the end: a registered schema that serialises as
+ * `{"type":["null","string"]}` before the first compile serialises as
+ * `{"type":["string","null"]}` after it. The external schemas Fastify hands
+ * the compilers are the module-level objects every `buildApp()` registers, so
+ * each build sees a few more of those arrays flipped, the raw serialisation
+ * changes, and every entry cached under the old scope is unreachable — all
+ * ~600 route schemas recompile. Measured on 10 sequential `buildApp()` calls:
+ * `app.ready()` cost 1.4 s whenever the scope moved and 70 ms once it held.
+ *
+ * `type` members are a set, so sorting them cannot change what any compiled
+ * function accepts or emits; everything else (property order, `anyOf` branch
+ * order) is left exactly as given, so two genuinely different schema sets
+ * still get their own compilers.
+ */
+function scopeKey(externalSchemas: unknown, opts: unknown): string {
+  return JSON.stringify([externalSchemas, opts], (key, value) =>
+    key === "type" && Array.isArray(value) && value.every((member) => typeof member === "string")
+      ? [...value].sort()
+      : value
+  );
+}
+
 const serializerCache = new Map<string, Serializer>();
 const validatorCache = new Map<string, Validator>();
 
 const memoizedValidatorFactory: ValidatorFactory = (externalSchemas, opts) => {
   const build = stockValidatorFactory(externalSchemas, opts);
-  const scope = JSON.stringify([externalSchemas, opts]);
+  const scope = scopeKey(externalSchemas, opts);
   return (def) => {
     // `ValidatorCompiler.buildValidatorFunction` reads only `schema` — it
     // comments `method`, `url` and `httpPart` out — so the schema and the
@@ -75,7 +102,7 @@ const memoizedValidatorFactory: ValidatorFactory = (externalSchemas, opts) => {
 
 const memoizedSerializerFactory: SerializerFactory = (externalSchemas, opts) => {
   const build = stockSerializerFactory(externalSchemas, opts);
-  const scope = JSON.stringify([externalSchemas, opts]);
+  const scope = scopeKey(externalSchemas, opts);
   return (def) => {
     const { schema, httpStatus, contentType } = def;
     const key = `${scope}${JSON.stringify([schema, httpStatus, contentType])}`;
