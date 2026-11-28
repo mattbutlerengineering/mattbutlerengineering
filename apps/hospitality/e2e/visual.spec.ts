@@ -67,6 +67,16 @@ const VIEWPORTS = [
 ] as const;
 
 /**
+ * Captures a route gets on top of VIEWPORTS (#10235). The sidebar's Account section sits below
+ * the fold of the sidebar's own `overflow-y: auto` container, which a fullPage capture cannot
+ * reach at 720px; `profile` at 1100px tall shows it. Mirrored in
+ * scripts/__tests__/visual-baselines-match-ledger.test.mjs.
+ */
+const EXTRA_VIEWPORTS: Record<string, readonly { width: number; height: number }[]> = {
+  profile: [{ width: 1280, height: 1100 }],
+};
+
+/**
  * 17:30 UTC: just before the fixture's 18:00 first seating. The timeline
  * scrolls its grid to "now", so a morning instant leaves every block off-screen.
  */
@@ -518,7 +528,7 @@ function pathOf(route: string): string | null {
 const slug = (route: string) => (route === "/" ? "home" : route.replace(/\W+/g, "_"));
 
 for (const { route } of pages) {
-  for (const { width, height } of VIEWPORTS) {
+  for (const { width, height } of [...VIEWPORTS, ...(EXTRA_VIEWPORTS[route] ?? [])]) {
     test(`${route} @ ${width}x${height}`, async ({ mockedPage: page, unmockedApi }) => {
       const path = pathOf(route);
       expect(path, `${route} has no fixture in route-fixtures.json`).not.toBeNull();
