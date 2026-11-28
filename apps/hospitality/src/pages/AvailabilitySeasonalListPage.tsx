@@ -12,6 +12,7 @@ import { scheduleNameText } from "../components/availability/day-summary.js";
 import {
   buildDeleteScheduleChanges,
   isScheduleUnused,
+  scheduleUsesFrom,
 } from "../components/availability/schedule-changes.js";
 import { SaveFailure } from "../components/availability/ScheduleFormParts.js";
 import { visibleSchedules } from "../components/availability/superseded-schedules.js";
@@ -139,18 +140,22 @@ function SeasonalList({ venueId, state, scope, address }: ListProps) {
         </Text>
       ) : (
         <ul className={styles.list}>
-          {sets.map((schedule) => (
-            <SeasonalItem
-              key={schedule.id}
-              schedule={schedule}
-              where={usage(schedule)}
-              unused={isScheduleUnused(config, schedule.id, serviceDate)}
-              inRules={!config.assignments.some((a) => a.scheduleId === schedule.id)}
-              editable={scope.isManager}
-              address={address}
-              onDelete={() => setDeleting(schedule)}
-            />
-          ))}
+          {sets.map((schedule) => {
+            // Only uses that reach today block Delete, so only they make the reason.
+            const uses = scheduleUsesFrom(config, schedule.id, serviceDate);
+            return (
+              <SeasonalItem
+                key={schedule.id}
+                schedule={schedule}
+                where={usage(schedule)}
+                unused={isScheduleUnused(config, schedule.id, serviceDate)}
+                rulesOnly={uses.assignments === 0 ? uses.dateRules : null}
+                editable={scope.isManager}
+                address={address}
+                onDelete={() => setDeleting(schedule)}
+              />
+            );
+          })}
         </ul>
       )}
       {canCompare && scope.isManager && (
@@ -176,15 +181,18 @@ interface ItemProps {
   readonly schedule: Schedule;
   readonly where: string;
   readonly unused: boolean;
-  /** No assignment uses it: whatever blocks Delete is Use schedule rules. */
-  readonly inRules: boolean;
+  /**
+   * No assignment reaches today: whatever blocks Delete is this many Use schedule rules. `null`
+   * when an assignment still reaches today.
+   */
+  readonly rulesOnly: number | null;
   readonly editable: boolean;
   readonly address: (target: Target) => string;
   readonly onDelete: () => void;
 }
 
 function SeasonalItem(props: ItemProps) {
-  const { schedule, where, unused, inRules, editable, address, onDelete } = props;
+  const { schedule, where, unused, rulesOnly, editable, address, onDelete } = props;
   const { t } = useTranslation();
   const reasonId = useId();
   const name = scheduleNameText(schedule.name, t);
@@ -228,14 +236,11 @@ function SeasonalItem(props: ItemProps) {
       )}
       {editable && !unused && (
         <Text id={reasonId} as="p" variant="caption" color="secondary" className={styles.reason}>
-          {t(
-            inRules
-              ? "availabilityHub.seasonal.cantDeleteRules"
-              : "availabilityHub.seasonal.cantDelete",
-            {
-              where,
-            }
-          )}
+          {rulesOnly === null
+            ? t("availabilityHub.seasonal.cantDelete", { where })
+            : t("availabilityHub.seasonal.cantDeleteRules", {
+                where: t("availabilitySchedules.usedByRules", { count: rulesOnly }),
+              })}
         </Text>
       )}
     </li>

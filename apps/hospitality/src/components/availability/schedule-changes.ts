@@ -56,9 +56,33 @@ const reaches = (endsOn: string | null | undefined, serviceDate?: string): boole
   serviceDate === undefined || endsOn == null || endsOn >= serviceDate;
 
 /**
+ * The uses of a schedule that still reach `serviceDate`: its assignments and the Use schedule
+ * rules pointing at it. Without `serviceDate`, every use counts.
+ */
+export function scheduleUsesFrom(
+  config: AvailabilityConfig,
+  scheduleId: string,
+  serviceDate?: string
+): { readonly assignments: number; readonly dateRules: number } {
+  return {
+    assignments: config.assignments.filter(
+      (a) => a.scheduleId === scheduleId && reaches(a.endsOn, serviceDate)
+    ).length,
+    dateRules: config.dateRules.filter(
+      (r) =>
+        r.kind === "use_schedule" &&
+        r.useScheduleId === scheduleId &&
+        reaches(r.endsOn, serviceDate)
+    ).length,
+  };
+}
+
+/**
  * A schedule can be deleted only when nothing assigns it and no date rule points at it. With
  * `serviceDate`, uses that ended before it no longer count: a past-dated schedule is deletable
- * (#9871); they are the Manager's to clear, and past days keep reading the archived record.
+ * (#9871). Its delete takes the ended uses with it (`buildDeleteScheduleChanges`): the server
+ * hard-deletes the assignments, so past calendar days re-resolve without the schedule. Undo
+ * restores them from the save's snapshot.
  */
 export function isScheduleUnused(
   config: AvailabilityConfig,
@@ -67,17 +91,8 @@ export function isScheduleUnused(
 ): boolean {
   const schedule = config.schedules.find((s) => s.id === scheduleId);
   if (!schedule || schedule.isRegular) return false;
-  return (
-    !config.assignments.some(
-      (a) => a.scheduleId === scheduleId && reaches(a.endsOn, serviceDate)
-    ) &&
-    !config.dateRules.some(
-      (r) =>
-        r.kind === "use_schedule" &&
-        r.useScheduleId === scheduleId &&
-        reaches(r.endsOn, serviceDate)
-    )
-  );
+  const uses = scheduleUsesFrom(config, scheduleId, serviceDate);
+  return uses.assignments === 0 && uses.dateRules === 0;
 }
 
 /** Removing a schedule archives it; given `config`, its (ended) assignments and rules go with it. */

@@ -341,6 +341,47 @@ describe("AvailabilitySeasonalListPage: seasonal hours whose dates are over (#10
     expect(summer.getByText(/Can’t delete/)).toBeVisible();
   });
 
+  /** `config` plus a "Use seasonal hours" rule putting Summer on next Friday. */
+  function withFridayRule(config: AvailabilityConfig): AvailabilityConfig {
+    return {
+      ...config,
+      dateRules: [
+        ...config.dateRules,
+        {
+          id: "r-use-summer",
+          kind: "use_schedule",
+          targetKind: "venue",
+          startsOn: FRIDAY,
+          endsOn: FRIDAY,
+          useScheduleId: "summer",
+        },
+      ],
+    };
+  }
+
+  it("blames the future rule, not past dates, when the set's assignment ended yesterday (#10377)", () => {
+    renderPage(scopeOf({ state: stateOf(withFridayRule(withSummer(yesterday))) }));
+    const summer = within(rowOf("Summer"));
+    const del = summer.getByRole("button", { name: "Delete Summer" });
+    expect(del).toBeDisabled();
+    const reason = summer.getByText(
+      "Can’t delete. Used by 1 Use seasonal hours rule. Change those dates first."
+    );
+    expect(reason).toBeVisible();
+    expect(del).toHaveAccessibleDescription(reason.textContent ?? "");
+    expect(summer.queryByText(/Can’t delete: used/)).not.toBeInTheDocument();
+  });
+
+  it("still names the dates when the set's assignment reaches today, rule or not", () => {
+    renderPage(scopeOf({ state: stateOf(withFridayRule(withSummer(serviceDate))) }));
+    const summer = within(rowOf("Summer"));
+    const del = summer.getByRole("button", { name: "Delete Summer" });
+    expect(del).toBeDisabled();
+    const reason = summer.getByText(/Can’t delete: used .+\. Change those days first\./);
+    expect(reason).toBeVisible();
+    expect(del).toHaveAccessibleDescription(reason.textContent ?? "");
+  });
+
   it("shows a Host no Delete, even for a set that is over", () => {
     renderPage(scopeOf({ isManager: false, state: stateOf(withSummer(yesterday)) }));
     expect(within(rowOf("Summer")).queryByRole("button", { name: /Delete/ })).toBeNull();
