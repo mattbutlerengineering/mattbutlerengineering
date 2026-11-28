@@ -1,20 +1,20 @@
 {
-  "collected_at": "2026-11-28T19:08:11.338Z",
+  "collected_at": "2026-11-28T19:18:08.154Z",
   "period_days": 90,
   "categories": {
-    "meta-improvement": {
-      "total": 20,
-      "accepted": 16,
-      "rejected": 0,
-      "wontfix": 4,
-      "rejection_rate": 0
-    },
     "ci-fix": {
-      "total": 65,
-      "accepted": 6,
+      "total": 68,
+      "accepted": 8,
       "rejected": 3,
-      "wontfix": 56,
-      "rejection_rate": 0.046153846153846156
+      "wontfix": 57,
+      "rejection_rate": 0.04411764705882353
+    },
+    "meta-improvement": {
+      "total": 23,
+      "accepted": 18,
+      "rejected": 0,
+      "wontfix": 5,
+      "rejection_rate": 0
     },
     "audit": {
       "total": 30,
@@ -24,11 +24,11 @@
       "rejection_rate": 0.03333333333333333
     },
     "feature": {
-      "total": 83,
-      "accepted": 71,
+      "total": 77,
+      "accepted": 66,
       "rejected": 1,
-      "wontfix": 11,
-      "rejection_rate": 0.012048192771084338
+      "wontfix": 10,
+      "rejection_rate": 0.012987012987012988
     },
     "sentry": {
       "total": 1,
