@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, Badge, Heading, Text, Spinner, Alert } from "@mattbutlerengineering/rialto";
+import { Card, Badge, Heading, Text, Spinner, Alert, Table } from "@mattbutlerengineering/rialto";
 import {
   formatSensorStatus,
   getSensorColor,
   formatPercent,
   formatRatio,
+  formatMeasuredAt,
   formatTimestamp,
   formatTimestampWithZone,
   isReportStale,
@@ -17,6 +18,10 @@ import {
   type QueueEfficiencyMetrics,
   type ReviewBurdenMetrics,
   type ProductionHealthMetrics,
+  LIGHTHOUSE_CATEGORIES,
+  type LighthouseMetrics,
+  type LighthouseRoute,
+  type LighthouseScore,
   type AcmmMetrics,
   type PrCategoryBreakdownMetrics,
   type PrCategoryBreakdownStats,
@@ -228,6 +233,104 @@ function ProductionHealthPanel({
           ? PLACEHOLDER
           : formatTimestamp(productionHealth.collectedAt)}
       </Text>
+    </div>
+  );
+}
+
+/**
+ * One Lighthouse score on its 0–100 scale. A score below the good band keeps
+ * its number and gains the band in words, so it is never read as fine and
+ * colour is never the only carrier. An unscored category is said, not zeroed.
+ */
+function LighthouseScoreCell({ score }: { score: LighthouseScore | null }) {
+  if (score == null) return <Text as="span">Not measured</Text>;
+  if (score.band === "good") return <Text as="span">{score.value}</Text>;
+  return (
+    <Text className={styles.lowScore}>
+      <Text as="span">{score.value}</Text>
+      <Badge variant={score.band === "poor" ? "error" : "warning"} size="sm">
+        {score.band === "poor" ? "Poor" : "Needs improvement"}
+      </Badge>
+    </Text>
+  );
+}
+
+const LIGHTHOUSE_COLUMNS = [
+  { key: "url", header: "Route" },
+  ...LIGHTHOUSE_CATEGORIES.map(({ key, label }) => ({
+    key,
+    header: label,
+    render: (route: LighthouseRoute) => <LighthouseScoreCell score={route[key]} />,
+  })),
+];
+
+/**
+ * The latest Lighthouse collection, one row per measured route (#9656). The
+ * sensor entry carries that one collection only, so this panel states no trend.
+ */
+function LighthousePanel({ lighthouse }: { lighthouse: LighthouseMetrics }) {
+  const captionId = useId();
+
+  if (!lighthouse.available) {
+    return (
+      <div data-testid="lighthouse-panel">
+        <div className={styles.sensorGrid}>
+          <div className={styles.sensorRow}>
+            <Text className={styles.sensorName}>{sensorLabel("lighthouse")}</Text>
+            <div className={styles.sensorBadge}>
+              <Badge variant="error" size="sm">
+                Unavailable
+              </Badge>
+            </div>
+          </div>
+        </div>
+        {lighthouse.unavailableReason != null && (
+          <Text className={styles.panelNote}>{lighthouse.unavailableReason}</Text>
+        )}
+      </div>
+    );
+  }
+
+  if (lighthouse.routes.length === 0) {
+    return (
+      <div data-testid="lighthouse-panel">
+        <Text className={styles.panelNote}>No routes reported.</Text>
+      </div>
+    );
+  }
+
+  const routeCount = lighthouse.routes.length;
+
+  return (
+    <div data-testid="lighthouse-panel">
+      <div role="group" aria-labelledby={captionId}>
+        <Text id={captionId} className={styles.tableCaption}>
+          Lighthouse scores by route
+          {lighthouse.collectedOn == null
+            ? ""
+            : `, collected ${formatMeasuredAt(lighthouse.collectedOn)}`}
+          . Each score is out of 100; 90 or above is good.
+        </Text>
+        <Table<LighthouseRoute>
+          columns={LIGHTHOUSE_COLUMNS}
+          data={[...lighthouse.routes]}
+          rowKey={(route) => route.url}
+          density="compact"
+        />
+      </div>
+      {lighthouse.belowGood.length === 0 ? (
+        <Text className={styles.panelNote}>Every score is 90 or above.</Text>
+      ) : (
+        // The routes are named here as well as in the table: on a narrow screen
+        // the table scrolls sideways, and a low score must not sit off-screen.
+        lighthouse.belowGood.map(({ label, urls }) => (
+          <Text key={label} className={styles.panelNote}>
+            {`${label} is below 90 on ${urls.length} of ${routeCount} ${
+              routeCount === 1 ? "route" : "routes"
+            }: ${urls.join(", ")}.`}
+          </Text>
+        ))
+      )}
     </div>
   );
 }
@@ -526,6 +629,11 @@ export function AiHealthPage() {
       <section className={styles.section}>
         <Heading level={2}>Production Health</Heading>
         <ProductionHealthPanel productionHealth={metrics.productionHealth} />
+      </section>
+
+      <section className={styles.section}>
+        <Heading level={2}>Lighthouse</Heading>
+        <LighthousePanel lighthouse={metrics.lighthouse} />
       </section>
 
       <section className={styles.section}>

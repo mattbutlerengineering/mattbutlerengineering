@@ -4,10 +4,39 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { AiHealthPage } from "./AiHealthPage.js";
+import { REAL_LIGHTHOUSE_SENSOR } from "../data/lighthouse-sensor.fixture.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Card: ({ children, className }: any) => <div className={className}>{children}</div>,
-  Badge: ({ children, color }: any) => <span data-color={color}>{children}</span>,
+  Badge: ({ children, color, variant }: any) => (
+    <span data-color={color} data-variant={variant}>
+      {children}
+    </span>
+  ),
+  // Same markup as rialto's Table: column headers, then one row of cells per
+  // data row, each through the column's `render`.
+  Table: ({ columns, data, rowKey }: any) => (
+    <table>
+      <thead>
+        <tr>
+          {columns.map((col: any) => (
+            <th key={col.key} role="columnheader">
+              {col.header}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {data.map((row: any) => (
+          <tr key={rowKey(row)}>
+            {columns.map((col: any) => (
+              <td key={col.key}>{col.render ? col.render(row) : row[col.key]}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  ),
   Heading: ({ children }: any) => <h2>{children}</h2>,
   // Rialto's real Text extends HTMLAttributes and spreads the rest, so the
   // mock must too — dropping them silently swallowed a `data-testid` (#5619).
@@ -245,12 +274,12 @@ describe("AiHealthPage", () => {
     };
     mockFetch.mockResolvedValue({ ok: true, json: async () => report });
     renderPage();
-    await waitFor(() => {
-      expect(screen.getByText(/local \/site-audit run/)).toBeInTheDocument();
-      expect(screen.getByText(/Mutation Testing workflow/)).toBeInTheDocument();
-      expect(screen.getByText(/not present in this checkout/)).toBeInTheDocument();
-      expect(screen.getByText(/gh-client: no gh binary/)).toBeInTheDocument();
-    });
+    // Scoped to the status list: the Lighthouse panel states its own reason too (#9656).
+    const list = within(await screen.findByTestId("sensor-status-list"));
+    expect(list.getByText(/local \/site-audit run/)).toBeInTheDocument();
+    expect(list.getByText(/Mutation Testing workflow/)).toBeInTheDocument();
+    expect(list.getByText(/not present in this checkout/)).toBeInTheDocument();
+    expect(list.getByText(/gh-client: no gh binary/)).toBeInTheDocument();
   });
 
   it("renders an explicit As of timestamp", async () => {
@@ -779,6 +808,112 @@ describe("AiHealthPage", () => {
       });
       const panel = within(screen.getByTestId("production-health-panel"));
       expect(panel.getByText("Unavailable")).toBeInTheDocument();
+    });
+  });
+
+  describe("Lighthouse panel (#9656)", () => {
+    const withLighthouse = (lighthouse: unknown) => ({
+      ...MOCK_REPORT,
+      sensors: { ...MOCK_REPORT.sensors, lighthouse },
+    });
+
+    async function renderPanel(lighthouse: unknown) {
+      mockFetch.mockResolvedValue({ ok: true, json: async () => withLighthouse(lighthouse) });
+      renderPage();
+      return within(await screen.findByTestId("lighthouse-panel"));
+    }
+
+    it("lists every measured route with its four scores in a named table", async () => {
+      const panel = await renderPanel(REAL_LIGHTHOUSE_SENSOR);
+      const group = within(panel.getByRole("group", { name: /Lighthouse scores by route/ }));
+      expect(
+        within(group.getByRole("table"))
+          .getAllByRole("columnheader")
+          .map((th) => th.textContent)
+      ).toEqual(["Route", "Performance", "Accessibility", "Best practices", "SEO"]);
+
+      const rows = group.getAllByRole("row").slice(1);
+      expect(rows).toHaveLength(7);
+      const home = within(group.getByText("/index.html").closest("tr")!);
+      expect(home.getAllByRole("cell").map((td) => td.textContent)).toEqual([
+        "/index.html",
+        "90",
+        "100",
+        "100",
+        "100",
+      ]);
+    });
+
+    it("states the collection date, in UTC, and makes no trend claim", async () => {
+      const panel = await renderPanel(REAL_LIGHTHOUSE_SENSOR);
+      expect(panel.getByText(/collected November 23, 2026/)).toBeInTheDocument();
+      expect(panel.queryByText(/since|previous|trend|change/i)).not.toBeInTheDocument();
+    });
+
+    it("shows a low score as low: the number, a text band, and a count of affected routes", async () => {
+      const panel = await renderPanel(REAL_LIGHTHOUSE_SENSOR);
+      const acmm = within(panel.getByText("/acmm.html").closest("tr")!);
+      const seo = acmm.getAllByRole("cell")[4]!;
+      expect(seo).toHaveTextContent("63");
+      expect(seo).not.toHaveTextContent("0.6");
+      expect(within(seo).getByText("Needs improvement")).toHaveAttribute("data-variant", "warning");
+      expect(panel.getAllByText("Needs improvement")).toHaveLength(4);
+      // Named outside the table, so a narrow screen shows them without scrolling to the column.
+      expect(
+        panel.getByText(
+          "SEO is below 90 on 4 of 7 routes: /acmm.html, /ai-health.html, /metrics.html, /shipped.html."
+        )
+      ).toBeInTheDocument();
+    });
+
+    it("labels a score under 50 as Poor and an unscored category as Not measured", async () => {
+      const panel = await renderPanel({
+        available: true,
+        surfaces: [{ url: "/index.html", scores: { performance: 0.42 }, last_audit: "2026-11-16" }],
+      });
+      const cells = within(panel.getByText("/index.html").closest("tr")!).getAllByRole("cell");
+      expect(cells[1]).toHaveTextContent("42");
+      expect(within(cells[1]!).getByText("Poor")).toHaveAttribute("data-variant", "error");
+      expect(cells[4]).toHaveTextContent("Not measured");
+      expect(cells[4]).not.toHaveTextContent("0");
+    });
+
+    it("says every score is 90 or above only when that is true", async () => {
+      const panel = await renderPanel({
+        available: true,
+        surfaces: [
+          {
+            url: "/index.html",
+            scores: { performance: 0.95, a11y: 1, "best-practices": 1, seo: 1 },
+            last_audit: "2026-11-23",
+          },
+        ],
+      });
+      expect(panel.getByText("Every score is 90 or above.")).toBeInTheDocument();
+    });
+
+    it("says Unavailable and why, with no table and no zeros, when the sensor has no data", async () => {
+      const panel = await renderPanel({ available: false, reason: "summary_missing" });
+      expect(panel.getByText("Unavailable")).toBeInTheDocument();
+      expect(
+        panel.getByText(
+          "Needs a summary row from the weekly Lighthouse workflow; this report found none."
+        )
+      ).toBeInTheDocument();
+      expect(panel.queryByRole("table")).not.toBeInTheDocument();
+      expect(panel.queryByText("0")).not.toBeInTheDocument();
+    });
+
+    it("shows the sensor's own note when that is the only reason given", async () => {
+      const panel = await renderPanel({ available: false, note: "needs first run" });
+      expect(panel.getByText("Unavailable")).toBeInTheDocument();
+      expect(panel.getByText("needs first run")).toBeInTheDocument();
+    });
+
+    it("says no routes were reported rather than drawing an empty table", async () => {
+      const panel = await renderPanel({ available: true, surfaces: [] });
+      expect(panel.getByText("No routes reported.")).toBeInTheDocument();
+      expect(panel.queryByRole("table")).not.toBeInTheDocument();
     });
   });
 
