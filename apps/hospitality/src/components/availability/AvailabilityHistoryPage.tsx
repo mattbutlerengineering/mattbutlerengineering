@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
   Button,
   DateRangePicker,
-  Drawer,
   EmptyState,
   Select,
   Skeleton,
@@ -22,11 +21,12 @@ import {
   useRevertAvailabilityChange,
 } from "../../hooks/useAvailability.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
-import { useViewport } from "../../hooks/useViewport.js";
 import { changeSummaryText } from "./change-summary-text.js";
+import { PageHeader } from "../PageHeader.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { reportRevertFailure } from "./stranded-revert.js";
-import styles from "./AvailabilityHistoryDrawer.module.css";
+import { useFocusAfter } from "../../hooks/useFocusAfter.js";
+import styles from "./AvailabilityHistoryPage.module.css";
 
 /** Entries per page; "Show more" grows the window by one page. */
 const PAGE_SIZE = 25;
@@ -34,12 +34,10 @@ const PAGE_SIZE = 25;
 const ALL = "all";
 const ME = "me";
 
-export interface AvailabilityHistoryDrawerProps {
-  readonly open: boolean;
+export interface AvailabilityHistoryPageProps {
   readonly venueId: string;
   /** `undefined` while the Team read is in flight; only a Manager is offered Revert. */
   readonly viewerRole: TeamRole | undefined;
-  readonly onClose: () => void;
   /** Open the calendar's drawer for a service date. */
   readonly onOpenDay: (date: string) => void;
 }
@@ -111,10 +109,14 @@ function EntryRow({ entry, mine, canRevert, reverting, onRevert, onOpenDay }: En
   );
 }
 
-/** History (F12): who changed availability, when and what, newest first, with Revert. */
-export function AvailabilityHistoryDrawer(props: AvailabilityHistoryDrawerProps) {
-  const { open, venueId, viewerRole, onClose, onOpenDay } = props;
-  const viewport = useViewport();
+/**
+ * Availability → History (F12): who changed availability, when and what, newest first, with
+ * Revert. A page inside the Availability layout at `availability/history`.
+ */
+export function AvailabilityHistoryPage(props: AvailabilityHistoryPageProps) {
+  const { venueId, viewerRole, onOpenDay } = props;
+  const { focusAfter } = useFocusAfter();
+  useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
   const { t } = useTranslation();
   const { toast } = useToast();
   const format = useVenueFormat();
@@ -135,7 +137,7 @@ export function AvailabilityHistoryDrawer(props: AvailabilityHistoryDrawerProps)
     ...(person === ME && user ? { actorId: user.id } : {}),
     ...(range.start && range.end ? { from: range.start, to: range.end } : {}),
   };
-  const history = useAvailabilityChanges({ venueId, query, enabled: open });
+  const history = useAvailabilityChanges({ venueId, query });
   const items = history.data?.items ?? [];
   const filtered = kind !== ALL || person !== ALL || range.start !== null;
 
@@ -200,12 +202,8 @@ export function AvailabilityHistoryDrawer(props: AvailabilityHistoryDrawerProps)
   }
 
   return (
-    <Drawer
-      open={open}
-      onClose={onClose}
-      title={t("availability.history.title")}
-      size={viewport === "phone" ? "full" : "default"}
-    >
+    <div className={styles.page} data-testid="history-page">
+      <PageHeader title={t("availability.history.title")} />
       <Stack gap="md">
         <div className={styles.filters}>
           <Select
@@ -250,6 +248,6 @@ export function AvailabilityHistoryDrawer(props: AvailabilityHistoryDrawerProps)
         </div>
         {body}
       </Stack>
-    </Drawer>
+    </div>
   );
 }

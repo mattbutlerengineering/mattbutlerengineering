@@ -409,8 +409,7 @@ test.describe("Setup hierarchy: the layered Availability page", () => {
     await expect(page.getByTestId("booking-rules-page")).toBeVisible();
     await page.getByTestId("booking-rules-page").getByRole("button", { name: "Cancel" }).click();
     await expect(page).toHaveURL(/\/availability$/);
-    // History: the hub's History link, a drawer at its own address (availability-hub C2.6).
-    // Its own Close button, not Escape: Escape pressed before the drawer has taken focus is lost.
+    // History: the hub's History link, a page at its own address (availability-hub C2.6).
     await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/changes(\?|$)/, (route) =>
       route.fulfill({
         status: 200,
@@ -419,9 +418,9 @@ test.describe("Setup hierarchy: the layered Availability page", () => {
       })
     );
     await page.getByTestId("hub-history").click();
-    const history = page.getByRole("dialog", { name: "History" });
-    await history.getByRole("button", { name: "Close" }).click();
-    await expect(history).toHaveCount(0);
+    await expect(page.getByTestId("history-page")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId("history-page")).toHaveCount(0);
     await firstPaint(page);
 
     // Guest-view strip: one closed row under the week form until the Manager asks for it.
