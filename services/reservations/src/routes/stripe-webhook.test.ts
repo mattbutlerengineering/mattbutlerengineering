@@ -1,5 +1,6 @@
 import type * as VenueContext from "../middleware/venue-context.js";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
+import type { FastifyInstance } from "fastify";
 
 const {
   mockDepositFindFirst,
@@ -60,6 +61,8 @@ vi.mock("../services/resolve-venue.js", () => ({
 import Stripe from "stripe";
 import { buildApp } from "../app.js";
 import { createInMemoryPayments, type InMemoryPayments } from "../transitions/in-memory.js";
+import { delegatingPayments } from "../test/delegating-payments.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 import { setStripeWebhookLogger } from "./stripe-webhook.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 
@@ -72,9 +75,31 @@ describe("POST /api/v1/stripe/webhook", () => {
   let payments: InMemoryPayments;
   const opCalls = (op: string) => payments.calls.filter((call) => call.op === op);
 
+  // One app for the whole describe. Its `payments` is a delegate to the current
+  // test's fresh in-memory fake (reassigned in beforeEach), and perTestClientIp
+  // gives each test its own rate-limit bucket. STRIPE_WEBHOOK_SECRET is read per
+  // request, so the env set in beforeEach (or deleted by the fail-closed test)
+  // applies to the shared app exactly as it did to a fresh one.
+  let app: FastifyInstance;
+  let nextTest: () => void;
+
+  beforeAll(async () => {
+    app = await buildApp({ logger: false, payments: delegatingPayments(() => payments) });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
   beforeEach(() => {
+    nextTest();
     vi.clearAllMocks();
     payments = createInMemoryPayments();
+    // buildApp points the module-level webhook logger at the app's logger; two
+    // tests below swap in a spy. A fresh app used to restore it every test.
+    setStripeWebhookLogger(app.log);
     // A configured signing secret is the normal production state. Without it the
     // route fails closed (see dedicated test below), so set it for the tests
     // that exercise the verification + dispatch path.
@@ -95,9 +120,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     delete process.env.STRIPE_WEBHOOK_SECRET;
     const verify = vi.spyOn(Stripe.webhooks, "constructEvent");
 
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/stripe/webhook",
@@ -111,13 +133,9 @@ describe("POST /api/v1/stripe/webhook", () => {
     expect(response.statusCode).toBe(503);
     expect(verify).not.toHaveBeenCalled();
     verify.mockRestore();
-    await app.close();
   });
 
   it("returns 400 if stripe-signature header is missing", async () => {
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/stripe/webhook",
@@ -128,13 +146,9 @@ describe("POST /api/v1/stripe/webhook", () => {
     });
 
     expect(response.statusCode).toBe(400);
-    await app.close();
   });
 
   it("returns 400 if webhook signature is invalid", async () => {
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/stripe/webhook",
@@ -146,7 +160,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     });
 
     expect(response.statusCode).toBe(400);
-    await app.close();
   });
 
   it("returns 500 and never verifies when the raw body was not captured (preParsing hook decoupled)", async () => {
@@ -159,15 +172,17 @@ describe("POST /api/v1/stripe/webhook", () => {
     // rawBody right before the handler's own `if (!rawBody)` check.
     const verify = vi.spyOn(Stripe.webhooks, "constructEvent");
 
-    const app = await buildApp({ logger: false, payments });
-    app.addHook("preHandler", async (request) => {
+    // Builds its own app: the extra root-level hook is construction-time state
+    // that must not reach the shared app.
+    const hookedApp = await buildApp({ logger: false, payments });
+    hookedApp.addHook("preHandler", async (request) => {
       if (request.url === "/api/v1/stripe/webhook") {
         request.rawBody = undefined;
       }
     });
-    await app.ready();
+    await hookedApp.ready();
 
-    const response = await app.inject({
+    const response = await hookedApp.inject({
       method: "POST",
       url: "/api/v1/stripe/webhook",
       payload: Buffer.from("{}"),
@@ -181,7 +196,7 @@ describe("POST /api/v1/stripe/webhook", () => {
     expect(JSON.parse(response.body)).toMatchObject({ detail: "Unable to verify webhook" });
     expect(verify).not.toHaveBeenCalled();
     verify.mockRestore();
-    await app.close();
+    await hookedApp.close();
   });
 
   it("returns 200 for an unknown event type (no-op, Stripe should not retry)", async () => {
@@ -189,9 +204,6 @@ describe("POST /api/v1/stripe/webhook", () => {
       type: "customer.created",
       data: { object: { id: "cus_123" } },
     };
-
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
 
     const response = await app.inject({
       method: "POST",
@@ -204,7 +216,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    await app.close();
   });
 
   it("returns 500 when a registered handler throws (Stripe should retry)", async () => {
@@ -219,9 +230,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     // Make depositService.getByPaymentIntentId throw to simulate a transient DB error
     mockDepositFindFirst.mockRejectedValueOnce(new Error("DB connection timeout"));
 
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/stripe/webhook",
@@ -233,7 +241,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     });
 
     expect(response.statusCode).toBe(500);
-    await app.close();
   });
 
   it("returns 200 for a retried payment_intent.succeeded when deposit is already held (idempotent no-op)", async () => {
@@ -262,9 +269,6 @@ describe("POST /api/v1/stripe/webhook", () => {
       updatedAt: new Date(),
     });
 
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/stripe/webhook",
@@ -279,7 +283,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     expect(response.statusCode).toBe(200);
     // depositService.hold() should NOT have been called (no DB update)
     expect(mockDepositUpdate).not.toHaveBeenCalled();
-    await app.close();
   });
 
   it("returns 200 and never calls getByPaymentIntentId when the PaymentIntent doesn't resolve to a venue (ADR-026 §3.3 item 4)", async () => {
@@ -293,8 +296,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     };
     vi.mocked(resolveVenueId).mockResolvedValueOnce(null);
 
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
     const logSpy = { info: vi.fn(), warn: vi.fn() };
     setStripeWebhookLogger(logSpy);
 
@@ -318,7 +319,6 @@ describe("POST /api/v1/stripe/webhook", () => {
       }),
       expect.stringMatching(/did not resolve to exactly one venue/)
     );
-    await app.close();
   });
 
   it("calls depositService.hold for payment_intent.amount_capturable_updated when deposit is pending", async () => {
@@ -357,9 +357,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     // hold() -> updateMany CAS (pending -> held)
     mockDepositUpdateMany.mockResolvedValueOnce({ count: 1 });
 
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/stripe/webhook",
@@ -380,7 +377,6 @@ describe("POST /api/v1/stripe/webhook", () => {
         }),
       })
     );
-    await app.close();
   });
 
   it("returns 200 for charge.refunded with payment_intent as string id and calls depositService.refund", async () => {
@@ -429,9 +425,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     // refund() calls stripe.cancelPaymentIntent
     payments.respond("cancelPaymentIntent", () => ({ id: "pi_held_deposit", status: "canceled" }));
 
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/stripe/webhook",
@@ -449,7 +442,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     expect(mockDepositUpdateMany).toHaveBeenCalled();
     // Should have called Stripe to cancel
     expect(opCalls("cancelPaymentIntent")).toHaveLength(1);
-    await app.close();
   });
 
   it("logs charge.refunded arriving against a held deposit (#5722 LOW)", async () => {
@@ -491,8 +483,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     }));
     payments.respond("cancelPaymentIntent", () => ({ id: "pi_held_deposit", status: "canceled" }));
 
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
     const logSpy = { info: vi.fn(), warn: vi.fn() };
     setStripeWebhookLogger(logSpy);
 
@@ -511,7 +501,6 @@ describe("POST /api/v1/stripe/webhook", () => {
       expect.objectContaining({ depositId: "dep_456", paymentIntentId: "pi_held_deposit" }),
       expect.stringMatching(/charge\.refunded/i)
     );
-    await app.close();
   });
 
   it("returns 200 for charge.refunded with payment_intent as expanded object and calls depositService.refund", async () => {
@@ -556,9 +545,6 @@ describe("POST /api/v1/stripe/webhook", () => {
       status: "canceled",
     }));
 
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/stripe/webhook",
@@ -573,7 +559,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     expect(mockDepositFindFirst).toHaveBeenCalled();
     expect(mockDepositUpdateMany).toHaveBeenCalled();
     expect(opCalls("cancelPaymentIntent")).toHaveLength(1);
-    await app.close();
   });
 
   it.each(["canceled", "succeeded"])(
@@ -622,9 +607,6 @@ describe("POST /api/v1/stripe/webhook", () => {
         status: intentStatus,
       }));
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: "/api/v1/stripe/webhook",
@@ -638,7 +620,6 @@ describe("POST /api/v1/stripe/webhook", () => {
       expect(response.statusCode).toBe(200);
       expect(mockDepositUpdateMany).toHaveBeenCalled();
       expect(opCalls("cancelPaymentIntent")).toEqual([]);
-      await app.close();
     }
   );
 
@@ -655,9 +636,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     // No deposit found for this payment intent
     mockDepositFindFirst.mockResolvedValueOnce(null);
 
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/stripe/webhook",
@@ -671,7 +649,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     expect(response.statusCode).toBe(200);
     // Should not have attempted to refund
     expect(mockDepositUpdate).not.toHaveBeenCalled();
-    await app.close();
   });
 
   it.each(["applied", "forfeited", "partial_refunded"] as const)(
@@ -723,9 +700,6 @@ describe("POST /api/v1/stripe/webhook", () => {
       // partial_refunded looks for the deposit's own refund leg at Stripe; none exists.
       payments.respond("findDepositRefund", () => null);
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: "/api/v1/stripe/webhook",
@@ -745,7 +719,6 @@ describe("POST /api/v1/stripe/webhook", () => {
       );
       // Never touches Stripe — the refund already happened; there's nothing to call.
       expect(opCalls("cancelPaymentIntent")).toEqual([]);
-      await app.close();
     }
   );
 
@@ -800,9 +773,6 @@ describe("POST /api/v1/stripe/webhook", () => {
         uncollectableAt: new Date(),
       });
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: "/api/v1/stripe/webhook",
@@ -821,7 +791,6 @@ describe("POST /api/v1/stripe/webhook", () => {
         })
       );
       expect(opCalls("cancelPaymentIntent")).toEqual([]);
-      await app.close();
     }
   );
 
@@ -867,9 +836,6 @@ describe("POST /api/v1/stripe/webhook", () => {
         refundedAt: new Date(),
       });
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: "/api/v1/stripe/webhook",
@@ -889,7 +855,6 @@ describe("POST /api/v1/stripe/webhook", () => {
       );
       // skipStripeCancel: true — the intent is already canceled (that's this event).
       expect(opCalls("cancelPaymentIntent")).toEqual([]);
-      await app.close();
     }
   );
 
@@ -932,9 +897,6 @@ describe("POST /api/v1/stripe/webhook", () => {
       updatedAt: new Date(),
     });
 
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/stripe/webhook",
@@ -949,7 +911,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     // Not `held` — the early-return guard drops the event before any write.
     expect(mockDepositUpdateMany).not.toHaveBeenCalled();
     expect(opCalls("cancelPaymentIntent")).toEqual([]);
-    await app.close();
   });
 
   it("verifies against the literal raw request bytes, not a JSON.stringify(JSON.parse()) reconstruction", async () => {
@@ -960,9 +921,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     const rawPayload = Buffer.from(
       '{ "type":  "customer.created", "data": { "object": { "id": "cus_123" } }, "amount": 1.50e2 }'
     );
-
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
 
     const response = await app.inject({
       method: "POST",
@@ -977,7 +935,6 @@ describe("POST /api/v1/stripe/webhook", () => {
     // The signature is a real HMAC over these exact bytes, so a 200 proves the
     // route verified the raw buffer — a re-serialized body would not match.
     expect(response.statusCode).toBe(200);
-    await app.close();
   });
 
   it("does NOT call depositService.refund for payment_intent.canceled when deposit is pending", async () => {
@@ -1005,9 +962,6 @@ describe("POST /api/v1/stripe/webhook", () => {
       updatedAt: new Date(),
     });
 
-    const app = await buildApp({ logger: false, payments });
-    await app.ready();
-
     const response = await app.inject({
       method: "POST",
       url: "/api/v1/stripe/webhook",
@@ -1021,14 +975,11 @@ describe("POST /api/v1/stripe/webhook", () => {
     expect(response.statusCode).toBe(200);
     // Should not have called refund (status is pending, not held)
     expect(mockDepositUpdate).not.toHaveBeenCalled();
-    await app.close();
   });
 
   describe("charge.refund.updated for a closure refund (#7794)", () => {
     const post = async (refund: Record<string, unknown>) => {
       const event = { type: "charge.refund.updated", data: { object: refund } };
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
       const response = await app.inject({
         method: "POST",
         url: ["", "api", "v1", "stripe", "webhook"].join("/"),
@@ -1038,7 +989,6 @@ describe("POST /api/v1/stripe/webhook", () => {
           "stripe-signature": signFor(JSON.stringify(event)),
         },
       });
-      await app.close();
       return response;
     };
     const ours = {

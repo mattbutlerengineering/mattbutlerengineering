@@ -1,5 +1,6 @@
 import type * as VenueContext from "../middleware/venue-context.js";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from "vitest";
+import type { FastifyInstance } from "fastify";
 
 const { mockDepositDb, mockGuestDb, mockVenueDb, mockQueryRaw } = vi.hoisted(() => ({
   mockDepositDb: {
@@ -100,6 +101,8 @@ import {
   type InMemoryPayments,
   type PaymentsOp,
 } from "../transitions/in-memory.js";
+import { delegatingPayments } from "../test/delegating-payments.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 import { getCurrentVenueId } from "../services/venue-context-store.js";
 import type { Deposit } from "../generated/prisma/index.js";
 
@@ -140,7 +143,24 @@ let payments: InMemoryPayments;
 const opCalls = (op: PaymentsOp) => payments.calls.filter((call) => call.op === op);
 
 describe("Deposit API routes", () => {
+  // One app for the whole describe. Its `payments` is a delegate to the current
+  // test's fresh in-memory fake (reassigned in beforeEach), and perTestClientIp
+  // gives each test its own rate-limit bucket, so nothing carries over.
+  let app: FastifyInstance;
+  let nextTest: () => void;
+
+  beforeAll(async () => {
+    app = await buildApp({ logger: false, payments: delegatingPayments(() => payments) });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
   beforeEach(() => {
+    nextTest();
     vi.clearAllMocks();
     payments = createInMemoryPayments();
     // ADR-026 venue scoping: every deposit route resolves its venue through
@@ -154,9 +174,6 @@ describe("Deposit API routes", () => {
     it("creates a deposit and returns 201 with pending status", async () => {
       const mockDeposit = makeDeposit();
       mockDepositDb.create.mockResolvedValueOnce(mockDeposit);
-
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
 
       const response = await app.inject({
         method: "POST",
@@ -172,15 +189,12 @@ describe("Deposit API routes", () => {
       expect(response.statusCode).toBe(201);
       const body = JSON.parse(response.body) as { data: Deposit };
       expect(body.data.status).toBe("pending");
-      await app.close();
     });
 
     it("stores the reservation's venue currency, lowercased, when the body omits it", async () => {
       mockVenueDb.findUnique.mockResolvedValue({ currencyCode: "CAD" });
       mockDepositDb.create.mockResolvedValueOnce(makeDeposit({ currency: "cad" }));
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
       const response = await app.inject({
         method: "POST",
         url: DEPOSITS_URL,
@@ -190,15 +204,12 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(201);
       expect(mockDepositDb.create.mock.calls[0]![0].data.currency).toBe("cad");
-      await app.close();
     });
 
     it("accepts a body currency matching the venue's, case-insensitively", async () => {
       mockVenueDb.findUnique.mockResolvedValue({ currencyCode: "CAD" });
       mockDepositDb.create.mockResolvedValueOnce(makeDeposit({ currency: "cad" }));
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
       const response = await app.inject({
         method: "POST",
         url: DEPOSITS_URL,
@@ -208,14 +219,11 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(201);
       expect(mockDepositDb.create.mock.calls[0]![0].data.currency).toBe("cad");
-      await app.close();
     });
 
     it("rejects a body currency that differs from the venue's with 400", async () => {
       mockVenueDb.findUnique.mockResolvedValue({ currencyCode: "CAD" });
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
       const response = await app.inject({
         method: "POST",
         url: DEPOSITS_URL,
@@ -225,13 +233,9 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(400);
       expect(mockDepositDb.create).not.toHaveBeenCalled();
-      await app.close();
     });
 
     it("returns 400 if reservationId is missing", async () => {
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: DEPOSITS_URL,
@@ -242,13 +246,9 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(400);
-      await app.close();
     });
 
     it("returns 400 if amountCents is missing", async () => {
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: DEPOSITS_URL,
@@ -259,7 +259,6 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(400);
-      await app.close();
     });
   });
 
@@ -271,9 +270,6 @@ describe("Deposit API routes", () => {
       // (ADR-026 §3.3 item 6 / #5369 PR 7).
       mockDepositDb.findUnique.mockResolvedValue(mockDeposit);
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "GET",
         url: depositUrl("dep-123"),
@@ -283,14 +279,10 @@ describe("Deposit API routes", () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body) as { data: Deposit };
       expect(body.data.id).toBe("dep-123");
-      await app.close();
     });
 
     it("returns 404 if deposit not found", async () => {
       mockDepositDb.findUnique.mockResolvedValueOnce(null);
-
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
 
       const response = await app.inject({
         method: "GET",
@@ -299,7 +291,6 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(404);
-      await app.close();
     });
   });
 
@@ -307,9 +298,6 @@ describe("Deposit API routes", () => {
     it("returns the deposit for the reservation, venue-scoped", async () => {
       const mockDeposit = makeDeposit();
       mockDepositDb.findUnique.mockResolvedValueOnce(mockDeposit);
-
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
 
       const response = await app.inject({
         method: "GET",
@@ -323,14 +311,10 @@ describe("Deposit API routes", () => {
       expect(mockDepositDb.findUnique).toHaveBeenCalledWith({
         where: { reservationId: "res-123" },
       });
-      await app.close();
     });
 
     it("returns 200 with null data when the reservation has no deposit yet", async () => {
       mockDepositDb.findUnique.mockResolvedValueOnce(null);
-
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
 
       const response = await app.inject({
         method: "GET",
@@ -341,13 +325,9 @@ describe("Deposit API routes", () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body) as { data: Deposit | null };
       expect(body.data).toBeNull();
-      await app.close();
     });
 
     it("returns 400 when reservationId is missing", async () => {
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "GET",
         url: DEPOSITS_URL,
@@ -355,14 +335,10 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(400);
-      await app.close();
     });
 
     it("returns 404 when the reservation does not exist", async () => {
       mockQueryRaw.mockResolvedValueOnce([{ app_resolve_venue_id: null }]);
-
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
 
       const response = await app.inject({
         method: "GET",
@@ -372,7 +348,6 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(404);
       expect(mockDepositDb.findUnique).not.toHaveBeenCalled();
-      await app.close();
     });
 
     it("returns 403 as non-admin", async () => {
@@ -391,9 +366,6 @@ describe("Deposit API routes", () => {
         };
       });
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "GET",
         url: `${DEPOSITS_URL}?reservationId=res-123`,
@@ -401,7 +373,6 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(403);
-      await app.close();
     });
 
     it("reads inside the reservation's resolved venue context (ADR-026)", async () => {
@@ -411,9 +382,6 @@ describe("Deposit API routes", () => {
         return makeDeposit();
       });
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "GET",
         url: `${DEPOSITS_URL}?reservationId=res-123`,
@@ -422,7 +390,6 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(200);
       expect(observed.current).toBe(VENUE_ID);
-      await app.close();
     });
   });
 
@@ -431,9 +398,6 @@ describe("Deposit API routes", () => {
       const depositA = makeDeposit({ id: "dep-a" });
       const depositB = makeDeposit({ id: "dep-b", reservationId: "res-456" });
       mockDepositDb.findMany.mockResolvedValueOnce([depositA, depositB]);
-
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
 
       const response = await app.inject({
         method: "GET",
@@ -448,13 +412,9 @@ describe("Deposit API routes", () => {
       expect(mockDepositDb.findMany).toHaveBeenCalledWith({
         where: { reservation: { venueId: VENUE_ID, date: new Date("2026-01-25") } },
       });
-      await app.close();
     });
 
     it("returns 400 when neither reservationId nor venueId+date is supplied", async () => {
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "GET",
         url: DEPOSITS_URL,
@@ -463,13 +423,9 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(400);
       expect(mockDepositDb.findMany).not.toHaveBeenCalled();
-      await app.close();
     });
 
     it("returns 400 when venueId is supplied without date", async () => {
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "GET",
         url: `${DEPOSITS_URL}?venueId=${VENUE_ID}`,
@@ -478,13 +434,9 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(400);
       expect(mockDepositDb.findMany).not.toHaveBeenCalled();
-      await app.close();
     });
 
     it("returns 400 when date is supplied without venueId", async () => {
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "GET",
         url: `${DEPOSITS_URL}?date=2026-01-25`,
@@ -493,7 +445,6 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(400);
       expect(mockDepositDb.findMany).not.toHaveBeenCalled();
-      await app.close();
     });
 
     it("returns 403 as non-admin", async () => {
@@ -512,9 +463,6 @@ describe("Deposit API routes", () => {
         };
       });
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "GET",
         url: `${DEPOSITS_URL}?venueId=${VENUE_ID}&date=2026-01-25`,
@@ -522,7 +470,6 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(403);
-      await app.close();
     });
 
     it("runs inside the requested venue's context (ADR-026)", async () => {
@@ -532,9 +479,6 @@ describe("Deposit API routes", () => {
         return [makeDeposit()];
       });
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "GET",
         url: `${DEPOSITS_URL}?venueId=${VENUE_ID}&date=2026-01-25`,
@@ -543,7 +487,6 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(200);
       expect(observed.current).toBe(VENUE_ID);
-      await app.close();
     });
   });
 
@@ -567,9 +510,6 @@ describe("Deposit API routes", () => {
         status: "succeeded",
       }));
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: depositUrl("dep-123", "capture"),
@@ -579,14 +519,10 @@ describe("Deposit API routes", () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body) as { data: Deposit };
       expect(body.data.status).toBe("applied");
-      await app.close();
     });
 
     it("returns 404 if deposit not found", async () => {
       mockDepositDb.findUnique.mockResolvedValueOnce(null);
-
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
 
       const response = await app.inject({
         method: "POST",
@@ -595,7 +531,6 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(404);
-      await app.close();
     });
 
     it("returns 422 if deposit is not in held state", async () => {
@@ -605,9 +540,6 @@ describe("Deposit API routes", () => {
         .mockResolvedValueOnce(pendingDeposit)
         .mockResolvedValueOnce(pendingDeposit);
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: depositUrl("dep-123", "capture"),
@@ -615,7 +547,6 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(422);
-      await app.close();
     });
   });
 
@@ -638,9 +569,6 @@ describe("Deposit API routes", () => {
         status: "canceled",
       }));
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: depositUrl("dep-123", "refund"),
@@ -650,7 +578,6 @@ describe("Deposit API routes", () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body) as { data: Deposit };
       expect(body.data.status).toBe("refunded");
-      await app.close();
     });
 
     it("returns 422 if deposit is not in held state", async () => {
@@ -659,9 +586,6 @@ describe("Deposit API routes", () => {
         .mockResolvedValueOnce(appliedDeposit)
         .mockResolvedValueOnce(appliedDeposit);
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: depositUrl("dep-123", "refund"),
@@ -669,7 +593,6 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(422);
-      await app.close();
     });
   });
 
@@ -692,9 +615,6 @@ describe("Deposit API routes", () => {
         status: "succeeded",
       }));
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: depositUrl("dep-123", "forfeit"),
@@ -704,7 +624,6 @@ describe("Deposit API routes", () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body) as { data: Deposit };
       expect(body.data.status).toBe("forfeited");
-      await app.close();
     });
 
     it('persists forfeitOrigin "staff" for the manual staff forfeit route (#5744 stripe-flow-reviewer follow-up)', async () => {
@@ -729,9 +648,6 @@ describe("Deposit API routes", () => {
         status: "succeeded",
       }));
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: depositUrl("dep-123", "forfeit"),
@@ -744,7 +660,6 @@ describe("Deposit API routes", () => {
           data: expect.objectContaining({ forfeitOrigin: "staff" }),
         })
       );
-      await app.close();
     });
 
     it("returns 422 if deposit is not in held state", async () => {
@@ -753,9 +668,6 @@ describe("Deposit API routes", () => {
         .mockResolvedValueOnce(pendingDeposit)
         .mockResolvedValueOnce(pendingDeposit);
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: depositUrl("dep-123", "forfeit"),
@@ -763,7 +675,6 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(422);
-      await app.close();
     });
   });
 
@@ -786,9 +697,6 @@ describe("Deposit API routes", () => {
     });
 
     it("returns 403 for POST /api/v1/deposits as non-admin", async () => {
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: DEPOSITS_URL,
@@ -797,13 +705,9 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(403);
-      await app.close();
     });
 
     it("returns 403 for GET /api/v1/deposits/:id as non-admin", async () => {
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "GET",
         url: depositUrl("dep-123"),
@@ -811,13 +715,9 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(403);
-      await app.close();
     });
 
     it("returns 403 for POST /api/v1/deposits/:id/capture as non-admin", async () => {
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: depositUrl("dep-123", "capture"),
@@ -825,13 +725,9 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(403);
-      await app.close();
     });
 
     it("returns 403 for POST /api/v1/deposits/:id/refund as non-admin", async () => {
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: depositUrl("dep-123", "refund"),
@@ -839,13 +735,9 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(403);
-      await app.close();
     });
 
     it("returns 403 for POST /api/v1/deposits/:id/forfeit as non-admin", async () => {
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: depositUrl("dep-123", "forfeit"),
@@ -853,7 +745,6 @@ describe("Deposit API routes", () => {
       });
 
       expect(response.statusCode).toBe(403);
-      await app.close();
     });
   });
 
@@ -878,9 +769,6 @@ describe("Deposit API routes", () => {
         return makeDeposit();
       });
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "POST",
         url: DEPOSITS_URL,
@@ -893,7 +781,6 @@ describe("Deposit API routes", () => {
       // resolveVenueId("reservation", "res-123", null) — the SECURITY
       // DEFINER call's parameterized values, per resolve-venue.ts's own tests.
       expect(mockQueryRaw.mock.calls[0]?.slice(1)).toEqual(["reservation", "res-123", null]);
-      await app.close();
     });
 
     it("GET /:id returns the row read inside the resolved venue context", async () => {
@@ -903,9 +790,6 @@ describe("Deposit API routes", () => {
         return makeDeposit();
       });
 
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
-
       const response = await app.inject({
         method: "GET",
         url: depositUrl("dep-123"),
@@ -914,7 +798,6 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(200);
       expect(observed.current).toBe(VENUE_ID);
-      await app.close();
     });
 
     // Acceptance criterion 3: admin capture/refund/forfeit still succeed with
@@ -946,9 +829,6 @@ describe("Deposit API routes", () => {
         // Either op resolves `{ id, status }`; the union of their signatures needs the cast.
         payments.respond(stripeCall, ((id: string) => ({ id, status: "succeeded" })) as never);
 
-        const app = await buildApp({ logger: false, payments });
-        await app.ready();
-
         const response = await app.inject({
           method: "POST",
           url: depositUrl("dep-123", action),
@@ -961,15 +841,11 @@ describe("Deposit API routes", () => {
         expect(observed.current).toBe(VENUE_ID);
         // The Stripe call still fires, unchanged, with its idempotency key.
         expect(opCalls(stripeCall)).toHaveLength(1);
-        await app.close();
       }
     );
 
     it("POST / rejects a reservation that does not exist, without creating a deposit", async () => {
       mockQueryRaw.mockResolvedValue([{ app_resolve_venue_id: null }]);
-
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
 
       const response = await app.inject({
         method: "POST",
@@ -980,14 +856,10 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(404);
       expect(mockDepositDb.create).not.toHaveBeenCalled();
-      await app.close();
     });
 
     it("POST / rejects a reservation with no venue (never treated as venue-less)", async () => {
       mockQueryRaw.mockResolvedValue([{ app_resolve_venue_id: null }]);
-
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
 
       const response = await app.inject({
         method: "POST",
@@ -998,7 +870,6 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(404);
       expect(mockDepositDb.create).not.toHaveBeenCalled();
-      await app.close();
     });
 
     it("GET /:id rejects a deposit whose reservation is gone", async () => {
@@ -1006,9 +877,6 @@ describe("Deposit API routes", () => {
       // its own definer body — a gone reservation resolves to NULL there, so
       // depositService.getById is never even reached.
       mockQueryRaw.mockResolvedValue([{ app_resolve_venue_id: null }]);
-
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
 
       const response = await app.inject({
         method: "GET",
@@ -1018,7 +886,6 @@ describe("Deposit API routes", () => {
 
       expect(response.statusCode).toBe(404);
       expect(mockDepositDb.findUnique).not.toHaveBeenCalled();
-      await app.close();
     });
 
     // Fail closed on a PAYMENT surface: an unresolvable venue must stop the
@@ -1035,9 +902,6 @@ describe("Deposit API routes", () => {
         // read of the deposit happens either.
         mockQueryRaw.mockResolvedValue([{ app_resolve_venue_id: null }]);
 
-        const app = await buildApp({ logger: false, payments });
-        await app.ready();
-
         const response = await app.inject({
           method: "POST",
           url: depositUrl("dep-123", action),
@@ -1048,7 +912,6 @@ describe("Deposit API routes", () => {
         expect(mockDepositDb.findUnique).not.toHaveBeenCalled();
         expect(mockDepositDb.updateMany).not.toHaveBeenCalled();
         expect(opCalls(stripeCall)).toEqual([]);
-        await app.close();
       }
     );
   });
@@ -1064,15 +927,12 @@ describe("Deposit API routes", () => {
    */
   describe("refusal bodies (venue-scoped-routes pins)", () => {
     async function send(method: "GET" | "POST", url: string, payload?: object) {
-      const app = await buildApp({ logger: false, payments });
-      await app.ready();
       const response = await app.inject({
         method,
         url,
         headers: { authorization: ADMIN_TOKEN },
         ...(payload ? { payload } : {}),
       });
-      await app.close();
       return { statusCode: response.statusCode, body: response.body };
     }
 
