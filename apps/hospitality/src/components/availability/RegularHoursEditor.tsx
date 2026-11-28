@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DatePicker, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigSaveResult, AvailabilityConfigState } from "@mbe/types";
@@ -68,10 +68,36 @@ function openServiceId(
   return (named ?? draft.services[0])?.id ?? null;
 }
 
+/** The container query's breakpoint in RegularHoursEditor.module.css: below it the layout stacks. */
+const SIDE_BY_SIDE_REM = 60;
+
+/**
+ * Whether the editor is too narrow for the notes to sit beside the form (a phone). Wide until
+ * measured, so the first paint and a browser without ResizeObserver keep the desktop placement.
+ */
+function useStacked() {
+  const [stacked, setStacked] = useState(false);
+  const ref = useCallback((node: HTMLElement | null) => {
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? Infinity;
+      setStacked(width < SIDE_BY_SIDE_REM * rem);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return [stacked, ref] as const;
+}
+
 function EditorBody(props: BodyProps) {
   const { venueId, state, today, onStale, refreshError, onDiscard } = props;
   const { t } = useTranslation();
   const draft = useRegularHoursDraft({ ...props, onDiscard });
+  const [stacked, editorRef] = useStacked();
+  // Stacked, the bar follows the draft's notes and preview, so its bottom-stuck rule keeps it in
+  // view while they are read (#10384); side by side it stays the next Tab stop after the open service.
+  const barAfterNotes = stacked && draft.dirty;
   const reviewing = draft.review.review !== null;
   const { onStatus } = props;
   const { dirty } = draft;
@@ -108,7 +134,7 @@ function EditorBody(props: BodyProps) {
     />
   );
   return (
-    <div className={styles.editor} data-testid="week-panel">
+    <div className={styles.editor} data-testid="week-panel" ref={editorRef}>
       {/* Wide enough, the draft's notes and guest preview sit beside the form, so the form after
           an edit fits 1.5 screens (PRD 7); the form's column is the same width before and after. */}
       <div className={styles.layout}>
@@ -126,15 +152,16 @@ function EditorBody(props: BodyProps) {
               storedKept={draft.storedKept}
               collapsible
               initialOpenId={initialOpenId}
-              afterOpenService={bar}
+              afterOpenService={barAfterNotes ? undefined : bar}
               // One preview: while the draft is dirty the draft preview beside it stands in for it.
               hidePreview={draft.dirty}
             />
           </div>
         </Stack>
         {draft.dirty && (
-          <Stack gap="md" className={styles.aside}>
+          <Stack gap="md" className={styles.aside} data-testid="draft-notes">
             <DirtyNotes venueId={venueId} draft={draft} />
+            {barAfterNotes && bar}
           </Stack>
         )}
       </div>
