@@ -4,7 +4,7 @@
  * Verifies that all 4xx/5xx responses from the agent service carry the
  * required RFC 7807 fields: type, title, status, detail.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 vi.mock("../services/session.js", async (importOriginal) => {
@@ -44,16 +44,19 @@ import { buildApp } from "../app.js";
 describe("Agent service — RFC 7807 problem-details regression", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     // AUTH_BYPASS_IN_TESTS=true is set in vitest.config.ts; AUTH_AUTHORITY/AUDIENCE
     // are also set there. Use x-auth-bypass header to skip JWT validation.
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   function assertProblemDetails(body: Record<string, unknown>) {

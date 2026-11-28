@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 // Must mock before importing buildApp
@@ -109,14 +109,17 @@ const SPECS_URL = "/api/gen/specs";
 describe("Gen Specs Routes", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   describe("POST /api/gen/specs", () => {

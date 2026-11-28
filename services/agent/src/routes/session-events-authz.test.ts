@@ -11,7 +11,7 @@
  * Uses the @mbe/auth/fastify mock to control request.user directly per test,
  * bypassing JWT verification — the same pattern used in sessions-authz.test.ts.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { AuthUser } from "@mbe/auth/fastify";
 import type { AgentSession } from "@mbe/types";
@@ -121,17 +121,23 @@ const nullOwnerSession: AgentSession = { ...ownerSession, userId: null };
 describe("Session Events SSE — Authorization", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
-    currentUser = OWNER_USER;
+  beforeAll(async () => {
     app = await buildApp({ logger: false });
     await app.ready();
+  });
+
+  beforeEach(() => {
+    currentUser = OWNER_USER;
     // No persisted events: the terminal session status closes the stream on connect.
     vi.mocked(sessionService.listEvents).mockResolvedValue([]);
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   it("allows the session owner to open the event stream", async () => {
