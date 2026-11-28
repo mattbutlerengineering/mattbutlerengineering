@@ -23,6 +23,7 @@
     "test:coverage": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!e2e/screenshots/**",
         "$TURBO_ROOT$/scripts/ui-quality/derive-path.*",
         "$TURBO_ROOT$/apps/marketing/public/sitemap.xml"
       ]

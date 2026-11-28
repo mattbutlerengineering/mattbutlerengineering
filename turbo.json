@@ -68,10 +68,11 @@
     },
     "test": {
       "dependsOn": ["^build", "db:generate"],
-      "inputs": ["$TURBO_DEFAULT$"]
+      "inputs": ["$TURBO_DEFAULT$", "!e2e/screenshots/**"]
     },
     "test:coverage": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!e2e/screenshots/**"],
       "outputs": ["coverage/**"],
       "passThroughEnv": ["DATABASE_URL"]
     },
