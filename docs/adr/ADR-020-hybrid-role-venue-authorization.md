@@ -128,6 +128,26 @@ it makes venue creation reachable by the public, so the route carries a
 per-identity rate limit (5/minute, keyed on the verified `sub` rather than the IP
 so a shared egress address cannot let one abuser lock out everyone behind it).
 
+#### Amendment 2026-11-28 (#10445): owners and managers may create more venues
+
+Owners of restaurant groups run several venues, so "any membership → 403" is
+too strict. The decision matrix becomes: missing user → 401; platform `admin` →
+allow; **no** membership → allow (first venue); **owner or manager** membership
+on at least one venue → allow (another venue); only `staff` memberships → 403
+with copy naming the owner-or-manager rule.
+
+- `requireVenueCreateAccess` takes a second injected lookup,
+  `hasManagingVenueMembership` (`(userSub) => Promise<boolean>`, same
+  fail-closed contract: a rejection propagates). Omitted, the original rule
+  applies.
+- `venueService.create` re-checks inside its Serializable transaction: a
+  non-admin with memberships is admitted only if one is `owner` or `manager`.
+  The creator is seeded as `owner` of the new venue, as before.
+- Venue-group placement stays platform authority (`venueGroupId` is still
+  rejected from non-admins); the new venue is not auto-joined to a group.
+- The per-identity rate limit (5/minute on the verified `sub`) now also bounds
+  how fast one account can mint venues. No separate lifetime cap.
+
 **Self-signup is enabled — measured 2026-08-23, not assumed.** The earlier
 version of this paragraph left the question open (`not verified here`), which
 left the whole risk assessment conditional. It is now answered: an

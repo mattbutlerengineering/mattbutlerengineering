@@ -592,7 +592,14 @@ export const venueService = {
         if (!opts.isAdmin) {
           const existing = await tx.venueMembership.count({ where: { userSub: ownerSub } });
           if (existing > 0) {
-            throw new VenueBootstrapForbiddenError(ownerSub);
+            // #10445: holding an owner or manager membership is enough to
+            // open another venue; lower roles alone are refused.
+            const managing = await tx.venueMembership.count({
+              where: { userSub: ownerSub, role: { in: ["owner", "manager"] } },
+            });
+            if (managing === 0) {
+              throw new VenueBootstrapForbiddenError(ownerSub);
+            }
           }
         }
 

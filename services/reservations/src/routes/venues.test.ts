@@ -1114,7 +1114,12 @@ describe("Venue Routes", () => {
         } as never);
 
         const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
-        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
+        const hasManagingVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
+        const scopedApp = await buildApp({
+          logger: false,
+          hasAnyVenueMembership,
+          hasManagingVenueMembership,
+        });
         await scopedApp.ready();
 
         const response = await scopedApp.inject({
@@ -1125,7 +1130,46 @@ describe("Venue Routes", () => {
         });
 
         expect(response.statusCode).toBe(403);
+        expect(response.json().detail).toMatch(/owner or manager/i);
         expect(venueService.create).not.toHaveBeenCalled();
+
+        await scopedApp.close();
+        process.env = originalEnv;
+      });
+
+      it("admits an owner or manager of an existing venue to create another (#10445)", async () => {
+        const originalEnv = process.env;
+        process.env = bootstrapEnv(originalEnv);
+        // 14 earlier tests queue mockResolvedValueOnce values; clearAllMocks does
+        // not drain that queue, so an unconsumed one would authenticate this
+        // request as somebody else. The jose factory is a bare vi.fn(), so
+        // resetting loses no default implementation.
+        vi.mocked(jwtVerify).mockReset();
+        vi.mocked(jwtVerify).mockResolvedValueOnce({
+          payload: { ...mockJWTPayload, sub: "auth0|established", permissions: [] },
+          protectedHeader: { alg: "RS256" },
+        } as never);
+
+        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
+        const hasManagingVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
+        const scopedApp = await buildApp({
+          logger: false,
+          hasAnyVenueMembership,
+          hasManagingVenueMembership,
+        });
+        await scopedApp.ready();
+
+        const response = await scopedApp.inject({
+          method: "POST",
+          url: "/api/v1/venues",
+          headers: { authorization: "Bearer established-token" },
+          payload: validBody,
+        });
+
+        expect(response.statusCode).toBe(201);
+        expect(venueService.create).toHaveBeenCalledWith(expect.anything(), "auth0|established", {
+          isAdmin: false,
+        });
 
         await scopedApp.close();
         process.env = originalEnv;

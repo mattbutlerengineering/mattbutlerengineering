@@ -227,8 +227,14 @@ export function requireVenueRole(
  *
  * @param hasAnyVenueMembership - Injected `(sub) => Promise<boolean>`. A
  *   rejection propagates (500) and is never treated as "no memberships".
+ * @param hasManagingVenueMembership - Optional `(sub) => Promise<boolean>`:
+ *   true when the caller is an owner or manager of some venue. Without it,
+ *   any membership refuses (the original ADR-020 rule).
  */
-export function requireVenueCreateAccess(hasAnyVenueMembership: HasAnyVenueMembership) {
+export function requireVenueCreateAccess(
+  hasAnyVenueMembership: HasAnyVenueMembership,
+  hasManagingVenueMembership?: HasAnyVenueMembership
+) {
   return async function venueCreateAccessHandler(
     request: FastifyRequest,
     reply: FastifyReply
@@ -251,16 +257,24 @@ export function requireVenueCreateAccess(hasAnyVenueMembership: HasAnyVenueMembe
     // See HasAnyVenueMembership's contract for why this must not be caught.
     const alreadyHasVenue = await hasAnyVenueMembership(user.raw.sub);
 
-    if (alreadyHasVenue) {
-      return reply
-        .code(403)
-        .send(
-          createProblemDetails(
-            403,
-            titleForStatus(403),
-            "Admin role required to create additional venues"
-          )
-        );
+    if (!alreadyHasVenue) return;
+
+    // #10445: an owner or manager of an existing venue may open another. Same
+    // fail-closed contract as above: a rejection propagates.
+    if (hasManagingVenueMembership && (await hasManagingVenueMembership(user.raw.sub))) {
+      return;
     }
+
+    return reply
+      .code(403)
+      .send(
+        createProblemDetails(
+          403,
+          titleForStatus(403),
+          hasManagingVenueMembership
+            ? "Only an owner or manager of an existing venue can create another venue"
+            : "Admin role required to create additional venues"
+        )
+      );
   };
 }

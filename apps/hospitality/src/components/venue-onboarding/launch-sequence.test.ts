@@ -585,7 +585,7 @@ describe("launch-sequence", () => {
       expect(result.failedStage).toBe("venue");
       expect(result.errorKind).toBe("venueNotPermitted");
       expect(result.errorMessage).toBe(
-        "Your account already manages a venue, and only a platform admin can add another. Ask your admin to create this venue."
+        "Your account can't add another venue: only an owner or manager of an existing venue can. Ask an owner or manager to create this venue."
       );
       expect(api.floorPlans.create).not.toHaveBeenCalled();
     });

@@ -76,6 +76,7 @@ import { db, prisma } from "./services/database.js";
 import { venueScopeOf } from "./routes/venue-scope.js";
 import {
   createHasAnyVenueMembership,
+  createHasManagingVenueMembership,
   createVenueMembershipLookup,
   createVenueRoleLookup,
 } from "./services/venue-membership.js";
@@ -120,6 +121,7 @@ export interface ReservationsAppOptions extends AppOptions {
   venueMembershipLookup?: VenueMembershipLookup;
   venueRoleLookup?: VenueRoleLookup;
   hasAnyVenueMembership?: HasAnyVenueMembership;
+  hasManagingVenueMembership?: HasAnyVenueMembership;
   /**
    * Domain-service overrides (issue #3357). Defaults to the production Prisma-backed
    * singletons ({@link defaultDomainServices}); tests inject fakes here instead of
@@ -274,6 +276,10 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const hasAnyVenueMembership =
     options.hasAnyVenueMembership ?? createHasAnyVenueMembership(prisma);
   fastify.decorate("hasAnyVenueMembership", hasAnyVenueMembership);
+  fastify.decorate(
+    "hasManagingVenueMembership",
+    options.hasManagingVenueMembership ?? createHasManagingVenueMembership(prisma)
+  );
 
   // Wire the domain-service seam (issue #3357) — resolve the injectable services
   // once (production singletons by default, test fakes via options.services) and
@@ -503,6 +509,7 @@ declare module "fastify" {
     venueMembershipLookup: VenueMembershipLookup;
     venueRoleLookup: VenueRoleLookup;
     hasAnyVenueMembership: HasAnyVenueMembership;
+    hasManagingVenueMembership: HasAnyVenueMembership;
     /** Resolved domain-service seam (issue #3357) — see {@link DomainServices}. */
     services: DomainServices;
     /** Every route's `venueScoped` descriptor, or null (see `venueScopeOf`). */

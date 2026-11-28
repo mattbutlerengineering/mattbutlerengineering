@@ -947,7 +947,10 @@ describe("venueService", () => {
       // re-check is the authority.
       const venueCreate = vi.fn();
       const membershipCreate = vi.fn();
-      const membershipCount = vi.fn().mockResolvedValue(1);
+      const membershipCount = vi
+        .fn()
+        .mockResolvedValueOnce(1) // holds a membership
+        .mockResolvedValueOnce(0); // none of them owner or manager
       vi.mocked(prisma.$transaction).mockImplementationOnce((async (
         fn: (tx: TxLike) => Promise<unknown>
       ) =>
@@ -967,8 +970,45 @@ describe("venueService", () => {
       ).rejects.toBeInstanceOf(VenueBootstrapForbiddenError);
 
       expect(membershipCount).toHaveBeenCalledWith({ where: { userSub: "auth0|raced" } });
+      expect(membershipCount).toHaveBeenCalledWith({
+        where: { userSub: "auth0|raced", role: { in: ["owner", "manager"] } },
+      });
       expect(venueCreate).not.toHaveBeenCalled();
       expect(membershipCreate).not.toHaveBeenCalled();
+    });
+
+    it("admits a non-admin who already owns or manages a venue and seeds them as owner of the new one (#10445)", async () => {
+      const created = makePrismaVenue();
+      const venueCreate = vi.fn().mockResolvedValue(created);
+      const membershipCreate = vi.fn().mockResolvedValue({
+        id: "vm-second",
+        userSub: "auth0|group-owner",
+        venueId: "venue-1",
+        role: "owner",
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      const membershipCount = vi.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(1);
+      vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+        fn: (tx: TxLike) => Promise<unknown>
+      ) =>
+        fn({
+          venue: { create: venueCreate },
+          venueMembership: { create: membershipCreate, count: membershipCount },
+          $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+          $executeRaw: makeTxExecuteRaw(),
+        })) as never);
+
+      await venueService.create(
+        { name: "Second Venue", slug: "second", ianaTimezone: "UTC" },
+        "auth0|group-owner",
+        { isAdmin: false }
+      );
+
+      expect(venueCreate).toHaveBeenCalled();
+      expect(membershipCreate).toHaveBeenCalledWith({
+        data: { userSub: "auth0|group-owner", venueId: "venue-1", role: "owner" },
+      });
     });
 
     it("admits a non-admin whose membership count is still zero at commit time", async () => {
