@@ -407,11 +407,7 @@ const router = createBrowserRouter(
                   path: "history",
                   element: (
                     <Suspense fallback={<LoadingPage />}>
-                      <AvailabilityHubPage>
-                        <Suspense fallback={null}>
-                          <AvailabilityHistoryRoute />
-                        </Suspense>
-                      </AvailabilityHubPage>
+                      <AvailabilityHistoryRoute />
                     </Suspense>
                   ),
                 },

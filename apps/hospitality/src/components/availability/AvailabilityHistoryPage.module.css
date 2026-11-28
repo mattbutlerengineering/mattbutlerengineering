@@ -1,3 +1,11 @@
+/* History: the header, the filters, then the entries. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-md);
+  max-inline-size: 40rem;
+}
+
 .filters {
   display: flex;
   flex-direction: column;
