@@ -57,13 +57,17 @@
 /* ── Warning ─────────────────────────────────── */
 .warning {
   background: linear-gradient(180deg, rgb(184 134 42 / 0.14) 0%, rgb(184 134 42 / 0.06) 100%);
-  color: var(--rialto-warning);
+  /* Pure --rialto-warning on its own tint is under 4.5:1 in light theme;
+     deepen toward text-primary to keep the hue and meet AA (#10358). */
+  color: color-mix(in srgb, var(--rialto-warning) 80%, var(--rialto-text-primary));
   border: 1px solid rgb(184 134 42 / 0.2);
 }
 
 /* ── Error ───────────────────────────────────── */
 .error {
   background: linear-gradient(180deg, rgb(184 74 60 / 0.14) 0%, rgb(184 74 60 / 0.06) 100%);
-  color: var(--rialto-error);
+  /* Pure --rialto-error on its own tint is under 4.5:1 in dark theme, where
+     text-primary is the lighter colour: the same mix lifts it there (#10358). */
+  color: color-mix(in srgb, var(--rialto-error) 80%, var(--rialto-text-primary));
   border: 1px solid rgb(184 74 60 / 0.2);
 }
