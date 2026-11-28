@@ -94,11 +94,11 @@ function ownHours(iso: string) {
   };
 }
 
-/** The hours drawer of the first row on the Special dates tab. */
+/** The hours drawer of the first row on Special dates, a page of its own (#9944 S2c). */
 async function openSpecialDateRow(page: Page, navigate = true): Promise<Locator> {
   if (navigate) {
-    await open(page);
-    await page.getByRole("radio", { name: "Special dates" }).click({ force: true });
+    await page.clock.setFixedTime(new Date(`${localDay()}T12:00:00`));
+    await page.goto("availability/special-dates");
   }
   await page.getByRole("button", { name: /^Edit/ }).first().click();
   const drawer = page.getByRole("dialog").first();

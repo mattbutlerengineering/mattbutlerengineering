@@ -7,8 +7,8 @@ import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
  * A migrated venue (PRD: one regular week). The old migration wrote a day-named "Thu–Fri hours"
  * schedule beside the regular week; `collapseDayNamedSchedules` folds it into the regular week's
  * Dinner row as a set of different hours. The calendar must then read one regular week with no
- * day-named schedule, and its Schedules tab (always shown to a Manager) lists only the regular week.
- * A venue not yet collapsed is the contrast: its tab still lists the schedule.
+ * day-named schedule, and Seasonal hours (a page of its own, the old Schedules tab) lists none.
+ * A venue not yet collapsed is the contrast: Seasonal hours still lists the schedule.
  *
  * The collapsed config is built by the real engine function from the old shape, then served to
  * the page. Local run, synthetic OIDC session (auth.setup.ts skipped; no Auth0 E2E creds locally).
@@ -65,7 +65,7 @@ function collapsed(): AvailabilityConfig {
 }
 
 test.describe("A migrated venue", () => {
-  test("reads as one regular week, with no day-named schedule on the calendar or the Schedules tab", async ({
+  test("reads as one regular week, with no day-named schedule on the calendar or under Seasonal hours", async ({
     mockedPage: page,
   }) => {
     await mockEmptyVenue(page, { derive: true, config: collapsed() });
@@ -78,21 +78,27 @@ test.describe("A migrated venue", () => {
     ).toBeVisible();
     await expect(page.getByRole("grid")).toBeVisible();
     expect(await page.locator("body").innerText()).not.toMatch(/Thu–Fri hours/);
-    await expect(page.getByRole("radio", { name: "Calendar" })).toBeVisible();
-    await page.getByRole("radio", { name: "Seasonal hours" }).click();
-    await expect(page.getByRole("grid")).toBeHidden();
+    // Seasonal hours, a page of its own (the old Schedules tab), lists no set at all.
+    await page.goto("availability/seasonal");
+    await expect(
+      page.getByText("No seasonal hours. Add hours for a season or a period, such as summer.")
+    ).toBeVisible();
     expect(await page.locator("body").innerText()).not.toMatch(/Thu–Fri hours/);
   });
 
-  test("a venue not yet collapsed still has its Schedules tab", async ({ mockedPage: page }) => {
+  test("a venue not yet collapsed still lists its day-named schedule", async ({
+    mockedPage: page,
+  }) => {
     await mockEmptyVenue(page, { derive: true, config: oldShapeMigrated() });
     await page.goto("availability?tab=calendar");
 
     await expect(
       page.getByText("Regular hours: Dinner 5:00 PM–10:00 PM, last seating 9:00 PM Mon–Wed")
     ).toBeVisible();
-    await expect(page.getByRole("radio", { name: "Seasonal hours" })).toBeVisible();
     // The day-named schedule shows on the calendar, so its absence above is not an empty page.
     await expect(page.getByText("Thu–Fri hours").first()).toBeVisible();
+    // And Seasonal hours lists it, with its Edit.
+    await page.goto("availability/seasonal");
+    await expect(page.getByRole("link", { name: "Edit Thu–Fri hours" })).toBeVisible();
   });
 });

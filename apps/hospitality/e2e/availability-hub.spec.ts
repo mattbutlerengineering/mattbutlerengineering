@@ -137,7 +137,6 @@ test.describe("Availability hub", () => {
     );
 
     // PRD 17: every address a row leads to renders a view. The other links share these addresses.
-    const layer = (name: string) => page.getByRole("radio", { name });
     const back = async () => {
       await page.goBack();
       await expect(rowsHeading(page)).toBeVisible();
@@ -161,7 +160,8 @@ test.describe("Availability hub", () => {
     ).toBeVisible();
     await back();
     await page.getByRole("link", { name: "Open calendar" }).click();
-    await expect(layer("Calendar")).toBeChecked();
+    await expect(page).toHaveURL(/\/availability\/calendar(\?|$)/);
+    await expect(page.getByRole("grid")).toBeVisible();
     await back();
     // History is a page at its own address (C2.6); Back closes it.
     await page.route(`${base}/availability/changes*`, (route) =>

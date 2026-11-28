@@ -241,6 +241,8 @@ function DirtyNotes({
         baseVersion={draft.review.baselineVersion}
         idle={draft.block === "conflict" ? "conflict" : draft.quiet ? "quiet" : "fields"}
         fieldsReason={previewOverlapReason(draft.shown, draft.draft, t, (day) => dayName(day))}
+        // On the page, straight under its h1: the preview's title is the next level down.
+        headingLevel={2}
       />
     </>
   );

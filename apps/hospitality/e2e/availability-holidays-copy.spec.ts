@@ -3,7 +3,7 @@ import type { AvailabilityConfig } from "@mbe/types";
 import { test, expect } from "./fixtures.js";
 import { buildAvailabilityConfigFixture, buildVenueTeamFixture, mockApi } from "./api-mocks.js";
 import { countInteractions, type InteractionCounter } from "./helpers/interaction-counter.js";
-import { firstPaint } from "./helpers/scenario-fixtures.js";
+import { calendarPaint } from "./helpers/scenario-fixtures.js";
 import {
   createSharedConfig,
   serveSharedConfig,
@@ -13,15 +13,19 @@ import {
 /**
  * Holiday decisions that stick, and Copy that says what it does (docs/features/
  * availability-holidays-copy: prd.md criteria 1-3, 5, 6, 8-10; ux.md F1, F2). Each scenario starts
- * on `/availability` first paint and counts Locator actions through `countInteractions`; counts
- * are agent stand-in evidence, not a timed walkthrough, and are recorded as annotations.
+ * on the first paint of the page that does its job (Special dates for the holidays, the calendar
+ * for Copy; #9944 gave each a page of its own) and counts Locator actions through
+ * `countInteractions`; counts are agent stand-in evidence, not a timed walkthrough, and are
+ * recorded as annotations.
  *
  * Today is pinned to Sun, Nov 8, 2026, 12:00 PM (US holidays). One in-memory venue
  * (`helpers/shared-config-mock.ts`) serves the config, the days and the holiday decisions to every
  * page a test opens, so two browser contexts are two Managers on one venue.
  *
  * "Before" counts were measured on the base of this run (the Plan all sheet and the old Copy
- * dialog, availability-phone-tonight @ 9ad5f14a7) with the same counter, from first paint.
+ * dialog, availability-phone-tonight @ 9ad5f14a7) with the same counter, from the first paint of
+ * the layered page, so each included one press to reach the Special dates or Calendar layer that
+ * a scenario here no longer makes.
  */
 
 const BEFORE = { H1: 6, H2: 2, H3: 5, K1: 6, K2: 8 } as const;
@@ -75,7 +79,14 @@ const choices = (page: Page, name: string) => holidays(page).getByRole("group", 
 /** The holidays start as one line under the venue's own dates; this opens them in place. */
 const planHolidays = (page: Page) =>
   page.getByRole("button", { name: /^(Plan|View) holidays$/ }).click();
-const specialDates = (page: Page) => page.getByRole("radio", { name: "Special dates" });
+/**
+ * Special dates (`availability/special-dates`), painted: a page of its own (#9944 S2c), where it
+ * was a layer one press from the week panel. A holiday scenario counts from here.
+ */
+async function specialDatesPaint(page: Page): Promise<void> {
+  await page.goto("availability/special-dates");
+  await expect(holidays(page)).toBeVisible();
+}
 
 /**
  * Pins the browser clock to `now` and re-dates the stored sign-in around it. In CI the session is a
@@ -128,10 +139,9 @@ test.describe("Holiday decisions", () => {
   }) => {
     const store = createSharedConfig(fOneConfig());
     await serveSharedConfig(page, store);
-    await firstPaint(page);
+    await specialDatesPaint(page);
     const counter = countInteractions(page);
 
-    await specialDates(counter.page).click({ force: true });
     await planHolidays(counter.page);
     await expect(
       holidays(page).getByText(
@@ -168,10 +178,9 @@ test.describe("Holiday decisions", () => {
   }) => {
     const store = createSharedConfig(fOneConfig());
     await serveSharedConfig(page, store);
-    await firstPaint(page);
+    await specialDatesPaint(page);
     const counter = countInteractions(page);
 
-    await specialDates(counter.page).click({ force: true });
     await planHolidays(counter.page);
     await choices(counter.page, "Christmas Eve, Thu, Dec 24")
       .getByRole("button", { name: "Open as usual" })
@@ -249,10 +258,9 @@ test.describe("Holiday decisions", () => {
   }) => {
     const store = createSharedConfig(fOneConfig());
     await serveSharedConfig(page, store);
-    await firstPaint(page);
+    await specialDatesPaint(page);
     const counter = countInteractions(page);
 
-    await specialDates(counter.page).click({ force: true });
     await planHolidays(counter.page);
     await choices(counter.page, "New Year’s Eve, Thu, Dec 31")
       .getByRole("button", { name: "Special hours…" })
@@ -426,9 +434,8 @@ test.describe("Copy to other days", () => {
     await pinClock(mockedPage, NOON);
   });
 
-  /** Tuesday, Nov 10 on the Calendar layer: the day drawer's Copy hours… */
+  /** Tuesday, Nov 10 on the calendar: the day drawer's Copy hours… */
   async function openCopy(counter: InteractionCounter) {
-    await counter.page.getByRole("radio", { name: "Calendar" }).click({ force: true });
     await counter.page.locator('[data-date="2026-11-10"]').first().click();
     await counter.page.getByRole("button", { name: "Copy hours…" }).click();
     return counter.page.getByRole("dialog", { name: "Copy Tuesday, Nov 10 to other days" });
@@ -441,7 +448,7 @@ test.describe("Copy to other days", () => {
   }) => {
     const store = createSharedConfig(shortMidweekConfig());
     await serveSharedConfig(page, store);
-    await firstPaint(page);
+    await calendarPaint(page);
     const counter = countInteractions(page);
 
     const dialog = await openCopy(counter);
@@ -475,7 +482,7 @@ test.describe("Copy to other days", () => {
   }) => {
     const store = createSharedConfig(shortMidweekConfig());
     await serveSharedConfig(page, store);
-    await firstPaint(page);
+    await calendarPaint(page);
     const counter = countInteractions(page);
 
     const dialog = await openCopy(counter);
@@ -508,7 +515,7 @@ test.describe("Copy to other days", () => {
   }) => {
     const store = createSharedConfig(shortMidweekConfig());
     await serveSharedConfig(page, store);
-    await firstPaint(page);
+    await calendarPaint(page);
     const counter = countInteractions(page);
 
     const dialog = await openCopy(counter);

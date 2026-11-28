@@ -1,0 +1,9 @@
+/* Laid out as Closures, with a phone's 44 px targets on the page and the drawers it renders in place. */
+.page {
+  composes: page from "./AvailabilityClosuresPage.module.css";
+  composes: phoneTargets from "../components/availability/phone-targets.module.css";
+}
+
+.link {
+  composes: link from "./AvailabilityClosuresPage.module.css";
+}

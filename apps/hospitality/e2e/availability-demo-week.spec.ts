@@ -149,7 +149,7 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
     await expect(
       page.getByRole("status").filter({ hasText: "Friday, Saturday updated" })
     ).toBeAttached();
-    await expect(page).toHaveURL(/\/availability\/calendar\?tab=schedules$/);
+    await expect(page).toHaveURL(/\/availability\/calendar\?tab=calendar$/);
 
     // 8. Brunch from its chip, on weekends.
     await page.getByRole("button", { name: "Add another service" }).click();
@@ -172,8 +172,7 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
     await page.getByRole("button", { name: "Save and open bookings" }).click();
     await expect(page.getByText("Bookings are open every day")).toBeVisible();
     expect(state.savedBody()).toMatchObject({ expectedVersion: 3 });
-    // The save lands on the week panel (Schedules layer); the calendar is the next layer over.
-    await page.goto("availability?tab=calendar");
+    // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
     await expect(page.getByRole("grid")).toBeVisible();
 
     // The calendar: each weekday of next week lists the same services, in the service time rule.
