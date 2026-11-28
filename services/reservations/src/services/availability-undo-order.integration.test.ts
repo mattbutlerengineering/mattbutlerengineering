@@ -20,7 +20,7 @@ import { endTonight, setTonight } from "./tonight-command.js";
  * - #8121: ending Tonight takes the venue row lock before it reads the config, so a save that
  *   committed while it waited is not overwritten by a projection of the state it never saw.
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it. Shares the FORCE-toggling
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it. Shares the FORCE-toggling
  * suites' advisory lock so it never sees their window.
  */
 const DATABASE_URL = process.env.DATABASE_URL;

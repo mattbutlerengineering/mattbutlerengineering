@@ -2,7 +2,7 @@
 
 /**
  * Dependency Sync Audit — the `Dependency Sync` CI gate (ci.yml job
- * `repo-checks`, step `Dependency Sync`).
+ * `static-checks`, step `Dependency Sync`).
  *
  * Fail-closed accounting: the original version only counted gaps found in the
  * success branch, so a run where depcheck failed for every package (registry
@@ -41,7 +41,7 @@ export const DEPCHECK_SPEC = "depcheck@1.4.7";
  *
  * One `npx depcheck` per package, in series, measured 149s over this
  * workspace's 28 packages locally and 1m52s as ci.yml's `Dependency Sync`
- * step — nearly the whole of the `repo-checks` job, and ~6% of a PR run's
+ * step — nearly the whole of the former `repo-checks` job, and ~6% of a PR run's
  * runner minutes, which is what the fan-out wave's queue wait is drawn from
  * (#10009). Each invocation spends most of its time waiting (npx resolution,
  * then walking and parsing one package's files), so the bound sits above the

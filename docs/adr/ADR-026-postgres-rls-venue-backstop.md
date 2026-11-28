@@ -926,9 +926,9 @@ nothing still runs `SET ROLE app_reservations`.
 
 ### How it is verified
 
-The `rls-integration` job in `.github/workflows/ci.yml` (named "RLS
-Integration (owner role, #5369)", and listed in `ci-gate`'s `needs`) does the
-following:
+The `build` job in `.github/workflows/ci.yml` (listed in `ci-gate`'s `needs`)
+hosts the RLS integration steps (formerly the standalone `rls-integration`
+job, folded in by #10012) and does the following:
 
 - provisions a non-superuser, non-`BYPASSRLS` owner role, which is the
   production shape;

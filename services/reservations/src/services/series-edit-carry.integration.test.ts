@@ -22,7 +22,7 @@ import { runWithVenueContext } from "./venue-context-store.js";
  * the new save's post-commit work (notices, refunds, SSE) and its replay answer cover only what
  * the save itself decided, and Undo of a growth that told no guest puts them back exactly.
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it. Shares the FORCE-toggling
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it. Shares the FORCE-toggling
  * suites' advisory lock so it never sees their window.
  */
 const DATABASE_URL = process.env.DATABASE_URL;

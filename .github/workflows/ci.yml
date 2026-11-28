@@ -25,7 +25,7 @@ on:
   # Bare workflow_dispatch trigger — lets other workflows (e.g. drift-fix.yml)
   # dispatch a CI run on a branch after a GITHUB_TOKEN-created PR, working
   # around GitHub's anti-recursion rule (workflow_dispatch is a documented
-  # exception). Every job below is event-agnostic; the migrations job's
+  # exception). Every job below is event-agnostic; the build job's migration
   # dry-run steps are pull_request-only at the step level, so a dispatch run
   # still completes and reports CI Gate on the dispatched ref's head SHA.
   workflow_dispatch:
@@ -267,7 +267,7 @@ jobs:
         # src/lib/server/utils.ts) for every later step in this job that
         # runs `turbo` (via `pnpm typecheck`/`lint`/`build`/`turbo
         # test:coverage`). Wired into the jobs that actually invoke turbo
-        # tasks (static-checks, test, build, rls-integration) rather than the
+        # tasks (static-checks, test, build) rather than the
         # shared setup-workspace action, so jobs with no turbo task don't pay
         # for a cache server they'd never use. Pinned by commit SHA per repo
         # convention.

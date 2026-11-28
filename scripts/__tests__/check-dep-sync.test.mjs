@@ -1,6 +1,6 @@
 /**
  * Contract tests for scripts/check-dep-sync.mjs — the `Dependency Sync` CI
- * gate (a step of ci.yml job `repo-checks`, #10010).
+ * gate (a step of ci.yml job `static-checks`, #10010).
  *
  * The defect class under test: fail-open accounting. `totalGaps` was only
  * incremented in the success branch, so a run where depcheck failed for every

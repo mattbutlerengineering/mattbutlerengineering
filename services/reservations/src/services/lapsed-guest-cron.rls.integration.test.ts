@@ -33,7 +33,7 @@ import {
  *
  * Requires a real, reachable Postgres at `DATABASE_URL` with this service's
  * migrations already applied (the `postgresql://test:test@localhost:5432/test`
- * convention CI's "Validate Migrations" job already uses). Skips loudly
+ * convention CI's `build` job (migration validation step) already uses). Skips loudly
  * (`describe.skipIf`, not a silent no-op) when `DATABASE_URL` is unset,
  * rather than reporting a hidden pass for a suite that never ran — the
  * "invisible spec" antipattern documented in
