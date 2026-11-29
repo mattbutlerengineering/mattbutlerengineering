@@ -8,10 +8,10 @@ import {
 import {
   MINUTES_PER_DAY,
   addDays,
-  judge,
   localDateTimeOf,
   owningServiceDate,
   resolveDay,
+  shadowJudge,
 } from "@mbe/availability";
 import type {
   BookingChannel,
@@ -237,7 +237,7 @@ export async function judgeBooking(
     excludedHoldIds(db, request),
   ]);
   const snapshot = withoutExcluded(loaded.snapshot, request.excludeReservationId, holdIds);
-  const verdict = judge(
+  const verdict = shadowJudge(
     snapshot,
     {
       start: request.start,
@@ -248,7 +248,13 @@ export async function judgeBooking(
       override: request.override,
       movingFrom: request.movingFrom,
     },
-    now
+    now,
+    // Shadow mode (ADR-037): judge's answer stands; the pipeline's disagreements are logged.
+    (mismatch) =>
+      logger.warn(
+        { venueId: request.venueId, channel: request.channel, ...mismatch },
+        "availability_pipeline_shadow_mismatch"
+      )
   );
   const staffOnUnsetHours =
     loaded.unconfigured &&

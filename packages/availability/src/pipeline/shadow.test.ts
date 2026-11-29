@@ -1,0 +1,136 @@
+import type { AvailabilityConfig } from "@mbe/types";
+import { describe, expect, it, vi } from "vitest";
+import type { BookingSnapshot, Verdict } from "../slots.js";
+import { runPipeline, type PipelineResult } from "./run-pipeline.js";
+import { pipelineDisagreement, shadowJudge } from "./shadow.js";
+
+const NOW = new Date("2026-11-06T12:00:00Z");
+
+const CONFIG: AvailabilityConfig = {
+  schedules: [{ id: "regular", name: "Regular", kind: "regular", isRegular: true }],
+  venueServices: [{ id: "vs-dinner", name: "Dinner", position: 0 }],
+  scheduleServices: [
+    {
+      id: "dinner",
+      scheduleId: "regular",
+      venueServiceId: "vs-dinner",
+      opensAt: 1020,
+      lastSeatingAt: 1080,
+      closesAt: 1200,
+      seating: { version: 1, interval: 30 },
+      bookingTypes: ["online", "phone"],
+      weekdays: [],
+      dayHours: { version: 1, sets: [] },
+    },
+  ],
+  assignments: [
+    { id: "as", scheduleId: "regular", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 },
+  ],
+  dateRules: [],
+};
+
+const snapshot: BookingSnapshot = {
+  timezone: "America/Los_Angeles",
+  config: CONFIG,
+  tables: [
+    {
+      id: "t-4",
+      name: "4-top",
+      capacity: 4,
+      minCovers: 1,
+      maxCovers: 4,
+      isActive: true,
+      priority: 1,
+    },
+  ],
+  reservations: [],
+  holds: [],
+  settings: null,
+};
+
+const start = (hhmm: string) => new Date(`2026-11-07T${hhmm}:00Z`); // 17:00 PST = 01:00Z next day
+const online = (utc: string) => ({ start: start(utc), partySize: 2, channel: "online" as const });
+
+const result = (r: Partial<PipelineResult>): PipelineResult => ({
+  outcome: "available",
+  softLimits: [],
+  serviceDate: "2026-11-06",
+  minute: 1020,
+  steps: [],
+  ...r,
+});
+
+describe("pipelineDisagreement", () => {
+  it("accepts matching outcomes", () => {
+    expect(pipelineDisagreement({ kind: "ok" }, result({}))).toBeNull();
+    const soft: Verdict = { kind: "soft", limits: ["pacing"] };
+    expect(
+      pipelineDisagreement(soft, result({ outcome: "needs_override", softLimits: ["pacing"] }))
+    ).toBeNull();
+    expect(
+      pipelineDisagreement(
+        { kind: "ok_with_override", limits: ["pacing"] },
+        result({ softLimits: ["pacing"], overridden: ["pacing"] })
+      )
+    ).toBeNull();
+  });
+
+  it("accepts the one intended difference: past last seating online", () => {
+    expect(
+      pipelineDisagreement(
+        { kind: "hard", reason: "outside_service" },
+        result({ outcome: "unavailable", code: "after_last_seating" })
+      )
+    ).toBeNull();
+  });
+
+  it("reports an outcome mismatch and a soft-limit mismatch", () => {
+    expect(
+      pipelineDisagreement({ kind: "ok" }, result({ outcome: "unavailable", code: "closed" }))
+    ).toMatch(/outcome/);
+    expect(
+      pipelineDisagreement(
+        { kind: "soft", limits: ["pacing"] },
+        result({ outcome: "needs_override", softLimits: ["party_size"] })
+      )
+    ).toMatch(/limits/);
+  });
+
+  it("reports a hard refusal whose code does not map from the legacy reason", () => {
+    expect(
+      pipelineDisagreement(
+        { kind: "hard", reason: "table_blocked" },
+        result({ outcome: "unavailable", code: "closed" })
+      )
+    ).toMatch(/code/);
+  });
+});
+
+describe("shadowJudge", () => {
+  it("returns the legacy verdict and stays silent when the pipeline agrees", () => {
+    const log = vi.fn();
+    expect(shadowJudge(snapshot, online("01:00"), NOW, log)).toEqual({ kind: "ok" });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("returns the legacy verdict and logs when the pipeline disagrees", () => {
+    const log = vi.fn();
+    const real = runPipeline(snapshot, online("01:00"), NOW);
+    expect(real.outcome).toBe("available");
+    const verdict = shadowJudge(snapshot, online("01:00"), NOW, log, () =>
+      result({ outcome: "unavailable", code: "closed" })
+    );
+    expect(verdict).toEqual({ kind: "ok" });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls[0]?.[0]).toMatchObject({ legacy: { kind: "ok" } });
+  });
+
+  it("never throws when the pipeline throws; the old answer still returns", () => {
+    const log = vi.fn();
+    const verdict = shadowJudge(snapshot, online("01:00"), NOW, log, () => {
+      throw new Error("boom");
+    });
+    expect(verdict).toEqual({ kind: "ok" });
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+});
