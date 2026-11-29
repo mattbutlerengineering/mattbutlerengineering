@@ -83,8 +83,20 @@ const colorValue = (tokens: Tokens, raw: string): string => {
 const gradientStops = (background: string): string[] => {
   const inner = /^linear-gradient\(([\s\S]*)\)$/.exec(background)?.[1];
   if (inner === undefined) throw new Error(`Not a linear-gradient: ${background}`);
-  return inner
-    .split(/,(?![^(]*\))/)
+  // Split on top-level commas only: stops may be `color-mix(...)` with commas.
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (const [i, ch] of [...inner].entries()) {
+    if (ch === "(") depth += 1;
+    else if (ch === ")") depth -= 1;
+    else if (ch === "," && depth === 0) {
+      parts.push(inner.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(inner.slice(start));
+  return parts
     .map((part) => part.trim())
     .filter((part) => !/^-?[\d.]+(deg|turn|rad)$/.test(part) && !part.startsWith("to "))
     .map((part) => part.replace(/\s+[\d.]+%$/, ""));

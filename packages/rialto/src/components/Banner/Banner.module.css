@@ -17,8 +17,12 @@
 /* ── Variants ───────────────────────────────── */
 
 .info {
-  border-inline-start-color: var(--rialto-accent);
-  background: linear-gradient(90deg, rgb(196 146 42 / 0.03) 0%, var(--rialto-surface-elevated) 40%);
+  border-inline-start-color: var(--rialto-plum);
+  background: linear-gradient(
+    90deg,
+    var(--rialto-plum-muted) 0%,
+    var(--rialto-surface-elevated) 40%
+  );
 }
 
 .warning {
@@ -32,12 +36,20 @@
 
 .error {
   border-inline-start-color: var(--rialto-error);
-  background: linear-gradient(90deg, rgb(180 60 50 / 0.03) 0%, var(--rialto-surface-elevated) 40%);
+  background: linear-gradient(
+    90deg,
+    var(--rialto-error-muted) 0%,
+    var(--rialto-surface-elevated) 40%
+  );
 }
 
 .accent {
   border-inline-start-color: var(--rialto-accent);
-  background: linear-gradient(90deg, rgb(196 146 42 / 0.05) 0%, var(--rialto-surface-elevated) 40%);
+  background: linear-gradient(
+    90deg,
+    var(--rialto-accent-muted) 0%,
+    var(--rialto-surface-elevated) 40%
+  );
 }
 
 /* ── Icon ───────────────────────────────────── */
@@ -52,7 +64,7 @@
 }
 
 .info .icon {
-  color: var(--rialto-accent);
+  color: var(--rialto-plum);
 }
 .warning .icon {
   color: var(--rialto-warning);
