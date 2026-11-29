@@ -172,6 +172,134 @@ describe("GET /api/v1/reservations/:id/events", () => {
     expect(listForReservation).not.toHaveBeenCalled();
   });
 
+  describe("wire contract (#9657 pins)", () => {
+    it("answers the exact JSON: the seven event keys in order, nextCursor null on the last page", async () => {
+      const withOverride = {
+        ...events[1]!,
+        toState: {
+          status: "CONFIRMED",
+          override: { reason: "VIP", limits: ["pacing"] },
+        },
+      };
+      vi.mocked(listForReservation).mockResolvedValueOnce({
+        data: [events[0]!, withOverride],
+        nextCursor: null,
+      });
+
+      const response = await app.inject({ method: "GET", url: EVENTS_URL, headers: AUTH });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toContain("application/json");
+      expect(response.body).toBe(
+        JSON.stringify({ data: [events[0], withOverride], nextCursor: null })
+      );
+      expect(Object.keys(response.json<{ data: object[] }>().data[0]!)).toEqual([
+        "id",
+        "kind",
+        "actorType",
+        "actorId",
+        "fromState",
+        "toState",
+        "createdAt",
+      ]);
+    });
+
+    it("answers an empty page as { data: [], nextCursor: null }", async () => {
+      vi.mocked(listForReservation).mockResolvedValueOnce({ data: [], nextCursor: null });
+
+      const response = await app.inject({ method: "GET", url: EVENTS_URL, headers: AUTH });
+
+      expect(response.body).toBe('{"data":[],"nextCursor":null}');
+    });
+
+    it("answers the exact 400 problem body for a malformed cursor", async () => {
+      vi.mocked(listForReservation).mockRejectedValueOnce(new InvalidEventCursorError());
+
+      const response = await app.inject({
+        method: "GET",
+        url: `${EVENTS_URL}?cursor=bad`,
+        headers: AUTH,
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({
+        type: "about:blank",
+        title: "Bad Request",
+        status: 400,
+        detail: "Invalid cursor",
+      });
+    });
+
+    it.each(["limit=0", "limit=201", "limit=abc", "limit=1.5", "cursor="])(
+      "answers 400 and never reaches the service for ?%s",
+      async (query) => {
+        const response = await app.inject({
+          method: "GET",
+          url: `${EVENTS_URL}?${query}`,
+          headers: AUTH,
+        });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.json()).toMatchObject({ status: 400 });
+        expect(listForReservation).not.toHaveBeenCalled();
+      }
+    );
+
+    it("accepts the limit bounds 1 and 200", async () => {
+      vi.mocked(listForReservation).mockResolvedValue({ data: [], nextCursor: null });
+
+      const low = await app.inject({ method: "GET", url: `${EVENTS_URL}?limit=1`, headers: AUTH });
+      const high = await app.inject({
+        method: "GET",
+        url: `${EVENTS_URL}?limit=200`,
+        headers: AUTH,
+      });
+
+      expect(low.statusCode).toBe(200);
+      expect(high.statusCode).toBe(200);
+      expect(listForReservation).toHaveBeenLastCalledWith("res_1", {
+        limit: 200,
+        cursor: undefined,
+      });
+    });
+
+    it("answers the exact 401 problem body without a token", async () => {
+      const response = await app.inject({ method: "GET", url: EVENTS_URL });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json()).toMatchObject({ type: "about:blank", status: 401 });
+    });
+
+    it("answers the exact 404 problem body for an unknown reservation", async () => {
+      vi.mocked(resolveVenueId).mockResolvedValue(null);
+
+      const response = await app.inject({ method: "GET", url: EVENTS_URL, headers: AUTH });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toEqual({
+        type: "about:blank",
+        title: "Not Found",
+        status: 404,
+        detail: "Reservation not found",
+      });
+    });
+
+    it("answers a non-member of the venue with the exact 403 problem body", async () => {
+      asUser([]);
+      lookup.mockResolvedValue(false);
+
+      const response = await app.inject({ method: "GET", url: EVENTS_URL, headers: AUTH });
+
+      expect(response.statusCode).toBe(403);
+      expect(response.json()).toEqual({
+        type: "about:blank",
+        title: "Forbidden",
+        status: 403,
+        detail: "You do not have access to this venue",
+      });
+    });
+  });
+
   it("lets a venue member read its own reservation's events", async () => {
     asUser([]);
     vi.mocked(listForReservation).mockResolvedValueOnce({ data: events, nextCursor: null });

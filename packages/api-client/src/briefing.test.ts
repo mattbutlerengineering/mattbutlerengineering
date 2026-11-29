@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ApiClient, ApiClientError } from "./client.js";
+import { ApiClient, ApiClientError, ApiValidationError } from "./client.js";
 import { BriefingClient } from "./briefing.js";
 import type { BriefingEntry } from "./briefing.js";
 
@@ -35,7 +35,6 @@ const fakeEntry: BriefingEntry = {
   occasion: null,
   seatingPreference: null,
   tableId: "t1",
-  table: null,
   venueId: "v1",
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "2026-01-01T00:00:00Z",
@@ -65,6 +64,14 @@ describe("BriefingClient", () => {
 
       const result = await makeClient().list({ date: "2026-06-01", venueId: "v1" });
       expect(result).toEqual([fakeEntry]);
+    });
+
+    it("rejects an entry with a mistyped field (ApiValidationError)", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: [{ ...fakeEntry, partySize: "2" }] }));
+
+      await expect(makeClient().list({ date: "2026-06-01", venueId: "v1" })).rejects.toThrow(
+        ApiValidationError
+      );
     });
 
     it("propagates 404 errors", async () => {

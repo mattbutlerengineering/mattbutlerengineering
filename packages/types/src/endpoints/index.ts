@@ -24,6 +24,15 @@ export { depositStatusEndpoints, RESERVATION_DEPOSIT_STATUS_PATH } from "./depos
 export { floorPlanSectionEndpoints, FLOOR_PLAN_SECTIONS_PREFIX } from "./floor-plan-sections.js";
 export { venueTeamEndpoints } from "./venue-team.js";
 export { menuEndpoints, MENUS_PREFIX } from "./menus.js";
+export { publicMenuEndpoints, PUBLIC_MENUS_PATH } from "./public-menus.js";
+export { briefingEndpoints, BRIEFING_PATH } from "./briefing.js";
+export {
+  reservationEventEndpoints,
+  ReservationEventSchema,
+  ReservationEventsQuerySchema,
+  RESERVATION_EVENTS_DEFAULT_LIMIT,
+  RESERVATION_EVENTS_MAX_LIMIT,
+} from "./reservation-events.js";
 export { floorPlanEndpoints, FLOOR_PLANS_PREFIX } from "./floor-plans.js";
 export { tableEndpoints, TABLES_PREFIX } from "./tables.js";
 export { waitlistEndpoints, WAITLIST_PREFIX } from "./waitlist.js";
