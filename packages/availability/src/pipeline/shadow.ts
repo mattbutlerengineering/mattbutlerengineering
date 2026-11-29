@@ -1,8 +1,12 @@
+import type { ServiceDate } from "../types.js";
 import {
   judge,
+  listSlots,
+  type BookingChannel,
   type BookingRequest,
   type BookingSnapshot,
   type HardReason,
+  type Slot,
   type Verdict,
 } from "../slots.js";
 import type { ReasonCode } from "./reason-codes.js";
@@ -93,4 +97,54 @@ export function shadowJudge(
     });
   }
   return legacy;
+}
+
+/** Why the pipeline's answer for one listed seating differs from `listSlots`', or null when they agree. */
+export function slotDisagreement(slot: Slot, result: PipelineResult): string | null {
+  if (slot.available) {
+    return result.outcome === "available" && result.softLimits.length === 0
+      ? null
+      : `slot: listSlots open, pipeline ${result.outcome}${result.code ? ` ${result.code}` : ""}`;
+  }
+  const expected: ReasonCode[] = slot.reason === "pacing" ? ["pacing"] : ["no_table", "blocked"];
+  return result.outcome !== "available" && result.code && expected.includes(result.code)
+    ? null
+    : `slot: listSlots ${slot.reason ?? "closed"}, pipeline ${result.outcome} ${result.code ?? "none"}`;
+}
+
+export interface SlotShadowMismatch {
+  slot: Slot;
+  pipeline?: PipelineResult;
+  reason: string;
+}
+
+/** `listSlots`' answer, with the pipeline run for each seating beside it. Never throws on the pipeline's account. */
+export function shadowListSlots(
+  snapshot: BookingSnapshot,
+  serviceDate: ServiceDate,
+  partySize: number,
+  channel: BookingChannel,
+  now: Date,
+  onMismatch: (mismatch: SlotShadowMismatch) => void,
+  run: (
+    snapshot: BookingSnapshot,
+    request: BookingRequest,
+    now: Date,
+    facts?: PipelineFacts
+  ) => PipelineResult = runPipeline
+): Slot[] {
+  const slots = listSlots(snapshot, serviceDate, partySize, channel, now);
+  for (const slot of slots) {
+    try {
+      const pipeline = run(snapshot, { start: slot.start, partySize, channel }, now);
+      const reason = slotDisagreement(slot, pipeline);
+      if (reason) onMismatch({ slot, pipeline, reason });
+    } catch (error) {
+      onMismatch({
+        slot,
+        reason: `pipeline threw: ${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
+  }
+  return slots;
 }
