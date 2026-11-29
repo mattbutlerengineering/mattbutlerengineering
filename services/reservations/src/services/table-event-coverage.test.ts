@@ -30,14 +30,18 @@ function matchingParen(source: string, openIndex: number): number {
   return source.length;
 }
 
-/** True when the call's own `data:` object sets a `status` field (a `where:` filter does not count). */
+/**
+ * True when the call's own `data:` object sets a `status` field (a `where:`
+ * filter does not count). The `data` key must sit at a key boundary
+ * (preceded by `{`, `,`, or the start of the args) so a field whose own name
+ * merely ends in "data" — e.g. `shapeMetadata:` — can't be mistaken for it.
+ */
 function callWritesStatus(source: string, callOpenParen: number): boolean {
   const callEnd = matchingParen(source, callOpenParen);
   const args = source.slice(callOpenParen, callEnd);
-  const dataIdx = args.indexOf("data:");
-  if (dataIdx === -1) return false;
-  const braceStart = args.indexOf("{", dataIdx);
-  if (braceStart === -1) return false;
+  const dataKey = /(?:^|[{,])\s*data\s*:\s*\{/.exec(args);
+  if (!dataKey) return false;
+  const braceStart = dataKey.index + dataKey[0].length - 1;
   let depth = 0;
   let braceEnd = args.length;
   for (let i = braceStart; i < args.length; i++) {
@@ -148,6 +152,11 @@ describe("unEventedStatusSites", () => {
   it("does not credit a status key appearing only in the where filter", () => {
     const src = `async function f() { await tx.table.update({ where: { id, status: "OLD" }, data: { name: "A" } }); }`;
     expect(unEventedStatusSites(src)).toEqual([]);
+  });
+
+  it("still flags a status write when an earlier key's name ends in 'data'", () => {
+    const src = `async function dirty() { await tx.table.updateMany({ where: { id, shapeMetadata: { not: null } }, data: { status: "DIRTY" } }); }`;
+    expect(unEventedStatusSites(src)).toEqual(["tx.table.updateMany"]);
   });
 
   it("does not credit an event recorded in a different function", () => {
