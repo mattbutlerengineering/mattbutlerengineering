@@ -190,3 +190,9 @@ __pycache__/
 
 # launch-demo browser driver, rewritten by every render (docs/launch-demo.json)
 docs/launches/*/demo.mjs
+
+# Generated shipped-run ignore file (scripts/check-prettier.mjs). Left in place
+# on purpose: its name is part of prettier's cache bucket id, and deleting it
+# would race a concurrent run's startup read.
+.check-prettier.ignore
+.check-prettier.ignore.*.tmp

@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { prettierArgs } from "../check-prettier.mjs";
+import { IGNORE_FILE_NAME, prettierArgs } from "../check-prettier.mjs";
 import { getJob, loadWorkflow } from "../lib/workflow.mjs";
+import { execFileSync } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const WORKFLOW = loadWorkflow("ci.yml");
 const build = getJob(WORKFLOW, "build");
@@ -47,31 +53,42 @@ describe("ci.yml Build prettier cache", () => {
 
 /**
  * The cache step above is only worth its restore if prettier actually consults
- * the cache. It did not: `prettierArgs` passed no `--cache`, and prettier skips
- * unchanged files only when it is given. Measured on CI run 46182678874
- * (Build): the restore hit its restore-key in 0.13s and `repo-audit: prettier`
- * then re-checked every file in 54.7s of the step's 69s.
+ * the cache. Two separate things had to be true for that, and #10437 fixed only
+ * the first: `prettierArgs` passed no `--cache` at all (measured on CI run
+ * 46182678874, Build: the restore hit its restore-key in 0.13s and
+ * `repo-audit: prettier` then re-checked every file in 54.7s of the step's 69s).
  *
- * `--experimental-cli` has to go with it, and the reason is NOT that it ignores
- * a cache — it honours one. Its `cacheVersion` hashes the resolved
- * `--ignore-path` list, and `runCheck` passes a filename containing
- * `process.pid`, so its bucket id rotated every invocation and never hit
- * (37.7s cold, then 42.5s and 41.6s "warm"). With a stable ignore filename it
- * is the faster option by far (0.65s warm against this CLI's ~12s), so the
- * follow-up is to make that filename content-stable rather than to re-add the
- * flag here; see the comment in check-prettier.mjs for why that is its own
- * change. The stable CLI with `--cache --cache-strategy content` goes 97.8s
- * cold to 12.0s warm, which is the trade this test pins.
+ * The second is which CLI reads it. `--experimental-cli` never ignored a cache
+ * -- it honours one -- but its `cacheVersion` hashes the resolved
+ * `--ignore-path` list, and `runCheck` used to pass a filename containing
+ * `process.pid`, so its bucket id rotated every invocation and could never hit.
+ * With the stable ignore filename this test pins, it wins on BOTH axes (same
+ * tree, same container, 2026-11-28): `pnpm check:prettier` 79.2s cold / 12.6s
+ * warm on the stable CLI against 38.0s / 1.21s here, so unlike #10437 this
+ * trades nothing away on a cache miss. Earlier figures on this file quoted the
+ * cold cost as ~80s / 79.6s / 97.8s / 1m35.5s -- all real but of different runs
+ * and trees, so the pair above is the one to compare against.
  *
- * `content` is required, not cosmetic: the default `metadata` strategy keys on
- * mtime and size, and a fresh CI checkout gives every file a new mtime, so a
- * restored cache would never hit. Keying on content is also what makes a
- * restored cache unable to false-pass — a file whose content changed is
- * re-checked however old the cache is — which is the guarantee the cache
- * step's own comment claims. Verified against prettier's own source as well as
- * empirically: `legacy-cli.mjs` sets a cache entry only when the file was not
- * different and calls `removeFormatResultsCache` otherwise, so a misformatted
- * file is never recorded clean.
+ * `--cache-strategy` must NOT go with it: the experimental CLI deletes the
+ * option and exits non-zero when it is passed ("the metadata strategy is no
+ * longer supported", experimental-cli.mjs:12775). That deletion is also why the
+ * safety argument survives the switch rather than needing a new flag -- content
+ * hashing is the only strategy it has. Re-established against ITS cache, which
+ * is a genuinely different implementation (its bucket records ignored files
+ * too): `Cache.get` reads the file and compares `sha1base64(content)` with the
+ * stored hash, so a mismatch forces a real check; a cached verdict is honoured
+ * whether true OR false (`if (isBoolean(data?.formatted)) return
+ * data.formatted`), so a misformatted file in the cache still fails rather than
+ * being skipped; and `cacheVersion` hashes prettier's version, the CLI version,
+ * plugin names and versions, every editorconfig and prettier config, and the
+ * `--ignore-path` list's paths AND contents, so a config or rule change
+ * invalidates the whole bucket.
+ *
+ * Probed in the exact scenario a metadata strategy would false-pass: appended
+ * misformatted code to scripts/lib/shipped-runs.mjs, then `touch -r` to restore
+ * its original mtime so only the content differed. The warm check still exited
+ * 1 and named the file, and a second run -- now reading a cached negative
+ * verdict -- failed identically. Restoring the content passed again from cache.
  */
 describe("check-prettier enables prettier's cache", () => {
   const args = prettierArgs();
@@ -80,13 +97,56 @@ describe("check-prettier enables prettier's cache", () => {
     expect(args).toContain("--cache");
   });
 
-  it("keys the cache on file content, not mtime", () => {
-    expect(args).toContain("--cache-strategy");
-    expect(args[args.indexOf("--cache-strategy") + 1]).toBe("content");
+  it("passes --experimental-cli, which is the CLI that can hit a warm cache", () => {
+    expect(args).toContain("--experimental-cli");
   });
 
-  it("does not pass --experimental-cli, whose cache key rotates per run", () => {
-    expect(args).not.toContain("--experimental-cli");
+  it("does not pass --cache-strategy, which the experimental CLI exits on", () => {
+    expect(args).not.toContain("--cache-strategy");
+  });
+});
+
+/**
+ * The experimental CLI's bucket id hashes the `--ignore-path` list, so the
+ * shipped-run ignore file this script generates must have a STABLE name or no
+ * run can ever hit the cache -- that single `process.pid` in the old filename
+ * is what made the cache dead for the experimental CLI.
+ *
+ * Stability is why the file is written atomically and then left in place rather
+ * than removed. `process.pid` was there to stop two concurrent runs sharing one
+ * path; with the name fixed they do share it, and DELETING it is the half that
+ * would race: prettier reads the ignore file once at startup and treats an
+ * unreadable one as empty, which would silently re-check shipped-run markdown.
+ * A rename is atomic, so a concurrent reader sees either the old file or the new
+ * one and never a partial write, and two runs over one tree write identical
+ * bytes anyway. Leaving it costs nothing as long as it stays out of git, which
+ * the last test here is what actually pins.
+ */
+describe("check-prettier's shipped-run ignore file is cache-stable", () => {
+  it("has a fixed name, so the cache bucket id does not rotate per run", () => {
+    expect(IGNORE_FILE_NAME).not.toMatch(/\d/);
+    expect(IGNORE_FILE_NAME).toBe(".check-prettier.ignore");
+  });
+
+  it("is passed to prettier as an --ignore-path alongside the base ignore files", () => {
+    const withIgnore = prettierArgs(IGNORE_FILE_NAME, ["."]);
+    const paths = withIgnore.flatMap((a, i) => (a === "--ignore-path" ? [withIgnore[i + 1]] : []));
+    expect(paths).toEqual([".gitignore", ".prettierignore", IGNORE_FILE_NAME]);
+  });
+
+  it("is gitignored, so leaving it in place does not dirty the tree", () => {
+    const result = execFileSync("git", ["check-ignore", "-q", IGNORE_FILE_NAME], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    expect(result).toBe("");
+  });
+
+  it("leaves no .tmp residue from the atomic write", () => {
+    const residue = readdirSync(ROOT).filter(
+      (f) => f.startsWith(".check-prettier") && f.endsWith(".tmp")
+    );
+    expect(residue).toEqual([]);
   });
 });
 
