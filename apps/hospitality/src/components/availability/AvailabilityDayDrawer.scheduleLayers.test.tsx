@@ -18,7 +18,8 @@ vi.mock("../../hooks/useClosures.js", () => ({
   useReopenClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePreviewClosureImpact: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => vi.fn() }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 vi.mock("./AvailabilityGuestPreview.js", () => ({ AvailabilityGuestPreview: () => null }));
 vi.mock("../../contexts/VenueContext.js", () => ({
   useVenue: () => ({
@@ -229,12 +230,12 @@ describe("AvailabilityDayDrawer: dated-schedule layers (#7981)", () => {
         winningChange: null,
       },
     });
-    const { onFinished, onStale } = renderDrawer();
+    const { onFinished } = renderDrawer();
     fireEvent.click(screen.getByRole("button", { name: /Remove Summer hours/ }));
     fireEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" })
     );
-    await waitFor(() => expect(onStale).toHaveBeenCalledOnce());
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
     expect(onFinished).not.toHaveBeenCalled();
   });
 

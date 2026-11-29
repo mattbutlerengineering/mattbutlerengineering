@@ -136,7 +136,7 @@ export function CompareServices(props: CompareServicesProps) {
   const { config } = state;
   const { t } = useTranslation();
   const offerUndo = useAvailabilityUndo();
-  const saver = useScheduleSave(onStale);
+  const saver = useScheduleSave();
   const blockedId = useId();
 
   const options = useMemo(() => compareServiceOptions(config, serviceDate), [config, serviceDate]);

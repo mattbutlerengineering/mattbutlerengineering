@@ -55,7 +55,6 @@ export interface ScheduleEditorInput {
    * empty until Starting is set, then follow the regular week while the Manager leaves them be.
    */
   readonly seed?: "regular";
-  readonly onStale: () => void;
   /** Shows the Undo for a save under `title`. */
   readonly offerUndo: (title: string, saved: AvailabilityConfigSaveResult) => void;
   /** The schedule was saved, or it is gone and the Manager chose to leave. */
@@ -70,12 +69,12 @@ export interface ScheduleEditorInput {
  * everywhere it runs.
  */
 export function useScheduleEditor(props: ScheduleEditorInput) {
-  const { venueId, state, timezone, today, mode, sourceScheduleId, seed, onStale, onClose } = props;
+  const { venueId, state, timezone, today, mode, sourceScheduleId, seed, onClose } = props;
   const { offerUndo } = props;
   const { config } = state;
   const { t } = useTranslation();
   const dayName = useWeekdayName();
-  const saver = useScheduleSave(onStale);
+  const saver = useScheduleSave();
   // Also apply to… offers only the schedules a Manager can see (#8688).
   const serviceDate = useServiceDate(config, timezone);
 

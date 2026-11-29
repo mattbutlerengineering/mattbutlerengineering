@@ -50,7 +50,6 @@ export interface HolidayFlow {
 export interface UseHolidayDecisionOptions {
   readonly venueId: string;
   readonly state: AvailabilityConfigState;
-  readonly onStale: () => void;
   readonly flow: HolidayFlow;
   /** An Open as usual was saved: the line has left the list, so the panel keeps focus. */
   readonly onDecided: () => void;

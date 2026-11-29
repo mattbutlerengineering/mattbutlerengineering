@@ -56,7 +56,7 @@ export function CopyDayAction(props: CopyDayActionProps) {
   const format = useVenueFormat();
   const dayName = useWeekdayName();
   const offerUndo = useAvailabilityUndo();
-  const saver = useScheduleSave(onStale);
+  const saver = useScheduleSave();
   const [open, setOpen] = useState(false);
   const [weekdays, setWeekdays] = useState<readonly number[]>([]);
   const [prefill, setPrefill] = useState<WeekPrefill | null>(null);

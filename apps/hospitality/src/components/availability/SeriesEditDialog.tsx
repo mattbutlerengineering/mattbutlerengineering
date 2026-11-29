@@ -68,7 +68,6 @@ export function SeriesEditDialog(props: SeriesEditDialogProps) {
   const format = useVenueFormat();
   const offerUndo = useAvailabilityUndo();
   const { save, isPending, failure, stranded } = useScheduleSave(
-    onStale,
     "availabilitySpecial.series.stranded"
   );
   const [scope, setScope] = useState<Scope>("only");

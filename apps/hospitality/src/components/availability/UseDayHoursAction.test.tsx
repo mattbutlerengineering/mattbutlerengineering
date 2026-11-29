@@ -1,4 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type * as Rialto from "@mattbutlerengineering/rialto";
@@ -60,7 +63,6 @@ function renderAction(
   extra: { waiting?: boolean; closedReason?: string | null } = {}
 ) {
   const onFinished = vi.fn();
-  const onStale = vi.fn();
   render(
     <ToastProvider>
       <main>
@@ -72,12 +74,11 @@ function renderAction(
           waiting={extra.waiting}
           closedReason={extra.closedReason}
           onFinished={onFinished}
-          onStale={onStale}
         />
       </main>
     </ToastProvider>
   );
-  return { onFinished, onStale };
+  return { onFinished };
 }
 
 async function applyOneDate(name: RegExp) {
@@ -92,6 +93,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  refresh.mockClear();
   save.mockReset();
   save.mockResolvedValue({ changeId: "chg-1", version: 8 });
 });
@@ -158,10 +160,10 @@ describe("UseDayHoursAction: Use other hours… (ux.md F2 drawer actions, #8691)
         winningChange: null,
       },
     });
-    const { onFinished, onStale } = renderAction(stateOf(SUMMER));
+    const { onFinished } = renderAction(stateOf(SUMMER));
     fireEvent.click(screen.getByRole("button", { name: "Use other hours…" }));
     await applyOneDate(/^Apply to 1 date$/);
-    await waitFor(() => expect(onStale).toHaveBeenCalledOnce());
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
     expect(onFinished).not.toHaveBeenCalled();
   });
 

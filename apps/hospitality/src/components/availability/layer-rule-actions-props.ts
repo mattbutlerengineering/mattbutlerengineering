@@ -15,7 +15,6 @@ export interface LayerRuleActionsProps {
   readonly reasonId: string;
   /** The rule was removed or its dates changed and saved; the drawer closes. */
   readonly onFinished: () => void;
-  readonly onStale: () => void;
   /** Edit special hours: focus the editor, for the whole rule or part of it when `scope` is set. */
   readonly onEditHours: (scope?: { ruleId: string; mode: SeriesScope }) => void;
   /** Edit a dated schedule everywhere it runs: the Schedules tab's editor, over the page. */

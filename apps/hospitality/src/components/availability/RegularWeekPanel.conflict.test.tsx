@@ -1,4 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { AvailabilityConfig, AvailabilityConfigState } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
@@ -113,7 +116,7 @@ async function loseTheRace() {
   const utils = render(panel(stateOf(week(), 7), onStale));
   fireEvent.click(dayOf("Dinner", "Tuesday"));
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(onStale).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   utils.rerender(panel(stateOf(lunchWithoutMonday(), 8), onStale));
   return { ...utils, onStale };
 }
@@ -170,7 +173,7 @@ describe("RegularWeekPanel after a refused save: what happens to the hours", () 
     await answer("Reapply my changes");
     save.mockRejectedValueOnce(refusal(9));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(onStale).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
     expect(save.mock.calls[1]![0].body.expectedVersion).toBe(8);
     rerender(panel(stateOf(lunchWedToFri(), 9), onStale));
 

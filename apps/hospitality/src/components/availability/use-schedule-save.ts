@@ -23,10 +23,9 @@ export interface SaveConflict {
 /**
  * Saves one schedule-level change through the availability saver and turns a refusal into
  * messages the Schedules surfaces show in an `Alert`. A concurrent change is not merged here:
- * the Manager is told, and the config is reloaded (`onStale`) so the next try is against it.
+ * the Manager is told, and the saver reloads the config so the next try is against it.
  */
 export function useScheduleSave(
-  onStale: () => void,
   strandedKey:
     | "availabilitySchedules.stranded"
     | "availabilitySpecial.series.stranded"
@@ -49,7 +48,6 @@ export function useScheduleSave(
   const present = (refusal: SaveRefusal) => {
     switch (refusal.kind) {
       case "version_conflict":
-        onStale();
         setConflict({
           winningChange: refusal.winningChange,
           currentVersion: refusal.currentVersion,

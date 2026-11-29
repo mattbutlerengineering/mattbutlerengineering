@@ -85,7 +85,6 @@ function setup(over: Partial<UpcomingHolidaysProps> = {}, open = true) {
     state: stateWith(),
     today: TODAY,
     isManager: true,
-    onStale: vi.fn(),
     onOpenDay: vi.fn(),
     onClose: vi.fn(),
     onSpecialHours: vi.fn(),
@@ -743,7 +742,6 @@ describe("UpcomingHolidays", () => {
             state={stateWith()}
             today={TODAY}
             isManager
-            onStale={vi.fn()}
             onOpenDay={vi.fn()}
             onClose={vi.fn()}
             onSpecialHours={vi.fn()}

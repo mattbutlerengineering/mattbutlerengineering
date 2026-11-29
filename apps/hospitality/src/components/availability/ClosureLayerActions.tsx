@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState } from "@mbe/types";
 import { useClosureSummaries } from "../../hooks/useClosures.js";
+import { useRefreshAvailability } from "../../hooks/useRefreshAvailability.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { CloseDialog } from "./CloseDialog.js";
 import { isEditableClosure } from "./close-draft.js";
@@ -24,7 +25,6 @@ export interface ClosureLayerActionsProps {
   readonly waiting: boolean;
   readonly reasonId: string;
   readonly onFinished: () => void;
-  readonly onStale: () => void;
 }
 
 type Step = "reopen" | "series" | "edit" | { readonly editDate: string } | null;
@@ -35,8 +35,9 @@ type Step = "reopen" | "series" | "edit" | { readonly editDate: string } | null;
  * check are the ones already there.
  */
 export function ClosureLayerActions(props: ClosureLayerActionsProps) {
-  const { rule, date, venueId, state, today, waiting, reasonId, onFinished, onStale } = props;
+  const { rule, date, venueId, state, today, waiting, reasonId, onFinished } = props;
   const { t } = useTranslation();
+  const refresh = useRefreshAvailability();
   const format = useVenueFormat();
   const summaries = useClosureSummaries({ venueId });
   const [step, setStep] = useState<Step>(null);
@@ -116,7 +117,7 @@ export function ClosureLayerActions(props: ClosureLayerActionsProps) {
           timezone={props.timezone}
           today={today}
           initialDate={date}
-          onStale={onStale}
+          onStale={refresh}
           onSaved={onFinished}
           onEditDate={(_series, editDate) => setStep({ editDate })}
           onClose={() => setStep(null)}

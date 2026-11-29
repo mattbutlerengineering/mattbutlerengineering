@@ -324,7 +324,6 @@ export function AvailabilityDayDrawer(props: AvailabilityDayDrawerProps) {
                       waiting={waiting}
                       reasonId={reasonId}
                       onFinished={() => editing.onFinished(true)}
-                      onStale={editing.onStale ?? noop}
                       onEditHours={editHours}
                       onEditSchedule={editing.onEditSchedule}
                     />
@@ -395,7 +394,6 @@ export function AvailabilityDayDrawer(props: AvailabilityDayDrawerProps) {
                 date={date}
                 closedReason={closedAllDay(day) ? t("availability.drawer.useBlockedClosed") : null}
                 onFinished={() => editing.onFinished(true)}
-                onStale={editing.onStale ?? noop}
               />
             )}
             <CopyDayAction
@@ -419,7 +417,6 @@ export function AvailabilityDayDrawer(props: AvailabilityDayDrawerProps) {
             state={editing.state}
             date={date}
             day={day}
-            onStale={editing.onStale ?? noop}
           />
         )}
         {/* Below Copy and the nudge, so what a reload brings and takes away never moves a control

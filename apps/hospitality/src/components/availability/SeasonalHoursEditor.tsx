@@ -19,6 +19,8 @@ import { useScheduleEditor, type ScheduleEditorInput } from "./use-schedule-edit
 import styles from "./SeasonalHoursEditor.module.css";
 
 export interface SeasonalHoursEditorProps extends Omit<ScheduleEditorInput, "onClose"> {
+  /** Retries the config read from the conflict dialog; the saver already reloads on a lost race. */
+  readonly onStale: () => void;
   /** The refresh of the config failed, as the page words it; a conflict being reviewed says so. */
   readonly refreshError: string | null;
   /** Saved, or the Manager chose to leave a schedule that is gone: the page returns to the list. */

@@ -45,7 +45,7 @@ export function ClosuresPanel({ venueId, state, scope }: PanelProps) {
   const summaries = useClosureSummaries({ venueId });
   const retry = useRetryClosureRefunds();
   const sections = useVenueFloorPlanSections({ venueId });
-  const rowSave = useScheduleSave(scope.refresh, "availabilitySpecial.rowStranded");
+  const rowSave = useScheduleSave("availabilitySpecial.rowStranded");
   const [callListFor, setCallListFor] = useState<string | null>(null);
   const [reopening, setReopening] = useState<SpecialDateRule | null>(null);
   const [editing, setEditing] = useState<DateRule | null>(null);

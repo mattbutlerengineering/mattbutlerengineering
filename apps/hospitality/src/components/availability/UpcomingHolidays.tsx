@@ -30,8 +30,6 @@ export interface UpcomingHolidaysProps extends HolidayFlow {
   readonly today: string;
   /** Only a Manager decides; a Host reads the decisions. */
   readonly isManager: boolean;
-  /** A concurrent change was refused; reload the config. */
-  readonly onStale: () => void;
   /** Opens a date in the day drawer, for a holiday a rule this flow does not own decides. */
   readonly onOpenDay: (date: string) => void;
 }
@@ -58,7 +56,7 @@ function byMonth(holidays: readonly NamedHoliday[]): { month: string; holidays: 
  * Host sees the same panel read-only. Nothing renders for a country the calendar does not know.
  */
 export function UpcomingHolidays(props: UpcomingHolidaysProps) {
-  const { venueId, state, today, isManager, onStale, onOpenDay, ...flow } = props;
+  const { venueId, state, today, isManager, onOpenDay, ...flow } = props;
   const { t } = useTranslation();
   const format = useVenueFormat();
   const headingId = useId();
@@ -82,7 +80,6 @@ export function UpcomingHolidays(props: UpcomingHolidaysProps) {
   const { statuses, busy, decide, closeMany, retry } = useHolidayDecision({
     venueId,
     state,
-    onStale,
     flow,
     // The line has left the list; the panel keeps focus rather than dropping it to the page.
     onDecided: () => sectionRef.current?.focus(),
