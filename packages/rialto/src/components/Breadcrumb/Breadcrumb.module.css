@@ -50,7 +50,7 @@
 
 .link:hover {
   color: var(--rialto-text-primary);
-  background: var(--rialto-accent-muted);
+  background: var(--rialto-plum-muted);
 }
 
 /* ── Current page (non-interactive) ──────────── */
