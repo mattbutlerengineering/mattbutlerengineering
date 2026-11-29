@@ -216,6 +216,20 @@ describe("Availability Routes", () => {
       const body = JSON.parse(response.body);
       expect(body.detail).toContain("Invalid duration");
     });
+
+    it("should return 400 for a duration with trailing garbage", async () => {
+      vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/v1/availability/venue-123?date=2024-02-15&partySize=4&duration=20abc",
+        headers: { "x-auth-bypass": "true" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const body = JSON.parse(response.body);
+      expect(body.detail).toContain("Invalid duration");
+    });
   });
 
   describe("GET /v1/availability/:venueId/dates", () => {
