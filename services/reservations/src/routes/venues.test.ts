@@ -1814,6 +1814,32 @@ describe("Venue Routes", () => {
             })
           );
         });
+
+        // #10617: every Booking rules field must reach the service and come back in the response.
+        it("passes every booking rule through to the service and echoes it back", async () => {
+          const settings = {
+            maxAdvanceBooking: 60,
+            minAdvanceBooking: 2,
+            maxPartySize: 12,
+            pacingRules: [{ maxCoversPerSlot: 20, timeWindowMinutes: 30 }],
+          };
+          vi.mocked(venueService.update).mockClear();
+          vi.mocked(venueService.update).mockResolvedValueOnce({ ...mockVenue, settings });
+
+          const response = await app.inject({
+            method: "PATCH",
+            url: "/api/v1/venues/venue-123",
+            headers: { "x-auth-bypass": "true" },
+            payload: { settings },
+          });
+
+          expect(response.statusCode).toBe(200);
+          expect(venueService.update).toHaveBeenCalledWith(
+            "venue-123",
+            expect.objectContaining({ settings })
+          );
+          expect(response.json().data.settings).toEqual(settings);
+        });
       });
     });
 
