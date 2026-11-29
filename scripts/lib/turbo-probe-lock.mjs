@@ -21,12 +21,27 @@
  * file in-tree would reproduce the bug it exists to fix.
  */
 
+import { createHash } from "node:crypto";
 import { closeSync, openSync, rmSync, statSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-/** The lock every in-tree turbo-hash probe shares. */
-export const TURBO_PROBE_LOCK_PATH = join(tmpdir(), "mbe-turbo-probe.lock");
+const CHECKOUT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+/**
+ * The lock every turbo-hash probe in THIS checkout shares.
+ *
+ * Keyed by the checkout root, not machine-global: worktree agents run their
+ * own `@mbe/scripts` suite concurrently with the main checkout's, and each one
+ * mutates only its own files, so a shared path would make them serialize
+ * against each other for nothing — and a worker killed in one checkout could
+ * stall probes in another until the stale window elapsed.
+ */
+export const TURBO_PROBE_LOCK_PATH = join(
+  tmpdir(),
+  `mbe-turbo-probe-${createHash("sha256").update(CHECKOUT_ROOT).digest("hex").slice(0, 12)}.lock`
+);
 
 /**
  * How long to wait for another holder before failing.

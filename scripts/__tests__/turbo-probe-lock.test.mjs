@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -79,24 +80,53 @@ function run(file) {
 }
 
 describe("turbo probe lock", () => {
+  // These two use their OWN lock path, never the default. The real probes in
+  // `turbo-task-inputs.test.mjs` / `app-lint-covers-e2e.test.mjs` run in
+  // parallel workers against the default path, so asserting the default path
+  // is absent right after release would fail whenever one of them holds it —
+  // a new cross-worker flake in the file whose whole purpose is removing one.
   it("runs the critical section and releases the lock", () => {
-    expect(withTurboProbeLock(() => "value")).toBe("value");
-    expect(existsSync(TURBO_PROBE_LOCK_PATH)).toBe(false);
+    const dir = mkdtempSync(join(tmpdir(), "turbo-probe-lock-"));
+    const lockPath = join(dir, "lock");
+    try {
+      expect(withTurboProbeLock(() => "value", { lockPath })).toBe("value");
+      expect(existsSync(lockPath)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("releases the lock when the critical section throws", () => {
-    expect(() =>
-      withTurboProbeLock(() => {
-        throw new Error("boom");
-      })
-    ).toThrow("boom");
-    expect(existsSync(TURBO_PROBE_LOCK_PATH)).toBe(false);
+    const dir = mkdtempSync(join(tmpdir(), "turbo-probe-lock-"));
+    const lockPath = join(dir, "lock");
+    try {
+      expect(() =>
+        withTurboProbeLock(
+          () => {
+            throw new Error("boom");
+          },
+          { lockPath }
+        )
+      ).toThrow("boom");
+      expect(existsSync(lockPath)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("lives outside the repository, so holding it moves no turbo hash", () => {
     // A lock file inside the tree would reproduce the very bug it fixes:
     // `scripts/turbo.json`'s explicit globs hash untracked-but-unignored files.
     expect(TURBO_PROBE_LOCK_PATH.startsWith(ROOT)).toBe(false);
+    expect(TURBO_PROBE_LOCK_PATH.startsWith(tmpdir())).toBe(true);
+  });
+
+  it("is keyed per checkout, so worktree suites do not serialize against each other", () => {
+    // Each checkout mutates only its own files, so sharing one path across
+    // them would block for nothing and let a killed worker in one checkout
+    // stall probes in another.
+    const digest = createHash("sha256").update(ROOT).digest("hex").slice(0, 12);
+    expect(TURBO_PROBE_LOCK_PATH).toBe(join(tmpdir(), `mbe-turbo-probe-${digest}.lock`));
   });
 
   it("serializes two concurrent holders rather than interleaving them", async () => {

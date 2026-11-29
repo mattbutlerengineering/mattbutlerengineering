@@ -172,7 +172,7 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
       expect(mutated.test).not.toBe(baseline.test);
       // A/B/A: after the byte-checked restore the hash must return to baseline,
       // proving the difference above came from the probe, not ambient churn.
-      expect(taskHashes()).toEqual(baseline);
+      expect(withTurboProbeLock(taskHashes)).toEqual(baseline);
     }
   );
 
@@ -183,7 +183,7 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
       const mutated = withAppendedProbe(PACKAGE_TSCONFIG, taskHashes);
       expect(mutated.test).not.toBe(baseline.test);
       expect(mutated.coverage).not.toBe(baseline.coverage);
-      expect(taskHashes()).toEqual(baseline);
+      expect(withTurboProbeLock(taskHashes)).toEqual(baseline);
     }
   );
 
@@ -191,7 +191,7 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
     const mutated = withAppendedProbe(OWN_SOURCE, taskHashes);
     expect(mutated.test).not.toBe(baseline.test);
     expect(mutated.coverage).not.toBe(baseline.coverage);
-    expect(taskHashes()).toEqual(baseline);
+    expect(withTurboProbeLock(taskHashes)).toEqual(baseline);
   });
 });
 
@@ -229,10 +229,10 @@ describe("app typecheck hashes see e2e/, root-level tests, and allowJs imports",
     ["@mbe/rialto-web", "apps/rialto-web/token-count.config.test.ts"],
     ["@mbe/rialto-web", "infrastructure/worker/csp.js"],
   ])("%s#typecheck responds to %s", { timeout: 120_000 }, (pkg, file) => {
-    const before = typecheckHash(pkg);
+    const before = withTurboProbeLock(() => typecheckHash(pkg));
     const mutated = withAppendedProbe(join(ROOT, file), () => typecheckHash(pkg));
     expect(mutated).not.toBe(before);
-    expect(typecheckHash(pkg)).toBe(before);
+    expect(withTurboProbeLock(() => typecheckHash(pkg))).toBe(before);
   });
 });
 
@@ -374,7 +374,7 @@ describe("app test:coverage hashes ignore committed visual baselines", () => {
     return join(ROOT, tracked[0]);
   };
 
-  const baseline = appCoverageHashes();
+  const baseline = withTurboProbeLock(appCoverageHashes);
 
   it.each(APPS)(
     "%s: regenerating a baseline PNG leaves its hash unchanged",
