@@ -104,12 +104,6 @@ const isFontRequest = (url: URL) =>
 const isMediaRequest = (url: URL) =>
   url.hostname === "localhost" && /^\/videos\/.+\.mp4$/.test(url.pathname);
 
-/**
- * Regions whose pixels depend on decode timing, not on layout. The AspectRatio
- * box keeps its size, so layout shifts around the player still fail the shot.
- */
-const MASKED_SELECTORS = ["video"] as const;
-
 const test = base.extend<{ unmockedApi: string[] }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright's fixture signature
   unmockedApi: async ({}, use) => {
@@ -142,8 +136,8 @@ const test = base.extend<{ unmockedApi: string[] }>({
     });
     // `/shipped` embeds a promo `<video preload="metadata">`. Whether the first
     // frame has decoded and painted by the shot depends on runner speed, so the
-    // same build rendered 442 px differently between capture and check. Refuse
-    // the media bytes; the shot masks the player box (see MASKED_SELECTORS).
+    // same build may render differently between capture and check. Refuse the
+    // media bytes, and the shot waits for every player's failed-load state.
     await page.route(isMediaRequest, (route) => route.abort());
     await use(page);
   },
@@ -185,9 +179,16 @@ for (const { route } of pages) {
       // scrolls: without this they baseline empty (review M2).
       await revealLazyContent(page);
       expect(unmockedApi, `${route} reached API requests no mock answered`).toEqual([]);
+      // Every player must have settled into the same no-source state (its
+      // media request was aborted above) before the shot.
+      await page.waitForFunction(() =>
+        Array.from(document.querySelectorAll("video")).every(
+          (video) =>
+            video.error !== null || video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
+        )
+      );
       await expect(page).toHaveScreenshot(`${slug(route)}@${width}x${height}.png`, {
         fullPage: true,
-        mask: MASKED_SELECTORS.map((selector) => page.locator(selector)),
         timeout: 15_000,
       });
     });
