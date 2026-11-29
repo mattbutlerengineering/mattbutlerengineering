@@ -51,6 +51,14 @@ describe("VenueTeamClient", () => {
     expect(init?.body).toBe(JSON.stringify({ role: "host" }));
   });
 
+  it("rejects a member answer with an unknown role", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { userSub: "auth0|b", role: "owner" } }));
+
+    await expect(makeClient().setRole("v1", "auth0|b", "host")).rejects.toBeInstanceOf(
+      ApiValidationError
+    );
+  });
+
   it("PATCHes the Host emergency-close grant", async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: { hostEmergencyClose: true } }));
 
