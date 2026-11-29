@@ -8,11 +8,13 @@ import type {
   PublicMenuDetail,
   PublicVenue,
   PublicVenueConfig,
+  Table,
   VenueTeam,
 } from "@mbe/types";
 import {
   PublicVenueSchema,
   PublicVenueConfigSchema,
+  TableSchema,
   VenueTeamSchema,
   toPublicVenueProfile,
 } from "@mbe/types/schemas";
@@ -238,6 +240,31 @@ export function buildVenueTeamFixture(): VenueTeam {
     hostEmergencyClose: false,
     viewerRole: "manager",
     viewerCanChangeOwners: false,
+  });
+}
+
+/**
+ * The table a mocked `/api/v1/briefing` entry carries. `BriefingClient.list`
+ * validates the answer against the endpoint schema (#9657), so a partial
+ * table (id, name, tableNumber) now fails with `ApiValidationError`.
+ */
+export function buildBriefingTableFixture(): Table {
+  return TableSchema.parse({
+    id: "tbl_e2e_001",
+    name: "Table 1",
+    tableNumber: "1",
+    capacity: 4,
+    minCovers: 1,
+    maxCovers: 4,
+    location: "Main Floor",
+    isActive: true,
+    priority: 1,
+    status: "AVAILABLE",
+    venueId: "ven_e2e_001",
+    floorPlanId: "fp_e2e_001",
+    shapeMetadata: { x: 100, y: 100, width: 80, height: 80, shape: "square" },
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
   });
 }
 

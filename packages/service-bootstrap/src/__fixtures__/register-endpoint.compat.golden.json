@@ -810,6 +810,51 @@
     "requestSha256": "0c02858a29eaeb8fe8db3f3551ceff0d361121904bb2ca453444544e9b97c330",
     "responseSha256": "2e52f863b6c24efc09c3406b5a2dc829c8ec2f35981472eef52efb16daf7fff4"
   },
+  "publicMenuEndpoints.list": {
+    "method": "GET",
+    "url": "/public/v1/venues/:slug/menus",
+    "request": {
+      "params": ["slug"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "3c85c8b713881ef1f2d7b33f93b76c45bd96d69e2c905a5591b30087034cbc1f",
+    "responseSha256": "478702576ffae5d3644f64a4a051acd38bbd41801dcdaf7868aa3456de0bdf30"
+  },
+  "publicMenuEndpoints.get": {
+    "method": "GET",
+    "url": "/public/v1/venues/:slug/menus/:menuSlug",
+    "request": {
+      "params": ["menuSlug", "slug"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "cbd4bcbcd7566f68e28e3f58e4f09f3c7da54033eb5c9a789511d7955d5d06b6",
+    "responseSha256": "bde75dcb8c3ca0c1e19db4031b93134d58e6cfe5886e090a4e7b3eb8e1819839"
+  },
+  "briefingEndpoints.list": {
+    "method": "GET",
+    "url": "/api/v1/briefing",
+    "request": {
+      "querystring": ["date", "venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "d1100dfaf7452138f726c7932cea4c2c9728798b2f54727d35adab521c2bc10b",
+    "responseSha256": "403e21553e7197b7cc27d14761e2e559a407f5ede15ac07ace4028f63f306ff2"
+  },
+  "reservationEventEndpoints.list": {
+    "method": "GET",
+    "url": "/api/v1/reservations/:id/events",
+    "request": {
+      "params": ["id"],
+      "querystring": ["cursor", "limit"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "9a830cea574ccdcb1b08001292bd7c25f5a435f00a85be412f4baf073a6db328",
+    "responseSha256": "2bd5929cfac796a167147b83db284014c94fc6326004777efd5f55a0d25f67b9"
+  },
   "floorPlanEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/floor-plans",

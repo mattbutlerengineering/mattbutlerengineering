@@ -38,6 +38,7 @@ import { enGB as rialtoEnGB } from "@mattbutlerengineering/rialto/locales/en-GB"
 import { esMX as rialtoEsMX } from "@mattbutlerengineering/rialto/locales/es-MX";
 import { frCA as rialtoFrCA } from "@mattbutlerengineering/rialto/locales/fr-CA";
 import { atLocal, localDay } from "./local-day.js";
+import { buildBriefingTableFixture } from "./api-mocks.js";
 import { test, expect } from "./fixtures.js";
 import { pickBookingDate } from "./booking-date.js";
 import { hasReadableLiteral, matcherFor } from "./fixtures/locale-sweep-readable.js";
@@ -591,7 +592,7 @@ async function mockGatedRoutes(page: Page, route: string): Promise<void> {
     occasion: "anniversary",
     seatingPreference: null,
     tableId: "tbl_e2e_001",
-    table: { id: "tbl_e2e_001", name: "Table 1", tableNumber: "1" },
+    table: buildBriefingTableFixture(),
     venueId: VENUE_ID,
     createdAt: `${day}T00:00:00.000Z`,
     updatedAt: `${day}T00:00:00.000Z`,

@@ -1,4 +1,3 @@
-import { z } from "zod";
 import type {
   Menu,
   MenuSection,
@@ -13,18 +12,10 @@ import type {
   PublicMenu,
   PublicMenuDetail,
 } from "@mbe/types";
-import { PublicMenuSchema, PublicMenuDetailSchema, menuEndpoints } from "@mbe/types";
+import { menuEndpoints, publicMenuEndpoints } from "@mbe/types";
 import type { ApiClient } from "./client.js";
 
 export type { MenuWithSections };
-
-const publicMenuListSchema = z.object({ data: z.array(PublicMenuSchema) });
-
-/** `/public/v1/venues/:slug/menus[/:menuSlug]` — the unauthenticated guest routes. */
-function publicMenuPath(venueSlug: string, menuSlug?: string): string {
-  const base = `/public/v1/venues/${encodeURIComponent(venueSlug)}/menus`;
-  return menuSlug === undefined ? base : `${base}/${encodeURIComponent(menuSlug)}`;
-}
 
 /**
  * Operator menu management. Every route is venue-scoped through `?venueId=`,
@@ -170,20 +161,13 @@ export class MenusClient {
 
   /** Guest-facing, unauthenticated: ACTIVE menus of the venue with this slug. */
   async listPublic(venueSlug: string): Promise<PublicMenu[]> {
-    const response = await this.client.get<{ data: PublicMenu[] }>(
-      publicMenuPath(venueSlug),
-      undefined,
-      publicMenuListSchema
-    );
-    return response.data;
+    return (await this.client.call(publicMenuEndpoints.list, { params: { slug: venueSlug } })).data;
   }
 
   /** Guest-facing, unauthenticated: one ACTIVE menu with sections, items and the venue currency. */
   async getPublic(venueSlug: string, menuSlug: string): Promise<PublicMenuDetail> {
-    return this.client.getOne<PublicMenuDetail>(
-      publicMenuPath(venueSlug, menuSlug),
-      undefined,
-      PublicMenuDetailSchema
-    );
+    return (
+      await this.client.call(publicMenuEndpoints.get, { params: { slug: venueSlug, menuSlug } })
+    ).data;
   }
 }

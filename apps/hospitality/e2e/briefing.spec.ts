@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { buildBriefingTableFixture } from "./api-mocks.js";
 import { test, expect } from "./fixtures.js";
 import { atLocal, localDay } from "./local-day.js";
 import { SERVER_ERROR_BODY } from "./problem-details.js";
@@ -39,7 +40,7 @@ function briefingEntry(
     occasion: null,
     seatingPreference: null,
     tableId: "tbl_e2e_001",
-    table: { id: "tbl_e2e_001", name: "Table 1", tableNumber: "1" },
+    table: buildBriefingTableFixture(),
     venueId: "ven_e2e_001",
     createdAt: at("00:00"),
     updatedAt: at("00:00"),
