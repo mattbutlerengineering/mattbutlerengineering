@@ -127,6 +127,20 @@ describe("reconcileTelemetry — PR-backed rows", () => {
     expect(fetchPr).toHaveBeenCalledTimes(3);
     expect(reconciled).toBe(3);
   });
+
+  it("default cap clears a 100-row merge-burst backlog in one run (#10626)", () => {
+    // 2026-11-28 landed ~100 agent PRs in a day; at 50 lookups/run the sink
+    // stayed >20% silent-null for days and metrics-freshness filed `incomplete`.
+    const fetchPr = vi
+      .fn()
+      .mockReturnValue({ state: "MERGED", mergedAt: "2026-07-21T09:00:00.000Z", commitCount: 1 });
+    const input = Array.from({ length: 100 }, (_, i) =>
+      makeRow({ issue_number: i + 1, pr_number: 300 + i })
+    );
+    const { reconciled } = reconcileTelemetry(input, { fetchPr, now: NOW });
+
+    expect(reconciled).toBe(100);
+  });
 });
 
 // ── Rows without a PR ────────────────────────────────────
