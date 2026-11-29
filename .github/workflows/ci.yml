@@ -66,6 +66,7 @@ jobs:
       has_code: ${{ steps.filter.outputs.has_code }}
       has_rialto: ${{ steps.filter.outputs.has_rialto }}
       has_container_changes: ${{ steps.filter.outputs.has_container_changes }}
+      has_backend: ${{ steps.filter.outputs.has_backend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
@@ -84,6 +85,7 @@ jobs:
             echo "has_code=true" >> "$GITHUB_OUTPUT"
             echo "has_rialto=true" >> "$GITHUB_OUTPUT"
             echo "has_container_changes=true" >> "$GITHUB_OUTPUT"
+            echo "has_backend=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Container Checks job (#10010): the Trivy and hadolint scans read
@@ -103,6 +105,20 @@ jobs:
             echo "has_rialto=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_rialto=false" >> "$GITHUB_OUTPUT"
+          fi
+          # Build's Postgres block (Apply migrations, Verify schema, the
+          # owner-role provisioning and the RLS integration suites) reads
+          # services/*/prisma, infrastructure/, packages/, scripts/ and the
+          # lockfile — never anything under apps/. 31s of a 154s Build job on
+          # the apps-only PR runs measured for #10009. Only apps/ and docs are
+          # excluded, so every path the block reads still triggers it, and the
+          # non-pull_request path above sets this true unconditionally: the
+          # block still runs on every push to main.
+          BACKEND_CHANGES=$(git diff --name-only "origin/$BASE_REF"...HEAD -- . ':!apps/' ':!*.md' ':!docs/' ':!*.png' | wc -l | tr -d ' ')
+          if [ "$BACKEND_CHANGES" -gt 0 ]; then
+            echo "has_backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_backend=false" >> "$GITHUB_OUTPUT"
           fi
           CODE_CHANGES=$(git diff --name-only "origin/$BASE_REF"...HEAD -- . ':!*.md' ':!docs/' ':!*.png' ':!.gitignore' ':!LICENSE' | wc -l | tr -d ' ')
           if [ "$CODE_CHANGES" -gt 0 ]; then
@@ -652,7 +668,7 @@ jobs:
         run: node scripts/check-destructive-migrations.js
 
       - name: Apply migrations
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.prepare.outputs.has_backend == 'true' }}
         # Derives service list from the workspace — adding a new service with
         # prisma/schema.prisma requires zero edits to this workflow.
         env:
@@ -665,7 +681,7 @@ jobs:
           done
 
       - name: Verify schema is in sync
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.prepare.outputs.has_backend == 'true' }}
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/test
         run: |
@@ -793,7 +809,7 @@ jobs:
       # own beforeAll creates a second, ordinary probe role through this same
       # connection, and only a role with CREATEROLE can do that.
       - name: Provision a non-superuser table-owner role (production shape)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.prepare.outputs.has_backend == 'true' }}
         env:
           PGHOST: localhost
           PGPORT: "5432"
@@ -812,7 +828,7 @@ jobs:
       # `prisma migrate deploy`), unlike the migration steps above whose
       # superuser owner can never observe RLS at all.
       - name: Apply reservations migrations as the owner role
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.prepare.outputs.has_backend == 'true' }}
         env:
           DATABASE_URL: postgresql://rls_owner:rls_owner_ci_pw@localhost:5432/rls_scratch
         run: pnpm --filter @mbe/reservations-service db:migrate:deploy
@@ -840,7 +856,7 @@ jobs:
       # hookTimeout that bounds the advisory-lock wait.
       - name: Run RLS integration suites against the owner role
         id: rls-run
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.prepare.outputs.has_backend == 'true' }}
         env:
           DATABASE_URL: postgresql://rls_owner:rls_owner_ci_pw@localhost:5432/rls_scratch
         run: |
