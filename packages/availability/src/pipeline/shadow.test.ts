@@ -2,7 +2,15 @@ import type { AvailabilityConfig } from "@mbe/types";
 import { describe, expect, it, vi } from "vitest";
 import { listSlots, type BookingSnapshot, type Slot, type Verdict } from "../slots.js";
 import { runPipeline, type PipelineResult } from "./run-pipeline.js";
-import { pipelineDisagreement, shadowJudge, shadowListSlots, slotDisagreement } from "./shadow.js";
+import { traceDay, type TracedTime } from "../trace-day.js";
+import {
+  pipelineDisagreement,
+  shadowJudge,
+  shadowListSlots,
+  shadowTraceDay,
+  slotDisagreement,
+  traceDisagreement,
+} from "./shadow.js";
 
 const NOW = new Date("2026-11-06T12:00:00Z");
 
@@ -188,6 +196,76 @@ describe("slotDisagreement / shadowListSlots", () => {
       throw new Error("boom");
     });
     expect(slots.length).toBeGreaterThan(0);
+    expect(log.mock.calls[0]?.[0].reason).toMatch(/threw/);
+  });
+});
+
+describe("traceDisagreement / shadowTraceDay", () => {
+  const timed = (t: Partial<TracedTime>): TracedTime => ({
+    serviceId: "vs-dinner",
+    serviceName: "Dinner",
+    minute: 1020,
+    time: "5:00 PM",
+    startsAt: start("01:00").toISOString(),
+    outcome: "bookable",
+    ...t,
+  });
+
+  it("agrees on bookable and on mapped removal reasons", () => {
+    expect(traceDisagreement(timed({}), result({}))).toBeNull();
+    expect(
+      traceDisagreement(
+        timed({ outcome: "removed", reason: { code: "no_free_table", suitableTables: 1 } }),
+        result({ outcome: "unavailable", code: "no_table" })
+      )
+    ).toBeNull();
+    expect(
+      traceDisagreement(
+        timed({ outcome: "removed", reason: { code: "before_earliest", earliest: "x" } }),
+        result({ outcome: "unavailable", code: "too_soon" })
+      )
+    ).toBeNull();
+  });
+
+  it("reports a trace that disagrees with the pipeline", () => {
+    expect(
+      traceDisagreement(timed({}), result({ outcome: "unavailable", code: "closed" }))
+    ).toMatch(/trace/);
+    expect(
+      traceDisagreement(
+        timed({
+          outcome: "removed",
+          reason: {
+            code: "pacing",
+            scope: "venue",
+            limit: 1,
+            windowMinutes: 15,
+            covers: 1,
+            partySize: 2,
+          },
+        }),
+        result({ outcome: "available" })
+      )
+    ).toMatch(/trace/);
+  });
+
+  it("returns traceDay unchanged and stays silent when the pipeline agrees", () => {
+    const log = vi.fn();
+    const opts = { partySize: 2, now: NOW };
+    const trace = shadowTraceDay(snapshot, "2026-11-06", opts, log);
+    expect(trace).toEqual(traceDay(snapshot, "2026-11-06", opts));
+    expect(trace.times.length).toBeGreaterThan(0);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("logs each disagreement and never throws on the pipeline's account", () => {
+    const log = vi.fn();
+    const opts = { partySize: 2, now: NOW };
+    const trace = shadowTraceDay(snapshot, "2026-11-06", opts, log, () => {
+      throw new Error("boom");
+    });
+    expect(trace).toEqual(traceDay(snapshot, "2026-11-06", opts));
+    expect(log).toHaveBeenCalledTimes(trace.times.length);
     expect(log.mock.calls[0]?.[0].reason).toMatch(/threw/);
   });
 });
