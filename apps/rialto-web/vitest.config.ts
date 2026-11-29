@@ -27,6 +27,9 @@ export default defineVitestConfig({
     "e2e/narrow-example-overflow.test.ts",
     "e2e/showcase-layout-stacking.test.ts",
   ],
+  // Everything not named here runs under node with no setup file (#10158). A `.test.ts`
+  // that needs the DOM fails there at once with "document is not defined": name it here.
+  domInclude: ["src/**/*.test.tsx", "src/**/use*.test.ts"],
   coverage: {
     include: ["src/**/*.ts", "src/**/*.tsx"],
     exclude: [
