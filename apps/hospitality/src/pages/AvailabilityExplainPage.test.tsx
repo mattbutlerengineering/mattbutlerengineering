@@ -191,13 +191,29 @@ describe("AvailabilityExplainPage", () => {
     const rows = screen.getAllByRole("listitem").filter((el) => el.hasAttribute("data-outcome"));
     expect(rows).toHaveLength(5);
     // Pacing (booking rules) and no free table (floor plan) open Manager-only screens.
-    expect(within(rows[1]!).queryByRole("link")).toBeNull();
-    expect(within(rows[2]!).queryByRole("link")).toBeNull();
-    expect(within(rows[3]!).getByRole("link")).toHaveAttribute("href", "/availability/closures");
-    expect(within(rows[4]!).getByRole("link")).toHaveAttribute(
+    const rule = /^(Edit|Open this day)/;
+    expect(within(rows[1]!).queryByRole("link", { name: rule })).toBeNull();
+    expect(within(rows[2]!).queryByRole("link", { name: rule })).toBeNull();
+    expect(within(rows[3]!).getByRole("link", { name: rule })).toHaveAttribute(
+      "href",
+      "/availability/closures"
+    );
+    expect(within(rows[4]!).getByRole("link", { name: rule })).toHaveAttribute(
       "href",
       "/availability/calendar?date=2026-12-04"
     );
+  });
+
+  it("offers a Walk action on every row, carrying the row's time, party and channel", () => {
+    renderPage();
+    const rows = screen.getAllByRole("listitem").filter((el) => el.hasAttribute("data-outcome"));
+    expect(
+      within(rows[1]!).getByRole("link", { name: "Walk 7:00 PM through the gates" })
+    ).toHaveAttribute(
+      "href",
+      "/availability/explain/walk?date=2026-12-04&partySize=2&time=19:00&channel=online"
+    );
+    expect(screen.getAllByRole("link", { name: /through the gates$/ })).toHaveLength(3);
   });
 
   it("says when the hours could not be read, with a retry, instead of waiting on them", () => {

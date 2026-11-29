@@ -3541,6 +3541,8 @@
     "title": "Expliquer cette journée",
     "description": "Ce que font les règles à une date, et pourquoi chaque heure est réservable ou non.",
     "open": "Expliquer cette journée",
+    "walk": "Parcourir",
+    "walkLabel": "Parcourir les portes pour {{time}}",
     "guideLink": "Ouvrir Expliquer cette journée pour n’importe quelle date",
     "dateLabel": "Date",
     "partySizeLabel": "Taille du groupe",
@@ -3600,6 +3602,153 @@
       "pacing": {
         "venue": "Rythme : {{covers}} couverts sur {{limit}} déjà réservés à {{time}}, donc un groupe de {{partySize}} dépasserait la limite.",
         "service": "Rythme de {{service}} : {{covers}} couverts sur {{limit}} déjà réservés à {{time}}, donc un groupe de {{partySize}} dépasserait la limite."
+      }
+    }
+  },
+  "availabilityWalk": {
+    "title": "Parcourir une demande porte par porte",
+    "description": "Rejouez une demande de réservation porte par porte et voyez quel réglage a décidé chaque étape.",
+    "back": "Retour à Expliquer cette journée",
+    "timeLabel": "Heure",
+    "channelLabel": "Réservée par",
+    "channel": {
+      "online": "Client en ligne",
+      "phone": "Téléphone"
+    },
+    "loading": "Parcours de la demande à travers les portes",
+    "loadError": "Impossible de parcourir cette demande",
+    "pastDate": "Cette date est passée. Le parcours utilise les règles d’aujourd’hui et ignore la fenêtre de réservation; il se peut donc que cette heure n’ait pas été offerte aux clients.",
+    "gatesLabel": "Les huit portes",
+    "hint": "Utilisez les flèches du clavier pour passer d’une porte à l’autre.",
+    "previous": "Porte précédente",
+    "next": "Porte suivante",
+    "panelHeading": "Porte {{index}} sur {{total}} : {{name}}",
+    "checkedHeading": "Ce qui a été vérifié",
+    "settingHeading": "Le réglage",
+    "resultHeading": "Résultat",
+    "reasonCode": "Code de motif",
+    "noSetting": "Aucun écran ne modifie encore cette règle.",
+    "stepLabel": "{{name}}, {{status}}",
+    "edit": {
+      "closures": "Modifier les fermetures",
+      "regularHours": "Modifier les heures régulières",
+      "bookingRules": "Modifier les règles de réservation",
+      "floorPlan": "Modifier le plan de salle",
+      "calendar": "Ouvrir cette journée dans le calendrier"
+    },
+    "summary": {
+      "available": "{{time}} pour un groupe de {{partySize}} est réservable. La demande a franchi toutes les portes.",
+      "unavailable": "{{time}} pour un groupe de {{partySize}} n’est pas réservable. La demande s’est arrêtée à {{gate}} : {{reason}}.",
+      "needsOverride": "{{time}} pour un groupe de {{partySize}} exige une dérogation du personnel. La demande a atteint une limite à {{gate}} : {{reason}}."
+    },
+    "status": {
+      "pass": "Franchie",
+      "stop": "Arrêt ici",
+      "soft": "Limite atteinte, dérogation requise",
+      "skipped": "Ignorée",
+      "not_reached": "Non atteinte"
+    },
+    "skipped": {
+      "phone_channel": "Les réservations par téléphone ignorent cette porte.",
+      "not_supplied": "Non vérifiée dans ce parcours, car elle dépend d’un client.",
+      "no_service_at_time": "Aucun service n’a lieu à cette heure."
+    },
+    "gate": {
+      "venue_gate": {
+        "name": "Établissement",
+        "checked": "Les réservations et ce canal sont activés."
+      },
+      "booking_window": {
+        "name": "Fenêtre de réservation",
+        "checked": "La date est ouverte, respecte le préavis minimal et se situe dans le délai maximal de réservation."
+      },
+      "resolve_day": {
+        "name": "Heures de la journée",
+        "checked": "Les heures spéciales de la date ou l’horaire hebdomadaire donnent les services de la journée."
+      },
+      "service_filter": {
+        "name": "Service",
+        "checked": "Un service accepte ce canal et le groupe respecte sa taille permise."
+      },
+      "seating_times": {
+        "name": "Heures de service",
+        "checked": "L’heure est comprise dans le service et, pour les clients en ligne, sur la grille des heures d’arrivée."
+      },
+      "blocks": {
+        "name": "Blocages",
+        "checked": "Aucune fermeture ne couvre cette heure."
+      },
+      "guest_access": {
+        "name": "Accès du client",
+        "checked": "Le client est admis et n’a pas atteint la limite de réservations."
+      },
+      "capacity": {
+        "name": "Capacité",
+        "checked": "Une table est libre pour toute la durée et le rythme permet les couverts."
+      }
+    },
+    "code": {
+      "booking_off": "les réservations sont désactivées pour ce canal",
+      "not_released": "la date n’est pas encore ouverte",
+      "too_soon": "c’est à l’intérieur du préavis minimal",
+      "too_far": "c’est plus loin que les clients ne peuvent réserver",
+      "closed": "l’établissement est fermé ce jour-là",
+      "channel_not_offered": "aucun service n’accepte ce canal",
+      "party_size": "le groupe dépasse le maximum",
+      "outside_service": "l’heure est hors du service ou de la grille des heures d’arrivée",
+      "after_last_seating": "c’est après la dernière arrivée",
+      "blocked": "une fermeture couvre cette heure",
+      "members_only": "le service est réservé aux membres",
+      "guest_cap": "le client a atteint la limite de réservations",
+      "no_table": "aucune table n’est libre",
+      "pacing": "le rythme permis serait dépassé"
+    },
+    "fact": {
+      "none": "Aucun",
+      "yes": "Oui",
+      "no": "Non",
+      "channel": "Canal",
+      "earliest": "Première réservation possible",
+      "latestLocalDate": "Dernière date",
+      "services": "Services ce jour-là",
+      "serviceName": "Service",
+      "partySize": "Taille du groupe",
+      "maxPartySize": "Plus grand groupe",
+      "minute": "Heure",
+      "opensAt": "Ouverture",
+      "lastSeatingAt": "Dernière arrivée",
+      "closesAt": "Fermeture",
+      "gridChecked": "Grille des arrivées vérifiée",
+      "targetKind": "La fermeture vise",
+      "from": "Fermé à partir de",
+      "to": "Fermé jusqu’à",
+      "audienceAllowed": "Public admis",
+      "underCap": "Sous la limite de réservations",
+      "tableIssue": "Problème de table",
+      "pacingScope": "Limite de rythme fixée pour",
+      "pacingLimit": "Couverts permis",
+      "pacingCovers": "Couverts déjà réservés",
+      "pacingWindowMinutes": "Fenêtre de rythme en minutes"
+    },
+    "value": {
+      "channel": {
+        "online": "En ligne",
+        "phone": "Téléphone"
+      },
+      "targetKind": {
+        "venue": "L’établissement",
+        "service": "Un service",
+        "booking": "Réservations",
+        "tables": "Tables"
+      },
+      "pacingScope": {
+        "venue": "L’établissement",
+        "service": "Un service"
+      },
+      "tableIssue": {
+        "conflict": "Toutes les tables convenables sont réservées",
+        "table_blocked": "Des tables sont bloquées",
+        "table_unavailable": "Aucune table n’est disponible"
       }
     }
   },

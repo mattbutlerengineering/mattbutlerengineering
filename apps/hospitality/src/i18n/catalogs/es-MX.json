@@ -3541,6 +3541,8 @@
     "title": "Explicar este día",
     "description": "Qué hacen las reglas en una fecha y por qué cada horario se puede reservar o no.",
     "open": "Explicar este día",
+    "walk": "Recorrer",
+    "walkLabel": "Recorrer las puertas para las {{time}}",
     "guideLink": "Abrir Explicar este día para cualquier fecha",
     "dateLabel": "Fecha",
     "partySizeLabel": "Tamaño del grupo",
@@ -3600,6 +3602,153 @@
       "pacing": {
         "venue": "Ritmo: {{covers}} de {{limit}} cubiertos ya reservados a las {{time}}, así que un grupo de {{partySize}} lo superaría.",
         "service": "Ritmo de {{service}}: {{covers}} de {{limit}} cubiertos ya reservados a las {{time}}, así que un grupo de {{partySize}} lo superaría."
+      }
+    }
+  },
+  "availabilityWalk": {
+    "title": "Recorrer una solicitud por las puertas",
+    "description": "Repite una solicitud de reservación puerta por puerta y ve qué ajuste decidió cada paso.",
+    "back": "Volver a Explicar este día",
+    "timeLabel": "Hora",
+    "channelLabel": "Reservada por",
+    "channel": {
+      "online": "Cliente en línea",
+      "phone": "Teléfono"
+    },
+    "loading": "Recorriendo la solicitud por las puertas",
+    "loadError": "No se pudo recorrer esta solicitud",
+    "pastDate": "Esta fecha ya pasó. El recorrido usa las reglas de hoy y omite la ventana de reservación, así que quizá a los clientes no se les ofreció esta hora.",
+    "gatesLabel": "Las ocho puertas",
+    "hint": "Usa las flechas del teclado para moverte entre puertas.",
+    "previous": "Puerta anterior",
+    "next": "Puerta siguiente",
+    "panelHeading": "Puerta {{index}} de {{total}}: {{name}}",
+    "checkedHeading": "Qué se revisó",
+    "settingHeading": "El ajuste",
+    "resultHeading": "Resultado",
+    "reasonCode": "Código de motivo",
+    "noSetting": "Ninguna pantalla edita esta regla todavía.",
+    "stepLabel": "{{name}}, {{status}}",
+    "edit": {
+      "closures": "Editar cierres",
+      "regularHours": "Editar horario regular",
+      "bookingRules": "Editar reglas de reservación",
+      "floorPlan": "Editar el plano del salón",
+      "calendar": "Abrir este día en el Calendario"
+    },
+    "summary": {
+      "available": "Las {{time}} para un grupo de {{partySize}} se pueden reservar. Pasó todas las puertas.",
+      "unavailable": "Las {{time}} para un grupo de {{partySize}} no se pueden reservar. Se detuvo en {{gate}}: {{reason}}.",
+      "needsOverride": "Las {{time}} para un grupo de {{partySize}} requieren autorización del personal. Llegó a un límite en {{gate}}: {{reason}}."
+    },
+    "status": {
+      "pass": "Aprobada",
+      "stop": "Se detuvo aquí",
+      "soft": "Límite alcanzado, requiere autorización",
+      "skipped": "Omitida",
+      "not_reached": "No se llegó"
+    },
+    "skipped": {
+      "phone_channel": "Las reservaciones por teléfono omiten esta puerta.",
+      "not_supplied": "No se revisó en este recorrido porque depende de un cliente.",
+      "no_service_at_time": "Ningún servicio opera a esta hora."
+    },
+    "gate": {
+      "venue_gate": {
+        "name": "Local",
+        "checked": "Las reservaciones y este canal están activados."
+      },
+      "booking_window": {
+        "name": "Ventana de reservación",
+        "checked": "La fecha está liberada, cumple el aviso mínimo y está dentro de cuánto se puede reservar con anticipación."
+      },
+      "resolve_day": {
+        "name": "Horario del día",
+        "checked": "Los horarios especiales de la fecha o el horario semanal definen los servicios del día."
+      },
+      "service_filter": {
+        "name": "Servicio",
+        "checked": "Un servicio acepta este canal y el grupo cabe en su rango."
+      },
+      "seating_times": {
+        "name": "Horas de asiento",
+        "checked": "La hora está dentro del servicio y, para clientes en línea, en la cuadrícula de asientos."
+      },
+      "blocks": {
+        "name": "Bloqueos",
+        "checked": "Ningún cierre cubre esta hora."
+      },
+      "guest_access": {
+        "name": "Acceso del cliente",
+        "checked": "El cliente tiene acceso y no supera el límite de reservaciones."
+      },
+      "capacity": {
+        "name": "Capacidad",
+        "checked": "Hay una mesa libre durante todo el turno y el ritmo permite los cubiertos."
+      }
+    },
+    "code": {
+      "booking_off": "las reservaciones están desactivadas para este canal",
+      "not_released": "la fecha aún no se libera",
+      "too_soon": "está dentro del aviso mínimo",
+      "too_far": "está más lejos de lo que los clientes pueden reservar",
+      "closed": "el local está cerrado ese día",
+      "channel_not_offered": "ningún servicio acepta este canal",
+      "party_size": "el grupo es mayor que el máximo",
+      "outside_service": "la hora está fuera del servicio o de la cuadrícula de asientos",
+      "after_last_seating": "es después del último asiento",
+      "blocked": "un cierre cubre esta hora",
+      "members_only": "el servicio es solo para miembros",
+      "guest_cap": "el cliente llegó al límite de reservaciones",
+      "no_table": "no hay mesa libre",
+      "pacing": "se superaría el ritmo permitido"
+    },
+    "fact": {
+      "none": "Ninguno",
+      "yes": "Sí",
+      "no": "No",
+      "channel": "Canal",
+      "earliest": "Primera reservación posible",
+      "latestLocalDate": "Última fecha",
+      "services": "Servicios ese día",
+      "serviceName": "Servicio",
+      "partySize": "Tamaño del grupo",
+      "maxPartySize": "Grupo más grande",
+      "minute": "Hora",
+      "opensAt": "Abre",
+      "lastSeatingAt": "Último asiento",
+      "closesAt": "Cierra",
+      "gridChecked": "Cuadrícula de asientos revisada",
+      "targetKind": "El cierre aplica a",
+      "from": "Cerrado desde",
+      "to": "Cerrado hasta",
+      "audienceAllowed": "Público permitido",
+      "underCap": "Bajo el límite de reservaciones",
+      "tableIssue": "Problema de mesa",
+      "pacingScope": "Límite de ritmo definido en",
+      "pacingLimit": "Cubiertos permitidos",
+      "pacingCovers": "Cubiertos ya reservados",
+      "pacingWindowMinutes": "Ventana de ritmo en minutos"
+    },
+    "value": {
+      "channel": {
+        "online": "En línea",
+        "phone": "Teléfono"
+      },
+      "targetKind": {
+        "venue": "El local",
+        "service": "Un servicio",
+        "booking": "Reservaciones",
+        "tables": "Mesas"
+      },
+      "pacingScope": {
+        "venue": "El local",
+        "service": "Un servicio"
+      },
+      "tableIssue": {
+        "conflict": "Todas las mesas adecuadas están reservadas",
+        "table_blocked": "Hay mesas bloqueadas",
+        "table_unavailable": "No hay mesa disponible"
       }
     }
   },
