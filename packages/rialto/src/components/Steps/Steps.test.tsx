@@ -175,4 +175,18 @@ describe("Steps", () => {
       .join(" ");
     expect(allClasses).not.toMatch(/undefined/);
   });
+
+  it("lets a step opt out of the completed check mark with completed: false", () => {
+    render(
+      <Steps
+        steps={[{ label: "A" }, { label: "B", completed: false }, { label: "C" }]}
+        currentStep={2}
+      />
+    );
+    const a = screen.getByText("A").closest("[role='listitem']");
+    const b = screen.getByText("B").closest("[role='listitem']");
+    expect(a?.querySelector("svg")).not.toBeNull();
+    expect(b?.querySelector("svg")).toBeNull();
+    expect(b).toHaveTextContent("2");
+  });
 });

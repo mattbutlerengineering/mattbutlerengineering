@@ -3628,6 +3628,7 @@
     "resultHeading": "Résultat",
     "reasonCode": "Code de motif",
     "noSetting": "Aucun écran ne modifie encore cette règle.",
+    "managerOnly": "Seul un gérant peut modifier ce paramètre.",
     "stepLabel": "{{name}}, {{status}}",
     "edit": {
       "closures": "Modifier les fermetures",

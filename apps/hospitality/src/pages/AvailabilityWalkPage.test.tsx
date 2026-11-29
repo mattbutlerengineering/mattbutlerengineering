@@ -173,7 +173,7 @@ describe("AvailabilityWalkPage", () => {
   it("explains a gate that did not run and a gate never reached", () => {
     serve(AVAILABLE_WALK);
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: /^Guest access/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Guest access/ }));
     expect(within(panel()).getByText("Skipped")).toBeVisible();
     expect(
       within(panel()).getByText("Not checked in this walk, because it depends on a guest.")
@@ -206,6 +206,23 @@ describe("AvailabilityWalkPage", () => {
     serve(PACING_WALK);
     renderPage(undefined, scopeOf({ isManager: false }));
     expect(within(panel()).queryByRole("link", { name: "Edit booking rules" })).toBeNull();
+  });
+
+  it("marks only gates that passed as complete, never the stopped gate", () => {
+    renderPage();
+    const step = screen.getByRole("button", { name: /Blocks/ });
+    fireEvent.keyDown(step, { key: "End" });
+    const item = (name: RegExp) =>
+      screen.getByRole("button", { name }).closest("[role='listitem']");
+    expect(item(/Venue/)?.querySelector("svg")).not.toBeNull();
+    expect(item(/Blocks/)?.querySelector("svg")).toBeNull();
+    expect(item(/Capacity/)?.querySelector("svg")).toBeNull();
+  });
+
+  it("tells a Host a Manager-only setting needs a Manager", () => {
+    serve(PACING_WALK);
+    renderPage(undefined, scopeOf({ isManager: false }));
+    expect(within(panel()).getByText("Only a Manager can change this setting.")).toBeVisible();
   });
 
   it("says when the date has passed", () => {

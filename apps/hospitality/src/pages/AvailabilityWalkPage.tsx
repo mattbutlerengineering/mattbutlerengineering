@@ -213,6 +213,7 @@ function WalkResultView(props: {
             steps={result.steps.map((s) => ({
               label: t(`availabilityWalk.gate.${s.gate}.name`),
               description: t(`availabilityWalk.status.${s.status}`),
+              completed: s.status === "pass" || s.status === "soft",
             }))}
           />
           <Text variant="caption" color="secondary">
@@ -292,11 +293,16 @@ function GatePanel(props: {
           {t(`availabilityWalk.edit.${destination}`)}
         </Link>
       ) : (
-        destination === null && (
+        destination !== null && (
           <Text variant="caption" color="secondary">
-            {t("availabilityWalk.noSetting")}
+            {t("availabilityWalk.managerOnly")}
           </Text>
         )
+      )}
+      {destination === null && (
+        <Text variant="caption" color="secondary">
+          {t("availabilityWalk.noSetting")}
+        </Text>
       )}
       <div className={styles.moves}>
         <Button variant="secondary" disabled={step.index <= 1} onClick={() => onMove(-1)}>
