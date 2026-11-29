@@ -1,8 +1,13 @@
 /// <reference types="@testing-library/jest-dom/vitest" />
-import { expect } from "vitest";
+import { afterEach, expect, vi } from "vitest";
 import * as jestDomMatchers from "@testing-library/jest-dom/matchers";
 
 expect.extend(jestDomMatchers);
+
+// Anything persisted to localStorage (the onboarding draft, #10567) must not leak into the next test.
+afterEach(() => {
+  if (typeof window !== "undefined") window.localStorage.clear();
+});
 
 // axe's label-content-name-mismatch (WCAG 2.5.3) measures glyphs on a 2D canvas to skip
 // icon-font ligatures. jsdom has no canvas: the rule throws, lands in `incomplete`, and
@@ -34,3 +39,19 @@ function ligatureFreeGetContext(this: CanvasWithStub) {
 
 // Initialise the app's i18next instance so components render en-US text in tests.
 import "../i18n/runtime.js";
+
+// Surfaces that save through the availability saver also reload after a lost race. Suites that
+// stub only the save mutation render without a QueryClient, where the real hook throws; there the
+// reload is a no-op. A suite that supplies a client (or mocks the hook itself) still gets its own.
+vi.mock("../hooks/useRefreshAvailability.js", async (importOriginal) => {
+  const actual = await importOriginal<{ useRefreshAvailability: () => () => void }>();
+  return {
+    useRefreshAvailability: (): (() => void) => {
+      try {
+        return actual.useRefreshAvailability();
+      } catch {
+        return () => {};
+      }
+    },
+  };
+});

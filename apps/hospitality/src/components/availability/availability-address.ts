@@ -2,8 +2,8 @@
  * The only place an Availability address is built or read (availability-hub architecture.md
  * "Address module"). Callers name a target; this module decides the address.
  *
- * The hub is the index; booking rules and History are drawers over it at `booking-rules` and
- * `history`, and regular hours is a page of its own at `hours`. Until the item
+ * The hub is the index; booking rules and History are pages of their own at `booking-rules` and
+ * `history`, and so is regular hours at `hours`. Until the item
  * that builds any other view lands, its target resolves to the tab of today's page that does the
  * same job, so no link leads to a missing view. Today's page is mounted at `calendar`.
  * The item that builds a view gives its target its own path in `availabilityPath`; old addresses
@@ -49,6 +49,10 @@ type AvailabilityView =
     }
   | { readonly view: "bookingRules" }
   | { readonly view: "history" }
+  /** The floor plans ("Where guests sit"); `floorPlanId` opens one plan's editor. */
+  | { readonly view: "floorPlans"; readonly floorPlanId?: string }
+  /** Explain this day: `date` and `partySize` ride in the address so the page can be shared. */
+  | { readonly view: "explain"; readonly date?: string; readonly partySize?: number }
   | { readonly view: "map" };
 
 /** A view, plus the dialog to open over it and whether the visit came from the Availability map. */
@@ -116,15 +120,17 @@ const PAGE_TAB: Readonly<Record<AvailabilityView["view"], AvailabilityTab | unde
   hub: undefined,
   hours: undefined,
   seasonal: "schedules",
-  specialDates: "special",
+  specialDates: undefined,
   closures: undefined,
   calendar: "calendar",
   bookingRules: undefined,
   history: undefined,
+  floorPlans: undefined,
+  explain: undefined,
   map: undefined,
 };
 
-/** The booking rules drawer, over the hub. */
+/** Booking rules, a page of its own. */
 const BOOKING_RULES = `${ROUTE}/booking-rules`;
 /** Regular hours, a page of its own (`?service=` names the service to open). */
 const HOURS = `${ROUTE}/hours`;
@@ -137,25 +143,47 @@ export const readHoursService = (location: { readonly search: string }): string 
 export const readSeasonalCopy = (location: { readonly search: string }): string | null =>
   new URLSearchParams(location.search).get("copy") || null;
 
-/** Whether a pathname is the booking rules drawer. In any case, as the router matches it. */
-export const isBookingRulesPage = (pathname: string): boolean =>
-  pathname.replace(/\/+$/, "").toLowerCase() === BOOKING_RULES;
-
-/** The History drawer, over the hub. */
+/** History, a page of its own. */
 const HISTORY = `${ROUTE}/history`;
 
-/** Whether a pathname is the History drawer. In any case, as the router matches it. */
-export const isHistoryPage = (pathname: string): boolean =>
-  pathname.replace(/\/+$/, "").toLowerCase() === HISTORY;
-
-/** The Seasonal hours list, its editor at `new` and `:scheduleId`. Compare is not built yet (E4.7). */
+/** The Seasonal hours list, its editor at `new` and `:scheduleId`. Compare services at `compare` (E4.7). */
 const SEASONAL = `${ROUTE}/seasonal`;
+
+/** The floor plans, a page of its own; a plan's editor at `:id`. Managers only (#9944 S3). */
+const FLOOR_PLANS = `${ROUTE}/floor-plans`;
+
+/** Special dates and holidays, a page of its own (#9944 S2c). */
+const SPECIAL_DATES = `${ROUTE}/special-dates`;
 
 /** Closures and pauses, a page of its own. */
 const CLOSURES = `${ROUTE}/closures`;
 
+/** Explain this day, a page of its own. */
+const EXPLAIN = `${ROUTE}/explain`;
+/** The party Explain this day starts with, and the largest the trace accepts (`TRACE_PARTY_MAX`). */
+const EXPLAIN_DEFAULT_PARTY = 2;
+export const EXPLAIN_PARTY_MAX = 20;
+
 /**
- * The views with a path of their own: the hub, the drawers over it, regular hours, and Closures
+ * The date and party size an Explain this day address names. A date that is not a real day is
+ * `null` (the page then asks); a party outside 1 to 20 reads as the default.
+ */
+export function readExplainAddress(location: { readonly search: string }): {
+  readonly date: string | null;
+  readonly partySize: number;
+} {
+  const params = new URLSearchParams(location.search);
+  const date = params.get("date");
+  const party = Number(params.get("partySize"));
+  const valid = Number.isInteger(party) && party >= 1 && party <= EXPLAIN_PARTY_MAX;
+  return {
+    date: date !== null && isDate(date) ? date : null,
+    partySize: valid ? party : EXPLAIN_DEFAULT_PARTY,
+  };
+}
+
+/**
+ * The views with a path of their own: the hub, booking rules, History, regular hours, and Closures
  * and pauses. The Availability map is retired (#10032): the rail in the sidebar shows the same
  * tree, so its target lands on the hub, and `/availability/map` redirects there.
  */
@@ -165,6 +193,8 @@ const OWN_PATHS: Readonly<Partial<Record<AvailabilityView["view"], string>>> = {
   bookingRules: BOOKING_RULES,
   history: HISTORY,
   closures: CLOSURES,
+  specialDates: SPECIAL_DATES,
+  explain: EXPLAIN,
   map: ROUTE,
 };
 
@@ -214,12 +244,20 @@ function setOverlay(params: URLSearchParams, target: AvailabilityTarget): void {
   if (target.from) params.set("from", target.from);
 }
 
-/** The Seasonal hours list and its editor; `undefined` for any other view, and for compare. */
+/** The floor plan list, or one plan's editor; `undefined` for any other view. */
+function floorPlansPath(target: AvailabilityTarget): string | undefined {
+  if (target.view !== "floorPlans") return undefined;
+  return target.floorPlanId
+    ? `${FLOOR_PLANS}/${encodeURIComponent(target.floorPlanId)}`
+    : FLOOR_PLANS;
+}
+
+/** The Seasonal hours list, its editor and Compare services; `undefined` for any other view. */
 function seasonalPath(target: AvailabilityTarget): string | undefined {
   if (target.view !== "seasonal") return undefined;
   if (!target.screen) return SEASONAL;
   if (target.screen === "edit") return `${SEASONAL}/${encodeURIComponent(target.scheduleId)}`;
-  return target.screen === "new" ? `${SEASONAL}/new` : undefined;
+  return `${SEASONAL}/${target.screen}`;
 }
 
 /**
@@ -232,11 +270,15 @@ function seasonalPath(target: AvailabilityTarget): string | undefined {
  */
 export function availabilityPath(target: AvailabilityTarget): string {
   const params = new URLSearchParams();
-  const ownPath = seasonalPath(target) ?? OWN_PATHS[target.view];
+  const ownPath = seasonalPath(target) ?? floorPlansPath(target) ?? OWN_PATHS[target.view];
   if (ownPath) {
     if (target.view === "hours" && target.service) params.set("service", target.service);
     if (target.view === "seasonal" && target.screen === "new" && target.copy) {
       params.set("copy", target.copy);
+    }
+    if (target.view === "explain") {
+      if (target.date && isDate(target.date)) params.set("date", target.date);
+      if (target.partySize) params.set("partySize", String(target.partySize));
     }
     setOverlay(params, target);
     return withSearch(ownPath, params);

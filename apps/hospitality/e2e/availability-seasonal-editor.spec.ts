@@ -128,7 +128,7 @@ test.describe("Availability hub: Seasonal hours editor (E4.6)", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Duplicate seasonal hours" })
     ).toBeVisible();
-    await expect(page.getByRole("textbox", { name: /Schedule name/ })).toHaveValue(
+    await expect(page.getByRole("textbox", { name: /Seasonal hours name/ })).toHaveValue(
       "Weeknights (copy)"
     );
   });

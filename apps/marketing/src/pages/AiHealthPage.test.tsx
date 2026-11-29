@@ -4,10 +4,35 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { AiHealthPage } from "./AiHealthPage.js";
+import { REAL_LIGHTHOUSE_SENSOR } from "../data/lighthouse-sensor.fixture.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Card: ({ children, className }: any) => <div className={className}>{children}</div>,
-  Badge: ({ children, color }: any) => <span data-color={color}>{children}</span>,
+  Badge: ({ children, variant }: any) => <span data-variant={variant}>{children}</span>,
+  // Same markup as rialto's Table: column headers, then one row of cells per
+  // data row, each through the column's `render`.
+  Table: ({ columns, data, rowKey }: any) => (
+    <table>
+      <thead>
+        <tr>
+          {columns.map((col: any) => (
+            <th key={col.key} role="columnheader">
+              {col.header}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {data.map((row: any) => (
+          <tr key={rowKey(row)}>
+            {columns.map((col: any) => (
+              <td key={col.key}>{col.render ? col.render(row) : row[col.key]}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  ),
   Heading: ({ children }: any) => <h2>{children}</h2>,
   // Rialto's real Text extends HTMLAttributes and spreads the rest, so the
   // mock must too — dropping them silently swallowed a `data-testid` (#5619).
@@ -221,15 +246,57 @@ describe("AiHealthPage", () => {
     });
   });
 
-  it("shows green badge for available sensors and red for unavailable", async () => {
+  // #10349: these badges passed `color`, which rialto's Badge does not have, so
+  // every one rendered neutral. An unavailable sensor is a measurement gap the
+  // page explains (describeSensorGap), not an outage, hence warning, not error.
+  it("gives available sensors the success variant and unavailable ones warning", async () => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => MOCK_REPORT });
     renderPage();
     await waitFor(() => {
-      const greenBadges = screen.getAllByText("Available");
-      const redBadges = screen.getAllByText("Unavailable");
-      expect(greenBadges.length).toBeGreaterThan(0);
-      expect(redBadges.length).toBeGreaterThan(0);
+      const availableBadges = screen.getAllByText("Available");
+      // Sensor Status rows plus the Review Burden, Production Health and PR Categories panels.
+      const unavailableBadges = screen.getAllByText("Unavailable");
+      expect(availableBadges.length).toBeGreaterThan(0);
+      expect(unavailableBadges.length).toBeGreaterThanOrEqual(4);
+      for (const badge of availableBadges) expect(badge).toHaveAttribute("data-variant", "success");
+      for (const badge of unavailableBadges) {
+        expect(badge).toHaveAttribute("data-variant", "warning");
+      }
     });
+  });
+
+  it("gives the Queue Efficiency and ACMM unavailable badges and each endpoint status a variant (#10349)", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...MOCK_REPORT,
+        sensors: {
+          ...MOCK_REPORT.sensors,
+          acmm: { available: false },
+          queueEfficiency: { available: false },
+          productionHealth: {
+            available: true,
+            endpoints: [
+              { name: "api-health", status: "healthy", http_code: 200, latency_ms: 120 },
+              { name: "marketing-site", status: "unreachable", http_code: null, latency_ms: null },
+              { name: "users-health", status: "degraded", http_code: 200, latency_ms: 80 },
+            ],
+          },
+        },
+      }),
+    });
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("healthy")).toHaveAttribute("data-variant", "success");
+    });
+    // The collector's own vocabulary (scripts/check-endpoint.mjs): a degraded endpoint is a
+    // warning, as on the Status page; every other non-healthy value is a failure.
+    expect(screen.getByText("unreachable")).toHaveAttribute("data-variant", "error");
+    expect(screen.getByText("degraded")).toHaveAttribute("data-variant", "warning");
+    // Two Sensor Status rows, the Queue Efficiency and ACMM panels, Review Burden, PR Categories.
+    const unavailableBadges = screen.getAllByText("Unavailable");
+    expect(unavailableBadges.length).toBeGreaterThanOrEqual(6);
+    for (const badge of unavailableBadges) expect(badge).toHaveAttribute("data-variant", "warning");
   });
 
   it("says why an unavailable sensor is unavailable instead of a bare badge (#7581)", async () => {
@@ -245,12 +312,12 @@ describe("AiHealthPage", () => {
     };
     mockFetch.mockResolvedValue({ ok: true, json: async () => report });
     renderPage();
-    await waitFor(() => {
-      expect(screen.getByText(/local \/site-audit run/)).toBeInTheDocument();
-      expect(screen.getByText(/Mutation Testing workflow/)).toBeInTheDocument();
-      expect(screen.getByText(/not present in this checkout/)).toBeInTheDocument();
-      expect(screen.getByText(/gh-client: no gh binary/)).toBeInTheDocument();
-    });
+    // Scoped to the status list: the Lighthouse panel states its own reason too (#9656).
+    const list = within(await screen.findByTestId("sensor-status-list"));
+    expect(list.getByText(/local \/site-audit run/)).toBeInTheDocument();
+    expect(list.getByText(/Mutation Testing workflow/)).toBeInTheDocument();
+    expect(list.getByText(/not present in this checkout/)).toBeInTheDocument();
+    expect(list.getByText(/gh-client: no gh binary/)).toBeInTheDocument();
   });
 
   it("renders an explicit As of timestamp", async () => {
@@ -779,6 +846,287 @@ describe("AiHealthPage", () => {
       });
       const panel = within(screen.getByTestId("production-health-panel"));
       expect(panel.getByText("Unavailable")).toBeInTheDocument();
+    });
+  });
+
+  describe("Lighthouse panel (#9656)", () => {
+    const withLighthouse = (lighthouse: unknown) => ({
+      ...MOCK_REPORT,
+      sensors: { ...MOCK_REPORT.sensors, lighthouse },
+    });
+
+    async function renderPanel(lighthouse: unknown) {
+      mockFetch.mockResolvedValue({ ok: true, json: async () => withLighthouse(lighthouse) });
+      renderPage();
+      return within(await screen.findByTestId("lighthouse-panel"));
+    }
+
+    it("lists every measured route with its four scores in a named table", async () => {
+      const panel = await renderPanel(REAL_LIGHTHOUSE_SENSOR);
+      const group = within(panel.getByRole("group", { name: /Lighthouse scores by route/ }));
+      expect(
+        within(group.getByRole("table"))
+          .getAllByRole("columnheader")
+          .map((th) => th.textContent)
+      ).toEqual(["Route", "Performance", "Accessibility", "Best practices", "SEO"]);
+
+      const rows = group.getAllByRole("row").slice(1);
+      expect(rows).toHaveLength(7);
+      const home = within(group.getByText("/index.html").closest("tr")!);
+      expect(home.getAllByRole("cell").map((td) => td.textContent)).toEqual([
+        "/index.html",
+        "90",
+        "100",
+        "100",
+        "100",
+      ]);
+    });
+
+    it("states the collection date, in UTC, and makes no trend claim", async () => {
+      const panel = await renderPanel(REAL_LIGHTHOUSE_SENSOR);
+      expect(panel.getByText(/collected November 23, 2026/)).toBeInTheDocument();
+      expect(panel.queryByText(/since|previous|trend|change/i)).not.toBeInTheDocument();
+    });
+
+    describe("change since the previous collection (#10350)", () => {
+      const surfaces = [
+        { url: "/a.html", scores: { performance: 0.9, a11y: 1 }, last_audit: "2026-11-23" },
+        { url: "/b.html", scores: { performance: 0.99 }, last_audit: "2026-11-23" },
+        { url: "/new.html", scores: { performance: 0.8 }, last_audit: "2026-11-23" },
+      ];
+
+      it("says each change in words and signed points, naming the previous date", async () => {
+        const panel = await renderPanel({
+          available: true,
+          surfaces,
+          previous: {
+            collected_on: "2026-11-16",
+            surfaces: [
+              { url: "/a.html", scores: { performance: 0.99, a11y: 1 } },
+              { url: "/b.html", scores: { performance: 0.9 } },
+              { url: "/gone.html", scores: { performance: 0.5 } },
+            ],
+          },
+        });
+        expect(panel.getByText(/Change since November 16, 2026/)).toBeInTheDocument();
+        expect(panel.getByText("/a.html Performance: down 9 (−9)")).toBeInTheDocument();
+        expect(panel.getByText("/b.html Performance: up 9 (+9)")).toBeInTheDocument();
+        expect(panel.queryByText(/a11y|Accessibility: /i)).not.toBeInTheDocument();
+        expect(panel.getByText(/No earlier score for: \/new\.html/)).toBeInTheDocument();
+        expect(panel.getByText(/No longer measured: \/gone\.html/)).toBeInTheDocument();
+      });
+
+      it("says nothing moved when every matched score is unchanged", async () => {
+        const panel = await renderPanel({
+          available: true,
+          surfaces: [surfaces[0]],
+          previous: {
+            collected_on: "2026-11-16",
+            surfaces: [{ url: "/a.html", scores: { performance: 0.9, a11y: 1 } }],
+          },
+        });
+        expect(panel.getByText(/No score changed since November 16, 2026/)).toBeInTheDocument();
+      });
+
+      describe("scores that could not be compared (#10359)", () => {
+        it("names a newly scored category instead of folding it into 'no score changed'", async () => {
+          const panel = await renderPanel({
+            available: true,
+            surfaces: [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }],
+            previous: {
+              collected_on: "2026-11-16",
+              surfaces: [{ url: "/a.html", scores: { performance: 0.9 } }],
+            },
+          });
+          expect(
+            panel.getByText("No compared score changed since November 16, 2026.")
+          ).toBeInTheDocument();
+          expect(panel.getByText("Newly scored: /a.html SEO 63.")).toBeInTheDocument();
+          expect(panel.queryByText(/No score changed/)).not.toBeInTheDocument();
+        });
+
+        it("says no score could be compared when no route matches", async () => {
+          const panel = await renderPanel({
+            available: true,
+            surfaces: [{ url: "/new.html", scores: { performance: 0.8 } }],
+            previous: {
+              collected_on: "2026-11-16",
+              surfaces: [{ url: "/gone.html", scores: { performance: 0.5 } }],
+            },
+          });
+          expect(
+            panel.getByText(
+              "No score could be compared with the collection from November 16, 2026."
+            )
+          ).toBeInTheDocument();
+          expect(panel.queryByText(/No (compared )?score changed/)).not.toBeInTheDocument();
+          expect(panel.getByText(/No earlier score for: \/new\.html/)).toBeInTheDocument();
+          expect(panel.getByText(/No longer measured: \/gone\.html/)).toBeInTheDocument();
+        });
+
+        it("says no score could be compared when a matched route shares no scored category", async () => {
+          const panel = await renderPanel({
+            available: true,
+            surfaces: [{ url: "/a.html", scores: { seo: 0.63 } }],
+            previous: {
+              collected_on: "2026-11-16",
+              surfaces: [{ url: "/a.html", scores: { performance: 0.9 } }],
+            },
+          });
+          expect(
+            panel.getByText(
+              "No score could be compared with the collection from November 16, 2026."
+            )
+          ).toBeInTheDocument();
+          expect(panel.getByText("Newly scored: /a.html SEO 63.")).toBeInTheDocument();
+          expect(panel.queryByText(/No (compared )?score changed/)).not.toBeInTheDocument();
+        });
+
+        it("names a category that lost its score instead of folding it into 'no score changed'", async () => {
+          const panel = await renderPanel({
+            available: true,
+            surfaces: [{ url: "/a.html", scores: { performance: 0.9 } }],
+            previous: {
+              collected_on: "2026-11-16",
+              surfaces: [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }],
+            },
+          });
+          expect(
+            panel.getByText("No compared score changed since November 16, 2026.")
+          ).toBeInTheDocument();
+          expect(panel.getByText("No longer scored: /a.html SEO (was 63).")).toBeInTheDocument();
+          expect(panel.queryByText(/No score changed/)).not.toBeInTheDocument();
+          expect(panel.queryByText(/Newly scored/)).not.toBeInTheDocument();
+        });
+
+        it("names both a newly scored and a no longer scored category on one route", async () => {
+          const panel = await renderPanel({
+            available: true,
+            surfaces: [{ url: "/a.html", scores: { performance: 0.9, a11y: 1 } }],
+            previous: {
+              collected_on: "2026-11-16",
+              surfaces: [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }],
+            },
+          });
+          expect(
+            panel.getByText("No compared score changed since November 16, 2026.")
+          ).toBeInTheDocument();
+          expect(panel.getByText("Newly scored: /a.html Accessibility 100.")).toBeInTheDocument();
+          expect(panel.getByText("No longer scored: /a.html SEO (was 63).")).toBeInTheDocument();
+        });
+
+        it("says no score could be compared when a matched route only lost categories", async () => {
+          const panel = await renderPanel({
+            available: true,
+            surfaces: [
+              { url: "/a.html", scores: {} },
+              { url: "/b.html", scores: { seo: 1 } },
+            ],
+            previous: {
+              collected_on: "2026-11-16",
+              surfaces: [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }],
+            },
+          });
+          expect(
+            panel.getByText(
+              "No score could be compared with the collection from November 16, 2026."
+            )
+          ).toBeInTheDocument();
+          expect(
+            panel.getByText("No longer scored: /a.html Performance (was 90), /a.html SEO (was 63).")
+          ).toBeInTheDocument();
+          expect(panel.queryByText(/No (compared )?score changed/)).not.toBeInTheDocument();
+        });
+
+        it("falls back to 'the previous collection' when the previous date is not a date", async () => {
+          const panel = await renderPanel({
+            available: true,
+            surfaces: [{ url: "/a.html", scores: { performance: 0.9 } }],
+            previous: {
+              collected_on: "not-a-date",
+              surfaces: [{ url: "/a.html", scores: { performance: 0.9 } }],
+            },
+          });
+          expect(
+            panel.getByText("No score changed since the previous collection.")
+          ).toBeInTheDocument();
+        });
+      });
+    });
+
+    it("shows a low score as low: the number, a text band, and a count of affected routes", async () => {
+      const panel = await renderPanel(REAL_LIGHTHOUSE_SENSOR);
+      const acmm = within(panel.getByText("/acmm.html").closest("tr")!);
+      const seo = acmm.getAllByRole("cell")[4]!;
+      expect(seo).toHaveTextContent("63");
+      expect(seo).not.toHaveTextContent("0.6");
+      expect(within(seo).getByText("Needs improvement")).toHaveAttribute("data-variant", "warning");
+      expect(panel.getAllByText("Needs improvement")).toHaveLength(4);
+      // Named outside the table, so a narrow screen shows them without scrolling to the column.
+      expect(
+        panel.getByText(
+          "SEO is below 90 on 4 of 7 routes: /acmm.html, /ai-health.html, /metrics.html, /shipped.html."
+        )
+      ).toBeInTheDocument();
+    });
+
+    it("labels a score under 50 as Poor and an unscored category as Not measured", async () => {
+      const panel = await renderPanel({
+        available: true,
+        surfaces: [{ url: "/index.html", scores: { performance: 0.42 }, last_audit: "2026-11-16" }],
+      });
+      const cells = within(panel.getByText("/index.html").closest("tr")!).getAllByRole("cell");
+      expect(cells[1]).toHaveTextContent("42");
+      expect(within(cells[1]!).getByText("Poor")).toHaveAttribute("data-variant", "error");
+      expect(cells[4]).toHaveTextContent("Not measured");
+      expect(cells[4]).not.toHaveTextContent("0");
+    });
+
+    it("says every score is 90 or above only when that is true", async () => {
+      const panel = await renderPanel({
+        available: true,
+        surfaces: [
+          {
+            url: "/index.html",
+            scores: { performance: 0.95, a11y: 1, "best-practices": 1, seo: 1 },
+            last_audit: "2026-11-23",
+          },
+        ],
+      });
+      expect(panel.getByText("Every score is 90 or above.")).toBeInTheDocument();
+    });
+
+    it("says Unavailable and why, with no table and no zeros, when the sensor has no data", async () => {
+      const panel = await renderPanel({ available: false, reason: "summary_missing" });
+      expect(panel.getByText("Unavailable")).toBeInTheDocument();
+      expect(
+        panel.getByText(
+          "Needs a summary row from the weekly Lighthouse workflow; this report found none."
+        )
+      ).toBeInTheDocument();
+      expect(panel.queryByRole("table")).not.toBeInTheDocument();
+      expect(panel.queryByText("0")).not.toBeInTheDocument();
+    });
+
+    it("shows the sensor's own note when that is the only reason given", async () => {
+      const panel = await renderPanel({ available: false, note: "needs first run" });
+      expect(panel.getByText("Unavailable")).toBeInTheDocument();
+      expect(panel.getByText("needs first run")).toBeInTheDocument();
+    });
+
+    it("still draws the table when the collection date is not a date", async () => {
+      const panel = await renderPanel({
+        available: true,
+        surfaces: [{ url: "/index.html", scores: { seo: 1 }, last_audit: "n/a" }],
+      });
+      expect(panel.getByRole("table")).toBeInTheDocument();
+      expect(panel.getByText("/index.html")).toBeInTheDocument();
+    });
+
+    it("says no routes were reported rather than drawing an empty table", async () => {
+      const panel = await renderPanel({ available: true, surfaces: [] });
+      expect(panel.getByText("No routes reported.")).toBeInTheDocument();
+      expect(panel.queryByRole("table")).not.toBeInTheDocument();
     });
   });
 

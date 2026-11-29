@@ -14,6 +14,8 @@ const clearDecision = vi.hoisted(() => vi.fn());
 const saveConfig = vi.hoisted(() => vi.fn());
 const getConfig = vi.hoisted(() => vi.fn());
 
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 vi.mock("../../hooks/useHolidayDecisions.js", () => ({
   useHolidayDecisions: () => ({
     data: read.decisions,
@@ -83,7 +85,6 @@ function setup(over: Partial<UpcomingHolidaysProps> = {}, open = true) {
     state: stateWith(),
     today: TODAY,
     isManager: true,
-    onStale: vi.fn(),
     onOpenDay: vi.fn(),
     onClose: vi.fn(),
     onSpecialHours: vi.fn(),
@@ -379,13 +380,13 @@ describe("UpcomingHolidays", () => {
 
     it("from special hours: a lost race reloads the config", async () => {
       saveConfig.mockRejectedValue(problem(409, { code: "version-conflict" }));
-      const { props } = setup({ state: stateWith(rule("2026-11-26", "special_hours")) });
+      setup({ state: stateWith(rule("2026-11-26", "special_hours")) });
       fireEvent.click(within(panel()).getByRole("button", { name: /Decided/ }));
       fireEvent.click(screen.getByRole("button", { name: `Change ${THANKSGIVING}` }));
       press(THANKSGIVING, "Open as usual");
 
       await screen.findByText("Couldn't save.");
-      expect(props.onStale).toHaveBeenCalledTimes(1);
+      expect(refresh).toHaveBeenCalledTimes(1);
     });
 
     it("from special hours: if the decision fails after the removal, the line says so and Retry writes it", async () => {
@@ -741,7 +742,6 @@ describe("UpcomingHolidays", () => {
             state={stateWith()}
             today={TODAY}
             isManager
-            onStale={vi.fn()}
             onOpenDay={vi.fn()}
             onClose={vi.fn()}
             onSpecialHours={vi.fn()}

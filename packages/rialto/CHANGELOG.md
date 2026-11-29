@@ -1,5 +1,57 @@
 # @mattbutlerengineering/rialto
 
+## 3.1.20
+
+### Patch Changes
+
+- [#10557](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10557) [`b1021bb`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b1021bbf08e671b66e5057a8778952e4df1e5fdf) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Restyle data and date components onto the signature palette: the Table header band is tinted plum-muted (header text moves from tertiary to secondary for contrast), Table row hover and TimePicker option hover use plum-muted, and the Calendar today marker is plum while the selected day stays gold. Timeline, Steps, DatePicker and Pagination verified, no change.
+
+- [#10544](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10544) [`d1e8d4d`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d1e8d4dcd34156ee037671d4545386cf184ecc39) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Restyle Checkbox, Toggle, TextArea, SegmentedControl, NumberInput and Autocomplete onto the signature palette: plum caret, selection and hover border to match Input, plum-muted hover tints, no literal colours in Checkbox, Toggle and NumberInput. Checked and selected states stay gold.
+
+- [#10556](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10556) [`41498db`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/41498dbb2f1842d74194156ed6177413d55e1482) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Restyle navigation onto the signature palette: Sidebar, Breadcrumb and CommandPalette hover and active rows use plum-muted (Sidebar keeps its gold active indicator), and CommandPalette shadows move from literal colours to the overlay token. Heading, PageHeader and GlobalNav verified, no change.
+
+- [#10551](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10551) [`34ac2a7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/34ac2a7fb329ba33a2464b42eb48ac52822eda2e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Restyle DropdownMenu and Drawer onto the signature palette: menu item hover and highlight use plum-muted like Select options, and Drawer shadows and the destructive menu tint move from literal colours to tokens. Popover, Dialog and ConfirmDialog verified, no change.
+
+- [#10535](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10535) [`522b84e`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/522b84e28286fb75a732bd4407c5b126640cf79a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Restyle Badge, Tag, StatusLED, Alert and Banner onto semantic tokens: no literal colours, plum hover on Tag, plum accent on info Alert and Banner.
+
+## 3.1.19
+
+### Patch Changes
+
+- [#10430](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10430) [`8672a2c`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/8672a2c750869e408cb9438ef2c7517098933c36) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Lighten the dark theme `--rialto-error` from `#e06050` to `#e2695a` so error text clears 4.5:1 on `surface-elevated` (4.21 before, 4.52 now) and stays above 4.5:1 on `surface` (5.18). `token-contrast.test.ts` now checks every status token on all four surfaces in both themes.
+
+- [#10453](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10453) [`ec2b813`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ec2b8139550a94674d0f048d667af6d7dcb6492b) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Darken the light-theme `--rialto-warning` (#8a6820 to #7d5e1d) and `--rialto-success` (#5e6a2e to #5e692e) so both clear 4.5:1 as text on surface, elevated, recessed and tinted. Their muted tints follow.
+
+## 3.1.18
+
+### Patch Changes
+
+- [#10355](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10355) [`c4bd301`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/c4bd301d9960e210bbcadb84eb445fb9e0e730ce) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Badge no longer accepts the inert `color` attribute: `BadgeProps` omits it, so `<Badge color="red">` fails typecheck instead of silently rendering the neutral style. Use `variant`.
+
+- [#10361](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10361) [`5deee97`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/5deee97197394aae84a669a5fc3c5ae92c5e9b3a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Badge `warning` and `error` text now meets WCAG AA (4.5:1) on its own tinted background in both themes. The text is the status colour mixed 20% toward the primary text colour, so it reads a little deeper in light theme and a little brighter in dark theme; the tint and border are unchanged.
+
+- [#10242](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10242) [`76130f7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/76130f7e91766be4190653192c5ff38c6b3ac417) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - SegmentedControl segments take an optional `ariaLabel`, so a segment whose visible `label` is shortened to fit still gives a screen reader its full name.
+
+## 3.1.17
+
+### Patch Changes
+
+- [#10042](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10042) [`5e14e33`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/5e14e33e9ff5c05d8e7b5cd1d2bba8e713703ef1) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A Button marked `aria-disabled="true"` keeps its disabled look but receives pointer presses again, so its `onClick` runs on a mouse or touch tap (only native `disabled` sets `pointer-events: none`).
+
+- [#10072](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10072) [`b845859`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b845859187c904429547537ec2cda36ead6edbc3) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - DataTable's scrolling wrapper becomes a keyboard tab stop, named by the table `label` (or "Scrollable content"), only while the grid overflows horizontally, with the rialto focus ring. Matches what Table already does and clears axe `scrollable-region-focusable` on narrow screens.
+
+- [#10096](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10096) [`818b4db`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/818b4dbbcc3a502d9b83c1292d0f7de585e1f39b) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - feat(useField): export `fieldHintId(controlId)`, the id of a field's hint/error region, so consumers can point `aria-describedby` at it without repeating the `-hint` suffix ([#10021](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10021)).
+
+- [#10005](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10005) [`53a0282`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/53a028269bba5cebd8a343009a9226502ea86fe4) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - fix(Hero): the actions slot settles into place without fading from opacity 0, so the CTAs stay readable if the entrance animation stalls or the animation clock is throttled ([#9972](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/9972)).
+
+- [#10069](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10069) [`8e04ad1`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/8e04ad1194f9b70a8451780aac1b385858649cc8) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - fix(tokens): light-mode `--rialto-error` (#b84a3c to #a94134) and `--rialto-text-tertiary` ([#747070](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/747070) to #6c6868) clear 4.5:1 on the recessed surface (and error on the tinted band too); dark mode unchanged. New `--rialto-text-on-error` (light #fdfcfa, dark #1a1918) is the text on an error fill, used by the destructive ConfirmDialog button, so the darker error red keeps 4.5:1 under its label ([#9979](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/9979)).
+
+- [#10183](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10183) [`80c1ea8`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/80c1ea8c74e3aa166e0f872f2aeedf279a24607a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - SegmentedControl `sm` keeps its 44px touch-target floor on narrow viewports with a fine pointer, not only on coarse pointers.
+
+- [#10148](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10148) [`6d69084`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/6d69084a811a38c7c15de4a39bcddd859793b8ab) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - SegmentedControl's compact `size="sm"` segments now get a 44px WCAG 2.5.8 touch-target floor under `(pointer: coarse)`, matching the fix already shipped for `Button.sm` ([#4989](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/4989)); mouse/trackpad density is unchanged.
+
+- [#10100](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10100) [`dd4456b`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/dd4456bc2edbf2e8bdf3bc056bbb47d8c7547ed0) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A destructive control rendered inside a `data-surface="velvet"` band now gets a dark `--rialto-text-on-error` label, so its text keeps 4.5:1 contrast on the velvet error red (the inherited ivory was 2.0:1).
+
 ## 3.1.16
 
 ### Patch Changes

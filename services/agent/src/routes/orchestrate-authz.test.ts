@@ -10,7 +10,7 @@
  * the real requireOwnershipOrAdmin + hasPermission run, only plugin wiring
  * and the active user are stubbed.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { AuthUser } from "@mbe/auth/fastify";
 
@@ -118,15 +118,21 @@ const baseParentSession = {
 describe("POST /v1/orchestrate — authorization", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
-    currentUser = CALLER;
+  beforeAll(async () => {
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  beforeEach(() => {
+    currentUser = CALLER;
+  });
+
+  afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   it("stamps the authenticated caller's userId on the created parent session", async () => {

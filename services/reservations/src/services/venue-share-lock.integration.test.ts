@@ -10,7 +10,7 @@ import { PrismaClient } from "../generated/prisma/index.js";
  * lock) must not deadlock. Two or three real connections, interleaved by hand.
  *
  * The SQL here mirrors `venueShareLockSql` / `tableAdvisoryLockSql` in `book-slot.ts` and the
- * closure CAS in `closure-command.ts`. Skips when `DATABASE_URL` is unset; CI's `rls-integration`
+ * closure CAS in `closure-command.ts`. Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step)
  * job runs it, so it is not exercised locally.
  */
 const DATABASE_URL = process.env.DATABASE_URL;

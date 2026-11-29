@@ -106,7 +106,8 @@ A third guard closes that loop, scoped to venue **creation** alone:
 - Decision matrix (assumes `requireAuth` ran first): missing user → 401;
   platform `admin` → allow (skip the lookup, as with `requireVenueAccess`);
   **no** venue membership at all → allow (this is the new case); any membership
-  → 403.
+  → 403 (as amended 2026-11-28 below: owner or manager memberships may create
+  more venues, up to a cap of 10).
 - The relaxation is **creation-only**. `requireVenueAccess` still governs every
   read and write on an existing venue, and `DELETE /api/v1/venues/:id` still
   requires `admin`. Holding zero memberships grants exactly one thing: the
@@ -122,11 +123,36 @@ retryable `409`, never a `500`. The service's `isAdmin` parameter defaults to
 `false`, the fail-closed direction, so a caller that forgets to pass it gets the
 invariant enforced rather than silently skipped.
 
-**Residual risk, accepted:** anyone who can create an account can create exactly
-one venue. That is the intended product behaviour for self-serve onboarding, but
+**Residual risk, accepted:** anyone who can create an account can create a
+bounded number of venues (one originally; up to 10 after the 2026-11-28
+amendment below). That is the intended product behaviour for self-serve onboarding, but
 it makes venue creation reachable by the public, so the route carries a
 per-identity rate limit (5/minute, keyed on the verified `sub` rather than the IP
 so a shared egress address cannot let one abuser lock out everyone behind it).
+
+#### Amendment 2026-11-28 (#10445): owners and managers may create more venues
+
+Owners of restaurant groups run several venues, so "any membership → 403" is
+too strict. The decision matrix becomes: missing user → 401; platform `admin` →
+allow; **no** membership → allow (first venue); **owner or manager** membership
+on at least one venue → allow (another venue); only `staff` memberships → 403
+with copy naming the owner-or-manager rule.
+
+- `requireVenueCreateAccess` takes a second injected lookup,
+  `hasManagingVenueMembership` (`(userSub) => Promise<boolean>`, same
+  fail-closed contract: a rejection propagates). Omitted, the original rule
+  applies.
+- `venueService.create` re-checks inside its Serializable transaction: a
+  non-admin with memberships is admitted only if one is `owner` or `manager`.
+  The creator is seeded as `owner` of the new venue, as before.
+- Venue-group placement stays platform authority (`venueGroupId` is still
+  rejected from non-admins); the new venue is not auto-joined to a group.
+- **Lifetime cap (Owner decision, 2026-11-28):** a non-admin account may own at
+  most `MAX_VENUES_PER_ACCOUNT = 10` venues. `venueService.create` counts the
+  caller's `owner` memberships inside the same Serializable transaction and
+  refuses at the cap with a 403 problem
+  (`urn:mbe:problem:venue-cap-reached`); platform admins are exempt. A
+  self-signup can therefore create up to 10 venues, rate-limited at 5/minute.
 
 **Self-signup is enabled — measured 2026-08-23, not assumed.** The earlier
 version of this paragraph left the question open (`not verified here`), which
@@ -140,10 +166,10 @@ _downstream_ of the connection's signup gate — a connection with
 evaluated. So the request got past the gate, and no account was created (the
 password was rejected), which is what makes this probe repeatable as a read.
 
-Consequence: "any authenticated identity may create one venue" means **anyone on
-the internet**, not "any invited operator". The rate limit is therefore the only
-thing bounding venue creation by an anonymous party, and it bounds rate, not
-total. If the product ever wants invite-only onboarding, the control is
+Consequence: "any authenticated identity may create a venue" means **anyone on
+the internet**, not "any invited operator". The rate limit (5/minute) bounds
+rate and the per-account cap (10 venues, 2026-11-28 amendment) bounds total per
+account, but nothing bounds the number of accounts. If the product ever wants invite-only onboarding, the control is
 `disable_signup` on the `Username-Password-Authentication` connection — which is
 tenant state, not code: nothing in `infrastructure/pulumi/auth0.ts` manages the
 connection, so flipping it leaves no diff in this repo and no test goes red.

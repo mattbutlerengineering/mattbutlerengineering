@@ -1,4 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { AvailabilityConfig, AvailabilityConfigState } from "@mbe/types";
 
@@ -120,7 +123,7 @@ describe("RegularWeekPanel", () => {
     expect(screen.getByRole("button", { name: "Starting later…" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/This becomes your regular week/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/This becomes your regular hours/)).not.toBeInTheDocument();
   });
 
   it("pins the footer while the form is dirty, and only then", () => {
@@ -137,7 +140,7 @@ describe("RegularWeekPanel", () => {
     fireEvent.click(lunchMonday());
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Discard" })).toBeInTheDocument();
-    expect(screen.getByText("This becomes your regular week: open Tue–Sun.")).toBeInTheDocument();
+    expect(screen.getByText("This becomes your regular hours: open Tue–Sun.")).toBeInTheDocument();
     expect(screen.getByText("Monday is closed.")).toBeInTheDocument();
   });
 
@@ -274,7 +277,7 @@ describe("RegularWeekPanel", () => {
       const { rerender } = render(panel(stateOf(config), { onStale }));
       fireEvent.click(dinnerTuesday());
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(onStale).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
       rerender(panel(stateOf(lunchWithoutMonday(), 8), { onStale }));
       // The one conflict dialog asks; Reapply is behind Review their change.
       const dialog = await screen.findByRole("dialog", {
@@ -303,7 +306,7 @@ describe("RegularWeekPanel", () => {
       const { rerender } = render(panel(stateOf(demoConfig()), { onStale }));
       fireEvent.click(dinnerTuesday());
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(onStale).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
       rerender(panel(stateOf(lunchWithoutMonday(), 8), { onStale }));
       fireEvent.click(await screen.findByRole("button", { name: "Review their change" }));
       fireEvent.click(screen.getByRole("button", { name: "Start over" }));

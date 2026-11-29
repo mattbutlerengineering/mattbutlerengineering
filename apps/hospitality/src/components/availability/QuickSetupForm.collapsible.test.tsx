@@ -219,6 +219,30 @@ describe("QuickSetupForm lines under edit", () => {
   });
 });
 
+describe("QuickSetupForm slot after the open service", () => {
+  it("is a direct child of the service list, so a sticky save bar there can move (#10379)", () => {
+    render(
+      <main>
+        <QuickSetupForm
+          draft={week()}
+          onChange={() => {}}
+          issues={[]}
+          collapsible
+          initialOpenId="lunch"
+          afterOpenService={<div data-testid="slot" />}
+        />
+      </main>
+    );
+    const slot = screen.getByTestId("slot");
+    // A wrapper sized to the slot would be a sticky bar's containing block and pin it in place:
+    // its parent must be the list that also holds the rows and "Add another service".
+    expect(slot.parentElement!.contains(header(LUNCH))).toBe(true);
+    expect(
+      slot.parentElement!.contains(screen.getByRole("button", { name: "Add another service" }))
+    ).toBe(true);
+  });
+});
+
 describe("QuickSetupForm guest preview on a phone", () => {
   const PREVIEW = "Guest preview";
   const strip = () => screen.queryByRole("complementary", { name: PREVIEW });

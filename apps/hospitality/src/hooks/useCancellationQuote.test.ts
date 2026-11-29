@@ -168,7 +168,11 @@ describe("useCancellationQuote", () => {
   });
 
   it("returns a quote derived from the venue policy for the given reservation time", () => {
-    vi.mocked(useVenuePolicy).mockReturnValue({ policy: basePolicy, isLoading: false });
+    vi.mocked(useVenuePolicy).mockReturnValue({
+      policy: basePolicy,
+      currencyCode: null,
+      isLoading: false,
+    });
     const { result } = renderHook(() =>
       useCancellationQuote({
         slug: "the-oak-table",
@@ -183,7 +187,11 @@ describe("useCancellationQuote", () => {
 
   it("quotes no fee inside the late window for an admin (staff) canceller", () => {
     vi.mocked(useIsAdmin).mockReturnValue(true);
-    vi.mocked(useVenuePolicy).mockReturnValue({ policy: basePolicy, isLoading: false });
+    vi.mocked(useVenuePolicy).mockReturnValue({
+      policy: basePolicy,
+      currencyCode: null,
+      isLoading: false,
+    });
     const { result } = renderHook(() =>
       useCancellationQuote({
         slug: "the-oak-table",
@@ -196,7 +204,11 @@ describe("useCancellationQuote", () => {
 
   it("quotes the guest late fee for a non-admin canceller (server applies guest rules)", () => {
     vi.mocked(useIsAdmin).mockReturnValue(false);
-    vi.mocked(useVenuePolicy).mockReturnValue({ policy: basePolicy, isLoading: false });
+    vi.mocked(useVenuePolicy).mockReturnValue({
+      policy: basePolicy,
+      currencyCode: null,
+      isLoading: false,
+    });
     const { result } = renderHook(() =>
       useCancellationQuote({
         slug: "the-oak-table",
@@ -207,7 +219,11 @@ describe("useCancellationQuote", () => {
   });
 
   it("returns a null quote when no reservation time is supplied", () => {
-    vi.mocked(useVenuePolicy).mockReturnValue({ policy: basePolicy, isLoading: false });
+    vi.mocked(useVenuePolicy).mockReturnValue({
+      policy: basePolicy,
+      currencyCode: null,
+      isLoading: false,
+    });
     const { result } = renderHook(() =>
       useCancellationQuote({ slug: "the-oak-table", reservationTime: undefined })
     );
@@ -215,7 +231,11 @@ describe("useCancellationQuote", () => {
   });
 
   it("returns a null quote when the venue has no policy", () => {
-    vi.mocked(useVenuePolicy).mockReturnValue({ policy: null, isLoading: false });
+    vi.mocked(useVenuePolicy).mockReturnValue({
+      policy: null,
+      currencyCode: null,
+      isLoading: false,
+    });
     const { result } = renderHook(() =>
       useCancellationQuote({
         slug: "the-oak-table",

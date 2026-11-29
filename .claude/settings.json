@@ -43,11 +43,11 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Edit|Write",
+        "matcher": "Edit|Write|MultiEdit",
         "hooks": [
           {
             "type": "command",
-            "command": "FILE=$(node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs\"); [ -n \"$FILE\" ] || exit 0; case \"$FILE\" in *.env.example|*.env.sample|*.env.template) exit 0;; *.env|*.env.*) echo 'BLOCK: Do not edit .env files — use environment variables via vercel env or service .env.example files instead' >&2; exit 2;; *pnpm-lock.yaml) echo 'BLOCK: Never edit pnpm-lock.yaml directly — run pnpm install instead' >&2; exit 2;; */prisma/migrations/*/migration.sql) echo 'BLOCK: Do not edit existing migrations — create a new migration with prisma migrate dev instead' >&2; exit 2;; */infrastructure/pulumi/Pulumi.prod.yaml) echo 'BLOCK: Production Pulumi config requires manual review' >&2; exit 2;; esac"
+            "command": "FILE=$(node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs\"); [ -n \"$FILE\" ] || exit 0; case \"$FILE\" in *.env.example|*.env.sample|*.env.template) exit 0;; *.env|*.env.*) echo 'BLOCK: Do not edit .env files — use environment variables via vercel env or service .env.example files instead' >&2; exit 2;; *pnpm-lock.yaml) echo 'BLOCK: Never edit pnpm-lock.yaml directly — run pnpm install instead' >&2; exit 2;; */prisma/migrations/*/migration.sql) [ -e \"$FILE\" ] || exit 0; echo 'BLOCK: Do not edit existing migrations — create a new migration with prisma migrate dev instead' >&2; exit 2;; */infrastructure/pulumi/Pulumi.prod.yaml) echo 'BLOCK: Production Pulumi config requires manual review' >&2; exit 2;; esac"
           }
         ]
       },
@@ -84,7 +84,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write",
+        "matcher": "Edit|Write|MultiEdit",
         "hooks": [
           {
             "type": "command",

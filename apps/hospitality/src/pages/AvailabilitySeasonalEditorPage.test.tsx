@@ -98,7 +98,7 @@ function renderPage(entry: string, scope: AvailabilityScope = scopeOf()) {
   return router;
 }
 
-const nameField = () => screen.getByRole("textbox", { name: /Schedule name/ });
+const nameField = () => screen.getByRole("textbox", { name: /Seasonal hours name/ });
 
 /** Lunch is the open service (3:00 PM close): close it at 4:00 PM, clear of Dinner at 5:00 PM. */
 function closeLunchLater() {
@@ -185,6 +185,18 @@ describe("AvailabilitySeasonalEditorPage", () => {
     await waitFor(() => expect(screen.getByText("Seasonal list")).toBeVisible());
   });
 
+  it("keeps the heading outline in order once the draft's guest preview shows", async () => {
+    renderPage("/availability/seasonal/wk");
+    closeLunchLater();
+    const preview = await screen.findByRole("heading", { name: "Guest preview" });
+    // Straight under the page's h1: no h2 comes between them.
+    expect(preview.tagName).toBe("H2");
+    const levels = screen.getAllByRole("heading").map((h) => Number(h.tagName.slice(1)));
+    levels.forEach((level, i) => {
+      if (i > 0) expect(level - levels[i - 1]!).toBeLessThanOrEqual(1);
+    });
+  });
+
   it("keeps the draft and asks first when the Manager leaves with a change", async () => {
     renderPage("/availability/seasonal/wk");
     fireEvent.change(nameField(), { target: { value: "Weeknights" } });
@@ -237,7 +249,7 @@ describe("AvailabilitySeasonalEditorPage", () => {
     expect(screen.queryByText(/no longer there/)).not.toBeInTheDocument();
     expect(nameField()).toHaveValue("Weeknights");
     fireEvent.click(await screen.findByRole("button", { name: "Review their change" }));
-    expect(await screen.findByText(/This schedule was deleted/)).toBeInTheDocument();
+    expect(await screen.findByText(/These seasonal hours were deleted/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reapply my changes" })).toBeDisabled();
     // Start over is the way out: it leaves for the list with nothing left to save.
     fireEvent.click(screen.getByRole("button", { name: "Start over" }));

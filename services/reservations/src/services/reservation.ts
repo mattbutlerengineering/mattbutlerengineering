@@ -13,6 +13,7 @@ import {
   type PacingCheckResult,
   type VenueSettings,
 } from "@mbe/types";
+import type { SoftLimit } from "@mbe/availability";
 import { paginate, toPaginationMeta, isPrismaNotFound } from "@mbe/database";
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
@@ -743,6 +744,12 @@ export const reservationService = {
       ...(data.seatingPreference !== undefined && { seatingPreference: data.seatingPreference }),
     };
 
+    // The override this booking already carries (ADR-039): a re-check does not stop on its limits.
+    const priorOverride =
+      existing.overrideReason && existing.overrideLimits.length > 0
+        ? { reason: existing.overrideReason, limits: existing.overrideLimits as SoftLimit[] }
+        : undefined;
+
     const result = await bookSlot({
       tableId,
       venueId,
@@ -751,7 +758,12 @@ export const reservationService = {
       partySize: data.partySize ?? existing.partySize,
       excludeReservationId: id,
       checkHoldConflict: true,
-      gate: { channel: "phone", override: data.override, movingFrom: existing.startTime },
+      gate: {
+        channel: "phone",
+        override: data.override,
+        movingFrom: existing.startTime,
+        ...(priorOverride && { priorOverride: { limits: priorOverride.limits } }),
+      },
       write: async (tx, gated) => {
         try {
           const moved = await tx.reservation.update({
@@ -765,7 +777,7 @@ export const reservationService = {
               ...updateData,
               overrideReason: null,
               overrideLimits: [],
-              ...overrideColumns(data.override, gated.overrideLimits),
+              ...overrideColumns(data.override ?? priorOverride, gated.overrideLimits),
             },
             include: { table: true },
           });

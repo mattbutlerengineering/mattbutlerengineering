@@ -41,6 +41,8 @@ export interface DraftPreviewProps {
   readonly reviewOnSave?: boolean;
   /** The date to open on when the change reaches it (the weekday being edited); else the first. */
   readonly focusDate?: string;
+  /** The guest preview title's level: 3 in a dialog (the default), 2 straight under a page's h1. */
+  readonly headingLevel?: 2 | 3;
 }
 
 interface Kept {
@@ -100,6 +102,7 @@ export function DraftPreview(props: DraftPreviewProps) {
           baseVersion={baseVersion}
           paused={!active}
           reviewOnSave={reviewOnSave}
+          headingLevel={props.headingLevel}
         />
       )}
     </>

@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import { buildApp } from "../app.js";
 import type { FastifyInstance } from "fastify";
 import type { DomainServices } from "../services/domain-services.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 
 // Domain services are injected via buildApp({ services }) (issue #6771), so the
 // migrated public routes need no vi.mock of their service modules.
@@ -54,14 +55,28 @@ const mockVenue = {
 describe("GET /public/v1/venues/:slug/guests/recognize", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  // One app for the file: the venue service is an injected mock cleared per
+  // test, and perTestClientIp gives each test its own client address, so the
+  // route's 10 req/min bucket (and the global one) starts empty every test.
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env.AUTH_BYPASS_IN_TESTS = "true";
     app = await buildApp({ logger: false, services: { venueService } });
     await app.ready();
+    ({ nextTest } = perTestClientIp(app));
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
+  });
+
+  beforeEach(() => {
+    nextTest();
+    process.env.AUTH_BYPASS_IN_TESTS = "true";
+  });
+
+  afterEach(() => {
     vi.clearAllMocks();
     delete process.env.AUTH_BYPASS_IN_TESTS;
   });

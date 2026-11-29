@@ -6,6 +6,8 @@ import type { AvailabilityConfigState } from "@mbe/types";
 const mutateAsync = vi.hoisted(() => vi.fn());
 const revertAsync = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => vi.fn());
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 
 vi.mock("../../hooks/useAvailability.js", () => ({
   useSaveAvailabilityConfig: () => ({ mutateAsync }),
@@ -35,16 +37,14 @@ const EMPTY: AvailabilityConfigState = {
 };
 
 function setup() {
-  const onStale = vi.fn();
   render(
     <main>
-      <AvailabilityQuickSetup venueId="venue-1" state={EMPTY} onStale={onStale} />
+      <AvailabilityQuickSetup venueId="venue-1" state={EMPTY} />
     </main>
   );
   fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
   fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
   fireEvent.click(screen.getByRole("button", { name: "Save and open bookings" }));
-  return { onStale };
 }
 
 function problem(status: number, code: string, detail: string) {
@@ -63,7 +63,7 @@ describe("AvailabilityQuickSetup", () => {
   it("warns before the tab closes once hours are typed, and not before", () => {
     render(
       <main>
-        <AvailabilityQuickSetup venueId="venue-1" state={EMPTY} onStale={vi.fn()} />
+        <AvailabilityQuickSetup venueId="venue-1" state={EMPTY} />
       </main>
     );
     const leave = () => {
@@ -122,11 +122,11 @@ describe("AvailabilityQuickSetup", () => {
 
   it("explains a lost race, refetches the version, and keeps the values", async () => {
     mutateAsync.mockRejectedValue(problem(409, "version-conflict", "Version conflict"));
-    const { onStale } = setup();
+    setup();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /Someone else just changed availability/
     );
-    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Service name")).toHaveValue("Dinner");
   });
 
@@ -142,7 +142,7 @@ describe("AvailabilityQuickSetup", () => {
     mutateAsync.mockResolvedValue({ version: 5, changeId: "c1" });
     render(
       <main>
-        <AvailabilityQuickSetup venueId="venue-1" state={EMPTY} onStale={vi.fn()} />
+        <AvailabilityQuickSetup venueId="venue-1" state={EMPTY} />
       </main>
     );
     fireEvent.click(screen.getByRole("button", { name: "Lunch" }));

@@ -288,7 +288,7 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
   const [scopingHours, setScopingHours] = useState<{ ruleId: string; date: string } | null>(null);
   const [removingHours, setRemovingHours] = useState<SpecialDateRule | null>(null);
   const offerUndo = useAvailabilityUndo();
-  const rowSave = useScheduleSave(onStale, "availabilitySpecial.rowStranded");
+  const rowSave = useScheduleSave("availabilitySpecial.rowStranded");
 
   const scopingRule = scopingHours ? rules.find((r) => r.id === scopingHours.ruleId) : undefined;
   const rows = specialDateRows(rules, today, filter);
@@ -490,7 +490,6 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
           state={state}
           today={today}
           isManager={isManager}
-          onStale={onStale}
           onOpenDay={(date) => onOpenDay?.(date)}
           onClose={(rows, savedTitle, request) =>
             openSheet({ rows, autoNext: true, savedTitle, request })

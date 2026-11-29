@@ -47,9 +47,9 @@ describe("hospitality adapter", () => {
   const rows = extractApp("hospitality", io);
   const byRoute = Object.fromEntries(rows.map((r) => [r.route, r]));
 
-  it("yields 38 route templates (36 leaf paths + 3 index routes, one of which shares `onboarding`)", () => {
-    expect(rows).toHaveLength(38);
-    expect(new Set(rows.map((r) => r.route)).size).toBe(38);
+  it("yields 44 route templates (42 leaf paths + 3 index routes, one of which shares `onboarding`)", () => {
+    expect(rows).toHaveLength(44);
+    expect(new Set(rows.map((r) => r.route)).size).toBe(44);
   });
 
   it("reads the closing summary at `night` (#9483)", () => {
@@ -63,17 +63,16 @@ describe("hospitality adapter", () => {
       "apps/hospitality/src/pages/AvailabilityHubPage.tsx",
       "apps/hospitality/src/main.tsx",
     ]);
-    // The drawer route renders the hub with the drawer inside it, so both modules are its source.
+    // Booking rules is a page of its own (#9944 S5a), not a drawer over the hub.
     expect(byRoute["availability/booking-rules"].kind).toBe("page");
     expect(byRoute["availability/booking-rules"].source_files).toEqual([
       "apps/hospitality/src/components/availability/BookingRulesRoute.tsx",
-      "apps/hospitality/src/pages/AvailabilityHubPage.tsx",
       "apps/hospitality/src/main.tsx",
     ]);
+    // History is a page of its own (#9944 S5b), not a drawer over the hub.
     expect(byRoute["availability/history"].kind).toBe("page");
     expect(byRoute["availability/history"].source_files).toEqual([
       "apps/hospitality/src/components/availability/AvailabilityHistoryRoute.tsx",
-      "apps/hospitality/src/pages/AvailabilityHubPage.tsx",
       "apps/hospitality/src/main.tsx",
     ]);
     expect(byRoute["availability/calendar"].kind).toBe("page");
@@ -113,15 +112,15 @@ describe("hospitality adapter", () => {
     expect(byRoute["reservations/manage"].auth).toBe("public");
     expect(byRoute["timeline"].auth).toBe("auth0");
     expect(byRoute["/"].auth).toBe("auth0");
-    expect(rows.filter((r) => r.auth === "auth0")).toHaveLength(33);
+    expect(rows.filter((r) => r.auth === "auth0")).toHaveLength(39);
   });
 
   it("classifies callback as a redirect and * as not-found", () => {
     expect(byRoute["callback"].kind).toBe("redirect");
     expect(byRoute["*"].kind).toBe("not-found");
     expect(byRoute["timeline"].kind).toBe("page");
-    // 33 since the Availability map became a redirect (#10032).
-    expect(rows.filter((r) => r.kind === "page")).toHaveLength(33);
+    // 33 since the Availability map became a redirect (#10032); 34 with Explain this day (#10047), 35 with Terminology (#10031); the floor-plan routes moved under Availability and the old two became redirects, still 35 (#9944 S3); 36 with Special dates (#9944 S2c); 37 with Compare services (#9944 S2b).
+    expect(rows.filter((r) => r.kind === "page")).toHaveLength(37);
     // /setup/hours moved to the Availability page (#7513); the old path stays as a <Navigate>.
     expect(byRoute["setup/hours"].kind).toBe("redirect");
     // /setup moved to the Availability map (#8864), then the hub (#10032); it stays a redirect.
@@ -267,7 +266,7 @@ describe("routes.mjs all", () => {
       .trimEnd()
       .split("\n")
       .map((l) => JSON.parse(l));
-    expect(rows).toHaveLength(38 + 12 + 134);
+    expect(rows).toHaveLength(44 + 12 + 134);
     const keys = rows.map((r) => `${r.app}\u0000${r.route}`);
     expect(keys).toEqual([...keys].sort());
     expect([...new Set(rows.map((r) => r.app))]).toEqual([

@@ -26,6 +26,15 @@ describe("AddGuestFormSchema", () => {
       AddGuestFormSchema.safeParse({ name: "", email: "a@b.co", phone: "", notes: "" }).success
     ).toBe(false);
   });
+
+  it("rejects a phone with no digits, even if it meets the length minimum", () => {
+    expect(
+      AddGuestFormSchema.safeParse({ name: "Ana", email: "", phone: "-------", notes: "" }).success
+    ).toBe(false);
+    expect(
+      AddGuestFormSchema.safeParse({ name: "Ana", email: "", phone: "(((()))", notes: "" }).success
+    ).toBe(false);
+  });
 });
 
 describe("hasGuestContact", () => {

@@ -8,7 +8,7 @@ import { formatDate } from "../utils/formatters.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Card: ({ children, className }: any) => <div className={className}>{children}</div>,
-  Badge: ({ children, color }: any) => <span data-color={color}>{children}</span>,
+  Badge: ({ children, variant }: any) => <span data-variant={variant}>{children}</span>,
   Heading: ({ children }: any) => <h2>{children}</h2>,
   Text: ({ children, className }: any) => <span className={className}>{children}</span>,
   Spinner: ({ size }: any) => <div data-testid="spinner" data-size={size} />,
@@ -206,6 +206,9 @@ describe("MetricsPage", () => {
       const failBadges = screen.getAllByText("Fail");
       expect(passBadges.length).toBe(2);
       expect(failBadges.length).toBe(1);
+      // #10349: the variant must reach Badge, or Pass and Fail render the same grey.
+      for (const badge of passBadges) expect(badge).toHaveAttribute("data-variant", "success");
+      for (const badge of failBadges) expect(badge).toHaveAttribute("data-variant", "error");
     });
   });
 

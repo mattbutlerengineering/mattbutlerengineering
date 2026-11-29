@@ -91,6 +91,11 @@ export interface LaunchProgress {
   inFlightStage: LaunchStageId | null;
   failedStage: LaunchStageId | null;
   errorMessage: string | null;
+  /**
+   * Set when the failure is one a Retry cannot fix: the server refused to create another venue for a
+   * non-admin who already has one (403 on `POST /venues`, #9942). Absent for every other failure.
+   */
+  errorKind?: "venueNotPermitted";
 }
 
 export const INITIAL_LAUNCH_PROGRESS: LaunchProgress = {
@@ -243,6 +248,9 @@ function withFallback(err: unknown, fallback: string): Error {
   return err instanceof Error && err.message ? err : new Error(fallback);
 }
 
+/** The server refused venue creation for this account; retrying the same request cannot succeed. */
+class VenueNotPermittedError extends Error {}
+
 async function runVenueStage(
   api: LaunchApi,
   venuePayload: CreateVenueRequest,
@@ -253,6 +261,15 @@ async function runVenueStage(
   try {
     venue = await api.venues.create(venuePayload);
   } catch (err) {
+    if (err instanceof ApiClientError && err.problemDetails.status === 403) {
+      throw new VenueNotPermittedError(
+        localeRuntime.i18n.t(
+          err.problemDetails.type === "urn:mbe:problem:venue-cap-reached"
+            ? "onboarding.stagePanel.venueCapReached"
+            : "onboarding.stagePanel.venueNotPermitted"
+        )
+      );
+    }
     throw withFallback(err, localeRuntime.i18n.t("onboarding.stagePanel.venueFailed"));
   }
   const next: LaunchProgress = { ...progress, venueId: venue.id, inFlightStage: null };
@@ -564,7 +581,13 @@ export async function runLaunchSequence(
       return current;
     }
 
-    current = { ...current, inFlightStage: stage, failedStage: null, errorMessage: null };
+    current = {
+      ...current,
+      inFlightStage: stage,
+      failedStage: null,
+      errorMessage: null,
+      errorKind: undefined,
+    };
     // Emit before awaiting the stage — otherwise venue/hours/floorPlan/activate
     // (which call onProgress only once, on completion) never surface an
     // in-flight value, and stageStateOf can never read "in-flight" for them.
@@ -581,6 +604,9 @@ export async function runLaunchSequence(
         ...base,
         inFlightStage: null,
         failedStage: stage,
+        ...(err instanceof VenueNotPermittedError
+          ? { errorKind: "venueNotPermitted" as const }
+          : {}),
         errorMessage:
           err instanceof Error ? err.message : localeRuntime.i18n.t("onboarding.errors.generic"),
       };

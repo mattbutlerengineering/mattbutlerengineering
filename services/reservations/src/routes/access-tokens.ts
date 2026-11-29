@@ -1,23 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
-import {
-  type AccessToken,
-  type CreateAccessTokenRequest,
-  type MintedAccessToken,
-  type ProblemDetails,
-  accessTokenResponseJsonSchema,
-  createAccessTokenBodyJsonSchema,
-  createProblemDetails,
-  mintedAccessTokenResponseJsonSchema,
-} from "@mbe/types";
+import { accessTokenEndpoints, createProblemDetails } from "@mbe/types";
 import { requireAuth } from "@mbe/auth/fastify";
+import { registerEndpoint } from "@mbe/service-bootstrap";
 import { isPatRequest, isWriteScopedPatRequest } from "../middleware/pat-auth.js";
 import { TooManyAccessTokensError } from "../services/access-token.js";
-
-const idParams = {
-  type: "object",
-  properties: { id: { type: "string" } },
-  required: ["id"],
-};
 
 /**
  * `GET /api/v1/me/access-token` (#9781): lets a remote MCP server learn whether
@@ -27,32 +13,21 @@ const idParams = {
  * outside the blocked tokens prefix on purpose.
  */
 export const currentAccessTokenRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get<{ Reply: { data: { write: boolean } } | ProblemDetails }>(
-    "/",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Whether the presented personal access token carries the write scope",
-        tags: ["Access tokens"],
-        response: {
-          200: {
-            type: "object",
-            properties: {
-              data: { type: "object", properties: { write: { type: "boolean" } } },
-            },
-          },
-        },
-      },
+  registerEndpoint(fastify, accessTokenEndpoints.current, {
+    docs: {
+      summary: "Whether the presented personal access token carries the write scope",
+      tags: ["Access tokens"],
     },
-    async (request, reply) => {
+    preHandler: requireAuth,
+    handler: async (request, reply) => {
       if (!isPatRequest(request)) {
         return reply
           .code(404)
           .send(createProblemDetails(404, "Not Found", "This is not a personal access token."));
       }
       return { data: { write: isWriteScopedPatRequest(request) } };
-    }
-  );
+    },
+  });
 };
 
 /**
@@ -66,23 +41,13 @@ export const accessTokenRoutes: FastifyPluginAsync = async (fastify) => {
   const subOf = (request: { user?: { raw: { sub?: string } } }): string =>
     request.user?.raw.sub ?? "";
 
-  fastify.post<{
-    Body: CreateAccessTokenRequest;
-    Reply: { data: MintedAccessToken } | ProblemDetails;
-  }>(
-    "/",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Mint a personal access token (the plaintext is returned once)",
-        tags: ["Access tokens"],
-        body: createAccessTokenBodyJsonSchema,
-        response: {
-          201: { type: "object", properties: { data: mintedAccessTokenResponseJsonSchema } },
-        },
-      },
+  registerEndpoint(fastify, accessTokenEndpoints.mint, {
+    docs: {
+      summary: "Mint a personal access token (the plaintext is returned once)",
+      tags: ["Access tokens"],
     },
-    async (request, reply) => {
+    preHandler: requireAuth,
+    handler: async (request, reply) => {
       try {
         const data = await accessTokenService.mint(subOf(request), request.body);
         return reply.code(201).send({ data });
@@ -92,42 +57,29 @@ export const accessTokenRoutes: FastifyPluginAsync = async (fastify) => {
         }
         throw error;
       }
-    }
-  );
-
-  fastify.get<{ Reply: { data: AccessToken[] } }>(
-    "/",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "List the caller's personal access tokens",
-        tags: ["Access tokens"],
-        response: {
-          200: {
-            type: "object",
-            properties: { data: { type: "array", items: accessTokenResponseJsonSchema } },
-          },
-        },
-      },
     },
-    async (request) => ({ data: await accessTokenService.list(subOf(request)) })
-  );
+  });
 
-  fastify.delete<{ Params: { id: string }; Reply: void | ProblemDetails }>(
-    "/:id",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Revoke a personal access token",
-        tags: ["Access tokens"],
-        params: idParams,
-      },
+  registerEndpoint(fastify, accessTokenEndpoints.list, {
+    docs: {
+      summary: "List the caller's personal access tokens",
+      tags: ["Access tokens"],
     },
-    async (request, reply) => {
+    preHandler: requireAuth,
+    handler: async (request) => ({ data: await accessTokenService.list(subOf(request)) }),
+  });
+
+  registerEndpoint(fastify, accessTokenEndpoints.revoke, {
+    docs: {
+      summary: "Revoke a personal access token",
+      tags: ["Access tokens"],
+    },
+    preHandler: requireAuth,
+    handler: async (request, reply) => {
       if (!(await accessTokenService.revoke(subOf(request), request.params.id))) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", "Token not found"));
       }
       return reply.code(204).send();
-    }
-  );
+    },
+  });
 };

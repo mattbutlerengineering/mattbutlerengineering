@@ -1,11 +1,13 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, Badge, Heading, Text, Spinner, Alert } from "@mattbutlerengineering/rialto";
+import { Card, Badge, Heading, Text, Spinner, Alert, Table } from "@mattbutlerengineering/rialto";
 import {
   formatSensorStatus,
-  getSensorColor,
+  endpointVariant,
+  getSensorVariant,
   formatPercent,
   formatRatio,
+  formatMeasuredAt,
   formatTimestamp,
   formatTimestampWithZone,
   isReportStale,
@@ -17,6 +19,11 @@ import {
   type QueueEfficiencyMetrics,
   type ReviewBurdenMetrics,
   type ProductionHealthMetrics,
+  LIGHTHOUSE_CATEGORIES,
+  type LighthouseMetrics,
+  type LighthouseRoute,
+  type LighthouseScore,
+  type LighthouseTrend,
   type AcmmMetrics,
   type PrCategoryBreakdownMetrics,
   type PrCategoryBreakdownStats,
@@ -61,7 +68,7 @@ function QueueEfficiencyPanel({ queueEfficiency }: { queueEfficiency: QueueEffic
         <div className={styles.sensorRow}>
           <Text className={styles.sensorName}>{sensorLabel("queueEfficiency")}</Text>
           <div className={styles.sensorBadge}>
-            <Badge color="red" size="sm">
+            <Badge variant="warning" size="sm">
               Unavailable
             </Badge>
           </div>
@@ -135,7 +142,7 @@ function ReviewBurdenPanel({ reviewBurden }: { reviewBurden: ReviewBurdenMetrics
         <div className={styles.sensorRow}>
           <Text className={styles.sensorName}>{sensorLabel("reviewBurden")}</Text>
           <div className={styles.sensorBadge}>
-            <Badge color="red" size="sm">
+            <Badge variant="warning" size="sm">
               Unavailable
             </Badge>
           </div>
@@ -199,7 +206,7 @@ function ProductionHealthPanel({
         <div className={styles.sensorRow}>
           <Text className={styles.sensorName}>{sensorLabel("productionHealth")}</Text>
           <div className={styles.sensorBadge}>
-            <Badge color="red" size="sm">
+            <Badge variant="warning" size="sm">
               Unavailable
             </Badge>
           </div>
@@ -215,7 +222,7 @@ function ProductionHealthPanel({
           <div key={endpoint.name} className={styles.sensorRow}>
             <Text className={styles.sensorName}>{endpoint.name}</Text>
             <div className={styles.sensorBadge}>
-              <Badge color={endpoint.status === "healthy" ? "green" : "red"} size="sm">
+              <Badge variant={endpointVariant(endpoint.status)} size="sm">
                 {endpoint.status}
               </Badge>
             </div>
@@ -232,6 +239,182 @@ function ProductionHealthPanel({
   );
 }
 
+/**
+ * One Lighthouse score on its 0–100 scale. A score below the good band keeps
+ * its number and gains the band in words, so it is never read as fine and
+ * colour is never the only carrier. An unscored category is said, not zeroed.
+ */
+function LighthouseScoreCell({ score }: { score: LighthouseScore | null }) {
+  if (score == null) return <Text as="span">Not measured</Text>;
+  if (score.band === "good") return <Text as="span">{score.value}</Text>;
+  return (
+    <Text className={styles.lowScore}>
+      <Text as="span">{score.value}</Text>
+      <Badge variant={score.band === "poor" ? "error" : "warning"} size="sm">
+        {score.band === "poor" ? "Poor" : "Needs improvement"}
+      </Badge>
+    </Text>
+  );
+}
+
+const LIGHTHOUSE_COLUMNS = [
+  { key: "url", header: "Route" },
+  ...LIGHTHOUSE_CATEGORIES.map(({ key, label }) => ({
+    key,
+    header: label,
+    render: (route: LighthouseRoute) => <LighthouseScoreCell score={route[key]} />,
+  })),
+];
+
+/**
+ * Each matched route's moved categories as words plus a signed number, never
+ * colour alone. "No score changed" is only said of scores that were compared:
+ * with none scored on both sides the note says so, and a category scored on
+ * one side only is named rather than read as unchanged (#10359).
+ */
+function LighthouseTrendNotes({ trend }: { trend: LighthouseTrend }) {
+  const since =
+    trend.previousOn == null ? "the previous collection" : formatMeasuredAt(trend.previousOn);
+  const comparedCount = Object.values(trend.changes).reduce(
+    (count, byCategory) => count + Object.keys(byCategory).length,
+    0
+  );
+  const newlyScored = Object.entries(trend.newlyScored).flatMap(([url, byCategory]) =>
+    LIGHTHOUSE_CATEGORIES.flatMap(({ key, label }) =>
+      byCategory[key] == null ? [] : [`${url} ${label} ${byCategory[key]}`]
+    )
+  );
+  const noLongerScored = Object.entries(trend.noLongerScored).flatMap(([url, byCategory]) =>
+    LIGHTHOUSE_CATEGORIES.flatMap(({ key, label }) =>
+      byCategory[key] == null ? [] : [`${url} ${label} (was ${byCategory[key]})`]
+    )
+  );
+  const oneSided = newlyScored.length + noLongerScored.length > 0;
+  const lines = Object.entries(trend.changes).flatMap(([url, byCategory]) =>
+    LIGHTHOUSE_CATEGORIES.flatMap(({ key, label }) => {
+      const delta = byCategory[key];
+      if (delta == null || delta === 0) return [];
+      const sign = delta > 0 ? "+" : "−";
+      return [
+        `${url} ${label}: ${delta > 0 ? "up" : "down"} ${Math.abs(delta)} (${sign}${Math.abs(delta)})`,
+      ];
+    })
+  );
+  return (
+    <div data-testid="lighthouse-trend">
+      {lines.length === 0 ? (
+        <Text className={styles.panelNote}>
+          {comparedCount === 0
+            ? `No score could be compared with ${
+                trend.previousOn == null ? since : `the collection from ${since}`
+              }.`
+            : `No ${oneSided ? "compared score" : "score"} changed since ${since}.`}
+        </Text>
+      ) : (
+        <>
+          <Text className={styles.panelNote}>Change since {since}, in points out of 100:</Text>
+          <ul>
+            {lines.map((line) => (
+              <li key={line}>
+                <Text as="span">{line}</Text>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {newlyScored.length > 0 && (
+        <Text className={styles.panelNote}>Newly scored: {newlyScored.join(", ")}.</Text>
+      )}
+      {noLongerScored.length > 0 && (
+        <Text className={styles.panelNote}>No longer scored: {noLongerScored.join(", ")}.</Text>
+      )}
+      {trend.newRoutes.length > 0 && (
+        <Text className={styles.panelNote}>
+          No earlier score for: {trend.newRoutes.join(", ")}.
+        </Text>
+      )}
+      {trend.droppedRoutes.length > 0 && (
+        <Text className={styles.panelNote}>
+          No longer measured: {trend.droppedRoutes.join(", ")}.
+        </Text>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The latest Lighthouse collection, one row per measured route (#9656). When
+ * the sensor entry also carries the collection before it, the change since
+ * then is stated under the table (#10350); with one collection, no trend is.
+ */
+function LighthousePanel({ lighthouse }: { lighthouse: LighthouseMetrics }) {
+  const captionId = useId();
+
+  if (!lighthouse.available) {
+    return (
+      <div data-testid="lighthouse-panel">
+        <div className={styles.sensorGrid}>
+          <div className={styles.sensorRow}>
+            <Text className={styles.sensorName}>{sensorLabel("lighthouse")}</Text>
+            <div className={styles.sensorBadge}>
+              <Badge variant="warning" size="sm">
+                Unavailable
+              </Badge>
+            </div>
+          </div>
+        </div>
+        {lighthouse.unavailableReason != null && (
+          <Text className={styles.panelNote}>{lighthouse.unavailableReason}</Text>
+        )}
+      </div>
+    );
+  }
+
+  if (lighthouse.routes.length === 0) {
+    return (
+      <div data-testid="lighthouse-panel">
+        <Text className={styles.panelNote}>No routes reported.</Text>
+      </div>
+    );
+  }
+
+  const routeCount = lighthouse.routes.length;
+
+  return (
+    <div data-testid="lighthouse-panel">
+      <div role="group" aria-labelledby={captionId}>
+        <Text id={captionId} className={styles.tableCaption}>
+          Lighthouse scores by route
+          {lighthouse.collectedOn == null
+            ? ""
+            : `, collected ${formatMeasuredAt(lighthouse.collectedOn)}`}
+          . Each score is out of 100; 90 or above is good.
+        </Text>
+        <Table<LighthouseRoute>
+          columns={LIGHTHOUSE_COLUMNS}
+          data={[...lighthouse.routes]}
+          rowKey={(route) => route.url}
+          density="compact"
+        />
+      </div>
+      {lighthouse.trend != null && <LighthouseTrendNotes trend={lighthouse.trend} />}
+      {lighthouse.belowGood.length === 0 ? (
+        <Text className={styles.panelNote}>Every score is 90 or above.</Text>
+      ) : (
+        // The routes are named here as well as in the table: on a narrow screen
+        // the table scrolls sideways, and a low score must not sit off-screen.
+        lighthouse.belowGood.map(({ label, urls }) => (
+          <Text key={label} className={styles.panelNote}>
+            {`${label} is below 90 on ${urls.length} of ${routeCount} ${
+              routeCount === 1 ? "route" : "routes"
+            }: ${urls.join(", ")}.`}
+          </Text>
+        ))
+      )}
+    </div>
+  );
+}
+
 function AcmmPanel({ acmm }: { acmm: AcmmMetrics }) {
   if (!acmm.available) {
     return (
@@ -239,7 +422,7 @@ function AcmmPanel({ acmm }: { acmm: AcmmMetrics }) {
         <div className={styles.sensorRow}>
           <Text className={styles.sensorName}>{sensorLabel("acmm")}</Text>
           <div className={styles.sensorBadge}>
-            <Badge color="red" size="sm">
+            <Badge variant="warning" size="sm">
               Unavailable
             </Badge>
           </div>
@@ -313,7 +496,7 @@ function PrCategoryBreakdownPanel({ breakdown }: { breakdown: PrCategoryBreakdow
       <div className={styles.sensorRow}>
         <Text className={styles.sensorName}>{sensorLabel("prCategoryMetrics")}</Text>
         <div className={styles.sensorBadge}>
-          <Badge color="red" size="sm">
+          <Badge variant="warning" size="sm">
             Unavailable
           </Badge>
         </div>
@@ -529,6 +712,11 @@ export function AiHealthPage() {
       </section>
 
       <section className={styles.section}>
+        <Heading level={2}>Lighthouse</Heading>
+        <LighthousePanel lighthouse={metrics.lighthouse} />
+      </section>
+
+      <section className={styles.section}>
         <Heading level={2}>PR Categories</Heading>
         <PrCategoryBreakdownPanel breakdown={metrics.prCategoryBreakdown} />
       </section>
@@ -563,7 +751,7 @@ export function AiHealthPage() {
                 )}
               </div>
               <div className={styles.sensorBadge}>
-                <Badge color={getSensorColor(sensor.available === true)} size="sm">
+                <Badge variant={getSensorVariant(sensor.available === true)} size="sm">
                   {formatSensorStatus(sensor.available === true)}
                 </Badge>
               </div>

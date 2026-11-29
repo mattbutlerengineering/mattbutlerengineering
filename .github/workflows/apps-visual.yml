@@ -63,6 +63,18 @@ on:
       - "scripts/visual-baselines.mjs"
       - ".github/workflows/apps-visual.yml"
 
+concurrency:
+  # A second push to a PR used to leave this workflow's first run executing to
+  # completion, spending runner-minutes on a verdict nothing reads while the
+  # account's concurrent-job cap held `CI Gate` in the queue (#10009). Measured
+  # 2026-11-28: 25 of 100 runs (11.4 h) were still running when a
+  # newer push arrived, spending 87 runner-min past it (20% of this
+  # workflow's runner time). Same key as adr-check/rialto-visual/secret-scan:
+  # `run_id` is unique per run, so a push to main (which publishes the
+  # baselines) gets a group of its own and is never cancelled.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -111,12 +123,10 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      # Named so it cannot be confused with the "Build marketing" step below:
-      # the sibling tests in scripts/__tests__ locate steps by a `^name` regex.
+      # No separate marketing `vite build`: the visual config's webServer builds
+      # its own frozen bundle into dist/visual and nothing reads dist (#10532).
       - name: Build the workspace dependencies marketing imports (dist exports)
         run: pnpm build --filter '@mbe/marketing^...'
-      - name: Build marketing (the visual config serves dist via vite preview)
-        run: pnpm --dir apps/marketing exec vite build
       - name: Install Playwright browsers
         run: pnpm --dir apps/marketing exec playwright install --with-deps chromium
       - name: Fetch the main-derived baseline

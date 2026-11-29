@@ -59,6 +59,8 @@ export interface CompareServicesProps {
   readonly onDirtyChange?: (dirty: boolean) => void;
   /** Opens Edit schedule for a row that has its own days or different hours. */
   readonly onEditSchedule?: (scheduleId: string) => void;
+  /** The guest preview title's level: 3 under a section's h2 (the default), 2 straight under a page's h1. */
+  readonly headingLevel?: 2 | 3;
 }
 
 /** Fields "Set selected to…" applies; an empty one leaves that field alone. */
@@ -134,7 +136,7 @@ export function CompareServices(props: CompareServicesProps) {
   const { config } = state;
   const { t } = useTranslation();
   const offerUndo = useAvailabilityUndo();
-  const saver = useScheduleSave(onStale);
+  const saver = useScheduleSave();
   const blockedId = useId();
 
   const options = useMemo(() => compareServiceOptions(config, serviceDate), [config, serviceDate]);
@@ -456,6 +458,7 @@ export function CompareServices(props: CompareServicesProps) {
         baseVersion={base?.version ?? state.version}
         held={held}
         idle={saver.conflicted ? "conflict" : "untouched"}
+        headingLevel={props.headingLevel}
       />
     </Stack>
   );

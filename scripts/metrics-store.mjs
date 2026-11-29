@@ -472,6 +472,25 @@ export function lastEntry(name, opts = {}) {
 }
 
 /**
+ * Read the row before the final one of a jsonl metric — what a "change since
+ * the previous collection" needs. Fewer than two rows → null.
+ *
+ * @param {string} name
+ * @param {{ root?: string; readFile?: (p: string) => string|null }} [opts]
+ * @returns {unknown|null}
+ */
+export function previousEntry(name, opts = {}) {
+  const meta = entryFor(name);
+  if (meta.format !== "jsonl") {
+    throw new Error(
+      `Metric "${name}" is a ${meta.format} — previousEntry() only reads jsonl history.`
+    );
+  }
+  const rows = read(name, opts);
+  return Array.isArray(rows) && rows.length > 1 ? rows[rows.length - 2] : null;
+}
+
+/**
  * Read a metric's weekly rollup. Missing file → null.
  *
  * @param {string} name

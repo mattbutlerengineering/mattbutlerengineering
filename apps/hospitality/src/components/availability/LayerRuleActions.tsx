@@ -40,11 +40,11 @@ function HoursScopeChoice(props: {
 
 /** Edit and Remove for the special hours behind a layer (ux.md F-SER). */
 function HoursLayerActions(props: LayerRuleActionsProps & { readonly rule: SpecialDateRule }) {
-  const { rule, date, day, venueId, state, waiting, reasonId, onFinished, onStale } = props;
+  const { rule, date, day, venueId, state, waiting, reasonId, onFinished } = props;
   const { t } = useTranslation();
   const format = useVenueFormat();
   const offerUndo = useAvailabilityUndo();
-  const rowSave = useScheduleSave(onStale, "availabilitySpecial.rowStranded");
+  const rowSave = useScheduleSave("availabilitySpecial.rowStranded");
   const [step, setStep] = useState<"scope" | "remove" | null>(null);
   const many = coversManyDates(rule);
   const subject = hoursSubject(rule, format, t);

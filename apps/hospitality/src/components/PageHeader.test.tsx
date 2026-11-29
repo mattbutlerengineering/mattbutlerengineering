@@ -96,6 +96,36 @@ describe("PageHeader", () => {
   });
 });
 
+describe("programmatic focus outline (#10263)", () => {
+  // jsdom does not apply CSS modules, so the rule is pinned from the source (same approach as below).
+  const css = readFileSync(
+    resolve(dirname(fileURLToPath(import.meta.url)), "PageHeader.module.css"),
+    "utf-8"
+  );
+
+  it("hides the outline on the tabindex=-1 title only, scoped under .header", () => {
+    const rules = [...css.matchAll(/([^{}]*)\{([^}]*outline:\s*none[^}]*)\}/g)];
+    expect(rules).toHaveLength(1);
+    const selector = rules[0]?.[1]?.replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    // :focus (not :focus-visible): script focus after a keyboard action would otherwise still draw the ring.
+    expect(selector).toBe('.header h1[tabindex="-1"]:focus');
+  });
+
+  it("still moves focus to the title for screen readers", () => {
+    render(<PageHeader title="Availability" />);
+    const h1 = screen.getByRole("heading", { level: 1 });
+    h1.focus();
+    expect(document.activeElement).toBe(h1);
+  });
+
+  it("leaves interactive controls in the aside without any outline override", () => {
+    const { container } = render(
+      <PageHeader title="Availability" aside={<button>Close</button>} />
+    );
+    expect(container.querySelector("button")).not.toHaveAttribute("tabindex", "-1");
+  });
+});
+
 describe("vertical spend above content (#6367 WO-3)", () => {
   const css = readFileSync(
     resolve(dirname(fileURLToPath(import.meta.url)), "PageHeader.module.css"),

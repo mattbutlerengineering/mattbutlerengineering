@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { jwtVerify } from "jose";
 import type * as WinBackStore from "../services/win-back-store.js";
@@ -8,6 +8,7 @@ import {
   ProviderRejectedError,
 } from "../notifications/provider-rejected-error.js";
 import type { DomainServices } from "../services/domain-services.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -57,10 +58,30 @@ const notificationPort = { sendWinBack: vi.fn() };
 describe("win-back send record (#8041)", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  // One app for the file: its services and notification port are injected
+  // mocks set up again in beforeEach and cleared after every test, and
+  // perTestClientIp gives each test its own rate-limit bucket.
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env.AUTH_AUTHORITY = "https://test.auth0.com";
     process.env.AUTH_AUDIENCE = "https://api.example.com";
     process.env.AUTH_BYPASS_IN_TESTS = "true";
+    app = await buildApp({
+      logger: false,
+      services: { guestService, venueService },
+      notificationPort: notificationPort as never,
+    });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    nextTest();
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: { sub: "auth0|user-123", email: "test@example.com", email_verified: true },
       protectedHeader: { alg: "RS256" },
@@ -72,16 +93,9 @@ describe("win-back send record (#8041)", () => {
       ianaTimezone: "America/Los_Angeles",
     } as never);
     notificationPort.sendWinBack.mockResolvedValue(undefined);
-    app = await buildApp({
-      logger: false,
-      services: { guestService, venueService },
-      notificationPort: notificationPort as never,
-    });
-    await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
   });
 

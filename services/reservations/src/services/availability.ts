@@ -8,7 +8,8 @@ import type {
 } from "@mbe/types";
 import {
   addDays,
-  listSlots,
+  blockedTableIdsAt,
+  shadowListSlots,
   serviceDayInstant,
   type BookingSnapshot,
   type Slot,
@@ -137,17 +138,29 @@ function dayView(snapshot: BookingSnapshot, date: string): BookingSnapshot {
   };
 }
 
+const CONSOLE_LOGGER: SnapshotLogger = {
+  warn: (obj, msg) => console.warn(JSON.stringify({ level: "warn", msg, ...obj })),
+};
+
 /** Every online seating of the date, and those a guest may book now (inside the booking window). */
 function listDay(
   loaded: LoadedSnapshot,
+  venueId: string,
   date: string,
   partySize: number,
   now: Date,
-  member = false
+  member = false,
+  logger: SnapshotLogger = CONSOLE_LOGGER
 ) {
   const { venueSettings } = loaded;
   const snapshot = dayView(loaded.snapshot, date);
-  const seatings = listSlots(snapshot, date, partySize, "online", now);
+  // Shadow mode (ADR-037): listSlots' answer stands; the pipeline's disagreements are logged.
+  const seatings = shadowListSlots(snapshot, date, partySize, "online", now, (mismatch) =>
+    logger.warn(
+      { venueId, channel: "online", date, minute: mismatch.slot.minute, reason: mismatch.reason },
+      "availability_pipeline_shadow_mismatch"
+    )
+  );
   // No table could ever seat the party: offer no times at all, as before the engine.
   if (filterSuitableTables(snapshot.tables, partySize).length === 0) {
     return { seatings, offered: [] };
@@ -156,7 +169,7 @@ function listDay(
   return { seatings, offered: seatings.filter((s) => isSlotInBookingWindow(s.start, window)) };
 }
 
-function noticesFor(loaded: LoadedSnapshot, date: string, seatingCount: number) {
+function noticesFor(loaded: LoadedSnapshot, date: string, seatingCount: number | (() => number)) {
   return dayNotices(
     loaded.snapshot,
     date,
@@ -178,7 +191,15 @@ async function getDayAvailability(
   const loaded = await loadOrNull(venueId, date, date, now, options);
   if (!loaded) return { slots: [] };
   const timed = { ...loaded, snapshot: withDuration(loaded.snapshot, partySize, durationOverride) };
-  const { seatings, offered } = listDay(timed, date, partySize, now, options.member);
+  const { seatings, offered } = listDay(
+    timed,
+    venueId,
+    date,
+    partySize,
+    now,
+    options.member,
+    options.logger
+  );
   const refusals = seatings.flatMap((s): SeatingRefusal[] =>
     s.reason ? [{ minute: s.minute, reason: s.reason === "no_table" ? "tables" : "pacing" }] : []
   );
@@ -227,10 +248,46 @@ async function getAvailableDates(
   if (!loaded) return dates.map((date) => ({ date, hasAvailability: false, slotCount: 0 }));
 
   return dates.map((date) => {
-    const { seatings, offered } = listDay(loaded, date, partySize, now, options.member);
+    const { seatings, offered } = listDay(
+      loaded,
+      venueId,
+      date,
+      partySize,
+      now,
+      options.member,
+      options.logger
+    );
     const slotCount = offered.filter((s) => s.available).length;
     const { closure } = noticesFor(loaded, date, seatings.length);
     return { date, hasAvailability: slotCount > 0, slotCount, ...(closure ? { closure } : {}) };
+  });
+}
+
+/**
+ * The closed dates in a range, each with its guest message: what the booking
+ * calendar disables. Same closures as {@link getAvailableDates}, but slots are
+ * listed only for a date a rule closes (a partial closure is still open if any
+ * online seating is left), so the cost no longer grows with every open day (#9971).
+ */
+async function getClosedDates(
+  venueId: string,
+  startDate: string,
+  endDate: string,
+  partySize: number,
+  options: ListingOptions = {}
+): Promise<{ date: string; closure: AvailabilityClosure }[]> {
+  const dates = rangeDates(startDate, endDate);
+  const lastDate = dates.at(-1);
+  const now = new Date();
+  const loaded = lastDate ? await loadOrNull(venueId, startDate, lastDate, now, options) : null;
+  if (!loaded) return [];
+
+  return dates.flatMap((date) => {
+    const seatingCount = () =>
+      listDay(loaded, venueId, date, partySize, now, options.member, options.logger).seatings
+        .length;
+    const { closure } = noticesFor(loaded, date, seatingCount);
+    return closure ? [{ date, closure }] : [];
   });
 }
 
@@ -247,8 +304,27 @@ async function findBestTable(
   const tables = await findSuitableTables(venueId, partySize);
 
   const { reservations, holds } = await fetchConflictData(venueId, date);
+  const blocked = await blockedTableIds(venueId, date, startTime);
 
-  return selectBestTable(tables, startTime, endTime, reservations, holds, new Date());
+  return selectBestTable(
+    tables.filter((t) => !blocked.has(t.id)),
+    startTime,
+    endTime,
+    reservations,
+    holds,
+    new Date()
+  );
+}
+
+/** The tables a venue block covers at `startTime`: a hold must not pick one the gate would refuse. */
+async function blockedTableIds(
+  venueId: string,
+  date: string,
+  startTime: Date
+): Promise<Set<string>> {
+  const now = new Date();
+  const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {});
+  return loaded ? blockedTableIdsAt(loaded.snapshot, startTime) : new Set();
 }
 
 // --- Helper functions ---
@@ -312,6 +388,7 @@ export const availabilityService = {
   generateTimeSlots,
   getDayAvailability,
   getAvailableDates,
+  getClosedDates,
   findBestTable,
   fetchConflictData,
 };

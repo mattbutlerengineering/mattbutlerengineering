@@ -3,12 +3,11 @@ import type { FastifyPluginAsync, FastifyRequest, preHandlerAsyncHookHandler } f
 import { requireAuth } from "@mbe/auth/fastify";
 import { createProblemDetails } from "@mbe/types";
 import {
-  buildFeedbackIssue,
-  createFeedbackIssue,
+  buildFeedbackReport,
   feedbackBodySchema,
   isFeedbackConfigured,
-  type FeedbackIssueInput,
-  type FeedbackIssueResult,
+  sendFeedbackToSentry,
+  type FeedbackReport,
 } from "../services/feedback-issue.js";
 
 /**
@@ -22,9 +21,9 @@ const FEEDBACK_RATE_LIMIT = { max: 5, timeWindow: "1 hour" } as const;
 const UNAVAILABLE_DETAIL = "Feedback is not available right now.";
 
 export interface FeedbackRouteOptions {
-  /** Test seam: files the issue. Defaults to the GitHub REST transport. */
-  readonly createIssue?: (input: FeedbackIssueInput) => Promise<FeedbackIssueResult>;
-  /** Test seam: whether the feedback token is present. */
+  /** Test seam: sends the feedback. Defaults to a Sentry User Feedback event. */
+  readonly sendFeedback?: (report: FeedbackReport) => void;
+  /** Test seam: whether Sentry is initialised. */
   readonly isConfigured?: () => boolean;
 }
 
@@ -32,7 +31,7 @@ export const feedbackRoutes: FastifyPluginAsync<FeedbackRouteOptions> = async (
   fastify,
   options
 ) => {
-  const createIssue = options.createIssue ?? ((input) => createFeedbackIssue(input));
+  const sendFeedback = options.sendFeedback ?? sendFeedbackToSentry;
   const isConfigured = options.isConfigured ?? (() => isFeedbackConfigured());
 
   // Per-user cap by hand after requireAuth: a route-level config.rateLimit would
@@ -89,19 +88,12 @@ export const feedbackRoutes: FastifyPluginAsync<FeedbackRouteOptions> = async (
       }
 
       try {
-        const issue = await createIssue(buildFeedbackIssue(parsed.data, userId));
-        // The reporter email goes only to the private server log, never the public issue.
-        request.log.info(
-          { issueNumber: issue.number, userId, replyTo: parsed.data.email },
-          "feedback issue filed"
-        );
-        return reply.code(201).send({
-          success: true,
-          data: { issueNumber: issue.number, url: issue.url },
-          error: null,
-        });
+        sendFeedback(buildFeedbackReport(parsed.data, userId));
+        // The reporter email goes only to Sentry and the private server log.
+        request.log.info({ userId, replyTo: parsed.data.email }, "feedback sent to Sentry");
+        return reply.code(202).send({ success: true, data: { accepted: true }, error: null });
       } catch (err) {
-        request.log.error({ err }, "feedback issue creation failed");
+        request.log.error({ err }, "feedback send failed");
         return reply
           .code(502)
           .send(

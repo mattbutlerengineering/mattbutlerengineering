@@ -62,9 +62,22 @@
   }
 }
 
+/* Phone: two half-width fields clip the phone placeholder at 375; stack name above phone. */
+@media (max-width: 767px) {
+  .fieldRow {
+    flex-direction: column;
+  }
+}
+
 /* Row controls stay finger-sized on touch screens and tablet-width viewports (NF INCLUSIVE, ≥ 44 × 44). */
 @media (pointer: coarse), (max-width: 1024px) {
   .actions > button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+
+  /* Party-size chips in the add form, same as the walk-in dialog's (#10038). */
+  .partySizeRow > button {
     min-block-size: 44px;
     min-inline-size: 44px;
   }

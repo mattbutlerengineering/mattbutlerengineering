@@ -117,9 +117,13 @@ export function classifyScheduledWorkflowHealth({
 
   const isFailure = (run) =>
     run.conclusion === "failure" || (cancelledCountsAsFailure && run.conclusion === "cancelled");
+  // A run with no conclusion yet (queued / in progress) is not evidence either
+  // way: counted, a merge burst's always-running head run breaks every streak
+  // (#10220). Same rule as `classifyFailureRate` below.
   const relevant = (runs ?? []).filter(
     (run) =>
-      !EXCLUDED_CONCLUSIONS.has(run?.conclusion) || (cancelledCountsAsFailure && isFailure(run))
+      Boolean(run?.conclusion) &&
+      (!EXCLUDED_CONCLUSIONS.has(run.conclusion) || (cancelledCountsAsFailure && isFailure(run)))
   );
 
   if (relevant.length < effectiveThreshold) {
@@ -297,7 +301,6 @@ export const MAIN_PUSH_WORKFLOW_FILES = [
   "e2e-screenshots.yml",
   "instruction-regression.yml",
   "post-merge.yml",
-  "release.yml",
   "rialto-visual.yml",
   "rialto-web-e2e.yml",
   "secret-scan.yml",
@@ -411,7 +414,14 @@ export function findMainPushWorkflows(workflowsDir) {
  * Pure: the `gh run list` args for the main-push arm. `--branch main --event
  * push` keeps PR runs out — they fail for PR-specific reasons and must not
  * count (same lesson as the `ciHealth` sensor's `--branch main` fix, #4538).
+ *
+ * The limit is a floor of `MAIN_PUSH_STREAK_FETCH_LIMIT`, not `threshold + 5`:
+ * a shared concurrency group cancels pending runs in a merge burst, and the
+ * classifier drops `cancelled` runs, so a narrow fetch left too few usable
+ * runs to see a red streak (#10220). Still one API call (one page is 100).
  */
+export const MAIN_PUSH_STREAK_FETCH_LIMIT = 50;
+
 export function mainPushRunArgs(workflowName, threshold) {
   return [
     "--workflow",
@@ -421,7 +431,7 @@ export function mainPushRunArgs(workflowName, threshold) {
     "--event",
     "push",
     "--limit",
-    String(threshold + 5),
+    String(Math.max(threshold + 5, MAIN_PUSH_STREAK_FETCH_LIMIT)),
     "--json",
     "conclusion,url,createdAt",
   ];
@@ -533,12 +543,19 @@ export function extractScheduleCrons(source) {
  * Deliberately conservative: any pattern this can't classify with confidence
  * returns `null` rather than guessing — a wrong guess would either miss a
  * real gap or flood `ci-fix` issues on a workflow that is actually fine.
- * Only the two shapes actually used by this repo's scheduled workflows are
- * supported:
+ * Supported shapes:
  *   - `min hour * * *` (fixed minute+hour, every day) -> 1
  *   - `min hour * * <dow>` (fixed day-of-week, not `*`) -> 7
- * Multiple schedule entries, wildcard/step/list fields, or any dom/month
- * constraint return `null` (undeterminable).
+ *   - `min * * * *` (hourly) -> 1/24
+ *   - `min *\/N * * *` (every N hours, 1 <= N <= 23) -> N/24
+ * Multiple schedule entries, minute wildcards/steps, hour lists/ranges, any
+ * dom/month constraint, or a dow constraint on a sub-daily hour return `null`
+ * (undeterminable).
+ *
+ * Staleness tolerance for sub-daily crons: `classifyRunRecency` adds
+ * `DEFAULT_OVERDUE_TOLERANCE_HOURS` (12h) to the period, so an hourly cron is
+ * flagged only after ~13h without a run — clearing GitHub's measured 5-7h
+ * scheduling delay and several skipped runs, so one delayed run never files.
  *
  * @param {string[]} crons
  * @returns {number|null}
@@ -551,8 +568,15 @@ export function estimateCronPeriodDays(crons) {
   const [minute, hour, dom, month, dow] = fields;
 
   const isFixed = (field) => /^\d+$/.test(field);
-  if (!isFixed(minute) || !isFixed(hour) || dom !== "*" || month !== "*") return null;
+  if (!isFixed(minute) || dom !== "*" || month !== "*") return null;
 
+  if (hour === "*" || /^\*\/\d+$/.test(hour)) {
+    const stepHours = hour === "*" ? 1 : Number(hour.slice(2));
+    if (dow !== "*" || stepHours < 1 || stepHours > 23) return null;
+    return stepHours / 24;
+  }
+
+  if (!isFixed(hour)) return null;
   if (dow === "*") return 1;
   return isFixed(dow) ? 7 : null;
 }
@@ -1017,7 +1041,7 @@ export function classifyFailureRate({
 
 /**
  * Pure: same as `mainPushRunArgs`, but for the failure-rate arm, which needs
- * a wider sample than the streak arm's `threshold + 5` to make a rate
+ * a wider sample than the streak arm's fetch to make a rate
  * meaningful (apps-visual.yml's real episode spans 156 runs over a week).
  */
 export function mainPushRateRunArgs(workflowName, minSample) {
@@ -1163,13 +1187,27 @@ function readFlag(args, name) {
  * git unavailable) — the classifier treats that as "cannot compare" and keeps
  * the previous detection behavior rather than suppressing it (#4291).
  *
- * Also returns undefined when the repo is a shallow clone: `git log -1 --
- * <path>` in a depth-1 checkout reports the single commit it has regardless
- * of whether that commit touched `path`, which makes every workflow's
- * "modified at" resolve to HEAD's date and silently suppresses every
- * genuine failing streak (#4502). This is belt-and-braces — the workflow's
- * checkout step should already fetch full history — so a shallow clone is
- * treated the same as any other "cannot compare" case, not a hard error.
+ * `git log -1 -- <path>` is never trusted in a shallow clone: in a depth-1
+ * checkout it reports the single commit it has regardless of whether that
+ * commit touched `path`, which makes every workflow's "modified at" resolve
+ * to HEAD's date and silently suppresses every genuine failing streak
+ * (#4502).
+ *
+ * Returning undefined there is NOT harmless, though, because undefined makes
+ * `allFailuresPrecede()` fail open and the `awaiting-rerun` guard is then
+ * structurally dead: not only in CI (whose checkout step does fetch full
+ * history) but in every cloud routine session, where the checkout is shallow
+ * by construction and nothing can change that. That is how #10130 was filed
+ * as a `ci-fix` / `ready` streak for `changelog.yml` whose single failing run
+ * (2026-11-01T15:57Z) predates its own fix commit b0f7f0e
+ * (2026-11-02T04:17:01Z) — exactly the false positive #4287/#4290 built the
+ * guard to prevent, costing a drain worker on an already-fixed bug.
+ *
+ * So a shallow clone falls back to the one source that is authoritative
+ * without local history: the file's newest commit per the GitHub API. If that
+ * cannot answer either (no `gh`, no network, no commits for the path, an
+ * unparseable body) the result is still undefined and the detection is still
+ * kept — a noisy detection is recoverable, a silently suppressed one is not.
  *
  * @param {string} workflowPath repo-relative path, e.g. `.github/workflows/ci.yml`
  * @param {{exec?: typeof execFileSync}} [deps]
@@ -1182,14 +1220,50 @@ export function resolveWorkflowModifiedAt(workflowPath, { exec = execFileSync } 
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
-    if (shallow === "true") return undefined;
 
-    const out = exec("git", ["log", "-1", "--format=%cI", "--", workflowPath], {
-      cwd: ROOT,
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    return out.length > 0 ? out : undefined;
+    if (shallow !== "true") {
+      const out = exec("git", ["log", "-1", "--format=%cI", "--", workflowPath], {
+        cwd: ROOT,
+        encoding: "utf-8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+      return out.length > 0 ? out : undefined;
+    }
+  } catch {
+    // git is unusable (absent, not a repo, failed) — the API may still answer.
+  }
+
+  return resolveWorkflowModifiedAtViaApi(workflowPath, { exec });
+}
+
+/**
+ * The newest commit date for `workflowPath` per the GitHub API — the fallback
+ * used when local history cannot answer (see `resolveWorkflowModifiedAt`).
+ *
+ * `{owner}/{repo}` placeholders are resolved by `gh` itself from the checkout's
+ * remote, so this needs no repo-resolution of its own. The body is parsed here
+ * rather than with `--jq` so a malformed response is a caught parse error, not
+ * a silently empty string.
+ *
+ * Every failure mode returns undefined, which keeps the caller's detection
+ * rather than suppressing it.
+ *
+ * @param {string} workflowPath
+ * @param {{exec?: typeof execFileSync}} [deps]
+ * @returns {string|undefined}
+ */
+export function resolveWorkflowModifiedAtViaApi(workflowPath, { exec = execFileSync } = {}) {
+  try {
+    const raw = exec(
+      "gh",
+      ["api", `repos/{owner}/{repo}/commits?path=${workflowPath}&per_page=1`],
+      { cwd: ROOT, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }
+    );
+    const commits = JSON.parse(raw);
+    if (!Array.isArray(commits) || commits.length === 0) return undefined;
+
+    const date = commits[0]?.commit?.committer?.date;
+    return typeof date === "string" && date.length > 0 ? date : undefined;
   } catch {
     return undefined;
   }
@@ -1213,13 +1287,26 @@ function main() {
   );
 
   const ghClient = createGhClient();
+
+  // Resolved once per workflow path, not once per orchestrator: all three
+  // (scheduled, deploy, main-push) ask for every workflow before classifying
+  // it, and in a shallow checkout each miss is a network round-trip. Same
+  // reason as `scheduledRunsCache` below.
+  const modifiedAtCache = new Map();
+  const getWorkflowModifiedAtCached = (workflowPath) => {
+    if (!modifiedAtCache.has(workflowPath)) {
+      modifiedAtCache.set(workflowPath, resolveWorkflowModifiedAt(workflowPath));
+    }
+    return modifiedAtCache.get(workflowPath);
+  };
+
   const commonDeps = {
     threshold,
     searchCiFixIssues: () =>
       ghClient.issue.list(["--label", "ci-fix", "--state", "all", "--json", "number,title"]),
     ...ghIssueDeps(ghClient),
     log: (msg) => console.error(msg),
-    getWorkflowModifiedAt: (workflowPath) => resolveWorkflowModifiedAt(workflowPath),
+    getWorkflowModifiedAt: getWorkflowModifiedAtCached,
   };
 
   // Memoized so the recency check below can reuse the exact same fetch

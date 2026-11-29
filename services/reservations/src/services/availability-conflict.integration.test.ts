@@ -11,7 +11,7 @@ import { saveAvailabilityConfig } from "./availability-commit.js";
  * Real-Postgres proof for #8093: a version-conflict names every change between the draft's version
  * and the current one, ordered by the version each produced, bounded however stale the draft is.
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it. Shares the FORCE-toggling
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it. Shares the FORCE-toggling
  * suites' advisory lock so it never sees their window.
  */
 const DATABASE_URL = process.env.DATABASE_URL;

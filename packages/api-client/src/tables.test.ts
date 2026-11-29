@@ -199,6 +199,17 @@ describe("TablesClient", () => {
     });
   });
 
+  describe("path encoding", () => {
+    it("encodes the id, since `client.call` interpolates it into the endpoint path", async () => {
+      mockFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+      await makeClient().delete("t/1 x");
+
+      const [url] = mockFetch.mock.calls[0]!;
+      expect(url).toBe("https://api.test.com/api/v1/tables/t%2F1%20x");
+    });
+  });
+
   describe("error handling", () => {
     it("propagates 404 errors", async () => {
       mockFetch.mockResolvedValueOnce(
@@ -220,6 +231,13 @@ describe("TablesClient", () => {
       mockFetch.mockResolvedValueOnce(jsonResponse({ data: { id: "t1" } }));
 
       await expect(makeClient().get("t1")).rejects.toBeInstanceOf(ApiValidationError);
+    });
+
+    it("throws ApiValidationError when list() receives the legacy demo-venue round shape (#10275)", async () => {
+      const legacy = { ...fakeTable, shapeMetadata: { shape: "round", radius: 30, x: 80, y: 80 } };
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: [legacy], pagination: fakePagination }));
+
+      await expect(makeClient().list()).rejects.toBeInstanceOf(ApiValidationError);
     });
 
     it("throws ApiValidationError when create() receives a malformed table", async () => {

@@ -174,6 +174,14 @@ Dispatch the Reviewer (per the [Reviewer Contract](../../../docs/agents/reviewer
 
 **On Reviewer `"pass"` (score ≥ 7):**
 
+First run the guard as its own step (#10168):
+
+```bash
+node scripts/merge-guard.mjs check --pr <PR_NUMBER>
+```
+
+Exit 1 means do not run the merge below: `CI Gate` is not green on the current head, or no `tier:*` label exists. Only on exit 0:
+
 ```bash
 gh pr merge <PR_NUMBER> --squash --delete-branch
 CONSECUTIVE_FAILURES=0  # reset on successful fix
@@ -294,14 +302,12 @@ If everything is green: "CI is healthy. All recent runs passing, no PR check fai
 
 The CI pipeline (`.github/workflows/ci.yml`) has these jobs:
 
-| Job             | What It Checks                                                                                         | Failure Type                |
-| --------------- | ------------------------------------------------------------------------------------------------------ | --------------------------- |
-| `static-checks` | Steps: Lint, knip, Typecheck, Architecture Audit (`@mbe/cli`)                                          | `lint`/`typecheck`/escalate |
-| `repo-checks`   | Steps: Dependency Sync, instruction rot, doc freshness, antipattern ratchet, visual tolerance          | escalate                    |
-| `containers`    | Dockerfile lint and Trivy scans; runs only when a Dockerfile, lockfile or image build manifest changed | escalate                    |
-| `build`         | Full monorepo build, registry.json validation, catalog drift                                           | `build`/`drift`             |
-| `test`          | Vitest test suite with coverage                                                                        | `test`                      |
-| `migrations`    | Prisma migrations against test PostgreSQL database; PR-only dry-run steps                              | `migration`                 |
+| Job             | What It Checks                                                                                                                                                      | Failure Type                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `static-checks` | Steps: Lint, knip, Typecheck, Architecture Audit (`@mbe/cli`), Dependency Sync, instruction rot, doc freshness, antipattern ratchet, visual tolerance               | `lint`/`typecheck`/escalate |
+| `containers`    | Dockerfile lint and Trivy scans; runs only when a Dockerfile, lockfile or image build manifest changed                                                              | escalate                    |
+| `build`         | Full monorepo build, registry.json validation, catalog drift; also Prisma migrations against test PostgreSQL (PR-only dry-run steps) and the RLS integration suites | `build`/`drift`             |
+| `test`          | Vitest test suite with coverage                                                                                                                                     | `test`                      |
 
 Common failure patterns:
 

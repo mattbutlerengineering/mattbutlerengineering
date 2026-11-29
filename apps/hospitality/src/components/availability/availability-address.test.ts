@@ -4,8 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   availabilityPath,
   dialogSearch,
-  isBookingRulesPage,
-  isHistoryPage,
   isTodaysPage,
   legacyRedirect,
   parseAvailabilityEntry,
@@ -24,11 +22,16 @@ const MOUNTED: readonly string[] = [
   "/availability/booking-rules",
   "/availability/calendar",
   "/availability/closures",
+  "/availability/floor-plans",
+  "/availability/floor-plans/fp-1",
+  "/availability/floor-plans/a%20b%2Fc",
   "/availability/history",
   "/availability/hours",
   "/availability/seasonal",
+  "/availability/seasonal/compare",
   "/availability/seasonal/new",
   "/availability/seasonal/sch-1",
+  "/availability/special-dates",
 ];
 const pathOf = (address: string): string => address.split("?")[0] ?? "";
 
@@ -44,8 +47,8 @@ describe("availabilityPath", () => {
     [{ view: "seasonal", screen: "new", copy: "sch-1" }, "/availability/seasonal/new?copy=sch-1"],
     [{ view: "seasonal", screen: "new" }, "/availability/seasonal/new"],
     [{ view: "seasonal", screen: "edit", scheduleId: "sch-1" }, "/availability/seasonal/sch-1"],
-    [{ view: "seasonal", screen: "compare" }, "/availability/calendar?tab=schedules"],
-    [{ view: "specialDates" }, "/availability/calendar?tab=special"],
+    [{ view: "seasonal", screen: "compare" }, "/availability/seasonal/compare"],
+    [{ view: "specialDates" }, "/availability/special-dates"],
     [{ view: "closures" }, "/availability/closures"],
     [{ view: "closures", from: "setup" }, "/availability/closures?from=setup"],
     [{ view: "calendar" }, "/availability/calendar?tab=calendar"],
@@ -55,6 +58,9 @@ describe("availabilityPath", () => {
     ],
     [{ view: "bookingRules" }, "/availability/booking-rules"],
     [{ view: "history" }, "/availability/history"],
+    [{ view: "floorPlans" }, "/availability/floor-plans"],
+    [{ view: "floorPlans", floorPlanId: "fp-1" }, "/availability/floor-plans/fp-1"],
+    [{ view: "floorPlans", floorPlanId: "a b/c" }, "/availability/floor-plans/a%20b%2Fc"],
     // The Availability map is retired (#10032): its old target lands on the hub.
     [{ view: "map" }, "/availability"],
   ];
@@ -74,6 +80,7 @@ describe("availabilityPath", () => {
         "bookingRules",
         "calendar",
         "closures",
+        "floorPlans",
         "history",
         "hours",
         "hub",
@@ -222,39 +229,6 @@ describe("isTodaysPage", () => {
   );
 });
 
-describe("isBookingRulesPage", () => {
-  it.each([
-    "/availability/booking-rules",
-    "/availability/booking-rules/",
-    "/Availability/Booking-Rules",
-  ])("is true for %s", (pathname) => {
-    expect(isBookingRulesPage(pathname)).toBe(true);
-  });
-
-  it.each(["/availability", "/availability/calendar", "/booking-rules"])(
-    "is false for %s",
-    (pathname) => {
-      expect(isBookingRulesPage(pathname)).toBe(false);
-    }
-  );
-});
-
-describe("isHistoryPage", () => {
-  it.each(["/availability/history", "/availability/history/", "/Availability/History"])(
-    "is true for %s",
-    (pathname) => {
-      expect(isHistoryPage(pathname)).toBe(true);
-    }
-  );
-
-  it.each(["/availability", "/availability/booking-rules", "/history"])(
-    "is false for %s",
-    (pathname) => {
-      expect(isHistoryPage(pathname)).toBe(false);
-    }
-  );
-});
-
 describe("readAvailabilityAddress", () => {
   const read = (search: string) => readAvailabilityAddress({ search });
   const none = { close: null, pause: false, from: null };
@@ -353,7 +327,7 @@ describe("legacyRedirect", () => {
   const rows: readonly (readonly [string, string])[] = [
     ["?tab=schedules", "/availability/hours"], // final
     ["?tab=calendar", "/availability/calendar?tab=calendar"], // /availability/calendar
-    ["?tab=special", "/availability/calendar?tab=special"], // /availability/special-dates
+    ["?tab=special", "/availability/special-dates"], // final
     ["?action=addSchedule", "/availability/seasonal/new"], // final
     ["?closeSection=sec-bar", "/availability?close=section:sec-bar"], // final (C2.4)
   ];
@@ -392,7 +366,7 @@ describe("legacyRedirect", () => {
 
   it("combines a tab, an action and a section", () => {
     expect(legacyRedirect("?tab=special&closeSection=sec-1&from=setup")).toBe(
-      "/availability/calendar?tab=special&close=section:sec-1&from=setup"
+      "/availability/special-dates?close=section:sec-1&from=setup"
     );
     expect(legacyRedirect("?tab=schedules&action=addSchedule")).toBe("/availability/seasonal/new");
   });

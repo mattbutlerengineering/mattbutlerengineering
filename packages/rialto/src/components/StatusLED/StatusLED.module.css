@@ -6,12 +6,12 @@
 
   /* Precision housing: 
      - 0 0 0 2px var(--rialto-surface) is the "ring" separating it from the background
-     - inset 0 0 1px rgb(0 0 0 / 0.35) is the depth of the recessed hole
+     - inset 0 0 1px var(--rialto-border-strong) is the depth of the recessed hole
      - 0 0 6px currentColor is the initial halo
   */
   box-shadow:
     0 0 0 2px var(--rialto-surface),
-    inset 0 0 1px rgb(0 0 0 / 0.35),
+    inset 0 0 1px var(--rialto-border-strong),
     0 0 6px currentColor;
 
   transition: all var(--rialto-duration-fast) var(--rialto-ease-precision);
@@ -71,7 +71,7 @@
   color: transparent;
   box-shadow:
     0 0 0 2px var(--rialto-surface),
-    inset 0 0 2px rgb(0 0 0 / 0.4);
+    inset 0 0 2px var(--rialto-border-strong);
 }
 
 /* ── Breathing Animation ─────────────────────── */
@@ -86,13 +86,13 @@
   100% {
     box-shadow:
       0 0 0 2px var(--rialto-surface),
-      inset 0 0 1px rgb(0 0 0 / 0.35),
+      inset 0 0 1px var(--rialto-border-strong),
       0 0 6px currentColor;
   }
   50% {
     box-shadow:
       0 0 0 2px var(--rialto-surface),
-      inset 0 0 1px rgb(0 0 0 / 0.35),
+      inset 0 0 1px var(--rialto-border-strong),
       0 0 10px currentColor;
   }
 }

@@ -31,6 +31,7 @@ vi.mock("./database.js", async () => {
   });
 });
 
+import * as availability from "@mbe/availability";
 import { availabilityService, fetchConflictData } from "./availability.js";
 import { prisma } from "./database.js";
 import { bookableTableWhere } from "./bookable-tables.js";
@@ -921,6 +922,31 @@ describe("availabilityService.getDayAvailability", () => {
     expect(day).not.toHaveProperty("closure");
   });
 
+  it("runs listSlots' pipeline in shadow mode and logs a disagreement without changing the answer", async () => {
+    stubOpenVenue();
+    const plain = await availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2);
+    stubOpenVenue();
+    const spy = vi
+      .spyOn(availability, "shadowListSlots")
+      .mockImplementation((snap, date, party, channel, now, onMismatch) => {
+        onMismatch({ slot: { minute: 1020 }, reason: "pipeline says no" } as never);
+        return availability.listSlots(snap, date, party, channel, now);
+      });
+    const logger = { warn: vi.fn() };
+
+    const day = await availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2, undefined, {
+      logger,
+    });
+
+    expect(spy).toHaveBeenCalled();
+    expect(day.slots).toEqual(plain.slots);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ venueId: VENUE_ID, reason: "pipeline says no" }),
+      "availability_pipeline_shadow_mismatch"
+    );
+    spy.mockRestore();
+  });
+
   it("is closed, and logs a warning, when the legacy hours cannot be read", async () => {
     stubOpenVenue({ operatingHours: { version: 7 } });
     const logger = { warn: vi.fn() };
@@ -958,6 +984,28 @@ describe("availabilityService.findBestTable", () => {
 
     expect(result).not.toBeNull();
     expect(result!.id).toBe("t-small");
+  });
+
+  it("never picks a table a block covers at that time", async () => {
+    const tables = [
+      makePrismaTable({ id: "t-blocked", priority: 10 }),
+      makePrismaTable({ id: "t-open", priority: 5 }),
+    ];
+    vi.mocked(prisma.table.findMany).mockResolvedValueOnce(tables as never);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([] as never);
+    vi.mocked(prisma.reservationHold.findMany).mockResolvedValueOnce([] as never);
+    // The snapshot load that follows: the venue's rules, with one table blocked all day.
+    stubOpenVenue();
+    vi.mocked(prisma.dateRule.findMany).mockResolvedValueOnce([
+      closureRow({ targetKind: "tables", endsOn: null, tables: [{ tableId: "t-blocked" }] }),
+    ] as never);
+
+    const start = new Date("2026-05-05T18:00:00Z");
+    const end = new Date("2026-05-05T19:15:00Z");
+
+    const result = await availabilityService.findBestTable(VENUE_ID, "2026-05-05", start, end, 2);
+
+    expect(result!.id).toBe("t-open");
   });
 
   it("skips tables with conflicting reservations", async () => {

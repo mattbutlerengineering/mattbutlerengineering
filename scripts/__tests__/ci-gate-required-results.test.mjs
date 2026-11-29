@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { evaluateRequiredResults, PASSING_RESULTS } from "../ci-gate-required-results.mjs";
@@ -15,11 +15,8 @@ function needs({ hasCode = "true", results = {} } = {}) {
   const base = {
     prepare: { result: "success", outputs: { has_code: hasCode } },
     "static-checks": { result: "success", outputs: {} },
-    "repo-checks": { result: "success", outputs: {} },
     build: { result: "success", outputs: {} },
     test: { result: "success", outputs: {} },
-    migrations: { result: "success", outputs: {} },
-    "rls-integration": { result: "success", outputs: {} },
     "a11y-attribution": { result: "skipped", outputs: {} },
     "docs-format": { result: "skipped", outputs: {} },
   };
@@ -96,11 +93,8 @@ describe("evaluateRequiredResults", () => {
         results: {
           prepare: "skipped",
           "static-checks": "skipped",
-          "repo-checks": "skipped",
           build: "skipped",
           test: "skipped",
-          migrations: "skipped",
-          "rls-integration": "skipped",
         },
       })
     );
@@ -108,7 +102,7 @@ describe("evaluateRequiredResults", () => {
     expect(verdict.errors.join("\n")).toMatch(/prepare must succeed/);
   });
 
-  it.each(["static-checks", "repo-checks", "build", "test", "migrations", "rls-integration"])(
+  it.each(["static-checks", "build", "test"])(
     "fails when has_code is true but %s skipped (a leaf if: cannot quietly skip a check)",
     (job) => {
       const verdict = evaluateRequiredResults(
@@ -130,11 +124,8 @@ describe("evaluateRequiredResults", () => {
         hasCode: "false",
         results: {
           "static-checks": "skipped",
-          "repo-checks": "skipped",
           build: "skipped",
           test: "skipped",
-          migrations: "skipped",
-          "rls-integration": "skipped",
           "docs-format": "success",
         },
       })
@@ -171,6 +162,29 @@ describe("ci-gate-required-results CLI", () => {
     expect(run({ NEEDS_JSON: JSON.stringify(needs({ results: { prepare: "abandoned" } })) })).toBe(
       1
     );
+  });
+
+  // #10188: drafts skip CI. The gate still fails closed; it only explains why.
+  const runSkippedRoot = (isDraft) =>
+    spawnSync("node", [SCRIPT], {
+      env: {
+        ...process.env,
+        NEEDS_JSON: JSON.stringify(needs({ results: { prepare: "skipped" } })),
+        IS_DRAFT_PR: isDraft,
+      },
+      encoding: "utf8",
+    });
+
+  it("still fails a draft PR's skipped root, with a mark-ready hint", () => {
+    const result = runSkippedRoot("true");
+    expect(result.status).toBe(1);
+    expect(result.stdout).toMatch(/Draft PR: CI is skipped by design \(#10188\)/);
+  });
+
+  it("gives no draft hint on a non-draft run", () => {
+    const result = runSkippedRoot("false");
+    expect(result.status).toBe(1);
+    expect(result.stdout).not.toMatch(/Draft PR/);
   });
 
   it("exits 1 when NEEDS_JSON is missing or malformed", () => {

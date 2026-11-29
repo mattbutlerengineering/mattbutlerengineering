@@ -104,7 +104,7 @@ test.describe("Floor plan: live table status colors (#3803)", () => {
     const sse = await mockApi(page);
     await mockTableStatuses(page, "available");
 
-    await page.goto("floor-plans/fp_e2e_001");
+    await page.goto("availability/floor-plans/fp_e2e_001");
     await expect(page.getByRole("heading", { name: "Main Floor" })).toBeVisible();
     await expect(page.locator("canvas").first()).toBeVisible();
 
@@ -123,7 +123,7 @@ test.describe("Floor plan: live table status colors (#3803)", () => {
       .toBeGreaterThan(0);
 
     // "available" is rialto's success token — green-dominant in both themes
-    // (light #5e6a2e, dark #9aaa4c): green channel exceeds red.
+    // (light #5e692e, dark #9aaa4c): green channel exceeds red.
     expect(availableColor[1]).toBeGreaterThan(availableColor[0]);
 
     // Drive the transition: reservation moves into its seated window.
@@ -148,7 +148,7 @@ test.describe("Floor plan: live table status colors (#3803)", () => {
     const seatedColor = await sampleTableColor(page);
 
     // "seated" is rialto's error token — red-dominant in both themes
-    // (light #a94134, dark #e06050): red channel exceeds green, the
+    // (light #a94134, dark #e2695a): red channel exceeds green, the
     // opposite of the "available" sample above.
     expect(seatedColor[0]).toBeGreaterThan(seatedColor[1]);
   });

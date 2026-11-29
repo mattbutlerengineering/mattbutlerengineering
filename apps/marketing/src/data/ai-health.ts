@@ -126,6 +126,32 @@ export interface ProductionHealthSensor {
 }
 
 /**
+ * `lighthouse` sensor entry shape — see `scripts/sensors-registry.mjs`'s
+ * `lighthouse` registry entry, which reads the newest summary row written by
+ * `.github/workflows/lighthouse.yml`, plus `previous` — the row before it —
+ * once a second collection exists (#10350); with one row, nothing can state a trend.
+ * Scores are 0–1; a category Lighthouse could not score is absent.
+ */
+export interface LighthouseSensor {
+  readonly available: boolean;
+  readonly reason?: string;
+  readonly surface_count?: number;
+  readonly scored_count?: number;
+  readonly surfaces?: ReadonlyArray<{
+    readonly url?: string;
+    readonly scores?: Readonly<Record<string, number>>;
+    readonly last_audit?: string | null;
+  }>;
+  readonly previous?: {
+    readonly collected_on?: string | null;
+    readonly surfaces?: ReadonlyArray<{
+      readonly url?: string;
+      readonly scores?: Readonly<Record<string, number>>;
+    }>;
+  };
+}
+
+/**
  * Matches `buildReport()`'s output in `scripts/build-sensor-report.mjs`
  * exactly. `sensors` is a dynamic map keyed by each registry entry's
  * `reportKey` (or `id`) — only `queueEfficiency`, `reviewBurden`, and `acmm`
@@ -143,6 +169,7 @@ export interface SensorReport {
     readonly queueEfficiency?: QueueEfficiencySensor;
     readonly reviewBurden?: ReviewBurdenSensor;
     readonly productionHealth?: ProductionHealthSensor;
+    readonly lighthouse?: LighthouseSensor;
     readonly acmm?: AcmmSensor;
     readonly prCategoryMetrics?: PrCategoryMetrics;
   };
@@ -158,7 +185,7 @@ export interface SensorReport {
 
 export {
   formatSensorStatus,
-  getSensorColor,
+  getSensorVariant,
   formatPercent,
   formatTimestamp,
 } from "../utils/formatters.js";
@@ -217,6 +244,85 @@ export interface ProductionHealthMetrics {
     readonly latencyMs: number | null;
   }>;
   readonly healthyCount: number;
+}
+
+/**
+ * The four categories a Lighthouse summary row scores, keyed as the collector
+ * writes them (`scripts/metrics-summary-rows.mjs`), in the order shown.
+ */
+export const LIGHTHOUSE_CATEGORIES = [
+  { key: "performance", label: "Performance" },
+  { key: "a11y", label: "Accessibility" },
+  { key: "best-practices", label: "Best practices" },
+  { key: "seo", label: "SEO" },
+] as const;
+
+export type LighthouseCategoryKey = (typeof LIGHTHOUSE_CATEGORIES)[number]["key"];
+
+/** Lighthouse's own bands: 90–100 good, 50–89 needs improvement, 0–49 poor. */
+export type LighthouseBand = "good" | "needs-improvement" | "poor";
+
+/**
+ * The registry's reason when no summary row exists. Other sensors return the
+ * same code for their own summaries, so its wording stays out of the shared
+ * `SENSOR_GAP_EXPLANATIONS` map.
+ */
+const LIGHTHOUSE_SUMMARY_MISSING = "summary_missing";
+const LIGHTHOUSE_SUMMARY_MISSING_EXPLANATION =
+  "Needs a summary row from the weekly Lighthouse workflow; this report found none.";
+
+const LIGHTHOUSE_GOOD_MIN = 90;
+const LIGHTHOUSE_NEEDS_IMPROVEMENT_MIN = 50;
+
+/** A score on Lighthouse's 0–100 scale, with the band that number falls in. */
+export interface LighthouseScore {
+  readonly value: number;
+  readonly band: LighthouseBand;
+}
+
+/** One measured route. A category the row did not score is null, never 0. */
+export type LighthouseRoute = { readonly url: string } & {
+  readonly [K in LighthouseCategoryKey]: LighthouseScore | null;
+};
+
+/**
+ * Change since the previous collection. Routes are matched by URL; a category
+ * missing a score on either side has no entry, so it never reads as a change
+ * from zero.
+ */
+export interface LighthouseTrend {
+  /** Date (YYYY-MM-DD) of the previous collection, when it said. */
+  readonly previousOn: string | null;
+  /** Per matched route, the signed change in points for each category scored on both sides. */
+  readonly changes: Readonly<Record<string, Partial<Record<LighthouseCategoryKey, number>>>>;
+  /**
+   * Per matched route, the score now (0–100) of each category that had none in
+   * the previous collection (#10359). Routes with none are omitted.
+   */
+  readonly newlyScored: Readonly<Record<string, Partial<Record<LighthouseCategoryKey, number>>>>;
+  /**
+   * Per matched route, the score it had (0–100) of each category the previous
+   * collection scored and this one did not. Routes with none are omitted.
+   */
+  readonly noLongerScored: Readonly<Record<string, Partial<Record<LighthouseCategoryKey, number>>>>;
+  /** Routes measured now but not in the previous collection. */
+  readonly newRoutes: readonly string[];
+  /** Routes in the previous collection but not measured now. */
+  readonly droppedRoutes: readonly string[];
+}
+
+/** Safe view model for the lighthouse panel — empty when unavailable. */
+export interface LighthouseMetrics {
+  readonly available: boolean;
+  /** Why the sensor has no data, when it said. Null when available or unexplained. */
+  readonly unavailableReason: string | null;
+  /** Date (YYYY-MM-DD) of the collection the routes come from. */
+  readonly collectedOn: string | null;
+  readonly routes: ReadonlyArray<LighthouseRoute>;
+  /** Null unless the sensor carried a previous collection to compare with. */
+  readonly trend: LighthouseTrend | null;
+  /** Per category, the routes scoring below the good band. Categories with none are omitted. */
+  readonly belowGood: ReadonlyArray<{ readonly label: string; readonly urls: readonly string[] }>;
 }
 
 /**
@@ -296,6 +402,7 @@ export interface HealthMetrics {
   readonly queueEfficiency: QueueEfficiencyMetrics;
   readonly reviewBurden: ReviewBurdenMetrics;
   readonly productionHealth: ProductionHealthMetrics;
+  readonly lighthouse: LighthouseMetrics;
   readonly acmm: AcmmMetrics;
   readonly prCategoryBreakdown: PrCategoryBreakdownMetrics;
 }
@@ -376,6 +483,122 @@ function normalizeProductionHealth(sensors: Record<string, unknown>): Production
     collectedAt: readString(productionHealth.collected_at),
     endpoints,
     healthyCount: endpoints.filter((e) => e.status === "healthy").length,
+  };
+}
+
+/**
+ * A raw 0–1 Lighthouse score as the 0–100 number Lighthouse itself reports.
+ * Anything that is not a score in range is null, so the panel says "not
+ * measured" instead of printing a zero nobody measured.
+ */
+export function toLighthouseScore(raw: unknown): LighthouseScore | null {
+  if (typeof raw !== "number" || !(raw >= 0 && raw <= 1)) return null;
+  const value = Math.round(raw * 100);
+  const band =
+    value >= LIGHTHOUSE_GOOD_MIN
+      ? "good"
+      : value >= LIGHTHOUSE_NEEDS_IMPROVEMENT_MIN
+        ? "needs-improvement"
+        : "poor";
+  return { value, band };
+}
+
+/** A date string only when it parses; formatting an unparseable one throws at render. */
+function readDate(value: unknown): string | null {
+  const text = readString(value);
+  if (text == null || !/^\d{4}-\d{2}-\d{2}/.test(text)) return null;
+  return Number.isNaN(Date.parse(text)) ? null : text;
+}
+
+/** Builds the trend against the sensor's previous collection; null when it has none. */
+function normalizeLighthouseTrend(
+  lighthouse: Record<string, unknown>,
+  routes: ReadonlyArray<LighthouseRoute>
+): LighthouseTrend | null {
+  const previous = asRecord(lighthouse.previous);
+  const rawPrevious = Array.isArray(previous.surfaces) ? previous.surfaces : [];
+  const previousRoutes = rawPrevious
+    .map(asRecord)
+    .filter((s) => readString(s.url) != null)
+    .map((s) => {
+      const scores = asRecord(s.scores);
+      return {
+        url: readString(s.url) ?? "",
+        ...Object.fromEntries(
+          LIGHTHOUSE_CATEGORIES.map(({ key }) => [key, toLighthouseScore(scores[key])])
+        ),
+      } as LighthouseRoute;
+    });
+  if (previousRoutes.length === 0) return null;
+
+  const before = new Map(previousRoutes.map((route) => [route.url, route]));
+  const changes: Record<string, Partial<Record<LighthouseCategoryKey, number>>> = {};
+  const newlyScored: Record<string, Partial<Record<LighthouseCategoryKey, number>>> = {};
+  const noLongerScored: Record<string, Partial<Record<LighthouseCategoryKey, number>>> = {};
+  for (const route of routes) {
+    const earlier = before.get(route.url);
+    if (earlier == null) continue;
+    const routeChanges: Partial<Record<LighthouseCategoryKey, number>> = {};
+    const routeNewlyScored: Partial<Record<LighthouseCategoryKey, number>> = {};
+    const routeNoLongerScored: Partial<Record<LighthouseCategoryKey, number>> = {};
+    for (const { key } of LIGHTHOUSE_CATEGORIES) {
+      const now = route[key];
+      const then = earlier[key];
+      if (now != null && then != null) routeChanges[key] = now.value - then.value;
+      else if (now != null) routeNewlyScored[key] = now.value;
+      else if (then != null) routeNoLongerScored[key] = then.value;
+    }
+    changes[route.url] = routeChanges;
+    if (Object.keys(routeNewlyScored).length > 0) newlyScored[route.url] = routeNewlyScored;
+    if (Object.keys(routeNoLongerScored).length > 0) {
+      noLongerScored[route.url] = routeNoLongerScored;
+    }
+  }
+  const nowUrls = new Set(routes.map((route) => route.url));
+  return {
+    previousOn: readDate(previous.collected_on),
+    changes,
+    newlyScored,
+    noLongerScored,
+    newRoutes: routes.filter((route) => !before.has(route.url)).map((route) => route.url),
+    droppedRoutes: previousRoutes.filter((route) => !nowUrls.has(route.url)).map((r) => r.url),
+  };
+}
+
+/** Extracts the safe view model for the lighthouse panel from the raw sensor entry. */
+function normalizeLighthouse(sensors: Record<string, unknown>): LighthouseMetrics {
+  const lighthouse = asRecord(sensors.lighthouse);
+  const rawSurfaces = Array.isArray(lighthouse.surfaces) ? lighthouse.surfaces : [];
+  const surfaces = rawSurfaces.map(asRecord).filter((s) => readString(s.url) != null);
+  const routes = surfaces.map((surface): LighthouseRoute => {
+    const scores = asRecord(surface.scores);
+    return {
+      url: readString(surface.url) ?? "",
+      performance: toLighthouseScore(scores.performance),
+      a11y: toLighthouseScore(scores.a11y),
+      "best-practices": toLighthouseScore(scores["best-practices"]),
+      seo: toLighthouseScore(scores.seo),
+    };
+  });
+  const available = lighthouse.available === true;
+
+  return {
+    available,
+    unavailableReason: available
+      ? null
+      : lighthouse.reason === LIGHTHOUSE_SUMMARY_MISSING
+        ? LIGHTHOUSE_SUMMARY_MISSING_EXPLANATION
+        : (describeSensorGap(lighthouse) ?? readString(lighthouse.note)),
+    // Every surface of one row carries that row's date.
+    collectedOn: readDate(surfaces[0]?.last_audit),
+    routes,
+    trend: available ? normalizeLighthouseTrend(lighthouse, routes) : null,
+    belowGood: LIGHTHOUSE_CATEGORIES.map(({ key, label }) => ({
+      label,
+      urls: routes
+        .filter((route) => route[key] != null && route[key].band !== "good")
+        .map((route) => route.url),
+    })).filter(({ urls }) => urls.length > 0),
   };
 }
 
@@ -490,6 +713,7 @@ export function normalizeSensorReport(report: unknown): HealthMetrics {
     queueEfficiency: normalizeQueueEfficiency(sensors),
     reviewBurden: normalizeReviewBurden(sensors),
     productionHealth: normalizeProductionHealth(sensors),
+    lighthouse: normalizeLighthouse(sensors),
     acmm: normalizeAcmm(sensors),
     prCategoryBreakdown: normalizePrCategoryMetrics(sensors),
   };

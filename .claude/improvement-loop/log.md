@@ -1,77 +1,3 @@
-## 2026-11-14
-
-**queueEfficiency:** composite 0.907 (baseline n/a) — healthy
-**Difficulty distribution:** size:s:19, size:m:14, size:xs:20, size:xl:8, size:l:11
-**Issues filed:** 0
-
-## 2026-11-14 — mbe-evening (implement-queue)
-
-Phase 0 preflight: `main` green (0 failures in last 5 runs), `main-strictness.mjs` → `strict: true`, base-freshness → `fresh` (0 commits behind, ~2h old). No open PRs or `in-progress` issues needed straggler handling (merge train empty).
-
-Phase 1 claim: **0 issues claimed.** Only one `ready` issue existed (#8864 "Availability hierarchy"), and it carries `needs-human` — a page redefinition call ("this isn't really venue setup... redefine what it actually is"), not an independently implementable task. No batch composed, no workers dispatched, no `metrics/queue-telemetry.jsonl` rows to persist this iteration.
-
-## 2026-11-14 — mbe-evening (progress-tracker)
-
-### Metrics
-
-| Metric                                                    | Value                                                                  | Band                  |
-| --------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------- |
-| Created (7d, audit+ci-fix)                                | 40 (20 audit + 20 ci-fix)                                              | —                     |
-| Closed (7d, audit+ci-fix)                                 | 30 (16 audit + 14 ci-fix)                                              | —                     |
-| Closure Rate                                              | 75.0%                                                                  | Yellow (50-80%)       |
-| Time-to-Close (mean)                                      | ~13.4h                                                                 | Green (<24h)          |
-| Agent Success (has-pr/(has-pr+failed), snapshot)          | 4/4 = 100% (after this run's auto-retry)                               | Green (>70%)          |
-| CI Pass (main, last 20 runs, skipped excluded)            | 13/13 completed non-skipped = 100%                                     | Green                 |
-| Queue (ready, open)                                       | 2 (was 1 at Step-1 claim time; #8566 re-queued by this step)           | Green (<5)            |
-| Stale (ready>7d)                                          | 0                                                                      | Green                 |
-| Blocked (agent-failed, open)                              | 0 (was 1; auto-retried this run)                                       | Green                 |
-| Skipped (agent-skip, open)                                | 0                                                                      | Green                 |
-| Daily/7d Spend (attributed, `agent-spend/sessions.jsonl`) | $0 today, $2.44 (7d, 6 sessions)                                       | Green                 |
-| Queue worker usage (7d, `queue-telemetry.jsonl`)          | 6 sessions, 1,169,635 tokens, **cost unknown** (74 rows missing usage) | not $0 — unattributed |
-| Cost/Issue                                                | unknown (no attributed $ to divide)                                    | —                     |
-
-### Patterns
-
-- **Nothing to claim, for a legitimate reason.** Step 1 (implement-queue) found exactly one `ready` issue, and it's `needs-human`: "redefine what [the venue-setup page] actually is" is a product/design call, not a mechanical implementation task. Zero issues claimed is the correct outcome here, not a queue failure.
-- **`apps-visual.yml` ("Apps Visual Regression") instability persists into its 3rd day.** #8781 (51.5% failure rate) and #8780 (3 consecutive main-push failures) were already open and unresolved in yesterday's (2026-11-13) log entry; still open today. This is now a 3-day-consistent pattern per the skill's own threshold — flagging for the Owner rather than filing a `meta-improvement` issue myself this run, since the two tracking issues already exist and a third would just duplicate them.
-- **Stale `has-pr` labels on already-merged work.** #8817 and #8778 both carry `has-pr`, but their linked PRs (#8836, #8812) merged on 2026-11-13. Single-run observation, not filed — worth a label-hygiene sweep if it recurs.
-- Reverts (7d): 1 — within the >3/week alarm threshold, no action needed.
-
-### Recommendations
-
-- Apps Visual Regression (#8781/#8780) has now sat open and recurring for 3 days straight across two evening reports; worth the Owner's attention directly rather than another automated pass, since implement-queue keeps deprioritizing it as a global-zone `ci-fix` behind other work.
-- #8864 needs a human product decision on what the page becomes before it can be decomposed into `ready` agent work; it is correctly held, not stuck.
-- No new `meta-improvement` issue filed this run (2 max/run budget untouched) — the two candidate patterns above (visual-regression persistence, stale has-pr labels) are each single-additional-observation, not yet warranting a fresh issue over the existing trackers.
-
-### Skipped Issues
-
-0 open `agent-skip` issues — nothing to review.
-
-### Auto-retry
-
-Re-queued 1 stale `agent-failed` issue (3+ days, capped at 2/run) back to `ready`: #8566 (`api-failures: GET /api/v1/floor-plan-sections — p95 2182 ms`).
-
-## 2026-11-14 — mbe-ui-quality
-
-- **State:** `state.mjs checkout` exit 0, `source: branch` (head `874a43ca`, merged `origin/main` `249ed1f4`, resolved `metrics/ui-quality-ledger.jsonl` by rule). All three app builds succeeded — no `unreachable:build` rows.
-- **Routes:** 40 due / 40 captured / 40 audited (marketing 1, rialto-web 35, hospitality 4). 24 auth-gated rows marked `unreachable:auth`, never captured. Unjudged: 0. Dropped tells: 0.
-- **Browser:** resolved (`chrome-headless-shell` 1243). All three capture runs passed first time; no retries.
-- **Findings:** mechanical 0, judged 0. Every captured route read cleanly against the v1 rubric's judged tells — no agent-built face or semantic-a11y tells observed. Plan: 6 `close` actions, all `carrier: seed` with `issue: null` (seed-carried findings no longer observed), so no GitHub writes were needed to execute it. Issues created 0, reopened 0, commented 0. Seeds appended: 0.
-- **Calibration stamp: `stale`.** `calibration-status` returned exit 3 (stale); `rate.mjs pairs --calibration` exited 2 — `docs/ui-quality/calibration.json` still has no labelled pairs (the Verify-stage task where Matt labels ≥ 10 pairs is still outstanding). Logged, not retried. Re-queried status: still exit 3, so the fire ran `rate.mjs pairs` and recorded ratings: 14 pairs over 3 apps → hospitality 0, marketing 2.5, rialto-web 3.33. The `stale` stamp means agent-built findings stay suppressed in the plan — intended, and unchanged until the calibration set is labelled.
-- **Fix PR:** none — the plan carried no `fix_pr_candidate` (zero new findings to fix).
-- **P1 SLA:** 0 open `ui-quality:p1` issues; 0 breaches, 0 escalated.
-- **Coverage before this fire:** 100% (137/137, not provisional, 0 uncovered). Unchanged after.
-- **Notes:** `mcp__github__search_issues` does not exist in this sandbox and the `gh` CLI is barred for this routine, so issue state and the ui-quality label sweep came from `mcp__github__list_issues` (same REST surface, `hasNextPage: false` on both queries — 39 labelled issues read in full, every one of the 37 ledger issue numbers covered). No pipeline bugs; no stopped filing; no `blocker: no-browser`.
-
-## 2026-11-14 — mbe-learning-loop
-
-**Sensors:** 16/18 available (`e2eStability` not available; `queueEfficiency` query failed — `GET /repos/.../pulls/8576: fetch failed`). Status: ✅ Healthy. acmm L5 73/84, ciHealth 96% (24/25), mutationScore 99.07% PASS, flakyTests 0/13830, metricsFreshness 0 unhealthy (all 10 watched metrics fresh).
-**Regressions:** 0 detected, 0 issues created.
-**Verifications:** 5 checked (issues closed in last 48h: #8849, #8845, #8841, #8824, #8797) — 0 verified, 0 failed, 5 skipped (no matching verifier for labels / no completed CI runs / lighthouse inventory unavailable to verify against). Nothing reopened.
-**Skill proposals:** 0 (Saturday — Friday-only).
-**Threshold notes:** auto-tuner applied 1 adjustment (acmm headroom 1.662 → 1.674). 30d fix-effectiveness 6/123 (4.9%) looks low but is dominated by `skip` outcomes (115/123) from verifier data gaps, not actual fix failures — not treated as a fix-strategy signal this run. 30d false-positive rate (wontfix+invalid / created) 14/200 = 7.0%, well under the 30% loosen-threshold; issue-feedback budgets unchanged (all 7 categories <40% rejected, budget=3 each).
-**Notes:** GitHub GraphQL 403s (expected in CCR sessions, #5958) forced `queue-efficiency` and `collect-ai-issue-feedback.mjs`'s linked-PR lookup onto REST fallbacks; both degraded gracefully, no action needed.
-
 ## 2026-11-15 — mbe-evening (implement-queue)
 
 Phase 0 preflight: `main` green (0 failures in last 5 `gh run list` entries; `CI Gate` present and `success` on head `c581f21`). No `in-progress` issues from another session. None of the 6 open PRs belong to this queue (3 are `auto-merge`-labeled metrics/audit PRs from other automations with no linked issue; the other 3 carry `needs-review` and close issues that don't carry this queue's state labels) — nothing to gate or merge-train this run.
@@ -1192,3 +1118,170 @@ A full `pnpm lint` first failed in `@mbe/agent-service` with `Cannot find module
 **Coverage before this fire:** 99.3% (146/147, uncovered `rialto-web *`), `coverage.mjs` exit 1 (breach). After `ledger.mjs record`: 100% (146/146).
 
 **Blockers / pipeline bugs:** none. Browser resolved (`chrome-headless-shell`), all three capture runs passed (hospitality had no planned routes — all auth-gated).
+## 2026-11-28 — mbe-learning-loop
+
+**Sensors:** 19/19 available — ✅ Healthy (acmm L5 73/83, ciHealth 100% (1/1), mutationScore 98.21% PASS, 1 flaky (585213 runs), metricsFreshness 0 unhealthy, queueEfficiency composite 0.887).
+**Regressions:** 0 detected by sensor-report.mjs (`metrics/sensor-report.json` regressions array empty).
+**Sentry triage:** skipped — MCP token still expired (`find_organizations` → Authorization Expired), same as 2026-11-27.
+**Verifications:** 5 checked (48h window). 0 verified, 3 reopened, 2 skipped (#10088 no success/failure CI runs to verify against; #10098 Lighthouse inventory unavailable). All 3 reopens (#10093, #10071, #10058) were **false positives** traced to a real bug, not real regressions — see Fix PR below. Reclosed all three with an evidence comment after root-causing, each confirmed closed by an already-merged fix PR (#10095, #10100, #10068 respectively).
+
+### Fix PR (fix-protocol, not ticketed)
+
+`verifyBug()` in `scripts/verify-fixes.mjs` (the fallback verifier for plain `bug`-labeled issues) picked the first `completed` CI-workflow run regardless of `conclusion`, so a `cancelled` run — superseded by a later automation push under the `CI` workflow's own concurrency group (#3538) — read as a definite failure. Confirmed live: the last 10 push-triggered `CI` runs on `main` were all `cancelled` at the time (rapid successive automation merges), so this would have false-positived on every `bug`-labeled issue checked this fire, not just the three it hit. `verifyCiFix` already excludes `cancelled`/`skipped` for this exact reason (#6659); `verifyBug` never got the sibling fix.
+
+- **PR:** [#10146](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10146) `fix(scripts): verifyBug must not treat a cancelled CI run as a failure (mbe-learning-loop)`
+- TDD: 2 new tests added (abstain-on-cancelled-only, skip-past-leading-cancelled), both RED before the fix, GREEN after. Full suite 41/41 passing; lint clean; repo-wide lint+typecheck exit 0 (pre-existing warnings only).
+- Reviewed: `reviewer-verdict: pass (score 9, threshold 7)`, posted `reviewed-merge: 55401b6… PASS 9/10`, labeled `reviewed`. Diff touches only `scripts/verify-fixes.mjs` + its test — no guardrail-path files, so `reviewed` (not `needs-review`) per `docs/routines/fix-protocol.md`.
+- **Could not dispatch CI on the branch** — `gh api .../actions/workflows/ci.yml/dispatches` returned `403 Resource not accessible by integration` (no `actions: write` from this session, per `gotchas.md`'s CCR table). PR is currently `gate-missing`; left for `automation-pr-rescue.yml` / the next CI-health sweep to dispatch, per existing repo machinery — did not retry or work around it. Scheduled a 50-minute self-check-in to confirm it clears.
+- Did not merge or enable auto-merge (cloud auto-mode denies routine merges, #6125) — left to `reviewed-merge.yml` once `CI Gate` reads green, per protocol.
+- Fix PRs this fire: 1/2 (per-fire cap).
+
+**AI issue feedback:** budgets refreshed (90d window, 200 total across categories). `agent-failed` halved to budget 1 (50% rejection, n=2); all other categories default budget=3.
+**Skill proposals:** 0 — not the configured skill-extraction day (Friday; today is Saturday).
+**Threshold notes:** false positive rate (wontfix+rejected)/total over all-time feedback = 27.5% (43 wontfix + 12 rejected / 200) — healthy, under the 30% loosen-threshold line (down from 29.0% last run). Fix effectiveness (last 30d, non-skip verifications) = 66.7% (12/18) — below last run's 80% (12/15), but 3 of this window's non-skip entries are today's confirmed false positives from the `verifyBug` bug just fixed; excluding them gives 80% (12/15), flat with last run and above the 50% review-trigger line either way. No threshold-tuning action needed. `verify-fixes.mjs`'s own auto-tuner applied 2 headroom adjustments: `acmm` 1.974→1.999, `ci-fix` 1.315→1.321.
+
+## 2026-11-28 — mbe-learning-loop (11am PT fire)
+
+**Sensors:** 19/19 available — ✅ Healthy (acmm L5 73/83 criteria, ciHealth 100% (3/3), mutationScore 98.21% PASS (110/393 killed), 2 flaky (1,057,154 runs, 56 SHAs), metricsFreshness 0 unhealthy, queueEfficiency composite 0.897).
+**Regressions:** 0 detected by `sensor-report.mjs` (`metrics/sensor-report.json` regressions array empty) — no fix-protocol work triggered this fire.
+**Sentry triage:** skipped — `whoami` returned Authorization Expired, same as every prior fire this week.
+**Verifications:** 5 checked (48h window). 1 verified (#10371, `ci-fix: E2E Screenshots is flapping at 54.2% failures` — CI pass rate on main back to 100%, 3/3), 0 failed/reopened, 4 skipped (#10390, #10381 no matching verifier for their labels; #10379, #10377 no completed CI runs to verify against yet).
+**AI issue feedback:** budgets refreshed (90d window, 200-row sample). `sentry` halved to budget 1 (100% rejected, n=1 — a single data point, not a trend). All other categories (`audit`, `ci-fix`, `meta-improvement`, `feature`, `agent-failed`, `acmm`, `dependencies`) default budget=3.
+**Skill proposals:** 0 — not the configured skill-extraction day (Friday; today is Saturday).
+**Threshold notes:** false positive rate (wontfix+rejected)/total over all-time feedback = 41.5% (77 wontfix + 6 rejected / 200) — over the 30% loosen-threshold line, and a sharper jump than the 27.5%→29.0%→32.5% range the last three fires logged. Overwhelmingly concentrated in one category: `ci-fix` alone is 57/68 wontfix (83.8%), while its own `rejected`-only rate stays healthy at 4.4% — the budget-halving mechanism in `collect-ai-issue-feedback.mjs` keys on `rejected`, not `wontfix`, so `ci-fix`'s budget correctly stayed at 3 and nothing needs halving by that rule. This reads as the same "fix-forward" signal-uninformative pattern `prCategoryMetrics` already flags for `ci-fix`-adjacent categories (repeatedly-regenerated flap/health issues that get superseded and closed `wontfix` rather than genuinely rejected), not a new quality drop — and the 200-row sample is a fixed-size recent window, not a true 90-day population, so a single day's heavy `ci-fix` churn (issues: 200 created/200 closed in the last 7d per this fire's sensor report) can swing the ratio on its own. Not escalated to a threshold change this fire; flagging to watch whether it holds above 30% on the next fire once today's churn ages out of the window. Fix effectiveness (last 30d, non-skip verifications) = 68.4% (13/19) — healthy, above the 50% floor, no action. `verify-fixes.mjs`'s own auto-tuner applied 2 headroom adjustments: `acmm` 1.999→2, `ci-fix` 1.321→1.322.
+
+**Note:** this is the second `mbe-learning-loop` fire today — the first ran ~04:47Z (off-schedule; see that entry above and its "two concurrent instances" section) and already merged PR #10146 fixing `verifyBug`'s cancelled-CI-run bug. This fire is the regular ~19:11Z (11am PT) scheduled run; reported to the Owner as a possible duplicate-dispatch signal rather than acted on here, since the cause is in the RemoteTrigger configuration, not the repo.
+
+**Process finding, filed not fixed:** this fire's own metrics PR ([#10414](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10414)) was classified `tier:sensitive` by `tier-classifier.yml` — `scripts/tier-escalation.mjs`'s `isAgentInstructionPath()` sweeps every `.claude/**` path into T3 except the single carve-out `.claude/acmm/state.json`, so `.claude/improvement-loop/log.md` always lands T3, and `scripts/merge-queue-eligibility.mjs`'s `BLOCKED_TIER_LABELS` then blocks auto-merge regardless of the `has-pr` label. That contradicts this skill's own Step 6 ("metrics-only diffs auto-merge via the low-risk fast path") and `CLAUDE.md`'s routine instruction, which only makes sense if some path actually auto-merges this PR. Every daily `mbe-learning-loop`/`mbe-weekly-improve` metrics PR going forward needs the Owner's personal review until this is fixed. Not fixed in this fire — the fix is a tier-classification guardrail edit (`scripts/tier-escalation.mjs`, `docs/change-tiers.md`), which `docs/routines/fix-protocol.md` §3's hold list reserves for the Owner, and the exemption decision itself is a policy call (precedent: #5878 did the same for `.claude/acmm/state.json`). Filed [#10416](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10416) `ready-for-human`.
+
+## 2026-11-28 — mbe-weekly-improve
+
+**PR opened (step 2):** [#10169](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10169) — `fix(scripts): weekly improve 2026-11-28 — resolve a workflow's last-change date in a shallow clone`. Reviewed twice (pass 8 → defects fixed → pass 9, no issues). **Merged into `main` at 05:32:41Z as `4ecfc72`** by the `mattbutlerengineering` account; #10130 closed `completed` at 05:32:42Z. The squash carried both commits, and `scripts/scheduled-workflow-health.mjs` and its test on `main` are byte-identical to the reviewed head `6669e44` — so the full reviewed change landed and nothing was orphaned. **This session merged nothing** (it is instructed not to, and the auto-mode classifier denies it anyway, #6125).
+
+Two details recorded so the audit trail is unambiguous, asserting no cause:
+
+- **It merged before this fire's hand-off, which therefore did nothing.** The merge was 05:32:41Z; the `reviewer-verdict:` and `reviewed-merge:` comments and the `reviewed` label all landed at ~05:45Z, 13 minutes later, on an already-merged PR. The `reviewed` label shows a `labeled` timeline event at 05:45:22Z, after `merged` at 05:32:41Z and `head_ref_deleted` at 05:32:43Z.
+- **`CI Gate` never reported on the merged SHA.** On `6669e44` there were 18 check-runs — 10 `skipped`, 8 still in progress — and no `CI Gate` run or commit status at all (`/status` returns `pending` with an empty `statuses` array). The local gates were green and the content was reviewed at 9/10, so this is about the merge preceding its gate, not about unreviewed code landing. Consistent with the Owner merging by hand after the notification, exactly as the 2026-11-27 entry recorded; this session cannot distinguish that from an automation merging, so it asserts neither.
+
+An earlier reading of this sequence — that the hardening was pushed after the merge and silently lost, the failure mode #10184 describes — was **wrong and is corrected here**: `6669e44` was committed 05:31:16Z, before the 05:32:40Z squash, and the byte-identical comparison above confirms it landed.
+
+**Cadence note.** The cron is `CRON_TZ=America/Los_Angeles 0 7 * * 5` (Fri 7:00am PT), and the previous fire was logged 2026-11-27. This one fired Sat 2026-11-28 ~04:47Z, roughly 14 h after it, so it is off-cycle — a day's drift, not a week's. Recorded because the usual week of accumulated findings was not available, which shaped what there was to find.
+
+### Analysis (step 1)
+
+No `improve` / `improve-codebase-architecture` skill exists in the checkout (they are `idea-to-prod` plugin skills and do not load in cloud routines, #6332), so the equivalent analysis was run directly:
+
+| Check                                        | Result                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node scripts/run-repo-audit.mjs`            | 36 of 37 verified, 1 `UNVERIFIED` (`check-ready-label-exclusive`, the known `gh`-unreachable gap tracked by #9924 — the `UNVERIFIED` outcome last week's fire shipped is live and working as designed)                                                                                                |
+| `node plugins/acmm/scripts/audit.js`         | **L5**; L4 7/7, L5 6/7 (margin 1), L6 3/7. All five behavioral gates pass (flake 1.6%, agent-PR acceptance 99.1%, revert 0.3%, human-touch 1.6%)                                                                                                                                                      |
+| `pnpm check:boundaries` / `depcruise`        | Pass; 1 advisory `no-orphans` warning, already being fixed by #10129 — skipped, not duplicated                                                                                                                                                                                                        |
+| `node scripts/metrics-freshness.mjs`         | exit 1 on `queue-telemetry cost coverage: uninstrumented`. **Investigated and dismissed as a defect:** `uninstrumented` is a deliberate blocked-state finding (#5627, #9098, #9238) routed to its own dedupe key, with `BLOCKED_STATES` and the exit code documented as intended. Working as designed |
+| `node scripts/scheduled-workflow-health.mjs` | 1 failing-streak (`Generate Changelog`), 1 flapping (`E2E Screenshots`) — both became this fire's findings                                                                                                                                                                                            |
+
+### Finding implemented
+
+- **The `awaiting-rerun` guard is structurally dead in every cloud routine session.** `resolveWorkflowModifiedAt()` returns `undefined` whenever the checkout is shallow — correct on its own terms (#4502: `git log -1 -- <path>` in a depth-1 clone reports the single commit it has regardless of whether it touched the path). But `undefined` makes `allFailuresPrecede()` fail open, so the guard built for #4287/#4290 cannot fire where the checkout is shallow by construction and no workflow setting can change it.
+- **It was filing false positives right now.** [#10130](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10130) (`ci-fix`, `ready`) was filed today at 04:50Z for `Generate Changelog`, whose **only** failing scheduled run (2026-11-01T15:57Z) predates the fix for that exact failure — `b0f7f0e`, 2026-11-02T04:17:01Z (#8080). The run's log confirms the pre-fix code: old error text, none of the narrowing loop's output. It was not filed by `scheduled-workflow-health.yml` (full history, guard working, last run 2026-11-27T17:56Z) but by a cloud session running the detector directly. A `ready` label means the drain would have spent a worker on an already-fixed bug.
+- **Fix:** a shallow clone falls back to the file's newest commit per the GitHub API, which needs no local history. git is still never trusted when shallow, every fallback failure mode still returns `undefined` and still _keeps_ the detection, and CI with full history keeps the git path with zero API calls.
+- **Measured before/after in this same shallow checkout:** `resolveWorkflowModifiedAt('.github/workflows/changelog.yml')` `undefined` → `2026-11-02T04:17:01Z`; `Generate Changelog` `failing-streak` → `awaiting-rerun` with the suppression log line. A full before/after diff of every workflow verdict showed **exactly one** status change from the diff (two others moved `insufficient-history → healthy` between samples — a path decided before the guard, i.e. live run data, not this change).
+- **TDD:** 6 new tests, confirmed RED (2 failed / 6 passed — new behaviour failing while every preserved invariant passed), GREEN after. Review then found the #4502 invariant was named but not _pinned_, since the tests modelled an illegal git call as a throw that the new catch swallows and the fallback masks; a negative assertion was added and **verified against the reviewer's exact mutant** (hoisting `git log` above the shallow check gives 1 failed / 155 passed).
+- **Same-class sweep:** this was the only shallow-clone guard in `scripts/` that fails open silently. `check-rialto-changeset.mjs` (`classifyBaseFailure` returns a distinct `isShallow` outcome) and `ui-quality/state.mjs`/`ledger.mjs` (report `"shallow"` explicitly) already classify the state rather than discarding it. Class closed; no sweep issue filed.
+- **Gates:** every exit code read **unpiped** — `pnpm lint` 0 (49/49), `pnpm typecheck` 0 (49/49), scripts suite 0 (386 files, 7185/7185), `pnpm regen --check` 0, prettier clean, ADR clean, ratchet at baseline on all 8 patterns.
+
+### Issues filed (step 3)
+
+- [#10170](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10170) `ready` — **`locale-sweep.spec.ts` fails `fr-CA help/availability` on correctly translated French text.** `matcherFor()` turns every `{{placeholder}}` into `.+?`, so en-US `"Date {{n}}: {{name}}"` compiles to `^Date .+?: .+?$` and matches any French sentence starting with "Date" that contains a colon ("Date" is the same word in French; the only other literal is the colon). Proved deterministically against the real `matcherFor` logic without Playwright: the fr-CA prose matches, the true positive `Date 1: Lunch` also matches, and a `\d+` matcher for the numeric placeholder keeps the true positive while dropping the false one. Confirmed it is **not** a catalog defect — no French text has leaked into en-US (whole catalog contains 2 accented characters).
+  **Filed rather than fixed** per fix-protocol §4: the fix changes the sensitivity of the localization safety net across three locales and cannot be verified here — `locale-sweep.spec.ts` is an authenticated Playwright spec needing `E2E_AUTH*` secrets (0 present in this sandbox) and a live backend. A loosening that silently stops catching real untranslated text is strictly worse than the current false positive.
+- Commented the root cause on [#10132](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10132) (`E2E Screenshots` flapping 43.8%, 42/96 runs) rather than filing a duplicate, and stated that #10170 will **not** close it: the same run carries a second, distinct failure (`expect(page.getByTestId("close-primary")).toContainText(" – ")`) that is not root-caused and needs its own pass.
+
+### Weekly eval checkpoint (step 4)
+
+**Exit 0** — a genuine scored run (read from the `EVAL_EXIT=` line, not the shell's trailing `echo`). Row appended to `.metrics-data/eval-reports.jsonl` (`runId: eval-1406`, 2026-11-28T05:32:56Z) and pushed unedited to the `metrics-data` branch via `node scripts/metrics-data.mjs push -m "chore(metrics): eval baseline 2026-11-28"` (direct push, no PR; rejected on attempt 1, rebased, pushed on attempt 2).
+
+- `5 tasks · passRate 80.0% · meanScore 95.0% · meanTurns 12.0 · meanCostUsd $0.39` (`costBasis: api-equivalent` — CLI-reported, not billed spend; subscription login, so plan quota).
+- **Flat against 2026-11-27 and 2026-11-20** (both 80.0% / 95.0%). All three rows are post-judge-wiring (#6846) and directly comparable — no slow-drift regression, so no regression issue filed.
+- `nonRunCount` 0, no `sessionErrors` on any task, and `deterministic` all true on all five (`withinBudget`, `testsPass`, `typecheckPass`, `lintPass`). No scored-failure row to quote.
+- **The one failure is a pre-fix measurement, not a persisting defect — and no issue was filed.** `eval-dep-bump-js-yaml` scored 0.75 for the sixth consecutive judged run, and the judge's own words name the cause: _"An empty diff indicates none of these steps were performed... that would still require explicit confirmation (a note or verification output) which is not present."_ That is #9926's structural diagnosis exactly. #9926 was closed 2026-11-27 by #9928 (which does push an `## Agent Summary` into the judge prompt, and is in this checkout), the symptom persisted, and **#10173 merged at 05:27:31Z today** — while this checkout's `origin/main` is `68bc7b5` from **04:41:55Z** and the eval ran 04:47Z–05:32Z. So the fix was not in the tree this run measured. Next week's row is the first that can clear it. Worth noting the symmetry with this fire's own PR: failing evidence predating its fix.
+- Judge confidence on that task moved **0.2 → 0.95** versus last week. The 2026-11-27 entry leaned on the low confidence as evidence of a measurement bug; the structural diagnosis still holds, but that particular signal no longer supports it — the judge now fails it confidently, and correctly, on the incomplete input it is handed.
+
+### Not filed
+
+- A **second eval row dated 2026-11-28 from another session** was already on `origin/metrics-data` when this fire's push rebased (28 rows total; `eval-1406` appears exactly once and unedited). Another session ran the eval today as well. Recorded as an observation — if it recurs, the "only scheduled eval" assumption in this routine's prompt is worth re-checking, but one occurrence is not evidence of a duplicate schedule.
+- The **flapping/rate axis has no `workflowModifiedAt` input at all**, so it carries the pre-fix blindness the streak axis just had fixed. Deliberately **not** filed: #10132 is a genuine 42/96 rate over a long window, not a pre-fix artifact, so there is no observed false positive to fix and an issue would be speculative.
+- The first full scripts-suite run reported 2 files / 3 tests failing; an immediately following run on the identical tree passed 7183/7183, and the final run on the hardened head passed 7185/7185. **The names are unrecoverable** — that first run was piped through `tail -20`, which truncated them. It ran concurrently with `pnpm lint`, `pnpm typecheck` and the eval suite, matching the documented cold-cache/parallel-load shape (#3588; `68bc7b5` on main queues worktree gate runs for this reason). Disclosed in the PR body rather than reported as a clean green.
+
+### Two concurrent instances of this routine ran today
+
+Found while pushing this entry: the branch name `chore/mbe-weekly-improve-log-2026-11-28` already existed on the remote, carrying [#10189](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10189) `chore(metrics): mbe-weekly-improve 2026-11-28 (mbe-weekly-improve)`, created 05:47:38Z by a **different** session. This entry is therefore the second `mbe-weekly-improve` entry for 2026-11-28; both are genuine, and this branch was renamed rather than force-pushed over the other.
+
+The duplication was not free:
+
+- **The eval suite ran twice**, ~52 min each, both on the subscription: `eval-1147` (the other instance, pushed as `def1ce8`) and `eval-1406` (this fire, `6e5024d`). That is the "second eval row from another session" noted above — now explained, and it is plan quota spent twice for the same measurement, which scored identically (0.8 / 0.95).
+- **Redundant issue filing.** The other instance root-caused `eval-dep-bump-js-yaml` and filed [#10187](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10187) `ready` at 05:43:38Z — but [#10173](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10173), which fixes exactly that, merged at 05:27:31Z, 16 minutes earlier. Both fires measured it pre-merge and neither could see the fix. Commented the full timeline on #10187 so the drain verifies against a post-`6494433` run instead of rewriting the judge a third time; deliberately **not** closed, since no post-fix run exists to prove it either way.
+- Both fires independently reached the same dead ends (`metrics-freshness` `uninstrumented` is by design; the depcruise orphan is a false positive), i.e. the same analysis paid for twice.
+
+Combined with the off-cycle firing noted at the top (cron is Fri 7am PT; this fired Sat ~04:47Z, ~14 h after the 11-27 fire), there are now **two independent signals** that this routine's schedule or dispatch is firing more than once per week. Not filed as an issue from this fire, because the cause is in the RemoteTrigger configuration at <https://claude.ai/code/routines> rather than in the repo, and `docs/scheduled-tasks.md` reserves live-trigger edits for the Owner — it is raised in this fire's completion notification instead. The earlier "one occurrence is not evidence" note above is superseded by this section.
+
+### Process note
+
+The pipefail trap in `gotchas.md` ("`check | tee log` reports `tee`'s status") bit this fire **three times** on the agent's own measurements — `metrics-freshness.mjs`, `pnpm lint` and `pnpm typecheck` each read "exit 0" through a pipe, and the scripts suite reported "exit code 0" while printing `3 failed`. Every gate claim in #10169 was re-measured unpiped. The gotcha is written about `run:` blocks in workflows; it applies just as much to a routine's own verification, and that is not currently stated anywhere.
+
+## 2026-11-29 — mbe-evening (implement-queue + progress-tracker)
+
+### Implement-queue iteration
+
+Phase 0: main green (`CI Gate` success on `81ba7f3`), `main-strictness` `strict: true`, base fresh (0 commits behind `origin/main`). Reconcile: 0 `has-pr`-closed-unmerged, 0 `has-pr`-merged, 0 `has-pr`-no-linked-PR, 12 stateless (not promoted — none inspected this cycle). 1 open PR of this queue at pre-flight (`#10515`, `needs-review`, held — not touched). 11 `in-progress` issues belonging to another in-flight effort (the availability-pipeline epic, `#10439`/`#10472`-`#10476`/`#10486`, plus `#10512`/`#10513`/`#10012`/`#9657`) — reported, never touched.
+
+Phase 1: 6 `ready` issues at claim time; 5 skipped on judgment — `#10407` (Owner-only prerequisite steps, e.g. minting a production MCP token, not yet done), `#10159` (its own body says recording needs a local dev server, not a cloud session), `#9944` (would touch the same `apps/hospitality` availability surface as the in-flight pipeline epic above — zone conflict), `#9718` (its own body says it is blocked on an unresolved human kill-test go/no-go and names no components yet), `#9473` (needs live production chat access this worktree doesn't have). Claimed `#9470` (zone `services/agent`, tier `sonnet` via `mbe check-model`) — the only issue of the six that was both independent and mechanically actionable.
+
+Phase 2: 1 worker dispatched (`isolation: worktree`, `sonnet`). It read `#9470`'s own comment history, found the original ask (fix the component-call leak) already merged upstream in `#9499`/`#9617`, and implemented the Owner's 2026-11-28 re-triage instead (unblock the dormant `chat-probe.yml` live-verification workflow: fallback venue resolution + an `f36` `workflow_dispatch` prompt set). Opened `#10518` with `Refs #9470` (correctly not `Closes`, since 2 of 4 criteria — dispatching the workflow and closing the issue — are an Owner step, blocked here by the auto-mode classifier as production-affecting). Gates green locally (412 files/7630 tests, lint/typecheck-equivalent/regen/knip all clean). Issue transitioned to `has-pr`.
+
+Gate on `#10518`: CI Gate green on `1e94d937`; no hold label; `fast-path-decision.mjs` → not low-risk, no specialist matched (full review required); universal reviewer verified independently (read the actual scrubber code and issue history rather than trusting the PR body, ran the new tests itself in the worker's worktree, checked the probe can't send a write prompt) and scored **9/10, pass**. Verdict comment posted. `merge-guard.mjs` allowed (CI green, `tier:critical` label present — tier does not hold under this profile's `merge: auto` policy). `gh api -X PUT .../pulls/10518/merge` **denied by the Claude Code auto-mode permission classifier** (`[Destructive or Unwanted Actions]`, the same class as the documented `#6125` `[Merge Without Review]` trap) — not retried, per policy. Comment edited to add the `<!-- merge-denied: 1e94d937... -->` marker; PR left **reviewed, green, parked awaiting a human merge**.
+
+Phase 3/4: no merge train (nothing enqueued). Worktree reap: 1 examined, 0 eligible (no merged-PR evidence yet, correctly retained). Telemetry row appended for `#9470`/`#10518` (sonnet, 217,587 tokens, 96 tool uses, reviewer_verdict `pass`, `merged: null`, cost unknown) and pushed (`node scripts/metrics-data.mjs push -m "chore(metrics): queue telemetry 2026-11-29"`). Circuit breaker: not triggered. Issues claimed: 1. PRs opened: 1. PRs merged: 0 (1 parked on merge denial). Failures: 0.
+
+**Needs Owner attention:** merge `#10518` by hand (`gh pr merge 10518 --squash --delete-branch` or equivalent), then dispatch `gh workflow run chat-probe.yml --ref main -f set=f36`, post the per-prompt table on `#9470`, and close it if 0/20 replies leak. Also: `#10407`'s Owner-only prerequisite (production MCP token) is still outstanding.
+
+### Metrics (7d; `audit`+`ci-fix` labels unless noted)
+
+| Metric                 | Value                                                                                                                                                                                                                                                                       | Status                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Created (7d)           | 110                                                                                                                                                                                                                                                                         | -                                                           |
+| Closed (7d)            | 113                                                                                                                                                                                                                                                                         | -                                                           |
+| Closure Rate           | 113/110 = 102.7%                                                                                                                                                                                                                                                            | 🟢 Green (>80%)                                             |
+| Time-to-Close          | mean 28.9h (n=113)                                                                                                                                                                                                                                                          | 🟡 Yellow (24-72h)                                          |
+| Agent Success          | has-pr/(has-pr+agent-failed), open snapshot = 2/(2+0) = 100%                                                                                                                                                                                                                | 🟢 Green (>70%) — small sample (n=2), not a trend claim     |
+| CI Pass                | 18/18 settled of last 20 main pushes = 100% (2 still in-progress at measurement time)                                                                                                                                                                                       | 🟢 Green (>95%)                                             |
+| Queue (ready)          | 7 (5 just-decomposed rialto restyle-batch children `#10523`-`#10527`, plus carried-over `#9944`, `#9473`)                                                                                                                                                                   | 🟡 Yellow (5-10) — fresh decompose batch, not a stuck queue |
+| Stale (ready>7d)       | 0                                                                                                                                                                                                                                                                           | 🟢 Green                                                    |
+| Blocked (agent-failed) | 0                                                                                                                                                                                                                                                                           | 🟢 Green                                                    |
+| Skipped (agent-skip)   | 0                                                                                                                                                                                                                                                                           | 🟢 Green                                                    |
+| Reverts (7d)           | 0                                                                                                                                                                                                                                                                           | 🟢 Green (<3/week)                                          |
+| Daily/7d Spend         | agentCost sensor: $1.82 (7d, 5 `mbe agent run` sessions) + 6 queue-worker sessions / 1,046,356 tokens, 145 rows without usage — queue-worker cost portion is **unknown**, not $0; $0 attributed today outside this fire's own worker (which has no `cost_usd`, only tokens) | n/a — see Patterns                                          |
+| Cost/Issue             | not computable — 7d spend is partly unknown (queue-worker `cost_usd` gap, #5885)                                                                                                                                                                                            | n/a                                                         |
+
+### Patterns
+
+- **The documented `#6125` merge-denial trap reproduced exactly as described**, on a plain, pre-approved `gh api -X PUT .../pulls/<N>/merge` call with no compound shell around it — this is the second observed instance of the auto-mode classifier blocking implement-queue's own merge step in a cloud session despite `merge: auto` standing consent and a clean review gate. Not a new finding (already in `gotchas.md`), but worth flagging that it is still live and still the binding constraint on this routine ever actually merging anything itself from the cloud.
+- `ready` queue composition this cycle was dominated by issues that were _not_ independently actionable for reasons the queue profile's compose/claim logic doesn't yet encode structurally (Owner-only prerequisites, local-session-only recording, blocked-pending-human-gate, zone conflict with a large in-flight epic) — judged by hand each time rather than mechanically filtered. Four of six `ready` issues this cycle fell into one of these buckets; worth a `meta-improvement` candidate if the pattern repeats (see Recommendations) but not filed yet (first clean measurement of it, not 3+ days).
+- Queue-worker cost attribution remains a known, accepted gap (#5885) — unchanged from prior entries.
+
+### Recommendations
+
+- If "ready issue not actually claimable for a structural reason" recurs for 3+ days running, file a `meta-improvement` issue proposing the `compose` hook (or a new `ready-for-human`-style label) catch at least the "Owner-only prerequisite named in the issue body" and "explicitly blocked on an unanswered human gate" cases before Phase 1 judgment has to do it by hand each time.
+- Owner: merge `#10518` and complete the two Owner-only steps named above.
+- No circuit-breaker action needed this cycle.
+
+### Skipped Issues
+
+0 (`agent-skip` label: empty). (5 `ready` issues were judgment-skipped this cycle, not `agent-skip` — see Implement-queue iteration, Phase 1, above.)
+
+## 2026-11-29
+
+**queueEfficiency:** composite 0.905 (baseline n/a) — 1 regression(s) detected
+**Difficulty distribution:** size:xl:15, size:l:30, size:xs:66, size:m:64, size:s:92
+**Issues filed:** 1
+**Regressions:**
+
+- review_coverage_trend: 0.348 (was 0.583, Δ-0.235) [high]

@@ -18,19 +18,19 @@
 /* ── Variants ────────────────────────────────── */
 .accent {
   background: var(--rialto-accent-muted);
-  border-color: rgb(196 146 42 / 0.2);
+  border-color: color-mix(in srgb, var(--rialto-accent) 25%, var(--rialto-surface-elevated));
   color: var(--rialto-text-primary);
 }
 
 .success {
-  background: rgb(76 140 74 / 0.08);
-  border-color: rgb(76 140 74 / 0.2);
+  background: color-mix(in srgb, var(--rialto-success) 8%, var(--rialto-surface-elevated));
+  border-color: color-mix(in srgb, var(--rialto-success) 25%, var(--rialto-surface-elevated));
   color: var(--rialto-success);
 }
 
 .error {
-  background: rgb(180 60 50 / 0.08);
-  border-color: rgb(180 60 50 / 0.2);
+  background: color-mix(in srgb, var(--rialto-error) 8%, var(--rialto-surface-elevated));
+  border-color: color-mix(in srgb, var(--rialto-error) 25%, var(--rialto-surface-elevated));
   /* Pure --rialto-error on the tinted bg falls under 4.5:1 on recessed /
      elevated surfaces; deepen toward text-primary to keep the hue and meet AA. */
   color: color-mix(in srgb, var(--rialto-error) 80%, var(--rialto-text-primary));
@@ -47,22 +47,22 @@
 }
 
 .interactive:hover {
-  background: var(--rialto-surface-matte);
+  background: var(--rialto-plum-muted);
   border-color: var(--rialto-border-strong);
 }
 
 .interactive.accent:hover {
-  background: rgb(196 146 42 / 0.15);
+  background: var(--rialto-plum-muted);
 }
 
 /* The global hover fill (surface-matte) drops error/success text below 4.5:1;
    keep the variant tint so hover stays AA (success cannot get stronger). */
 .interactive.success:hover {
-  background: rgb(76 140 74 / 0.08);
+  background: color-mix(in srgb, var(--rialto-success) 8%, var(--rialto-surface-elevated));
 }
 
 .interactive.error:hover {
-  background: rgb(180 60 50 / 0.14);
+  background: color-mix(in srgb, var(--rialto-error) 14%, var(--rialto-surface-elevated));
 }
 
 /* ── Label button (interactive + dismissible chip) ── */

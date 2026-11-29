@@ -10,7 +10,7 @@ import pg from "pg";
  * and dropped afterwards. The section migration is applied last, over a rule that already exists,
  * to show it is additive: the existing row survives with `section_id` NULL, nothing to backfill.
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it (its owner role has
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it (its owner role has
  * CREATEDB). Needs no advisory lock: it touches no shared database.
  */
 const DATABASE_URL = process.env.DATABASE_URL;

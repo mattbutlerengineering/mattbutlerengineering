@@ -1,0 +1,201 @@
+import { describe, it, expect, vi } from "vitest";
+import type { FastifyBaseLogger } from "fastify";
+import { registerWriteTools, type WriteToolDeps } from "./mcp-write-tools.js";
+
+/**
+ * `mcp-write-tools.ts` had no tests (#9781 shipped it untested): the only guard on
+ * whether an MCP write tool runs with user-approved input, on the venue it was
+ * previewed for, and never without a valid confirmToken, was manual review.
+ */
+
+function createMockLogger(): FastifyBaseLogger {
+  return {
+    info: vi.fn(),
+    error: vi.fn(),
+    warn: vi.fn(),
+    debug: vi.fn(),
+    fatal: vi.fn(),
+    trace: vi.fn(),
+    child: vi.fn(),
+    silent: vi.fn(),
+    level: "info",
+  } as unknown as FastifyBaseLogger;
+}
+
+function createMockApiClient() {
+  return {
+    availability: {
+      getConfig: vi.fn(),
+      getClosureImpact: vi.fn(),
+      createClosure: vi.fn(),
+      reopenClosure: vi.fn(),
+    },
+    tables: { list: vi.fn() },
+    venues: { get: vi.fn() },
+    reservations: { get: vi.fn(), update: vi.fn() },
+  };
+}
+
+type Handler = (
+  args: Record<string, unknown>
+) => Promise<{ content: { type: "text"; text: string }[]; isError?: boolean }>;
+
+function registerHandlers(api: ReturnType<typeof createMockApiClient>) {
+  const handlers: Record<string, Handler> = {};
+  const server = {
+    registerTool: (name: string, _config: unknown, handler: Handler) => {
+      handlers[name] = handler;
+    },
+  };
+  const deps: WriteToolDeps = {
+    accessToken: "test-access-token",
+    createApi: () => api as never,
+    api: api as never,
+    log: createMockLogger(),
+  };
+  registerWriteTools(server as never, deps);
+  return handlers;
+}
+
+function body(result: Awaited<ReturnType<Handler>>): Record<string, unknown> {
+  return JSON.parse(result.content[0]!.text);
+}
+
+describe("mcp write tools", () => {
+  it("previews a reservation move without writing, and signs a confirmToken over it", async () => {
+    const api = createMockApiClient();
+    api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+    api.reservations.get.mockResolvedValue({
+      id: "res-1",
+      venueId: "venue-1",
+      guestName: "Ann",
+      startTime: "2026-12-01T19:00:00Z",
+      endTime: "2026-12-01T21:00:00Z",
+      partySize: 2,
+      tableId: "t-1",
+    });
+    const handlers = registerHandlers(api);
+
+    const result = await handlers["modify_reservation"]!({
+      venueId: "venue-1",
+      reservationId: "res-1",
+      partySize: 4,
+    });
+    const parsed = body(result);
+
+    expect(result.isError).toBeUndefined();
+    expect(parsed["status"]).toBe("preview");
+    expect(parsed["preview"]).toMatchObject({ reservationId: "res-1", changes: { partySize: 4 } });
+    expect(typeof parsed["confirmToken"]).toBe("string");
+    expect(api.reservations.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses to preview a reservation that belongs to another venue", async () => {
+    const api = createMockApiClient();
+    api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+    api.reservations.get.mockResolvedValue({
+      id: "res-1",
+      venueId: "other-venue",
+      guestName: "Ann",
+      startTime: "2026-12-01T19:00:00Z",
+      endTime: "2026-12-01T21:00:00Z",
+      partySize: 2,
+      tableId: "t-1",
+    });
+    const handlers = registerHandlers(api);
+
+    const result = await handlers["modify_reservation"]!({
+      venueId: "venue-1",
+      reservationId: "res-1",
+      partySize: 4,
+    });
+    const parsed = body(result);
+
+    expect(result.isError).toBe(true);
+    expect(parsed["error"]).toMatch(/does not belong to this venue/);
+    expect(parsed["nothingChanged"]).toBe(true);
+  });
+
+  it("refuses an invalid confirmToken without ever reaching the write path", async () => {
+    const api = createMockApiClient();
+    api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+    const handlers = registerHandlers(api);
+
+    const result = await handlers["resume_tables"]!({
+      venueId: "venue-1",
+      tables: ["Patio 2"],
+      confirmToken: "not-a-real.token",
+    });
+    const parsed = body(result);
+
+    expect(result.isError).toBe(true);
+    expect(parsed["error"]).toMatch(/isn't valid/);
+    expect(api.tables.list).not.toHaveBeenCalled();
+    expect(api.availability.reopenClosure).not.toHaveBeenCalled();
+  });
+
+  it("refuses to preview a table pause that would affect existing bookings", async () => {
+    const api = createMockApiClient();
+    api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+    api.tables.list.mockResolvedValue({ data: [{ id: "t-1", name: "Patio 2" }] });
+    api.availability.getClosureImpact.mockResolvedValue({
+      reservations: 2,
+      covers: 5,
+      groups: [{ date: "2026-12-05" }],
+    });
+    const handlers = registerHandlers(api);
+
+    const result = await handlers["pause_tables"]!({
+      venueId: "venue-1",
+      tables: ["Patio 2"],
+      until: "until reopened",
+    });
+    const parsed = body(result);
+
+    expect(result.isError).toBe(true);
+    expect(parsed["needsDecisions"]).toBe(true);
+    expect(parsed["nothingChanged"]).toBe(true);
+    expect(parsed["confirmToken"]).toBeUndefined();
+    expect(api.availability.createClosure).not.toHaveBeenCalled();
+  });
+
+  it("executes exactly the previewed table pause once confirmed, ignoring re-sent arguments", async () => {
+    const api = createMockApiClient();
+    api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+    api.tables.list.mockResolvedValue({ data: [{ id: "t-1", name: "Patio 2" }] });
+    api.availability.getClosureImpact.mockResolvedValue({ reservations: 0, covers: 0, groups: [] });
+    api.availability.getConfig.mockResolvedValue({ version: 3, config: { dateRules: [] } });
+    api.availability.createClosure.mockResolvedValue({
+      ruleId: "rule-1",
+      version: 4,
+      changeId: "change-1",
+      outcomes: { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 },
+    });
+    const handlers = registerHandlers(api);
+
+    const preview = body(
+      await handlers["pause_tables"]!({
+        venueId: "venue-1",
+        tables: ["Patio 2"],
+        until: "until reopened",
+      })
+    );
+    expect(preview["status"]).toBe("preview");
+
+    const confirmed = await handlers["pause_tables"]!({
+      venueId: "venue-1",
+      // A model resending the confirm call could restate different arguments;
+      // what runs must still be exactly what was previewed and signed.
+      tables: ["A different table"],
+      until: "2026-01-01",
+      confirmToken: preview["confirmToken"],
+    });
+    const parsed = body(confirmed);
+
+    expect(confirmed.isError).toBeUndefined();
+    expect(parsed["saved"]).toBe(true);
+    expect(api.availability.createClosure).toHaveBeenCalledTimes(1);
+    const [, closurePayload] = api.availability.createClosure.mock.calls[0]!;
+    expect((closurePayload as { rule: { tableIds: string[] } }).rule.tableIds).toEqual(["t-1"]);
+  });
+});

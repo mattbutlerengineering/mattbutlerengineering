@@ -3,7 +3,12 @@ import { readFileSync, writeFileSync, rmSync, existsSync, mkdirSync, readdirSync
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { prettierArgs, shippedRunIgnoreLines, PRETTIER_TARGETS } from "../check-prettier.mjs";
+import {
+  IGNORE_FILE_NAME,
+  prettierArgs,
+  shippedRunIgnoreLines,
+  PRETTIER_TARGETS,
+} from "../check-prettier.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -106,14 +111,31 @@ describe("check:prettier skips shipped pipeline runs only (#9078)", () => {
     mkdirSync(resolve(ROOT, LIVE_DIR), { recursive: true });
     for (const p of probes) writeFileSync(p, BAD);
 
-    const result = spawnSync("node", [resolve(ROOT, WRAPPER)], { cwd: ROOT, encoding: "utf8" });
+    // All three probes live under docs/, so scoping the wrapper's scan to
+    // that one target (instead of the whole-repo default) still covers the
+    // assertions below while avoiding a full-repo prettier pass per run —
+    // that pass alone measured 143s in CI, over this test's own 120s budget
+    // under concurrent-worker load (#10381).
+    const result = spawnSync("node", [resolve(ROOT, WRAPPER), "docs"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
     const output = result.stdout + result.stderr;
 
     expect(result.status).not.toBe(0);
     expect(output).toContain("__probe_live.md");
     expect(output).toContain("__probe_plain.md");
     expect(output).not.toContain("__probe_shipped.md");
-    // The wrapper's temporary ignore file is cleaned up.
-    expect(readdirSync(ROOT).filter((f) => f.startsWith(".check-prettier-"))).toEqual([]);
-  }, 120_000);
+    // The wrapper's generated ignore file is left in place on purpose -- its
+    // name is part of prettier's cache bucket id, and removing it would race a
+    // concurrent run's startup read (see check-prettier.mjs). What must still
+    // hold is that it does not dirty the tree and leaves no temp file behind.
+    expect(existsSync(resolve(ROOT, IGNORE_FILE_NAME))).toBe(true);
+    expect(spawnSync("git", ["check-ignore", "-q", IGNORE_FILE_NAME], { cwd: ROOT }).status).toBe(
+      0
+    );
+    expect(readdirSync(ROOT).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+    // A whole-repo prettier run: measured 143.8 s on the 2026-11-28 nightly (#10381), past
+    // the old 120 s, while the rest of the scripts suite shared the 2-core runner.
+  }, 300_000);
 });

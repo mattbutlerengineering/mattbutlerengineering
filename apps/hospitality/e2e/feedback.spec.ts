@@ -1,9 +1,9 @@
 import { test, expect } from "./fixtures.js";
 
-// The GitHub call is mocked at the API boundary (`mockApi` in api-mocks.ts):
-// nothing here can file a real issue.
+// The submit is mocked at the API boundary (`mockApi` in api-mocks.ts):
+// nothing here can send a real Sentry event.
 test.describe("In-app feedback", () => {
-  test("a signed-in user files feedback and sees the issue number", async ({ mockedPage }) => {
+  test("a signed-in user sends feedback and sees the thanks message", async ({ mockedPage }) => {
     let submitted: Record<string, unknown> | undefined;
     await mockedPage.route("**/api/gen/feedback", async (route) => {
       submitted = route.request().postDataJSON() as Record<string, unknown>;
@@ -20,7 +20,7 @@ test.describe("In-app feedback", () => {
     await dialog.getByLabel(/Your message/).fill("Let me pin a table to a server.");
     await dialog.getByRole("button", { name: "Send", exact: true }).click();
 
-    await expect(dialog.getByText("Filed as issue #4242.")).toBeVisible();
+    await expect(dialog.getByText("Our team will read it.")).toBeVisible();
     expect(submitted).toMatchObject({
       type: "idea",
       message: "Let me pin a table to a server.",
@@ -56,7 +56,9 @@ test.describe("In-app feedback", () => {
     await expect(dialog.getByRole("button", { name: "Try again" })).toBeEnabled();
   });
 
-  test("the control is hidden when the server has no feedback token", async ({ mockedPage }) => {
+  test("the control is hidden when the server reports feedback unavailable", async ({
+    mockedPage,
+  }) => {
     await mockedPage.route("**/api/gen/feedback/status", (route) =>
       route.fulfill({
         status: 200,

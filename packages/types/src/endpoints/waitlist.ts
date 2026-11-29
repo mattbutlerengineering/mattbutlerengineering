@@ -1,0 +1,89 @@
+/**
+ * Staff-facing waitlist, declared once (#9657): add, list, read, notify, seat,
+ * cancel and expire. A venue is named by the body, the list's `venueId` query or
+ * the entry (`:id`).
+ *
+ * The error statuses are the ones the hand-written routes declared, so their
+ * problem bodies still go through the `Error#` serializer.
+ */
+import { z } from "zod";
+import { defineEndpoint, problem } from "./define.js";
+import {
+  CreateWaitlistBodySchema,
+  ListWaitlistQuerySchema,
+} from "../schemas/reservation-requests.js";
+import { WaitlistEntrySchema } from "../schemas/waitlist.js";
+
+export const WAITLIST_PREFIX = "/api/v1/waitlist";
+
+const ENTRY_PATH = `${WAITLIST_PREFIX}/:id` as const;
+
+const entryParams = z.object({ id: z.string() });
+const entryBody = z.object({ data: WaitlistEntrySchema });
+
+const entryNotFound = problem("Waitlist entry not found");
+
+/** The by-id transitions answer the updated entry or the not-found problem. */
+const transitionResponses = (description: string) =>
+  ({
+    200: { description, body: entryBody },
+    404: entryNotFound,
+  }) as const;
+
+export const waitlistEndpoints = {
+  create: defineEndpoint({
+    method: "POST",
+    path: WAITLIST_PREFIX,
+    body: CreateWaitlistBodySchema,
+    responses: {
+      201: { description: "Waitlist entry created", body: entryBody },
+      400: problem("Invalid request body or phone number"),
+      500: problem("Internal server error"),
+    },
+  }),
+  list: defineEndpoint({
+    method: "GET",
+    path: WAITLIST_PREFIX,
+    query: ListWaitlistQuerySchema,
+    responses: {
+      200: {
+        description: "Active waitlist entries with live wait estimates",
+        body: z.object({ data: z.array(WaitlistEntrySchema) }),
+      },
+      400: problem("Missing venueId"),
+    },
+  }),
+  get: defineEndpoint({
+    method: "GET",
+    path: ENTRY_PATH,
+    params: entryParams,
+    responses: {
+      200: { description: "Waitlist entry found", body: entryBody },
+      404: entryNotFound,
+    },
+  }),
+  notify: defineEndpoint({
+    method: "PUT",
+    path: `${ENTRY_PATH}/notify`,
+    params: entryParams,
+    responses: transitionResponses("Guest notified, claim window scheduled"),
+  }),
+  seat: defineEndpoint({
+    method: "PUT",
+    path: `${ENTRY_PATH}/seat`,
+    params: entryParams,
+    responses: transitionResponses("Entry marked seated"),
+  }),
+  cancel: defineEndpoint({
+    method: "PUT",
+    path: `${ENTRY_PATH}/cancel`,
+    params: entryParams,
+    responses: transitionResponses("Entry cancelled"),
+  }),
+  expire: defineEndpoint({
+    method: "PUT",
+    path: `${ENTRY_PATH}/expire`,
+    params: entryParams,
+    responses: transitionResponses("Entry marked expired"),
+  }),
+};

@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
 import { buildApp } from "../app.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 import type { DomainServices } from "../services/domain-services.js";
 import type { FastifyInstance } from "fastify";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
@@ -199,7 +200,11 @@ describe("Waitlist Routes", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // One app per describe: the waitlist service is an injected mock cleared per
+  // test, and the global rate-limit bucket is rotated per test (perTestClientIp).
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
@@ -208,11 +213,16 @@ describe("Waitlist Routes", () => {
     };
     app = await buildApp({ logger: false, services: { waitlistService } });
     await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  beforeEach(() => {
+    nextTest();
     vi.clearAllMocks();
     vi.mocked(holdService.maybeCleanup).mockResolvedValue(false);
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
     process.env = originalEnv;
   });
@@ -598,6 +608,210 @@ describe("Waitlist Routes", () => {
       });
 
       expect(response.statusCode).toBe(400);
+    });
+  });
+
+  // Wire-contract pins for the routes' move onto typed endpoint definitions
+  // (#9657): exact bodies, so a serializer or status change cannot pass unnoticed.
+  describe("wire contract", () => {
+    const JSON_TYPE = "application/json; charset=utf-8";
+    // Every field set, with the nullable timestamps non-null and a null estimate.
+    const notified = {
+      ...mockEntry,
+      id: "entry-9",
+      estimatedWaitMinutes: null,
+      status: "notified",
+      notifiedAt: new Date("2026-05-25T10:30:00.000Z"),
+      expiresAt: new Date("2026-05-25T10:35:00.000Z"),
+    };
+    const notifiedWire = {
+      ...notified,
+      notifiedAt: "2026-05-25T10:30:00.000Z",
+      expiresAt: "2026-05-25T10:35:00.000Z",
+      createdAt: "2026-05-25T10:00:00.000Z",
+      updatedAt: "2026-05-25T10:00:00.000Z",
+    };
+    const plainWire = {
+      ...mockEntry,
+      createdAt: "2026-05-25T10:00:00.000Z",
+      updatedAt: "2026-05-25T10:00:00.000Z",
+    };
+
+    const send = (method: "GET" | "POST" | "PUT", url: string, payload?: object) =>
+      app.inject({ method, url, headers: AUTH_HEADERS, ...(payload ? { payload } : {}) });
+
+    it("answers every success body field for field, null and dated fields included", async () => {
+      vi.mocked(waitlistService.listActive).mockResolvedValueOnce([notified, mockEntry] as never);
+      vi.mocked(waitlistService.getById).mockResolvedValueOnce(notified as never);
+      vi.mocked(waitlistService.create).mockResolvedValueOnce(mockEntry as never);
+      vi.mocked(waitlistService.seat).mockResolvedValueOnce(notified as never);
+      vi.mocked(waitlistService.cancel).mockResolvedValueOnce(notified as never);
+      vi.mocked(waitlistService.expire).mockResolvedValueOnce(notified as never);
+      // notify re-reads the entry once for the 404 guard and once for the persisted state.
+      vi.mocked(waitlistService.getById)
+        .mockResolvedValueOnce(mockEntry as never)
+        .mockResolvedValueOnce(notified as never);
+
+      const cases = [
+        [
+          await send("GET", `${WAITLIST_URL}?venueId=venue-1`),
+          200,
+          { data: [notifiedWire, plainWire] },
+        ],
+        [await send("GET", `${WAITLIST_URL}/entry-9`), 200, { data: notifiedWire }],
+        [
+          await send("POST", WAITLIST_URL, {
+            venueId: "venue-1",
+            partySize: 3,
+            guestName: "Alice",
+            guestPhone: "555-1234",
+          }),
+          201,
+          { data: plainWire },
+        ],
+        [await send("PUT", `${WAITLIST_URL}/entry-9/seat`), 200, { data: notifiedWire }],
+        [await send("PUT", `${WAITLIST_URL}/entry-9/cancel`), 200, { data: notifiedWire }],
+        [await send("PUT", `${WAITLIST_URL}/entry-9/expire`), 200, { data: notifiedWire }],
+        [await send("PUT", `${WAITLIST_URL}/entry-9/notify`), 200, { data: notifiedWire }],
+      ] as const;
+
+      for (const [res, status, body] of cases) {
+        expect(res.statusCode).toBe(status);
+        expect(res.headers["content-type"]).toBe(JSON_TYPE);
+        // Parsed JSON: the response schema's key order is not part of the contract (the
+        // allowlist is, and `toEqual` fails on a dropped or extra key, null or absent).
+        expect(res.json()).toEqual(body);
+      }
+    });
+
+    it("answers an empty list", async () => {
+      vi.mocked(waitlistService.listActive).mockResolvedValueOnce([]);
+      const res = await send("GET", `${WAITLIST_URL}?venueId=venue-1`);
+      expect(res.body).toBe(JSON.stringify({ data: [] }));
+    });
+
+    it("answers the exact 404 problem body of each by-id route", async () => {
+      vi.mocked(waitlistService.getById).mockResolvedValue(null);
+      vi.mocked(waitlistService.seat).mockResolvedValueOnce(null);
+      vi.mocked(waitlistService.cancel).mockResolvedValueOnce(null);
+      vi.mocked(waitlistService.expire).mockResolvedValueOnce(null);
+
+      const responses = [
+        await send("GET", `${WAITLIST_URL}/x`),
+        await send("PUT", `${WAITLIST_URL}/x/notify`),
+        await send("PUT", `${WAITLIST_URL}/x/seat`),
+        await send("PUT", `${WAITLIST_URL}/x/cancel`),
+        await send("PUT", `${WAITLIST_URL}/x/expire`),
+      ];
+      expect(responses.map((res) => res.statusCode)).toEqual([404, 404, 404, 404, 404]);
+      expect(responses.map((res) => res.json())).toMatchInlineSnapshot(`
+        [
+          {
+            "detail": "Waitlist entry not found",
+            "status": 404,
+            "title": "Not Found",
+            "type": "about:blank",
+          },
+          {
+            "detail": "Waitlist entry not found",
+            "status": 404,
+            "title": "Not Found",
+            "type": "about:blank",
+          },
+          {
+            "detail": "Waitlist entry not found",
+            "status": 404,
+            "title": "Not Found",
+            "type": "about:blank",
+          },
+          {
+            "detail": "Waitlist entry not found",
+            "status": 404,
+            "title": "Not Found",
+            "type": "about:blank",
+          },
+          {
+            "detail": "Waitlist entry not found",
+            "status": 404,
+            "title": "Not Found",
+            "type": "about:blank",
+          },
+        ]
+      `);
+    });
+
+    it("answers the exact 401 and 400 problem bodies", async () => {
+      const unauthenticated = await app.inject({ method: "GET", url: `${WAITLIST_URL}?venueId=v` });
+      expect(unauthenticated.statusCode).toBe(401);
+      expect(unauthenticated.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Missing or invalid authorization header",
+          "status": 401,
+          "title": "Unauthorized",
+          "type": "about:blank",
+        }
+      `);
+
+      const badCreate = await send("POST", WAITLIST_URL, { venueId: "venue-1" });
+      expect(badCreate.statusCode).toBe(400);
+      expect(badCreate.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'partySize' must have required property 'partySize'",
+          "instance": "/api/v1/waitlist",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badSize = await send("POST", WAITLIST_URL, {
+        venueId: "venue-1",
+        partySize: 0,
+        guestName: "A",
+        guestPhone: "555-1234",
+      });
+      expect(badSize.statusCode).toBe(400);
+      expect(badSize.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'partySize' must be >= 1",
+          "instance": "/api/v1/waitlist",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badQuery = await send("GET", WAITLIST_URL);
+      expect(badQuery.statusCode).toBe(400);
+      expect(badQuery.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'venueId' must have required property 'venueId'",
+          "instance": "/api/v1/waitlist",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+    });
+
+    it("answers the exact 400 problem body of a rejected phone number", async () => {
+      const { validatePhone } = await import("../services/waitlist-notifier.js");
+      vi.mocked(validatePhone).mockReturnValueOnce(false);
+      const res = await send("POST", WAITLIST_URL, {
+        venueId: "venue-1",
+        partySize: 2,
+        guestName: "A",
+        guestPhone: "123",
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Invalid phone number",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
     });
   });
 });

@@ -16,7 +16,7 @@ import { runWithVenueContext } from "./venue-context-store.js";
  * floor plan nothing was ever booked on (ON DELETE CASCADE from `floor_plans`). An archived plan
  * keeps its sections. Both hard-deleting paths run the same materialisation.
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it.
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it.
  * Shares the FORCE-toggling suites' advisory lock so it never sees their window.
  */
 const DATABASE_URL = process.env.DATABASE_URL;

@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { AVAILABILITY_CONFIG_PREFIX } from "@mbe/types";
 import { buildApp } from "../app.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -71,13 +72,41 @@ describe("write-scoped token on the closure routes (#9778)", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // One app for the file: the token, audit and closure services are injected
+  // mocks set up in beforeEach and reset after every test, the caller is always
+  // a member holding the manager role, and perTestClientIp gives each test its
+  // own rate-limit bucket.
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
     delete process.env.AUTH_BYPASS_IN_TESTS;
+    app = await buildApp({
+      logger: false,
+      services: {
+        accessTokenService: tokens as never,
+        accessTokenAuditService: auditSvc as never,
+        closureCommandService: commandSvc as never,
+        closureImpactService: impactSvc as never,
+      },
+      venueMembershipLookup: async () => true,
+      venueRoleLookup: async () => "manager" as const,
+    });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  beforeEach(() => {
+    nextTest();
     tokens.authenticate.mockImplementation(async (t: string) =>
       t === "mbe_pat_writer" ? { id: "tok-2", userSub: "auth0|me", write: true } : null
     );
@@ -90,24 +119,10 @@ describe("write-scoped token on the closure routes (#9778)", () => {
     commandSvc.mayClose.mockResolvedValue(true);
     commandSvc.create.mockResolvedValue(SAVED);
     commandSvc.reopen.mockResolvedValue(REOPENED);
-    app = await buildApp({
-      logger: false,
-      services: {
-        accessTokenService: tokens as never,
-        accessTokenAuditService: auditSvc as never,
-        closureCommandService: commandSvc as never,
-        closureImpactService: impactSvc as never,
-      },
-      venueMembershipLookup: vi.fn(async () => true),
-      venueRoleLookup: vi.fn(async () => "manager" as const),
-    });
-    await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.resetAllMocks();
-    process.env = originalEnv;
   });
 
   const post = (payload: object, headers: Record<string, string> = WRITER) =>

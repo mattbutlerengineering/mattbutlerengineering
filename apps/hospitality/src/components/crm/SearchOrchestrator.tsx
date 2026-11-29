@@ -33,13 +33,14 @@ export function SearchOrchestrator({
     <>
       <div className={styles.headerControls}>
         <Input
+          className={styles.search}
           type="text"
           aria-label={t("guests.search.label")}
           placeholder={t("guests.search.placeholder")}
           value={searchQuery}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value)}
         />
-        <Button variant="primary" onClick={onAddGuest}>
+        <Button className={styles.addGuest} variant="primary" onClick={onAddGuest}>
           {t("guests.addGuest")}
         </Button>
       </div>

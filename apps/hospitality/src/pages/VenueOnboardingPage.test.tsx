@@ -25,7 +25,7 @@ vi.mock("react-router", async () => {
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({
     accessToken: "mock-token",
-    user: { name: "Test User" },
+    user: { id: "user-a", name: "Test User" },
     signOut: vi.fn(),
   }),
 }));
@@ -627,11 +627,11 @@ describe("VenueOnboardingPage", () => {
     fireEvent.click(screen.getByText("Next"));
 
     // Step 3 — operating hours (must toggle at least one day)
-    expect(screen.getByText("Regular week")).toBeTruthy();
+    expect(screen.getByText("Regular hours")).toBeTruthy();
     // The intro names where the same week lives after launch (PRD criterion 20).
     expect(
       screen.getByText(
-        "Your services and the days they run. Change it any time in Availability → Schedules."
+        "Your services and the days they run. Change them any time in Availability → Regular hours."
       )
     ).toBeTruthy();
     fillRegularWeek();
@@ -712,7 +712,7 @@ describe("VenueOnboardingPage", () => {
 
     expect(screen.getAllByText("Choose a time.")).toHaveLength(3);
     expect(screen.getByText("Give this service a name.")).toBeTruthy();
-    expect(screen.getByText("Regular week")).toBeTruthy();
+    expect(screen.getByText("Regular hours")).toBeTruthy();
   });
 
   it("keeps Next gated while the quick-setup card is invalid, and says why", () => {
@@ -892,6 +892,38 @@ describe("VenueOnboardingPage", () => {
     expect(mockToast).not.toHaveBeenCalled();
   });
 
+  // #10567: a failed create-venue submit, then a reload, must not send the owner back to a blank form.
+  it("#10567: after a failed submit and a reload, every answer is still there and a retry creates the venue", async () => {
+    mockVenuesCreate.mockRejectedValueOnce(new Error("Network down"));
+
+    const first = renderPage();
+    advanceToLaunchStep("Choose Blank", "Rosa's Table");
+    fireEvent.click(screen.getByText("Launch Venue"));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Network down");
+    });
+    first.unmount();
+
+    mockVenuesCreate.mockResolvedValueOnce(makeVenue("venue-1"));
+    mockFloorPlansCreate.mockResolvedValueOnce(makeFloorPlan("plan-1", "venue-1"));
+    mockFloorPlansSetActive.mockResolvedValueOnce(makeFloorPlan("plan-1", "venue-1", true));
+    mockVenuesFixture = [{ id: "venue-1" }];
+
+    renderPage();
+    // Back on the Launch review, not step 1 with an empty form.
+    fireEvent.click(screen.getByText("Launch Venue"));
+    await waitFor(() => {
+      expect(mockFloorPlansSetActive).toHaveBeenCalledOnce();
+    });
+
+    expect(mockVenuesCreate).toHaveBeenCalledTimes(2);
+    expect(mockVenuesCreate.mock.calls[1]?.[0]).toMatchObject({
+      name: "Rosa's Table",
+      slug: "rosas-table",
+      ianaTimezone: "America/New_York",
+    });
+  });
+
   it("M8: retry after a mid-table failure issues no second venue/floor-plan POST and resumes at the first uncreated table", async () => {
     mockVenuesCreate.mockResolvedValueOnce(makeVenue("venue-1"));
     mockFloorPlansCreate.mockResolvedValueOnce(makeFloorPlan("plan-1", "venue-1"));
@@ -1028,7 +1060,9 @@ describe("VenueOnboardingPage", () => {
 
     await waitFor(() => {
       // The plan id from the sequence, not the venue id.
-      expect(mockNavigate).toHaveBeenCalledWith("/floor-plans/plan-1", { replace: true });
+      expect(mockNavigate).toHaveBeenCalledWith("/availability/floor-plans/plan-1", {
+        replace: true,
+      });
     });
   });
 
@@ -1056,7 +1090,9 @@ describe("VenueOnboardingPage", () => {
     fireEvent.click(screen.getByText("Retry"));
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith("/floor-plans/plan-1", { replace: true });
+      expect(mockNavigate).toHaveBeenCalledWith("/availability/floor-plans/plan-1", {
+        replace: true,
+      });
     });
   });
 
@@ -1075,7 +1111,9 @@ describe("VenueOnboardingPage", () => {
     fireEvent.click(screen.getByText("Finish celebration"));
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith("/floor-plans/plan-new", { replace: true });
+      expect(mockNavigate).toHaveBeenCalledWith("/availability/floor-plans/plan-new", {
+        replace: true,
+      });
     });
 
     expect(mockSetVenueId).toHaveBeenCalledWith("venue-new");

@@ -1,10 +1,13 @@
 import { beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
+import { ApiClientError } from "@mbe/api-client";
 import type { AvailabilityConfigState, DateRule } from "@mbe/types";
 
 const save = vi.hoisted(() => vi.fn());
 const revertAsync = vi.hoisted(() => vi.fn());
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 vi.mock("../../hooks/useAvailability.js", () => ({
   useSaveAvailabilityConfig: () => ({ mutateAsync: save, isPending: false }),
   useRevertAvailabilityChange: () => ({ mutateAsync: revertAsync }),
@@ -67,6 +70,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  refresh.mockReset();
   save.mockReset();
   save.mockResolvedValue({ changeId: "chg-1", version: 8 });
 });
@@ -83,7 +87,6 @@ describe("ClearChangesDialog", () => {
             dates={[FIXTURE_DATE, OTHER]}
             onClose={onClose}
             onFinished={onFinished}
-            onStale={vi.fn()}
           />
         </main>
       </ToastProvider>
@@ -118,7 +121,6 @@ describe("ClearChangesDialog", () => {
             dates={[FIXTURE_DATE, OTHER, "2026-11-01", "2026-11-02"]}
             onClose={vi.fn()}
             onFinished={vi.fn()}
-            onStale={vi.fn()}
           />
         </main>
       </ToastProvider>
@@ -142,6 +144,31 @@ describe("ClearChangesDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(onFinished).not.toHaveBeenCalled();
   });
+
+  const refusal = (status: number, code: string, detail: string) =>
+    new ApiClientError(
+      { type: "about:blank", title: code, status, detail, code } as never,
+      "PUT",
+      "config"
+    );
+
+  it("shows the conflict sentence and reloads once when someone else saved first", async () => {
+    save.mockRejectedValue(refusal(409, "version-conflict", "Version conflict"));
+    const { onFinished, onClose } = renderClear();
+    fireEvent.click(screen.getByRole("button", { name: "Clear changes" }));
+    expect(await screen.findByText(/Someone changed availability first/)).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onFinished).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a refused edit's reason without reloading", async () => {
+    save.mockRejectedValue(refusal(422, "invalid-config", "Hours overlap."));
+    const { onClose } = renderClear();
+    fireEvent.click(screen.getByRole("button", { name: "Clear changes" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(refresh).not.toHaveBeenCalled();
+  });
 });
 
 describe("UseScheduleDialog", () => {
@@ -158,7 +185,6 @@ describe("UseScheduleDialog", () => {
             dates={[FIXTURE_DATE, OTHER]}
             onClose={vi.fn()}
             onFinished={onFinished}
-            onStale={vi.fn()}
           />
         </main>
       </ToastProvider>
@@ -168,7 +194,7 @@ describe("UseScheduleDialog", () => {
 
   it("applies a chosen schedule to every selected date when there are several", async () => {
     const { onFinished } = renderUse(stateOf([EARLY_DINNER], true));
-    fireEvent.click(screen.getByRole("combobox", { name: "Schedule" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Seasonal hours" }));
     fireEvent.click(screen.getByRole("option", { name: "Summer hours" }));
     fireEvent.click(screen.getByRole("button", { name: "Apply to 2 dates" }));
     await waitFor(() => expect(onFinished).toHaveBeenCalledOnce());

@@ -208,6 +208,21 @@ export class VenueBootstrapForbiddenError extends Error {
   }
 }
 
+/** Lifetime cap on venues a non-admin account may own (#10445, ADR-020). */
+export const MAX_VENUES_PER_ACCOUNT = 10;
+
+/**
+ * A non-admin already owns `MAX_VENUES_PER_ACCOUNT` venues. Raised INSIDE the
+ * creation transaction so concurrent requests cannot slip past the cap.
+ * Routes map it to 403.
+ */
+export class VenueCapReachedError extends Error {
+  constructor(userSub: string) {
+    super(`User ${userSub} already owns ${MAX_VENUES_PER_ACCOUNT} venues`);
+    this.name = "VenueCapReachedError";
+  }
+}
+
 export const venueGroupService = {
   async list(page: number, limit: number): Promise<PaginatedResponse<VenueGroup>> {
     const [groups, total] = await Promise.all([
@@ -592,7 +607,20 @@ export const venueService = {
         if (!opts.isAdmin) {
           const existing = await tx.venueMembership.count({ where: { userSub: ownerSub } });
           if (existing > 0) {
-            throw new VenueBootstrapForbiddenError(ownerSub);
+            // #10445: holding an owner or manager membership is enough to
+            // open another venue; lower roles alone are refused.
+            const managing = await tx.venueMembership.count({
+              where: { userSub: ownerSub, role: { in: ["owner", "manager"] } },
+            });
+            if (managing === 0) {
+              throw new VenueBootstrapForbiddenError(ownerSub);
+            }
+            const owned = await tx.venueMembership.count({
+              where: { userSub: ownerSub, role: "owner" },
+            });
+            if (owned >= MAX_VENUES_PER_ACCOUNT) {
+              throw new VenueCapReachedError(ownerSub);
+            }
           }
         }
 

@@ -7,7 +7,7 @@
 import { toJSONSchema, type ZodType } from "zod";
 
 import { UserPreferencesSchema, UserSchema } from "./user.js";
-import { ReservationSchema } from "./reservation.js";
+import { ReservationSchema, ReservationHoldSchema } from "./reservation.js";
 import {
   TableSchema,
   TableShapeMetadataSchema,
@@ -123,17 +123,29 @@ import {
  * `propertyNames` for `Record<string, unknown>` types. Both cause AJV strict mode
  * warnings and are unnecessary for Fastify response schemas (the old hand-written
  * schemas never restricted additional properties or property names).
+ *
+ * With `keepRecordValues` (response schemas), an object-valued
+ * `additionalProperties` — what `z.record(...)` emits — survives: without it
+ * fast-json-stringify sees a bare `type: "object"` and serializes `{}`, dropping
+ * every stored key (#10512). Only `false` (closed objects) is still stripped.
  */
-function stripAdditionalProperties(obj: Record<string, unknown>): Record<string, unknown> {
+function stripAdditionalProperties(
+  obj: Record<string, unknown>,
+  keepRecordValues = false
+): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
-    if (key === "additionalProperties" || key === "propertyNames") continue;
+    if (key === "propertyNames") continue;
+    if (key === "additionalProperties") {
+      const isRecordValue = value !== null && typeof value === "object" && !Array.isArray(value);
+      if (!(keepRecordValues && isRecordValue)) continue;
+    }
     if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-      result[key] = stripAdditionalProperties(value as Record<string, unknown>);
+      result[key] = stripAdditionalProperties(value as Record<string, unknown>, keepRecordValues);
     } else if (Array.isArray(value)) {
       result[key] = value.map((item) =>
         item !== null && typeof item === "object" && !Array.isArray(item)
-          ? stripAdditionalProperties(item as Record<string, unknown>)
+          ? stripAdditionalProperties(item as Record<string, unknown>, keepRecordValues)
           : item
       );
     } else {
@@ -262,6 +274,39 @@ function stripRequired(
 }
 
 /**
+ * Rewrite OpenAPI 3.0's boolean exclusive bound (`minimum: 0, exclusiveMinimum: true`,
+ * what `.positive()` / `.gt()` emit) as the numeric form (`exclusiveMinimum: 0`).
+ * fast-json-stringify validates its schema as draft-07, rejects the boolean
+ * ("exclusiveMinimum must be number") and answers the first response with a 500.
+ */
+function numericExclusiveBounds(obj: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      result[key] = numericExclusiveBounds(value as Record<string, unknown>);
+    } else if (Array.isArray(value)) {
+      result[key] = value.map((item) =>
+        item !== null && typeof item === "object" && !Array.isArray(item)
+          ? numericExclusiveBounds(item as Record<string, unknown>)
+          : item
+      );
+    } else {
+      result[key] = value;
+    }
+  }
+  for (const [flag, bound] of [
+    ["exclusiveMinimum", "minimum"],
+    ["exclusiveMaximum", "maximum"],
+  ] as const) {
+    if (result[flag] === true && typeof result[bound] === "number") {
+      result[flag] = result[bound];
+      delete result[bound];
+    }
+  }
+  return result;
+}
+
+/**
  * Derive a Fastify route *response* JSON Schema from an endpoint
  * definition's Zod body (server side of `registerEndpoint`).
  *
@@ -271,6 +316,7 @@ function stripRequired(
  *   `$ref: "<Id>#"`, so routes keep pointing at the registered `Guest#` etc.
  *   A schema that is only a *copy* of an entity (e.g. `GuestSchema.extend()`)
  *   is a different Zod object and inlines.
+ * - Exclusive bounds are numeric (`exclusiveMinimum: 0`), see {@link numericExclusiveBounds}.
  * - No `required` and no `additionalProperties`: the hand-written response
  *   schemas declare neither, and emitting `required` would make
  *   fast-json-stringify throw (500) on any omitted field.
@@ -287,7 +333,9 @@ export function toResponseJsonSchema(zodSchema: ZodType): Record<string, unknown
       ctx.jsonSchema.$ref = ref;
     },
   });
-  const cleaned = stripRequired(stripAdditionalProperties(raw as Record<string, unknown>));
+  const cleaned = numericExclusiveBounds(
+    stripRequired(stripAdditionalProperties(raw as Record<string, unknown>, true))
+  );
   const { $schema: _schema, ...rest } = cleaned;
   return rest;
 }
@@ -322,6 +370,9 @@ export const publicVenueConfigJsonSchema = toFastifyJsonSchema(
   PublicVenueConfigSchema
 );
 
+/** `$id` of the hand-written hold schema the reservations holds plugin registers. */
+export const RESERVATION_HOLD_SCHEMA_ID = "ReservationHold";
+
 // ── Guest schemas ─────────────────────────────────────────────
 export const guestJsonSchema = toFastifyJsonSchema("Guest", GuestSchema);
 
@@ -335,6 +386,10 @@ export const guestSegmentJsonSchema = toFastifyJsonSchema("GuestSegment", GuestS
 export const SHARED_RESPONSE_REFS: ReadonlyMap<unknown, string> = new Map<unknown, string>([
   [GuestSchema, `${guestJsonSchema.$id}#`],
   [GuestSegmentSchema, `${guestSegmentJsonSchema.$id}#`],
+  [ReservationSchema, `${reservationJsonSchema.$id}#`],
+  // Registered by the reservations holds plugin (hand-written, routes/holds.ts);
+  // that service's tests pin its `$id` to this ref.
+  [ReservationHoldSchema, `${RESERVATION_HOLD_SCHEMA_ID}#`],
 ]);
 
 export const guestRecognitionJsonSchema = toFastifyJsonSchema(

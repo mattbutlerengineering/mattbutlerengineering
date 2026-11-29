@@ -132,9 +132,9 @@ for (const { width, height } of sizes) {
     await mockedPage.setViewportSize({ width, height });
     await mockedPage.clock.setFixedTime(now);
     const mocks = await mockSheet(mockedPage, date);
-    await mockedPage.goto("availability/calendar");
+    // Special dates is a page of its own (#9944 S2c), no longer a layer of the calendar.
+    await mockedPage.goto("availability/special-dates");
 
-    await mockedPage.getByRole("radio", { name: "Special dates" }).click();
     await mockedPage.getByRole("button", { name: "Add special dates" }).click();
     const sheet = mockedPage.getByRole("dialog", { name: "Add special dates" });
     await sheet.getByRole("combobox", { name: "Date" }).click();
@@ -267,8 +267,7 @@ test("a series edit the server refuses as built from a changed series returns to
     });
   });
 
-  await mockedPage.goto("availability/calendar");
-  await mockedPage.getByRole("radio", { name: "Special dates" }).click();
+  await mockedPage.goto("availability/special-dates");
   await mockedPage.getByRole("button", { name: "Edit dates…" }).click();
   const dialog = mockedPage.getByRole("dialog", { name: "Edit dates" });
   const labelOf = (role: "radio" | "checkbox", name: string | RegExp) =>
@@ -371,8 +370,10 @@ for (const locale of SKIP_LOCALES) {
         return route.fulfill(json({ version: 9, changeId: "chg-9" }));
       });
 
-      await mockedPage.goto("availability/calendar");
-      await mockedPage.getByRole("radio", { name: locale.special }).click();
+      await mockedPage.goto("availability/special-dates");
+      await expect(
+        mockedPage.getByRole("heading", { level: 1, name: locale.special })
+      ).toBeVisible();
       await mockedPage.getByRole("button", { name: locale.edit }).click();
       const dialog = mockedPage.getByRole("dialog", { name: locale.dialog });
       await dialog.getByRole("button", { name: locale.skip }).click();
@@ -480,8 +481,10 @@ for (const locale of REOPEN_LOCALES) {
         return route.fulfill(json({ version: 9, changeId: "chg-9" }));
       });
 
-      await mockedPage.goto("availability/calendar");
-      await mockedPage.getByRole("radio", { name: locale.special }).click();
+      await mockedPage.goto("availability/special-dates");
+      await expect(
+        mockedPage.getByRole("heading", { level: 1, name: locale.special })
+      ).toBeVisible();
       await mockedPage.getByRole("button", { name: locale.remove }).click();
       const dialog = mockedPage.getByRole("dialog");
       await dialog.getByRole("combobox", { name: locale.pick }).click();

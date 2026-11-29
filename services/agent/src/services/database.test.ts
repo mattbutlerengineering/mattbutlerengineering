@@ -1,5 +1,5 @@
 /* eslint-disable */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Mock pg.Pool
 const mockPool = {
@@ -75,6 +75,13 @@ describe("Database Service", () => {
     (mockPool as unknown as any).totalCount = 0;
   });
 
+  // Safety net: an assertion failure inside the fake-timers test below would
+  // otherwise leak fake timers into later tests (packages/database/src/index.test.ts
+  // carries the same guard).
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("calculates slow query stats correctly", () => {
     const stats = getSlowQueryStats();
     expect(stats).toHaveProperty("count5min");
@@ -96,13 +103,20 @@ describe("Database Service", () => {
   it("triggers prisma extension hook and records slow queries", async () => {
     const consoleSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    // Simulate a slow query by making mockQuery take some time
+    // Simulate a slow query by making mockQuery take some time. Fake timers
+    // (same pattern as packages/database/src/index.test.ts) avoid a real
+    // 150ms wait on every run without changing what's under test — the
+    // duration is measured via Date.now(), which advances with the fake clock.
     mockQuery.mockImplementationOnce(async () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
       return { id: 1 };
     });
 
-    await prisma.session.findUnique({ where: { id: "1" } });
+    vi.useFakeTimers();
+    const resultPromise = prisma.session.findUnique({ where: { id: "1" } });
+    await vi.advanceTimersByTimeAsync(150);
+    await resultPromise;
+    vi.useRealTimers();
 
     expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("slow_query"));
 
@@ -129,10 +143,9 @@ describe("Database Service", () => {
     consoleSpy.mockRestore();
   });
 
-  it("reports degraded status when slow queries exceed threshold", () => {
-    // We can't easily push to slowQueryStats directly from here as it's not exported
-    // but we can trigger many slow queries
-    // Actually for unit test we might want to just verify it returns degraded if count > 10
-    // But we'd need to mock getSlowQueryStats or fill the stats.
-  });
+  // The slow-query threshold arm of getServiceStatus() is covered where
+  // createDatabase owns it — packages/database/src/index.test.ts, "returns
+  // degraded once slow queries pass the 10-per-5-min threshold". The
+  // assertion-free placeholder that used to sit here could not reach the
+  // slow-query store through this service's mocks, so it tested nothing.
 });

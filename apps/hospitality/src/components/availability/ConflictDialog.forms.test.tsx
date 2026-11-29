@@ -1,4 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState } from "@mbe/types";
@@ -357,9 +360,9 @@ describe("one conflict dialog for the weekly form and the date editor", () => {
     it("offers Reload hours while it is loading, which asks for the latest version again", async () => {
       const { dialog, onStale } = await refuseUnloaded(null);
       expect(within(dialog).getByText("Loading the latest version…")).toBeTruthy();
-      expect(onStale).toHaveBeenCalledTimes(1);
+      expect(refresh).toHaveBeenCalledTimes(1);
       fireEvent.click(within(dialog).getByRole("button", { name: "Reload hours" }));
-      expect(onStale).toHaveBeenCalledTimes(2);
+      expect(onStale).toHaveBeenCalledTimes(1);
     });
 
     it("says a failed reload inside the dialog, with the reason and Reload hours", async () => {
@@ -370,7 +373,8 @@ describe("one conflict dialog for the weekly form and the date editor", () => {
       expect(within(dialog).queryByText("Loading the latest version…")).toBeNull();
       expect(within(dialog).getByRole("button", { name: "Reapply my changes" })).toBeDisabled();
       fireEvent.click(within(dialog).getByRole("button", { name: "Reload hours" }));
-      expect(onStale).toHaveBeenCalledTimes(2);
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(onStale).toHaveBeenCalledTimes(1);
     });
   });
 });

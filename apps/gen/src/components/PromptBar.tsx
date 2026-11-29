@@ -63,7 +63,7 @@ export function PromptBar({
   const [history, setHistory] = useState<readonly string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const submittedAtRef = useRef(0);
+  const submittedAtRef = useRef(Number.NEGATIVE_INFINITY);
 
   // Restore the failing prompt into the input so it isn't lost. Render-time
   // "seed on change" (React's documented alternative to an effect for

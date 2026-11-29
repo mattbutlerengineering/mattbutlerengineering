@@ -1,18 +1,17 @@
 name: CodeQL Configuration
 
-# Disable queries that trigger on legitimate patterns
-queries:
-  - uses: security-and-quality
-    # Exclude false-positive queries
-    filters:
-      - exclude:
-          id:
-            - js/resource-exhaustion
-            - js/missing-rate-limiting
+# Used by .github/workflows/codeql.yml (advanced setup, #10210). No `queries:`
+# entry: the default query suite runs, matching what default setup analysed.
 
-# Path filters - exclude test files from certain queries
-paths:
-  exclude:
-    - "**/*.test.ts"
-    - "**/*.test.tsx"
-    - "**/__tests__/**"
+# Disable queries that trigger on legitimate patterns
+query-filters:
+  - exclude:
+      id: js/resource-exhaustion
+  - exclude:
+      id: js/missing-rate-limiting
+
+# Exclude test files from analysis
+paths-ignore:
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/__tests__/**"

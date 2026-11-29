@@ -21,6 +21,7 @@ src/
 ├── slot-rules.ts       # duration, table fit, conflict, pacing — moved from the reservations service
 ├── slots.ts            # listSlots and judge (ok / soft / hard) over a BookingSnapshot
 ├── trace-day.ts        # traceDay — every candidate time of a day with the first rule that removed it (reasons as data)
+├── pipeline/           # runPipeline — one request through the eight gates of ADR-037, one reason code, a step record per gate
 ├── rebook.ts           # rebookOffers — ≤3 open slots in 14 days nearest the original time, else picker
 ├── legacy-hours.ts     # normalizeLegacyHours — reads the legacy operatingHours shapes; unknown shape/version is a typed failure
 ├── legacy-migration.ts # buildLegacyConfig — legacy hours + interval + buffer → validated config rows (pure)

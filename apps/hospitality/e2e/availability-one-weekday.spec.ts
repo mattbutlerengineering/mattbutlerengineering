@@ -7,7 +7,7 @@ import { localDay } from "./local-day.js";
 
 /**
  * One weekday of a regular week (PRD: Change regular week, one day). The demo week is entered in
- * quick setup; Change regular week then gives Lunch different hours on Wednesday only. The other
+ * quick setup; Regular hours then gives Lunch different hours on Wednesday only. The other
  * six weekdays must resolve as before, no schedule or assignment may appear (the save writes only
  * regular versions), and History must name Wednesday.
  *
@@ -23,20 +23,24 @@ test.describe("Change one weekday of the regular week", () => {
     await page.goto("availability/calendar");
     await setDemoWeek(page);
     await page.getByRole("button", { name: "Save and open bookings" }).click();
-    await expect(weekPanel(page)).toBeVisible();
-
+    // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
     const monday = nextMonday(localDay());
-    await page.getByRole("radio", { name: "Calendar" }).click();
-    await page.getByRole("radio", { name: "Week" }).click({ force: true });
-    await page.getByRole("button", { name: "Next", exact: true }).click();
+    const openNextWeek = async () => {
+      await expect(page.getByRole("grid")).toBeVisible();
+      await page.getByRole("radio", { name: "Week" }).click({ force: true });
+      await expect(page.getByRole("radio", { name: "Week" })).toBeChecked();
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+    };
+    await openNextWeek();
     const before = await calendarWeek(page, monday);
     expect(before.Wednesday).toContain("Lunch 11:30 AM–2:30 PM, last seating 1:45 PM");
 
-    // The week panel on the Schedules layer: a block of different hours for Lunch on Wednesday,
-    // saved from today without a drawer or a date.
-    await page.getByRole("radio", { name: "Schedules" }).click();
+    // Regular hours' week form: a block of different hours for Lunch on Wednesday, saved from
+    // today without a drawer or a date.
+    await page.goto("availability/hours");
     const panel = weekPanel(page);
-    await panel.getByRole("button", { name: /^Lunch ?, / }).click();
+    // The page opens with the first service's line open: Lunch.
+    await expect(panel.getByRole("button", { name: /^Lunch ?, /, expanded: true })).toBeVisible();
     await panel.getByRole("button", { name: "Different hours on some days" }).first().click();
     const block = panel.getByRole("group", { name: "Lunch: different hours" });
     await block.getByText("Wed", { exact: true }).click();
@@ -46,11 +50,12 @@ test.describe("Change one weekday of the regular week", () => {
       .getByRole("option", { name: "1:00 PM", exact: true })
       .click();
     await panel.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(panel.getByRole("button", { name: "Save", exact: true })).toBeHidden();
+    // The save returns to the hub.
+    await expect(page).toHaveURL(/\/availability$/);
 
     // Wednesday's lunch moved; the other six weekdays read as before.
-    // The calendar keeps its week and position across a visit to another layer.
-    await page.getByRole("radio", { name: "Calendar" }).click();
+    await page.goto("availability/calendar");
+    await openNextWeek();
     const after = await calendarWeek(page, monday);
     expect(after.Wednesday).not.toEqual(before.Wednesday);
     expect(after.Wednesday).toContain("Lunch 11:30 AM–1:00 PM, last seating 12:15 PM");
@@ -68,10 +73,10 @@ test.describe("Change one weekday of the regular week", () => {
       ["regular", "Regular week"],
     ]);
 
-    // History names the weekday. It is a drawer over the hub at its own address (C2.6).
+    // History names the weekday. It is a page at its own address (C2.6).
     await page.goto("availability/history");
     await expect(
-      page.getByRole("dialog", { name: "History" }).getByText(/Changed regular week from .*: Wed$/)
+      page.getByTestId("history-page").getByText(/Changed regular hours from .*: Wed$/)
     ).toBeVisible();
   });
 });

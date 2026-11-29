@@ -662,14 +662,14 @@ describe("TableShape", () => {
     it("uses available color when table is active", () => {
       const table = makeTable({ isActive: true });
       render(<TableShape table={table} {...defaultProps} />);
-      // available color is #5e6a2e
-      expect(tableSurface().getAttribute("data-fill")).toBe("#5e6a2e");
+      // available color is #5e692e
+      expect(tableSurface().getAttribute("data-fill")).toBe("#5e692e");
     });
 
     it("uses the default available color when no status is provided (editor-only usage)", () => {
       const table = makeTable({ isActive: true });
       render(<TableShape table={table} {...defaultProps} />);
-      expect(tableSurface().getAttribute("data-fill")).toBe("#5e6a2e");
+      expect(tableSurface().getAttribute("data-fill")).toBe("#5e692e");
     });
 
     it("renders the seated status color when status is seated", () => {
@@ -682,8 +682,8 @@ describe("TableShape", () => {
     it("renders the needs-bussing status color when status is needs-bussing", () => {
       const table = makeTable({ isActive: true });
       render(<TableShape table={table} {...defaultProps} status="needs-bussing" />);
-      // needs-bussing color mirrors --rialto-warning (#8a6820)
-      expect(tableSurface().getAttribute("data-fill")).toBe("#8a6820");
+      // needs-bussing color mirrors --rialto-warning (#7d5e1d)
+      expect(tableSurface().getAttribute("data-fill")).toBe("#7d5e1d");
     });
 
     it("renders the reserved-soon status color when status is reserved-soon", () => {
@@ -696,7 +696,7 @@ describe("TableShape", () => {
     it("renders the available status color when status is explicitly available and the table has no custom color", () => {
       const table = makeTable({ isActive: true });
       render(<TableShape table={table} {...defaultProps} status="available" />);
-      expect(tableSurface().getAttribute("data-fill")).toBe("#5e6a2e");
+      expect(tableSurface().getAttribute("data-fill")).toBe("#5e692e");
     });
 
     it("keeps the inactive color even when a live status is provided", () => {
@@ -765,7 +765,7 @@ describe("TableShape", () => {
         },
       });
       render(<TableShape table={table} {...defaultProps} status="needs-bussing" />);
-      expect(tableSurface().getAttribute("data-fill")).toBe("#8a6820");
+      expect(tableSurface().getAttribute("data-fill")).toBe("#7d5e1d");
     });
 
     it("lets an inactive table override the tint", () => {

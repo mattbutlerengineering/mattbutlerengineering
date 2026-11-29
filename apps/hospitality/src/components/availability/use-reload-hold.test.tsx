@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { openCopyToOtherDays } from "../../test/copy-hours.js";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState } from "@mbe/types";
@@ -40,6 +40,8 @@ import {
 } from "./resolved-day-fixtures.js";
 
 const WAIT = "Edit once the newest hours have loaded.";
+/** `RELOAD_OFFER_AFTER_MS` in AvailabilityDayDrawer.tsx: the hold's age when it offers a reload. */
+const HOLD_OFFER_MS = 2000;
 const SAVED = { version: 5, changeId: "chg-5" };
 
 /** The saved version outlives every drawer, so each test has a venue of its own. */
@@ -65,11 +67,34 @@ describe("the hold after the Manager's own save", () => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
   });
   beforeEach(() => {
+    // Faked down to the timer kinds the hold's own `setTimeout` uses. `shouldAdvanceTime` keeps
+    // even those ticking in real time, so findBy's polling and react-query still fire on their
+    // own; only the helpers below jump ahead.
+    //
+    // `setInterval`/`clearInterval` must stay real, and vitest's default `toFake` set — which
+    // includes them — breaks this file: the first test passes and every later one leaves the
+    // Copy dialog half-faded in the DOM and focus unmoved, so `copyToFriday`'s wait for both
+    // times out (17 of 25 failed). jsdom drives `requestAnimationFrame` and its focus fixup from
+    // one module-scope `setInterval` handle (`jsdom/lib/jsdom/browser/Window.js`,
+    // `renderingUpdateNodejsInterval`), `scheduleRenderingUpdate()` is a no-op while that handle
+    // is non-null, and the only `clearInterval` for it sits inside the callback. Faked, the
+    // handle is created on the fake clock, `vi.useRealTimers()` discards that clock without the
+    // callback ever running again, and the handle stays non-null for the rest of the file: no
+    // animation frame is ever drained again, so framer-motion's exit on the Dialog never
+    // completes. `requestAnimationFrame` and `performance` stay real for the same reason —
+    // jsdom passes `performance.now()` into those callbacks.
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      toFake: ["setTimeout", "clearTimeout", "Date"],
+    });
     vi.clearAllMocks();
     client = new QueryClient();
     venueId = nextVenue();
     for (const fn of Object.values(api.availability)) fn.mockResolvedValue(SAVED);
     api.availability.createClosures.mockResolvedValue({ version: 5, results: [] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   const state = (version: number): AvailabilityConfigState => ({
@@ -108,8 +133,16 @@ describe("the hold after the Manager's own save", () => {
   }
 
   const edit = () => screen.getByRole("button", { name: "Edit Lunch" });
-  /** The button appears only once the hold has lasted about 2 s. */
+  /**
+   * The button appears only once the hold has lasted `HOLD_OFFER_MS`. Jumps that on fake time
+   * instead of sleeping it: the 11 calls below, plus the one explicit sleep, spent ~12 of this
+   * file's 34 seconds asleep (the hold starts during `copyToFriday`, so each call only ever
+   * waited the remainder), on the CI leg that sets the critical path (#10009).
+   */
   const findReload = async () => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(HOLD_OFFER_MS);
+    });
     const button = await screen.findByRole("button", { name: "Reload hours" }, { timeout: 3000 });
     // The button is in the DOM when its commit lands, but the focus hook's effect for that commit
     // runs after. React runs a pending effect before the next render, so a test that moves focus
@@ -123,14 +156,18 @@ describe("the hold after the Manager's own save", () => {
     const dialog = await openCopyToOtherDays();
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Saturday" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Copy to Sat" }));
-    await vi.waitFor(() => expect(edit()).toHaveAttribute("aria-disabled", "true"));
+    // Testing Library's `waitFor`, not vitest's: vitest's polls real time AND spends 50 ms of
+    // fake time per poll, so it would burn the hold's own clock here and leave the age guard in
+    // "offers no reload during a normal reload" with almost no margin. This one polls on the
+    // unfaked `setInterval` and moves no fake time, so only the jumps below do.
+    await waitFor(() => expect(edit()).toHaveAttribute("aria-disabled", "true"));
     await act(async () => {
       await Promise.resolve();
     });
     // The Dialog hands focus back to the control that opened it in an animation frame after it
     // closes. Until that frame has passed, focus is still on its way, and a test that moves focus
     // now races it. Wait for the dialog to be gone and for focus to have landed.
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(
         screen.queryByRole("dialog", { name: /Copy .* to other days/ })
       ).not.toBeInTheDocument();
@@ -167,15 +204,17 @@ describe("the hold after the Manager's own save", () => {
     // The hold starts after this mark, so time since it is an upper bound on the hold's age. On a
     // loaded runner the steps below can outlast the 2 s offer delay; a button that then appears
     // is correct, so "no reload yet" is only asserted while the hold is provably still young.
-    const startedAt = performance.now();
-    const provablyYoung = (marginMs: number) => performance.now() - startedAt < 2000 - marginMs;
+    // `Date.now()` is the faked clock the hold's own timer runs on, so it counts both real time
+    // and the jumps below; `performance.now()` is real time only and would understate the age.
+    const startedAt = Date.now();
+    const provablyYoung = (marginMs: number) => Date.now() - startedAt < HOLD_OFFER_MS - marginMs;
     await copyToFriday();
     if (provablyYoung(0)) {
       expect(screen.queryByRole("button", { name: "Reload hours" })).not.toBeInTheDocument();
     }
     const wellIntoTheHoldMs = 1000;
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, wellIntoTheHoldMs));
+      await vi.advanceTimersByTimeAsync(wellIntoTheHoldMs);
     });
     if (provablyYoung(0)) {
       expect(screen.queryByRole("button", { name: "Reload hours" })).not.toBeInTheDocument();

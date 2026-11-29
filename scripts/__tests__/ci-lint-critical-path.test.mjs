@@ -37,7 +37,7 @@ function needsOf(jobName) {
 }
 
 describe("ci.yml lint critical path", () => {
-  it.each(["build", "migrations", "rls-integration"])(
+  it.each(["build"])(
     "%s does not wait for static-checks (lint, typecheck, architecture audit)",
     (job) => {
       expect(needsOf(job)).not.toContain("static-checks");
@@ -50,24 +50,19 @@ describe("ci.yml lint critical path", () => {
 });
 
 describe("ci.yml migrations ordering", () => {
-  it("migrations waits for Prepare only (#10010: nothing consumes Typecheck output)", () => {
-    expect(needsOf("migrations")).toEqual(["prepare"]);
+  it("build, which hosts the migration checks (#10012), waits for Prepare only", () => {
+    expect(needsOf("build")).toEqual(["prepare"]);
   });
 });
 
 describe("ci.yml prepare/typecheck parallelism", () => {
-  it.each(["build", "rls-integration"])(
-    "%s uses Prepare outputs and runs alongside Typecheck",
-    (job) => {
-      expect(needsOf(job)).toContain("prepare");
-      expect(needsOf(job)).not.toContain("static-checks");
-    }
-  );
+  it.each(["build"])("%s uses Prepare outputs and runs alongside Typecheck", (job) => {
+    expect(needsOf(job)).toContain("prepare");
+    expect(needsOf(job)).not.toContain("static-checks");
+  });
 
-  it("CI Gate still requires static-checks, Build, and RLS Integration", () => {
-    expect(needsOf("ci-gate")).toEqual(
-      expect.arrayContaining(["static-checks", "build", "rls-integration"])
-    );
+  it("CI Gate still requires static-checks and Build (which hosts RLS Integration, #10012)", () => {
+    expect(needsOf("ci-gate")).toEqual(expect.arrayContaining(["static-checks", "build"]));
   });
 });
 
@@ -79,12 +74,8 @@ describe("ci.yml prepare/typecheck parallelism", () => {
  * Integrity 14:46:17-14:47:01, CI Gate 14:47:03).
  */
 describe("ci.yml integrity critical path", () => {
-  it("repo-checks (integrity, dependency sync, ratchet) does not wait for build", () => {
-    expect(needsOf("repo-checks")).not.toContain("build");
-  });
-
-  it("CI Gate still requires repo-checks", () => {
-    expect(needsOf("ci-gate")).toContain("repo-checks");
+  it("static-checks (hosting integrity, dependency sync, ratchet, #10012) does not wait for build", () => {
+    expect(needsOf("static-checks")).not.toContain("build");
   });
 });
 
@@ -131,5 +122,43 @@ describe("ci.yml test/typecheck parallelism", () => {
     const block = rest.slice(0, end === -1 ? undefined : end).join("\n");
     expect(block).toMatch(/run: pnpm turbo run build --filter='\.\/packages\/\*'/);
     expect(block).toContain("path: .turbo/cache");
+  });
+});
+
+/**
+ * #10009: `lint` and `typecheck` ran as two serial `turbo run` invocations in
+ * static-checks. Each task graph has a long single-package tail (the big apps),
+ * so the 4-core runner sat partly idle twice. One invocation lets turbo
+ * schedule both graphs together and fill those cores.
+ *
+ * Measured locally (4 cores, `--only --force`, two trials): serial 257 s / 236 s
+ * versus combined 217 s / 216 s — about 12% off the pair.
+ *
+ * `--continue` is what keeps the protection identical to the two steps it
+ * replaces, which were chained with `if: ${{ !cancelled() }}`: every package's
+ * lint and typecheck still runs even after one fails, and the step still exits
+ * non-zero (verified: a planted TS2322 exits 2, a planted `no-debugger` exits 1,
+ * both with every other task still executed).
+ */
+describe("ci.yml lint/typecheck share one turbo invocation (#10009)", () => {
+  const staticChecks = (() => {
+    const lines = WORKFLOW.split("\n");
+    const start = lines.findIndex((l) => /^ {2}static-checks:\s*$/.test(l));
+    const rest = lines.slice(start + 1);
+    const end = rest.findIndex((l) => /^ {2}\S/.test(l));
+    return rest.slice(0, end === -1 ? undefined : end).join("\n");
+  })();
+
+  it("runs both tasks in a single turbo invocation", () => {
+    expect(staticChecks).toMatch(/run: pnpm turbo run lint typecheck --continue$/m);
+  });
+
+  it("no longer runs them as separate serial steps", () => {
+    expect(staticChecks).not.toMatch(/^ +run: pnpm lint$/m);
+    expect(staticChecks).not.toMatch(/^ +run: pnpm typecheck$/m);
+  });
+
+  it("keeps knip as its own step, so a knip failure stays legible", () => {
+    expect(staticChecks).toMatch(/^ +run: pnpm check:knip$/m);
   });
 });

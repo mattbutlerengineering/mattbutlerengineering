@@ -1,9 +1,10 @@
 /**
  * TDD route tests for dietary restrictions on guests.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import { buildApp } from "../app.js";
 import type { FastifyInstance } from "fastify";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 
 vi.mock("../services/guest.js", () => ({
   guestService: {
@@ -122,7 +123,11 @@ describe("Guest Routes — dietary restrictions", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // One app for the file: every service is a module mock cleared per test, and
+  // perTestClientIp gives each test its own rate-limit bucket.
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
@@ -131,12 +136,20 @@ describe("Guest Routes — dietary restrictions", () => {
     };
     app = await buildApp({ logger: false });
     await app.ready();
+    ({ nextTest } = perTestClientIp(app));
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
-    vi.clearAllMocks();
     process.env = originalEnv;
+  });
+
+  beforeEach(() => {
+    nextTest();
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
   });
 
   describe("POST /api/v1/guests — create with dietary restrictions", () => {

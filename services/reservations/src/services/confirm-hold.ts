@@ -206,7 +206,8 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
     checkHoldConflict: true,
     // Re-judge the slot against the committed availability, so a closure saved
     // after the hold was created wins over the hold.
-    gate: { channel: "online" },
+    // The booking window is checked here too: it can close on the slot while the hold is held.
+    gate: { channel: "online", bookingWindow: { member: hold.memberWindow } },
     // Re-check expiry under the lock so an expired hold never produces a
     // reservation, even if it expired between the lookup and acquiring the lock.
     guard: async () =>

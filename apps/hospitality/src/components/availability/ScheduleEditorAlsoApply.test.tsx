@@ -1,4 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { AvailabilityConfig, AvailabilityConfigChanges } from "@mbe/types";
 
@@ -130,7 +133,7 @@ describe("Also apply to in the schedule editor (F-X step 4)", () => {
     expect([closes["ss-dinner"], closes["ss-dinner-wk"]]).toEqual([1410, 1410]);
     await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
     expect(toast.mock.calls[0]?.[0].title ?? toast.mock.calls[0]?.[0].message).toContain(
-      "2 schedules updated"
+      "2 seasonal hours updated"
     );
   });
 
@@ -156,9 +159,9 @@ describe("Also apply to in the schedule editor (F-X step 4)", () => {
     closeDinnerLater();
     expect(screen.queryByText(/^Changes \d+ schedules/)).not.toBeInTheDocument();
     fireEvent.click(within(group()).getByRole("checkbox", { name: "Weeknight" }));
-    expect(screen.getByText(/^Changes 2 schedules · \d+ future dates$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Changes 2 seasonal hours · \d+ future dates$/)).toBeInTheDocument();
     fireEvent.click(within(group()).getByRole("checkbox", { name: "Summer" }));
-    expect(screen.getByText(/^Changes 3 schedules · \d+ future dates$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Changes 3 seasonal hours · \d+ future dates$/)).toBeInTheDocument();
   });
 
   it("asks keep or replace over the dates of every schedule written", () => {
@@ -200,7 +203,7 @@ describe("Also apply to in the schedule editor (F-X step 4)", () => {
     closeDinnerLater();
     fireEvent.click(within(group()).getByRole("checkbox", { name: "Weeknight" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(p.onStale).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
 
     const theirs: AvailabilityConfig = {
       ...opened,
@@ -265,7 +268,7 @@ describe("Also apply to in the schedule editor (F-X step 4)", () => {
     const ownPanel = document.getElementById(firstCloses.getAttribute("aria-controls") ?? "")!;
     fireEvent.click(within(ownPanel).getByRole("option", { name: "4:30 PM" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(p.onStale).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     const theirs: AvailabilityConfig = {
       ...opened,
       scheduleServices: opened.scheduleServices.map((s) =>

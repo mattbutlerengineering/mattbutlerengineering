@@ -23,7 +23,6 @@ export interface UseScheduleDialogProps {
   readonly onClose: () => void;
   /** The change was saved; the caller drops the selection. */
   readonly onFinished: () => void;
-  readonly onStale: () => void;
 }
 
 /**
@@ -31,12 +30,12 @@ export interface UseScheduleDialogProps {
  * dates take one schedule's week; with a single schedule they take the hours of a chosen day.
  */
 export function UseScheduleDialog(props: UseScheduleDialogProps) {
-  const { open, venueId, state, timezone, dates, onClose, onFinished, onStale } = props;
+  const { open, venueId, state, timezone, dates, onClose, onFinished } = props;
   const { t } = useTranslation();
   const format = useVenueFormat();
   const blockedId = useId();
   const offerUndo = useAvailabilityUndo();
-  const saver = useScheduleSave(onStale);
+  const saver = useScheduleSave();
   // The schedules a Manager can see: a regular week a later one replaced is neither counted nor
   // offered, since picking it would write a rule that brings it back (#8688).
   const schedules = useVisibleSchedules(state.config, timezone);

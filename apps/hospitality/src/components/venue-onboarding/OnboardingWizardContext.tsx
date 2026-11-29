@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
+import { useAuth } from "@mbe/auth/react";
 import { useOnboardingWizard, type OnboardingWizardResult } from "./useOnboardingWizard.js";
 
 /**
@@ -14,7 +15,8 @@ import { useOnboardingWizard, type OnboardingWizardResult } from "./useOnboardin
 const OnboardingWizardContext = createContext<OnboardingWizardResult | null>(null);
 
 export function OnboardingWizardProvider({ children }: { children: ReactNode }) {
-  const wizard = useOnboardingWizard();
+  const { user } = useAuth();
+  const wizard = useOnboardingWizard(user?.id);
   return (
     <OnboardingWizardContext.Provider value={wizard}>{children}</OnboardingWizardContext.Provider>
   );

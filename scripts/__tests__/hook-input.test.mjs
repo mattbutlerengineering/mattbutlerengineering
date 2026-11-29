@@ -42,11 +42,14 @@ const SETTINGS_PATH = join(REPO_ROOT, ".claude", "settings.json");
 
 const settings = JSON.parse(readFileSync(SETTINGS_PATH, "utf8"));
 
-/** Every `command` hook whose matcher applies to a Write tool call. */
+const EDIT_TOOLS = ["Edit", "Write", "MultiEdit"];
+const matchesTool = (entry, tool) => new RegExp(`^(?:${entry.matcher ?? ""})$`).test(tool);
+
+/** Every `command` hook whose matcher applies to any file-editing tool call. */
 function writeHookCommands() {
   const events = [...(settings.hooks?.PreToolUse ?? []), ...(settings.hooks?.PostToolUse ?? [])];
   return events
-    .filter((entry) => new RegExp(entry.matcher ?? "").test("Write"))
+    .filter((entry) => EDIT_TOOLS.some((tool) => matchesTool(entry, tool)))
     .flatMap((entry) => entry.hooks ?? [])
     .filter((hook) => hook.type === "command")
     .map((hook) => hook.command);
@@ -134,6 +137,23 @@ describe(".claude/settings.json hook contract", () => {
   it("is valid JSON with a hooks block", () => {
     expect(settings.hooks).toBeTypeOf("object");
     expect(writeHookCommands().length).toBeGreaterThan(0);
+  });
+
+  // #10495: MultiEdit edits files too, so every edit-handling PostToolUse entry must match it.
+  it("wires the post-edit dispatcher under a matcher covering every editing tool", () => {
+    const entry = (settings.hooks?.PostToolUse ?? []).find((e) =>
+      (e.hooks ?? []).some((h) => h.command.includes("post-edit.sh"))
+    );
+    expect(entry).toBeDefined();
+    for (const tool of EDIT_TOOLS) {
+      expect(matchesTool(entry, tool), `${tool} not matched by ${entry.matcher}`).toBe(true);
+    }
+    const editEntries = (settings.hooks?.PostToolUse ?? []).filter((e) =>
+      ["Edit", "Write"].some((tool) => matchesTool(e, tool))
+    );
+    for (const e of editEntries) {
+      expect(matchesTool(e, "MultiEdit"), `PostToolUse ${e.matcher} misses MultiEdit`).toBe(true);
+    }
   });
 
   it("references no CLAUDE_FILE_PATH variable (Claude Code never exports one)", () => {
@@ -233,11 +253,6 @@ describe("hook seam: the PreToolUse guard blocks protected paths", () => {
     ["a .env file", "/repo/services/users/.env", "Do not edit .env files"],
     ["the lockfile", "/repo/pnpm-lock.yaml", "Never edit pnpm-lock.yaml"],
     [
-      "an applied migration",
-      "/repo/services/users/prisma/migrations/20260101_init/migration.sql",
-      "Do not edit existing migrations",
-    ],
-    [
       "production Pulumi config",
       "/repo/infrastructure/pulumi/Pulumi.prod.yaml",
       "Production Pulumi config",
@@ -263,6 +278,72 @@ describe("hook seam: the PreToolUse guard blocks protected paths", () => {
     },
     SEAM_TIMEOUT_MS
   );
+
+  // #10458: MultiEdit edits files too, so the guard's matcher must cover it.
+  it(
+    "is wired under a matcher that covers MultiEdit, with the same file_path payload",
+    () => {
+      const entry = (settings.hooks?.PreToolUse ?? []).find((e) =>
+        (e.hooks ?? []).some((h) => h.command === guard())
+      );
+      expect(entry).toBeDefined();
+      for (const tool of ["Edit", "Write", "MultiEdit"]) {
+        expect(new RegExp(`^(?:${entry.matcher})$`).test(tool)).toBe(true);
+      }
+      const multiEditPayload = JSON.stringify({
+        tool_name: "MultiEdit",
+        tool_input: {
+          file_path: "/repo/pnpm-lock.yaml",
+          edits: [{ old_string: "a", new_string: "b" }],
+        },
+      });
+      const result = spawnSync("bash", ["-c", guard()], {
+        cwd: REPO_ROOT,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: REPO_ROOT },
+        input: multiEditPayload,
+        encoding: "utf8",
+      });
+      expect(result.status).toBe(2);
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  // #10434: only an EXISTING migration.sql is protected; creating a new
+  // (data-only) migration must be allowed.
+  describe("migration.sql", () => {
+    let dir;
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), "hook-migration-"));
+      mkdirSync(join(dir, "prisma", "migrations", "20260101_init"), { recursive: true });
+      writeFileSync(join(dir, "prisma", "migrations", "20260101_init", "migration.sql"), "--\n");
+    });
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it(
+      "blocks editing an existing migration with exit 2",
+      () => {
+        const result = runGuard(
+          join(dir, "prisma", "migrations", "20260101_init", "migration.sql")
+        );
+        expect(result.status).toBe(2);
+        expect(result.stderr).toContain("Do not edit existing migrations");
+      },
+      SEAM_TIMEOUT_MS
+    );
+
+    it(
+      "allows creating a new migration.sql",
+      () => {
+        const result = runGuard(
+          join(dir, "prisma", "migrations", "20260202_data", "migration.sql")
+        );
+        expect(result.status).toBe(0);
+      },
+      SEAM_TIMEOUT_MS
+    );
+  });
 });
 /** Every `command` hook whose matcher applies to a Bash tool call. */
 function bashHookCommands() {
@@ -388,6 +469,41 @@ describe("hook seam: Bash hooks read the command from the stdin payload", () => 
       const result = run("pre-bash-guard.sh", bashPayloadFor("pnpm test"));
       expect(result.stderr).toContain("node_modules missing");
       expect(result.status).toBe(2);
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  // #10188: the PR budget gate, run offline through its PR_BUDGET_QUEUED_RUNS seam.
+  it(
+    "pre-bash-guard blocks a non-draft `gh pr create` while the CI queue is saturated",
+    () => {
+      env.PR_BUDGET_QUEUED_RUNS = "9";
+      const result = run("pre-bash-guard.sh", bashPayloadFor("gh pr create --title t --body b"));
+      expect(result.stderr).toContain("PR budget");
+      expect(result.status).toBe(2);
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  it(
+    "pre-bash-guard lets a draft PR through a saturated queue",
+    () => {
+      env.PR_BUDGET_QUEUED_RUNS = "9";
+      const result = run("pre-bash-guard.sh", bashPayloadFor("gh pr create --draft --title t"));
+      expect(result.status).toBe(0);
+    },
+    SEAM_TIMEOUT_MS
+  );
+
+  it(
+    "pre-bash-guard lets PR_BUDGET_OVERRIDE=1 through a saturated queue",
+    () => {
+      env.PR_BUDGET_QUEUED_RUNS = "9";
+      const result = run(
+        "pre-bash-guard.sh",
+        bashPayloadFor("PR_BUDGET_OVERRIDE=1 gh pr create --title t")
+      );
+      expect(result.status).toBe(0);
     },
     SEAM_TIMEOUT_MS
   );

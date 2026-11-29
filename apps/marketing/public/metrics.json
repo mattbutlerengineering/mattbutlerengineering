@@ -1,6 +1,6 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-11-27T13:35:02.511Z",
+  "generatedAt": "2026-11-28T12:47:39.177Z",
   "level": 5,
   "levelName": "Semi-Automated",
   "role": "Operator",
@@ -14,12 +14,12 @@
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.021,
-    "agentPrAcceptanceRate": 0.9905362776025236,
-    "agentPrRevertRate": 0.0031847133757961785,
+    "ciFlakeRate": 0.016145307769929364,
+    "agentPrAcceptanceRate": 0.9841269841269841,
+    "agentPrRevertRate": 0,
     "evalPassRate": 0.8,
     "evalsStale": false,
-    "evalsLastRun": "2026-11-20T15:59:17.181Z",
+    "evalsLastRun": "2026-11-28T05:41:11.853Z",
     "evalMedianScore": 1
   },
   "history": [
@@ -754,128 +754,134 @@
       "level": 5,
       "detected": 73,
       "total": 83
+    },
+    {
+      "date": "2026-11-28",
+      "level": 5,
+      "detected": 73,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
     {
-      "number": 9919,
-      "title": "fix(rialto): close mobile menu on Escape and on focus leaving the nav (mbe-feature-drain #9918)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9919",
-      "mergedAt": "2026-11-27T12:29:16Z"
+      "number": 10274,
+      "title": "fix(types): validate UpdateTablePositionsBody shapeMetadata as TableShapeMetadata (mbe-feature-drain #10269)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10274",
+      "mergedAt": "2026-11-28T12:33:30Z"
     },
     {
-      "number": 9913,
-      "title": "fix(marketing): give each shipped story its own title and list them in the sitemap",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9913",
-      "mergedAt": "2026-11-27T10:32:39Z"
+      "number": 10271,
+      "title": "perf(reservations): build the Fastify app once per describe in ten more route test files",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10271",
+      "mergedAt": "2026-11-28T12:18:46Z"
     },
     {
-      "number": 9912,
-      "title": "fix(metrics): classify e2eStability runs from the PR's full file list (mbe-feature-drain #9864)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9912",
-      "mergedAt": "2026-11-27T10:24:27Z"
+      "number": 10259,
+      "title": "fix(hospitality): rename remaining \"Regular week\" / \"Schedule\" copy to Regular hours / Seasonal hours (mbe-feature-drain #10111)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10259",
+      "mergedAt": "2026-11-28T11:31:47Z"
     },
     {
-      "number": 9909,
-      "title": "fix(service-bootstrap): send baseline security headers on every API response (mbe-feature-drain #9908)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9909",
-      "mergedAt": "2026-11-27T10:05:04Z"
+      "number": 10254,
+      "title": "fix(service-bootstrap): only 5xx responses degrade the health status",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10254",
+      "mergedAt": "2026-11-28T11:12:16Z"
     },
     {
-      "number": 9905,
-      "title": "fix(hospitality): explain booking form errors instead of disabling Complete Reservation",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9905",
-      "mergedAt": "2026-11-27T09:25:37Z"
+      "number": 10231,
+      "title": "test(reservations): reset mock queues so tests pass in any order",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10231",
+      "mergedAt": "2026-11-28T10:45:56Z"
     },
     {
-      "number": 9907,
-      "title": "fix(hospitality): waitlist join form explains errors instead of disabling its button (mbe-feature-drain #9906)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9907",
-      "mergedAt": "2026-11-27T09:22:26Z"
+      "number": 10243,
+      "title": "fix(hospitality): Reservations search fills the row on phone; drop orphaned floor-plans baselines",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10243",
+      "mergedAt": "2026-11-28T10:17:05Z"
     },
     {
-      "number": 9903,
-      "title": "test(hospitality): build-output guard that canvas-vendor stays off the initial bundle (mbe-feature-drain #9896)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9903",
-      "mergedAt": "2026-11-27T08:52:46Z"
+      "number": 10237,
+      "title": "fix(hospitality): 375px defects and seasonal edit baseline fixture",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10237",
+      "mergedAt": "2026-11-28T09:42:06Z"
     },
     {
-      "number": 9900,
-      "title": "fix(marketing): reserve status card meta lines to stop layout shift",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9900",
-      "mergedAt": "2026-11-27T08:37:46Z"
+      "number": 10201,
+      "title": "feat(ratchet): add --list to check-ai-antipatterns",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10201",
+      "mergedAt": "2026-11-28T09:16:46Z"
     },
     {
-      "number": 9899,
-      "title": "fix(automation): reopen a reverted Owner-only issue without re-queuing it as ready (mbe-feature-drain #9885)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9899",
-      "mergedAt": "2026-11-27T08:28:56Z"
+      "number": 10224,
+      "title": "fix(scripts): grade the fix-protocol hold list T3 in the tier classifier (mbe-feature-drain #10215)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10224",
+      "mergedAt": "2026-11-28T09:04:16Z"
     },
     {
-      "number": 9894,
-      "title": "perf(hospitality): keep konva out of the guest booking page's initial bundle",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9894",
-      "mergedAt": "2026-11-27T08:13:39Z"
+      "number": 10206,
+      "title": "fix(scripts): recognize throw-based helper assertions in the noop-test ratchet (mbe-daily-issue #10147)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10206",
+      "mergedAt": "2026-11-28T09:02:19Z"
     },
     {
-      "number": 9898,
-      "title": "fix(automation): report ready + needs-human as a label conflict (mbe-feature-drain #9884)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9898",
-      "mergedAt": "2026-11-27T08:13:15Z"
+      "number": 10227,
+      "title": "ci: follow-ups from #10205 review and depcheck priming (#10211, #10226)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10227",
+      "mergedAt": "2026-11-28T09:02:11Z"
     },
     {
-      "number": 9892,
-      "title": "fix(hospitality): let a schedule whose dates are all past be deleted (mbe-feature-drain #9871)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9892",
-      "mergedAt": "2026-11-27T08:07:20Z"
+      "number": 10216,
+      "title": "ci: batch PRs — rules, PR budget hook, draft PRs skip CI (#10188)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10216",
+      "mergedAt": "2026-11-28T09:01:32Z"
     },
     {
-      "number": 9893,
-      "title": "perf(hospitality): load Stripe.js only at the payment step",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9893",
-      "mergedAt": "2026-11-27T08:06:35Z"
+      "number": 10209,
+      "title": "feat(hospitality): link the Terminology page from the sidebar's Account section",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10209",
+      "mergedAt": "2026-11-28T08:02:51Z"
     },
     {
-      "number": 9889,
-      "title": "fix(marketing): reserve the status page's last-checked line to stop layout shift",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9889",
-      "mergedAt": "2026-11-27T07:52:58Z"
+      "number": 10218,
+      "title": "perf(reservations): build the Fastify app once per file in the seven slowest route test files",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10218",
+      "mergedAt": "2026-11-28T07:57:49Z"
     },
     {
-      "number": 9880,
-      "title": "fix(marketing,hospitality): reserve a viewport above the footer to stop layout shift",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9880",
-      "mergedAt": "2026-11-27T07:16:43Z"
+      "number": 10213,
+      "title": "fix(scripts): since-before-sample, eval task streaks, T3 for agent-instruction files",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10213",
+      "mergedAt": "2026-11-28T07:53:38Z"
     },
     {
-      "number": 9879,
-      "title": "fix(reservations): seed the public demo venue on production start",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9879",
-      "mergedAt": "2026-11-27T07:13:53Z"
+      "number": 10200,
+      "title": "fix(ci): pulumi-up self-path trigger and hospitality shards rialto build",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10200",
+      "mergedAt": "2026-11-28T07:53:29Z"
     },
     {
-      "number": 9876,
-      "title": "fix(availability): count open-ended assignments as the regular week in the legacy projection",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9876",
-      "mergedAt": "2026-11-27T07:04:15Z"
+      "number": 10199,
+      "title": "fix(hospitality-e2e): mock availability/trace in visual spec; match {{n}} as digits in locale sweep",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10199",
+      "mergedAt": "2026-11-28T07:53:21Z"
     },
     {
-      "number": 9874,
-      "title": "fix(hospitality): venue switcher opens with one venue so Add venue is reachable",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9874",
-      "mergedAt": "2026-11-27T06:48:15Z"
+      "number": 10205,
+      "title": "fix(ci): stop pending runs being discarded in reviewed-merge and main CI",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10205",
+      "mergedAt": "2026-11-28T07:52:34Z"
     },
     {
-      "number": 9860,
-      "title": "fix(sensors): classify e2eStability runs by suite job conclusions",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9860",
-      "mergedAt": "2026-11-27T06:22:24Z"
+      "number": 10203,
+      "title": "fix(knip): list dev-speed-report.mjs as a scripts entry root",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10203",
+      "mergedAt": "2026-11-28T07:26:52Z"
     },
     {
-      "number": 9858,
-      "title": "fix(marketing): clearer copy on /ai-health and /metrics",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9858",
-      "mergedAt": "2026-11-27T05:41:45Z"
+      "number": 10175,
+      "title": "perf(reservations): clamp the closed-dates range to the booking window so the widget need not wait for config",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10175",
+      "mergedAt": "2026-11-28T06:11:14Z"
     }
   ],
   "detectedByLevel": {
@@ -890,35 +896,35 @@
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.021,
+      "value": 0.016145307769929364,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9905362776025236,
+      "value": 0.9841269841269841,
       "threshold": 0.5
     },
     {
       "level": 5,
       "name": "auto-qa-tuning-history",
       "passed": true,
-      "value": 68,
+      "value": 70,
       "threshold": 1
     },
     {
       "level": 6,
       "name": "agent-pr-revert-rate",
       "passed": true,
-      "value": 0.0031847133757961785,
+      "value": 0,
       "threshold": 0.1
     },
     {
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.01592356687898089,
+      "value": 0.013440860215053764,
       "threshold": 0.5
     }
   ]

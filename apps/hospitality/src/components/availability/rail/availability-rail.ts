@@ -51,9 +51,6 @@ export interface RailInput {
   readonly isManager: boolean;
 }
 
-/** Until floor plans move under Availability (#9944 S3), a plan opens where it is edited today. */
-const floorPlanPath = (id: string): string => `/floor-plans/${encodeURIComponent(id)}`;
-
 /** The "How availability works" guide (#10034); not an Availability address, so no address builder. */
 const GUIDE_PATH = "/help/availability";
 
@@ -144,7 +141,7 @@ export function buildAvailabilityRail(input: RailInput): RailGroup[] {
       nodes: (isManager ? (floorPlans ?? []) : []).map((p) => ({
         id: `floorPlan:${p.id}`,
         label: { text: p.name },
-        to: floorPlanPath(p.id),
+        to: availabilityPath({ view: "floorPlans", floorPlanId: p.id }),
       })),
     },
     {
@@ -211,7 +208,8 @@ export function selectedRailId(
   const found = (best as { id: string } | null)?.id ?? null;
   if (found) return found;
   // Today's Schedules layer edits the weekly hours, regular and seasonal alike (until #9944 S6).
-  const onSchedules =
-    isTodaysPage(location.pathname) && parseAvailabilityEntry(params).tab === "schedules";
-  return onSchedules && hasNode(groups, "hours") ? "hours" : null;
+  const tab = isTodaysPage(location.pathname) ? parseAvailabilityEntry(params).tab : undefined;
+  if (tab === "schedules" && hasNode(groups, "hours")) return "hours";
+  // The old Special dates tab stays reachable by its address until S6 deletes the page.
+  return tab === "special" && hasNode(groups, "specialDates") ? "specialDates" : null;
 }

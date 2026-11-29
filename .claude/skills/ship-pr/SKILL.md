@@ -44,8 +44,10 @@ step on anything but a clean pass.
    frontmatter), stop here and report `held — <label>`: nothing is written to
    the PR, no review is dispatched, and nothing is merged.
 
-   Only once holds clear, and only if `--ready` was passed, run
-   `gh pr ready <N>`.
+   Only once holds clear, and only if `--ready` was passed, confirm the
+   draft's `ci.yml` run exists (`gh run list --branch <branch> --event
+pull_request`), then run `gh pr ready <N>`. A same-second ready leaves
+   `CI Gate` `BLOCKED`; recover with `gh pr update-branch <N>` (#10282).
 
 2. **Fast-path decision.**
 
@@ -113,8 +115,13 @@ step on anything but a clean pass.
    Otherwise follow `.claude/implement-queue.md` § merge-command:
 
    ```bash
+   node scripts/merge-guard.mjs check --pr <N> --sha <headRefOid>
    gh pr merge <N> --auto --squash --delete-branch --match-head-commit <headRefOid>
    ```
+
+   Run the guard as its own Bash call first (#10168). Exit 1 means `CI Gate` is
+   not green on the current head, or no `tier:*` label is present: do not run
+   the merge line; report `held — merge-guard: <reason>`.
 
    `<headRefOid>` is the literal SHA step 1 read, the head step 4 reviewed.
    If GitHub refuses because the head moved, stop and report

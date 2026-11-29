@@ -208,14 +208,14 @@ export const UpdateTablePositionsBodySchema = z.object({
   positions: z.array(
     z.object({
       tableId: z.string(),
-      shapeMetadata: JsonObjectSchema,
+      shapeMetadata: TableShapeMetadataSchema,
     })
   ),
 });
 
 export const AssignTableBodySchema = z.object({
   floorPlanId: z.string(),
-  shapeMetadata: JsonObjectSchema.optional(),
+  shapeMetadata: TableShapeMetadataSchema.optional(),
 });
 
 // ── Guests (routes/guests.ts) ─────────────────────────────────
@@ -493,7 +493,7 @@ export const PublicAvailabilityDatesQuerySchema = z.object({
 
 export const PublicDepositBodySchema = z.object({
   reservationId: z.string().min(1),
-  guestEmail: z.string().optional(),
+  guestEmail: z.email().optional(),
   guestName: z.string().optional(),
 });
 
@@ -509,7 +509,13 @@ export const PublicHoldBodySchema = z.object({
   // never read this field. Requiring it only forced callers to invent a value
   // (#4487, when the booking widget migrated onto this route).
   endTime: z.string().min(1).optional(),
-  partySize: z.number().int().min(1).max(20),
+  // The booking widget trusts the venue's own configured ceiling (Booking
+  // Rules' "largest party online", up to 100 — see booking-rules.ts
+  // LIMITS.largestParty) to decide whether a size is online-bookable, so this
+  // cap must match that ceiling rather than an unrelated, smaller constant
+  // (#4979 left the two disagreeing: any venue configured above 20 could
+  // select a size the widget treats as bookable but this route still 400s).
+  partySize: z.number().int().min(1).max(100),
 });
 
 /**
@@ -533,7 +539,7 @@ export const PublicHoldConfirmBodySchema = z.object({
 export const PublicReservationBodySchema = z.object({
   holdId: z.string().min(1),
   guestName: z.string().min(1),
-  guestEmail: z.string().min(1),
+  guestEmail: z.email(),
   guestPhone: z.string().optional(),
   specialRequests: z.string().max(500).optional(),
   /** The booking widget's locale tag; stored as the language of the guest's later notices. Unsupported tags read as en-US. */

@@ -1,5 +1,15 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { isPrismaNotFound, isPrismaForeignKeyViolation } from "./index.js";
+
+// `@types/pg` 8.23.1 already declares `totalCount`/`idleCount`/`waitingCount`
+// as readonly numbers on `pg.Pool`, so `getPoolStats` needs no `any` escape
+// to read them — a cast would hide a future typo (e.g. `idelCount`) from
+// `pnpm typecheck` instead of failing it.
+it("getPoolStats reads pg.Pool's counts without an `as any` escape", () => {
+  const source = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  expect(source).not.toMatch(/\bas any\b/);
+});
 
 // Dynamic imports via `await import("./index.js")` hit a cold module load
 // on every test (vi.resetModules() runs in beforeEach). Under parallel turbo
@@ -63,6 +73,13 @@ describe("createDatabase", () => {
     mockPoolInstance.totalCount = 5;
     mockPoolInstance.idleCount = 3;
     mockPoolInstance.waitingCount = 0;
+  });
+
+  // Safety net for tests below that call vi.useFakeTimers(): an assertion
+  // failure before their own vi.useRealTimers() would otherwise leak fake
+  // timers into later tests.
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("defaults the pool to 3 connections when PRISMA_CONNECTION_LIMIT is unset", async () => {
@@ -213,12 +230,16 @@ describe("createDatabase", () => {
       return [{ id: 1 }];
     });
 
-    const result = await allOps({
+    vi.useFakeTimers();
+    const resultPromise = allOps({
       model: "User",
       operation: "findMany",
       args: {},
       query: slowQuery,
     });
+    await vi.advanceTimersByTimeAsync(150);
+    const result = await resultPromise;
+    vi.useRealTimers();
 
     expect(result).toEqual([{ id: 1 }]);
     expect(warnSpy).toHaveBeenCalled();
@@ -260,16 +281,17 @@ describe("createDatabase", () => {
     ) => Promise<unknown>;
 
     vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
 
-    await allOps({
-      model: "Post",
-      operation: "findMany",
-      args: {},
-      query: vi.fn().mockImplementation(async () => {
+    const slowQuery = () =>
+      vi.fn().mockImplementation(async () => {
         await new Promise((r) => setTimeout(r, QUERY_WINDOW_ADVANCE_MS));
         return [];
-      }),
-    });
+      });
+
+    const p1 = allOps({ model: "Post", operation: "findMany", args: {}, query: slowQuery() });
+    await vi.advanceTimersByTimeAsync(QUERY_WINDOW_ADVANCE_MS);
+    await p1;
 
     const { createDatabase: createDatabase2 } = await import("./index.js");
     void createDatabase2;
@@ -279,15 +301,10 @@ describe("createDatabase", () => {
       ctx: Record<string, unknown>
     ) => Promise<unknown>;
 
-    await allOps2({
-      model: "Post",
-      operation: "findMany",
-      args: {},
-      query: vi.fn().mockImplementation(async () => {
-        await new Promise((r) => setTimeout(r, QUERY_WINDOW_ADVANCE_MS));
-        return [];
-      }),
-    });
+    const p2 = allOps2({ model: "Post", operation: "findMany", args: {}, query: slowQuery() });
+    await vi.advanceTimersByTimeAsync(QUERY_WINDOW_ADVANCE_MS);
+    await p2;
+    vi.useRealTimers();
 
     const stats = db.getSlowQueryStats();
     expect(stats.count5min).toBeGreaterThanOrEqual(1);
@@ -304,6 +321,53 @@ describe("createDatabase", () => {
     expect(db.getServiceStatus()).toBe("degraded");
   });
 
+  // The slow-query arm of getServiceStatus() (`count5min > MAX_SLOW_QUERIES`)
+  // was the only branch of the health signal with no test: both other
+  // "degraded" cases above come from the pool. The one test that named this
+  // behaviour — `services/agent/src/services/database.test.ts`'s "reports
+  // degraded status when slow queries exceed threshold" — had a body of four
+  // comments and no assertion, so it passed whatever the branch did.
+  // Pool fixtures stay healthy here (active 2 of 5, nobody waiting) so only
+  // the slow-query count can move the status.
+  it("getServiceStatus returns degraded once slow queries pass the 10-per-5-min threshold", async () => {
+    const { createDatabase } = await import("./index.js");
+    const db = createDatabase(createMockPrismaClient() as never);
+
+    expect(db.getServiceStatus()).toBe("ok");
+
+    const allOps = (capturedExtension!.query as Record<string, unknown>).$allOperations as (
+      ctx: Record<string, unknown>
+    ) => Promise<unknown>;
+
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    // 11 concurrent slow queries: one window's worth of latency, not eleven.
+    const SLOW_QUERIES_OVER_THRESHOLD = 11;
+    vi.useFakeTimers();
+    const pending = Promise.all(
+      Array.from({ length: SLOW_QUERIES_OVER_THRESHOLD }, () =>
+        allOps({
+          model: "Post",
+          operation: "findMany",
+          args: {},
+          query: vi.fn().mockImplementation(async () => {
+            await new Promise((r) => setTimeout(r, QUERY_WINDOW_ADVANCE_MS));
+            return [];
+          }),
+        })
+      )
+    );
+    await vi.advanceTimersByTimeAsync(QUERY_WINDOW_ADVANCE_MS);
+    await pending;
+    vi.useRealTimers();
+
+    expect(db.getSlowQueryStats().count5min).toBe(SLOW_QUERIES_OVER_THRESHOLD);
+    expect(db.getPoolMetrics().isDegraded).toBe(false);
+    expect(db.getServiceStatus()).toBe("degraded");
+
+    vi.restoreAllMocks();
+  });
+
   it("getSlowQueryStats is idempotent — a stale entry that just crossed the window boundary is not observable after first call prunes it", async () => {
     const { createDatabase } = await import("./index.js");
     const db = createDatabase(createMockPrismaClient() as never);
@@ -313,9 +377,10 @@ describe("createDatabase", () => {
     ) => Promise<unknown>;
 
     vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
 
     // Record a slow query at "now"
-    await allOps({
+    const p = allOps({
       model: "User",
       operation: "findMany",
       args: {},
@@ -324,11 +389,12 @@ describe("createDatabase", () => {
         return [];
       }),
     });
+    await vi.advanceTimersByTimeAsync(QUERY_WINDOW_ADVANCE_MS);
+    await p;
 
     // Simulate time advancing past the 5-min window so this entry becomes stale
-    const realNow = Date.now;
     const WINDOW_MS = 5 * 60 * 1000;
-    Date.now = vi.fn().mockReturnValue(realNow() + WINDOW_MS + 1000);
+    vi.setSystemTime(Date.now() + WINDOW_MS + 1000);
 
     // First call: prunes the now-stale entry, returns count=0
     const first = db.getSlowQueryStats();
@@ -341,7 +407,7 @@ describe("createDatabase", () => {
     const second = db.getSlowQueryStats();
     expect(second.count5min).toBe(first.count5min);
 
-    Date.now = realNow;
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -354,9 +420,10 @@ describe("createDatabase", () => {
     ) => Promise<unknown>;
 
     vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
 
     // Record a slow query
-    await allOps({
+    const p = allOps({
       model: "User",
       operation: "findMany",
       args: {},
@@ -365,6 +432,9 @@ describe("createDatabase", () => {
         return [];
       }),
     });
+    await vi.advanceTimersByTimeAsync(QUERY_WINDOW_ADVANCE_MS);
+    await p;
+    vi.useRealTimers();
 
     // Read before: should have 1 slow query
     const before = db.getSlowQueryStats();
@@ -457,7 +527,8 @@ describe("createDatabase", () => {
 
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    await allOps({
+    vi.useFakeTimers();
+    const p = allOps({
       model: undefined,
       operation: undefined,
       args: {},
@@ -466,6 +537,9 @@ describe("createDatabase", () => {
         return [];
       }),
     });
+    await vi.advanceTimersByTimeAsync(QUERY_WINDOW_ADVANCE_MS);
+    await p;
+    vi.useRealTimers();
 
     const slowCalls = warnSpy.mock.calls.filter((c) => (c[0] as string).includes("slow_query"));
     expect(slowCalls).toHaveLength(1);

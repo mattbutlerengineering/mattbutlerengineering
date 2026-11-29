@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import type * as VenueServiceModule from "../services/venue.js";
 import type * as AuthFastifyModule from "@mbe/auth/fastify";
 import { buildApp } from "../app.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 import type { FastifyInstance } from "fastify";
 
 // Mock the venue service
@@ -11,6 +12,9 @@ vi.mock("../services/venue.js", async () => ({
   VenueBootstrapForbiddenError: (
     await vi.importActual<typeof VenueServiceModule>("../services/venue.js")
   ).VenueBootstrapForbiddenError,
+  VenueCapReachedError: (await vi.importActual<typeof VenueServiceModule>("../services/venue.js"))
+    .VenueCapReachedError,
+  MAX_VENUES_PER_ACCOUNT: 10,
   venueService: {
     list: vi.fn(),
     listForMember: vi.fn(),
@@ -131,6 +135,7 @@ import {
   venueService,
   venueGroupService,
   VenueBootstrapForbiddenError,
+  VenueCapReachedError,
 } from "../services/venue.js";
 import { VENUE_CREATE_RATE_LIMIT } from "./venues.js";
 import { tableStatusService } from "../services/table-status.js";
@@ -194,21 +199,39 @@ describe("Venue Routes", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // One shared app per file for the suites in this block: services are module
+  // mocks cleared per test, and the rate-limit bucket is rotated per test
+  // (perTestClientIp). Tests that need a membership lookup build a scopedApp.
+  // Env is still reset per test because several tests overwrite process.env.
+  const setAuthEnv = () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
       AUTH_BYPASS_IN_TESTS: "true",
     };
+  };
+  let nextTest: () => void;
+
+  beforeAll(async () => {
+    setAuthEnv();
     app = await buildApp({ logger: false });
     await app.ready();
+    ({ nextTest } = perTestClientIp(app));
   });
 
-  afterEach(async () => {
-    await app.close();
+  beforeEach(() => {
+    setAuthEnv();
+    nextTest();
+  });
+
+  afterEach(() => {
     vi.clearAllMocks();
     process.env = originalEnv;
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   describe("Venue Group Endpoints", () => {
@@ -489,6 +512,212 @@ describe("Venue Routes", () => {
 
         expect(response.statusCode).toBe(404);
       });
+    });
+  });
+
+  // Wire-contract pins for the venue-group routes' move onto typed endpoint
+  // definitions (#9657): exact bodies, so a serializer or status change cannot pass unnoticed.
+  describe("Venue Group wire contract", () => {
+    const JSON_TYPE = "application/json; charset=utf-8";
+    const GROUPS_URL = `${VENUES_PATH}/groups`;
+    // Nested settings and every field set; the plain group carries `settings: null`.
+    const nestedGroup = {
+      ...mockVenueGroup,
+      id: "group-9",
+      settings: { brand: { colors: ["#111", "#222"], loyalty: true }, seats: 40, note: null },
+    };
+    const pagination = {
+      page: 2,
+      limit: 5,
+      total: 11,
+      totalPages: 3,
+      hasNext: true,
+      hasPrev: true,
+    };
+    const send = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) =>
+      app.inject({
+        method,
+        url,
+        headers: { "x-auth-bypass": "true" },
+        ...(payload ? { payload } : {}),
+      });
+
+    it("answers every success body field for field, nested settings and null included", async () => {
+      vi.mocked(venueGroupService.list).mockResolvedValueOnce({
+        data: [nestedGroup, mockVenueGroup],
+        pagination,
+      });
+      vi.mocked(venueGroupService.getById).mockResolvedValueOnce(nestedGroup);
+      vi.mocked(venueGroupService.create).mockResolvedValueOnce(nestedGroup);
+      vi.mocked(venueGroupService.update).mockResolvedValueOnce(nestedGroup);
+
+      // `settings` is a free-form record, so the stored blob is echoed whole (#10512).
+      const wire = nestedGroup;
+      const cases = [
+        [
+          await send("GET", `${GROUPS_URL}?page=2&limit=5`),
+          200,
+          {
+            data: [wire, mockVenueGroup],
+            pagination,
+          },
+        ],
+        [await send("GET", `${GROUPS_URL}/group-9`), 200, { data: wire }],
+        [
+          await send("POST", GROUPS_URL, { name: "A", slug: "a", settings: nestedGroup.settings }),
+          201,
+          { data: wire },
+        ],
+        [await send("PATCH", `${GROUPS_URL}/group-9`, { name: "B" }), 200, { data: wire }],
+      ] as const;
+
+      for (const [res, status, body] of cases) {
+        expect(res.statusCode).toBe(status);
+        expect(res.headers["content-type"]).toBe(JSON_TYPE);
+        // Parsed JSON: key order is not part of the contract (the allowlist is, and
+        // `toEqual` fails on a dropped or extra key, null or absent).
+        expect(res.json()).toEqual(body);
+      }
+    });
+
+    it("answers an empty list", async () => {
+      const empty = { ...pagination, page: 1, limit: 10, total: 0, totalPages: 0 };
+      vi.mocked(venueGroupService.list).mockResolvedValueOnce({
+        data: [],
+        pagination: { ...empty, hasNext: false, hasPrev: false },
+      });
+      const res = await send("GET", GROUPS_URL);
+      expect(res.json()).toEqual({
+        data: [],
+        pagination: { ...empty, hasNext: false, hasPrev: false },
+      });
+    });
+
+    it("passes the default page and limit to the service", async () => {
+      vi.mocked(venueGroupService.list).mockResolvedValueOnce({
+        data: [],
+        pagination: { ...pagination, hasNext: false, hasPrev: false },
+      });
+      await send("GET", GROUPS_URL);
+      expect(venueGroupService.list).toHaveBeenCalledWith(1, 10);
+    });
+
+    it("answers the exact 404 problem body of each by-id route", async () => {
+      vi.mocked(venueGroupService.getById).mockResolvedValueOnce(null);
+      vi.mocked(venueGroupService.update).mockResolvedValueOnce(null);
+      vi.mocked(venueGroupService.delete).mockResolvedValueOnce(false);
+
+      const responses = [
+        await send("GET", `${GROUPS_URL}/x`),
+        await send("PATCH", `${GROUPS_URL}/x`, { name: "N" }),
+        await send("DELETE", `${GROUPS_URL}/x`),
+      ];
+      expect(responses.map((res) => res.statusCode)).toEqual([404, 404, 404]);
+      expect(responses.map((res) => res.json())).toMatchInlineSnapshot(`
+        [
+          {
+            "detail": "Venue group not found",
+            "status": 404,
+            "title": "Not Found",
+            "type": "about:blank",
+          },
+          {
+            "detail": "Venue group not found",
+            "status": 404,
+            "title": "Not Found",
+            "type": "about:blank",
+          },
+          {
+            "detail": "Venue group not found",
+            "status": 404,
+            "title": "Not Found",
+            "type": "about:blank",
+          },
+        ]
+      `);
+    });
+
+    it("answers an empty 204 on delete", async () => {
+      vi.mocked(venueGroupService.delete).mockResolvedValueOnce(true);
+      const res = await send("DELETE", `${GROUPS_URL}/group-9`);
+      expect(res.statusCode).toBe(204);
+      expect(res.body).toBe("");
+    });
+
+    it("answers the exact 401, 400 and slug-conflict problem bodies", async () => {
+      const unauthenticated = await app.inject({ method: "GET", url: GROUPS_URL });
+      expect(unauthenticated.statusCode).toBe(401);
+      expect(unauthenticated.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Missing or invalid authorization header",
+          "status": 401,
+          "title": "Unauthorized",
+          "type": "about:blank",
+        }
+      `);
+
+      const missingSlug = await send("POST", GROUPS_URL, { name: "A" });
+      expect(missingSlug.statusCode).toBe(400);
+      expect(missingSlug.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'slug' must have required property 'slug'",
+          "instance": "/api/v1/venues/groups",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badSettings = await send("POST", GROUPS_URL, { name: "A", slug: "a", settings: 3 });
+      expect(badSettings.statusCode).toBe(400);
+      expect(badSettings.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'settings' must be object",
+          "instance": "/api/v1/venues/groups",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badPatch = await send("PATCH", `${GROUPS_URL}/group-9`, { settings: 3 });
+      expect(badPatch.statusCode).toBe(400);
+      expect(badPatch.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'settings' must be object",
+          "details": {
+            "validation": [
+              {
+                "instancePath": "/settings",
+                "keyword": "type",
+                "message": "must be object",
+                "params": {
+                  "type": "object",
+                },
+                "schemaPath": "#/properties/settings/type",
+              },
+            ],
+          },
+          "instance": "/api/v1/venues/groups/group-9",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      vi.mocked(venueGroupService.create).mockRejectedValueOnce(
+        new Error("Unique constraint failed on the fields: (`slug`)")
+      );
+      const taken = await send("POST", GROUPS_URL, { name: "A", slug: "a" });
+      expect(taken.statusCode).toBe(400);
+      expect(taken.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "A venue group with this slug already exists",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
     });
   });
 
@@ -1095,7 +1324,12 @@ describe("Venue Routes", () => {
         } as never);
 
         const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
-        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
+        const hasManagingVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
+        const scopedApp = await buildApp({
+          logger: false,
+          hasAnyVenueMembership,
+          hasManagingVenueMembership,
+        });
         await scopedApp.ready();
 
         const response = await scopedApp.inject({
@@ -1106,7 +1340,46 @@ describe("Venue Routes", () => {
         });
 
         expect(response.statusCode).toBe(403);
+        expect(response.json().detail).toMatch(/owner or manager/i);
         expect(venueService.create).not.toHaveBeenCalled();
+
+        await scopedApp.close();
+        process.env = originalEnv;
+      });
+
+      it("admits an owner or manager of an existing venue to create another (#10445)", async () => {
+        const originalEnv = process.env;
+        process.env = bootstrapEnv(originalEnv);
+        // 14 earlier tests queue mockResolvedValueOnce values; clearAllMocks does
+        // not drain that queue, so an unconsumed one would authenticate this
+        // request as somebody else. The jose factory is a bare vi.fn(), so
+        // resetting loses no default implementation.
+        vi.mocked(jwtVerify).mockReset();
+        vi.mocked(jwtVerify).mockResolvedValueOnce({
+          payload: { ...mockJWTPayload, sub: "auth0|established", permissions: [] },
+          protectedHeader: { alg: "RS256" },
+        } as never);
+
+        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
+        const hasManagingVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
+        const scopedApp = await buildApp({
+          logger: false,
+          hasAnyVenueMembership,
+          hasManagingVenueMembership,
+        });
+        await scopedApp.ready();
+
+        const response = await scopedApp.inject({
+          method: "POST",
+          url: "/api/v1/venues",
+          headers: { authorization: "Bearer established-token" },
+          payload: validBody,
+        });
+
+        expect(response.statusCode).toBe(201);
+        expect(venueService.create).toHaveBeenCalledWith(expect.anything(), "auth0|established", {
+          isAdmin: false,
+        });
 
         await scopedApp.close();
         process.env = originalEnv;
@@ -1212,6 +1485,37 @@ describe("Venue Routes", () => {
           "auth0|admin-1",
           { isAdmin: true }
         );
+
+        await scopedApp.close();
+        process.env = originalEnv;
+      });
+
+      it("maps the per-account venue cap to a 403 problem naming the cap (#10445)", async () => {
+        const originalEnv = process.env;
+        process.env = bootstrapEnv(originalEnv);
+        vi.mocked(jwtVerify).mockReset();
+        vi.mocked(jwtVerify).mockResolvedValueOnce({
+          payload: newUserPayload,
+          protectedHeader: { alg: "RS256" },
+        } as never);
+        vi.mocked(venueService.create).mockRejectedValueOnce(
+          new VenueCapReachedError("auth0|brand-new")
+        );
+
+        const hasAnyVenueMembership = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
+        const scopedApp = await buildApp({ logger: false, hasAnyVenueMembership });
+        await scopedApp.ready();
+
+        const response = await scopedApp.inject({
+          method: "POST",
+          url: "/api/v1/venues",
+          headers: { authorization: "Bearer new-user-token" },
+          payload: validBody,
+        });
+
+        expect(response.statusCode).toBe(403);
+        expect(response.json().type).toBe("urn:mbe:problem:venue-cap-reached");
+        expect(response.json().detail).toContain("10");
 
         await scopedApp.close();
         process.env = originalEnv;
@@ -1698,6 +2002,11 @@ describe("Venue Routes — settings.tonightNote is owner-only (#8652)", () => {
 
   beforeEach(() => {
     vi.mocked(jwtVerify).mockReset();
+    // Earlier suites in this file leave unconsumed mockResolvedValueOnce queues
+    // and persistent mockResolvedValue values that clearAllMocks does not drop,
+    // so a shuffled order feeds them to these tests (#10219).
+    for (const fn of Object.values(venueService)) vi.mocked(fn).mockReset();
+    for (const fn of Object.values(venueGroupService)) vi.mocked(fn).mockReset();
   });
 
   afterEach(async () => {

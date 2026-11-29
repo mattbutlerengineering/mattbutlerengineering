@@ -33,7 +33,6 @@ const weekOf = (config: AvailabilityConfig): QuickSetupDraft =>
 export interface RegularWeekEditInput {
   readonly venueId: string;
   readonly state: AvailabilityConfigState;
-  readonly onStale: () => void;
   /** The change was saved (and Undo offered); the frame decides what happens next. */
   readonly onSaved?: (saved: AvailabilityConfigSaveResult) => void;
   /** The regular week the draft is based on is gone and the Manager chose to discard. */
@@ -62,8 +61,7 @@ export interface RegularWeekEditInput {
  * the Availability week panel) only lay it out.
  */
 export function useRegularWeekEdit(input: RegularWeekEditInput) {
-  const { venueId, state, onStale, onSaved, onGone, fixedStart, initialDraft, initialStartsOn } =
-    input;
+  const { venueId, state, onSaved, onGone, fixedStart, initialDraft, initialStartsOn } = input;
   const { defaultStart } = input;
   const { config } = state;
   const { t } = useTranslation();
@@ -72,7 +70,7 @@ export function useRegularWeekEdit(input: RegularWeekEditInput) {
   const ownUndo = useAvailabilityUndo();
   const offerUndo = (title: string, saved: AvailabilityConfigSaveResult) =>
     input.offerUndo ? input.offerUndo(title, saved) : ownUndo({ venueId, saved, title });
-  const saver = useScheduleSave(onStale);
+  const saver = useScheduleSave();
 
   const regular = config.schedules.find((s) => s.isRegular && !s.archivedAt);
   const [draft, setDraft] = useState<QuickSetupDraft>(() => initialDraft ?? weekOf(config));
@@ -106,6 +104,7 @@ export function useRegularWeekEdit(input: RegularWeekEditInput) {
     services: [],
     name: null,
     conflicted: saver.conflicted,
+    currentVersion: saver.conflict?.currentVersion ?? null,
     clearConflict: saver.clearConflict,
     apply: ({ baseline }) =>
       edit(reapplyWeek({ base: weekOf(baseline), draft, latest: weekOf(state.config) })),

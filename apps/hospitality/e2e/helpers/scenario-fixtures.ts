@@ -55,18 +55,30 @@ export function tomorrow(): string {
   return plusDays(localDay(), 1);
 }
 
-/** The layer control's option (radio today; a tab is accepted too). */
-export function layerOption(page: Page, name: "Schedules" | "Calendar" | "Special dates"): Locator {
-  return page.getByRole("radio", { name }).or(page.getByRole("tab", { name }));
+/**
+ * Opens Regular hours (`availability/hours`) as a Manager and waits until the role has settled and
+ * the page has painted its week form: the point every week scenario counts from. The form left the
+ * calendar route for a page of its own (#9944 S6a).
+ */
+export async function firstPaint(page: Page): Promise<void> {
+  await page.goto("availability/hours");
+  await expect(page.getByTestId("week-panel")).toBeVisible();
 }
 
 /**
- * Opens Availability as a Manager and waits until the role has settled and the Schedules layer
- * has painted its week panel: the point every scenario counts from.
+ * Opens the calendar (`availability/calendar`) and waits for its days: the point a scenario about
+ * a date, Close… or Pause online booking counts from. The route shows the calendar only.
  */
-export async function firstPaint(page: Page): Promise<void> {
+export async function calendarPaint(page: Page): Promise<void> {
   await page.goto("availability/calendar");
-  await expect(page.getByTestId("week-panel")).toBeVisible();
+  await expect(page.locator("button[data-date]").first()).toBeVisible();
+}
+
+/** The Availability rail's link to a page (the sidebar's "Availability sections"). */
+export function railLink(page: Page, name: string): Locator {
+  return page
+    .getByRole("navigation", { name: "Availability sections" })
+    .getByRole("link", { name, exact: true });
 }
 
 /**

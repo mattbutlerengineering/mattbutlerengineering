@@ -13,7 +13,7 @@ import { withVenueScopedQueries } from "./venue-scoped-prisma.js";
  * plan (#8276). The rule lives in a Prisma relation filter
  * (`bookableTableWhere`), which a mocked client never evaluates.
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it.
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it.
  * Shares the FORCE-toggling suites' advisory lock so it never sees their window.
  */
 const DATABASE_URL = process.env.DATABASE_URL;

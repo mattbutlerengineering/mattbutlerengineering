@@ -5,13 +5,19 @@ import { buildAvailabilityConfigFixture, buildVenueTeamFixture, loadFixture } fr
 import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
 import { weekPanel } from "./helpers/first-paint.js";
 import { countInteractions } from "./helpers/interaction-counter.js";
-import { captureConfigPuts, firstPaint, mockNoopPreview } from "./helpers/scenario-fixtures.js";
+import {
+  calendarPaint,
+  captureConfigPuts,
+  firstPaint,
+  mockNoopPreview,
+} from "./helpers/scenario-fixtures.js";
 
 /**
  * Availability on a phone, and what's on tonight (docs/features/availability-phone-tonight:
- * prd.md criteria 4-7, 10; ux.md F1, F2). Each walkthrough starts on `/availability` first paint,
- * counts Locator actions through `countInteractions`, and records its count as an annotation.
- * Counts are agent stand-in evidence, not a timed walkthrough.
+ * prd.md criteria 4-7, 10; ux.md F1, F2). The week walkthroughs start on Regular hours' first
+ * paint (`availability/hours`) and the Today line's on the calendar's (#9944 gave each a page of
+ * its own); each counts Locator actions through `countInteractions` and records its count as an
+ * annotation. Counts are agent stand-in evidence, not a timed walkthrough.
  *
  * Today is pinned to Sun, Nov 8, 2026, 12:00 PM. F-one is the `mockedPage` venue (Lunch 11:30 AM /
  * 2:00 PM / 3:00 PM and Dinner 5:00 PM / 9:30 PM / 11:00 PM, every day).
@@ -189,11 +195,22 @@ test.describe("Availability on a phone (P1, P2)", () => {
   }) => {
     const puts = await captureConfigPuts(page);
     await mockNoopPreview(page);
-    await firstPaint(page);
+    // The hub's first row links each service; Dinner's opens Regular hours on Dinner's line
+    // (`?service=`). Opening the page bare opens the first service instead, which on a phone
+    // leaves Dinner's line below the first viewport.
+    await page.goto("availability");
+    const dinnerLink = page.getByTestId("hub-row-1").getByRole("link", { name: /^Dinner / });
+    await expect(dinnerLink).toBeVisible();
+    const counter = countInteractions(page);
+    await counter.page
+      .getByTestId("hub-row-1")
+      .getByRole("link", { name: /^Dinner / })
+      .click();
+    await expect(page).toHaveURL(/\/availability\/hours\?service=vs-dinner$/);
 
-    // Before: every service is one line and none is open. Names carry hours and days.
+    // Every service is one line and only Dinner's is open. Names carry hours and days.
+    await expect(line(page, "Dinner")).toHaveAttribute("aria-expanded", "true");
     await expect(line(page, "Lunch")).toHaveAttribute("aria-expanded", "false");
-    await expect(line(page, "Dinner")).toHaveAttribute("aria-expanded", "false");
     await expect(line(page, "Lunch")).toHaveAccessibleName(
       /^Lunch ?, 11:30 AM.*3:00 PM · Every day$/
     );
@@ -207,10 +224,7 @@ test.describe("Availability on a phone (P1, P2)", () => {
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(PHONE.height);
 
-    const counter = countInteractions(page);
     const panel = weekPanel(counter.page);
-    await panel.getByRole("button", { name: /^Dinner ?, / }).click();
-    await expect(line(page, "Dinner")).toHaveAttribute("aria-expanded", "true");
     // Dinner already closes at 11:00 PM on F-one, so the walkthrough moves it to 10:00 PM.
     await chooseTime(counter.page, panel, "Closes", 0, "10:00 PM");
     await savePanel(counter.page).click();
@@ -223,7 +237,7 @@ test.describe("Availability on a phone (P1, P2)", () => {
     record("P1", counter.count(), 4);
   });
 
-  test("after a Save that lands, every line closes", async ({ mockedPage: page }) => {
+  test("after a Save that lands, the form gives way to the hub", async ({ mockedPage: page }) => {
     await mockEmptyVenue(page, {
       derive: true,
       config: buildAvailabilityConfigFixture().config as AvailabilityConfig,
@@ -235,8 +249,10 @@ test.describe("Availability on a phone (P1, P2)", () => {
     await chooseTime(page, weekPanel(page), "Closes", 0, "10:00 PM");
     await savePanel(page).click();
     await expect.poll(() => puts.bodies().length).toBe(1);
-    await expect(line(page, "Dinner")).toHaveAttribute("aria-expanded", "false");
-    await expect(weekPanel(page).locator('button[aria-expanded="true"]')).toHaveCount(0);
+    // No line is left open, because the page returns to the hub, whose first row reads the save.
+    await expect(page).toHaveURL(/\/availability$/);
+    await expect(weekPanel(page)).toHaveCount(0);
+    await expect(page.getByTestId("hub-row-1")).toContainText("10:00 PM");
   });
 
   test("P2: the week panel, with no changes, is at most half its old height", async ({
@@ -258,7 +274,7 @@ test.describe("Availability on a phone (P1, P2)", () => {
     mockedPage: page,
   }) => {
     await firstPaint(page);
-    await line(page, "Lunch").click();
+    // Lunch, the first service, is the open line on arrival.
     await expect(line(page, "Lunch")).toHaveAttribute("aria-expanded", "true");
     await line(page, "Dinner").click();
     await expect(line(page, "Dinner")).toHaveAttribute("aria-expanded", "true");
@@ -323,17 +339,15 @@ test.describe("Availability on a phone (P1, P2)", () => {
 });
 
 test.describe("Availability on a desktop", () => {
-  test("the services are closed lines too, one open at a time (#8690)", async ({
-    mockedPage: page,
-  }) => {
+  test("the services are lines too, one open at a time (#8690)", async ({ mockedPage: page }) => {
     await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`));
     await page.setViewportSize(DESKTOP);
     await firstPaint(page);
     const panel = weekPanel(page);
     await expect(panel.locator('button[id$="-line-header"]')).toHaveCount(2);
-    await expect(line(page, "Lunch")).toHaveAttribute("aria-expanded", "false");
-    await expect(panel.getByRole("textbox", { name: "Service name" })).toHaveCount(0);
-    await line(page, "Lunch").click();
+    // The first service's line is the open one on arrival; the other is closed.
+    await expect(line(page, "Lunch")).toHaveAttribute("aria-expanded", "true");
+    await expect(line(page, "Dinner")).toHaveAttribute("aria-expanded", "false");
     await expect(panel.getByRole("textbox", { name: "Service name" })).toHaveCount(1);
     await expect(panel.getByRole("combobox", { name: "Closes" }).first()).toBeVisible();
     await line(page, "Dinner").click();
@@ -358,7 +372,7 @@ test.describe("The Today line (T1, T2)", () => {
 
       test("T1: hours alone, and the link, in 0 interactions", async ({ mockedPage: page }) => {
         await mockToday(page);
-        await firstPaint(page);
+        await calendarPaint(page);
         const counter = countInteractions(page);
         const region = todayLine(counter.page);
         await expect(region).toBeVisible();
@@ -391,7 +405,7 @@ test.describe("The Today line (T1, T2)", () => {
             ),
           ],
         });
-        await firstPaint(page);
+        await calendarPaint(page);
         const counter = countInteractions(page);
         const list = items(counter.page);
         await expect(list).toBeVisible();
@@ -413,7 +427,7 @@ test.describe("The Today line (T1, T2)", () => {
         await mockToday(page, {
           rules: [tonightRule("t-close", "venue", { version: 1, closeAt: 21 * 60 + 30 })],
         });
-        await firstPaint(page);
+        await calendarPaint(page);
         await expect(
           items(page).getByText("Closing early · 9:30 PM", { exact: true })
         ).toBeVisible();
@@ -424,7 +438,7 @@ test.describe("The Today line (T1, T2)", () => {
           closedDay: true,
           closures: [{ ruleId: "c-all", targetKind: "venue", ...WHOLE_DAY }],
         });
-        await firstPaint(page);
+        await calendarPaint(page);
         await expect(todayLine(page)).toContainText("Closed");
         await expect(items(page)).toHaveCount(0);
       });
@@ -453,7 +467,7 @@ test.describe("The Today line (T1, T2)", () => {
           ],
           rules: [pause, tonightRule("t-pause", "booking", { version: 1, stop: { ...WHOLE_DAY } })],
         });
-        await firstPaint(page);
+        await calendarPaint(page);
         await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
         const list = items(page);
         await expect(list.getByText("Lunch closed", { exact: true })).toBeVisible();
@@ -482,7 +496,7 @@ test.describe("The Today line (T1, T2)", () => {
         await expect(items(page).getByText("Lunch closed", { exact: true })).toBeVisible();
         await expect(region.getByRole("link", { name: "Change tonight" })).toBeVisible();
         await expect(page.getByTestId("week-panel")).toHaveCount(0);
-        for (const buttonName of ["Close…", "Pause online booking", "Add a schedule…"]) {
+        for (const buttonName of ["Close…", "Pause online booking"]) {
           await expect(page.getByRole("button", { name: buttonName })).toHaveCount(0);
         }
         await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
@@ -492,7 +506,7 @@ test.describe("The Today line (T1, T2)", () => {
         mockedPage: page,
       }) => {
         await mockToday(page);
-        await firstPaint(page);
+        await calendarPaint(page);
         const counter = countInteractions(page);
 
         await counter.page.getByRole("link", { name: "Change tonight" }).click();

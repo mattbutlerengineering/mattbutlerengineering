@@ -142,7 +142,6 @@ function RegularWeekPanelBody(props: BodyProps) {
   } = useRegularWeekEdit({
     venueId,
     state,
-    onStale,
     fixedStart: today,
     onSaved: (saved) => onSaved(saved.version),
     onGone: onDiscard,

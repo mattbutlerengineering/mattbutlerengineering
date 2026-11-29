@@ -264,7 +264,10 @@ describe("requireVenueAccess", () => {
  * requireVenueCreateAccess, plus a deliberately misconfigured variant with no
  * preceding requireAuth so the defensive 401 branch is reachable.
  */
-function buildCreateApp(hasAnyMembership: HasAnyVenueMembership) {
+function buildCreateApp(
+  hasAnyMembership: HasAnyVenueMembership,
+  hasManagingMembership?: HasAnyVenueMembership
+) {
   const app = Fastify({ logger: false });
 
   const routesPlugin: FastifyPluginAsync = async (fastify) => {
@@ -275,13 +278,18 @@ function buildCreateApp(hasAnyMembership: HasAnyVenueMembership) {
 
     fastify.post(
       "/venues",
-      { preHandler: [requireAuth, requireVenueCreateAccess(hasAnyMembership)] },
+      {
+        preHandler: [
+          requireAuth,
+          requireVenueCreateAccess(hasAnyMembership, hasManagingMembership),
+        ],
+      },
       async () => ({ ok: true })
     );
 
     fastify.post(
       "/venues-no-auth",
-      { preHandler: [requireVenueCreateAccess(hasAnyMembership)] },
+      { preHandler: [requireVenueCreateAccess(hasAnyMembership, hasManagingMembership)] },
       async () => ({ ok: true })
     );
   };
@@ -354,6 +362,46 @@ describe("requireVenueCreateAccess", () => {
     const body = JSON.parse(response.body);
     expect(body.status).toBe(403);
     expect(body.title).toBeDefined();
+  });
+
+  it("admits a non-admin holding an owner or manager membership (#10445)", async () => {
+    mockJwtVerify.mockResolvedValue({
+      payload: operatorPayload,
+      protectedHeader: { alg: "RS256" },
+    });
+    const any = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
+    const managing = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
+    app = buildCreateApp(any, managing);
+    await app.ready();
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/venues",
+      headers: { authorization: "Bearer valid-token" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(managing).toHaveBeenCalledWith("auth0|operator-A");
+  });
+
+  it("refuses a non-admin whose only memberships are staff, saying why (#10445)", async () => {
+    mockJwtVerify.mockResolvedValue({
+      payload: operatorPayload,
+      protectedHeader: { alg: "RS256" },
+    });
+    const any = vi.fn<HasAnyVenueMembership>().mockResolvedValue(true);
+    const managing = vi.fn<HasAnyVenueMembership>().mockResolvedValue(false);
+    app = buildCreateApp(any, managing);
+    await app.ready();
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/venues",
+      headers: { authorization: "Bearer valid-token" },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(JSON.parse(response.body).detail).toMatch(/owner or manager/i);
   });
 
   it("returns 401 when request.user is unset (requireAuth did not run)", async () => {

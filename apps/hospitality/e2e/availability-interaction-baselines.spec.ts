@@ -1,6 +1,5 @@
 import { test, expect } from "./fixtures.js";
 import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
-import { weekPanel } from "./helpers/first-paint.js";
 import { countInteractions } from "./helpers/interaction-counter.js";
 import {
   LARGE_SETUP_BASELINE,
@@ -39,8 +38,8 @@ test.describe("Quick-setup interaction baselines", () => {
 
     await setLargeSetup(counter.page);
 
-    // The save lands on the week panel (Schedules layer), not the calendar.
-    await expect(weekPanel(mockedPage)).toBeVisible();
+    // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
+    await expect(mockedPage.locator("button[data-date]").first()).toBeVisible();
     expect(state.savedBody()).toMatchObject({ expectedVersion: 3 });
     expect(counter.count()).toBe(LARGE_SETUP_BASELINE);
   });

@@ -137,7 +137,6 @@ test.describe("Availability hub", () => {
     );
 
     // PRD 17: every address a row leads to renders a view. The other links share these addresses.
-    const layer = (name: string) => page.getByRole("radio", { name });
     const back = async () => {
       await page.goBack();
       await expect(rowsHeading(page)).toBeVisible();
@@ -147,10 +146,12 @@ test.describe("Availability hub", () => {
     await back();
     await edit(2, "Add Seasonal hours").click();
     await expect(page).toHaveURL(/\/availability\/seasonal\/new$/);
-    await expect(page.getByRole("textbox", { name: /Schedule name/ })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /Seasonal hours name/ })).toBeVisible();
     await back();
     await edit(3, "Edit Special dates and holidays").click();
-    await expect(layer("Special dates")).toBeChecked();
+    // Special dates and holidays is a page of its own (#9944 S2c), no longer a layer of the calendar.
+    await expect(page).toHaveURL(/\/availability\/special-dates$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Special dates" })).toBeVisible();
     await back();
     // Closures and pauses is a page of its own (L3.2).
     await edit(4, "View Closures and pauses").click();
@@ -159,9 +160,10 @@ test.describe("Availability hub", () => {
     ).toBeVisible();
     await back();
     await page.getByRole("link", { name: "Open calendar" }).click();
-    await expect(layer("Calendar")).toBeChecked();
+    await expect(page).toHaveURL(/\/availability\/calendar(\?|$)/);
+    await expect(page.getByRole("grid")).toBeVisible();
     await back();
-    // History is a drawer over the hub at its own address (C2.6); Back closes it.
+    // History is a page at its own address (C2.6); Back closes it.
     await page.route(`${base}/availability/changes*`, (route) =>
       route.fulfill({
         status: 200,
@@ -171,10 +173,14 @@ test.describe("Availability hub", () => {
     );
     await page.getByTestId("hub-history").click();
     await expect(page).toHaveURL(/\/availability\/history$/);
-    await expect(page.getByRole("dialog", { name: "History" })).toBeVisible();
-    await back();
+    // A page, not a drawer over the hub (#10277): its own level-1 heading, and no dialog.
+    await expect(page.getByTestId("history-page")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
     await expect(page.getByRole("dialog", { name: "History" })).toHaveCount(0);
-    await expect(page.getByTestId("hub-history")).toBeFocused();
+    await back();
+    await expect(page.getByTestId("history-page")).toHaveCount(0);
+    // The hub mounts afresh, so focus lands on its heading, as from every other hub page (#10292).
+    await expect(page.getByRole("heading", { level: 1, name: "Availability" })).toBeFocused();
   });
 
   test("a Host reads the same rows and sees no edit control", async ({ mockedPage: page }) => {
@@ -225,6 +231,31 @@ test.describe("Availability hub", () => {
     });
   }
 
+  // #10038 / #10027: the active sidebar item's gold label was 2.94:1 in light mode. The sidebar sits
+  // outside <main>, which the axe checks above are scoped to, so it is checked on its own here.
+  for (const theme of ["light", "dark"] as const) {
+    test(`the sidebar has no color-contrast violation in ${theme} mode`, async ({
+      mockedPage: page,
+    }) => {
+      // Stored before load: a stored preference wins over the server one (useThemeServerHydration),
+      // so the page paints in `theme` from the start and never switches mid-check.
+      await page.addInitScript((t) => localStorage.setItem("mbe-theme-preference", t), theme);
+      await openHub(page, DESKTOP);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const nav = page.getByRole("navigation", { name: "Dashboard navigation" });
+      // The active item is what failed; without it on screen the check would pass vacuously.
+      // The Availability host carries aria-current="true" and its rail item "page".
+      await expect(nav.locator("[aria-current]").first()).toBeVisible();
+
+      const results = await new AxeBuilder({ page })
+        .include('nav[aria-label="Dashboard navigation"]')
+        .withRules(["color-contrast"])
+        .analyze();
+      expect(results.violations).toEqual([]);
+      expect(results.incomplete.flatMap((r) => r.nodes.map((n) => n.target))).toEqual([]);
+    });
+  }
+
   test("on a 375x812 phone the first paint stays within the budget and a screen and a half", async ({
     mockedPage: page,
   }) => {
@@ -235,9 +266,9 @@ test.describe("Availability hub", () => {
   });
 });
 
-/** Booking rules (breakdown C2.5): a drawer over the hub at its own address. */
+/** Booking rules (breakdown C2.5): a page at its own address. */
 test.describe("Availability hub: Booking rules", () => {
-  const drawer = (page: Page) => page.getByRole("dialog", { name: "Booking rules" });
+  const drawer = (page: Page) => page.getByTestId("booking-rules-page");
   const daysAhead = (page: Page) => drawer(page).getByLabel("How far ahead guests can book (days)");
 
   async function capturePatches(page: Page): Promise<Array<Record<string, unknown>>> {
@@ -646,8 +677,8 @@ test.describe("Availability hub: Close and Pause", () => {
   });
 });
 
-test.describe("History over the hub (C2.6)", () => {
-  test("loading its address opens the drawer with focus inside, and View day opens that day on the calendar", async ({
+test.describe("History at its own address (C2.6)", () => {
+  test("loading its address opens the page with focus on its heading, and View day opens that day on the calendar", async ({
     mockedPage: page,
   }) => {
     await mockDemoVenue(page);
@@ -680,11 +711,13 @@ test.describe("History over the hub (C2.6)", () => {
     );
     await page.setViewportSize(DESKTOP);
     await page.goto("availability/history");
-    const history = page.getByRole("dialog", { name: "History" });
+    const history = page.getByTestId("history-page");
     await expect(history).toBeVisible();
-    // PRD 18: focus is inside the drawer, and the hub is beneath it.
-    await expect(history.locator(":focus")).toHaveCount(1);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Availability");
+    // History is a page (#10277): focus lands on its level-1 heading, and the hub is not beneath it.
+    await expect(page.getByRole("dialog", { name: "History" })).toHaveCount(0);
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText("History");
+    await expect(heading).toBeFocused();
     await expect(history.getByRole("button", { name: "Undo" })).toBeVisible();
 
     await history.getByRole("button", { name: "View day" }).click();

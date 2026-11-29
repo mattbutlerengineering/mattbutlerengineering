@@ -73,6 +73,13 @@ async function open(page: Page, viewport = PHONE) {
   await page.locator("[data-date]").first().waitFor();
 }
 
+/** Special dates, a page of its own (#9944 S2c) where it was a layer of the calendar. */
+async function openSpecialDates(page: Page, viewport = PHONE) {
+  await page.setViewportSize(viewport);
+  await page.goto("availability/special-dates");
+  await page.getByRole("heading", { level: 1 }).waitFor();
+}
+
 /**
  * A month ahead, so every row or cell in it is in the future whatever day the suite runs. The
  * clock is pinned mid-month first: the real date made "Select every Tuesday" a no-op late in a
@@ -218,20 +225,18 @@ test.describe("the first screen", () => {
     });
   }
 
-  test("the Schedules layer's Add a schedule… looks like something to press", async ({
+  test("Seasonal hours' Add seasonal hours looks like something to press", async ({
     mockedPage: page,
   }) => {
     await mockAvailability(page);
-    await open(page, DESKTOP);
-    await page.getByRole("radio", { name: "Schedules" }).click();
-    // A ghost button is transparent at rest, with a transparent border: it reads as plain text.
-    const fill = await page.getByRole("button", { name: "Add a schedule…" }).evaluate((button) => {
-      const { backgroundColor, backgroundImage } = getComputedStyle(button);
-      return { backgroundColor, backgroundImage };
-    });
-    expect(fill.backgroundColor !== "rgba(0, 0, 0, 0)" || fill.backgroundImage !== "none").toBe(
-      true
-    );
+    await page.setViewportSize(DESKTOP);
+    await page.goto("availability/seasonal");
+    // The old layer's ghost button read as plain text at rest. On the Seasonal hours page it is a
+    // link, which says so with an underline before any hover.
+    const add = page.getByRole("link", { name: "Add seasonal hours" });
+    await expect(add).toBeVisible();
+    const underline = await add.evaluate((link) => getComputedStyle(link).textDecorationLine);
+    expect(underline).toContain("underline");
   });
 });
 
@@ -254,20 +259,24 @@ test.describe("the first screen, with everything that adds a line", () => {
 
 test.describe("375 px: nothing scrolls sideways", () => {
   for (const locale of ["en-US", "es-MX", "fr-CA"]) {
-    test(`the three tabs in ${locale}`, async ({ mockedPage: page }) => {
+    // The old page's three layers are pages of their own (#9944): the calendar, Special dates,
+    // Regular hours, and the Seasonal hours list the Schedules layer also held.
+    test(`the calendar, Special dates, Regular hours and Seasonal hours in ${locale}`, async ({
+      mockedPage: page,
+    }) => {
       await mockAvailability(page);
       await mockTwoSchedules(page);
       await setLocale(page, locale);
       await open(page);
       await expectNoSideScroll(page);
-      // The layers, in order: Schedules, Calendar, Special dates.
-      const layers = page.getByRole("radiogroup", { name: /Availability view|Vue|Vista/ }).first();
-      await layers.getByRole("radio").nth(2).click({ force: true });
-      await page.getByRole("combobox").first().waitFor();
+      await page.goto("availability/special-dates");
+      await page.getByRole("main").getByRole("combobox").first().waitFor();
       await expectNoSideScroll(page);
-      await layers.getByRole("radio").nth(0).click({ force: true });
-      await expect(layers.getByRole("radio").nth(0)).toHaveAttribute("aria-checked", "true");
+      await page.goto("availability/hours");
       await page.getByTestId("week-panel").waitFor();
+      await expectNoSideScroll(page);
+      await page.goto("availability/seasonal");
+      await page.getByRole("main").getByText("Summer patio and rooftop season hours").waitFor();
       await expectNoSideScroll(page);
     });
   }
@@ -279,9 +288,8 @@ test.describe("375 px: nothing scrolls sideways", () => {
     }) => {
       await mockAvailability(page);
       await setLocale(page, locale);
-      await open(page);
-      await page.getByRole("radiogroup").first().getByRole("radio").nth(2).click({ force: true });
-      await page.getByRole("combobox").first().waitFor();
+      await openSpecialDates(page);
+      await page.getByRole("main").getByRole("combobox").first().waitFor();
       await page
         .getByRole("main")
         .getByRole("button")
@@ -307,8 +315,7 @@ test.describe("375 px: nothing scrolls sideways", () => {
 
   test("every Special dates filter can be reached, Past included", async ({ mockedPage: page }) => {
     await mockAvailability(page);
-    await open(page);
-    await page.getByRole("radio", { name: "Special dates" }).click({ force: true });
+    await openSpecialDates(page);
     const filter = page.getByRole("combobox", { name: "Filter special dates" });
     await filter.click();
     await page.getByRole("option", { name: "Past" }).click();
@@ -332,21 +339,21 @@ test.describe("375 px: nothing scrolls sideways", () => {
     expect(clear!.x + clear!.width).toBeLessThanOrEqual(PHONE.width);
   });
 
-  test("History and the schedule drawers take the whole screen", async ({ mockedPage: page }) => {
+  test("The schedule drawers take the whole screen", async ({ mockedPage: page }) => {
     await mockAvailability(page);
     await page.route(`${base}/availability/changes*`, (route) =>
       route.fulfill(json({ items: [], total: 0, offset: 0 }))
     );
     for (const openDrawer of [
-      // History is a drawer over the hub at its own address (availability-hub C2.6).
-      async () => {
-        await page.setViewportSize(PHONE);
-        await page.goto("availability/history");
-      },
+      // Regular hours and Seasonal hours are pages now (#9944); the drawer left is the calendar
+      // ⋯ menu's Duplicate regular hours… (the schedule editor).
       async () => {
         await open(page);
-        await page.getByRole("radio", { name: "Schedules" }).click({ force: true });
-        await page.getByRole("button", { name: "Starting later…" }).click();
+        await (
+          await moreMenu(page)
+        )
+          .getByRole("menuitem", { name: "Duplicate regular hours…" })
+          .click();
       },
     ]) {
       await openDrawer();
@@ -402,8 +409,7 @@ test.describe("375 px: nothing scrolls sideways", () => {
         ])
       )
     );
-    await open(page);
-    await page.getByRole("radio", { name: "Special dates" }).click({ force: true });
+    await openSpecialDates(page);
     await page.getByRole("button", { name: /^Call list for/ }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("+1 (555) 555-0100")).toBeVisible();
@@ -430,8 +436,7 @@ test.describe("tap targets", () => {
     mockedPage: page,
   }) => {
     await mockAvailability(page);
-    await open(page);
-    await page.getByRole("radio", { name: "Special dates" }).click({ force: true });
+    await openSpecialDates(page);
     await page.getByRole("combobox", { name: "Filter special dates" }).waitFor();
     expect(await smallTargets(page.locator("main"))).toEqual([]);
   });
@@ -568,7 +573,7 @@ test.describe("keyboard and focus", () => {
     await expect(days.nth(10)).toBeFocused();
   });
 
-  test("the first quick setup save hands focus to the Regular week heading", async ({
+  test("the first quick setup save on the calendar route hands focus to a day", async ({
     mockedPage: page,
   }) => {
     const empty = {
@@ -611,9 +616,11 @@ test.describe("keyboard and focus", () => {
     const save = page.getByRole("button", { name: "Save and open bookings" });
     await save.focus();
     await page.keyboard.press("Enter");
-    // The save swaps the card for the week panel, and focus goes to its heading.
-    await expect(page.getByTestId("week-panel")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Regular week" })).toBeFocused();
+    // The save swaps the card, and the focused Save with it, for the calendar: focus goes to a
+    // day, not to the page body. (Saved from Regular hours the page returns to the hub instead,
+    // with focus on its first row: availability-hub.spec.ts.)
+    await expect(page.getByRole("grid")).toBeVisible();
+    await expect(page.locator("[data-date]:focus")).toHaveCount(1);
   });
 });
 
@@ -661,9 +668,9 @@ test.describe("axe and small print", () => {
   test("a schedule's actions do not repeat its name on screen", async ({ mockedPage: page }) => {
     await mockAvailability(page);
     await mockTwoSchedules(page);
-    await open(page);
-    await page.getByRole("radio", { name: "Schedules" }).click({ force: true });
-    const edit = page.getByRole("button", { name: "Edit Summer patio and rooftop season hours" });
+    await page.setViewportSize(PHONE);
+    await page.goto("availability/seasonal");
+    const edit = page.getByRole("link", { name: "Edit Summer patio and rooftop season hours" });
     await expect(edit).toHaveText("Edit");
     await expectNoSideScroll(page);
   });
@@ -695,8 +702,9 @@ test.describe("axe and small print", () => {
     await open(page);
     const main = page.locator("main");
     await expect(main).not.toContainText("Regular week");
+    await expect(main).not.toContainText("Regular hours");
     await expect(main).not.toContainText("Closed");
-    await expect(main).toContainText("Semaine habituelle");
+    await expect(main).toContainText("Heures habituelles");
     await expect(main).toContainText("Fermé");
   });
 });
@@ -705,8 +713,13 @@ test.describe("axe and small print", () => {
 // runs longest, with the date arrows on one row and a long stranded list under them.
 test.describe("375 px: Use schedule's preview fits", () => {
   const CASES = [
-    { locale: "en-US", next: "Next", use: "Use schedule", compare: "Regular week" },
-    { locale: "fr-CA", next: "Suivant", use: "Utiliser un horaire", compare: "Semaine habituelle" },
+    { locale: "en-US", next: "Next", use: "Use seasonal hours", compare: "Regular hours" },
+    {
+      locale: "fr-CA",
+      next: "Suivant",
+      use: "Utiliser des heures saisonnières",
+      compare: "Heures habituelles",
+    },
   ];
   for (const { locale, next, use, compare } of CASES) {
     test(`the dialog and its preview in ${locale}`, async ({ mockedPage: page }) => {

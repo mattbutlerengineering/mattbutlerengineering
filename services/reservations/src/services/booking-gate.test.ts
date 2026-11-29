@@ -57,6 +57,8 @@ interface FakeRows {
   sessionHolds?: unknown[];
   /** No availability rows; the venue's legacy `operatingHours` column is this value. */
   legacyHours?: unknown;
+  /** The venue's `settings` column (booking window, party limits). */
+  venueSettings?: unknown;
 }
 
 function fakeDb(rows: FakeRows = {}) {
@@ -70,7 +72,7 @@ function fakeDb(rows: FakeRows = {}) {
   const db = {
     venue: delegate({
       ianaTimezone: "America/Los_Angeles",
-      settings: null,
+      settings: rows.venueSettings ?? null,
       availabilityVersion: 1,
       operatingHours: rows.legacyHours ?? null,
     }),
@@ -507,5 +509,87 @@ describe("gateProblem", () => {
       limits: ["pacing"],
     });
     expect(problem.detail).toEqual(expect.any(String));
+  });
+});
+
+describe("judgeBooking booking window at confirm (ADR-037 gate 2)", () => {
+  const WINDOW = { minAdvanceBooking: 48, maxAdvanceBooking: 30, memberLeadDays: 14 };
+  const refusal = {
+    kind: "rejected",
+    rejection: {
+      code: "outside-availability",
+      reason: "booking_closed",
+      message: "Requested time is outside the venue's booking window",
+    },
+  };
+
+  it("refuses a guest booking inside the minimum lead time", async () => {
+    // NOW is 2026-11-01 12:00Z; the seating is about 4 days out, so 120 hours of lead time is too much.
+    const db = fakeDb({ venueSettings: { ...WINDOW, minAdvanceBooking: 120 } });
+    expect(await judgeBooking(db, request({ bookingWindow: {} }), NOW)).toEqual(refusal);
+  });
+
+  it("refuses a guest booking past the maximum advance", async () => {
+    const db = fakeDb({ venueSettings: { ...WINDOW, maxAdvanceBooking: 2 } });
+    expect(await judgeBooking(db, request({ bookingWindow: {} }), NOW)).toEqual(refusal);
+  });
+
+  it("opens the maximum advance by the member lead days for a member window", async () => {
+    const db = () => fakeDb({ venueSettings: { ...WINDOW, maxAdvanceBooking: 2 } });
+    expect(await judgeBooking(db(), request({ bookingWindow: { member: true } }), NOW)).toEqual({
+      kind: "ok",
+    });
+  });
+
+  it("accepts a guest booking inside the window", async () => {
+    const db = fakeDb({ venueSettings: WINDOW });
+    expect(await judgeBooking(db, request({ bookingWindow: {} }), NOW)).toEqual({ kind: "ok" });
+  });
+
+  it("does not apply the window to the phone channel (ADR-038)", async () => {
+    const db = fakeDb({ venueSettings: { ...WINDOW, minAdvanceBooking: 120 } });
+    expect(await judgeBooking(db, request({ channel: "phone", bookingWindow: {} }), NOW)).toEqual({
+      kind: "ok",
+    });
+  });
+
+  it("applies no window unless the caller asks", async () => {
+    const db = fakeDb({ venueSettings: { ...WINDOW, minAdvanceBooking: 120 } });
+    expect(await judgeBooking(db, request(), NOW)).toEqual({ kind: "ok" });
+  });
+});
+
+describe("judgeBooking with a stored staff override (ADR-039)", () => {
+  const late = (priorOverride?: GateRequest["priorOverride"]) =>
+    request({ channel: "phone", start: at("2026-11-05T21:30:00"), priorOverride });
+
+  it("refuses a late seating with no override, as before", async () => {
+    expect(await judgeBooking(fakeDb(), late(), NOW)).toEqual({
+      kind: "rejected",
+      rejection: { code: "soft-limit", limits: ["after_last_seating"] },
+    });
+  });
+
+  it("does not stop on a limit the booking already overrode", async () => {
+    const outcome = await judgeBooking(
+      fakeDb(),
+      late({ limits: ["after_last_seating", "pacing"] }),
+      NOW
+    );
+    expect(outcome).toEqual({ kind: "ok", overrideLimits: ["after_last_seating"] });
+  });
+
+  it("still stops on a limit the stored override did not cover", async () => {
+    const outcome = await judgeBooking(fakeDb(), late({ limits: ["pacing"] }), NOW);
+    expect(outcome).toEqual({
+      kind: "rejected",
+      rejection: { code: "soft-limit", limits: ["after_last_seating"] },
+    });
+  });
+
+  it("never lets a stored override pass a hard refusal", async () => {
+    const closed = fakeDb({ dateRules: [closureOn("2026-11-05")] });
+    const outcome = await judgeBooking(closed, late({ limits: ["after_last_seating"] }), NOW);
+    expect(outcome).toMatchObject({ kind: "rejected" });
   });
 });

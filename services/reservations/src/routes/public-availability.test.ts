@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { buildApp } from "../app.js";
 import type { FastifyInstance } from "fastify";
 import type { DomainServices } from "../services/domain-services.js";
@@ -10,7 +10,7 @@ const venueService = {
 } as unknown as DomainServices["venueService"];
 const availabilityService = {
   getDayAvailability: vi.fn(),
-  getAvailableDates: vi.fn(),
+  getClosedDates: vi.fn(),
 } as unknown as DomainServices["availabilityService"];
 
 const lostDemandService = {
@@ -35,6 +35,7 @@ vi.mock("jose", () => ({
   createRemoteJWKSet: vi.fn(() => vi.fn()),
 }));
 
+import { resetRateLimitState } from "../middleware/public-rate-limit.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { verifyMemberToken } from "../services/member-token.js";
 
@@ -163,7 +164,7 @@ describe("GET /public/v1/venues/:slug/availability", () => {
         venueId: "venue_1",
         email: "ada@example.com",
       });
-      vi.mocked(availabilityService.getAvailableDates).mockResolvedValueOnce([]);
+      vi.mocked(availabilityService.getClosedDates).mockResolvedValueOnce([]);
 
       await app.inject({
         method: "GET",
@@ -171,9 +172,9 @@ describe("GET /public/v1/venues/:slug/availability", () => {
         headers: { "x-member-token": "t" },
       });
 
-      expect(vi.mocked(availabilityService.getAvailableDates).mock.calls.at(-1)?.[4]).toMatchObject(
-        { member: true }
-      );
+      expect(vi.mocked(availabilityService.getClosedDates).mock.calls.at(-1)?.[4]).toMatchObject({
+        member: true,
+      });
     });
   });
 
@@ -420,15 +421,8 @@ describe("GET /public/v1/venues/:slug/availability", () => {
   describe("GET /:slug/availability/dates", () => {
     it("lists only the closed dates, with their messages", async () => {
       vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
-      vi.mocked(availabilityService.getAvailableDates).mockResolvedValueOnce([
-        { date: "2026-12-23", hasAvailability: true, slotCount: 8 },
-        {
-          date: "2026-12-24",
-          hasAvailability: false,
-          slotCount: 0,
-          closure: { message: "Closed for a private event" },
-        },
-        { date: "2026-12-25", hasAvailability: false, slotCount: 0 },
+      vi.mocked(availabilityService.getClosedDates).mockResolvedValueOnce([
+        { date: "2026-12-24", closure: { message: "Closed for a private event" } },
       ]);
 
       const response = await app.inject({
@@ -440,13 +434,95 @@ describe("GET /public/v1/venues/:slug/availability", () => {
       expect(response.json()).toEqual({
         data: [{ date: "2026-12-24", closure: { message: "Closed for a private event" } }],
       });
-      expect(availabilityService.getAvailableDates).toHaveBeenCalledWith(
+      expect(availabilityService.getClosedDates).toHaveBeenCalledWith(
         "venue_1",
         "2026-12-23",
         "2026-12-25",
         2,
         expect.objectContaining({ logger: expect.anything() })
       );
+    });
+
+    describe("clamps the range to the booking window (#10120)", () => {
+      const windowedVenue = {
+        ...mockVenue,
+        settings: { maxPartySize: 12, maxAdvanceBooking: 10, memberLeadDays: 5 },
+      };
+      const DATES = "/public/v1/venues/the-oak-table/availability/dates";
+      // Real clock (a faked one skews the shared rate-limit store): dates are venue-local offsets from today.
+      // Calendar-day arithmetic, like bookingWindow: adding 24 h per day drifts a date across a DST change.
+      const inDays = (n: number) => {
+        const [y, m, d] = new Date()
+          .toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })
+          .split("-")
+          .map(Number);
+        return new Date(Date.UTC(y!, m! - 1, d! + n)).toISOString().slice(0, 10);
+      };
+      const lastRange = () => vi.mocked(availabilityService.getClosedDates).mock.calls.at(-1);
+
+      beforeEach(() => {
+        // The file's earlier requests sit near the public limiter's 30/min per IP.
+        resetRateLimitState();
+        vi.mocked(venueService.getBySlug).mockResolvedValueOnce(windowedVenue);
+        vi.mocked(availabilityService.getClosedDates).mockReset();
+        vi.mocked(availabilityService.getClosedDates).mockResolvedValue([]);
+      });
+      afterEach(() => {
+        vi.mocked(availabilityService.getClosedDates).mockReset();
+      });
+
+      it("asks a guest for no date past maxAdvanceBooking", async () => {
+        await app.inject({ method: "GET", url: `${DATES}?from=${inDays(0)}&to=${inDays(45)}` });
+
+        expect(lastRange()?.slice(1, 3)).toEqual([inDays(0), inDays(10)]);
+      });
+
+      it("extends a verified member's range by leadDays", async () => {
+        vi.mocked(verifyMemberToken).mockResolvedValueOnce({
+          valid: true,
+          venueId: "venue_1",
+          email: "ada@example.com",
+        });
+
+        await app.inject({
+          method: "GET",
+          url: `${DATES}?from=${inDays(0)}&to=${inDays(45)}`,
+          headers: { "x-member-token": "t" },
+        });
+
+        expect(lastRange()?.slice(1, 3)).toEqual([inDays(0), inDays(15)]);
+      });
+
+      it.each([
+        ["an invalid token", { valid: false, expired: false }],
+        ["an expired token", { valid: false, expired: true }],
+      ] as const)("falls back to the guest window for %s", async (_label, verdict) => {
+        vi.mocked(verifyMemberToken).mockResolvedValueOnce(verdict);
+
+        await app.inject({
+          method: "GET",
+          url: `${DATES}?from=${inDays(0)}&to=${inDays(45)}`,
+          headers: { "x-member-token": "t" },
+        });
+
+        expect(lastRange()?.slice(1, 3)).toEqual([inDays(0), inDays(10)]);
+      });
+
+      it("leaves a range already inside the window alone", async () => {
+        await app.inject({ method: "GET", url: `${DATES}?from=${inDays(2)}&to=${inDays(5)}` });
+
+        expect(lastRange()?.slice(1, 3)).toEqual([inDays(2), inDays(5)]);
+      });
+
+      it("answers an empty list, with no listing, for a range wholly past the window", async () => {
+        const response = await app.inject({
+          method: "GET",
+          url: `${DATES}?from=${inDays(20)}&to=${inDays(45)}`,
+        });
+
+        expect(response.json()).toEqual({ data: [] });
+        expect(availabilityService.getClosedDates).not.toHaveBeenCalled();
+      });
     });
 
     it("returns 404 for an unknown venue", async () => {

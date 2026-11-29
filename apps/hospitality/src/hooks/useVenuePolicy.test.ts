@@ -19,8 +19,8 @@ vi.mock("@mbe/sentry/react", async (importOriginal) => ({
   reportHandledError: mockReportHandledError,
 }));
 
-vi.mock("./useApiClient.js", () => ({
-  useApiClient: () => createApiClient({ baseUrl: "https://api.test.com", maxRetries: 0 }),
+vi.mock("./usePublicApiClient.js", () => ({
+  usePublicApiClient: () => createApiClient({ baseUrl: "https://api.test.com", maxRetries: 0 }),
 }));
 
 function jsonResponse(body: unknown, status = 200): Response {

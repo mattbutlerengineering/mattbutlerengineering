@@ -100,6 +100,10 @@ const isAppData = (url: URL) =>
 const isFontRequest = (url: URL) =>
   url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
 
+/** Promo videos are served same-origin from `/videos/*.mp4`. */
+const isMediaRequest = (url: URL) =>
+  url.hostname === "localhost" && /^\/videos\/.+\.mp4$/.test(url.pathname);
+
 const test = base.extend<{ unmockedApi: string[] }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright's fixture signature
   unmockedApi: async ({}, use) => {
@@ -130,6 +134,11 @@ const test = base.extend<{ unmockedApi: string[] }>({
       unmockedApi.push(`${route.request().method()} ${url.host}${url.pathname}`);
       return route.fulfill({ status: 599, contentType: "text/plain", body: "unmocked" });
     });
+    // `/shipped` embeds a promo `<video preload="metadata">`. Whether the first
+    // frame has decoded and painted by the shot depends on runner speed, so the
+    // same build may render differently between capture and check. Refuse the
+    // media bytes, and the shot waits for every player's failed-load state.
+    await page.route(isMediaRequest, (route) => route.abort());
     await use(page);
   },
 });
@@ -170,6 +179,14 @@ for (const { route } of pages) {
       // scrolls: without this they baseline empty (review M2).
       await revealLazyContent(page);
       expect(unmockedApi, `${route} reached API requests no mock answered`).toEqual([]);
+      // Every player must have settled into the same no-source state (its
+      // media request was aborted above) before the shot.
+      await page.waitForFunction(() =>
+        Array.from(document.querySelectorAll("video")).every(
+          (video) =>
+            video.error !== null || video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
+        )
+      );
       await expect(page).toHaveScreenshot(`${slug(route)}@${width}x${height}.png`, {
         fullPage: true,
         timeout: 15_000,

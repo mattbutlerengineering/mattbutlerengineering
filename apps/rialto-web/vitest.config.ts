@@ -27,6 +27,16 @@ export default defineVitestConfig({
     "e2e/narrow-example-overflow.test.ts",
     "e2e/showcase-layout-stacking.test.ts",
   ],
+  // Everything not named here runs under node with no setup file (#10158). A `.test.ts`
+  // that needs the DOM fails there at once with "document is not defined": name it here.
+  domInclude: ["src/**/*.test.tsx", "src/**/use*.test.ts"],
+  // Building jsdom costs 0.8s of worker time per test file here (66.5s across the 80
+  // files of this project); vmThreads builds it once per worker and keeps per-file
+  // isolation (#10009). Verified: all 80 files pass under it in isolation, shuffled and
+  // on one worker. A package whose code compares `performance.now()` against a
+  // zero-initialised ref cannot use this — each VM context restarts that clock near
+  // zero (apps/gen's PromptBar double-click guard; see #10566).
+  domPool: "vmThreads",
   coverage: {
     include: ["src/**/*.ts", "src/**/*.tsx"],
     exclude: [

@@ -37,6 +37,27 @@ function hasHeader(headers: Record<string, string>, name: string): boolean {
   return Object.keys(headers).some((key) => key.toLowerCase() === name);
 }
 
+/**
+ * A definition's declared headers minus any name (case-insensitive) a
+ * higher-priority source already sets: the client's `defaultHeaders`, the
+ * per-call `override.headers`, and — when the client attaches its own token —
+ * `authorization`. Declared headers fill gaps; they never override.
+ */
+function declaredHeaders(
+  declared: Record<string, string | undefined> | undefined,
+  outranking: Record<string, string>,
+  clientAttachesToken: boolean
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(declared ?? {}).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined &&
+        !hasHeader(outranking, entry[0].toLowerCase()) &&
+        !(clientAttachesToken && entry[0].toLowerCase() === "authorization")
+    )
+  );
+}
+
 /** The single 2xx body schema of a definition (`undefined` for a body-less 204). */
 function successBodySchema(def: AnyEndpointDefinition): z.ZodType | undefined {
   for (const [status, response] of Object.entries(def.responses)) {
@@ -216,26 +237,36 @@ export class ApiClient {
    * (`{}` for a body-less POST/PATCH/PUT), takes the method — and therefore the retry policy —
    * from the definition, and validates the success body with the
    * definition's own schema. Returns the full wire body (no `.data` unwrap);
-   * `undefined` for a 204.
+   * `undefined` for a 204. Declared `headers` are sent too, but never
+   * override `defaultHeaders`, per-call `override.headers` or the client's
+   * own `Authorization` token.
    */
   call<D extends AnyEndpointDefinition>(
     def: D,
     input: EndpointInput<D>,
     override?: PerRequestOptions
   ): Promise<EndpointSuccess<D>> {
-    const { params, query, body } = input as {
+    const { params, query, body, headers } = input as {
       params?: Record<string, unknown>;
       query?: QueryParams;
       body?: unknown;
+      headers?: Record<string, string | undefined>;
     };
     const path = `${interpolatePath(def.path, params)}${query ? buildQueryString(query) : ""}`;
     // A declared body is sent on any method (a DELETE can carry one); a
     // body-less POST/PATCH/PUT still sends `{}`.
-    const options: RequestOptions = def.body
+    const base: RequestOptions = def.body
       ? { method: def.method, body: JSON.stringify(body) }
       : BODY_METHODS.has(def.method)
         ? { method: def.method, body: "{}" }
         : { method: def.method };
+    const extra = declaredHeaders(
+      headers,
+      { ...this.config.defaultHeaders, ...override?.headers },
+      Boolean(this.config.getAccessToken)
+    );
+    const options: RequestOptions =
+      Object.keys(extra).length > 0 ? { ...base, headers: extra } : base;
     return this.request(
       path,
       options,

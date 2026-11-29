@@ -93,7 +93,7 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
 
     // 1. Open an empty venue's setup as the Manager.
     await page.goto("availability/calendar");
-    await expect(page.getByRole("heading", { name: "Set your regular week" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Set your regular hours" })).toBeVisible();
     await expect(
       strip(page).getByText(
         "Add a service with its times and days to see what guests can book each day."
@@ -149,7 +149,7 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
     await expect(
       page.getByRole("status").filter({ hasText: "Friday, Saturday updated" })
     ).toBeAttached();
-    await expect(page).toHaveURL(/\/availability\/calendar\?tab=schedules$/);
+    await expect(page).toHaveURL(/\/availability\/calendar\?tab=calendar$/);
 
     // 8. Brunch from its chip, on weekends.
     await page.getByRole("button", { name: "Add another service" }).click();
@@ -172,8 +172,7 @@ test.describe("The demo week (PRD: the demo runs as written)", () => {
     await page.getByRole("button", { name: "Save and open bookings" }).click();
     await expect(page.getByText("Bookings are open every day")).toBeVisible();
     expect(state.savedBody()).toMatchObject({ expectedVersion: 3 });
-    // The save lands on the week panel (Schedules layer); the calendar is the next layer over.
-    await page.goto("availability?tab=calendar");
+    // Saved from the calendar route, the card gives way to the calendar (#9944 S6a).
     await expect(page.getByRole("grid")).toBeVisible();
 
     // The calendar: each weekday of next week lists the same services, in the service time rule.

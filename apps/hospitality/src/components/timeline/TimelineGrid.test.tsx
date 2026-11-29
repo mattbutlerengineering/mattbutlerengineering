@@ -495,8 +495,13 @@ describe("TimelineGrid", () => {
     it("does nothing on ArrowRight with empty reservations", () => {
       render(<TimelineGrid {...defaultProps} reservations={[]} />);
       const grid = screen.getByRole("grid");
-      // Should not throw
+
       fireEvent.keyDown(grid, { key: "ArrowRight" });
+
+      // Cell navigation is driven by tables, not reservations, so the ring
+      // still advances with an empty list. The bare fireEvent this replaced
+      // passed even if the ring had wedged.
+      expect(screen.getByTestId("grid-cell-0-1").className).toContain("hourGridLineActive");
     });
   });
 
@@ -635,6 +640,88 @@ describe("TimelineGrid", () => {
         screen.getByTestId("now-line").style.getPropertyValue("--timeline-header-height")
       ).toBe(header.style.height);
     });
+
+    // #10086: jsdom has no layout, so the chip's box is computed from what a browser would use —
+    // the inline lengths the grid renders, the chip's own CSS rule, and rialto's token values.
+    it.each([
+      ["1280px", false],
+      ["375px", true],
+    ])(
+      "keeps the now chip in its own header strip at %s, clear of the hour headings and the first row (#10086)",
+      (_viewport, mobile) => {
+        vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+          matches: mobile,
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }));
+        const here = dirname(fileURLToPath(import.meta.url));
+        const read = (path: string) =>
+          readFileSync(resolve(here, path), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+        const css = read("TimelineGrid.module.css");
+        const declaration = (selector: string, property: string) =>
+          css
+            .match(new RegExp(`\\.${selector}\\s*\\{([^}]*)\\}`))?.[1]
+            ?.match(new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+)`))?.[1]
+            ?.trim();
+
+        const { today } = atLocal(19, 10);
+        render(<TimelineGrid {...defaultProps} date={today} />);
+        const header = screen.getByRole("grid").querySelector(".headerRow") as HTMLElement;
+
+        // Custom properties the chip can see: rialto's tokens, then every inline one on its ancestors.
+        const vars = new Map<string, string>();
+        const tokens = ["spacing", "typography"]
+          .map((name) => read(`../../../../../packages/rialto/src/tokens/${name}.css`))
+          .join("\n");
+        for (const [, name, value] of tokens.matchAll(/(--rialto-[\w-]+):\s*([^;]+);/g)) {
+          if (name && value) vars.set(name, value.trim());
+        }
+        for (
+          let el: HTMLElement | null = screen.getByTestId("now-line");
+          el;
+          el = el.parentElement
+        ) {
+          for (const name of Array.from(el.style)) {
+            if (name.startsWith("--") && !vars.has(name)) {
+              vars.set(name, el.style.getPropertyValue(name));
+            }
+          }
+        }
+        const toPx = (value: string | undefined): number => {
+          expect(value, "a CSS length").toBeDefined();
+          const resolved = (value ?? "").replace(/var\((--[\w-]+)\)/g, (_, name: string) => {
+            const found = vars.get(name);
+            if (found === undefined) throw new Error(`${name} is not defined for the now chip`);
+            return found;
+          });
+          let total = 0;
+          for (const [, sign, amount, unit] of resolved.matchAll(/([+-]\s+)?([\d.]+)(px|rem)/g)) {
+            const px = Number(amount) * (unit === "rem" ? 16 : 1);
+            total += sign?.trim() === "-" ? -px : px;
+          }
+          return total;
+        };
+
+        const headerHeight = parseFloat(header.style.height);
+        const headingBottom =
+          headerHeight - toPx(declaration("hourHeader", "padding-block-end") ?? "0px");
+        expect(declaration("currentTimeLabel", "line-height")).toBe("1");
+        const chipTop = toPx(declaration("currentTimeLabel", "inset-block-start"));
+        const chipBottom =
+          chipTop +
+          toPx(declaration("currentTimeLabel", "font-size")) +
+          2 * toPx(declaration("currentTimeLabel", "padding-block"));
+
+        // Hour headings fill [0, headingBottom]; the first row (and its booking) starts at headerHeight.
+        expect(chipTop).toBeGreaterThanOrEqual(headingBottom);
+        expect(chipBottom).toBeLessThanOrEqual(headerHeight);
+      }
+    );
 
     it("does not render the now-line for another date, even at 20:00 local", () => {
       atLocal(20);

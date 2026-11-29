@@ -30,6 +30,15 @@
   }
 }
 
+/* Stacked, the notes' column dissolves into the layout grid: the pinned save bar inside it then
+   sticks within the whole editor, not within a box that starts below the form (off screen at the
+   top of the page, where Save must already be in reach). */
+@container (max-width: 59.99rem) {
+  .layout > .aside {
+    display: contents;
+  }
+}
+
 .starting {
   display: flex;
   flex-direction: column;

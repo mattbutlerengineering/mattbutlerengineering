@@ -84,12 +84,16 @@ describe("reservation block text contrast (#10036)", () => {
 describe("now label placement and contrast (#10036)", () => {
   const rules = parseRules("TimelineGrid.module.css");
 
-  // #10062: centred in the 40px header band, the opaque chip covered the hour heading beside it
-  // ('7 PM' at 19:10). Below the band it can never meet a heading.
-  it("sits below the hour header band, so it never covers an hour heading", () => {
+  // #10062: centred in the 40px hour band, the opaque chip covered the hour heading beside it
+  // ('7 PM' at 19:10). #10086: below the header it covered a first-row guest name. It sits in the
+  // header's own now strip, under the hour band; TimelineGrid.test.tsx pins the resolved geometry.
+  it("sits in the header's now strip, below the hour band, so it never covers an hour heading", () => {
     const declarations = rule(rules, ".currentTimeLabel");
-    expect(declarations.get("inset-block-start")).toBe(
-      "calc(var(--timeline-header-height) + var(--rialto-space-2xs))"
+    expect(declarations.get("inset-block-start")?.replace(/\s+/g, "")).toBe(
+      "calc(var(--timeline-header-height)-var(--timeline-now-strip-height)+var(--rialto-space-2xs))"
+    );
+    expect(rule(rules, ".hourHeader").get("padding-block-end")).toBe(
+      "var(--timeline-now-strip-height)"
     );
     expect(declarations.has("transform")).toBe(false);
   });

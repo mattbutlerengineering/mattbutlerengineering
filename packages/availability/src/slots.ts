@@ -131,6 +131,16 @@ function blockedTables(day: ResolvedDaySummary, minute: number): Set<string> {
   );
 }
 
+/**
+ * The tables a block covers at an instant, on the service day that owns it. A hold
+ * that picks its own table must skip these, or the gate refuses a table that was never free.
+ */
+export function blockedTableIdsAt(snapshot: AvailabilitySnapshot, start: Date): Set<string> {
+  const owner = owningServiceDay(snapshot, start);
+  if (!owner) return new Set();
+  return blockedTables(resolveDay(snapshot, owner.serviceDate), owner.minute);
+}
+
 export function freeTables(
   snapshot: BookingSnapshot,
   day: ResolvedDaySummary,
@@ -185,6 +195,9 @@ export function listSlots(
 ): Slot[] {
   const day = resolveDay(snapshot, serviceDate);
   if (!day.bookingOpen[channel]) return [];
+  // A guest cannot book past the party limit (ADR-039), so offer no time for it.
+  const maxParty = snapshot.settings?.maxPartySize;
+  if (channel === "online" && maxParty !== undefined && partySize > maxParty) return [];
   return day.services
     .filter((service) => service.bookingTypes.includes(channel))
     .flatMap((service) =>
@@ -212,11 +225,11 @@ export function listSlots(
     );
 }
 
-const containing = (minute: number) => (s: ResolvedService) =>
+export const containing = (minute: number) => (s: ResolvedService) =>
   s.opensAt <= minute && minute < s.closesAt;
 
 /** The day as planned, before closures and Tonight changes. */
-function plannedDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceDate) {
+export function plannedDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceDate) {
   const dateRules = snapshot.config.dateRules.filter(
     (r) => r.kind !== "closure" && r.kind !== "tonight"
   );
@@ -227,7 +240,7 @@ function plannedDay(snapshot: AvailabilitySnapshot, serviceDate: ServiceDate) {
  * The service day that owns an instant: its own calendar date, or the day
  * before when a past-midnight service is running (ADR-029).
  */
-function owningServiceDay(snapshot: AvailabilitySnapshot, start: Date) {
+export function owningServiceDay(snapshot: AvailabilitySnapshot, start: Date) {
   const local = localDateTimeOf(start, snapshot.timezone);
   const candidates = [
     { serviceDate: local.date, minute: local.minute },
@@ -251,7 +264,7 @@ function hard(reason: HardReason, message?: string): Verdict {
   return message ? { kind: "hard", reason, message } : { kind: "hard", reason };
 }
 
-function tableVerdict(
+export function tableVerdict(
   snapshot: BookingSnapshot,
   day: ResolvedDaySummary,
   minute: number,
@@ -295,7 +308,7 @@ function softLimits(
 }
 
 /** Is the booking being moved already inside a closure on the service date it moves within? */
-function keptThroughClosure(
+export function keptThroughClosure(
   snapshot: BookingSnapshot,
   request: BookingRequest,
   serviceDate: ServiceDate

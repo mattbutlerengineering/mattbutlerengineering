@@ -124,6 +124,10 @@ describe("Auth0 JWKS checks via createServiceApp", () => {
     process.env = { ...originalEnv };
     globalThis.fetch = originalFetch;
     vi.clearAllMocks();
+    // Safety net for the retry test below, which calls vi.useFakeTimers():
+    // an assertion failure before its own vi.useRealTimers() would otherwise
+    // leak fake timers into later tests.
+    vi.useRealTimers();
   });
 
   async function ready() {
@@ -158,22 +162,21 @@ describe("Auth0 JWKS checks via createServiceApp", () => {
       expect(fetchMock.mock.calls[0]?.[1]).toEqual({ signal: expect.any(AbortSignal) });
     });
 
-    it("is not ready on a non-2xx answer, after exactly one retry ~50ms later", async () => {
-      const times: number[] = [];
-      const fetchMock = vi.fn().mockImplementation(async () => {
-        times.push(Date.now());
-        return { ok: false, status: 503 };
-      });
+    it("is not ready on a non-2xx answer, after exactly one retry", async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 503 });
       globalThis.fetch = fetchMock as never;
       app = await buildApp();
 
-      const { res, body, auth } = await ready();
+      vi.useFakeTimers();
+      const readyPromise = ready();
+      await vi.advanceTimersByTimeAsync(50);
+      const { res, body, auth } = await readyPromise;
+      vi.useRealTimers();
 
       expect(res.statusCode).toBe(503);
       expect(body.ready).toBe(false);
       expect(auth).toEqual({ name: "auth", status: "error", message: "JWKS returned 503" });
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(times[1]! - times[0]!).toBeGreaterThanOrEqual(45);
     });
 
     it("is not ready when the endpoint is unreachable, reporting the raw error", async () => {

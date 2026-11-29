@@ -12,13 +12,21 @@
 
 /* ── Variants (left accent + tint) ───────────── */
 .info {
-  border-inline-start-color: var(--rialto-accent);
-  background: linear-gradient(90deg, rgb(196 146 42 / 0.03) 0%, var(--rialto-surface-elevated) 40%);
+  border-inline-start-color: var(--rialto-plum);
+  background: linear-gradient(
+    90deg,
+    var(--rialto-plum-muted) 0%,
+    var(--rialto-surface-elevated) 40%
+  );
 }
 
 .success {
   border-inline-start-color: var(--rialto-success);
-  background: linear-gradient(90deg, rgb(76 140 74 / 0.03) 0%, var(--rialto-surface-elevated) 40%);
+  background: linear-gradient(
+    90deg,
+    var(--rialto-success-muted) 0%,
+    var(--rialto-surface-elevated) 40%
+  );
 }
 
 .warning {
@@ -32,7 +40,11 @@
 
 .error {
   border-inline-start-color: var(--rialto-error);
-  background: linear-gradient(90deg, rgb(180 60 50 / 0.03) 0%, var(--rialto-surface-elevated) 40%);
+  background: linear-gradient(
+    90deg,
+    var(--rialto-error-muted) 0%,
+    var(--rialto-surface-elevated) 40%
+  );
 }
 
 /* ── Icon ────────────────────────────────────── */
@@ -44,7 +56,7 @@
 }
 
 .info .icon {
-  color: var(--rialto-accent);
+  color: var(--rialto-plum);
 }
 .success .icon {
   color: var(--rialto-success);

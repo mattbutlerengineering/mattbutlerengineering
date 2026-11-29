@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Stack, Text } from "@mattbutlerengineering/rialto";
 import {
@@ -263,8 +263,10 @@ export function QuickSetupForm({
                   </div>
                 </div>,
                 // A sibling of the rows, so a sticky slot is held by the whole list, not one row.
+                // A keyed fragment, not a wrapper: a wrapper the slot's size would be a sticky
+                // bar's containing block and leave it nowhere to move (#10379).
                 service.id === slotAfter && afterOpenService ? (
-                  <div key="after-open-service">{afterOpenService}</div>
+                  <Fragment key="after-open-service">{afterOpenService}</Fragment>
                 ) : null,
               ];
             })}

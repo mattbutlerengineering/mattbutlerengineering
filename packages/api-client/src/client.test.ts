@@ -1230,4 +1230,107 @@ describe("ApiClient.call — execute an endpoint definition", () => {
     expect(result).toEqual({ data: item });
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
+
+  describe("declared request headers", () => {
+    const releaseItem = defineEndpoint({
+      method: "DELETE",
+      path: "/v1/items/:id",
+      params: z.object({ id: z.string() }),
+      headers: z.object({ "x-session-id": z.string() }),
+      responses: { 200: { body: z.object({ success: z.boolean() }) } },
+    });
+
+    const holdItem = defineEndpoint({
+      method: "POST",
+      path: "/v1/items",
+      headers: z.object({ "x-session-id": z.string().optional() }),
+      body: z.object({ name: z.string() }),
+      responses: { 201: { body: z.object({ data: Item }) } },
+    });
+
+    /** Compiled by `pnpm typecheck` (tsconfig.test.json), never executed. */
+    function _typeLevelAssertions(c: ApiClient): void {
+      // @ts-expect-error — the required `x-session-id` header is missing
+      void c.call(releaseItem, { params: { id: "h1" } });
+      // @ts-expect-error — `headers` present but the required key is missing
+      void c.call(releaseItem, { params: { id: "h1" }, headers: {} });
+      // @ts-expect-error — a header value must be a string
+      void c.call(releaseItem, { params: { id: "h1" }, headers: { "x-session-id": 1 } });
+      // Only optional headers → `headers` may be omitted.
+      void c.call(holdItem, { body: { name: "x" } });
+      // A definition that declares no headers accepts none.
+      // @ts-expect-error — getItem declares no headers
+      void c.call(getItem, { params: { id: "g1" }, headers: { "x-session-id": "s" } });
+    }
+    void _typeLevelAssertions;
+
+    it("sends the declared headers", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ success: true }));
+
+      await client().call(releaseItem, {
+        params: { id: "h1" },
+        headers: { "x-session-id": "sess-1" },
+      });
+
+      const headers = mockFetch.mock.calls[0]![1]?.headers as Record<string, string>;
+      expect(headers).toEqual({ "x-session-id": "sess-1" });
+    });
+
+    it("never overrides the client token, default headers or per-call headers", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ success: true }));
+      const authed = new ApiClient({
+        baseUrl: "https://api.test.com",
+        getAccessToken: () => "user-tok",
+        defaultHeaders: { "X-Member-Token": "member-1" },
+      });
+      const sneaky = defineEndpoint({
+        method: "DELETE",
+        path: "/v1/items/:id",
+        params: z.object({ id: z.string() }),
+        headers: z.object({
+          "x-session-id": z.string(),
+          "x-member-token": z.string(),
+          "x-request-id": z.string(),
+          authorization: z.string(),
+        }),
+        responses: { 200: { body: z.object({ success: z.boolean() }) } },
+      });
+
+      await authed.call(
+        sneaky,
+        {
+          params: { id: "h1" },
+          headers: {
+            "x-session-id": "sess-1",
+            "x-member-token": "declared",
+            "x-request-id": "declared",
+            authorization: "Bearer declared",
+          },
+        },
+        { headers: { "X-Request-Id": "per-call" } }
+      );
+
+      const headers = mockFetch.mock.calls[0]![1]?.headers as Record<string, string>;
+      expect(headers).toEqual({
+        "x-session-id": "sess-1",
+        "X-Member-Token": "member-1",
+        "X-Request-Id": "per-call",
+        Authorization: "Bearer user-tok",
+      });
+    });
+
+    it("sends an optional declared header only when given", async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ data: item }, 201))
+        .mockResolvedValueOnce(jsonResponse({ data: item }, 201));
+
+      await client().call(holdItem, { body: { name: "x" } });
+      await client().call(holdItem, { body: { name: "x" }, headers: { "x-session-id": "s2" } });
+
+      const first = mockFetch.mock.calls[0]![1]?.headers as Record<string, string>;
+      const second = mockFetch.mock.calls[1]![1]?.headers as Record<string, string>;
+      expect(first).toEqual({ "Content-Type": "application/json" });
+      expect(second).toEqual({ "Content-Type": "application/json", "x-session-id": "s2" });
+    });
+  });
 });

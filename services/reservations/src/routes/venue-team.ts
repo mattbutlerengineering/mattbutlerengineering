@@ -4,13 +4,13 @@ import {
   type TeamRole,
   type UpdateTeamMemberRoleRequest,
   type UpdateVenueTeamRequest,
-  type VenueTeam,
   createProblemDetails,
   updateTeamMemberRoleBodyJsonSchema,
   updateVenueTeamBodyJsonSchema,
-  venueTeamResponseJsonSchema,
+  venueTeamEndpoints,
 } from "@mbe/types";
 import { requireAuth } from "@mbe/auth/fastify";
+import { registerEndpoint } from "@mbe/service-bootstrap";
 import { LastManagerError, OwnerProtectedError } from "../services/venue-team.js";
 import { venueScoped } from "./venue-scope.js";
 
@@ -35,25 +35,17 @@ const idParams = {
 export const venueTeamRoutes: FastifyPluginAsync = async (fastify) => {
   const { venueTeamService } = fastify.services;
 
-  fastify.get<{ Params: { id: string }; Reply: { data: VenueTeam } | ProblemDetails }>(
-    "/:id/team",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "List a venue's team with each member's role",
-        tags: ["Venues"],
-        params: idParams,
-        response: { 200: { type: "object", properties: { data: venueTeamResponseJsonSchema } } },
-      },
-    },
-    venueScoped(venueFromRouteId, async (request, reply, { venueId, isAdmin }) => {
+  registerEndpoint(fastify, venueTeamEndpoints.get, {
+    docs: { summary: "List a venue's team with each member's role", tags: ["Venues"] },
+    preHandler: requireAuth,
+    handler: venueScoped(venueFromRouteId, async (request, reply, { venueId, isAdmin }) => {
       const team = await venueTeamService.get(venueId, request.user?.raw.sub ?? "", isAdmin);
       if (!team) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
       }
       return { data: team };
-    })
-  );
+    }),
+  });
 
   fastify.patch<{
     Params: { id: string };

@@ -25,10 +25,15 @@ export interface WaitlistJoinViewProps {
   onBack: () => void;
 }
 
-/** Basic E.164 phone validation — rejects obviously invalid inputs */
+/**
+ * Mirrors the server-side check in
+ * services/reservations/src/services/waitlist-notifier.ts's `validatePhone` —
+ * at least 7 digits, ignoring formatting characters — so a valid short number
+ * the server accepts isn't blocked on the client first.
+ */
 function isValidPhone(value: string): boolean {
-  const stripped = value.replace(/[\s\-().+]/g, "");
-  return /^\d{10,15}$/.test(stripped);
+  const digits = value.replace(/\D/g, "");
+  return digits.length >= 7;
 }
 
 export function WaitlistJoinView({

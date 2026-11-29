@@ -14,7 +14,8 @@
     min-height: 2.75rem;
   }
 
-  .phoneTargets button:not([role="gridcell"], [role="gridcell"] *) {
+  /* The Select trigger is a button too; it keeps its own min-width (200px) (#10422). */
+  .phoneTargets button:not([role="gridcell"], [role="gridcell"] *, [role="combobox"]) {
     min-width: 2.75rem;
   }
 }

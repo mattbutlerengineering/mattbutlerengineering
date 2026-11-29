@@ -12,7 +12,7 @@ These run on every push or pull request and gate merges.
 | `deploy-static.yml`   | push to main | Deploy static sites to Cloudflare Workers                  |
 | `deploy-services.yml` | push to main | Deploy API services to DigitalOcean App Platform           |
 | `pulumi-up.yml`       | push to main | Apply infrastructure changes via Pulumi                    |
-| `release.yml`         | push to main | Publish packages (changesets)                              |
+| `release.yml`         | hourly cron  | Open the changesets version PR (no publish)                |
 | `merge-queue.yml`     | PR, schedule | Manage merge queue and conflict detection                  |
 | `post-merge.yml`      | push to main | Post-merge reconciliation (dep-graph, schema baselines)    |
 
@@ -71,18 +71,18 @@ Run on cron schedules for ongoing health and compliance.
 
 ## Automation
 
-| Workflow                    | Trigger      | Purpose                                    |
-| --------------------------- | ------------ | ------------------------------------------ |
-| `auto-label.yml`            | issue events | Auto-label new issues                      |
-| `auto-merge.yml`            | PR           | Auto-merge policy enforcement              |
-| `auto-rollback.yml`         | manual       | Rollback agent regressions                 |
-| `circuit-breaker.yml`       | manual       | Circuit breaker for runaway automation     |
-| `dependabot-auto-merge.yml` | PR           | Auto-merge Dependabot dev dependency bumps |
-| `e2e-screenshots.yml`       | push, manual | Capture E2E screenshots                    |
-| `post-deploy-check.yml`     | manual       | Verify deployment health                   |
-| `preview-teardown.yml`      | manual       | Sweep leaked `mbe-preview-*` Workers       |
-| `revert-watchdog.yml`       | push to main | Watch for reverted commits                 |
-| `visual-baseline-regen.yml` | manual       | Regenerate visual baselines, open a PR     |
+| Workflow                    | Trigger        | Purpose                                    |
+| --------------------------- | -------------- | ------------------------------------------ |
+| `auto-label.yml`            | issue events   | Auto-label new issues                      |
+| `auto-merge.yml`            | PR             | Auto-merge policy enforcement              |
+| `auto-rollback.yml`         | manual         | Rollback agent regressions                 |
+| `circuit-breaker.yml`       | manual         | Circuit breaker for runaway automation     |
+| `dependabot-auto-merge.yml` | PR             | Auto-merge Dependabot dev dependency bumps |
+| `e2e-screenshots.yml`       | push, manual   | Capture E2E screenshots                    |
+| `post-deploy-check.yml`     | manual         | Verify deployment health                   |
+| `preview-teardown.yml`      | daily + manual | Sweep leaked `mbe-preview-*` Workers       |
+| `revert-watchdog.yml`       | push to main   | Watch for reverted commits                 |
+| `visual-baseline-regen.yml` | manual         | Regenerate visual baselines, open a PR     |
 
 ## Adding a New Workflow
 

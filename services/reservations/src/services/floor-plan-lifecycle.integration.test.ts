@@ -11,7 +11,7 @@ import { runWithVenueContext } from "./venue-context-store.js";
  * per venue (`tables_venue_id_name_key`), which a mocked Prisma never enforces,
  * so only a real database shows the clone colliding with its own source.
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it.
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it.
  * Shares the FORCE-toggling suites' advisory lock so it never sees their window.
  */
 const DATABASE_URL = process.env.DATABASE_URL;

@@ -46,17 +46,17 @@ const COLOR_TOKENS: Record<ColorKey, string> = {
  * if these values fall out of sync. */
 const FALLBACK_COLORS: Record<"light" | "dark", Record<ColorKey, string>> = {
   light: {
-    available: "#5e6a2e",
+    available: "#5e692e",
     "reserved-soon": "#b0841e",
     seated: "#a94134",
-    "needs-bussing": "#8a6820",
+    "needs-bussing": "#7d5e1d",
     inactive: "#a8a49d",
     selectedStroke: "#b0841e",
   },
   dark: {
     available: "#9aaa4c",
     "reserved-soon": "#d4a23a",
-    seated: "#e06050",
+    seated: "#e2695a",
     "needs-bussing": "#d4a030",
     inactive: "#4a4643",
     selectedStroke: "#d4a23a",

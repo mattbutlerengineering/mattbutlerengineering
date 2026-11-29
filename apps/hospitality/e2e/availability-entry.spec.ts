@@ -16,10 +16,10 @@ test.describe("availability deep links", () => {
     await expect(weekPanel(page)).toBeVisible();
   });
 
-  test("?tab=calendar opens the Calendar layer", async ({ mockedPage: page }) => {
+  test("?tab=calendar opens the calendar", async ({ mockedPage: page }) => {
     await mockAvailability(page);
     await page.goto("availability?tab=calendar");
-    await expect(page.getByRole("radio", { name: "Calendar" })).toBeChecked();
+    await expect(page).toHaveURL(/\/availability\/calendar\?tab=calendar$/);
     await expect(page.getByRole("grid")).toBeVisible();
     await expect(weekPanel(page)).toHaveCount(0);
   });
@@ -30,7 +30,7 @@ test.describe("availability deep links", () => {
     await mockAvailability(page);
     await page.goto("availability?tab=schedules&action=addSchedule");
     await expect(page).toHaveURL(/\/availability\/seasonal\/new$/);
-    await expect(page.getByRole("textbox", { name: /Schedule name/ })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /Seasonal hours name/ })).toBeVisible();
   });
 
   test("garbage params render the landing page: the hub", async ({ mockedPage: page }) => {

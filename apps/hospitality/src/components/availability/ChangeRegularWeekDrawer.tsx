@@ -91,7 +91,6 @@ export function ChangeRegularWeekDrawer(props: ChangeRegularWeekDrawerProps) {
   } = useRegularWeekEdit({
     venueId,
     state,
-    onStale,
     onSaved: (saved) => {
       onSaved?.(saved);
       onClose();

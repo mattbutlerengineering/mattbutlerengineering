@@ -1,0 +1,26 @@
+{
+  "question": "How's tonight?",
+  "ranOn": "2026-11-29",
+  "source": "mcp-two-venue-demo.yml run 46213442896",
+  "scope": "read-only",
+  "entries": [
+    {
+      "venue": "Demo Venue A",
+      "tool": "list_today_reservations",
+      "reservations": [
+        { "localTime": "18:00", "partySize": 2, "guestName": "Avery Park", "status": "PENDING" },
+        { "localTime": "19:00", "partySize": 4, "guestName": "Jordan Lee", "status": "PENDING" },
+        { "localTime": "20:00", "partySize": 3, "guestName": "Sam Rivera", "status": "PENDING" }
+      ]
+    },
+    {
+      "venue": "Demo Venue B",
+      "tool": "list_today_reservations",
+      "reservations": [
+        { "localTime": "18:00", "partySize": 2, "guestName": "Avery Park", "status": "PENDING" },
+        { "localTime": "19:00", "partySize": 4, "guestName": "Jordan Lee", "status": "PENDING" },
+        { "localTime": "20:00", "partySize": 3, "guestName": "Sam Rivera", "status": "PENDING" }
+      ]
+    }
+  ]
+}

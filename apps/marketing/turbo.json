@@ -18,6 +18,7 @@
     "test:coverage": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!e2e/screenshots/**",
         "$TURBO_ROOT$/scripts/*.mjs",
         "$TURBO_ROOT$/scripts/lib/*.mjs",
         "$TURBO_ROOT$/scripts/ui-quality/*.mjs",

@@ -141,8 +141,8 @@
       }
     },
     "hours": {
-      "heading": "Regular week",
-      "intro": "Your services and the days they run. Change it any time in Availability → Schedules.",
+      "heading": "Regular hours",
+      "intro": "Your services and the days they run. Change them any time in Availability → Regular hours.",
       "atLeastOne": "At least one day must be open"
     },
     "settings": {
@@ -214,7 +214,7 @@
       "tables": "Tables",
       "noTables": "No tables — your Timeline stays empty until you add some",
       "resumeSaved": "Your venue is saved. Retry picks up at {{stage}}.",
-      "changeLater": "Change these later in Availability → Schedules.",
+      "changeLater": "Change these later in Availability → Regular hours.",
       "resumeNoVenue": "Retry picks up at {{stage}}.",
       "launchButton": "Launch Venue",
       "celebrationTables_one": "Your venue is live with {{count}} table",
@@ -236,6 +236,8 @@
       "creating": "Creating {{name}}",
       "created": "{{name}} created",
       "venueFailed": "Couldn't create the venue",
+      "venueNotPermitted": "Your account can't add another venue: only an owner or manager of an existing venue can. Ask an owner or manager to create this venue.",
+      "venueCapReached": "Your account has reached the limit of 10 venues, so this one can't be created.",
       "savingHours": "Saving your hours",
       "hoursSaved": "Hours saved",
       "hoursFailed": "Couldn't save your hours",
@@ -359,6 +361,7 @@
     "items": {
       "profile": "Profile",
       "settings": "Settings",
+      "terminology": "Terminology",
       "users": "Users",
       "tonightsService": "Tonight's Service",
       "night": "The night in numbers",
@@ -392,6 +395,7 @@
       "onboarding": "New Venue",
       "profile": "Profile",
       "settings": "Settings",
+      "terminology": "Terminology",
       "admin": "Admin",
       "dashboard": "Dashboard",
       "hours": "Availability",
@@ -659,7 +663,7 @@
       "closedToday_other": "Closed, opens at {{time}}",
       "closedOn_one": "Closed, opens {{weekday}} at {{time}}",
       "closedOn_other": "Closed, opens {{weekday}} at {{time}}",
-      "unset": "No regular week set",
+      "unset": "No regular hours set",
       "weekdays": {
         "monday": "Monday",
         "tuesday": "Tuesday",
@@ -1431,9 +1435,9 @@
     },
     "timeSlot": {
       "changeSearch": "← Change date or party size",
-      "noHoursStaffHeading": "No regular week set",
-      "noHoursStaffDescription": "This venue doesn't have a regular week yet, so guests can't see availability or book a table.",
-      "setHours": "Set up regular week",
+      "noHoursStaffHeading": "No regular hours set",
+      "noHoursStaffDescription": "This venue doesn't have regular hours yet, so guests can't see availability or book a table.",
+      "setHours": "Set up regular hours",
       "noHoursGuestHeading": "Not taking online bookings yet",
       "noHoursGuestDescription": "This venue hasn't set up online reservations yet. Please contact them directly to book a table.",
       "noTimesHeading": "No available times",
@@ -1594,6 +1598,8 @@
     "expiredDescription": "Reservation links stop working after a while. Contact the restaurant and they will help you with your reservation.",
     "invalidHeading": "This link can't be used",
     "invalidDescription": "It may have already been used or copied incompletely. Open the link in your latest confirmation email, or contact the restaurant.",
+    "errorHeading": "Something went wrong",
+    "errorDescription": "We couldn't load your reservation. Check your connection and try again.",
     "fallbackTitle": "Your reservation",
     "detailsTitle": "Reservation Details",
     "guest": "Guest",
@@ -1704,7 +1710,9 @@
     "endedHeading": "This invitation has ended",
     "endedDescription": "The reservation was cancelled or has already passed. Ask the person who invited you for the details.",
     "notFoundHeading": "Invitation not found",
-    "notFoundDescription": "Check the link you were sent, or ask the person who invited you to send it again."
+    "notFoundDescription": "Check the link you were sent, or ask the person who invited you to send it again.",
+    "errorHeading": "Something went wrong",
+    "errorDescription": "We couldn't load this invitation. Check your connection and try again."
   },
   "offlineBanner": {
     "cached": "Showing cached data from last sync",
@@ -1734,7 +1742,11 @@
   },
   "notFound": {
     "message": "This table's not on tonight's floor plan. That page never made the reservation book.",
-    "back": "Back to tonight's service"
+    "back": "Back to tonight's service",
+    "guestTitle": "Page not found",
+    "guestMessage": "There's nothing at this address. The link may be mistyped, or the page may have moved.",
+    "guestHome": "Go to the home page",
+    "guestDocumentTitle": "Page not found - {{brand}}"
   },
   "chat": {
     "title": "Chat",
@@ -2152,35 +2164,35 @@
   "availabilitySchedules": {
     "tabsLabel": "Availability view",
     "tabCalendar": "Calendar",
-    "tabSchedules": "Schedules",
-    "title": "Schedules",
-    "regularMarker": "Regular week",
-    "newTitle": "New schedule",
-    "duplicateTitle": "Duplicate schedule",
+    "tabSchedules": "Seasonal hours",
+    "title": "Seasonal hours",
+    "regularMarker": "Regular hours",
+    "newTitle": "New seasonal hours",
+    "duplicateTitle": "Duplicate seasonal hours",
     "editTitle": "Edit {{name}}",
     "editNamed": "Edit {{name}}",
     "duplicateNamed": "Duplicate {{name}}",
     "deleteNamed": "Delete {{name}}",
     "delete": "Delete",
     "deleteTitle": "Delete {{name}}?",
-    "deleteDescription": "No date uses this schedule, so nothing changes for guests. This can't be undone.",
-    "deleteBlocked": "Used on {{where}}; move those days to another schedule first",
+    "deleteDescription": "No date uses these seasonal hours, so nothing changes for guests. This can't be undone.",
+    "deleteBlocked": "Used on {{where}}; move those days to other seasonal hours first",
     "notUsed": "Not used yet",
-    "usedByRules_one": "Used by {{count}} Use schedule rule",
-    "usedByRules_other": "Used by {{count}} Use schedule rules",
-    "deleteBlockedRules": "{{where}}; change those dates to another schedule first",
+    "usedByRules_one": "Used by {{count}} Use seasonal hours rule",
+    "usedByRules_other": "Used by {{count}} Use seasonal hours rules",
+    "deleteBlockedRules": "{{where}}; change those dates to other seasonal hours first",
     "everyDay": "every day",
     "usageRange": "{{from}} – {{to}}, {{days}}",
     "usageFrom": "From {{from}}, {{days}}",
     "usageUntil": "Until {{to}}, {{days}}",
     "copyName": "{{name}} (copy)",
-    "name": "Schedule name",
+    "name": "Seasonal hours name",
     "useOn": "Use on",
     "startsOn": "Starting",
     "endsOn": "Ending",
     "noStart": "Right away",
     "noEnd": "No end",
-    "thisSchedule": "This schedule",
+    "thisSchedule": "These seasonal hours",
     "suggest": {
       "use": "Use “{{name}}”",
       "spring": "Spring hours",
@@ -2218,7 +2230,7 @@
       "alsoChanged": "Also applying to: {{names}} changed first",
       "alsoRemoved": "Also applying to: {{names}} no longer runs this service",
       "loading": "Loading the latest version…",
-      "gone": "This schedule was deleted, so your changes can’t be saved. Discard them to close.",
+      "gone": "These seasonal hours were deleted, so your changes can’t be saved. Discard them to close.",
       "added": "Added: {{names}}",
       "removed": "Removed: {{names}}",
       "changed": "Hours changed: {{names}}",
@@ -2226,24 +2238,24 @@
       "hint": "Reapply keeps the other person’s changes and puts yours on top. Check the result, then save.",
       "reapply": "Reapply my changes",
       "startOver": "Start over",
-      "regularReplaced": "The regular week is now {{name}}"
+      "regularReplaced": "The regular hours are now {{name}}"
     },
     "regularWeek": {
-      "title": "Change regular week",
+      "title": "Change regular hours",
       "appliesTo": "Applies to {{days}}. Other days keep their hours.",
-      "becomes": "This becomes your regular week: open {{days}}.",
+      "becomes": "This becomes your regular hours: open {{days}}.",
       "closedDays_one": "{{days}} is closed.",
       "closedDays_other": "{{days}} are closed.",
-      "outside": "{{days}} use “{{name}}”. It is listed under Other schedules.",
-      "noEnd": "No end — this becomes the new regular week",
+      "outside": "{{days}} use “{{name}}”. It is listed under Other seasonal hours.",
+      "noEnd": "No end — this becomes the new regular hours",
       "save": "Save hours from {{date}}",
       "saved": "{{name}} from {{date}}",
-      "savedWeek": "Regular week changed from {{date}}",
+      "savedWeek": "Regular hours changed from {{date}}",
       "start": {
         "today": "Start today",
         "tomorrow": "Start tomorrow"
       },
-      "duplicate": "Duplicate regular week…"
+      "duplicate": "Duplicate regular hours…"
     },
     "compare": {
       "open": "Compare services",
@@ -2256,27 +2268,27 @@
       "select": "Select {{name}}",
       "setSelected": "Set selected to…",
       "leaveAsIs": "Leave as is",
-      "nothing": "Compare needs a service that two or more schedules run.",
+      "nothing": "Compare needs a service that two or more seasonal hours run.",
       "impact": "Changes {{schedules}} · {{dates}}",
       "apply_one": "Apply to {{count}} selected",
       "apply_other": "Apply to {{count}} selected",
-      "impactSchedules_one": "{{count}} schedule",
-      "impactSchedules_other": "{{count}} schedules",
+      "impactSchedules_one": "{{count}} seasonal hours",
+      "impactSchedules_other": "{{count}} seasonal hours",
       "impactDates_one": "{{count}} future date",
       "impactDates_other": "{{count}} future dates",
-      "save_one": "Save {{count}} schedule",
-      "save_other": "Save {{count}} schedules",
-      "saved_one": "{{count}} schedule updated",
-      "saved_other": "{{count}} schedules updated",
+      "save_one": "Save {{count}} seasonal hours",
+      "save_other": "Save {{count}} seasonal hours",
+      "saved_one": "{{count}} seasonal hours updated",
+      "saved_other": "{{count}} seasonal hours updated",
       "blocked": "Change a row to save.",
       "different": "+ different hours",
-      "editSchedule": "Edit schedule"
+      "editSchedule": "Edit seasonal hours"
     },
     "copy": {
       "title": "Copy {{date}} to other days",
       "days": "Days",
       "everyWeek": "Every week…",
-      "everyWeekHint": "Every week… changes your regular week from {{date}}.",
+      "everyWeekHint": "Every week… changes your regular hours from {{date}}.",
       "passed_one": "{{days}} has already passed this week.",
       "passed_other": "{{days}} have already passed this week.",
       "closedOn_one": "{{days}} is closed on {{dates}}. Reopen it to change its hours.",
@@ -2304,19 +2316,19 @@
       "conflict": "Answer the message above to save.",
       "startRequired": "Choose a start date to save.",
       "endBeforeStart": "The end date is before the start date.",
-      "nameRequired": "Name this schedule to save.",
+      "nameRequired": "Name these seasonal hours to save.",
       "nameRequiredPeriod": "Name this period to save.",
       "servicesRequired": "Add a service to save.",
       "serviceNameRequired": "Name the new service to save.",
-      "replacesRegularWeek": "With no end date, this replaces your regular week. Add an end date, or use Change regular week…"
+      "replacesRegularWeek": "With no end date, this replaces your regular hours. Add an end date, or use Change regular hours…"
     },
     "edit": "Edit",
     "duplicate": "Duplicate",
     "layer": {
-      "regularWeek": "Regular week",
-      "intro": "Your usual week. Other schedules and special dates change it on the days they cover.",
-      "add": "Add a schedule…",
-      "other": "Other schedules",
+      "regularWeek": "Regular hours",
+      "intro": "Your usual week. Other seasonal hours and special dates change it on the days they cover.",
+      "add": "Add seasonal hours…",
+      "other": "Other seasonal hours",
       "booking": "Booking: {{rules}} · Change",
       "bookingUnset": "Booking: not set up yet · Set up",
       "closeCompare": "Close",
@@ -2404,7 +2416,7 @@
       },
       "legend": {
         "thisMonth": "This month:",
-        "regular": "This month: your regular week",
+        "regular": "This month: your regular hours",
         "weekdays": "{{label}} · {{days}}",
         "days_one": "{{label}} · {{count}} day",
         "days_other": "{{label}} · {{count}} days",
@@ -2420,7 +2432,7 @@
       "useBlockedClosed": "Closed all day. Remove the closure to use other hours.",
       "summaryOpen": "Open for {{services}}.",
       "summaryClosed": "Closed.",
-      "closedRegular": "Closed. Your regular week has no hours on {{weekday}}.",
+      "closedRegular": "Closed. Your regular hours don't include {{weekday}}.",
       "changes_one": "One change from your regular {{weekday}}.",
       "changes_other": "{{count}} changes from your regular {{weekday}}.",
       "changes_many": "{{count}} changes from your regular {{weekday}}.",
@@ -2441,13 +2453,13 @@
         "subjectDated": "{{name}} ({{span}})",
         "subjectRule": "“{{label}}” on {{date}}",
         "editNamed": "Edit {{name}}",
-        "changeFor": "Edit the schedule for {{date}}",
+        "changeFor": "Edit the seasonal hours for {{date}}",
         "removeFor": "Remove {{subject}}",
         "removeTitle": "Remove {{subject}}?",
-        "removeDescriptionDated": "{{name}} stops applying on every date of this period, not just this one. Those dates go back to your regular week, or to another schedule that covers them. The schedule stays on the Schedules tab. Bookings are never cancelled by this.",
-        "removeDescriptionRule": "The date goes back to the schedule that covers it. Bookings are never cancelled by this.",
+        "removeDescriptionDated": "{{name}} stops applying on every date of this period, not just this one. Those dates go back to your regular hours, or to other seasonal hours that cover them. The seasonal hours stay on the Seasonal hours tab. Bookings are never cancelled by this.",
+        "removeDescriptionRule": "The date goes back to the seasonal hours that cover it. Bookings are never cancelled by this.",
         "removeDescriptionRuleMany": "This removes it from every date it covers, not just one. Bookings are never cancelled by this.",
-        "keepSchedule": "Keep schedule",
+        "keepSchedule": "Keep seasonal hours",
         "keep": "Keep",
         "removedToast": "{{subject}} removed",
         "scope": {
@@ -2531,7 +2543,7 @@
         "hint": "Most covers seated per window. Lowers the venue limit for this service; leave empty for none.",
         "window": "Pacing window"
       },
-      "title": "Set your regular week",
+      "title": "Set your regular hours",
       "intro": "Tell guests when you take bookings. You can change any day later.",
       "serviceN": "Service {{n}}",
       "presetsLabel": "Service names",
@@ -2607,7 +2619,7 @@
       "saveErrorTitle": "Couldn't save your week",
       "savedToast": "Bookings are open {{days}}",
       "versionConflict": "Someone else just changed availability. Try saving again to keep your week.",
-      "hostEmpty": "No hours are set yet. A manager sets the regular week here.",
+      "hostEmpty": "No hours are set yet. A manager sets the regular hours here.",
       "wizardIntro": "Tell guests when you take bookings.",
       "issues": {
         "name_required": "Give this service a name.",
@@ -2621,7 +2633,7 @@
         "days_required": "Choose at least one day.",
         "days_required_service": "Choose at least one day for {{service}}.",
         "block_days_required": "Choose at least one day for these hours.",
-        "days_outside_use": "These days are outside the days this schedule is used on. Choose days it runs on.",
+        "days_outside_use": "These days are outside the days these seasonal hours are used on. Choose days they run on.",
         "overlap_on": "{{service}} overlaps {{other}} on {{day}}."
       }
     },
@@ -2699,8 +2711,8 @@
         "tonightBlockTables_other": "Tonight: {{count}} tables blocked",
         "tonightPacing_one": "Tonight: pacing lowered to {{count}} cover",
         "tonightPacing_other": "Tonight: pacing lowered to {{count}} covers",
-        "reverted": "Reverted: {{summary}}",
-        "regularWeekChanged": "Changed regular week from {{from}}: {{days}}"
+        "reverted": "Undone: {{summary}}",
+        "regularWeekChanged": "Changed regular hours from {{from}}: {{days}}"
       }
     },
     "editor": {
@@ -2831,7 +2843,7 @@
       "strandedMore": "plus {{count}} more on later dates in scope",
       "compare": "Compare with",
       "compareSaved": "Last saved",
-      "compareRegularWeek": "Regular week",
+      "compareRegularWeek": "Regular hours",
       "party": "Party",
       "prevDate": "Previous date",
       "nextDate": "Next date",
@@ -3186,16 +3198,16 @@
       "usingSchedule": "All dates using {{schedule}}",
       "selectUsingSchedule": "Select all dates using {{schedule}}",
       "pastDates": "Past dates can’t be selected.",
-      "useSchedule": "Use schedule",
+      "useSchedule": "Use seasonal hours",
       "useOtherDay": "Use another day’s hours",
       "clearChanges": "Clear changes",
       "use": {
-        "titleSchedule": "Use a schedule on the selected dates",
+        "titleSchedule": "Use seasonal hours on the selected dates",
         "titleDay": "Use another day’s hours",
-        "titleScheduleOne": "Use a schedule on {{date}}",
+        "titleScheduleOne": "Use seasonal hours on {{date}}",
         "titleDayOne": "Use another day’s hours on {{date}}",
         "blockedSame": "That is the date you are changing. Choose another day.",
-        "schedule": "Schedule",
+        "schedule": "Seasonal hours",
         "from": "Copy hours from",
         "cancel": "Cancel",
         "save_one": "Apply to {{count}} date",
@@ -3211,7 +3223,7 @@
         "title_one": "Clear changes on {{count}} date?",
         "title_other": "Clear changes on {{count}} dates?",
         "title_many": "Clear changes on {{count}} dates?",
-        "description": "These dates go back to following their schedule. You can undo this right after.",
+        "description": "These dates go back to following their seasonal hours. You can undo this right after.",
         "confirm": "Clear changes",
         "keep": "Keep changes",
         "saved_one": "Cleared changes on {{count}} date",
@@ -3366,14 +3378,14 @@
       "named": "{{name}} {{hours}}"
     },
     "regularWeekLine": {
-      "line": "Regular week: {{services}}",
+      "line": "Regular hours: {{services}}",
       "upcoming": "From {{date}}: {{services}}",
       "upcomingPeriod": "{{from}}–{{to}}: {{services}}",
       "service": "{{name}} {{hours}} {{days}}",
       "serviceWith": "{{name}} {{hours}} {{days}}, {{changes}}",
       "different": "{{days}} {{hours}}",
       "details": "Details",
-      "heading": "Regular week"
+      "heading": "Regular hours"
     },
     "bookingRules": {
       "open": "Booking rules…",
@@ -3423,6 +3435,72 @@
       "openDay": "{{change}}, show the day",
       "empty": "Nothing else changes in the next 7 days",
       "saveFailed": "Couldn't save."
+    }
+  },
+  "availabilityExplain": {
+    "title": "Explain this day",
+    "description": "What the rules do on one date, and why each time is or is not bookable.",
+    "open": "Explain this day",
+    "guideLink": "Open Explain this day for any date",
+    "dateLabel": "Date",
+    "partySizeLabel": "Party size",
+    "loading": "Checking every time on this day",
+    "loadError": "Couldn't explain this day",
+    "closedAllDay": "Closed all day, so there are no times to explain.",
+    "rulesHeading": "Rules that set the hours",
+    "timesHeading": "Result for every time",
+    "pastDate": "This is what today's rules produce. This date has passed, so guests may not have been offered the same times.",
+    "outcome": {
+      "bookable": "Bookable",
+      "removed": "Not bookable"
+    },
+    "link": {
+      "closures": "Edit closures",
+      "regularHours": "Edit regular hours",
+      "bookingRules": "Edit booking rules",
+      "floorPlan": "Edit the floor plan",
+      "calendar": "Open this day in the Calendar",
+      "label": "{{link}}, for {{time}}"
+    },
+    "summary": {
+      "bookable_one": "{{count}} time bookable for a party of {{partySize}}.",
+      "bookable_other": "{{count}} times bookable for a party of {{partySize}}.",
+      "bookable_many": "{{count}} times bookable for a party of {{partySize}}.",
+      "commonReason": "The most common reason times are missing is {{reason}}."
+    },
+    "reasonName": {
+      "booking_paused": "a pause",
+      "channel_not_offered": "a service that is not booked this way",
+      "closure": "a closure",
+      "nonexistent_local_time": "a clock change",
+      "no_suitable_table": "no table big enough for the party",
+      "before_earliest": "the minimum notice in Booking rules",
+      "after_latest_date": "how far ahead guests can book",
+      "no_free_table": "tables already booked",
+      "pacing": "pacing"
+    },
+    "reason": {
+      "booking_paused": "Pause: {{channel}} booking is paused.",
+      "channel_not_offered": "{{service}} does not take {{channel}} booking.",
+      "closure": {
+        "venue": "Closure: the venue is closed {{window}}.",
+        "service": "Closure: {{service}} is closed {{window}}.",
+        "booking": "Closure: booking is closed {{window}}.",
+        "tables": "Closure: tables are blocked {{window}}."
+      },
+      "window": {
+        "allDay": "all day",
+        "range": "from {{from}} to {{to}}"
+      },
+      "nonexistent_local_time": "This time does not exist on this date because the clocks change.",
+      "no_suitable_table": "No table seats a party of {{partySize}}.",
+      "before_earliest": "Too soon: guests can book from {{earliest}}.",
+      "after_latest_date": "Too far ahead: guests can book up to {{latest}}.",
+      "no_free_table": "Every suitable table is booked. Tables that seat this party: {{tables}}.",
+      "pacing": {
+        "venue": "Pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over.",
+        "service": "{{service}} pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over."
+      }
     }
   },
   "availabilityHub": {
@@ -3840,7 +3918,7 @@
         "count": "{{done}} of {{total}}",
         "steps": {
           "venueBasics": "Venue basics",
-          "regularWeek": "Regular week",
+          "regularWeek": "Regular hours",
           "floorPlan": "Floor plan"
         },
         "state": {
@@ -3868,6 +3946,11 @@
       "early": "Early (before {{hour}})",
       "dinner": "Dinner ({{range}})",
       "late": "Late (from {{hour}})"
+    },
+    "segmentsCompact": {
+      "early": "Before {{hour}}",
+      "dinner": "{{range}}",
+      "late": "From {{hour}}"
     },
     "noSeatings": {
       "early": "No early seatings tonight.",
@@ -4015,6 +4098,10 @@
     "venue": {
       "title": "Venue",
       "description": "Manage the days and times your venue is open for reservations."
+    },
+    "help": {
+      "title": "Help",
+      "description": "Look up what the words in your dashboard mean."
     },
     "team": {
       "title": "Team",
@@ -4470,7 +4557,7 @@
       },
       "headlessVenue": {
         "label": "Headless Venue",
-        "detail": "Run the restaurant from the AI assistant you already use, straight from your live book."
+        "detail": "Ask an AI assistant how tonight looks and it reads your live book, read-only, across every venue you belong to."
       },
       "regularsClub": {
         "label": "Regulars Club",
@@ -4536,8 +4623,7 @@
       "boardHeading": "Coming next",
       "board": {
         "guestPassport": "Guest Passport",
-        "kitchenAwareBooking": "Kitchen Aware",
-        "headlessVenue": "Headless Venue"
+        "kitchenAwareBooking": "Kitchen Aware"
       }
     },
     "morning": {
@@ -4558,7 +4644,7 @@
     "messageHint": "At least 10 characters.",
     "messageTooShort": "Write at least 10 characters.",
     "emailLabel": "Email for follow-up",
-    "emailHint": "Optional. It is never posted publicly.",
+    "emailHint": "Optional. Used only to reply. Feedback is sent to our error-tracking service (Sentry) and is never posted publicly.",
     "emailInvalid": "Enter a valid email address.",
     "contextHeading": "We'll include:",
     "context": {
@@ -4576,6 +4662,113 @@
     "errorTitle": "We couldn't send your feedback",
     "errorBody": "Your message is still here. Check your connection and try again.",
     "successTitle": "Thanks, we got it",
-    "successBody": "Filed as issue #{{number}}."
+    "successBody": "Our team will read it."
+  },
+  "terminology": {
+    "title": "Terminology",
+    "description": "What each word in the dashboard means, so everyone on your team says the same thing.",
+    "back": "Back to settings",
+    "groups": {
+      "availability": "Availability",
+      "venueSetup": "Your venue",
+      "reservations": "Reservations and guests"
+    },
+    "terms": {
+      "regularHours": "Regular hours",
+      "seasonalHours": "Seasonal hours",
+      "specialDate": "Special date",
+      "specialHours": "Special hours",
+      "closure": "Closure",
+      "closeEarly": "Close early",
+      "pause": "Pause",
+      "reopen": "Reopen",
+      "resume": "Resume",
+      "undo": "Undo",
+      "bookedBy": "Booked by",
+      "appliesTo": "Applies to",
+      "checkADate": "Check a date",
+      "calendar": "Calendar",
+      "availability": "Availability",
+      "floorPlan": "Floor Plan",
+      "service": "Service",
+      "booking": "Booking",
+      "bookingRules": "Booking rules",
+      "section": "Section",
+      "guest": "Guest",
+      "reservation": "Reservation",
+      "table": "Table",
+      "partySize": "Party size",
+      "bookingWidget": "Booking widget",
+      "deposit": "Deposit",
+      "noShow": "No-show",
+      "walkIn": "Walk-in",
+      "waitlist": "Waitlist",
+      "venue": "Venue",
+      "venueGroup": "Venue group"
+    },
+    "definitions": {
+      "regularHours": "The weekly pattern of days and hours your venue is open. It applies on every date that no seasonal hours or special date covers.",
+      "seasonalHours": "Named hours that replace your regular hours on the dates they cover, such as summer or holiday weeks.",
+      "specialDate": "A single date that differs from the hours that cover it, such as a holiday with shorter hours.",
+      "specialHours": "The hours a special date runs instead of the usual ones.",
+      "closure": "Dates when the whole venue, or one section, takes no guests. A closure always wins over the hours.",
+      "closeEarly": "Stop taking guests before the day's hours end, for example when the kitchen is out of an ingredient.",
+      "pause": "Online booking stopped for a while. Guests cannot book through the booking widget until you resume.",
+      "reopen": "End a closure, so guests can book those dates again.",
+      "resume": "End a pause, so online booking starts again.",
+      "undo": "Take back a change you just saved. The hours go back to what they were.",
+      "bookedBy": "How guests book a service: at a set start time, or by choosing a time that fits their party.",
+      "appliesTo": "The dates an edit covers, shown before you save it.",
+      "checkADate": "The date field on the Availability page. Pick a date to see what guests can book that day.",
+      "calendar": "The month screen. Each day shows which hours cover it.",
+      "availability": "The page where you set when you are open and which times guests can book.",
+      "floorPlan": "The page where you lay out your rooms, sections and tables.",
+      "service": "A bookable period of the day, such as lunch or dinner, with its own hours and booking rules.",
+      "booking": "A guest choosing a time for a service. In the dashboard it is tracked as a reservation.",
+      "bookingRules": "The rules that decide which times a guest can book, such as party size, how far ahead guests can book, and how many arrive at once.",
+      "section": "A named part of a floor plan, such as the patio or the bar. Tables belong to a section, and a closure can cover one.",
+      "guest": "A person who has visited or booked at your venue. Their visits, preferences and notes are kept in one profile.",
+      "reservation": "A time at a table for a party, from pending or confirmed through to completed, cancelled or no-show.",
+      "table": "A place to seat guests. Its status moves from available to occupied, dirty and ready, then back to available.",
+      "partySize": "The number of guests in a reservation or walk-in. It decides which tables fit.",
+      "bookingWidget": "The page guests use to book online: date and party size, then a time, then their details, and a deposit if you ask for one.",
+      "deposit": "A hold on a guest's card to secure a reservation. It can be applied to the bill, refunded or kept.",
+      "noShow": "A reservation where the guest did not arrive. Repeat no-shows can raise a guest's risk level and trigger a deposit.",
+      "walkIn": "A guest who arrives without a reservation; seated when a table is free, or added to the waitlist.",
+      "waitlist": "The queue of walk-in guests waiting for a table when the venue is full.",
+      "venue": "One restaurant or location. Its reservations, tables, guests and floor plans all belong to it.",
+      "venueGroup": "An optional group of venues under one brand or operator. A venue can also stand alone."
+    },
+    "relations": {
+      "hasMany": "has many",
+      "laidOutIn": "is laid out in a",
+      "dividedInto": "is divided into",
+      "contains": "contains",
+      "offers": "offers",
+      "bookedBy": "is booked by",
+      "openOn": "is open on",
+      "replaces": "replaces",
+      "differsFrom": "differs from",
+      "runs": "runs",
+      "closes": "takes no guests in a",
+      "stops": "stops online booking through the",
+      "booksThrough": "books through the",
+      "creates": "creates a",
+      "isFor": "is for a",
+      "has": "has a",
+      "seatedAt": "is seated at a",
+      "mayRequire": "may require a",
+      "canEndAs": "can end as a",
+      "arrivesAs": "can arrive as a",
+      "joins": "joins the"
+    },
+    "diagram": {
+      "title": "How the terms fit together",
+      "lead": "Each arrow reads from one term to another. A dashed arrow holds only sometimes.",
+      "label": "Relationship diagram of the terms on this page",
+      "listLabel": "The same relationships as a list",
+      "relation": "{{from}} {{label}} {{to}}",
+      "relationOptional": "{{from}} {{label}} {{to}} (only sometimes)"
+    }
   }
 }

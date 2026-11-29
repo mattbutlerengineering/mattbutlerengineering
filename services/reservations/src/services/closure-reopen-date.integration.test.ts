@@ -15,7 +15,7 @@ import { listNotifiable, listSummaries } from "./closure-notice-store.js";
  * to the rule that still closes their date. The reopened date's guests alone are told, and Undo of
  * a reopen that told no one puts the range and every outcome back exactly.
  *
- * Skips when `DATABASE_URL` is unset; CI's `rls-integration` job runs it, as a non-superuser owner.
+ * Skips when `DATABASE_URL` is unset; CI's `build` job (RLS integration step) runs it, as a non-superuser owner.
  * Shares the FORCE-toggling suites' advisory lock so it never sees their window. Each test builds
  * a venue of its own and deletes it afterwards. Dates are venue-local civil dates in a UTC venue,
  * so the suite does not depend on the process time zone.

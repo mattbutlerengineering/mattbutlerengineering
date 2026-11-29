@@ -88,4 +88,12 @@ describe("manualChunks", () => {
   it("does not mistake a component whose name merely starts the same way", () => {
     expect(manualChunks(rialtoChunk("HeroBanner"))).toBe("rialto-vendor");
   });
+
+  // The Passage scene (#10475) loads three.js on demand; it needs its own chunk so
+  // the lazy scene is the only importer and the initial bundle never carries it.
+  it("routes three to three-vendor", () => {
+    const threeId =
+      "/repo/node_modules/.pnpm/three@0.187.0/node_modules/three/build/three.module.js";
+    expect(manualChunks(threeId)).toBe("three-vendor");
+  });
 });

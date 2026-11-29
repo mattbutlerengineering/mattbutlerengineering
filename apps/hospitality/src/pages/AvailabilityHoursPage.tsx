@@ -132,7 +132,6 @@ function HoursBody({ scope, service, refreshError, onSaved }: HoursBodyProps) {
       <AvailabilityQuickSetup
         venueId={venueId}
         state={state}
-        onStale={refresh}
         onSaved={(title, saved) => {
           offerUndo(title, saved);
           setSetUp(true);

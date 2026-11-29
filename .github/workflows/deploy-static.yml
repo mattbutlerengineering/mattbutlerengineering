@@ -28,25 +28,54 @@ permissions:
   contents: read
 
 jobs:
-  circuit-check:
-    name: Circuit Breaker Check
+  detect-changes:
+    name: Detect Changes
     runs-on: ubuntu-latest
     outputs:
-      blocked: ${{ steps.check.outputs.blocked }}
+      blocked: ${{ steps.circuit.outputs.blocked }}
+      marketing: ${{ steps.result.outputs.marketing }}
+      hospitality: ${{ steps.result.outputs.hospitality }}
+      rialto-web: ${{ steps.result.outputs.rialto-web }}
     steps:
-      - name: Checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+
+      # The breaker read was its own job (`circuit-check`) until #10411. Its
+      # work is a 3-6s read of one file, but a separate runner job pays a
+      # separate runner acquisition, and on this capped account that cost a
+      # median 57s (mean 79s, p90 150s) across the 21 of the 30 newest
+      # completed runs that carry it -- all of it strictly ahead of this job,
+      # which then paid its own queue wait again. deploy-static ran 323 times
+      # in the 7 days to 2026-11-28, so it was also ~226 queued jobs a week in
+      # a pool that is 91% queue at p90. As a step it costs one sparse
+      # checkout, because this job already checks the repository out.
+      #
+      # The gate is unchanged: same file, same ref, same jq expression, and the
+      # three deploy jobs and `blocked` still key on the verdict. Fail-closed
+      # by construction -- NOT continue-on-error, so a failed read or a missing
+      # state branch fails this job and no deploy job runs, exactly as a failed
+      # `circuit-check` job used to skip it. Pinned by
+      # scripts/__tests__/deploy-static-circuit-gate.test.mjs.
+      - name: Check out the circuit-breaker state
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
           sparse-checkout: |
             .github/circuit-breaker-state
           sparse-checkout-cone-mode: false
           ref: circuit-breaker-state
+          # A second checkout must land in its own directory: without `path` it
+          # would wipe the main checkout above, which dorny/paths-filter needs.
+          # Side effect to know about: knip's github-actions plugin resolves
+          # this job's `run:` script paths against the FIRST checkout step that
+          # sets `path:`, so any script this job runs stops being a knip ENTRY
+          # and each of its exports then needs a real consumer or `check:knip`
+          # fails on an unused export (#10378). This job runs no script today.
+          path: .circuit-state
 
       - name: Check state
-        id: check
+        id: circuit
         run: |
-          if [ -f ".github/circuit-breaker-state" ]; then
-            STATE=$(jq -r '.state // "closed"' .github/circuit-breaker-state 2>/dev/null || echo "closed")
+          if [ -f ".circuit-state/.github/circuit-breaker-state" ]; then
+            STATE=$(jq -r '.state // "closed"' .circuit-state/.github/circuit-breaker-state 2>/dev/null || echo "closed")
           else
             STATE="closed"
           fi
@@ -57,18 +86,6 @@ jobs:
           else
             echo "blocked=false" >> "$GITHUB_OUTPUT"
           fi
-
-  detect-changes:
-    name: Detect Changes
-    needs: [circuit-check]
-    if: needs.circuit-check.outputs.blocked != 'true'
-    runs-on: ubuntu-latest
-    outputs:
-      marketing: ${{ steps.result.outputs.marketing }}
-      hospitality: ${{ steps.result.outputs.hospitality }}
-      rialto-web: ${{ steps.result.outputs.rialto-web }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: filter
         if: github.event_name == 'push'
@@ -117,8 +134,8 @@ jobs:
           fi
 
   blocked:
-    needs: [circuit-check]
-    if: needs.circuit-check.outputs.blocked == 'true'
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.blocked == 'true'
     name: Deploy Blocked
     runs-on: ubuntu-latest
     steps:
@@ -129,7 +146,7 @@ jobs:
   deploy-marketing:
     name: Deploy Marketing
     needs: detect-changes
-    if: needs.detect-changes.outputs.marketing == 'true'
+    if: needs.detect-changes.outputs.blocked != 'true' && needs.detect-changes.outputs.marketing == 'true'
     runs-on: ubuntu-latest
     # `Collect repo stats` searches the issues/PR API for `is:pr is:merged`, so
     # the job token needs read on both. A token missing pull-request access is
@@ -218,7 +235,7 @@ jobs:
   deploy-hospitality:
     name: Deploy Hospitality
     needs: detect-changes
-    if: needs.detect-changes.outputs.hospitality == 'true'
+    if: needs.detect-changes.outputs.blocked != 'true' && needs.detect-changes.outputs.hospitality == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
@@ -293,7 +310,7 @@ jobs:
   deploy-rialto-web:
     name: Deploy Rialto Web
     needs: detect-changes
-    if: needs.detect-changes.outputs.rialto-web == 'true'
+    if: needs.detect-changes.outputs.blocked != 'true' && needs.detect-changes.outputs.rialto-web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5

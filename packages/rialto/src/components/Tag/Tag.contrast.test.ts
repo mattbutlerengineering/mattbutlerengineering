@@ -119,7 +119,7 @@ describe("Tag contrast (axe color-contrast, WCAG AA 4.5:1)", () => {
       for (const { state, bgRaw } of states) {
         it(`${variant} ${state} meets 4.5:1 in ${themeName} on every surface`, () => {
           const fg = textColor(tokens, fgRaw);
-          const bgColor = resolveColor(tokens, bgRaw);
+          const bgColor = textColor(tokens, bgRaw);
           for (const surfaceName of SURFACES) {
             const surface = resolveToken(tokens, surfaceName);
             const bg = blend(bgColor, [surface[0], surface[1], surface[2]]);
@@ -147,7 +147,7 @@ describe("Tag selected contrast (axe color-contrast, WCAG AA 4.5:1)", () => {
       it(`selected ${state} meets 4.5:1 in ${themeName}`, () => {
         const fgRaw = declaration(ruleBody(css, ".selected"), "color") as string;
         const fg = textColor(tokens, fgRaw);
-        const bg = resolveColor(tokens, bgRaw);
+        const bg = textColor(tokens, bgRaw);
         expect(
           ratio(blend(fg, [bg[0], bg[1], bg[2]]), [bg[0], bg[1], bg[2]])
         ).toBeGreaterThanOrEqual(4.5);

@@ -1,19 +1,19 @@
-import { z } from "zod";
 import type {
+  EndpointInput,
   FloorPlan,
   CreateFloorPlanRequest,
   UpdateFloorPlanRequest,
   UpdateTablePositionRequest,
-  BulkUpdateTablePositionsRequest,
   Table,
   PaginatedResponse,
 } from "@mbe/types";
-import { FloorPlanSchema, TableSchema, paginatedResponseSchema } from "@mbe/types";
-import type { ApiClient, QueryParams } from "./client.js";
+import { floorPlanEndpoints } from "@mbe/types";
+import type { ApiClient } from "./client.js";
 
-const floorPlanListSchema: z.ZodSchema<PaginatedResponse<FloorPlan>> =
-  paginatedResponseSchema(FloorPlanSchema);
-
+/**
+ * Floor plan management. Each method runs the endpoint definition the route in
+ * `services/reservations/src/routes/floor-plans.ts` is registered from.
+ */
 export class FloorPlansClient {
   constructor(private client: ApiClient) {}
 
@@ -24,15 +24,18 @@ export class FloorPlansClient {
       limit?: number;
     } = {}
   ): Promise<PaginatedResponse<FloorPlan>> {
-    return this.client.get<PaginatedResponse<FloorPlan>>(
-      "/api/v1/floor-plans",
-      params as QueryParams,
-      floorPlanListSchema
-    );
+    const { venueId, page, limit } = params;
+    return this.client.call(floorPlanEndpoints.list, {
+      query: {
+        venueId,
+        page: page === undefined ? undefined : String(page),
+        limit: limit === undefined ? undefined : String(limit),
+      },
+    });
   }
 
   async getById(id: string): Promise<FloorPlan> {
-    return this.client.getOne<FloorPlan>(`/api/v1/floor-plans/${id}`, undefined, FloorPlanSchema);
+    return (await this.client.call(floorPlanEndpoints.get, { params: { id } })).data;
   }
 
   /** Alias for getById */
@@ -40,25 +43,25 @@ export class FloorPlansClient {
     return this.getById(id);
   }
 
+  // The write schema's `layoutJson` is an open object (saved plans may predate the layout
+  // schema), so a typed `FloorPlanLayout` needs the cast to its index-signature form.
   async create(data: CreateFloorPlanRequest): Promise<FloorPlan> {
-    return this.client.postOne<FloorPlan>("/api/v1/floor-plans", data, FloorPlanSchema);
+    const body = data as unknown as EndpointInput<typeof floorPlanEndpoints.create>["body"];
+    return (await this.client.call(floorPlanEndpoints.create, { body })).data;
   }
 
   async update(id: string, data: UpdateFloorPlanRequest): Promise<FloorPlan> {
-    return this.client.patchOne<FloorPlan>(`/api/v1/floor-plans/${id}`, data, FloorPlanSchema);
+    const body = data as EndpointInput<typeof floorPlanEndpoints.update>["body"];
+    return (await this.client.call(floorPlanEndpoints.update, { params: { id }, body })).data;
   }
 
   async delete(id: string): Promise<void> {
-    return this.client.delete(`/api/v1/floor-plans/${id}`);
+    await this.client.call(floorPlanEndpoints.delete, { params: { id } });
   }
 
   /** Activates this plan and deactivates the venue's others (`POST /:id/activate`). */
   async setActive(id: string): Promise<FloorPlan> {
-    return this.client.postOne<FloorPlan>(
-      `/api/v1/floor-plans/${id}/activate`,
-      {},
-      FloorPlanSchema
-    );
+    return (await this.client.call(floorPlanEndpoints.activate, { params: { id } })).data;
   }
 
   /** Alias for setActive */
@@ -75,15 +78,14 @@ export class FloorPlansClient {
     floorPlanId: string,
     positions: UpdateTablePositionRequest[]
   ): Promise<Table[]> {
-    const body: BulkUpdateTablePositionsRequest = { floorPlanId, positions };
-    return this.client.postOne<Table[]>(
-      "/api/v1/floor-plans/tables/positions",
-      body,
-      z.array(TableSchema)
-    );
+    return (
+      await this.client.call(floorPlanEndpoints.updateTablePositions, {
+        body: { floorPlanId, positions },
+      })
+    ).data;
   }
 
   async clone(id: string): Promise<FloorPlan> {
-    return this.client.postOne<FloorPlan>(`/api/v1/floor-plans/${id}/clone`, {}, FloorPlanSchema);
+    return (await this.client.call(floorPlanEndpoints.clone, { params: { id } })).data;
   }
 }

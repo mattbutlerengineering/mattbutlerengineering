@@ -287,7 +287,9 @@ to a single worker without worktree isolation in cloud and keep the local
   Off-hour and off-minute, away from the on-the-hour scheduled fleet.
 - **Why it is not a routine:** the collector it runs needs exactly what a
   cloud routine does not have. `scripts/acmm/review-burden-metrics.js` shells
-  out to `gh`, which does not exist in a CCR session at all
+  out to `gh pr list --json ...,reviews,...`, a GraphQL-backed `gh` subcommand
+  that a CCR session's `gh` cannot run — `gh` itself is present there, but
+  GraphQL-backed subcommands answer HTTP 403 and only `gh api` REST calls work
   (`.claude/rules/gotchas.md` § Claude Code Remote). Nothing ran it at all
   after one manual run on 2026-06-14. (A booking-funnel `domain-metrics`
   collector used to run here too; it was retired in #5561 — it needed a
@@ -391,6 +393,13 @@ to a single worker without worktree isolation in cloud and keep the local
      is the only _scheduled_ eval — the daily optimizer fires eval only on a
      flagged regression, never on every run; on the subscription it consumes
      plan quota, not API dollars.
+  4. **Eval task streaks (#10139):** after the checkpoint, runs
+     `node scripts/eval-task-streaks.mjs` over the recorded history
+     (`.metrics-data/eval-reports.jsonl`; it never runs the suite). Exit **1**
+     lists each task that failed 3 or more judged runs in a row: the routine
+     fixes it per the fix protocol, or files one issue per task, deduplicated on
+     `eval-task-streak:<taskId>`. Exit **2** (no readable history) is reported
+     as a failed check, never as "no streaks".
   - **Decision (#3571): no eval credentials are provisioned in the claude.ai
     RemoteTrigger sandbox**, the same call already made for `AUDIT_TOKEN`
     (see "Required secrets" below) — cloud routines don't carry live paid
@@ -586,21 +595,41 @@ new weekday schedule slot** (see Plan budget below).
 
 > **Prompt:** [`routines/mbe-dev-speed.md`](./routines/mbe-dev-speed.md).
 > This section describes intent; the file is the prompt. Manifest:
-> `scripts/routines/mbe-dev-speed.json` (heartbeat signature, `periodDays: 3`).
+> `scripts/routines/mbe-dev-speed.json` (heartbeat signature, `periodDays: 1`).
 
-- **When:** Mon-Fri 5:41am PT (`CRON_TZ=America/Los_Angeles 41 5 * * 1-5`). Model: opus.
-- **What it does:** measures dev speed from live data (push to `CI Gate`
-  p50/p90, per-job queue wait and run time, PR open to merge), checks whether
-  its previous change moved the number, then fixes the single biggest
-  root-caused bottleneck in one PR of about 150 lines titled `… (mbe-dev-speed)`,
-  per [`routines/fix-protocol.md`](./routines/fix-protocol.md). Feeds #10009
-  (ADR-036: p90 under 15 minutes).
+- **When:** every 3 hours at :57 (`57 */3 * * *`; Owner, 2026-11-28, #10448; was hourly, #10162). Model: opus.
+- **What it does:** runs `scripts/dev-speed-report.mjs` over 7 days (push to
+  `CI Gate` p50/p90, per-job queue wait and run time, merge to deployed), then
+  rewrites its ledger, the body of #10180: the current bottlenecks, and every
+  change it tried with a `helped`, `flat` or `slower` verdict once 20 post-merge
+  runs exist. It fixes the single biggest root-caused bottleneck in one PR of
+  about 150 lines titled `… (mbe-dev-speed)`, per
+  [`routines/fix-protocol.md`](./routines/fix-protocol.md). It opens PRs, not
+  issues: a draft PR for a larger fix, a revert PR for a `slower` change. Feeds
+  #10009 (ADR-036: p90 under 15 minutes).
 - **Merges:** a fix outside the guardrail paths goes through `reviewed-merge.yml`.
   A fix under `.github/**` or another guardrail path opens with `needs-review`
-  for the Owner (Owner, 2026-11-27, #10044).
+  for the Owner (Owner, 2026-11-27, #10044). It holds the hand-off while `main`
+  is red or a services deploy is undeployed (#9948).
 - **Guardrails:** never weakens a gate for speed (no skipped tests, raised
   timeouts, lowered thresholds or advisory-made required checks); at most two
-  of its PRs open at once.
+  of its PRs open at once; no new PR while the runner backlog is over 15 minutes.
+
+## `mbe-hourly-fix`
+
+> **Prompt:** [`routines/mbe-hourly-fix.md`](./routines/mbe-hourly-fix.md).
+> This section describes intent; the file is the prompt. Manifest:
+> `scripts/routines/mbe-hourly-fix.json` (heartbeat signature, `periodDays: 1`).
+
+- **When:** hourly at `:27` (`27 * * * *`). Model: sonnet.
+- **What it does:** picks a lens from the UTC hour (end user, development
+  speed, development quality), finds up to 4 root-caused problems, and fixes
+  them in one PR of under about 400 lines titled `… (mbe-hourly-fix)`, one
+  commit per fix, per [`routines/fix-protocol.md`](./routines/fix-protocol.md)
+  (#10151, batching #10188).
+- **Merges:** every PR goes through `reviewed-merge.yml`. Findings whose fix
+  needs a guardrail path, a security fix or a product decision become issues.
+- **Guardrails:** at most one of its PRs open at once; never weakens a gate.
 
 ## Plan budget (Max 20x)
 
@@ -613,7 +642,9 @@ it does **not** count against the claude.ai plan quota):
 - Fri: + `mbe-weekly-improve` (opus) + `mbe-doc-rot` (sonnet) → 7
 - Sun: + `mbe-weekly-retro` (opus) → 6
 - 1st of month: + `mbe-monthly-meta-audit` (opus) → 6 (or briefly 8 if the 1st is a Fri)
-- Mon-Fri: + `mbe-dev-speed` (opus) → 6 on weekdays, 8 on Fridays
+- Every 3 hours: + `mbe-dev-speed` (opus) → up to 8 more runs a day; most refresh the ledger and open nothing
+
+`mbe-hourly-fix` (added 2026-11-28, #10151) adds up to 24 sonnet fires a day; a fire whose PR is still open exits after one heartbeat.
 
 `mbe-feature-drain` (added 2026-10-16) sits on top of that baseline: one hourly
 sonnet trigger (up to 24 fires/day since 2026-11-18, down from 48). A fire with

@@ -47,7 +47,11 @@
  * Run only through playwright.visual.config.ts.
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { buildDepositsFixture, buildSlotsBody } from "./api-mocks.js";
+import {
+  buildAvailabilityConfigFixture,
+  buildDepositsFixture,
+  buildSlotsBody,
+} from "./api-mocks.js";
 import { test as base, expect } from "./fixtures.js";
 
 const APP = "hospitality";
@@ -61,6 +65,16 @@ const VIEWPORTS = [
   { width: 1280, height: 720 },
   { width: 375, height: 812 },
 ] as const;
+
+/**
+ * Captures a route gets on top of VIEWPORTS (#10235). The sidebar's Account section sits below
+ * the fold of the sidebar's own `overflow-y: auto` container, which a fullPage capture cannot
+ * reach at 720px; `profile` at 1100px tall shows it. Mirrored in
+ * scripts/__tests__/visual-baselines-match-ledger.test.mjs.
+ */
+const EXTRA_VIEWPORTS: Record<string, readonly { width: number; height: number }[]> = {
+  profile: [{ width: 1280, height: 1100 }],
+};
 
 /**
  * 17:30 UTC: just before the fixture's 18:00 first seating. The timeline
@@ -266,6 +280,51 @@ const VISUAL_ROUTES: ReadonlyArray<readonly [RegExp, unknown]> = [
   ],
 ];
 
+/**
+ * The availability trace the explain page renders (shape per availability-explain-day.spec.ts):
+ * one bookable time, one removed by pacing, one with no free table.
+ */
+function explainTrace(serviceDate: string, partySize: number) {
+  const at = (minute: number, rest: Record<string, unknown> = {}) => ({
+    serviceId: "vs-dinner",
+    serviceName: "Dinner",
+    minute,
+    time: `${Math.floor(minute / 60)}:00`,
+    startsAt: null,
+    outcome: "bookable",
+    ...rest,
+  });
+  return {
+    serviceDate,
+    partySize,
+    channel: "online",
+    basis: "current_rules",
+    day: {
+      serviceDate,
+      scheduleId: "regular",
+      services: [],
+      closures: [],
+      bookingOpen: { online: true, phone: true, waitlist: false },
+      explanation: [],
+    },
+    times: [
+      at(1020),
+      at(1140, {
+        outcome: "removed",
+        reason: {
+          code: "pacing",
+          scope: "venue",
+          limit: 3,
+          windowMinutes: 15,
+          covers: 3,
+          partySize,
+        },
+      }),
+      at(1200, { outcome: "removed", reason: { code: "no_free_table", suitableTables: 4 } }),
+    ],
+  };
+}
+
 const RESERVATIONS_LIST = new URL("fixtures/reservations-list.json", import.meta.url);
 
 /**
@@ -295,6 +354,81 @@ function reservationsOnFixedDay(): object {
  * here, or not the requested route, fails the row.
  */
 const LANDS_ON: Record<string, string> = { "/": "timeline" };
+
+/**
+ * The shared one-schedule config plus the alternate schedule route-fixtures.json names for
+ * `availability/seasonal/:scheduleId` (#10235): same shape as the seasonal editor spec's Weeknights.
+ */
+function seasonalConfigFixture() {
+  const demo = buildAvailabilityConfigFixture();
+  const config = demo.config;
+  return {
+    ...demo,
+    config: {
+      ...config,
+      schedules: [
+        ...config.schedules,
+        { id: "sch_e2e_1", name: "Summer", kind: "alternate", isRegular: false },
+      ],
+      scheduleServices: [
+        ...config.scheduleServices,
+        ...config.scheduleServices.map((s) => ({
+          ...s,
+          id: `${s.id}-sch_e2e_1`,
+          scheduleId: "sch_e2e_1",
+        })),
+      ],
+      assignments: [
+        ...config.assignments,
+        { id: "as-sch_e2e_1", scheduleId: "sch_e2e_1", weekdays: [1, 2, 3, 4], precedence: 1 },
+      ],
+    },
+  };
+}
+
+/**
+ * The shared one-schedule config plus a closure and a special-hours date for
+ * `availability/special-dates` (#10260): with no date rules the page baselines its empty state.
+ * Fixed dates after FIXED_NOW's day, so both rows are upcoming on every run.
+ */
+function specialDatesConfigFixture() {
+  const demo = buildAvailabilityConfigFixture();
+  return {
+    ...demo,
+    config: {
+      ...demo.config,
+      dateRules: [
+        {
+          id: "dr-e2e-closure",
+          kind: "closure",
+          targetKind: "venue",
+          startsOn: "2026-07-04",
+          endsOn: "2026-07-04",
+        },
+        {
+          id: "dr-e2e-special-hours",
+          kind: "special_hours",
+          targetKind: "venue",
+          startsOn: "2026-12-24",
+          endsOn: "2026-12-24",
+          payload: {
+            version: 1,
+            services: [
+              {
+                venueServiceId: "vs-dinner",
+                opensAt: 960,
+                lastSeatingAt: 1140,
+                closesAt: 1200,
+                seating: { version: 1, interval: 15 },
+                bookingTypes: ["online", "phone"],
+              },
+            ],
+          },
+        },
+      ],
+    },
+  };
+}
 
 /** A route whose populated state needs a query string the ledger path lacks. */
 const QUERY: Record<string, string> = { "reservations/manage": "?token=vr-manage-token" };
@@ -394,7 +528,7 @@ function pathOf(route: string): string | null {
 const slug = (route: string) => (route === "/" ? "home" : route.replace(/\W+/g, "_"));
 
 for (const { route } of pages) {
-  for (const { width, height } of VIEWPORTS) {
+  for (const { width, height } of [...VIEWPORTS, ...(EXTRA_VIEWPORTS[route] ?? [])]) {
     test(`${route} @ ${width}x${height}`, async ({ mockedPage: page, unmockedApi }) => {
       const path = pathOf(route);
       expect(path, `${route} has no fixture in route-fixtures.json`).not.toBeNull();
@@ -416,6 +550,37 @@ for (const { route } of pages) {
         /\/(api\/v1\/availability\/[^/?]+(\?|$)|public\/v1\/venues\/[^/]+\/availability)/,
         (r) => r.fulfill({ status: 200, contentType: "application/json", body: slots })
       );
+      // availability/explain (#10047) reads the engine's trace for whatever date and party the
+      // address names; answer from the request so no pair is hard-coded.
+      await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/trace\?/, (r) => {
+        const params = new URL(r.request().url()).searchParams;
+        const serviceDate = params.get("date") ?? DAY;
+        const partySize = Number(params.get("partySize") ?? 2);
+        return r.fulfill({
+          status: 200,
+          json: { data: explainTrace(serviceDate, partySize) },
+        });
+      });
+      if (route === "availability/seasonal/:scheduleId") {
+        // The edit form only renders for a schedule the venue's config holds (#10235); the
+        // shared one-schedule config would baseline "These seasonal hours are no longer there".
+        const seasonal = seasonalConfigFixture();
+        await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/config$/, (r) =>
+          r.request().method() === "GET"
+            ? r.fulfill({ status: 200, json: { data: seasonal } })
+            : r.fallback()
+        );
+      }
+      if (route === "availability/special-dates") {
+        // The list only renders for a venue with date rules (#10260); scoped to this route, so
+        // every other Availability capture keeps the shared config.
+        const specialDates = specialDatesConfigFixture();
+        await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/config$/, (r) =>
+          r.request().method() === "GET"
+            ? r.fulfill({ status: 200, json: { data: specialDates } })
+            : r.fallback()
+        );
+      }
       if (route === "admin") {
         // RequireAdmin reads the `admin` permission off the OIDC profile.
         await page.addInitScript(() => {

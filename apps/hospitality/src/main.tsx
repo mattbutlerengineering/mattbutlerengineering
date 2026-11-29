@@ -19,7 +19,9 @@ import { I18nextProvider } from "react-i18next";
 import { localeRuntime, LocaleBridge } from "./i18n/runtime.js";
 import { ToastLocaleOverride } from "./components/booking-widget/ToastLocaleOverride.js";
 import { availabilityPath } from "./components/availability/availability-address.js";
+import { FloorPlansRedirect } from "./components/availability/FloorPlansRedirect.js";
 import { SetupRedirect } from "./components/availability/SetupRedirect.js";
+import { NOT_FOUND_ROUTE_HANDLE } from "./hooks/useIsNotFoundRoute.js";
 
 initSentry({
   appName: "hospitality",
@@ -101,9 +103,19 @@ const AvailabilityClosuresPage = lazy(() =>
     default: m.AvailabilityClosuresPage,
   }))
 );
+const AvailabilitySpecialDatesPage = lazy(() =>
+  import("./pages/AvailabilitySpecialDatesPage.js").then((m) => ({
+    default: m.AvailabilitySpecialDatesPage,
+  }))
+);
 const AvailabilitySeasonalListPage = lazy(() =>
   import("./pages/AvailabilitySeasonalListPage.js").then((m) => ({
     default: m.AvailabilitySeasonalListPage,
+  }))
+);
+const AvailabilitySeasonalComparePage = lazy(() =>
+  import("./pages/AvailabilitySeasonalComparePage.js").then((m) => ({
+    default: m.AvailabilitySeasonalComparePage,
   }))
 );
 const AvailabilitySeasonalEditorPage = lazy(() =>
@@ -114,8 +126,16 @@ const AvailabilitySeasonalEditorPage = lazy(() =>
 const AvailabilityHoursPage = lazy(() =>
   import("./pages/AvailabilityHoursPage.js").then((m) => ({ default: m.AvailabilityHoursPage }))
 );
+const AvailabilityExplainPage = lazy(() =>
+  import("./pages/AvailabilityExplainPage.js").then((m) => ({
+    default: m.AvailabilityExplainPage,
+  }))
+);
 const AvailabilityGuidePage = lazy(() =>
   import("./pages/AvailabilityGuidePage.js").then((m) => ({ default: m.AvailabilityGuidePage }))
+);
+const TerminologyPage = lazy(() =>
+  import("./pages/TerminologyPage.js").then((m) => ({ default: m.TerminologyPage }))
 );
 const ProfilePage = lazy(() =>
   import("./pages/ProfilePage.js").then((m) => ({ default: m.ProfilePage }))
@@ -349,24 +369,13 @@ const router = createBrowserRouter(
               ),
             },
             {
+              // Moved under Availability (#9944 S3): old links land on the same plan there.
               path: "floor-plans",
-              element: (
-                <RequireManager>
-                  <Suspense fallback={<LoadingPage />}>
-                    <FloorPlansPage />
-                  </Suspense>
-                </RequireManager>
-              ),
+              element: <FloorPlansRedirect />,
             },
             {
               path: "floor-plans/:id",
-              element: (
-                <RequireManager>
-                  <Suspense fallback={<LoadingPage />}>
-                    <FloorPlanEditorPage />
-                  </Suspense>
-                </RequireManager>
-              ),
+              element: <FloorPlansRedirect />,
             },
             {
               // One child route per job (availability-hub). The hub is the index; today's page
@@ -387,15 +396,10 @@ const router = createBrowserRouter(
                   ),
                 },
                 {
-                  // A drawer over the hub: the same page, so the rows stay beneath it.
                   path: "booking-rules",
                   element: (
                     <Suspense fallback={<LoadingPage />}>
-                      <AvailabilityHubPage>
-                        <Suspense fallback={null}>
-                          <BookingRulesRoute />
-                        </Suspense>
-                      </AvailabilityHubPage>
+                      <BookingRulesRoute />
                     </Suspense>
                   ),
                 },
@@ -403,11 +407,7 @@ const router = createBrowserRouter(
                   path: "history",
                   element: (
                     <Suspense fallback={<LoadingPage />}>
-                      <AvailabilityHubPage>
-                        <Suspense fallback={null}>
-                          <AvailabilityHistoryRoute />
-                        </Suspense>
-                      </AvailabilityHubPage>
+                      <AvailabilityHistoryRoute />
                     </Suspense>
                   ),
                 },
@@ -453,6 +453,17 @@ const router = createBrowserRouter(
                   ),
                 },
                 {
+                  // One service across all hours. A Host lands on the hub.
+                  path: "seasonal/compare",
+                  element: (
+                    <RequireManager redirectTo={availabilityPath({ view: "hub" })}>
+                      <Suspense fallback={<LoadingPage />}>
+                        <AvailabilitySeasonalComparePage />
+                      </Suspense>
+                    </RequireManager>
+                  ),
+                },
+                {
                   path: "seasonal/:scheduleId",
                   element: (
                     <RequireManager redirectTo={availabilityPath({ view: "hub" })}>
@@ -463,11 +474,50 @@ const router = createBrowserRouter(
                   ),
                 },
                 {
+                  // An editor's list: a Host who loads it lands on the hub.
+                  path: "floor-plans",
+                  element: (
+                    <RequireManager redirectTo={availabilityPath({ view: "hub" })}>
+                      <Suspense fallback={<LoadingPage />}>
+                        <FloorPlansPage />
+                      </Suspense>
+                    </RequireManager>
+                  ),
+                },
+                {
+                  path: "floor-plans/:id",
+                  element: (
+                    <RequireManager redirectTo={availabilityPath({ view: "hub" })}>
+                      <Suspense fallback={<LoadingPage />}>
+                        <FloorPlanEditorPage />
+                      </Suspense>
+                    </RequireManager>
+                  ),
+                },
+                {
+                  // Read by a Host too: the edit controls are a Manager's.
+                  path: "special-dates",
+                  element: (
+                    <Suspense fallback={<LoadingPage />}>
+                      <AvailabilitySpecialDatesPage />
+                    </Suspense>
+                  ),
+                },
+                {
                   // Read by a Host too: the edit controls are a Manager's.
                   path: "closures",
                   element: (
                     <Suspense fallback={<LoadingPage />}>
                       <AvailabilityClosuresPage />
+                    </Suspense>
+                  ),
+                },
+                {
+                  // Read by a Host too: the trace is read-only.
+                  path: "explain",
+                  element: (
+                    <Suspense fallback={<LoadingPage />}>
+                      <AvailabilityExplainPage />
                     </Suspense>
                   ),
                 },
@@ -484,6 +534,15 @@ const router = createBrowserRouter(
               element: (
                 <Suspense fallback={<LoadingPage />}>
                   <AvailabilityGuidePage />
+                </Suspense>
+              ),
+            },
+            {
+              // What the dashboard's words mean, built from the glossary modules (#10031).
+              path: "terminology",
+              element: (
+                <Suspense fallback={<LoadingPage />}>
+                  <TerminologyPage />
                 </Suspense>
               ),
             },
@@ -555,7 +614,9 @@ const router = createBrowserRouter(
               element: <Navigate to={availabilityPath({ view: "hub" })} replace />,
             },
             {
+              // The handle lets App show a signed-out visitor this page, not the sign-in gate (#9990).
               path: "*",
+              handle: NOT_FOUND_ROUTE_HANDLE,
               element: (
                 <Suspense fallback={<LoadingPage />}>
                   <NotFoundPage />

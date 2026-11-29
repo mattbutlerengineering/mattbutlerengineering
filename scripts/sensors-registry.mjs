@@ -40,7 +40,7 @@ import {
   buildReviewCoverageTrail,
   readMergedAiPrsPaged,
 } from "./collect-queue-efficiency.mjs";
-import { read, lastEntry, resolveDataFile } from "./metrics-store.mjs";
+import { read, lastEntry, previousEntry, resolveDataFile } from "./metrics-store.mjs";
 import { neverRecordedZones } from "./audit-coverage.mjs";
 import {
   assessFreshness,
@@ -857,6 +857,16 @@ export const SENSORS = [
       const row = safe(() => lastEntry("lighthouse", { root }));
       if (!row?.routes?.length) return { available: false, reason: "summary_missing" };
 
+      // The row before the latest, so a consumer can state a change since the
+      // previous collection (#10350). Absent with a single collection.
+      const prior = safe(() => previousEntry("lighthouse", { root }));
+      const previous = prior?.routes?.length
+        ? {
+            collected_on: prior.date ?? null,
+            surfaces: prior.routes.map(({ url, ...scores }) => ({ url, scores })),
+          }
+        : null;
+
       return {
         available: true,
         surface_count: row.routes.length,
@@ -866,6 +876,7 @@ export const SENSORS = [
           scores,
           last_audit: row.date ?? null,
         })),
+        ...(previous ? { previous } : {}),
       };
     },
     format: (data, name) => `${name}: ${data.scored_count} surfaces scored`,

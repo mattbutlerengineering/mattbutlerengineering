@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, expectTypeOf } from "vitest";
 import { z } from "zod";
+import { ReservationSchema, ReservationHoldSchema } from "./schemas/reservation.js";
+import type { ReservationHold } from "./availability.js";
 import {
   userPreferencesJsonSchema,
   userJsonSchema,
@@ -355,8 +357,82 @@ describe("toResponseJsonSchema (endpoint definitions → Fastify response schema
   });
 
   it("maps exactly the entities whose $id the shared Fastify schemas assign", () => {
-    expect([...SHARED_RESPONSE_REFS.values()].sort()).toEqual(["Guest#", "GuestSegment#"]);
+    expect([...SHARED_RESPONSE_REFS.values()].sort()).toEqual([
+      "Guest#",
+      "GuestSegment#",
+      "Reservation#",
+      "ReservationHold#",
+    ]);
     expect(guestJsonSchema.$id).toBe("Guest");
     expect(guestSegmentJsonSchema.$id).toBe("GuestSegment");
+    expect(reservationJsonSchema.$id).toBe("Reservation");
+    // ReservationHold is registered by the holds plugin's hand-written schema
+    // (services/reservations/src/routes/holds.ts); the reservations service
+    // pins that its `$id` matches this ref.
+    expect(SHARED_RESPONSE_REFS.get(ReservationHoldSchema)).toBe("ReservationHold#");
+  });
+
+  it("emits Reservation# and ReservationHold# refs the way hand-written routes spell them", () => {
+    expect(
+      toResponseJsonSchema(
+        z.object({ data: ReservationSchema, manageToken: z.string().optional() })
+      )
+    ).toEqual({
+      type: "object",
+      properties: { data: { $ref: "Reservation#" }, manageToken: { type: "string" } },
+    });
+    expect(toResponseJsonSchema(z.object({ data: ReservationHoldSchema }))).toEqual({
+      type: "object",
+      properties: { data: { $ref: "ReservationHold#" } },
+    });
+    expect(toResponseJsonSchema(z.object({ data: z.array(ReservationSchema) }))).toEqual({
+      type: "object",
+      properties: { data: { type: "array", items: { $ref: "Reservation#" } } },
+    });
+  });
+
+  it("writes an exclusive bound as the numeric form fast-json-stringify compiles", () => {
+    // openapi-3.0 spells `.positive()` as `minimum: 0, exclusiveMinimum: true`, which
+    // the serializer's draft-07 validator rejects ("exclusiveMinimum must be number"),
+    // answering 500 at the first response.
+    expect(toResponseJsonSchema(z.object({ width: z.number().positive() }))).toEqual({
+      type: "object",
+      properties: { width: { type: "number", exclusiveMinimum: 0 } },
+    });
+    expect(toResponseJsonSchema(z.object({ n: z.number().min(1).max(5) }))).toEqual({
+      type: "object",
+      properties: { n: { type: "number", minimum: 1, maximum: 5 } },
+    });
+    expect(toResponseJsonSchema(z.object({ n: z.number().lt(9) }))).toEqual({
+      type: "object",
+      properties: { n: { type: "number", exclusiveMaximum: 9 } },
+    });
+  });
+
+  it("keeps a record's value schema so the serializer echoes its keys (#10512)", () => {
+    const schema = toResponseJsonSchema(
+      z.object({ settings: z.record(z.string(), z.unknown()).nullable() })
+    );
+    expect(JSON.stringify(schema)).toContain('"additionalProperties":{}');
+    expect(
+      toResponseJsonSchema(z.object({ closed: z.object({ a: z.string() }).strict() }))
+    ).not.toHaveProperty("properties.closed.additionalProperties");
+  });
+
+  it("ReservationHoldSchema parses a hold as the holds routes return it", () => {
+    const hold = {
+      id: "h1",
+      venueId: "v1",
+      tableId: "t1",
+      date: "2026-12-01",
+      startTime: "2026-12-01T19:00:00.000Z",
+      endTime: "2026-12-01T21:00:00.000Z",
+      partySize: 4,
+      sessionId: "s1",
+      expiresAt: "2026-12-01T18:10:00.000Z",
+      createdAt: "2026-12-01T18:00:00.000Z",
+    };
+    expect(ReservationHoldSchema.parse(hold)).toEqual(hold);
+    expectTypeOf<z.infer<typeof ReservationHoldSchema>>().toEqualTypeOf<ReservationHold>();
   });
 });

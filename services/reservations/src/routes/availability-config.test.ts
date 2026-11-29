@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { VenueRoleLookup } from "@mbe/auth/fastify";
 import {
@@ -11,8 +11,12 @@ import {
   ClosureImpactSchema,
   DayTraceResultSchema,
   PreviewResultSchema,
+  WALK_REASON_CODES,
+  WalkResultSchema,
 } from "@mbe/types";
+import { REASON_CODES } from "@mbe/availability";
 import { buildApp } from "../app.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -49,6 +53,7 @@ const svc = {
   save: vi.fn(),
   check: vi.fn(),
   traceDay: vi.fn(),
+  walkRequest: vi.fn(),
   preview: vi.fn(),
 };
 const impactSvc = { impact: vi.fn() };
@@ -77,7 +82,12 @@ describe("availability config routes", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // One app per file: every service is an injected mock that resetAllMocks()
+  // clears, and the rate-limit bucket is rotated per test (perTestClientIp).
+  // The few tests that need a different lookup build their own app via appWith().
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
@@ -85,11 +95,19 @@ describe("availability config routes", () => {
       AUTH_BYPASS_IN_TESTS: "true",
     };
     app = await appWith();
+    ({ nextTest } = perTestClientIp(app));
   });
 
-  afterEach(async () => {
-    await app.close();
+  beforeEach(() => {
+    nextTest();
+  });
+
+  afterEach(() => {
     vi.resetAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
     process.env = originalEnv;
   });
 
@@ -808,6 +826,96 @@ describe("availability config routes", () => {
       expect(res.statusCode).toBe(403);
       expect(svc.traceDay).not.toHaveBeenCalled();
       await other.close();
+    });
+  });
+
+  describe("GET /walk", () => {
+    const STEP = { gate: "venue_gate", index: 1, status: "pass", facts: { channel: "online" } };
+    const walkResult = (channel: "online" | "phone", code?: string) => ({
+      request: { date: "2026-11-06", time: "19:00", partySize: 4, channel },
+      outcome: code ? "unavailable" : "available",
+      ...(code ? { code, stoppedAt: 1 } : {}),
+      softLimits: [],
+      serviceDate: "2026-11-06",
+      minute: 1140,
+      steps: [code ? { ...STEP, status: "stop", code } : STEP],
+    });
+    const get = (
+      query = "date=2026-11-06&time=19:00&partySize=4&channel=online",
+      headers: Record<string, string> = ADMIN,
+      target: FastifyInstance = app
+    ) => target.inject({ method: "GET", url: `${BASE}/walk?${query}`, headers });
+
+    it.each(["online", "phone"] as const)(
+      "walks one %s request through the pipeline",
+      async (channel) => {
+        svc.walkRequest.mockResolvedValueOnce({ kind: "ok", result: walkResult(channel) });
+
+        const res = await get(`date=2026-11-06&time=19:00&partySize=4&channel=${channel}`);
+
+        expect(res.statusCode).toBe(200);
+        expect(WalkResultSchema.parse(res.json().data)).toEqual(walkResult(channel));
+        expect(svc.walkRequest).toHaveBeenCalledWith(
+          "venue-1",
+          { date: "2026-11-06", time: "19:00", partySize: 4, channel },
+          expect.any(Date)
+        );
+      }
+    );
+
+    it("defaults the channel to online", async () => {
+      svc.walkRequest.mockResolvedValueOnce({ kind: "ok", result: walkResult("online") });
+      await get("date=2026-11-06&time=19:00&partySize=4");
+      expect(svc.walkRequest).toHaveBeenCalledWith(
+        "venue-1",
+        expect.objectContaining({ channel: "online" }),
+        expect.any(Date)
+      );
+    });
+
+    it("the reason codes the response carries are the pipeline's 14, in both channels", () => {
+      expect([...WALK_REASON_CODES]).toEqual([...REASON_CODES]);
+      expect(WALK_REASON_CODES).toHaveLength(14);
+    });
+
+    it.each(REASON_CODES.flatMap((code) => [[code, "online"] as const, [code, "phone"] as const]))(
+      "returns a refusal coded %s on the %s channel",
+      async (code, channel) => {
+        svc.walkRequest.mockResolvedValueOnce({ kind: "ok", result: walkResult(channel, code) });
+
+        const res = await get(`date=2026-11-06&time=19:00&partySize=4&channel=${channel}`);
+
+        expect(res.statusCode).toBe(200);
+        expect(WalkResultSchema.parse(res.json().data)).toMatchObject({
+          code,
+          outcome: "unavailable",
+        });
+      }
+    );
+
+    it("400s a time that does not exist on the venue's clock", async () => {
+      svc.walkRequest.mockResolvedValueOnce({ kind: "nonexistent_time" });
+      expect((await get()).statusCode).toBe(400);
+    });
+
+    it("400s a date more than a year ahead and a malformed query", async () => {
+      expect((await get("date=2999-01-01&time=19:00&partySize=2")).statusCode).toBe(400);
+      expect((await get("date=2026-11-06&time=7pm&partySize=2")).statusCode).toBe(400);
+      expect((await get("date=2026-11-06&time=19:00&partySize=0")).statusCode).toBe(400);
+      expect((await get("date=2026-11-06&time=19:00&partySize=2&channel=fax")).statusCode).toBe(
+        400
+      );
+      expect(svc.walkRequest).not.toHaveBeenCalled();
+    });
+
+    it("404s an unknown venue", async () => {
+      svc.walkRequest.mockResolvedValueOnce({ kind: "venue_not_found" });
+      expect((await get()).statusCode).toBe(404);
+    });
+
+    it("401s without auth", async () => {
+      expect((await get("date=2026-11-06&time=19:00&partySize=4", {})).statusCode).toBe(401);
+      expect(svc.walkRequest).not.toHaveBeenCalled();
     });
   });
 

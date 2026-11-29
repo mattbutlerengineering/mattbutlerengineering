@@ -1,16 +1,24 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./fixtures.js";
 import { loadFixture } from "./api-mocks.js";
 import { mockEmptyVenue } from "./helpers/empty-venue-mock.js";
 import { weekPanel } from "./helpers/first-paint.js";
-import { dinnerOnlyConfig, mockNoopPreview } from "./helpers/scenario-fixtures.js";
+import {
+  dinnerOnlyConfig,
+  mockNoopPreview,
+  nextMonthDay,
+  pickerDay,
+} from "./helpers/scenario-fixtures.js";
 import { atLocal, localDay } from "./local-day.js";
 
 /**
- * F-UW (docs/features/venue-availability/ux.md): Change regular week must not open days the
- * venue is closed on, and Escape on a drawer with unsaved edits asks before throwing them away.
+ * F-UW (docs/features/venue-availability/ux.md): changing the regular week must not open days the
+ * venue is closed on, and leaving the form with unsaved edits asks before throwing them away.
  * The venue runs Tuesday to Saturday, so Sunday (0) and Monday (1) have no assignment.
+ *
+ * The form is Regular hours, a page of its own (`availability/hours`, #9944 S6a), with the start
+ * date in its Starting field; it was the "Starting later…" drawer of the old Schedules layer.
  */
 
 const TUE_SAT = [2, 3, 4, 5, 6];
@@ -86,21 +94,34 @@ async function mockTueSatVenue(page: Page, dateRules: unknown[] = []) {
   return { savedBody: () => saved };
 }
 
+/** Regular hours (`availability/hours`), painted: the week form the old "Starting later…" drawer held. */
+async function openRegularHours(page: Page): Promise<Locator> {
+  await page.goto("availability/hours");
+  const panel = weekPanel(page);
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/**
+ * Picks the 15th of next month in the page's Starting field: a later start is an edit by itself
+ * (the form is dirty and Save reads "Save from …"). The picker opens on today's month.
+ */
+async function startNextMonth(page: Page): Promise<void> {
+  await weekPanel(page).getByRole("combobox", { name: "Starting" }).click();
+  await page.getByRole("button", { name: "Next month" }).click();
+  await pickerDay(page, nextMonthDay(15)).click();
+}
+
 test.describe("Change regular week (F-UW)", () => {
   test("a Tuesday to Saturday venue keeps Sunday and Monday closed", async ({ mockedPage }) => {
     const state = await mockTueSatVenue(mockedPage);
-    await mockedPage.goto("availability/calendar?tab=schedules");
+    const panel = await openRegularHours(mockedPage);
 
-    await mockedPage.getByRole("button", { name: "Starting later…" }).click();
+    await startNextMonth(mockedPage);
     await expect(
-      mockedPage.getByText("This becomes your regular week: open Tue–Sat.")
+      mockedPage.getByText("This becomes your regular hours: open Tue–Sat.")
     ).toBeVisible();
-
-    await mockedPage.getByLabel("Starting").click();
-    // The page's own calendar also has a button with this data-date, behind the drawer; only the
-    // date picker's cell is a gridcell itself.
-    await mockedPage.locator(`[role="gridcell"][data-date="${localDay()}"]`).click();
-    await mockedPage.getByRole("button", { name: /^Save hours from/ }).click();
+    await panel.getByRole("button", { name: /^Save from / }).click();
 
     await expect.poll(() => state.savedBody()).not.toBeNull();
     const weekdays = state.savedBody()?.changes.upsert.assignments?.[0]?.weekdays;
@@ -109,49 +130,46 @@ test.describe("Change regular week (F-UW)", () => {
     expect(weekdays).not.toContain(1);
   });
 
-  test("Escape on a drawer with unsaved edits asks first", async ({ mockedPage }) => {
+  test("leaving Regular hours with unsaved edits asks first", async ({ mockedPage }) => {
     await mockTueSatVenue(mockedPage);
-    await mockedPage.goto("availability/calendar?tab=schedules");
+    const panel = await openRegularHours(mockedPage);
+    const name = panel.getByRole("textbox", { name: "Service name" }).first();
+    await name.fill("Dinner late");
 
-    const drawer = mockedPage.getByRole("dialog", { name: "Change regular week" });
-    await mockedPage.getByRole("button", { name: "Starting later…" }).click();
-    await expect(drawer).toBeVisible();
-    // The week panel behind the drawer has the same fields: type in the drawer's.
-    await drawer.getByRole("textbox", { name: "Service name" }).first().fill("Dinner late");
-
-    await mockedPage.keyboard.press("Escape");
+    const back = mockedPage.getByRole("link", { name: "Back to Availability" });
+    await back.click();
     const ask = mockedPage.getByRole("alertdialog", { name: "Discard your changes?" });
     await expect(ask).toBeVisible();
     await ask.getByRole("button", { name: "Keep editing" }).click();
-    await expect(drawer.getByRole("textbox", { name: "Service name" }).first()).toHaveValue(
-      "Dinner late"
-    );
+    await expect(mockedPage).toHaveURL(/\/availability\/hours$/);
+    await expect(name).toHaveValue("Dinner late");
 
-    await mockedPage.keyboard.press("Escape");
+    await back.click();
     await mockedPage
       .getByRole("alertdialog", { name: "Discard your changes?" })
       .getByRole("button", { name: "Discard" })
       .click();
-    await expect(drawer).toBeHidden();
+    await expect(mockedPage).toHaveURL(/\/availability$/);
+    await expect(panel).toHaveCount(0);
   });
 
-  test("Cancel asks first, and the prompt's buttons are clickable above the drawer", async ({
+  test("browser Back asks first, and the prompt's buttons are clickable", async ({
     mockedPage,
   }) => {
     await mockTueSatVenue(mockedPage);
-    await mockedPage.goto("availability/calendar?tab=schedules");
+    await mockedPage.goto("availability");
+    await mockedPage.getByRole("link", { name: "Edit Regular hours" }).click();
+    const panel = weekPanel(mockedPage);
+    await panel.getByRole("textbox", { name: "Service name" }).first().fill("Dinner late");
 
-    const drawer = mockedPage.getByRole("dialog", { name: "Change regular week" });
-    await mockedPage.getByRole("button", { name: "Starting later…" }).click();
-    await drawer.getByRole("textbox", { name: "Service name" }).first().fill("Dinner late");
-
-    await drawer.getByRole("button", { name: "Cancel" }).click();
+    await mockedPage.goBack();
     const ask = mockedPage.getByRole("alertdialog", { name: "Discard your changes?" });
     await expect(ask).toBeVisible();
-    // A real click: the prompt must stack above the drawer's overlay, not under it.
+    // A real click: the prompt must be on top of the page, not under it.
     await ask.getByRole("button", { name: "Discard" }).click();
-    await expect(drawer).toBeHidden();
     await expect(ask).toBeHidden();
+    await expect(mockedPage).toHaveURL(/\/availability$/);
+    await expect(panel).toHaveCount(0);
   });
 
   // F-UW.2 (#7982): the guest preview and the bookings the change would strand, before Save.
@@ -207,21 +225,20 @@ test.describe("Change regular week (F-UW)", () => {
             body: JSON.stringify({ data: previewResult }),
           })
         );
-        await mockedPage.goto("availability/calendar?tab=schedules");
-        await mockedPage.getByRole("button", { name: "Starting later…" }).click();
-        const drawer = mockedPage.getByRole("dialog", { name: "Change regular week" });
-        await expect(drawer.getByText(/Make a change to see what guests will see/)).toBeVisible();
+        const drawer = await openRegularHours(mockedPage);
+        // Until something changes there is no draft to preview: the form's own Guest preview row
+        // is the only one, closed.
+        await expect(drawer.getByText(/would fall outside these hours/)).toHaveCount(0);
 
-        await mockedPage.getByLabel("Starting").click();
-        await mockedPage.locator(`[role="gridcell"][data-date="${localDay()}"]`).click();
+        await startNextMonth(mockedPage);
 
-        await expect(drawer.getByText("Guest preview")).toBeVisible();
+        await expect(drawer.getByText("Guest preview").first()).toBeVisible();
         const stranded = drawer.getByText("1 booking would fall outside these hours");
         await stranded.scrollIntoViewIfNeeded();
         await expect(stranded).toBeVisible();
         await expect(drawer.getByText(/party of 4/)).toBeVisible();
 
-        // Fits: nothing in the drawer scrolls sideways (the service lines' clipped, visually hidden
+        // Fits: nothing in the form scrolls sideways (the service lines' clipped, visually hidden
         // separators are not content), and Save is still on screen.
         const overflow = await drawer.evaluate((el) => {
           const scrollers = [el, ...Array.from(el.querySelectorAll<HTMLElement>("*"))];
@@ -235,10 +252,10 @@ test.describe("Change regular week (F-UW)", () => {
             .map((n) => `${n.tagName}.${n.className} ${n.scrollWidth}>${n.clientWidth}`);
         });
         expect(overflow).toEqual([]);
-        await expect(mockedPage.getByRole("button", { name: /^Save hours from/ })).toBeInViewport();
+        await expect(drawer.getByRole("button", { name: /^Save from / })).toBeInViewport();
 
         const results = await new AxeBuilder({ page: mockedPage })
-          .include('[role="dialog"]')
+          .include('[data-testid="week-panel"]')
           .analyze();
         expect(results.violations).toEqual([]);
       });
@@ -255,15 +272,17 @@ test.describe("Change regular week (F-UW)", () => {
         })
       );
       await mockedPage.addInitScript(() => localStorage.setItem("mbe-hospitality-locale", "fr-CA"));
-      await mockedPage.goto("availability/calendar?tab=schedules");
-      await mockedPage.getByRole("button", { name: "Commencer plus tard…" }).click();
-      const drawer = mockedPage.getByRole("dialog").first();
-      await mockedPage.getByLabel(/^Début/).click();
-      await mockedPage.locator(`[role="gridcell"][data-date="${localDay()}"]`).click();
+      const drawer = await openRegularHours(mockedPage);
+      await expect(drawer.getByRole("combobox", { name: "Début" })).toBeVisible();
+      // A renamed service is a draft, so the preview runs. (A later Début would do too, but the
+      // picker's month button is named in rialto's words, not this catalog's.)
+      await drawer.getByRole("textbox").first().fill("Souper");
       const stranded = drawer.getByText("1 réservation serait hors de ces heures");
       await stranded.scrollIntoViewIfNeeded();
       await expect(stranded).toBeVisible();
-      await expect(drawer.getByText("Semaine habituelle").first()).toBeVisible();
+      await expect(
+        mockedPage.getByRole("heading", { level: 1, name: "Heures habituelles" })
+      ).toBeVisible();
 
       const wide = await drawer.evaluate((root) =>
         [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))]
@@ -286,14 +305,12 @@ test.describe("Change regular week (F-UW)", () => {
       await mockedPage.route("**/availability/preview*", (route) =>
         route.fulfill({ status: 500, contentType: "application/problem+json", body: "{}" })
       );
-      await mockedPage.goto("availability/calendar?tab=schedules");
-      await mockedPage.getByRole("button", { name: "Starting later…" }).click();
-      await mockedPage.getByLabel("Starting").click();
-      await mockedPage.locator(`[role="gridcell"][data-date="${localDay()}"]`).click();
+      const panel = await openRegularHours(mockedPage);
+      await startNextMonth(mockedPage);
 
       await expect(mockedPage.getByText("Preview unavailable")).toBeVisible();
       await expect(mockedPage.getByText(/You can still save/)).toBeVisible();
-      await mockedPage.getByRole("button", { name: /^Save hours from/ }).click();
+      await panel.getByRole("button", { name: /^Save from / }).click();
       await expect.poll(() => state.savedBody()).not.toBeNull();
     });
   });
@@ -611,8 +628,10 @@ test.describe("Why this day: Remove and Edit special hours (#7981)", () => {
   }
 });
 
-// #7981: the name suggested from the dates in Change regular week (ux.md F-UW), both widths and locales.
-test.describe("Change regular week: name suggestion (#7981)", () => {
+// #7981: the name suggested from the dates (ux.md F-UW), both widths and locales. A dated, named
+// period is seasonal hours now, so the suggestion is the Seasonal hours editor's
+// (`availability/seasonal/new`); Regular hours has a start date only and asks for no name.
+test.describe("Seasonal hours: name suggestion (#7981)", () => {
   const SIZES = [
     { width: 1280, height: 720 },
     { width: 375, height: 812 },
@@ -621,23 +640,23 @@ test.describe("Change regular week: name suggestion (#7981)", () => {
     for (const locale of ["en-US", "fr-CA"]) {
       test(`one tap fills the name (${size.width}px, ${locale})`, async ({ mockedPage }) => {
         const fr = locale === "fr-CA";
-        const open = fr ? "Commencer plus tard…" : "Starting later…";
         await mockedPage.setViewportSize(size);
         await mockTueSatVenue(mockedPage);
         await mockedPage.addInitScript(
           (tag) => localStorage.setItem("mbe-hospitality-locale", tag),
           locale
         );
-        await mockedPage.goto("availability/calendar?tab=schedules");
-        await mockedPage.getByRole("button", { name: open }).click();
-        // The name is asked for only when the change has an end date (it is then a named period).
-        // Ending first, so no preview starts before the name is typed or suggested.
-        await mockedPage.getByLabel(fr ? /^Fin/ : "Ending").click();
+        await mockedPage.goto("availability/seasonal/new");
+        const editor = mockedPage.getByTestId("seasonal-editor");
+        await expect(editor).toBeVisible();
+        // Ending first, so no preview starts before the name is typed or suggested. The page's
+        // dates are typed fields: Arrow Down opens the calendar.
+        await mockedPage.getByLabel(fr ? /^Fin/ : "Ending").press("ArrowDown");
         await mockedPage.locator(`[role="gridcell"][data-date="${lastDayOfThisMonth()}"]`).click();
         await mockedPage.waitForFunction(() =>
           document.getAnimations().every((a) => a.playState !== "running")
         );
-        await mockedPage.getByLabel(fr ? /^Début/ : "Starting").click();
+        await mockedPage.getByLabel(fr ? /^Début/ : "Starting").press("ArrowDown");
         // The open calendar popover is part of what axe reads.
         // By its gridcells, not its name: the popover's label is "Popover" only in English.
         const grid = mockedPage.locator('[role="grid"]:has([role="gridcell"][data-date])');
@@ -648,31 +667,26 @@ test.describe("Change regular week: name suggestion (#7981)", () => {
         await grid.evaluate((el) =>
           (el.closest('[role="dialog"]') ?? el).setAttribute("data-axe-scope", "")
         );
-        // A DatePicker popover opened in a Drawer is still the translucent glass panel (the opaque
-        // fill of #8153 is scoped to a Dialog): its month label reads 4.01:1. A rialto defect,
-        // reported on #7981, so colour contrast is left out here and every other rule still runs.
         const popover = await new AxeBuilder({ page: mockedPage })
           .include("[data-axe-scope]")
-          .disableRules(["color-contrast"])
           .analyze();
         expect(popover.violations).toEqual([]);
         await mockedPage.locator(`[role="gridcell"][data-date="${localDay()}"]`).click();
         const chip = mockedPage.getByRole("button", { name: fr ? /^Utiliser « / : /^Use “/ });
         await chip.scrollIntoViewIfNeeded();
         await expect(chip).toBeInViewport();
-        const dialog = mockedPage.getByRole("dialog").first();
         // The popover is still fading out: axe must not read it half way.
         await mockedPage.waitForFunction(() =>
           document.getAnimations().every((a) => a.playState !== "running")
         );
-        await dialog.evaluate((el) => el.setAttribute("data-axe-scope-2", ""));
+        await editor.evaluate((el) => el.setAttribute("data-axe-scope-2", ""));
         const results = await new AxeBuilder({ page: mockedPage })
           .include("[data-axe-scope-2]")
           .analyze();
         expect(results.violations).toEqual([]);
         await chip.click();
         await expect(
-          mockedPage.getByLabel(fr ? /^Nom de l’horaire/ : /Schedule name/)
+          mockedPage.getByLabel(fr ? /^Nom des heures saisonnières/ : /Seasonal hours name/)
         ).not.toHaveValue("");
         await expect(chip).toBeHidden();
       });
@@ -681,20 +695,24 @@ test.describe("Change regular week: name suggestion (#7981)", () => {
 });
 
 test.describe("Saving the regular week again and again (#8688)", () => {
-  test("three saves on a one-schedule venue leave nothing under Other schedules", async ({
+  test("three saves on a one-schedule venue leave nothing under Seasonal hours", async ({
     mockedPage: page,
   }) => {
     await page.clock.setFixedTime(new Date(`${localDay()}T12:00:00`));
     // Each PUT is applied on top of the rows already saved, as the service does.
     await mockEmptyVenue(page, { derive: true, config: dinnerOnlyConfig() });
     await mockNoopPreview(page);
-    await page.goto("availability/calendar?tab=schedules");
     const panel = weekPanel(page);
-    await expect(panel).toBeVisible();
+    // `dinnerOnlyConfig()` closes at 10:00 PM.
+    let saved = "10:00 PM";
 
     for (const closes of ["10:30 PM", "11:00 PM", "11:30 PM"]) {
-      // The services are closed lines (#8690): open Dinner's to reach its times.
-      await panel.getByRole("button", { name: /^Dinner ?, /, expanded: false }).click();
+      // Each save returns to the hub, so each round opens Regular hours again. Dinner is the only
+      // service, so its line is the open one, reading the close saved before.
+      await page.goto("availability/hours");
+      await expect(
+        panel.getByRole("button", { name: new RegExp(`^Dinner ?, .*–${saved}`), expanded: true })
+      ).toBeVisible();
       await panel.getByRole("combobox", { name: "Closes" }).first().click();
       await page
         .getByRole("listbox", { name: "Closes" })
@@ -705,11 +723,16 @@ test.describe("Saving the regular week again and again (#8688)", () => {
       );
       await panel.getByRole("button", { name: "Save", exact: true }).click();
       expect((await put).ok()).toBe(true);
-      // The saved week restarts the form: Dinner is a closed line again, reading the new close.
-      await expect(
-        panel.getByRole("button", { name: new RegExp(`^Dinner ?, .*–${closes}`), expanded: false })
-      ).toBeVisible();
-      await expect(page.getByText("Other schedules", { exact: true })).toHaveCount(0);
+      // The save lands on the hub, whose first row reads the new close.
+      await expect(page).toHaveURL(/\/availability$/);
+      await expect(page.getByTestId("hub-row-1")).toContainText(closes);
+      saved = closes;
     }
+    // The superseded regular weeks are not listed as seasonal hours (the old "Other seasonal
+    // hours" list is the Seasonal hours page now).
+    await page.goto("availability/seasonal");
+    await expect(
+      page.getByText("No seasonal hours. Add hours for a season or a period, such as summer.")
+    ).toBeVisible();
   });
 });

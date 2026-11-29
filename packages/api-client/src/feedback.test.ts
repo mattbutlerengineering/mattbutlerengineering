@@ -25,13 +25,8 @@ function makeClient() {
 describe("FeedbackClient", () => {
   beforeEach(() => mockFetch.mockReset());
 
-  it("submit posts to /api/gen/feedback and unwraps the issue", async () => {
-    mockFetch.mockResolvedValueOnce(
-      jsonResponse(
-        { success: true, data: { issueNumber: 9, url: "https://github.com/o/r/issues/9" } },
-        201
-      )
-    );
+  it("submit posts to /api/gen/feedback and unwraps the acknowledgement", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ success: true, data: { accepted: true } }, 202));
 
     const result = await makeClient().submit(REQUEST);
 
@@ -39,7 +34,7 @@ describe("FeedbackClient", () => {
     expect(url).toBe("http://api.test/api/gen/feedback");
     expect(options?.method).toBe("POST");
     expect(JSON.parse(String(options?.body))).toEqual(REQUEST);
-    expect(result).toEqual({ issueNumber: 9, url: "https://github.com/o/r/issues/9" });
+    expect(result).toEqual({ accepted: true });
   });
 
   it("submit surfaces the problem detail of a failure", async () => {

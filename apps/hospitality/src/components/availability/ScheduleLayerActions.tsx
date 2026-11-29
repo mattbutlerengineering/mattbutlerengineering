@@ -97,7 +97,7 @@ function ScheduleActions(props: ScheduleActionsProps) {
   const { target, edit, editScope, date, day, venueId, state, waiting, reasonId } = props;
   const { t } = useTranslation();
   const offerUndo = useAvailabilityUndo();
-  const rowSave = useScheduleSave(props.onStale, "availabilitySpecial.rowStranded");
+  const rowSave = useScheduleSave("availabilitySpecial.rowStranded");
   const [step, setStep] = useState<"scope" | "remove" | null>(null);
   const editBlocked = props.editBlockedId !== undefined;
   const editWaiting = waiting || editBlocked;
@@ -285,7 +285,6 @@ export function UseScheduleRuleActions(props: LayerRuleActionsProps & { readonly
             setChanging(false);
             props.onFinished();
           }}
-          onStale={props.onStale}
         />
       )}
     </ScheduleActions>

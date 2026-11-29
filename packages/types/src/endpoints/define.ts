@@ -37,6 +37,7 @@ export interface EndpointDefinition<
   Query extends z.ZodObject | undefined = z.ZodObject | undefined,
   Body extends z.ZodType | undefined = z.ZodType | undefined,
   R extends EndpointResponses = EndpointResponses,
+  Headers extends z.ZodObject | undefined = z.ZodObject | undefined,
 > {
   readonly method: M;
   /** Absolute path in Fastify syntax, e.g. /api/v1/guests/:id (prefix included). */
@@ -44,6 +45,13 @@ export interface EndpointDefinition<
   readonly params?: Params;
   readonly query?: Query;
   readonly body?: Body;
+  /**
+   * Request headers the route reads, e.g. `{ "x-session-id": z.string() }`.
+   * Names must be lower-case: Node lower-cases incoming header names, and a
+   * Fastify app with a custom validator compiler (the reservations test
+   * harness) does not lower-case schema keys for you.
+   */
+  readonly headers?: Headers;
   readonly responses: R;
 }
 
@@ -67,15 +75,32 @@ type SuccessKey<R> = Extract<keyof R, SuccessStatus>;
 type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 
 type ParamsSchemaOf<D> = D extends { readonly params: infer X extends z.ZodObject } ? X : undefined;
+type HeadersSchemaOf<D> = D extends { readonly headers: infer X extends z.ZodObject }
+  ? X
+  : undefined;
 type ResponsesOf<D> = D extends { readonly responses: infer X } ? X : never;
+
+/** Every declared header name must be lower-case (see `EndpointDefinition.headers`). */
+type HeaderNamesCheck<D> =
+  HeadersSchemaOf<D> extends z.ZodObject<infer Shape>
+    ? SameKeys<keyof Shape & string, Lowercase<keyof Shape & string>>
+    : true;
 
 /**
  * Compile-time contract checks, surfaced as a required extra argument whose
  * label names the violation (`Expected 2 arguments, but got 1` + the label):
  * `params` keys must equal the path's `:segments`, and there must be exactly
- * one 2xx response, and that response must not be a `problem()`.
+ * one 2xx response, and that response must not be a `problem()`, and every
+ * declared header name must be lower-case.
  */
-type DefinitionCheck<D extends AnyEndpointDefinition> = [PathParamNames<D["path"]>] extends [never]
+type DefinitionCheck<D extends AnyEndpointDefinition> =
+  HeaderNamesCheck<D> extends true
+    ? PathAndSuccessCheck<D>
+    : [header_names_must_be_lowercase: never];
+
+type PathAndSuccessCheck<D extends AnyEndpointDefinition> = [PathParamNames<D["path"]>] extends [
+  never,
+]
   ? ParamsSchemaOf<D> extends z.ZodObject
     ? [params_declared_but_path_has_no_segment: never]
     : SuccessCheck<ResponsesOf<D>>
@@ -145,11 +170,19 @@ type Simplify<T> = { [K in keyof T]: T[K] } & {};
 
 type Declared<K extends string, S, T> = S extends z.ZodType ? { [P in K]: T } : unknown;
 
+/** `headers` is required when any declared header is; optional when all are. */
+type DeclaredHeaders<S> = S extends z.ZodObject
+  ? object extends z.input<S>
+    ? { headers?: z.input<S> }
+    : { headers: z.input<S> }
+  : unknown;
+
 /** What a caller supplies: only the keys the definition declares. */
 export type EndpointInput<D extends AnyEndpointDefinition> = Simplify<
   Declared<"params", ParamsOf<D>, z.input<NonNullable<ParamsOf<D>>>> &
     Declared<"query", QueryOf<D>, z.input<NonNullable<QueryOf<D>>>> &
-    Declared<"body", BodyOf<D>, z.input<NonNullable<BodyOf<D>>>>
+    Declared<"body", BodyOf<D>, z.input<NonNullable<BodyOf<D>>>> &
+    DeclaredHeaders<HeadersSchemaOf<D>>
 >;
 
 type BodyOutput<Resp> = Resp extends { body: infer B }
@@ -173,10 +206,12 @@ type ReplyOf<R> =
  * runs (e.g. `page: "1"`). `Reply` is the union of every declared body plus
  * `ProblemDetails`; it is omitted for a body-less (204) success so
  * `reply.code(204).send()` type-checks, as today's hand-written routes do.
+ * `Headers` types the declared keys of `request.headers`.
  */
 export type EndpointRouteGeneric<D extends AnyEndpointDefinition> = Simplify<
   Declared<"Params", ParamsOf<D>, z.output<NonNullable<ParamsOf<D>>>> &
     Declared<"Querystring", QueryOf<D>, z.output<NonNullable<QueryOf<D>>>> &
     Declared<"Body", BodyOf<D>, z.output<NonNullable<BodyOf<D>>>> &
+    Declared<"Headers", HeadersSchemaOf<D>, z.output<NonNullable<HeadersSchemaOf<D>>>> &
     (EndpointSuccess<D> extends undefined ? unknown : { Reply: ReplyOf<ResponsesOf<D>> })
 >;

@@ -53,6 +53,12 @@ describe("service-night structure", () => {
     expect(ROADMAP.map((idea) => idea.id)).not.toContain("regularsClub");
   });
 
+  it("shows the Headless Venue as shipped in the assistant scene, not on the roadmap", () => {
+    const assistant = SCENES.find((scene) => scene.id === "assistant");
+    expect(assistant?.claims).toContainEqual({ id: "headlessVenue", status: "shipped" });
+    expect(ROADMAP.map((idea) => idea.id)).not.toContain("headlessVenue");
+  });
+
   it("turns the lights down from doors until after hours and up again for morning", () => {
     expect(Object.fromEntries(SCENES.map((scene) => [scene.id, skyThemeFor(scene.id)]))).toEqual({
       hero: "light",

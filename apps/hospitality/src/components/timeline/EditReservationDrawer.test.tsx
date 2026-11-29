@@ -267,6 +267,19 @@ describe("EditReservationDrawer", () => {
     expect(defaultProps.onSave).not.toHaveBeenCalled();
   });
 
+  it("should show error for party size with trailing garbage instead of truncating it", async () => {
+    render(<EditReservationDrawer {...defaultProps} />);
+    const input = screen.getByLabelText("Party Size") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "4.5" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Party size must be a positive number.")).toBeDefined();
+    });
+    expect(defaultProps.onSave).not.toHaveBeenCalled();
+  });
+
   it("should show error when end time is before start time", async () => {
     render(<EditReservationDrawer {...defaultProps} />);
     const startInput = screen.getByLabelText("Start Time") as HTMLInputElement;

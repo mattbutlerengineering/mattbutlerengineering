@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withSharedSchemaCompilers } from "./shared-schema-compilers.js";
+import { compileDeferredSchemas, withSharedSchemaCompilers } from "./shared-schema-compilers.js";
 
 type RouteSchemaDef = {
   schema: unknown;
@@ -111,6 +111,48 @@ describe("withSharedSchemaCompilers", () => {
     expect(forName({ partySize: 2 })).toBe(false);
   });
 
+  it("reuses one compiled validator after a shared schema's `type` union is reordered", () => {
+    const { buildValidator, buildSerializer } = compilers();
+    // fast-json-stringify reorders a multi-type `type` union IN PLACE while
+    // building a serialiser (`schema.type.sort(...)`, index.js:859), and the
+    // external schemas Fastify hands over are the module-level objects every
+    // buildApp() registers — so the SAME registered schema serialises as
+    // ["null","string"] on one build and ["string","null"] on the next.
+    // Keying the scope on the raw serialisation therefore invalidates every
+    // entry for that scope on the next buildApp(), and all ~600 route schemas
+    // recompile (measured: app.ready() 1.4s instead of 70ms).
+    const before = { Table: { $id: "Table", properties: { name: { type: ["null", "string"] } } } };
+    const after = { Table: { $id: "Table", properties: { name: { type: ["string", "null"] } } } };
+
+    const first = buildValidator(before, { customOptions: {} })({
+      schema: structuredClone(BODY_SCHEMA),
+      httpPart: "body",
+    });
+    const second = buildValidator(after, { customOptions: {} })({
+      schema: structuredClone(BODY_SCHEMA),
+      httpPart: "body",
+    });
+    expect(second).toBe(first);
+
+    const firstSerializer = buildSerializer(before, {})({ schema: structuredClone(BODY_SCHEMA) });
+    const secondSerializer = buildSerializer(after, {})({ schema: structuredClone(BODY_SCHEMA) });
+    expect(secondSerializer).toBe(firstSerializer);
+  });
+
+  it("still keeps validators separate when the external schemas really differ", () => {
+    const { buildValidator } = compilers();
+    const withName = buildValidator(
+      { Table: { $id: "Table", properties: { name: { type: "string" } } } },
+      { customOptions: {} }
+    )({ schema: structuredClone(BODY_SCHEMA), httpPart: "body" });
+    const withLabel = buildValidator(
+      { Table: { $id: "Table", properties: { label: { type: "string" } } } },
+      { customOptions: {} }
+    )({ schema: structuredClone(BODY_SCHEMA), httpPart: "body" });
+
+    expect(withLabel).not.toBe(withName);
+  });
+
   it("keeps validators separate per external-schema scope", () => {
     const { buildValidator } = compilers();
     const plain = buildValidator(
@@ -129,5 +171,69 @@ describe("withSharedSchemaCompilers", () => {
     });
 
     expect(coerced).not.toBe(plain);
+  });
+
+  it("reports a failed validation's details on the function Fastify holds", () => {
+    const { buildValidator } = compilers();
+    const validate = buildValidator(
+      {},
+      { customOptions: {} }
+    )({ schema: structuredClone(BODY_SCHEMA), httpPart: "body" }) as ValidateFn;
+
+    // Fastify reads `validate.errors` right after a `false` (Ajv's convention).
+    expect(validate({ partySize: 0 })).toBe(false);
+    expect(validate.errors).toEqual([
+      expect.objectContaining({ keyword: "minimum", instancePath: "/partySize" }),
+    ]);
+
+    // A later valid call clears them, as the compiled Ajv function does.
+    expect(validate({ partySize: 2 })).toBe(true);
+    expect(validate.errors).toBeNull();
+  });
+
+  it("coerces a root-level body in place, as the compiled Ajv function does under Fastify", () => {
+    const { buildValidator } = compilers();
+    const validate = buildValidator(
+      {},
+      { customOptions: { coerceTypes: true } }
+    )({ schema: { type: "integer" }, httpPart: "body" }) as ValidateFn & {
+      schemaEnv?: unknown;
+      (data: unknown, ctx: { parentData: unknown; parentDataProperty: string }): unknown;
+    };
+
+    // Fastify passes the parent only to a validator that carries Ajv's `schemaEnv`
+    // (lib/validation.js); without both, a root scalar is validated but never replaced.
+    expect(validate.schemaEnv).toBeTruthy();
+    const request = { body: "5" as unknown };
+    expect(validate(request.body, { parentData: request, parentDataProperty: "body" })).toBe(true);
+    expect(request.body).toBe(5);
+  });
+
+  it("serializes through the deferred serializer exactly as the compiled one would", () => {
+    const { buildSerializer } = compilers();
+    const serialize = buildSerializer({}, {})({ schema: structuredClone(BODY_SCHEMA) });
+
+    // fast-json-stringify drops keys the schema does not declare.
+    expect(serialize({ partySize: 2, secret: "x" })).toBe('{"partySize":2}');
+  });
+
+  // Declared last: it leaves a broken schema in this worker's deferred list.
+  it("defers a broken schema to first use, and compileDeferredSchemas names its route", () => {
+    const { buildValidator } = compilers();
+    const broken = {
+      schema: { type: "object", properties: { partySize: { type: "not-a-json-type" } } },
+      method: "POST",
+      url: "/api/v1/broken-for-this-test",
+      httpPart: "body",
+    };
+
+    // Building does not compile, so it does not throw...
+    const validate = buildValidator({}, { customOptions: {} })(broken) as ValidateFn;
+    // ...the first request to the route does...
+    expect(() => validate({ partySize: 2 })).toThrow(/schema is invalid/);
+    // ...and so does the one place that forces every deferred compile.
+    expect(() => compileDeferredSchemas()).toThrow(
+      /Failed building the schema for POST \/api\/v1\/broken-for-this-test \(body\)/
+    );
   });
 });

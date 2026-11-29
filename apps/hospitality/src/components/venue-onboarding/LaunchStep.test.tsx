@@ -140,7 +140,7 @@ describe("LaunchStep", () => {
   it("says under the Guest preview where these hours are changed after launch", () => {
     renderLaunchStep();
 
-    expect(screen.getByText("Change these later in Availability → Schedules.")).toBeTruthy();
+    expect(screen.getByText("Change these later in Availability → Regular hours.")).toBeTruthy();
   });
 
   it("prints the service's own defaults for blank settings: no limit ahead, a party of 8", () => {
@@ -348,6 +348,22 @@ describe("LaunchStep", () => {
 
     expect(screen.getByText("Retry picks up at Venue.")).toBeTruthy();
     expect(screen.queryByText(/Your venue is saved/)).toBeNull();
+  });
+
+  it("shows the message with no Retry when the account may not create another venue (#9942)", () => {
+    const launch: LaunchProgress = {
+      ...INITIAL_LAUNCH_PROGRESS,
+      failedStage: "venue",
+      errorKind: "venueNotPermitted",
+      errorMessage: "Your account already manages a venue.",
+    };
+    renderLaunchStep({ launch, onRetry: vi.fn() });
+
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Your account already manages a venue."
+    );
+    expect(screen.queryByText("Retry")).toBeNull();
+    expect(screen.queryByText(/Retry picks up at/)).toBeNull();
   });
 
   it("does not render ErrorRetryBanner when onRetry is not provided, even with a failedStage", () => {

@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../app.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
 
 vi.mock("../services/database.js", async () => {
@@ -43,7 +44,12 @@ describe("Floor plan section routes", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // One app per file: the section service is an injected mock reset per test,
+  // and the global rate-limit bucket is rotated per test (perTestClientIp). The
+  // 403 test builds its own app because its membership lookup is baked in.
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
@@ -55,11 +61,19 @@ describe("Floor plan section routes", () => {
       services: { floorPlanSectionService: svc as never },
     });
     await app.ready();
+    ({ nextTest } = perTestClientIp(app));
   });
 
-  afterEach(async () => {
-    await app.close();
+  beforeEach(() => {
+    nextTest();
+  });
+
+  afterEach(() => {
     vi.resetAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
     process.env = originalEnv;
   });
 
@@ -252,5 +266,298 @@ describe("Floor plan section routes", () => {
       payload: { tableIds: ["foreign"] },
     });
     expect(bad.statusCode).toBe(404);
+  });
+
+  // Wire-contract pins for the move onto typed endpoint definitions (#9657):
+  // exact bodies (key order included), so a serializer or status change cannot
+  // pass unnoticed.
+  describe("wire contract", () => {
+    /** A section in the key order `mapSection` emits (the service's real output). */
+    const sectionWith = (floorMaterial: string | null) => {
+      const { createdAt, updatedAt, ...head } = section;
+      return { ...head, floorMaterial, createdAt, updatedAt };
+    };
+    const fullSection = sectionWith("hardwood");
+    const table = {
+      id: "t1",
+      name: "T1",
+      tableNumber: "1",
+      capacity: 4,
+      minCovers: 1,
+      maxCovers: null,
+      location: null,
+      isActive: true,
+      priority: 0,
+      status: "AVAILABLE",
+      venueId: "venue-1",
+      floorPlanId: "fp-1",
+      sectionId: "sec-1",
+      shapeMetadata: {
+        x: 10,
+        y: 20,
+        width: 60,
+        height: 40,
+        rotation: 90,
+        shape: "rectangle",
+        color: "#112233",
+      },
+      createdAt: "2026-10-22T00:00:00.000Z",
+      updatedAt: "2026-10-22T00:00:00.000Z",
+    };
+
+    it("lists sections as the exact JSON body, with a set and an unset floor material", async () => {
+      svc.list.mockResolvedValueOnce([fullSection, sectionWith(null)]);
+
+      const res = await app.inject({ method: "GET", url: `${URL_}${Q}`, headers: ADMIN });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.headers["content-type"]).toBe("application/json; charset=utf-8");
+      expect(res.body).toBe(JSON.stringify({ data: [fullSection, sectionWith(null)] }));
+      expect(svc.list).toHaveBeenCalledWith("venue-1", undefined);
+    });
+
+    it("answers create (201), update and reorder with the exact section bodies", async () => {
+      svc.create.mockResolvedValueOnce(fullSection);
+      svc.update.mockResolvedValueOnce(section);
+      svc.reorder.mockResolvedValueOnce([fullSection, section]);
+
+      const created = await app.inject({
+        method: "POST",
+        url: `${URL_}${Q}`,
+        headers: ADMIN,
+        payload: { floorPlanId: "fp-1", name: "Patio" },
+      });
+      const updated = await app.inject({
+        method: "PATCH",
+        url: `${URL_}/sec-1${Q}`,
+        headers: ADMIN,
+        payload: { color: "#3366cc" },
+      });
+      const reordered = await app.inject({
+        method: "PUT",
+        url: `${URL_}/order${Q}`,
+        headers: ADMIN,
+        payload: { floorPlanId: "fp-1", ids: ["sec-1", "sec-2"] },
+      });
+
+      expect(created.statusCode).toBe(201);
+      expect(created.body).toBe(JSON.stringify({ data: fullSection }));
+      expect(updated.statusCode).toBe(200);
+      expect(updated.body).toBe(JSON.stringify({ data: section }));
+      expect(reordered.statusCode).toBe(200);
+      expect(reordered.body).toBe(JSON.stringify({ data: [fullSection, section] }));
+    });
+
+    it("answers a table assignment with the exact table bodies", async () => {
+      const bare = { ...table, id: "t2", sectionId: null, shapeMetadata: null };
+      svc.assignTables.mockResolvedValueOnce([table, bare]);
+
+      const res = await app.inject({
+        method: "PUT",
+        url: `${URL_}/sec-1/tables${Q}`,
+        headers: ADMIN,
+        payload: { tableIds: ["t1", "t2"] },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toBe(JSON.stringify({ data: [table, bare] }));
+    });
+
+    it("passes unknown body keys through to the service", async () => {
+      svc.create.mockResolvedValueOnce(section);
+
+      await app.inject({
+        method: "POST",
+        url: `${URL_}${Q}`,
+        headers: ADMIN,
+        payload: { floorPlanId: "fp-1", name: "Patio", extra: 1 },
+      });
+
+      expect(svc.create.mock.calls[0]).toMatchInlineSnapshot(`
+        [
+          "venue-1",
+          {
+            "extra": 1,
+            "floorPlanId": "fp-1",
+            "name": "Patio",
+          },
+        ]
+      `);
+    });
+
+    it("answers an empty 204 on delete", async () => {
+      svc.delete.mockResolvedValueOnce(true);
+
+      const res = await app.inject({ method: "DELETE", url: `${URL_}/sec-1${Q}`, headers: ADMIN });
+
+      expect(res.statusCode).toBe(204);
+      expect(res.body).toBe("");
+    });
+
+    it("answers the 400 problem body for a missing venueId", async () => {
+      const res = await app.inject({ method: "GET", url: URL_, headers: ADMIN });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'venueId' must have required property 'venueId'",
+          "details": {
+            "validation": [
+              {
+                "instancePath": "",
+                "keyword": "required",
+                "message": "must have required property 'venueId'",
+                "params": {
+                  "missingProperty": "venueId",
+                },
+                "schemaPath": "#/required",
+              },
+            ],
+          },
+          "instance": "/api/v1/floor-plan-sections",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+    });
+
+    it("answers the 401 problem body", async () => {
+      const res = await app.inject({ method: "DELETE", url: `${URL_}/sec-1${Q}` });
+
+      expect(res.statusCode).toBe(401);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Missing or invalid authorization header",
+          "status": 401,
+          "title": "Unauthorized",
+          "type": "about:blank",
+        }
+      `);
+      expect(svc.delete).not.toHaveBeenCalled();
+    });
+
+    it("answers the 403 problem body to a non-member", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: {
+          sub: "auth0|outsider",
+          iss: "https://test.auth0.com/",
+          aud: "https://api.example.com",
+          permissions: [],
+        },
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      const scoped = await buildApp({
+        logger: false,
+        venueMembershipLookup: vi.fn<VenueMembershipLookup>().mockResolvedValue(false),
+        services: { floorPlanSectionService: svc as never },
+      });
+      await scoped.ready();
+
+      const res = await scoped.inject({
+        method: "PUT",
+        url: `${URL_}/sec-1/tables${Q}`,
+        headers: { authorization: "Bearer outsider-token" },
+        payload: { tableIds: [] },
+      });
+      await scoped.close();
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "You do not have access to this venue",
+          "status": 403,
+          "title": "Forbidden",
+          "type": "about:blank",
+        }
+      `);
+      expect(svc.assignTables).not.toHaveBeenCalled();
+    });
+
+    it("answers each route's 404 problem body", async () => {
+      svc.create.mockResolvedValueOnce(null);
+      svc.update.mockResolvedValueOnce(null);
+      svc.delete.mockResolvedValueOnce(false);
+      svc.reorder.mockResolvedValueOnce(null);
+      svc.assignTables.mockResolvedValueOnce(null);
+
+      const responses = await Promise.all([
+        app.inject({
+          method: "POST",
+          url: `${URL_}${Q}`,
+          headers: ADMIN,
+          payload: { floorPlanId: "other", name: "Patio" },
+        }),
+        app.inject({
+          method: "PATCH",
+          url: `${URL_}/nope${Q}`,
+          headers: ADMIN,
+          payload: { name: "Bar" },
+        }),
+        app.inject({ method: "DELETE", url: `${URL_}/nope${Q}`, headers: ADMIN }),
+        app.inject({
+          method: "PUT",
+          url: `${URL_}/order${Q}`,
+          headers: ADMIN,
+          payload: { floorPlanId: "fp-1", ids: ["foreign"] },
+        }),
+        app.inject({
+          method: "PUT",
+          url: `${URL_}/nope/tables${Q}`,
+          headers: ADMIN,
+          payload: { tableIds: ["t1"] },
+        }),
+      ]);
+
+      expect(responses.map((res) => [res.statusCode, res.json()])).toMatchInlineSnapshot(`
+        [
+          [
+            404,
+            {
+              "detail": "Floor plan not found",
+              "status": 404,
+              "title": "Not Found",
+              "type": "about:blank",
+            },
+          ],
+          [
+            404,
+            {
+              "detail": "Floor plan section not found",
+              "status": 404,
+              "title": "Not Found",
+              "type": "about:blank",
+            },
+          ],
+          [
+            404,
+            {
+              "detail": "Floor plan section not found",
+              "status": 404,
+              "title": "Not Found",
+              "type": "about:blank",
+            },
+          ],
+          [
+            404,
+            {
+              "detail": "Floor plan section not found",
+              "status": 404,
+              "title": "Not Found",
+              "type": "about:blank",
+            },
+          ],
+          [
+            404,
+            {
+              "detail": "Section or table not found in this floor plan",
+              "status": 404,
+              "title": "Not Found",
+              "type": "about:blank",
+            },
+          ],
+        ]
+      `);
+    });
   });
 });

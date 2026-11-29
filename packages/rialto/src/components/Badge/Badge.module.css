@@ -42,28 +42,48 @@
 
 /* ── Accent (gold — selected/active state) ───── */
 .accent {
-  background: linear-gradient(180deg, rgb(196 146 42 / 0.16) 0%, rgb(196 146 42 / 0.08) 100%);
+  background: linear-gradient(
+    180deg,
+    var(--rialto-accent-muted) 0%,
+    color-mix(in srgb, var(--rialto-accent) 6%, var(--rialto-surface-elevated)) 100%
+  );
   color: var(--rialto-text-primary);
-  border: 1px solid rgb(196 146 42 / 0.25);
+  border: 1px solid color-mix(in srgb, var(--rialto-accent) 30%, var(--rialto-surface-elevated));
 }
 
 /* ── Success ─────────────────────────────────── */
 .success {
-  background: linear-gradient(180deg, rgb(122 138 60 / 0.14) 0%, rgb(122 138 60 / 0.06) 100%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rialto-success) 12%, var(--rialto-surface-elevated)) 0%,
+    color-mix(in srgb, var(--rialto-success) 6%, var(--rialto-surface-elevated)) 100%
+  );
   color: var(--rialto-success);
-  border: 1px solid rgb(122 138 60 / 0.2);
+  border: 1px solid color-mix(in srgb, var(--rialto-success) 25%, var(--rialto-surface-elevated));
 }
 
 /* ── Warning ─────────────────────────────────── */
 .warning {
-  background: linear-gradient(180deg, rgb(184 134 42 / 0.14) 0%, rgb(184 134 42 / 0.06) 100%);
-  color: var(--rialto-warning);
-  border: 1px solid rgb(184 134 42 / 0.2);
+  background: linear-gradient(
+    180deg,
+    var(--rialto-warning-muted) 0%,
+    color-mix(in srgb, var(--rialto-warning) 6%, var(--rialto-surface-elevated)) 100%
+  );
+  /* Pure --rialto-warning on its own tint is under 4.5:1 in light theme;
+     deepen toward text-primary to keep the hue and meet AA (#10358). */
+  color: color-mix(in srgb, var(--rialto-warning) 80%, var(--rialto-text-primary));
+  border: 1px solid color-mix(in srgb, var(--rialto-warning) 25%, var(--rialto-surface-elevated));
 }
 
 /* ── Error ───────────────────────────────────── */
 .error {
-  background: linear-gradient(180deg, rgb(184 74 60 / 0.14) 0%, rgb(184 74 60 / 0.06) 100%);
-  color: var(--rialto-error);
-  border: 1px solid rgb(184 74 60 / 0.2);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rialto-error) 12%, var(--rialto-surface-elevated)) 0%,
+    color-mix(in srgb, var(--rialto-error) 6%, var(--rialto-surface-elevated)) 100%
+  );
+  /* Pure --rialto-error on its own tint is under 4.5:1 in dark theme, where
+     text-primary is the lighter colour: the same mix lifts it there (#10358). */
+  color: color-mix(in srgb, var(--rialto-error) 80%, var(--rialto-text-primary));
+  border: 1px solid color-mix(in srgb, var(--rialto-error) 25%, var(--rialto-surface-elevated));
 }

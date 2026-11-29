@@ -25,9 +25,9 @@
   /* Focusable only so a click on it keeps focus inside; it is not a control. */
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow:
-    0 24px 80px rgb(0 0 0 / 0.25),
-    0 8px 24px rgb(0 0 0 / 0.15),
-    0 0 1px rgb(0 0 0 / 0.2);
+    0 24px 80px color-mix(in srgb, var(--rialto-overlay) 50%, transparent),
+    0 8px 24px color-mix(in srgb, var(--rialto-overlay) 30%, transparent),
+    0 0 1px color-mix(in srgb, var(--rialto-overlay) 40%, transparent);
 }
 
 /* `.panel` composes `.glass`. The dark glass fill is rgb(42 39 37 / 0.9) at
@@ -114,11 +114,11 @@
 }
 
 .item:hover {
-  background: rgb(196 146 42 / 0.06);
+  background: var(--rialto-plum-muted);
 }
 
 .item[data-active="true"] {
-  background: rgb(196 146 42 / 0.12);
+  background: var(--rialto-plum-muted);
 }
 
 .item[data-active="true"] .itemLabel {

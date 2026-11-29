@@ -7,6 +7,8 @@ import type { AvailabilityConfig, AvailabilityConfigState } from "@mbe/types";
 
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }) }));
 const save = vi.hoisted(() => vi.fn());
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 vi.mock("../hooks/useAvailability.js", () => ({
   useSaveAvailabilityConfig: () => ({ mutateAsync: save, isPending: false }),
   useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn() }),
@@ -220,6 +222,18 @@ describe("AvailabilityHoursPage", () => {
     expect(saveButton()).toBeEnabled();
   });
 
+  it("keeps the heading outline in order once the draft's guest preview shows (#10379)", async () => {
+    renderPage(scopeOf());
+    fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-02" } });
+    const preview = await screen.findByRole("heading", { name: "Guest preview" });
+    // Under the page's h1, not the h3 it is inside a dialog's h2.
+    expect(preview.tagName).toBe("H2");
+    const levels = screen.getAllByRole("heading").map((h) => Number(h.tagName.slice(1)));
+    levels.forEach((level, i) => {
+      if (i > 0) expect(level - levels[i - 1]!).toBeLessThanOrEqual(1);
+    });
+  });
+
   it("puts Save within 6 Tab presses of the open service's closing time", async () => {
     // Walkthrough 10's venue: Dinner every day, on the shared days, beside Lunch on weekdays.
     let n = 0;
@@ -254,7 +268,7 @@ describe("AvailabilityHoursPage", () => {
     fireEvent.click(lunchMonday());
     fireEvent.click(saveButton());
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    expect(offerUndo).toHaveBeenCalledWith("Regular week changed from Oct 25", {
+    expect(offerUndo).toHaveBeenCalledWith("Regular hours changed from Oct 25", {
       version: 8,
       changeId: "chg",
     });
@@ -279,8 +293,7 @@ describe("AvailabilityHoursPage", () => {
         },
       })
     );
-    const refresh = vi.fn();
-    const { router, update } = renderPage(scopeOf({ refresh }));
+    const { router, update } = renderPage(scopeOf());
     fireEvent.click(lunchMonday());
     fireEvent.click(saveButton());
     await waitFor(() => expect(refresh).toHaveBeenCalled());
@@ -385,5 +398,44 @@ describe("AvailabilityHoursPage", () => {
   it("shows a loading state while the hours load", () => {
     renderPage(scopeOf({ state: null, load: "loading" }));
     expect(screen.getByRole("status", { name: "Loading regular hours" })).toBeInTheDocument();
+  });
+
+  // #10384: stacked (a phone), the bar sits after the draft's notes and preview so its bottom-stuck
+  // rule keeps it in view while they are read; side by side (wide) it stays the form's next Tab stop.
+  describe("save bar placement (#10384)", () => {
+    const realObserver = globalThis.ResizeObserver;
+    const widthOf = (width: number) => {
+      globalThis.ResizeObserver = class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe() {
+          this.callback([{ contentRect: { width } } as ResizeObserverEntry], this as never);
+        }
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+    };
+    afterEach(() => {
+      globalThis.ResizeObserver = realObserver;
+    });
+    const follows = (a: HTMLElement, b: HTMLElement) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    it("follows the draft notes on a narrow page once the form is dirty", () => {
+      widthOf(343);
+      renderPage(scopeOf());
+      fireEvent.click(lunchMonday());
+      expect(
+        follows(screen.getByTestId("draft-notes"), screen.getByTestId("editor-save-bar"))
+      ).toBe(true);
+    });
+
+    it("stays the form's next Tab stop, before the notes, on a wide page", () => {
+      widthOf(1100);
+      renderPage(scopeOf());
+      fireEvent.click(lunchMonday());
+      expect(
+        follows(screen.getByTestId("editor-save-bar"), screen.getByTestId("draft-notes"))
+      ).toBe(true);
+    });
   });
 });

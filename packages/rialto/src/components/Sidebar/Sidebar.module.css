@@ -70,18 +70,18 @@
 }
 
 .item:hover {
-  background: rgb(196 146 42 / 0.06);
+  background: var(--rialto-plum-muted);
   color: var(--rialto-text-primary);
 }
 
 .itemActive {
-  background: var(--rialto-accent-muted);
+  background: var(--rialto-plum-muted);
   color: var(--rialto-text-primary);
   box-shadow: inset 3px 0 0 var(--rialto-accent);
 }
 
 .itemActive:hover {
-  background: var(--rialto-accent-muted);
+  background: var(--rialto-plum-muted);
   color: var(--rialto-text-primary);
 }
 

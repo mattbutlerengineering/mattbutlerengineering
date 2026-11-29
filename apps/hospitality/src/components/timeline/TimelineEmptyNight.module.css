@@ -6,7 +6,7 @@
  */
 .overlay {
   position: absolute;
-  inset-block-start: var(--timeline-header-height, 40px);
+  inset-block-start: var(--timeline-header-height, 68px);
   inset-block-end: 0;
   inset-inline-start: var(--timeline-table-column-width, 120px);
   inset-inline-end: 0;

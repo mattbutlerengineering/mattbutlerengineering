@@ -131,16 +131,16 @@ describe("classifyVisualToleranceChange", () => {
   });
 });
 
-describe("ci.yml wiring — visual-tolerance step of repo-checks (#4711, #10010)", () => {
+describe("ci.yml wiring — visual-tolerance step of static-checks (#4711, #10010, #10012)", () => {
   it("defines a step that runs check-visual-tolerance-change.mjs", () => {
     expect(CI_WORKFLOW).toContain("scripts/check-visual-tolerance-change.mjs");
   });
 
-  it("CI Gate's needs: list depends on the repo-checks job, which runs the visual-tolerance step", () => {
+  it("CI Gate's needs: list depends on the static-checks job, which runs the visual-tolerance step", () => {
     const ciGateIndex = CI_WORKFLOW.indexOf("ci-gate:");
     expect(ciGateIndex).toBeGreaterThan(-1);
     const needsBlock = CI_WORKFLOW.slice(ciGateIndex, ciGateIndex + 700);
-    expect(needsBlock).toMatch(/repo-checks/);
+    expect(needsBlock).toMatch(/static-checks/);
   });
 
   it("CI Gate's gate-check step fails the gate on a visual-tolerance step failure", () => {
@@ -148,7 +148,7 @@ describe("ci.yml wiring — visual-tolerance step of repo-checks (#4711, #10010)
     expect(gateCheckIndex).toBeGreaterThan(-1);
     const gateCheckBlock = CI_WORKFLOW.slice(gateCheckIndex, gateCheckIndex + 2500);
     // The step hands the whole `needs` context (which includes
-    // repo-checks, asserted above) to the fail-closed module.
+    // static-checks, asserted above) to the fail-closed module.
     expect(gateCheckBlock).toMatch(/NEEDS_JSON:\s*\$\{\{\s*toJSON\(needs\)\s*\}\}/);
     expect(gateCheckBlock).toMatch(/node scripts\/ci-gate-required-results\.mjs/);
   });

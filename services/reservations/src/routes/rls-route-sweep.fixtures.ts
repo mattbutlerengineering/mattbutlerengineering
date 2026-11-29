@@ -1064,6 +1064,10 @@ const availabilityFixtures: Record<string, RouteFixture> = {
     (venueId) =>
       `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/trace?date=2026-10-01&partySize=2`
   ),
+  "GET /api/v1/venues/:id/availability/walk": okAvailabilityByParam(
+    (venueId) =>
+      `${AVAILABILITY_CONFIG_PREFIX}/${venueId}/availability/walk?date=2026-10-01&time=19:00&partySize=2`
+  ),
   // Read-only (the draft is never saved), so it may run against the shared
   // venues. The member leg proves the cross-venue denial; the Manager-role admission
   // is pinned by `venue-scope-manager.test.ts`.

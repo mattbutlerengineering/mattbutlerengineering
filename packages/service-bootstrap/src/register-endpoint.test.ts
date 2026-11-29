@@ -11,6 +11,7 @@ import {
   type AnyEndpointDefinition,
 } from "@mbe/types";
 import { registerEndpoint } from "./register-endpoint.js";
+import { errorHandlerPlugin } from "./error-handler.js";
 
 const getThing = defineEndpoint({
   method: "GET",
@@ -47,6 +48,16 @@ const lapsingThings = defineEndpoint({
   responses: {
     201: { body: z.object({ data: z.object({ email: z.string().nullable() }) }) },
   },
+});
+
+const releaseThing = defineEndpoint({
+  method: "DELETE",
+  path: "/v1/things/:id",
+  params: z.object({ id: z.string() }),
+  headers: z.object({
+    "x-session-id": z.string().describe("Session identifier used when creating the hold"),
+  }),
+  responses: { 200: { body: z.object({ success: z.boolean() }) } },
 });
 
 const docs = {
@@ -261,6 +272,105 @@ describe("registerEndpoint", () => {
         registerEndpoint(f, twoSuccesses, { docs, handler: async () => undefined as never })
       )
     ).rejects.toThrow(/exactly one 2xx/);
+  });
+
+  it("emits a declared headers schema as schema.headers, spelled as the holds routes hand-write it", async () => {
+    const { routes } = await boot((f) =>
+      registerEndpoint(f, releaseThing, { docs, handler: async () => ({ success: true }) })
+    );
+    const schema = routes.find((r) => r.method === "DELETE")!.schema as Record<string, unknown>;
+    expect(schema.headers).toEqual({
+      type: "object",
+      properties: {
+        "x-session-id": {
+          type: "string",
+          description: "Session identifier used when creating the hold",
+        },
+      },
+      required: ["x-session-id"],
+    });
+  });
+
+  it("answers a missing required header with the same 400 problem body as a hand-written header schema", async () => {
+    const handWrittenHeaders = {
+      type: "object",
+      required: ["x-session-id"],
+      properties: {
+        "x-session-id": {
+          type: "string",
+          description: "Session identifier used when creating the hold",
+        },
+      },
+    };
+    const instance = Fastify({ logger: false });
+    await instance.register(errorHandlerPlugin);
+    await instance.register(
+      async (plugin) => {
+        plugin.delete("/hand/:id", { schema: { headers: handWrittenHeaders } }, async () => ({
+          success: true,
+        }));
+        registerEndpoint(plugin, releaseThing, {
+          docs,
+          handler: async (request) => {
+            // The declared header is typed on request.headers.
+            const sessionId: string = request.headers["x-session-id"];
+            return { success: sessionId === "s1" };
+          },
+        });
+      },
+      { prefix: "/v1/things" }
+    );
+    await instance.ready();
+    app = instance;
+
+    const hand = await instance.inject({ method: "DELETE", url: "/v1/things/hand/t1" });
+    const typed = await instance.inject({ method: "DELETE", url: "/v1/things/t1" });
+    expect(typed.statusCode).toBe(400);
+    expect(hand.statusCode).toBe(400);
+    const { instance: typedInstance, ...typedBody } = typed.json();
+    const { instance: handInstance, ...handBody } = hand.json();
+    expect(typedInstance).toBe("/v1/things/t1");
+    expect(handInstance).toBe("/v1/things/hand/t1");
+    expect(typedBody).toEqual(handBody);
+    expect(typedBody).toMatchObject({ status: 400 });
+
+    const ok = await instance.inject({
+      method: "DELETE",
+      url: "/v1/things/t1",
+      headers: { "X-Session-Id": "s1" },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ success: true });
+  });
+
+  it("passes route config through to fastify.route unchanged", async () => {
+    const config = { rateLimit: { max: 20, timeWindow: "1 minute" } };
+    let seen: unknown;
+    const { app: instance, routes } = await boot((f) =>
+      registerEndpoint(f, getThing, {
+        docs,
+        config,
+        handler: async (request) => {
+          seen = request.routeOptions.config;
+          return { data: {} as never };
+        },
+      })
+    );
+    expect(routes.find((r) => r.method === "GET")!.config).toEqual(config);
+    await instance.inject({ method: "GET", url: "/v1/things/t1" });
+    expect(seen).toMatchObject(config);
+  });
+
+  it("throws at registration when a declared header name is not lower-case", async () => {
+    const shouting = {
+      method: "GET",
+      path: "/v1/things",
+      headers: z.object({ "X-Session-Id": z.string() }),
+      responses: { 200: { body: null } },
+    } as unknown as AnyEndpointDefinition;
+    await expect(
+      boot((f) => registerEndpoint(f, shouting, { docs, handler: async () => undefined as never }))
+    ).rejects.toThrow(/header names must be lower-case: \[X-Session-Id\]/);
   });
 
   it("throws at registration when a params key has no :segment in the path", async () => {

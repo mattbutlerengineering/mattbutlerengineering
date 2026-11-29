@@ -994,6 +994,39 @@ describe("sensors-registry", () => {
       });
     });
 
+    describe("lighthouse sensor previous collection (#10350)", () => {
+      const lighthouseRoot = (rows) => {
+        const root = mkdtempSync(join(tmpdir(), "lighthouse-prev-"));
+        mkdirSync(join(root, ".metrics-data"));
+        writeFileSync(
+          join(root, ".metrics-data", "lighthouse.jsonl"),
+          rows.map((r) => JSON.stringify(r)).join("\n") + "\n"
+        );
+        return root;
+      };
+      const sensor = () => SENSORS.find((s) => s.id === "lighthouse");
+
+      it("carries the row before the latest one, with its date and scores", () => {
+        const root = lighthouseRoot([
+          { date: "2026-11-16", routes: [{ url: "/a.html", performance: 0.8, a11y: 1 }] },
+          { date: "2026-11-23", routes: [{ url: "/a.html", performance: 0.9, a11y: 1 }] },
+        ]);
+        const data = sensor().collect({ root });
+        expect(data.surfaces[0].last_audit).toBe("2026-11-23");
+        expect(data.previous).toEqual({
+          collected_on: "2026-11-16",
+          surfaces: [{ url: "/a.html", scores: { performance: 0.8, a11y: 1 } }],
+        });
+      });
+
+      it("has no previous with only one collection", () => {
+        const root = lighthouseRoot([
+          { date: "2026-11-23", routes: [{ url: "/a.html", performance: 0.9 }] },
+        ]);
+        expect(sensor().collect({ root })).not.toHaveProperty("previous");
+      });
+    });
+
     it("flakyTests collects runs via ghClient.workflow.runs scoped to the CI workflow", () => {
       const ghClient = { workflow: { runs: vi.fn().mockReturnValue([]) } };
       const sensor = SENSORS.find((s) => s.id === "flakyTests");

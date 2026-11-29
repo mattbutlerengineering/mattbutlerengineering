@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../app.js";
+import { perTestClientIp } from "../test/per-test-client-ip.js";
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -28,26 +29,39 @@ describe("personal access token bearer (#9664)", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // One app for the file: the token service is an injected mock whose
+  // behaviour is set in beforeEach and reset after every test, and
+  // perTestClientIp gives each test its own rate-limit bucket.
+  let nextTest: () => void;
+
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
     delete process.env.AUTH_BYPASS_IN_TESTS;
+    app = await buildApp({ logger: false, services: { accessTokenService: tokens as never } });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  beforeEach(() => {
+    nextTest();
     tokens.authenticate.mockImplementation(async (t: string) => {
       if (t === "mbe_pat_valid") return { id: "tok-1", userSub: "auth0|me", write: false };
       if (t === "mbe_pat_writer") return { id: "tok-2", userSub: "auth0|me", write: true };
       return null;
     });
-    app = await buildApp({ logger: false, services: { accessTokenService: tokens as never } });
-    await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.resetAllMocks();
-    process.env = originalEnv;
   });
 
   it("rejects an unknown, revoked or expired token with 401", async () => {

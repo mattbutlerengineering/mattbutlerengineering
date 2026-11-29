@@ -29,18 +29,16 @@
 
 /* ── Header ──────────────────────────────────── */
 .thead {
-  background: linear-gradient(
-    180deg,
-    var(--rialto-surface-elevated) 0%,
-    var(--rialto-surface) 100%
-  );
+  background:
+    linear-gradient(var(--rialto-plum-muted), var(--rialto-plum-muted)),
+    linear-gradient(180deg, var(--rialto-surface-elevated) 0%, var(--rialto-surface) 100%);
 }
 
 .th {
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
-  color: var(--rialto-text-tertiary);
+  color: var(--rialto-text-secondary);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -106,7 +104,7 @@
 }
 
 .tr:hover {
-  background: rgb(196 146 42 / 0.06);
+  background: var(--rialto-plum-muted);
 }
 
 /* ── Striped rows ────────────────────────────── */
@@ -115,7 +113,7 @@
 }
 
 .striped .tr:nth-child(even):hover {
-  background: rgb(196 146 42 / 0.08);
+  background: var(--rialto-plum-muted);
 }
 
 /* ── Density ─────────────────────────────────── */

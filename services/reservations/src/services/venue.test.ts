@@ -32,7 +32,13 @@ vi.mock("./database.js", async () => {
   });
 });
 
-import { venueService, venueGroupService, VenueBootstrapForbiddenError } from "./venue.js";
+import {
+  venueService,
+  venueGroupService,
+  VenueBootstrapForbiddenError,
+  VenueCapReachedError,
+  MAX_VENUES_PER_ACCOUNT,
+} from "./venue.js";
 import { prisma } from "./database.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 
@@ -947,7 +953,10 @@ describe("venueService", () => {
       // re-check is the authority.
       const venueCreate = vi.fn();
       const membershipCreate = vi.fn();
-      const membershipCount = vi.fn().mockResolvedValue(1);
+      const membershipCount = vi
+        .fn()
+        .mockResolvedValueOnce(1) // holds a membership
+        .mockResolvedValueOnce(0); // none of them owner or manager
       vi.mocked(prisma.$transaction).mockImplementationOnce((async (
         fn: (tx: TxLike) => Promise<unknown>
       ) =>
@@ -967,8 +976,104 @@ describe("venueService", () => {
       ).rejects.toBeInstanceOf(VenueBootstrapForbiddenError);
 
       expect(membershipCount).toHaveBeenCalledWith({ where: { userSub: "auth0|raced" } });
+      expect(membershipCount).toHaveBeenCalledWith({
+        where: { userSub: "auth0|raced", role: { in: ["owner", "manager"] } },
+      });
       expect(venueCreate).not.toHaveBeenCalled();
       expect(membershipCreate).not.toHaveBeenCalled();
+    });
+
+    it("admits a non-admin who already owns or manages a venue and seeds them as owner of the new one (#10445)", async () => {
+      const created = makePrismaVenue();
+      const venueCreate = vi.fn().mockResolvedValue(created);
+      const membershipCreate = vi.fn().mockResolvedValue({
+        id: "vm-second",
+        userSub: "auth0|group-owner",
+        venueId: "venue-1",
+        role: "owner",
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      const membershipCount = vi.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(1);
+      vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+        fn: (tx: TxLike) => Promise<unknown>
+      ) =>
+        fn({
+          venue: { create: venueCreate },
+          venueMembership: { create: membershipCreate, count: membershipCount },
+          $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+          $executeRaw: makeTxExecuteRaw(),
+        })) as never);
+
+      await venueService.create(
+        { name: "Second Venue", slug: "second", ianaTimezone: "UTC" },
+        "auth0|group-owner",
+        { isAdmin: false }
+      );
+
+      expect(venueCreate).toHaveBeenCalled();
+      expect(membershipCreate).toHaveBeenCalledWith({
+        data: { userSub: "auth0|group-owner", venueId: "venue-1", role: "owner" },
+      });
+    });
+
+    describe("per-account venue cap (#10445)", () => {
+      function runWithOwnerCount(ownerCount: number, isAdmin: boolean) {
+        const venueCreate = vi.fn().mockResolvedValue(makePrismaVenue());
+        const membershipCreate = vi.fn().mockResolvedValue({
+          id: "vm",
+          userSub: "auth0|multi",
+          venueId: "venue-1",
+          role: "owner",
+          createdAt: NOW,
+          updatedAt: NOW,
+        });
+        // existing memberships, owner/manager memberships, owner memberships
+        const membershipCount = vi
+          .fn()
+          .mockResolvedValueOnce(ownerCount)
+          .mockResolvedValueOnce(ownerCount)
+          .mockResolvedValueOnce(ownerCount);
+        vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+          fn: (tx: TxLike) => Promise<unknown>
+        ) =>
+          fn({
+            venue: { create: venueCreate },
+            venueMembership: { create: membershipCreate, count: membershipCount },
+            $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+            $executeRaw: makeTxExecuteRaw(),
+          })) as never);
+        const result = venueService.create(
+          { name: "Nth Venue", slug: "nth", ianaTimezone: "UTC" },
+          "auth0|multi",
+          { isAdmin }
+        );
+        return { result, venueCreate, membershipCount };
+      }
+
+      it("allows the venue that brings a non-admin to the cap", async () => {
+        const { result, venueCreate, membershipCount } = runWithOwnerCount(
+          MAX_VENUES_PER_ACCOUNT - 1,
+          false
+        );
+        await expect(result).resolves.toBeDefined();
+        expect(venueCreate).toHaveBeenCalled();
+        expect(membershipCount).toHaveBeenCalledWith({
+          where: { userSub: "auth0|multi", role: "owner" },
+        });
+      });
+
+      it("refuses a non-admin already at the cap, inside the transaction", async () => {
+        const { result, venueCreate } = runWithOwnerCount(MAX_VENUES_PER_ACCOUNT, false);
+        await expect(result).rejects.toBeInstanceOf(VenueCapReachedError);
+        expect(venueCreate).not.toHaveBeenCalled();
+      });
+
+      it("does not apply the cap to a platform admin", async () => {
+        const { result, venueCreate } = runWithOwnerCount(MAX_VENUES_PER_ACCOUNT + 5, true);
+        await expect(result).resolves.toBeDefined();
+        expect(venueCreate).toHaveBeenCalled();
+      });
     });
 
     it("admits a non-admin whose membership count is still zero at commit time", async () => {

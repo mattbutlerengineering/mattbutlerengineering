@@ -56,8 +56,8 @@ flowchart TD
   gen --> config
   hospitality --> rialto
   hospitality --> api_client
-  hospitality --> availability
   hospitality --> auth
+  hospitality --> availability
   hospitality --> cancellation_policy
   hospitality --> rialto_catalog
   hospitality --> sentry

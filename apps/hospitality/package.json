@@ -17,7 +17,7 @@
     "test:a11y": "playwright test --config playwright.config.ts e2e/a11y.test.ts",
     "demo:serve": "VITE_AUTH_AUTHORITY=https://launch-demo.invalid VITE_AUTH_CLIENT_ID=launch-demo VITE_API_URL=http://localhost:3002 vite --port 3002 --strictPort",
     "size": "size-limit",
-    "size:check": "node scripts/check-chunk-coverage.mjs && node scripts/check-canvas-vendor-isolation.mjs && node scripts/check-landing-static-graph.mjs && size-limit"
+    "size:check": "node scripts/check-chunk-coverage.mjs && node scripts/check-canvas-vendor-isolation.mjs && node scripts/check-three-vendor-isolation.mjs && node scripts/check-landing-static-graph.mjs && size-limit"
   },
   "size-limit": [
     {
@@ -56,6 +56,11 @@
       "limit": "2.9 kB"
     },
     {
+      "name": "Availability saver + closures hook (one hoisted chunk, rollup names it for useClosures once useScheduleSave runs on the saver and every schedule surface shares it, #10402; 2.02 kB (2,021 B) measured)",
+      "path": "dist/assets/useClosures-*.js",
+      "limit": "2.4 kB"
+    },
+    {
       "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",
       "path": "dist/assets/ScheduleFormParts-*.js",
       "limit": "3 kB"
@@ -71,14 +76,39 @@
       "limit": "7.1 kB"
     },
     {
+      "name": "Regular week line (lazy chunk shared by the Special dates page and the old Availability page, #9944 S2c; 2.54 kB brotlied measured)",
+      "path": "dist/assets/regular-week-line-*.js",
+      "limit": "2.9 kB"
+    },
+    {
+      "name": "Special dates page (lazy chunk: the dates list and its editors, #9944 S2c; the old shared Special dates tab chunk folded into it once the Availability page stopped importing the tab, #9944 S6a; 9.38 kB (9,384 B) measured)",
+      "path": "dist/assets/AvailabilitySpecialDatesPage-*.js",
+      "limit": "10 kB"
+    },
+    {
       "name": "Closures and pauses page (lazy chunk: the grouped list, its row and outcome lines, and the Edit, Reopen, Resume, Restore and Retry wiring, availability-hub L3.2; 3.9 kB (3,904 B) measured)",
       "path": "dist/assets/AvailabilityClosuresPage-*.js",
       "limit": "4.5 kB"
     },
     {
+      "name": "Explain this day page (lazy chunk: the controls, the per-service time list and the reason copy built from the slot trace, #10047; 2.63 kB measured)",
+      "path": "dist/assets/AvailabilityExplainPage-*.js",
+      "limit": "3.2 kB"
+    },
+    {
+      "name": "Day drawer (a chunk of its own once the Calendar page and Explain this day both load it, #10047; 13.85 kB measured: code that was inside the Calendar page's chunk, not new weight)",
+      "path": "dist/assets/AvailabilityDayDrawer-*.js",
+      "limit": "14.8 kB"
+    },
+    {
       "name": "How availability works guide (lazy chunk: the page, its section lists and the worked-example data the page and its test share, #10034; 2.63 kB measured)",
       "path": "dist/assets/AvailabilityGuidePage-*.js",
       "limit": "3 kB"
+    },
+    {
+      "name": "Terminology page (lazy chunk: the page, its relationship diagram and the glossary-built term list, #10031; 3.22 kB measured)",
+      "path": "dist/assets/TerminologyPage-*.js",
+      "limit": "4 kB"
     },
     {
       "name": "Edit dates of a repeating closure (SeriesEditDialog, a chunk of its own once the Closures page and the Special dates tab both load it, availability-hub L3.2; 3.42 kB (3,422 B) measured; +0.67 kB at #9686 for the decisions session the dialog now owns (use-decisions-session and use-series-growth-session, which Step 2 used to carry as its own state), 4.09 kB (4,087 B) measured; back to 3.51 kB (3,508 B) at #9690 once Add, Close and Tonight shared the session and rollup hoisted it out of the dialog's chunk)",
@@ -99,6 +129,16 @@
       "name": "Regular hours page (lazy chunk: the Starting field, the form's frame and first setup, availability-hub E4.4; 3.34 kB (3,340 B) measured)",
       "path": "dist/assets/AvailabilityHoursPage-*.js",
       "limit": "3.9 kB"
+    },
+    {
+      "name": "Compare services (lazy chunk: one service across all hours, availability-hub E4.7; 2.96 kB gzipped measured)",
+      "path": "dist/assets/CompareServices-*.js",
+      "limit": "3.2 kB"
+    },
+    {
+      "name": "Form conflict dialog (lazy chunk shared by the schedule editors and Compare services, availability-hub E4.7; 5.32 kB gzipped measured)",
+      "path": "dist/assets/FormConflictDialog-*.js",
+      "limit": "5.6 kB"
     },
     {
       "name": "Seasonal hours editor page (lazy chunk: the page frame, the editor form and its save bar, availability-hub E4.6; 2.64 kB brotlied measured)",
@@ -260,8 +300,8 @@
     "@json-render/react": "^0.23.2",
     "@mattbutlerengineering/rialto": "workspace:*",
     "@mbe/api-client": "workspace:*",
-    "@mbe/availability": "workspace:*",
     "@mbe/auth": "workspace:*",
+    "@mbe/availability": "workspace:*",
     "@mbe/cancellation-policy": "workspace:*",
     "@mbe/rialto-catalog": "workspace:*",
     "@mbe/sentry": "workspace:*",
@@ -280,7 +320,8 @@
     "react-hook-form": "^7.92.0",
     "react-i18next": "18.0.3",
     "react-konva": "^19.3.2",
-    "react-router": "catalog:"
+    "react-router": "catalog:",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
@@ -295,6 +336,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "catalog:",
     "axe-core": "^4.14.1",
     "fake-indexeddb": "^6.2.8",

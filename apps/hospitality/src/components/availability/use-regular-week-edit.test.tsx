@@ -37,7 +37,6 @@ function setup(extra: Partial<Parameters<typeof useRegularWeekEdit>[0]> = {}) {
     useRegularWeekEdit({
       venueId: "venue-1",
       state,
-      onStale: vi.fn(),
       onSaved,
       ...extra,
     })
@@ -105,7 +104,7 @@ describe("useRegularWeekEdit", () => {
     const { result } = setup({ defaultStart: TODAY, offerUndo });
     act(() => result.current.setStartsOn("2026-11-02"));
     await act(() => result.current.submit());
-    expect(offerUndo).toHaveBeenCalledWith("Regular week changed from Nov 2", {
+    expect(offerUndo).toHaveBeenCalledWith("Regular hours changed from Nov 2", {
       version: 8,
       changeId: "chg",
     });

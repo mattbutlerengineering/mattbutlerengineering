@@ -2,11 +2,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState } from "@mbe/types";
-import { useSaveAvailabilityConfig } from "../../hooks/useAvailability.js";
 import { useApiClient } from "../../hooks/useApiClient.js";
 import { useClearHolidayDecision, useSetHolidayDecision } from "../../hooks/useHolidayDecisions.js";
 import type { PlannedDate } from "./AddSpecialDatesSheet.js";
-import { availabilityProblemOf } from "./conflict-problem.js";
+import { useAvailabilitySaver } from "./availability-saver.js";
 import type { DecidedHoliday } from "./holiday-decisions.js";
 
 /** The three answers a holiday line offers. */
@@ -51,7 +50,6 @@ export interface HolidayFlow {
 export interface UseHolidayDecisionOptions {
   readonly venueId: string;
   readonly state: AvailabilityConfigState;
-  readonly onStale: () => void;
   readonly flow: HolidayFlow;
   /** An Open as usual was saved: the line has left the list, so the panel keeps focus. */
   readonly onDecided: () => void;
@@ -67,13 +65,13 @@ const plannedOf = (h: NamedHoliday): PlannedDate => ({ date: h.date, name: h.nam
  * the line says so and offers Retry, and is never drawn as decided.
  */
 export function useHolidayDecision(options: UseHolidayDecisionOptions) {
-  const { venueId, state, onStale, flow, onDecided } = options;
+  const { venueId, state, flow, onDecided } = options;
   const { t } = useTranslation();
   const { toast } = useToast();
   const api = useApiClient();
   const set = useSetHolidayDecision();
   const clear = useClearHolidayDecision();
-  const saveConfig = useSaveAvailabilityConfig();
+  const saver = useAvailabilitySaver(venueId);
   const [statuses, setStatuses] = useState<ReadonlyMap<string, HolidayLineStatus>>(() => new Map());
   const setStatus = (date: string, status: HolidayLineStatus | null) =>
     setStatuses((prev) => {
@@ -83,15 +81,15 @@ export function useHolidayDecision(options: UseHolidayDecisionOptions) {
       return next;
     });
 
-  const removeRule = (ruleId: string, version: number) =>
-    saveConfig.mutateAsync({
-      venueId,
-      body: {
-        expectedVersion: version,
-        changes: { upsert: {}, remove: { dateRules: [ruleId] } },
-        scopeConflicts: "keep",
-      },
+  const removeRule = async (ruleId: string, version: number) => {
+    const result = await saver.save({
+      changes: { upsert: {}, remove: { dateRules: [ruleId] } },
+      baseVersion: version,
+      scopeConflicts: "keep",
     });
+    if (result.kind !== "saved") throw new Error(`The rule was not removed (${result.kind}).`);
+    return result.saved;
+  };
 
   /** Runs `steps` as one save of `date`: saving, then settled or failed. Resolves true when saved. */
   const run = async (
@@ -104,8 +102,7 @@ export function useHolidayDecision(options: UseHolidayDecisionOptions) {
       await steps();
       setStatus(date, null);
       return true;
-    } catch (error) {
-      if (availabilityProblemOf(error)?.code === "version-conflict") onStale();
+    } catch {
       setStatus(date, { phase: "failed", to });
       return false;
     }

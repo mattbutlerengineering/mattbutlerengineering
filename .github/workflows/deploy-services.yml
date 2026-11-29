@@ -44,26 +44,54 @@ permissions:
   statuses: read
 
 jobs:
-  # Check circuit breaker before deploying
-  circuit-check:
-    name: Circuit Breaker Check
+  # Wait for CI to pass before deploying
+  ci-gate:
+    name: Wait for CI
     runs-on: ubuntu-latest
     outputs:
-      blocked: ${{ steps.check.outputs.blocked }}
+      blocked: ${{ steps.circuit.outputs.blocked }}
+    permissions:
+      contents: read
+      checks: read
+      statuses: read
+      actions: write # `gh run rerun` in the recovery step below
     steps:
       - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+
+      # The breaker read was its own job (`circuit-check`) until #10378. Its
+      # work is a 3-10s read of one file, but a separate runner job pays a
+      # separate runner acquisition, and on this capped account that cost a
+      # median 82s (mean 260s, p90 1216s) across the 22 newest deploy runs --
+      # all of it strictly ahead of the wait below, which then paid its own
+      # queue wait again. As a step it costs one checkout. The gate is
+      # unchanged: same file, same ref, same jq expression, and `deploy` and
+      # `blocked` still key on the verdict. Fail-closed by construction -- NOT
+      # continue-on-error, so a failed read or a missing state branch fails
+      # this job and `deploy` (needs: [ci-gate]) never runs, exactly as a
+      # failed `circuit-check` job used to skip it. Pinned by
+      # scripts/__tests__/deploy-services-circuit-gate.test.mjs.
+      - name: Check out the circuit-breaker state
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
           sparse-checkout: |
             .github/circuit-breaker-state
           sparse-checkout-cone-mode: false
           ref: circuit-breaker-state
+          # A second checkout must land in its own directory: without `path`
+          # it would wipe the main checkout above. Side effect to know about:
+          # knip's github-actions plugin resolves this job's `run:` script
+          # paths against the last checkout path, so scripts this job runs
+          # (scripts/deploy-ci-precondition.mjs) are no longer knip ENTRIES.
+          # Their exports must each have a real consumer or `check:knip`
+          # fails on an unused export (#10378).
+          path: .circuit-state
 
       - name: Check state
-        id: check
+        id: circuit
         run: |
-          if [ -f ".github/circuit-breaker-state" ]; then
-            STATE=$(jq -r '.state // "closed"' .github/circuit-breaker-state 2>/dev/null || echo "closed")
+          if [ -f ".circuit-state/.github/circuit-breaker-state" ]; then
+            STATE=$(jq -r '.state // "closed"' .circuit-state/.github/circuit-breaker-state 2>/dev/null || echo "closed")
           else
             STATE="closed"
           fi
@@ -76,29 +104,16 @@ jobs:
             echo "blocked=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # Wait for CI to pass before deploying
-  ci-gate:
-    name: Wait for CI
-    needs: [circuit-check]
-    if: needs.circuit-check.outputs.blocked != 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      checks: read
-      statuses: read
-      actions: write # `gh run rerun` in the recovery step below
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
-
-      # A CI run that is still QUEUED on `main` gets cancelled when a later
-      # push queues behind an already-running one — ci.yml's
-      # `cancel-in-progress: false` protects an in-progress run, not a
-      # pending one. `Build` then never appears, the wait below burns its
-      # full 30-minute discovery timeout, and the commit never deploys:
-      # three of the last three `Wait for CI` failures, one of them a
-      # 46-package production-dependency bump that never reached the
-      # running services. Re-run CI on this exact commit before waiting.
+      # History (#10194): ci.yml used to put every `main` push in one shared
+      # concurrency group, so a CI run still QUEUED was cancelled when a later
+      # push queued behind an already-running one (`cancel-in-progress: false`
+      # protects an in-progress run, not a pending one). `Build` then never
+      # appeared, the wait below burned its full 30-minute discovery timeout,
+      # and the commit never deployed: three of the last three `Wait for CI`
+      # failures, one of them a 46-package production-dependency bump that
+      # never reached the running services. ci.yml now groups `main` runs per
+      # SHA, so that cancellation no longer happens; this step stays as a
+      # safety net and re-runs CI on this exact commit before waiting.
       # See scripts/deploy-ci-precondition.mjs for the measurements.
       - name: Assess CI status for this commit
         # Best-effort, and never a new way for a deploy to fail. Without
@@ -111,6 +126,7 @@ jobs:
         # stays the status quo — the step still shows as failed in the run
         # so the miss stays visible.
         id: assess
+        if: steps.circuit.outputs.blocked != 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -162,6 +178,7 @@ jobs:
       # the checks API to independently confirm no check run exists before
       # treating an empty `gh run list` as final.
       - name: Fail fast when no CI run will ever exist for this commit
+        if: steps.circuit.outputs.blocked != 'true'
         env:
           VERDICT: ${{ steps.assess.outputs.verdict }}
         run: |
@@ -176,6 +193,7 @@ jobs:
           fi
 
       - name: Wait for CI workflow
+        if: steps.circuit.outputs.blocked != 'true'
         uses: lewagon/wait-on-check-action@369769072fe522a3a8a85c03c96af1e5242a1994 # v1.9.1
         with:
           ref: ${{ github.sha }}
@@ -191,8 +209,8 @@ jobs:
           checks-discovery-timeout: 1800
 
   blocked:
-    needs: [circuit-check]
-    if: needs.circuit-check.outputs.blocked == 'true'
+    needs: [ci-gate]
+    if: needs.ci-gate.outputs.blocked == 'true'
     name: Deploy Blocked
     runs-on: ubuntu-latest
     steps:
@@ -204,6 +222,10 @@ jobs:
   deploy:
     name: Deploy API Services
     needs: [ci-gate]
+    # `ci-gate` now always runs, so the breaker gate moves here. A failed
+    # `ci-gate` already skips this job through `needs`; this covers the other
+    # arm, a successful gate that read the breaker as open.
+    if: needs.ci-gate.outputs.blocked != 'true'
     runs-on: ubuntu-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

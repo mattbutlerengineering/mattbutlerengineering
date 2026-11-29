@@ -10,7 +10,6 @@ export interface RegularHoursDraftInput {
   readonly state: AvailabilityConfigState;
   /** Today on the venue clock: Starting begins here, and no earlier date can be picked. */
   readonly today: string;
-  readonly onStale: () => void;
   readonly offerUndo: (title: string, saved: AvailabilityConfigSaveResult) => void;
   /** Saved from the save bar (not from the leave prompt, whose route change goes ahead itself). */
   readonly onSaved: (saved: AvailabilityConfigSaveResult) => void;
@@ -26,7 +25,7 @@ export interface RegularHoursDraftInput {
  * so the page writes what the week panel and Change regular week wrote.
  */
 export function useRegularHoursDraft(input: RegularHoursDraftInput) {
-  const { venueId, state, today, onStale, offerUndo, onSaved, onDiscard } = input;
+  const { venueId, state, today, offerUndo, onSaved, onDiscard } = input;
   const scopeId = useId();
   // The leave prompt's Save: its route change goes ahead by itself, so no return to the hub.
   const viaPrompt = useRef(false);
@@ -36,7 +35,6 @@ export function useRegularHoursDraft(input: RegularHoursDraftInput) {
   const edit = useRegularWeekEdit({
     venueId,
     state,
-    onStale,
     defaultStart: today,
     offerUndo,
     onGone: onDiscard,

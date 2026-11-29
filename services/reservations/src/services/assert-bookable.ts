@@ -8,10 +8,10 @@ import {
 import {
   MINUTES_PER_DAY,
   addDays,
-  judge,
   localDateTimeOf,
   owningServiceDate,
   resolveDay,
+  shadowJudge,
 } from "@mbe/availability";
 import type {
   BookingChannel,
@@ -26,6 +26,8 @@ import {
   type SnapshotLogger,
 } from "./availability-snapshot.js";
 import {
+  bookingWindow,
+  isSlotInBookingWindow,
   checkTableConflict,
   checkPacingForSlot,
   type ReservationSlim,
@@ -184,6 +186,17 @@ export interface GateRequest {
   excludeHoldId?: string;
   /** The caller's own session, whose holds a new hold replaces. */
   excludeSessionId?: string;
+  /**
+   * Check the venue's booking window (ADR-037 gate 2) for a guest channel. Set at hold
+   * confirmation, so a time that left the window since the hold was made is refused.
+   * `member` opens the maximum advance by the member lead days. The phone channel skips it (ADR-038).
+   */
+  bookingWindow?: { member?: boolean };
+  /**
+   * The soft limits the booking being moved or edited already carries a staff override for
+   * (ADR-039). A re-check does not stop on those; any other soft limit still does.
+   */
+  priorOverride?: { limits: readonly SoftLimit[] };
 }
 
 type GateDb = NonNullable<LoadSnapshotOptions["db"]>;
@@ -237,7 +250,14 @@ export async function judgeBooking(
     excludedHoldIds(db, request),
   ]);
   const snapshot = withoutExcluded(loaded.snapshot, request.excludeReservationId, holdIds);
-  const verdict = judge(
+  const window =
+    request.bookingWindow && request.channel === "online"
+      ? bookingWindow(loaded.venueSettings, now, snapshot.timezone, request.bookingWindow)
+      : undefined;
+  if (window && !isSlotInBookingWindow(request.start, window)) {
+    return outsideAvailability("booking_closed", BOOKING_WINDOW_DETAIL);
+  }
+  const verdict = shadowJudge(
     snapshot,
     {
       start: request.start,
@@ -248,7 +268,15 @@ export async function judgeBooking(
       override: request.override,
       movingFrom: request.movingFrom,
     },
-    now
+    now,
+    // Shadow mode (ADR-037): judge's answer stands; the pipeline's disagreements are logged.
+    (mismatch) =>
+      logger.warn(
+        { venueId: request.venueId, channel: request.channel, ...mismatch },
+        "availability_pipeline_shadow_mismatch"
+      ),
+    undefined,
+    window && { window: { earliest: window.earliest, latestLocalDate: window.latestLocalDate } }
   );
   const staffOnUnsetHours =
     loaded.unconfigured &&
@@ -257,9 +285,25 @@ export async function judgeBooking(
     verdict.reason === "outside_service";
   const outcome = staffOnUnsetHours
     ? unsetHoursStaffOutcome(snapshot, request, logger)
-    : outcomeOf(verdict);
+    : carryPriorOverride(outcomeOf(verdict), request);
   if (outcome.kind === "rejected") return outcome;
   return dateMismatch(snapshot, request) ?? outcome;
+}
+
+const BOOKING_WINDOW_DETAIL = "Requested time is outside the venue's booking window";
+
+/**
+ * A staff re-check of a booking that already carries an override (ADR-039) passes the limits
+ * that override covered. A limit it did not cover still stops the move, and a hard refusal never yields.
+ */
+function carryPriorOverride(outcome: GateOutcome, request: GateRequest): GateOutcome {
+  const prior = request.priorOverride;
+  if (!prior || request.channel !== "phone") return outcome;
+  if (outcome.kind !== "rejected" || outcome.rejection.code !== "soft-limit") return outcome;
+  const { limits } = outcome.rejection;
+  return limits.every((limit) => prior.limits.includes(limit))
+    ? { kind: "ok", overrideLimits: limits }
+    : outcome;
 }
 
 /** A rejection when the client's date is not the service day owning the time. */

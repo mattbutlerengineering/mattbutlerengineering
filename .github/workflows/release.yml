@@ -1,8 +1,13 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    # Hourly, not on every push to main (#10441). A push trigger re-versioned
+    # changeset-release/main ~600x/week and dispatched a full CI run each
+    # time; 87% were cancelled by the next push. One run now absorbs every
+    # merge since the last. Use workflow_dispatch to cut the PR sooner.
+    - cron: "17 * * * *"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -38,9 +43,10 @@ jobs:
 
       - name: Create Version Packages PR
         id: changesets
-        # Version-only changesets flow (#3322, #9698). On a push to main with
-        # pending changesets, this opens/updates a `changeset-release/main`
-        # PR running `version-script:`. Nothing is published: rialto is
+        # Version-only changesets flow (#3322, #9698). On the hourly schedule
+        # or a manual `workflow_dispatch`, with pending changesets, this
+        # opens/updates a `changeset-release/main` PR running
+        # `version-script:`. The run only versions. Nothing is published: rialto is
         # versioned with changesets but published to no registry (#9698), so
         # there is no `publish-script` and no registry auth. When no
         # changesets remain the action does nothing.

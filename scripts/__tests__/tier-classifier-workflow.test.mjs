@@ -413,6 +413,39 @@ describe("tier-classifier path rules: ACMM automation output", () => {
   });
 });
 
+// #10416: the learning loop's append-only routine history is automation output,
+// same class as .claude/acmm/state.json (#5878). Exact path only.
+describe("tier-classifier path rules: improvement-loop log (#10416)", () => {
+  it("classifies .claude/improvement-loop/log.md alone as tier:trivial", () => {
+    const { tier, label } = runClassifier({
+      title: "chore(metrics): learning loop log",
+      body: PR_TEMPLATE,
+      files: [".claude/improvement-loop/log.md"],
+    });
+    expect(tier).toBe(1);
+    expect(label).toBe("tier:trivial");
+  });
+
+  it("keeps a sibling file in .claude/improvement-loop/ at tier:sensitive", () => {
+    const { tier, label } = runClassifier({
+      title: "chore: touch sibling",
+      body: PR_TEMPLATE,
+      files: [".claude/improvement-loop/notes.md"],
+    });
+    expect(tier).toBe(3);
+    expect(label).toBe("tier:sensitive");
+  });
+
+  it("keeps .github/auto-qa-tuning.json at tier:sensitive", () => {
+    const { tier } = runClassifier({
+      title: "chore: tuning",
+      body: PR_TEMPLATE,
+      files: [".github/auto-qa-tuning.json"],
+    });
+    expect(tier).toBe(3);
+  });
+});
+
 describe("tier-classifier delegates escalation to scripts/tier-escalation.mjs (#6655)", () => {
   const body = (prose) => `${PR_TEMPLATE}\n\n## Summary\n\n${prose}`;
 
@@ -1002,8 +1035,8 @@ describe("tier-classifier path rules: merge-gate files are T4", () => {
   });
 
   it.each([
-    [".github/workflows/auto-merge-notes.yml", 2],
-    [".github/workflows/merge-queue.yml.bak", 2],
+    [".github/workflows/auto-merge-notes.yml", 3],
+    [".github/workflows/merge-queue.yml.bak", 3],
     ["scripts/resolve-pr-metadata.test.mjs", 2],
     ["scripts/resolve-pr-metadata.mjs.orig", 2],
     ["scripts/merge-queue-eligibility-notes.md", 1],

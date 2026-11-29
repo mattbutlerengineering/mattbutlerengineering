@@ -99,6 +99,7 @@ export {
   type TableFilter,
 } from "./slot-rules.js";
 export {
+  blockedTableIdsAt,
   judge,
   listSlots,
   owningServiceDate,
@@ -111,6 +112,33 @@ export {
   type SoftLimit,
   type Verdict,
 } from "./slots.js";
+export {
+  GATES,
+  REASON_CODES,
+  SOFT_CODES,
+  type GateId,
+  type ReasonCode,
+  type SoftCode,
+} from "./pipeline/reason-codes.js";
+export {
+  runPipeline,
+  type GateFacts,
+  type GateStep,
+  type PipelineFacts,
+  type PipelineResult,
+  type StepStatus,
+} from "./pipeline/run-pipeline.js";
+export {
+  pipelineDisagreement,
+  shadowJudge,
+  shadowListSlots,
+  shadowTraceDay,
+  slotDisagreement,
+  traceDisagreement,
+  type ShadowMismatch,
+  type SlotShadowMismatch,
+  type TraceShadowMismatch,
+} from "./pipeline/shadow.js";
 export { WEEK_CHANGES_DAYS, weekChanges, type WeekChange } from "./week-changes.js";
 export {
   MAX_REBOOK_OFFERS,

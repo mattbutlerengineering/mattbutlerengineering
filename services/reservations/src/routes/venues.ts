@@ -1,12 +1,9 @@
 import type { FastifyPluginAsync, FastifyRequest, preHandlerAsyncHookHandler } from "fastify";
 import type {
   Venue,
-  VenueGroup,
   PublicVenue,
   CreateVenueRequest,
   UpdateVenueRequest,
-  CreateVenueGroupRequest,
-  UpdateVenueGroupRequest,
   ApiResponse,
   ProblemDetails,
   PaginatedResponse,
@@ -14,9 +11,7 @@ import type {
 } from "@mbe/types";
 import {
   createProblemDetails,
-  listVenueGroupsQueryJsonSchema,
-  createVenueGroupBodyJsonSchema,
-  updateVenueGroupBodyJsonSchema,
+  venueGroupEndpoints,
   listVenuesQueryJsonSchema,
   createVenueBodyJsonSchema,
   updateVenueBodyJsonSchema,
@@ -29,8 +24,13 @@ import {
   requireVenueCreateAccess,
   hasPermission,
 } from "@mbe/auth/fastify";
+import { registerEndpoint } from "@mbe/service-bootstrap";
 import { parsePaginationQuery, createListResponseSchema } from "@mbe/database";
-import { VenueBootstrapForbiddenError } from "../services/venue.js";
+import {
+  VenueBootstrapForbiddenError,
+  VenueCapReachedError,
+  MAX_VENUES_PER_ACCOUNT,
+} from "../services/venue.js";
 import { tableStatusService } from "../services/table-status.js";
 import { venueScoped } from "./venue-scope.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
@@ -119,78 +119,34 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addSchema(publicVenueJsonSchema);
 
   // ============ VENUE GROUP ROUTES ============
+  // Each registers from its `venueGroupEndpoints` definition (#9657), which declares
+  // the request schemas, the success response and the error statuses.
 
   // List venue groups
-  fastify.get<{
-    Querystring: { page?: string; limit?: string };
-    Reply: PaginatedResponse<VenueGroup>;
-  }>(
-    "/groups",
-    {
-      preHandler: [requireAuth, requireAdmin],
-      schema: {
-        summary: "List all venue groups",
-        operationId: "listVenueGroups",
-        description: "Retrieve a paginated list of all venue groups.",
-        tags: ["Venue Groups"],
-        querystring: listVenueGroupsQueryJsonSchema,
-        response: {
-          200: {
-            description: "Successful response with paginated venue group list",
-            ...createListResponseSchema("VenueGroup#"),
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, venueGroupEndpoints.list, {
+    docs: {
+      summary: "List all venue groups",
+      operationId: "listVenueGroups",
+      description: "Retrieve a paginated list of all venue groups.",
+      tags: ["Venue Groups"],
     },
-    async (request) => {
+    preHandler: [requireAuth, requireAdmin],
+    handler: async (request) => {
       const { page, limit } = parsePaginationQuery(request.query);
       return venueGroupService.list(page, limit);
-    }
-  );
+    },
+  });
 
   // Get venue group by ID
-  fastify.get<{
-    Params: { id: string };
-    Reply: ApiResponse<VenueGroup> | ProblemDetails;
-  }>(
-    "/groups/:id",
-    {
-      preHandler: [requireAuth, requireAdmin],
-      schema: {
-        summary: "Get venue group by ID",
-        operationId: "getVenueGroupById",
-        description: "Retrieve a single venue group by its unique identifier.",
-        tags: ["Venue Groups"],
-        params: {
-          type: "object",
-          properties: {
-            id: {
-              type: "string",
-              description: "Unique venue group identifier",
-            },
-          },
-          required: ["id"],
-        },
-        response: {
-          200: {
-            description: "Venue group found",
-            type: "object",
-            properties: {
-              data: { $ref: "VenueGroup#" },
-            },
-          },
-          404: {
-            description: "Venue group not found",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, venueGroupEndpoints.get, {
+    docs: {
+      summary: "Get venue group by ID",
+      operationId: "getVenueGroupById",
+      description: "Retrieve a single venue group by its unique identifier.",
+      tags: ["Venue Groups"],
     },
-    async (request, reply) => {
+    preHandler: [requireAuth, requireAdmin],
+    handler: async (request, reply) => {
       const group = await venueGroupService.getById(request.params.id);
       if (!group) {
         return reply
@@ -198,44 +154,20 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
           .send(createProblemDetails(404, "Not Found", "Venue group not found"));
       }
       return { data: group };
-    }
-  );
+    },
+  });
 
   // Create venue group (requires auth)
-  fastify.post<{
-    Body: CreateVenueGroupRequest;
-    Reply: ApiResponse<VenueGroup> | ProblemDetails;
-  }>(
-    "/groups",
-    {
-      preHandler: [requireAuth, requireAdmin],
-      schema: {
-        summary: "Create a new venue group",
-        operationId: "createVenueGroup",
-        description: "Create a new venue group. Requires authentication.",
-        tags: ["Venue Groups"],
-        security: [{ bearerAuth: [] }],
-        body: createVenueGroupBodyJsonSchema,
-        response: {
-          201: {
-            description: "Venue group created successfully",
-            type: "object",
-            properties: {
-              data: { $ref: "VenueGroup#" },
-            },
-          },
-          400: {
-            description: "Invalid request body or slug already exists",
-            $ref: "Error#",
-          },
-          401: {
-            description: "Authentication required",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, venueGroupEndpoints.create, {
+    docs: {
+      summary: "Create a new venue group",
+      operationId: "createVenueGroup",
+      description: "Create a new venue group. Requires authentication.",
+      tags: ["Venue Groups"],
+      security: [{ bearerAuth: [] }],
     },
-    async (request, reply) => {
+    preHandler: [requireAuth, requireAdmin],
+    handler: async (request, reply) => {
       try {
         const group = await venueGroupService.create(request.body);
         return reply.code(201).send({ data: group });
@@ -253,56 +185,21 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
         }
         throw error;
       }
-    }
-  );
+    },
+  });
 
   // Update venue group (requires auth)
-  fastify.patch<{
-    Params: { id: string };
-    Body: UpdateVenueGroupRequest;
-    Reply: ApiResponse<VenueGroup> | ProblemDetails;
-  }>(
-    "/groups/:id",
-    {
-      preHandler: [requireAuth, requireAdmin],
-      schema: {
-        summary: "Update a venue group",
-        operationId: "updateVenueGroup",
-        description:
-          "Update an existing venue group. Only provided fields will be updated. Requires authentication.",
-        tags: ["Venue Groups"],
-        security: [{ bearerAuth: [] }],
-        params: {
-          type: "object",
-          properties: {
-            id: {
-              type: "string",
-              description: "Unique venue group identifier",
-            },
-          },
-          required: ["id"],
-        },
-        body: updateVenueGroupBodyJsonSchema,
-        response: {
-          200: {
-            description: "Venue group updated successfully",
-            type: "object",
-            properties: {
-              data: { $ref: "VenueGroup#" },
-            },
-          },
-          401: {
-            description: "Authentication required",
-            $ref: "Error#",
-          },
-          404: {
-            description: "Venue group not found",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, venueGroupEndpoints.update, {
+    docs: {
+      summary: "Update a venue group",
+      operationId: "updateVenueGroup",
+      description:
+        "Update an existing venue group. Only provided fields will be updated. Requires authentication.",
+      tags: ["Venue Groups"],
+      security: [{ bearerAuth: [] }],
     },
-    async (request, reply) => {
+    preHandler: [requireAuth, requireAdmin],
+    handler: async (request, reply) => {
       const group = await venueGroupService.update(request.params.id, request.body);
       if (!group) {
         return reply
@@ -310,54 +207,21 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
           .send(createProblemDetails(404, "Not Found", "Venue group not found"));
       }
       return { data: group };
-    }
-  );
+    },
+  });
 
   // Delete venue group (requires auth)
-  fastify.delete<{
-    Params: { id: string };
-  }>(
-    "/groups/:id",
-    {
-      preHandler: [requireAuth, requireAdmin],
-      schema: {
-        summary: "Delete a venue group",
-        operationId: "deleteVenueGroup",
-        description:
-          "Delete a venue group. This will fail if the group has venues. Requires authentication.",
-        tags: ["Venue Groups"],
-        security: [{ bearerAuth: [] }],
-        params: {
-          type: "object",
-          properties: {
-            id: {
-              type: "string",
-              description: "Unique venue group identifier",
-            },
-          },
-          required: ["id"],
-        },
-        response: {
-          204: {
-            description: "Venue group deleted successfully",
-            type: "null",
-          },
-          401: {
-            description: "Authentication required",
-            $ref: "Error#",
-          },
-          404: {
-            description: "Venue group not found",
-            $ref: "Error#",
-          },
-          409: {
-            description: "Venue group has venues and cannot be deleted",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, venueGroupEndpoints.delete, {
+    docs: {
+      summary: "Delete a venue group",
+      operationId: "deleteVenueGroup",
+      description:
+        "Delete a venue group. This will fail if the group has venues. Requires authentication.",
+      tags: ["Venue Groups"],
+      security: [{ bearerAuth: [] }],
     },
-    async (request, reply) => {
+    preHandler: [requireAuth, requireAdmin],
+    handler: async (request, reply) => {
       const deleted = await venueGroupService.delete(request.params.id);
       if (!deleted) {
         return reply
@@ -365,8 +229,8 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
           .send(createProblemDetails(404, "Not Found", "Venue group not found"));
       }
       return reply.code(204).send();
-    }
-  );
+    },
+  });
 
   // ============ VENUE ROUTES ============
 
@@ -616,8 +480,8 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/",
     {
-      // ADR-020 third case: admins as before, PLUS an authenticated identity
-      // holding no venue membership at all creating its first venue. Every
+      // ADR-020 third case (amended #10445): admins, PLUS an authenticated identity
+      // holding no venue membership (first venue) or an owner/manager one (another). Every
       // other venue route keeps requireAdmin / requireVenueAccess unchanged.
       // No `config.rateLimit` here, deliberately. Declaring one *replaces* the
       // service-wide onRequest limiter for this route, and this route's cap has
@@ -632,7 +496,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireAuth,
         enforceVenueCreateLimit,
-        requireVenueCreateAccess(fastify.hasAnyVenueMembership),
+        requireVenueCreateAccess(fastify.hasAnyVenueMembership, fastify.hasManagingVenueMembership),
       ],
       schema: {
         summary: "Create a new venue",
@@ -688,6 +552,18 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
         const venue = await venueService.create(request.body, request.user?.raw.sub, { isAdmin });
         return reply.code(201).send({ data: venue });
       } catch (error) {
+        if (error instanceof VenueCapReachedError) {
+          return reply
+            .code(403)
+            .send(
+              createProblemDetails(
+                403,
+                "Forbidden",
+                `An account can create at most ${MAX_VENUES_PER_ACCOUNT} venues`,
+                "urn:mbe:problem:venue-cap-reached"
+              )
+            );
+        }
         if (error instanceof VenueBootstrapForbiddenError) {
           return reply
             .code(403)
@@ -695,7 +571,7 @@ export const venueRoutes: FastifyPluginAsync = async (fastify) => {
               createProblemDetails(
                 403,
                 "Forbidden",
-                "Admin role required to create additional venues"
+                "Only an owner or manager of an existing venue can create another venue"
               )
             );
         }

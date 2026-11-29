@@ -125,6 +125,13 @@ HTTP_STATUS=$(curl -o /dev/null -w "%{http_code}" "${AUDIT_CURL_OPTS[@]}" "$URL"
 
 **Closed-fix dedup (#9047):** also run `gh issue list --label audit --state closed --search "<phrase>" --json number,title,closedAt` and compare against the finding. On a match closed in the last 14 days, do NOT file a new "follow-up to #N" issue. Comment on the closed issue with the live evidence (command output, which acceptance bullets still fail), and reopen it (`gh issue reopen N`) if the defect is still present. If the closed issue's PR merged <24h ago, first check that the deploy and any data refresh (snapshots, dashboards, caches) have landed; if not, skip and re-check next run. File a new issue only when nothing matches or the match is older than 14 days, and then link the closed one.
 
+**Filing rules (#10425)** — `.github/workflows/audit-intake.yml` runs `scripts/audit-intake.mjs` on every issue carrying `Found by the daily site audit` and holds failures as `needs-evidence`. Pass the same four checks before filing:
+
+1. **Quote only what the page renders.** Every quoted string in the body must be copied from the rendered page of the path you name. A phrase you paraphrased or inferred (#10421 "Scored from 19 sensors") fails.
+2. **Look on the right page.** A section you cannot find may live on another route (#10396 searched /metrics for a section that lives on /ai-health). Name the path you checked, and check the route's own page source before declaring a section gone.
+3. **Search open and recently closed (30 days) issues** for the same path and claim words before filing, and link or comment on the match instead of filing a repeat (#9957 and #9959 were repeated as #10394 and #10395).
+4. **Honour the by-design rules:** the /shipped Live badge marks only features that have a page, and on /ai-health "PRs Merged (30d)" and the other snapshot values update weekly. Neither is a defect.
+
 **Title:** `[Audit] <Category>: <Finding>`
 
 **Labels:** `audit`+`ready`+category:

@@ -33,6 +33,7 @@ import {
   buildDeployFailureBody,
   runScheduledWorkflowHealthCheck,
   resolveWorkflowModifiedAt,
+  resolveWorkflowModifiedAtViaApi,
   classifyRunRecency,
   extractScheduleCrons,
   estimateCronPeriodDays,
@@ -507,18 +508,101 @@ describe("runScheduledWorkflowHealthCheck — awaiting-rerun", () => {
   });
 });
 
-// resolveWorkflowModifiedAt — injectable exec, fails open (undefined) on a
-// shallow clone so a depth-1 checkout can never masquerade as a real
-// per-file timestamp (#4502).
+// resolveWorkflowModifiedAt — injectable exec. `git log -1 -- <path>` is
+// never trusted in a shallow clone (#4502: a depth-1 checkout must not
+// masquerade as a real per-file timestamp), so the date is read from the
+// GitHub API instead. Without that fallback the `awaiting-rerun` guard is
+// structurally dead wherever the checkout is shallow — every cloud routine
+// session — and a workflow that was already fixed is filed as a `ci-fix` /
+// `ready` streak anyway (#10130: Generate Changelog, whose only failing run
+// 2026-11-01T15:57Z predates its fix commit b0f7f0e, 2026-11-02T04:17Z).
 describe("resolveWorkflowModifiedAt", () => {
-  it("returns undefined without consulting git log when the repo is shallow", () => {
-    const exec = (_cmd, args) => {
+  it("falls back to the GitHub API for the file's newest commit date when the repo is shallow", () => {
+    const calls = [];
+    const exec = (cmd, args) => {
+      calls.push([cmd, args]);
       if (args.includes("--is-shallow-repository")) return "true\n";
-      throw new Error("git log should never be called on a shallow repo");
+      if (cmd === "git") throw new Error("git log should never be called on a shallow repo");
+      return JSON.stringify([{ commit: { committer: { date: "2026-11-02T04:17:01Z" } } }]);
+    };
+
+    expect(resolveWorkflowModifiedAt(".github/workflows/changelog.yml", { exec })).toBe(
+      "2026-11-02T04:17:01Z"
+    );
+
+    // #4502 pinned mechanically, not via a throw: the outer catch plus the API
+    // fallback would swallow an illegal `git log`, so a mutant that consulted
+    // git before the shallow check would still return the right date and stay
+    // green. Only a negative assertion catches it.
+    expect(calls.filter(([cmd, args]) => cmd === "git" && args.includes("log"))).toHaveLength(0);
+
+    // The fallback asks the API for exactly that path's newest commit.
+    const api = calls.find(([cmd]) => cmd === "gh");
+    expect(api).toBeDefined();
+    expect(api[1][0]).toBe("api");
+    expect(api[1][1]).toContain("/commits?path=.github/workflows/changelog.yml");
+    expect(api[1][1]).toContain("per_page=1");
+  });
+
+  it("returns undefined without consulting git log when the repo is shallow and the API cannot answer", () => {
+    const exec = (cmd, args) => {
+      if (args.includes("--is-shallow-repository")) return "true\n";
+      if (cmd === "git") throw new Error("git log should never be called on a shallow repo");
+      throw new Error("gh: not found");
     };
     expect(
       resolveWorkflowModifiedAt(".github/workflows/chaos-agent.yml", { exec })
     ).toBeUndefined();
+  });
+
+  it("returns undefined when the API reports no commits for the path", () => {
+    const exec = (cmd, args) => {
+      if (args.includes("--is-shallow-repository")) return "true\n";
+      if (cmd === "git") throw new Error("git log should never be called on a shallow repo");
+      return "[]";
+    };
+    expect(
+      resolveWorkflowModifiedAt(".github/workflows/chaos-agent.yml", { exec })
+    ).toBeUndefined();
+  });
+
+  it("returns undefined when the API response is not parseable JSON", () => {
+    const exec = (cmd, args) => {
+      if (args.includes("--is-shallow-repository")) return "true\n";
+      if (cmd === "git") throw new Error("git log should never be called on a shallow repo");
+      return "<html>502 Bad Gateway</html>";
+    };
+    expect(
+      resolveWorkflowModifiedAt(".github/workflows/chaos-agent.yml", { exec })
+    ).toBeUndefined();
+  });
+
+  // The branch whose failure would SUPPRESS a genuine streak: a truthy
+  // non-string date flowing into `Date.parse`. GitHub omits `committer.date`
+  // on some unverified/ghost-author commits, so this is a real response shape.
+  it("returns undefined when the API returns a commit with no committer date", () => {
+    const exec = () => JSON.stringify([{ commit: { committer: {} } }]);
+    expect(
+      resolveWorkflowModifiedAtViaApi(".github/workflows/chaos-agent.yml", { exec })
+    ).toBeUndefined();
+  });
+
+  it("returns undefined when the API returns a non-array body", () => {
+    const exec = () => JSON.stringify({ message: "Not Found" });
+    expect(
+      resolveWorkflowModifiedAtViaApi(".github/workflows/chaos-agent.yml", { exec })
+    ).toBeUndefined();
+  });
+
+  it("prefers git log over the API when the repo has full history", () => {
+    const exec = (cmd, args) => {
+      if (args.includes("--is-shallow-repository")) return "false\n";
+      if (cmd === "gh") throw new Error("the API must not be consulted with full history");
+      return "2026-08-01T00:00:00+00:00\n";
+    };
+    expect(resolveWorkflowModifiedAt(".github/workflows/chaos-agent.yml", { exec })).toBe(
+      "2026-08-01T00:00:00+00:00"
+    );
   });
 
   it("returns the per-file committer date when the repo is not shallow", () => {
@@ -531,13 +615,23 @@ describe("resolveWorkflowModifiedAt", () => {
     );
   });
 
-  it("returns undefined when the shallow check itself fails", () => {
+  it("returns undefined when neither git nor the API is available", () => {
     const exec = () => {
       throw new Error("git not available");
     };
     expect(
       resolveWorkflowModifiedAt(".github/workflows/chaos-agent.yml", { exec })
     ).toBeUndefined();
+  });
+
+  it("falls back to the API when git itself is unavailable", () => {
+    const exec = (cmd) => {
+      if (cmd === "git") throw new Error("git not available");
+      return JSON.stringify([{ commit: { committer: { date: "2026-11-02T04:17:01Z" } } }]);
+    };
+    expect(resolveWorkflowModifiedAt(".github/workflows/chaos-agent.yml", { exec })).toBe(
+      "2026-11-02T04:17:01Z"
+    );
   });
 });
 
@@ -1095,8 +1189,25 @@ describe("estimateCronPeriodDays", () => {
     expect(estimateCronPeriodDays([])).toBeNull();
   });
 
-  it("returns null for a step/wildcard hour (sub-daily cadence, not supported)", () => {
-    expect(estimateCronPeriodDays(["0 */6 * * *"])).toBeNull();
+  it("estimates 1/24 day for an hourly cron (min * * * *)", () => {
+    expect(estimateCronPeriodDays(["17 * * * *"])).toBe(1 / 24);
+  });
+
+  it("estimates the step length for a step-hour cron", () => {
+    expect(estimateCronPeriodDays(["0 */6 * * *"])).toBe(0.25);
+    expect(estimateCronPeriodDays(["5 */2 * * *"])).toBe(2 / 24);
+  });
+
+  it("returns null for a sub-daily hour combined with a dow/dom/month constraint", () => {
+    expect(estimateCronPeriodDays(["17 * * * 1"])).toBeNull();
+    expect(estimateCronPeriodDays(["17 * 1 * *"])).toBeNull();
+  });
+
+  it("returns null for a list, range, or invalid-step hour", () => {
+    expect(estimateCronPeriodDays(["0 1,13 * * *"])).toBeNull();
+    expect(estimateCronPeriodDays(["0 8-17 * * *"])).toBeNull();
+    expect(estimateCronPeriodDays(["0 */0 * * *"])).toBeNull();
+    expect(estimateCronPeriodDays(["0 */24 * * *"])).toBeNull();
   });
 
   it("returns null for a wildcard minute", () => {
@@ -1208,6 +1319,38 @@ describe("runScheduledWorkflowRecencyCheck", () => {
       { workflow: "routine-liveness.yml", status: "overdue", action: "create", issueNumber: 55 },
       { workflow: "fresh.yml", status: "fresh" },
     ]);
+  });
+
+  describe("hourly cron", () => {
+    const hourly = [
+      { name: "release.yml", path: ".github/workflows/release.yml", file: "release.yml" },
+    ];
+    const run = (ageHours) => {
+      const created = [];
+      const results = runScheduledWorkflowRecencyCheck({
+        workflows: hourly,
+        getRuns: () => [{ createdAt: new Date(NOW - ageHours * HOUR_MS).toISOString() }],
+        getPeriodDays: () => estimateCronPeriodDays(["17 * * * *"]),
+        nowMs: NOW,
+        createIssue: (title) => {
+          created.push(title);
+          return 77;
+        },
+      });
+      return { created, results };
+    };
+
+    it("flags an hourly cron whose last scheduled run is stale", () => {
+      const { created, results } = run(30);
+      expect(created).toEqual(["ci-fix: release.yml missed its scheduled run"]);
+      expect(results[0].status).toBe("overdue");
+    });
+
+    it("tolerates a delayed run (GitHub starts scheduled runs hours late)", () => {
+      const { created, results } = run(8);
+      expect(created).toEqual([]);
+      expect(results[0].status).toBe("fresh");
+    });
   });
 
   it("does not file for never-ran or undeterminable — same restraint as insufficient-history", () => {
@@ -1398,7 +1541,6 @@ describe("main-push workflow arm (#6955)", () => {
       "e2e-screenshots.yml",
       "instruction-regression.yml",
       "post-merge.yml",
-      "release.yml",
       "rialto-visual.yml",
       "rialto-web-e2e.yml",
       "secret-scan.yml",
@@ -1539,7 +1681,7 @@ describe("main-push workflow arm (#6955)", () => {
         "push",
       ])
     );
-    expect(args[args.indexOf("--limit") + 1]).toBe("8");
+    expect(args[args.indexOf("--limit") + 1]).toBe("50");
   });
 
   it("yields failing-streak for a 3-run red streak, titled without 'scheduled'", () => {
@@ -1612,6 +1754,45 @@ describe("main-push workflow arm (#6955)", () => {
       },
     });
     expect(results[0].status).not.toBe("failing-streak");
+  });
+
+  it("reports a streak when cancelled runs crowd the newest 8 push runs (#10220)", () => {
+    // A shared concurrency group cancels pending runs in a merge burst. Every
+    // run that actually executed is red; the stub honours the arm's own
+    // `--limit`, as `gh run list` does.
+    const history = [
+      { conclusion: "", url: "in-progress" },
+      { conclusion: "cancelled", url: "c1" },
+      { conclusion: "cancelled", url: "c2" },
+      { conclusion: "cancelled", url: "c3" },
+      { conclusion: "failure", url: "f1" },
+      { conclusion: "cancelled", url: "c4" },
+      { conclusion: "cancelled", url: "c5" },
+      { conclusion: "failure", url: "f2" },
+      ...Array.from({ length: 10 }, (_, i) => ({ conclusion: "failure", url: `f${i + 3}` })),
+    ];
+    const created = [];
+    const results = runScheduledWorkflowHealthCheck({
+      workflows: [
+        {
+          name: "E2E Screenshots",
+          path: ".github/workflows/e2e-screenshots.yml",
+          kind: "main-push",
+        },
+      ],
+      threshold: 3,
+      getRuns: (name) => {
+        const args = mainPushRunArgs(name, 3);
+        return history.slice(0, Number(args[args.indexOf("--limit") + 1]));
+      },
+      createIssue: (title, body) => {
+        created.push({ title, body });
+        return 7;
+      },
+    });
+    expect(results[0].status).toBe("failing-streak");
+    expect(created[0].body).toContain("f1");
+    expect(created[0].body).toContain("f3");
   });
 });
 

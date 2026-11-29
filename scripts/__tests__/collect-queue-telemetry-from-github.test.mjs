@@ -3,6 +3,7 @@ import {
   extractClosedIssue,
   deriveTelemetryRows,
   isBackfillRow,
+  readMergedPrs,
 } from "../collect-queue-telemetry-from-github.mjs";
 
 const pr = (over = {}) => ({
@@ -86,5 +87,17 @@ describe("isBackfillRow (#8817)", () => {
     expect(
       isBackfillRow({ labels: ["size:s"], model_tier: "sonnet", tool_uses: 5, subagent_tokens: 9 })
     ).toBe(false);
+  });
+});
+
+describe("readMergedPrs", () => {
+  it("raises execFileSync maxBuffer above the 1 MiB default (ENOBUFS dropped every row, #10536)", () => {
+    let seen;
+    const exec = (_cmd, _args, opts) => {
+      seen = opts;
+      return "[]";
+    };
+    expect(readMergedPrs("2026-11-22", 500, exec)).toEqual([]);
+    expect(seen.maxBuffer).toBeGreaterThanOrEqual(64 * 1024 * 1024);
   });
 });

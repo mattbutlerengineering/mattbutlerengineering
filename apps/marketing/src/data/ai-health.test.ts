@@ -1,13 +1,15 @@
 import { describe, it, expect } from "vitest";
 import {
   formatSensorStatus,
-  getSensorColor,
+  getSensorVariant,
   formatPercent,
   formatTimestamp,
   describeSensorGap,
   normalizeSensorReport,
+  toLighthouseScore,
   type SensorReport,
 } from "./ai-health.js";
+import { REAL_LIGHTHOUSE_SENSOR } from "./lighthouse-sensor.fixture.js";
 
 // Matches scripts/build-sensor-report.mjs's buildReport() output exactly —
 // the real shape written to apps/marketing/public/sensor-report.json.
@@ -35,13 +37,13 @@ describe("formatSensorStatus", () => {
   });
 });
 
-describe("getSensorColor", () => {
-  it("returns green for available sensor", () => {
-    expect(getSensorColor(true)).toBe("green");
+describe("getSensorVariant", () => {
+  it("returns success for available sensor", () => {
+    expect(getSensorVariant(true)).toBe("success");
   });
 
-  it("returns red for unavailable sensor", () => {
-    expect(getSensorColor(false)).toBe("red");
+  it("returns warning for unavailable sensor", () => {
+    expect(getSensorVariant(false)).toBe("warning");
   });
 });
 
@@ -572,5 +574,307 @@ describe("describeSensorGap e2eStability suite-run reasons (#9861)", () => {
     expect(describeSensorGap({ available: false, reason: "no_classifiable_runs" })).toBe(
       "E2E runs were found, but their job results could not be fetched, so they could not be classified."
     );
+  });
+});
+
+describe("toLighthouseScore (#9656)", () => {
+  it("turns a 0-1 score into a 0-100 value with Lighthouse's own band", () => {
+    expect(toLighthouseScore(1)).toEqual({ value: 100, band: "good" });
+    expect(toLighthouseScore(0.9)).toEqual({ value: 90, band: "good" });
+    expect(toLighthouseScore(0.89)).toEqual({ value: 89, band: "needs-improvement" });
+    expect(toLighthouseScore(0.5)).toEqual({ value: 50, band: "needs-improvement" });
+    expect(toLighthouseScore(0.49)).toEqual({ value: 49, band: "poor" });
+    expect(toLighthouseScore(0)).toEqual({ value: 0, band: "poor" });
+  });
+
+  it("does not round a low score into a passing one", () => {
+    expect(toLighthouseScore(0.63)).toEqual({ value: 63, band: "needs-improvement" });
+    // The band is read from the number shown, so the two can never disagree.
+    expect(toLighthouseScore(0.894)).toEqual({ value: 89, band: "needs-improvement" });
+  });
+
+  it("reports a missing or out-of-range score as not measured, never as zero", () => {
+    for (const raw of [undefined, null, "0.9", Number.NaN, -0.1, 1.5]) {
+      expect(toLighthouseScore(raw)).toBeNull();
+    }
+  });
+});
+
+describe("normalizeSensorReport — lighthouse (#9656)", () => {
+  const report = (lighthouse: unknown) => ({
+    generated_at: "2026-11-28T04:45:56.769Z",
+    sensors: { lighthouse },
+    regressions: [],
+  });
+
+  it("extracts every measured route, the collection date and the low scores from a real row", () => {
+    const { lighthouse } = normalizeSensorReport(report(REAL_LIGHTHOUSE_SENSOR));
+    expect(lighthouse.available).toBe(true);
+    expect(lighthouse.unavailableReason).toBeNull();
+    expect(lighthouse.collectedOn).toBe("2026-11-23");
+    expect(lighthouse.routes.map((r) => r.url)).toEqual([
+      "/acmm.html",
+      "/rialto/index.html",
+      "/ai-health.html",
+      "/rialto/demos/index.html",
+      "/index.html",
+      "/metrics.html",
+      "/shipped.html",
+    ]);
+    expect(lighthouse.routes[0]).toEqual({
+      url: "/acmm.html",
+      performance: { value: 99, band: "good" },
+      a11y: { value: 100, band: "good" },
+      "best-practices": { value: 100, band: "good" },
+      seo: { value: 63, band: "needs-improvement" },
+    });
+    expect(lighthouse.belowGood).toEqual([
+      { label: "SEO", urls: ["/acmm.html", "/ai-health.html", "/metrics.html", "/shipped.html"] },
+    ]);
+  });
+
+  it("keeps a category the row did not score as null", () => {
+    const { lighthouse } = normalizeSensorReport(
+      report({
+        available: true,
+        surfaces: [{ url: "/index.html", scores: { performance: 0.42 }, last_audit: "2026-11-16" }],
+      })
+    );
+    expect(lighthouse.routes).toEqual([
+      {
+        url: "/index.html",
+        performance: { value: 42, band: "poor" },
+        a11y: null,
+        "best-practices": null,
+        seo: null,
+      },
+    ]);
+    expect(lighthouse.belowGood).toEqual([{ label: "Performance", urls: ["/index.html"] }]);
+  });
+
+  it("drops malformed surfaces", () => {
+    const { lighthouse } = normalizeSensorReport(
+      report({ available: true, surfaces: [null, "x", { scores: { seo: 1 } }] })
+    );
+    expect(lighthouse.routes).toEqual([]);
+    expect(lighthouse.collectedOn).toBeNull();
+  });
+
+  it.each(["", "n/a", "2026-13-45"])(
+    "drops a collection date that is not a date (%j), so the caption cannot throw",
+    (lastAudit) => {
+      const { lighthouse } = normalizeSensorReport(
+        report({
+          available: true,
+          surfaces: [{ url: "/index.html", scores: { seo: 1 }, last_audit: lastAudit }],
+        })
+      );
+      expect(lighthouse.routes).toHaveLength(1);
+      expect(lighthouse.collectedOn).toBeNull();
+    }
+  );
+
+  describe("trend since the previous collection (#10350)", () => {
+    const current = [
+      {
+        url: "/a.html",
+        scores: { performance: 0.9, a11y: 1, seo: 0.63 },
+        last_audit: "2026-11-23",
+      },
+      { url: "/new.html", scores: { performance: 0.8 }, last_audit: "2026-11-23" },
+    ];
+    const withPrevious = (previous: unknown) =>
+      normalizeSensorReport(report({ available: true, surfaces: current, previous })).lighthouse;
+
+    it("has no trend with one collection", () => {
+      expect(withPrevious(undefined).trend).toBeNull();
+    });
+
+    it("states the change per matched route and category in points", () => {
+      const { trend } = withPrevious({
+        collected_on: "2026-11-16",
+        surfaces: [{ url: "/a.html", scores: { performance: 0.99, a11y: 1, seo: 0.63 } }],
+      });
+      expect(trend?.previousOn).toBe("2026-11-16");
+      expect(trend?.changes["/a.html"]).toEqual({ performance: -9, a11y: 0, seo: 0 });
+    });
+
+    it("gives a route with no earlier score no change, and lists it as new", () => {
+      const { trend } = withPrevious({
+        collected_on: "2026-11-16",
+        surfaces: [{ url: "/a.html", scores: { performance: 0.99 } }],
+      });
+      expect(trend?.changes["/new.html"]).toBeUndefined();
+      expect(trend?.newRoutes).toEqual(["/new.html"]);
+    });
+
+    it("lists a route that was dropped since the previous collection", () => {
+      const { trend } = withPrevious({
+        collected_on: "2026-11-16",
+        surfaces: [
+          { url: "/a.html", scores: { performance: 0.99 } },
+          { url: "/gone.html", scores: { performance: 0.5 } },
+        ],
+      });
+      expect(trend?.droppedRoutes).toEqual(["/gone.html"]);
+    });
+
+    it("gives no change for a category unscored on either side", () => {
+      const { trend } = withPrevious({
+        collected_on: "2026-11-16",
+        surfaces: [{ url: "/a.html", scores: { performance: 0.99, seo: 0.5 } }],
+      });
+      // a11y unscored before; seo scored before, but present now: change; best-practices unscored both.
+      expect(trend?.changes["/a.html"]).toEqual({ performance: -9, seo: 13 });
+      const reverse = normalizeSensorReport(
+        report({
+          available: true,
+          surfaces: [{ url: "/a.html", scores: { performance: 0.9 } }],
+          previous: {
+            collected_on: "2026-11-16",
+            surfaces: [{ url: "/a.html", scores: { performance: 0.9, seo: 0.5 } }],
+          },
+        })
+      ).lighthouse.trend;
+      expect(reverse?.changes["/a.html"]).toEqual({ performance: 0 });
+    });
+
+    describe("scores that could not be compared (#10359)", () => {
+      const trendOf = (surfaces: unknown, previousSurfaces: unknown) =>
+        normalizeSensorReport(
+          report({
+            available: true,
+            surfaces,
+            previous: { collected_on: "2026-11-16", surfaces: previousSurfaces },
+          })
+        ).lighthouse.trend;
+
+      it("names a category scored now that had no score before, apart from the compared ones", () => {
+        const trend = trendOf(
+          [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }],
+          [{ url: "/a.html", scores: { performance: 0.9 } }]
+        );
+        expect(trend?.changes).toEqual({ "/a.html": { performance: 0 } });
+        expect(trend?.newlyScored).toEqual({ "/a.html": { seo: 63 } });
+      });
+
+      it("compares nothing and newly scores nothing when no route matches", () => {
+        const trend = trendOf(
+          [{ url: "/new.html", scores: { performance: 0.8 } }],
+          [{ url: "/gone.html", scores: { performance: 0.5 } }]
+        );
+        expect(trend?.changes).toEqual({});
+        expect(trend?.newlyScored).toEqual({});
+        expect(trend?.noLongerScored).toEqual({});
+        expect(trend?.newRoutes).toEqual(["/new.html"]);
+        expect(trend?.droppedRoutes).toEqual(["/gone.html"]);
+      });
+
+      it("names a category scored before that has no score now, with the score it had", () => {
+        const trend = trendOf(
+          [{ url: "/a.html", scores: { performance: 0.9 } }],
+          [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }]
+        );
+        expect(trend?.changes).toEqual({ "/a.html": { performance: 0 } });
+        expect(trend?.newlyScored).toEqual({});
+        expect(trend?.noLongerScored).toEqual({ "/a.html": { seo: 63 } });
+      });
+
+      it("keeps newly scored and no longer scored categories apart on one route", () => {
+        const trend = trendOf(
+          [{ url: "/a.html", scores: { performance: 0.9, a11y: 1 } }],
+          [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }]
+        );
+        expect(trend?.changes).toEqual({ "/a.html": { performance: 0 } });
+        expect(trend?.newlyScored).toEqual({ "/a.html": { a11y: 100 } });
+        expect(trend?.noLongerScored).toEqual({ "/a.html": { seo: 63 } });
+      });
+
+      it("compares nothing when a matched route only lost categories", () => {
+        const trend = trendOf(
+          [{ url: "/a.html", scores: {} }],
+          [{ url: "/a.html", scores: { performance: 0.9, seo: 0.63 } }]
+        );
+        expect(trend?.changes).toEqual({ "/a.html": {} });
+        expect(trend?.newlyScored).toEqual({});
+        expect(trend?.noLongerScored).toEqual({ "/a.html": { performance: 90, seo: 63 } });
+      });
+    });
+
+    it.each([
+      { name: "previous is a string", previous: "x", expected: null },
+      {
+        name: "previous surfaces are not route records",
+        previous: { surfaces: [null, 5, { url: 1 }] },
+        expected: null,
+      },
+      {
+        name: "previous date is not a date",
+        previous: {
+          collected_on: "garbage",
+          surfaces: [{ url: "/a.html", scores: { performance: 0.99 } }],
+        },
+        expected: {
+          previousOn: null,
+          changes: { "/a.html": { performance: -9 } },
+          newlyScored: { "/a.html": { a11y: 100, seo: 63 } },
+          noLongerScored: {},
+          newRoutes: ["/new.html"],
+          droppedRoutes: [],
+        },
+      },
+      {
+        name: "previous scores are strings",
+        previous: {
+          collected_on: "2026-11-16",
+          surfaces: [{ url: "/a.html", scores: { performance: "0.9" } }],
+        },
+        expected: {
+          previousOn: "2026-11-16",
+          changes: { "/a.html": {} },
+          newlyScored: { "/a.html": { performance: 90, a11y: 100, seo: 63 } },
+          noLongerScored: {},
+          newRoutes: ["/new.html"],
+          droppedRoutes: [],
+        },
+      },
+    ])("does not throw when $name (#10359)", ({ previous, expected }) => {
+      expect(withPrevious(previous).trend).toEqual(expected);
+    });
+  });
+
+  it("explains the registry's summary_missing reason", () => {
+    const { lighthouse } = normalizeSensorReport(
+      report({ available: false, reason: "summary_missing" })
+    );
+    expect(lighthouse.available).toBe(false);
+    expect(lighthouse.routes).toEqual([]);
+    expect(lighthouse.unavailableReason).toBe(
+      "Needs a summary row from the weekly Lighthouse workflow; this report found none."
+    );
+  });
+
+  it("keeps that explanation off the other sensors that share the summary_missing code", () => {
+    // auditCoverage and mutationScore return the same code (scripts/sensors-registry.mjs).
+    expect(describeSensorGap({ available: false, reason: "summary_missing" })).toBe(
+      "summary_missing"
+    );
+  });
+
+  it("falls back to the sensor's note, and to no reason when it gave none", () => {
+    expect(
+      normalizeSensorReport(report({ available: false, note: "needs first run" })).lighthouse
+        .unavailableReason
+    ).toBe("needs first run");
+    for (const sensor of [{ available: false }, undefined]) {
+      expect(normalizeSensorReport(report(sensor)).lighthouse).toEqual({
+        available: false,
+        unavailableReason: null,
+        collectedOn: null,
+        routes: [],
+        trend: null,
+        belowGood: [],
+      });
+    }
   });
 });

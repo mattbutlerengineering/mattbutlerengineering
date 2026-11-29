@@ -173,6 +173,47 @@ export const availabilityConfigRoutes: FastifyPluginAsync = async (fastify) => {
     }),
   });
 
+  registerEndpoint(fastify, availabilityConfigEndpoints.walkRequest, {
+    docs: {
+      summary: "Walk one request through the availability pipeline",
+      operationId: "walkAvailabilityRequest",
+      description: `One request (\`date\`, venue-local \`time\` as HH:mm, party and channel) run through the eight gates of ADR-037: the outcome, the one reason code of a refusal, and a record per gate of what was checked and the setting that decided it. The booking window binds the online channel; the phone channel skips it and the seating grid (ADR-038). Works for any date up to ${TRACE_MAX_DAYS_AHEAD} days ahead. Read-only.`,
+      tags: ["Availability"],
+      security: [{ bearerAuth: [] }],
+    },
+    preHandler: requireAuth,
+    handler: venueScoped(VENUE_FROM_ID, async (request, reply, { venueId }) => {
+      const now = new Date();
+      if (addDays(now.toISOString().slice(0, 10), TRACE_MAX_DAYS_AHEAD) < request.query.date) {
+        return reply
+          .code(400)
+          .send(
+            createProblemDetails(
+              400,
+              "Bad Request",
+              `\`date\` can be at most ${TRACE_MAX_DAYS_AHEAD} days ahead.`
+            )
+          );
+      }
+      const outcome = await availabilityConfigService.walkRequest(venueId, request.query, now);
+      if (outcome.kind === "venue_not_found") {
+        return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
+      }
+      if (outcome.kind === "nonexistent_time") {
+        return reply
+          .code(400)
+          .send(
+            createProblemDetails(
+              400,
+              "Bad Request",
+              "`time` does not exist on the venue's clock that day (the clocks skip it)."
+            )
+          );
+      }
+      return { data: outcome.result };
+    }),
+  });
+
   registerEndpoint(fastify, availabilityConfigEndpoints.closureImpact, {
     docs: {
       summary: "Preview which bookings a closure would affect",

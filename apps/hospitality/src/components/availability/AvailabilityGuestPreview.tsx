@@ -61,6 +61,8 @@ export interface AvailabilityGuestPreviewProps {
   readonly paused?: boolean;
   /** Whether Save reviews a moved config with the Manager; false for a flow that has no review. */
   readonly reviewOnSave?: boolean;
+  /** The title's level: 3 under a dialog's h2 (the default), 2 straight under a page's h1. */
+  readonly headingLevel?: 2 | 3;
 }
 
 interface Settled {
@@ -376,6 +378,7 @@ export function AvailabilityGuestPreview(props: AvailabilityGuestPreviewProps) {
   return (
     <Card
       variant="flat"
+      headingLevel={props.headingLevel ?? 3}
       title={t("availability.preview.title")}
       subtitle={t("availability.preview.draft")}
     >
