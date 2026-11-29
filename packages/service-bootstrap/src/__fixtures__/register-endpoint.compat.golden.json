@@ -463,6 +463,72 @@
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
     "responseSha256": "2e52f863b6c24efc09c3406b5a2dc829c8ec2f35981472eef52efb16daf7fff4"
   },
+  "depositEndpoints.create": {
+    "method": "POST",
+    "url": "/api/v1/deposits",
+    "request": {
+      "body": ["amountCents", "currency", "reservationId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "573e070a6d74dcf05b19c450fb11475b56b7ab69e5724abf0607f895568f3a59",
+    "responseSha256": "97cf38018a78f9c73d0655b1d4e8945f733e4dad95e6042e25071600fb45502f"
+  },
+  "depositEndpoints.lookup": {
+    "method": "GET",
+    "url": "/api/v1/deposits",
+    "request": {
+      "querystring": ["date", "reservationId", "venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "32326b3754dc672dee68cac9c365f978875bad6a6edc5ef839cd65c523405496",
+    "responseSha256": "8ab884e12e0135bf9e17a8ec724a44bfaaac7f333fe65ae75b4e1b5b2f4c2b76"
+  },
+  "depositEndpoints.get": {
+    "method": "GET",
+    "url": "/api/v1/deposits/:id",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "09b195c559cebf9a53d55c04f32722ffa044aa1a29d4072e706b89c25f111871"
+  },
+  "depositEndpoints.capture": {
+    "method": "POST",
+    "url": "/api/v1/deposits/:id/capture",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "9df0797735d468ea85403b9d3bd7be791485ba89ad3e2098d2e9fe4d45aa4b82"
+  },
+  "depositEndpoints.refund": {
+    "method": "POST",
+    "url": "/api/v1/deposits/:id/refund",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "0b07317395636df913967a55cb7fb261490c377e4937e1c456c66d4efb2b217a"
+  },
+  "depositEndpoints.forfeit": {
+    "method": "POST",
+    "url": "/api/v1/deposits/:id/forfeit",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "56a9c9e1d9ae526498538905dfcad4604b34099a900228d4e7429615efffc43d"
+  },
   "depositStatusEndpoints.get": {
     "method": "GET",
     "url": "/api/v1/reservations/:id/deposit-status",

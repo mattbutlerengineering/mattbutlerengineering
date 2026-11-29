@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Deposit, DepositStatusView } from "@mbe/types";
-import { DepositSchema, depositStatusEndpoints } from "@mbe/types";
-import type { ApiClient } from "./client.js";
+import { DepositSchema, depositEndpoints, depositStatusEndpoints } from "@mbe/types";
+import { ApiValidationError, type ApiClient } from "./client.js";
 
 const DEPOSIT_BASE_PATH = "/api/v1/deposits";
 
@@ -17,13 +17,23 @@ export interface CreateDepositRequest {
 export type DepositTransition = "capture" | "refund" | "forfeit";
 
 /**
+ * `GET /deposits` answers one union (a deposit, a list, or null) for both of its
+ * selectors, so each reader narrows the answer to the shape its selector yields.
+ */
+function narrow<T>(schema: z.ZodType<T>, data: unknown): T {
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) throw new ApiValidationError(parsed.error, "GET", DEPOSIT_BASE_PATH);
+  return parsed.data;
+}
+
+/**
  * Deposit resource: the single seam for reading and money-moving a
  * reservation's deposit. `create` collects a deposit and `get` reads one back;
  * `capture`, `refund`, and `forfeit` are named conveniences over the generic
  * `transition(id, action)`, mirroring the server's shared transition handler.
- * Each method owns its path, targets the back-office `/api/v1/deposits`
- * surface, and unwraps + validates the `{ data: Deposit }` envelope behind the
- * seam.
+ * Each method runs the endpoint definition the route in
+ * `services/reservations/src/routes/deposits.ts` is registered from, and
+ * unwraps the `{ data: Deposit }` envelope behind the seam.
  */
 export class DepositsClient {
   constructor(private client: ApiClient) {}
@@ -32,14 +42,14 @@ export class DepositsClient {
    * Create (collect) a deposit for a reservation.
    */
   async create(data: CreateDepositRequest): Promise<Deposit> {
-    return this.client.postOne<Deposit>(DEPOSIT_BASE_PATH, data, DepositSchema);
+    return (await this.client.call(depositEndpoints.create, { body: data })).data;
   }
 
   /**
    * Read a single deposit by id.
    */
   async get(id: string): Promise<Deposit> {
-    return this.client.getOne<Deposit>(`${DEPOSIT_BASE_PATH}/${id}`, undefined, DepositSchema);
+    return (await this.client.call(depositEndpoints.get, { params: { id } })).data;
   }
 
   /**
@@ -48,11 +58,8 @@ export class DepositsClient {
    * state, not an error).
    */
   async getByReservation(reservationId: string): Promise<Deposit | null> {
-    return this.client.getOne<Deposit | null>(
-      DEPOSIT_BASE_PATH,
-      { reservationId },
-      DepositSchema.nullable()
-    );
+    const { data } = await this.client.call(depositEndpoints.lookup, { query: { reservationId } });
+    return narrow(DepositSchema.nullable(), data);
   }
 
   /**
@@ -70,7 +77,8 @@ export class DepositsClient {
    * reservations on a given date.
    */
   async listByVenueAndDate(venueId: string, date: string): Promise<Deposit[]> {
-    return this.client.getOne<Deposit[]>(DEPOSIT_BASE_PATH, { venueId, date }, depositListSchema);
+    const { data } = await this.client.call(depositEndpoints.lookup, { query: { venueId, date } });
+    return narrow(depositListSchema, data);
   }
 
   /**
@@ -98,6 +106,6 @@ export class DepositsClient {
    * Run a back-office deposit state transition (`capture` | `refund` | `forfeit`).
    */
   async transition(id: string, action: DepositTransition): Promise<Deposit> {
-    return this.client.postOne<Deposit>(`${DEPOSIT_BASE_PATH}/${id}/${action}`, {}, DepositSchema);
+    return (await this.client.call(depositEndpoints[action], { params: { id } })).data;
   }
 }
