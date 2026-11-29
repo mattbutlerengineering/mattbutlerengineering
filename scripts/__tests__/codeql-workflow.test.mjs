@@ -42,7 +42,12 @@ describe("codeql.yml", () => {
   // same call with `|| SCOPE=all`.
   it("cannot let the mapper's own failure skip the analysis", () => {
     const step = workflow.jobs.scope.steps.find((s) => s.id === "scope");
-    expect(step.run).toMatch(/codeql-language-scope\.mjs(?:[^\n]*\\\n)*[^\n]*\|\|\s*true/);
+    // The guard must follow the redirect: `|| true >> "$GITHUB_OUTPUT"`
+    // appends nothing, which leaves `languages` empty on every run and kills
+    // the scoping silently while a looser assertion still passes.
+    expect(step.run).toMatch(
+      /codeql-language-scope\.mjs(?:[^\n]*\\\n)*[^\n]*>> "\$GITHUB_OUTPUT" \|\| true/
+    );
     expect(workflow.jobs.analyze.if).toBe("${{ !cancelled() }}");
   });
 
