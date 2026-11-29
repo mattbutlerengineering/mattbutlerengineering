@@ -19,11 +19,11 @@ function fillNameAndAdvance(result: { current: ReturnType<typeof useOnboardingWi
 
 describe("useOnboardingWizard draft persistence (#10567)", () => {
   it("restores answers and the step after a remount (reload)", () => {
-    const first = renderHook(() => useOnboardingWizard());
+    const first = renderHook(() => useOnboardingWizard("user-a"));
     fillNameAndAdvance(first.result);
     first.unmount();
 
-    const second = renderHook(() => useOnboardingWizard());
+    const second = renderHook(() => useOnboardingWizard("user-a"));
     expect(second.result.current.step).toBe(2);
     expect(second.result.current.highestStepReached).toBe(2);
     expect(second.result.current.data.basicInfo).toEqual({
@@ -33,9 +33,37 @@ describe("useOnboardingWizard draft persistence (#10567)", () => {
     });
   });
 
+  it("does not restore one user's draft for another, and drops it", () => {
+    const first = renderHook(() => useOnboardingWizard("user-a"));
+    fillNameAndAdvance(first.result);
+    act(() =>
+      first.result.current.actions.setLaunchProgress({
+        ...INITIAL_LAUNCH_PROGRESS,
+        venueId: "venue-of-a",
+      })
+    );
+    first.unmount();
+
+    const other = renderHook(() => useOnboardingWizard("user-b"));
+    expect(other.result.current.step).toBe(1);
+    expect(other.result.current.data.basicInfo.name).toBe("");
+    expect(other.result.current.launch.venueId).toBeNull();
+    other.unmount();
+
+    // A's draft was removed, not merely hidden from B.
+    const back = renderHook(() => useOnboardingWizard("user-a"));
+    expect(back.result.current.launch.venueId).toBeNull();
+  });
+
+  it("neither reads nor writes a draft without a user id", () => {
+    const first = renderHook(() => useOnboardingWizard(undefined));
+    fillNameAndAdvance(first.result);
+    expect(window.localStorage.getItem(ONBOARDING_DRAFT_KEY)).toBeNull();
+  });
+
   it("starts fresh when the stored draft is junk", () => {
     window.localStorage.setItem(ONBOARDING_DRAFT_KEY, "{broken");
-    const { result } = renderHook(() => useOnboardingWizard());
+    const { result } = renderHook(() => useOnboardingWizard("user-a"));
     expect(result.current.step).toBe(1);
     expect(result.current.data.basicInfo.name).toBe("");
   });
@@ -44,16 +72,18 @@ describe("useOnboardingWizard draft persistence (#10567)", () => {
     window.localStorage.setItem(
       ONBOARDING_DRAFT_KEY,
       JSON.stringify({
-        version: 1,
+        version: 2,
+        userId: "user-a",
+        savedAt: Date.now(),
         draft: { step: 99, highestStepReached: 99, data: {}, launch: {} },
       })
     );
-    const { result } = renderHook(() => useOnboardingWizard());
+    const { result } = renderHook(() => useOnboardingWizard("user-a"));
     expect(result.current.step).toBe(1);
   });
 
   it("never restores an in-flight or failed launch stage, only the resume point", () => {
-    const first = renderHook(() => useOnboardingWizard());
+    const first = renderHook(() => useOnboardingWizard("user-a"));
     fillNameAndAdvance(first.result);
     act(() =>
       first.result.current.actions.setLaunchProgress({
@@ -66,7 +96,7 @@ describe("useOnboardingWizard draft persistence (#10567)", () => {
     );
     first.unmount();
 
-    const second = renderHook(() => useOnboardingWizard());
+    const second = renderHook(() => useOnboardingWizard("user-a"));
     expect(second.result.current.launch.venueId).toBe("venue-1");
     expect(second.result.current.launch.inFlightStage).toBeNull();
     expect(second.result.current.launch.failedStage).toBeNull();
@@ -74,9 +104,9 @@ describe("useOnboardingWizard draft persistence (#10567)", () => {
   });
 
   it("clears the draft once the venue is fully launched", () => {
-    const { result } = renderHook(() => useOnboardingWizard());
+    const { result } = renderHook(() => useOnboardingWizard("user-a"));
     fillNameAndAdvance(result);
-    expect(loadOnboardingDraft()).not.toBeNull();
+    expect(loadOnboardingDraft("user-a")).not.toBeNull();
 
     act(() =>
       result.current.actions.setLaunchProgress({
@@ -87,6 +117,6 @@ describe("useOnboardingWizard draft persistence (#10567)", () => {
         activated: true,
       })
     );
-    expect(loadOnboardingDraft()).toBeNull();
+    expect(loadOnboardingDraft("user-a")).toBeNull();
   });
 });

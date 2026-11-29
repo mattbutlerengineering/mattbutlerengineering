@@ -6,6 +6,9 @@
  * the next visit. Nothing in it is sensitive: venue name, slug, timezone, hours, settings and the
  * floor plan draft. Tokens and ids of other accounts never enter the wizard state.
  *
+ * A draft belongs to the user who wrote it: it records their id, and another user (or an expired
+ * draft) reads as no draft and is removed, so one owner's venue id is never replayed for another.
+ *
  * Every function is best effort. Blocked or full storage, junk JSON and a snapshot from another
  * schema version all read as "no draft" — the wizard simply starts fresh, as it did before.
  */
@@ -13,7 +16,10 @@
 export const ONBOARDING_DRAFT_KEY = "mbe-hospitality-onboarding-draft";
 
 /** Bump when the shape of the wizard's data changes, so an old snapshot is dropped, not misread. */
-const DRAFT_VERSION = 1;
+const DRAFT_VERSION = 2;
+
+/** A draft older than this is abandoned setup, not work in progress. */
+export const ONBOARDING_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface OnboardingDraft {
   step: number;
@@ -38,24 +44,42 @@ function isDraft(value: unknown): value is OnboardingDraft {
   );
 }
 
-export function loadOnboardingDraft(): OnboardingDraft | null {
+/** The stored draft for this user, or null. A foreign, expired or malformed entry is removed. */
+export function loadOnboardingDraft(
+  userId: string,
+  now: number = Date.now()
+): OnboardingDraft | null {
   try {
     const raw = window.localStorage.getItem(ONBOARDING_DRAFT_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed) || parsed.version !== DRAFT_VERSION) return null;
-    return isDraft(parsed.draft) ? parsed.draft : null;
+    const usable =
+      isRecord(parsed) &&
+      parsed.version === DRAFT_VERSION &&
+      parsed.userId === userId &&
+      typeof parsed.savedAt === "number" &&
+      now - parsed.savedAt <= ONBOARDING_DRAFT_TTL_MS &&
+      isDraft(parsed.draft);
+    if (!usable) {
+      clearOnboardingDraft();
+      return null;
+    }
+    return parsed.draft as OnboardingDraft;
   } catch {
     return null;
   }
 }
 
 /** False when storage is full or blocked; the draft still holds in memory. */
-export function saveOnboardingDraft(draft: OnboardingDraft): boolean {
+export function saveOnboardingDraft(
+  userId: string,
+  draft: OnboardingDraft,
+  now: number = Date.now()
+): boolean {
   try {
     window.localStorage.setItem(
       ONBOARDING_DRAFT_KEY,
-      JSON.stringify({ version: DRAFT_VERSION, draft })
+      JSON.stringify({ version: DRAFT_VERSION, userId, savedAt: now, draft })
     );
     return true;
   } catch {

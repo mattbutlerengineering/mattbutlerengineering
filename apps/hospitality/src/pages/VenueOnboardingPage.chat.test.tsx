@@ -14,7 +14,11 @@ vi.mock("../hooks/useTables.js", () => ({
 }));
 
 vi.mock("@mbe/auth/react", () => ({
-  useAuth: () => ({ accessToken: "mock-token", user: { name: "Test User" }, signOut: vi.fn() }),
+  useAuth: () => ({
+    accessToken: "mock-token",
+    user: { id: "user-a", name: "Test User" },
+    signOut: vi.fn(),
+  }),
 }));
 
 const mockApiClient = { venues: { getBySlug: vi.fn() } };

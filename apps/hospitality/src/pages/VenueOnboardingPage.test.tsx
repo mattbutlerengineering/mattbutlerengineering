@@ -25,7 +25,7 @@ vi.mock("react-router", async () => {
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({
     accessToken: "mock-token",
-    user: { name: "Test User" },
+    user: { id: "user-a", name: "Test User" },
     signOut: vi.fn(),
   }),
 }));

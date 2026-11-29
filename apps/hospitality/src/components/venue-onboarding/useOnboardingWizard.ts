@@ -184,8 +184,8 @@ function restoreLaunch(stored: Record<string, unknown>): LaunchProgress {
 }
 
 /** The stored draft if there is a usable one, else the blank wizard. */
-function initState(): OnboardingWizardState {
-  const draft = loadOnboardingDraft();
+function initState(userId: string | undefined): OnboardingWizardState {
+  const draft = userId === undefined ? null : loadOnboardingDraft(userId);
   const inRange = (n: number) => Number.isInteger(n) && n >= 1 && n <= TOTAL_STEPS;
   if (!draft || !inRange(draft.step) || !inRange(draft.highestStepReached)) return INITIAL_STATE;
   return {
@@ -440,17 +440,22 @@ export interface OnboardingWizardResult {
   actions: OnboardingWizardActions;
 }
 
-export function useOnboardingWizard(): OnboardingWizardResult {
-  const [state, dispatch] = useReducer(reducer, undefined, initState);
+/**
+ * `userId` scopes the persisted draft to the signed-in user. Without one (not signed in, or an
+ * auth user with no id) nothing is read or written, so no draft can ever cross accounts.
+ */
+export function useOnboardingWizard(userId?: string): OnboardingWizardResult {
+  const [state, dispatch] = useReducer(reducer, userId, initState);
 
   // Persist as the owner goes, so a failed submit, a reload or a navigation away loses nothing
   // (#10567). Once Launch has activated the plan the venue exists and the draft is spent.
   useEffect(() => {
+    if (userId === undefined) return;
     if (state.launch.activated) {
       clearOnboardingDraft();
       return;
     }
-    saveOnboardingDraft({
+    saveOnboardingDraft(userId, {
       step: state.step,
       highestStepReached: state.highestStepReached,
       data: { ...state.data },
@@ -463,7 +468,7 @@ export function useOnboardingWizard(): OnboardingWizardResult {
         createdTableNames: state.launch.createdTableNames,
       },
     });
-  }, [state.step, state.highestStepReached, state.data, state.launch]);
+  }, [userId, state.step, state.highestStepReached, state.data, state.launch]);
 
   const setStepData = useCallback(
     <K extends keyof OnboardingWizardData>(step: K, data: OnboardingWizardData[K]) => {
