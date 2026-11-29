@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
+import committedVideos from "./shipped-videos.json";
 import {
   isShippedVideosFile,
   selectShippedVideos,
@@ -57,6 +60,22 @@ describe("selectShippedVideos", () => {
       ],
     });
     expect(sorted.map((v) => v.slug)).toEqual(["b", "a"]);
+  });
+});
+
+describe("committed shipped-videos.json", () => {
+  const slug = "venue-availability-phase-1-time-structure-closures-enforcement-tracking-7493";
+
+  it("is valid and includes the availability promo video", () => {
+    expect(isShippedVideosFile(committedVideos)).toBe(true);
+    const found = findShippedVideoIn(selectShippedVideos(committedVideos), slug);
+    expect(found?.src).toBe(`/videos/${slug}.mp4`);
+    expect(found?.recordedAt).toBe("2026-11-16");
+  });
+
+  it("points at an mp4 that exists in public/videos", () => {
+    const file = join(process.cwd(), "public", "videos", `${slug}.mp4`);
+    expect(existsSync(file)).toBe(true);
   });
 });
 
