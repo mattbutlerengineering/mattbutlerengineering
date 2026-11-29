@@ -6,6 +6,14 @@ export default defineVitestConfig({
   // e2e/workflow-coverage.test.ts is a vitest guard over the CI wiring that
   // happens to live beside the Playwright specs (the hospitality pattern).
   include: ["src/**/*.test.{ts,tsx}", "e2e/workflow-coverage.test.ts", "pwa/**/*.test.ts"],
+  // Everything not named here runs under node with no setup file (#10158). A `.test.ts`
+  // that needs the DOM fails there at once with "document is not defined": name it here.
+  domInclude: [
+    "src/**/*.test.tsx",
+    "src/components/factory/factory-palette.test.ts",
+    "src/components/factory/factory-scene.test.ts",
+    "src/utils/preload-reload.test.ts",
+  ],
   coverage: {
     include: ["src/**/*.ts", "src/**/*.tsx", "pwa/**/*.ts"],
     exclude: ["src/**/*.test.{ts,tsx}", "pwa/**/*.test.ts", "src/main.tsx", "src/vite-env.d.ts"],
