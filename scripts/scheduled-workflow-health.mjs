@@ -301,7 +301,6 @@ export const MAIN_PUSH_WORKFLOW_FILES = [
   "e2e-screenshots.yml",
   "instruction-regression.yml",
   "post-merge.yml",
-  "release.yml",
   "rialto-visual.yml",
   "rialto-web-e2e.yml",
   "secret-scan.yml",

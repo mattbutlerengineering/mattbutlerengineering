@@ -232,4 +232,14 @@ describe("release.yml pins changesets/action to a version whose real inputs/outp
     const block = WORKFLOW.slice(permissionsIdx, permissionsIdx + 300);
     expect(block).toMatch(/actions:\s*write/);
   });
+
+  it("runs on an hourly schedule and by hand, not on every push to main (#10441)", () => {
+    // A push trigger re-versions changeset-release/main ~600x/week and
+    // dispatches a full CI run each time; 87% were cancelled by the next push.
+    const onBlock = WORKFLOW.slice(WORKFLOW.indexOf("on:"), WORKFLOW.indexOf("concurrency:"));
+    expect(onBlock).not.toMatch(/^\s*push:/m);
+    expect(onBlock).toMatch(/^\s*schedule:/m);
+    expect(onBlock).toMatch(/-\s*cron:\s*"\d+ \* \* \* \*"/);
+    expect(onBlock).toMatch(/^\s*workflow_dispatch:/m);
+  });
 });

@@ -1492,7 +1492,6 @@ describe("main-push workflow arm (#6955)", () => {
       "e2e-screenshots.yml",
       "instruction-regression.yml",
       "post-merge.yml",
-      "release.yml",
       "rialto-visual.yml",
       "rialto-web-e2e.yml",
       "secret-scan.yml",

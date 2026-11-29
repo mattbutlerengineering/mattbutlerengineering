@@ -1,8 +1,13 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    # Hourly, not on every push to main (#10441). A push trigger re-versioned
+    # changeset-release/main ~600x/week and dispatched a full CI run each
+    # time; 87% were cancelled by the next push. One run now absorbs every
+    # merge since the last. Use workflow_dispatch to cut the PR sooner.
+    - cron: "17 * * * *"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
