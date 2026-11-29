@@ -58,16 +58,18 @@ export function validateDateString(value: string | undefined): ValidationResult<
  * Validates a party size from a query string value.
  * Must be a positive integer (no decimals, no Infinity, >= 1).
  */
+/** Matches a bare positive-integer string. Anchored, so `parseInt` can't truncate trailing garbage (e.g. "5abc", "5e2") into a false positive. */
+const PARTY_SIZE_REGEX = /^\d+$/;
+
 export function validatePartySize(value: string | undefined): ValidationResult<number> {
   if (!value) {
     return { valid: false, error: "partySize is required. Must be a positive integer." };
   }
-  // Reject decimals and Infinity before parseInt
-  if (value.includes(".") || value === "Infinity" || value === "-Infinity") {
+  if (!PARTY_SIZE_REGEX.test(value)) {
     return { valid: false, error: "Invalid party size. Must be a positive integer." };
   }
   const n = parseInt(value, 10);
-  if (isNaN(n) || n < 1) {
+  if (n < 1) {
     return { valid: false, error: "Invalid party size. Must be a positive integer." };
   }
   return { valid: true, value: n };
