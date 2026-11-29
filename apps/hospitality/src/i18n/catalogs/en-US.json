@@ -4557,7 +4557,7 @@
       },
       "headlessVenue": {
         "label": "Headless Venue",
-        "detail": "Run the restaurant from the AI assistant you already use, straight from your live book."
+        "detail": "Ask an AI assistant how tonight looks and it reads your live book, read-only, across every venue you belong to."
       },
       "regularsClub": {
         "label": "Regulars Club",
@@ -4623,8 +4623,7 @@
       "boardHeading": "Coming next",
       "board": {
         "guestPassport": "Guest Passport",
-        "kitchenAwareBooking": "Kitchen Aware",
-        "headlessVenue": "Headless Venue"
+        "kitchenAwareBooking": "Kitchen Aware"
       }
     },
     "morning": {

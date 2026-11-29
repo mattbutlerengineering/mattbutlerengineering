@@ -4669,7 +4669,7 @@
       },
       "headlessVenue": {
         "label": "Restaurante sin pantalla",
-        "detail": "Dirige el restaurante desde el asistente de IA que ya usas, directo sobre tu libro en vivo."
+        "detail": "Pregunta a un asistente de IA cómo se ve la noche y lee tu libro en vivo, solo lectura, en todos los restaurantes a los que perteneces."
       },
       "regularsClub": {
         "label": "Club de habituales",
@@ -4735,8 +4735,7 @@
       "boardHeading": "Proximamente",
       "board": {
         "guestPassport": "Pasaporte",
-        "kitchenAwareBooking": "Ritmo de cocina",
-        "headlessVenue": "Sin pantalla"
+        "kitchenAwareBooking": "Ritmo de cocina"
       }
     },
     "morning": {
