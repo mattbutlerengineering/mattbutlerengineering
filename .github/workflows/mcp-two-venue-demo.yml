@@ -1,0 +1,82 @@
+# MCP two-venue demo (#10407) — runs the #9488 demo against PRODUCTION as the
+# E2E test user, the same identity gen-live-smoke.yml and chat-probe.yml use.
+#
+# Seeds `Demo Venue A` / `Demo Venue B` on the E2E user's own account only if
+# missing (idempotent by name), mints a READ-ONLY personal access token, asks
+# "how's tonight?" of each venue over /api/gen/mcp, uploads the transcript, and
+# always revokes the token. workflow_dispatch only; the logic lives in
+# scripts/mcp-two-venue-demo.mjs so it is unit-tested.
+
+name: MCP Two-Venue Demo
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time: two overlapping runs would race on venue creation and
+# revoke each other's token. Queue rather than cancel so a revoke step is
+# never cut short.
+concurrency:
+  group: mcp-two-venue-demo
+  cancel-in-progress: false
+
+jobs:
+  demo:
+    name: Two-venue MCP demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      API_URL: https://api.mattbutlerengineering.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Mint E2E access token (ROPC)
+        env:
+          E2E_AUTH0_DOMAIN: ${{ secrets.E2E_AUTH0_DOMAIN }}
+          E2E_AUTH0_CLIENT_ID: ${{ secrets.E2E_AUTH0_CLIENT_ID }}
+          E2E_AUTH0_AUDIENCE: ${{ secrets.E2E_AUTH0_AUDIENCE }}
+          E2E_AUTH_EMAIL: ${{ secrets.E2E_AUTH_EMAIL }}
+          E2E_AUTH_PASSWORD: ${{ secrets.E2E_AUTH_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # password-realm grant + explicit realm — the exact shape the
+          # hospitality E2E suite uses (apps/hospitality/e2e/auth-helpers.ts);
+          # the plain "password" grant is rejected by this tenant.
+          payload=$(jq -n \
+            --arg u "$E2E_AUTH_EMAIL" --arg p "$E2E_AUTH_PASSWORD" \
+            --arg a "$E2E_AUTH0_AUDIENCE" --arg c "$E2E_AUTH0_CLIENT_ID" \
+            '{grant_type:"http://auth0.com/oauth/grant-type/password-realm", realm:"Username-Password-Authentication", username:$u, password:$p, audience:$a, client_id:$c, scope:"openid profile email"}')
+          token=$(curl -sf --request POST "https://${E2E_AUTH0_DOMAIN}/oauth/token" \
+            --header 'content-type: application/json' \
+            --data "$payload" | jq -r .access_token)
+          if [ -z "$token" ] || [ "$token" = "null" ]; then
+            echo "::error::Auth0 ROPC login returned no access token"
+            exit 1
+          fi
+          echo "::add-mask::$token"
+          echo "DEMO_E2E_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Run the two-venue demo
+        env:
+          DEMO_API_URL: ${{ env.API_URL }}
+        run: node scripts/mcp-two-venue-demo.mjs run demo-out
+
+      - name: Upload transcript
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mcp-two-venue-demo-transcript
+          path: demo-out/transcript.json
+          if-no-files-found: ignore
+
+      - name: Revoke the demo token
+        if: always()
+        env:
+          DEMO_API_URL: ${{ env.API_URL }}
+        run: node scripts/mcp-two-venue-demo.mjs revoke
