@@ -215,12 +215,12 @@
     },
     {
       "from": "@mbe/hospitality",
-      "to": "@mbe/availability",
+      "to": "@mbe/auth",
       "type": "dependency"
     },
     {
       "from": "@mbe/hospitality",
-      "to": "@mbe/auth",
+      "to": "@mbe/availability",
       "type": "dependency"
     },
     {
