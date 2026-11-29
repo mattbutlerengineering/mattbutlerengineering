@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   COST_CEILING_USD,
   ESTIMATED_COST_PER_REQUEST_USD,
+  F36_COST_CEILING_USD,
+  F36_PROMPTS,
   PROBE_PROMPTS,
   buildIssue,
   buildRequestBody,
@@ -9,6 +11,7 @@ import {
   createCostGuard,
   dedupeKey,
   parseNdjson,
+  resolveVenueId,
   runProbe,
 } from "../lib/chat-probe.mjs";
 
@@ -202,6 +205,56 @@ describe("buildRequestBody / never confirms", () => {
     });
     expect(calls).toBe(2);
     expect(report.skipped).toBeGreaterThan(0);
+  });
+});
+
+describe("resolveVenueId", () => {
+  it("returns the configured venue id without calling listVenues", async () => {
+    let calls = 0;
+    const listVenues = async () => {
+      calls += 1;
+      return [{ id: "should-not-be-used" }];
+    };
+    const id = await resolveVenueId({ configuredVenueId: "v1", listVenues });
+    expect(id).toBe("v1");
+    expect(calls).toBe(0);
+  });
+
+  it("falls back to the E2E user's first venue when unset", async () => {
+    const listVenues = async () => [{ id: "v2" }, { id: "v3" }];
+    const id = await resolveVenueId({ configuredVenueId: "", listVenues });
+    expect(id).toBe("v2");
+  });
+
+  it("throws when the E2E user has no visible venue", async () => {
+    const listVenues = async () => [];
+    await expect(resolveVenueId({ configuredVenueId: "", listVenues })).rejects.toThrow(
+      /no venue/i
+    );
+  });
+});
+
+describe("F36_PROMPTS", () => {
+  it("has exactly 20 prompts with unique ids, fitting the raised ceiling", () => {
+    expect(F36_PROMPTS.length).toBe(20);
+    expect(new Set(F36_PROMPTS.map((p) => p.id)).size).toBe(20);
+    expect(F36_PROMPTS.length * ESTIMATED_COST_PER_REQUEST_USD).toBeLessThanOrEqual(
+      F36_COST_CEILING_USD
+    );
+  });
+
+  it("raises the ceiling only for this set, never touching the default one", () => {
+    expect(F36_COST_CEILING_USD).toBeGreaterThan(COST_CEILING_USD);
+  });
+
+  it("never carries a write prompt the probe cannot confirm", () => {
+    expect(F36_PROMPTS.every((p) => p.expect !== "confirm")).toBe(true);
+  });
+
+  it("includes the Alice Johnson multi-date lookup and the es-MX / fr-CA scenarios", () => {
+    expect(F36_PROMPTS.some((p) => p.prompt.includes("Alice Johnson"))).toBe(true);
+    expect(F36_PROMPTS.some((p) => p.id.includes("es-mx"))).toBe(true);
+    expect(F36_PROMPTS.some((p) => p.id.includes("fr-ca"))).toBe(true);
   });
 });
 

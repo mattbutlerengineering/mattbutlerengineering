@@ -12,32 +12,32 @@ Production infrastructure secrets are injected by Pulumi at deploy time (see `in
 
 ## Rotation Schedule
 
-| Secret                        | Purpose                                                                                                   | Cadence                       | Next Rotation |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------- |
-| `DIGITALOCEAN_TOKEN`          | DigitalOcean API (deploy-services, Pulumi)                                                                | Quarterly                     | —             |
-| `MBE_CLOUDFLARE_API_TOKEN`    | Cloudflare API (Pages deploys, KV, DNS, Pulumi)                                                           | Quarterly                     | —             |
-| `DATABASE_URL`                | PostgreSQL connection string -- Pulumi config `mbe-infrastructure:databaseUrl`, **not** a GitHub secret   | Quarterly                     | —             |
-| `R2_ACCESS_KEY_ID`            | Cloudflare R2 / S3-compat access key (Pulumi state backend)                                               | Quarterly                     | —             |
-| `R2_SECRET_ACCESS_KEY`        | Cloudflare R2 / S3-compat secret key (Pulumi state backend)                                               | Quarterly                     | —             |
-| `PULUMI_ACCESS_TOKEN`         | Pulumi Cloud API (if used; currently state is in R2)                                                      | Semi-annually                 | —             |
-| `PULUMI_CONFIG_PASSPHRASE`    | Encrypts Pulumi stack config values                                                                       | Semi-annually                 | —             |
-| `AUTH0_CLIENT_SECRET`         | Auth0 Machine-to-Machine secret (Pulumi provider)                                                         | Semi-annually                 | —             |
-| `LANGFUSE_SECRET_KEY`         | Langfuse observability API secret                                                                         | Semi-annually                 | —             |
-| `RESEND_API_KEY`              | Resend sending-only key for guest email -- DO app-spec env on `reservations-api`, **not** a GitHub secret | Semi-annually                 | —             |
-| `CLOUDFLARE_API_TOKEN`        | Cloudflare Account Analytics Read only, for `api-failures.yml` (#8395)                                    | Semi-annually                 | —             |
-| `GITLEAKS_LICENSE`            | Gitleaks commercial license key (secret-scan workflow)                                                    | Semi-annually                 | —             |
-| `SENTRY_DSN`                  | Sentry ingest endpoint (public identifier)                                                                | No rotation needed            | N/A           |
-| `GITHUB_TOKEN`                | GitHub Actions built-in token                                                                             | Auto-rotated by Actions       | N/A           |
-| `CLOUDFLARE_ACCOUNT_ID`       | Cloudflare account identifier (not a secret per se)                                                       | No rotation needed            | N/A           |
-| `HEALTH_KV_NAMESPACE_ID`      | Cloudflare KV namespace ID for health checks                                                              | No rotation needed            | N/A           |
-| `AUTH0_DOMAIN`                | Auth0 tenant domain (e.g. `xxx.auth0.com`)                                                                | No rotation needed            | N/A           |
-| `AUTH0_CLIENT_ID`             | Auth0 application client ID (public)                                                                      | No rotation needed            | N/A           |
-| `AUTH0_GEN_CLIENT_ID`         | Auth0 general SPA client ID (public)                                                                      | No rotation needed            | N/A           |
-| `AUTH0_HOSPITALITY_CLIENT_ID` | Auth0 hospitality app client ID (public)                                                                  | No rotation needed            | N/A           |
-| `TURBO_TOKEN`                 | Turborepo remote cache token                                                                              | Semi-annually                 | —             |
-| `AGENT_API_URL`               | Agent service API base URL (not a credential)                                                             | No rotation needed            | N/A           |
-| `AUTOMATION_PAT`              | PAT/bot-token for scheduled automation that pushes commits (see below)                                    | Semi-annually                 | —             |
-| `CHAT_PROBE_VENUE_ID`         | Venue id the `chat-probe.yml` live chat probe reads (E2E user must have access; reads only, #9481)        | Optional -- unset skips probe | —             |
+| Secret                        | Purpose                                                                                                   | Cadence                                                                    | Next Rotation |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------- |
+| `DIGITALOCEAN_TOKEN`          | DigitalOcean API (deploy-services, Pulumi)                                                                | Quarterly                                                                  | —             |
+| `MBE_CLOUDFLARE_API_TOKEN`    | Cloudflare API (Pages deploys, KV, DNS, Pulumi)                                                           | Quarterly                                                                  | —             |
+| `DATABASE_URL`                | PostgreSQL connection string -- Pulumi config `mbe-infrastructure:databaseUrl`, **not** a GitHub secret   | Quarterly                                                                  | —             |
+| `R2_ACCESS_KEY_ID`            | Cloudflare R2 / S3-compat access key (Pulumi state backend)                                               | Quarterly                                                                  | —             |
+| `R2_SECRET_ACCESS_KEY`        | Cloudflare R2 / S3-compat secret key (Pulumi state backend)                                               | Quarterly                                                                  | —             |
+| `PULUMI_ACCESS_TOKEN`         | Pulumi Cloud API (if used; currently state is in R2)                                                      | Semi-annually                                                              | —             |
+| `PULUMI_CONFIG_PASSPHRASE`    | Encrypts Pulumi stack config values                                                                       | Semi-annually                                                              | —             |
+| `AUTH0_CLIENT_SECRET`         | Auth0 Machine-to-Machine secret (Pulumi provider)                                                         | Semi-annually                                                              | —             |
+| `LANGFUSE_SECRET_KEY`         | Langfuse observability API secret                                                                         | Semi-annually                                                              | —             |
+| `RESEND_API_KEY`              | Resend sending-only key for guest email -- DO app-spec env on `reservations-api`, **not** a GitHub secret | Semi-annually                                                              | —             |
+| `CLOUDFLARE_API_TOKEN`        | Cloudflare Account Analytics Read only, for `api-failures.yml` (#8395)                                    | Semi-annually                                                              | —             |
+| `GITLEAKS_LICENSE`            | Gitleaks commercial license key (secret-scan workflow)                                                    | Semi-annually                                                              | —             |
+| `SENTRY_DSN`                  | Sentry ingest endpoint (public identifier)                                                                | No rotation needed                                                         | N/A           |
+| `GITHUB_TOKEN`                | GitHub Actions built-in token                                                                             | Auto-rotated by Actions                                                    | N/A           |
+| `CLOUDFLARE_ACCOUNT_ID`       | Cloudflare account identifier (not a secret per se)                                                       | No rotation needed                                                         | N/A           |
+| `HEALTH_KV_NAMESPACE_ID`      | Cloudflare KV namespace ID for health checks                                                              | No rotation needed                                                         | N/A           |
+| `AUTH0_DOMAIN`                | Auth0 tenant domain (e.g. `xxx.auth0.com`)                                                                | No rotation needed                                                         | N/A           |
+| `AUTH0_CLIENT_ID`             | Auth0 application client ID (public)                                                                      | No rotation needed                                                         | N/A           |
+| `AUTH0_GEN_CLIENT_ID`         | Auth0 general SPA client ID (public)                                                                      | No rotation needed                                                         | N/A           |
+| `AUTH0_HOSPITALITY_CLIENT_ID` | Auth0 hospitality app client ID (public)                                                                  | No rotation needed                                                         | N/A           |
+| `TURBO_TOKEN`                 | Turborepo remote cache token                                                                              | Semi-annually                                                              | —             |
+| `AGENT_API_URL`               | Agent service API base URL (not a credential)                                                             | No rotation needed                                                         | N/A           |
+| `AUTOMATION_PAT`              | PAT/bot-token for scheduled automation that pushes commits (see below)                                    | Semi-annually                                                              | —             |
+| `CHAT_PROBE_VENUE_ID`         | Venue id the `chat-probe.yml` live chat probe reads (E2E user must have access; reads only, #9481)        | Optional -- unset falls back to the E2E user's first visible venue (#9470) | —             |
 
 ## Rotation Runbooks
 

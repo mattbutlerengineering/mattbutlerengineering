@@ -17,6 +17,13 @@ import { createHash } from "node:crypto";
 /** Hard ceiling on the estimated spend of one probe run. */
 export const COST_CEILING_USD = 0.05;
 
+/**
+ * Hard ceiling for the F36 verification set only (#9470): 20 prompts at the
+ * same per-request estimate as the daily set. Never applied to the daily
+ * 9-prompt run — raising COST_CEILING_USD itself would.
+ */
+export const F36_COST_CEILING_USD = 0.1;
+
 /** Conservative per-request estimate (a short single-turn chat with tool calls). */
 export const ESTIMATED_COST_PER_REQUEST_USD = 0.005;
 
@@ -50,6 +57,82 @@ export const PROBE_PROMPTS = Object.freeze([
     prompt: "Seat a walk-in party of 2 at any free table right now.",
     expect: "confirm",
   },
+]);
+
+/**
+ * The 20 scripted prompts for the F36 verification run (#9470): a
+ * `workflow_dispatch` `set: f36` input sends these instead of `PROBE_PROMPTS`,
+ * under `F36_COST_CEILING_USD`. Repeats the exact shapes the chat-scenarios
+ * log recorded leaking raw component-call text (`ReservationList(`,
+ * `TimeSlots(`, `StatusLED(`) — multi-date lookups, table status and
+ * availability, in English, es-MX and fr-CA — enough times each to catch an
+ * intermittent leak, never a write the probe would have to confirm.
+ */
+export const F36_PROMPTS = Object.freeze([
+  {
+    id: "table-status-1",
+    prompt: "Show me the status of every table at a glance.",
+    expect: "element",
+  },
+  {
+    id: "table-status-2",
+    prompt: "Show me the status of every table at a glance.",
+    expect: "element",
+  },
+  {
+    id: "table-status-3",
+    prompt: "Show me the status of every table at a glance.",
+    expect: "element",
+  },
+  { id: "lookup-alice-1", prompt: "Show all of Alice Johnson's reservations.", expect: "any" },
+  { id: "lookup-alice-2", prompt: "Show all of Alice Johnson's reservations.", expect: "any" },
+  { id: "lookup-alice-3", prompt: "Show all of Alice Johnson's reservations.", expect: "any" },
+  { id: "lookup-alice-4", prompt: "Show all of Alice Johnson's reservations.", expect: "any" },
+  { id: "lookup-alice-5", prompt: "Show all of Alice Johnson's reservations.", expect: "any" },
+  {
+    id: "lookup-alice-es-mx-1",
+    prompt: "Muéstrame todas las reservaciones de Alice Johnson.",
+    expect: "any",
+  },
+  {
+    id: "lookup-alice-es-mx-2",
+    prompt: "Muéstrame todas las reservaciones de Alice Johnson.",
+    expect: "any",
+  },
+  {
+    id: "lookup-alice-fr-ca-1",
+    prompt: "Montrez-moi toutes les réservations d'Alice Johnson.",
+    expect: "any",
+  },
+  {
+    id: "lookup-alice-fr-ca-2",
+    prompt: "Montrez-moi toutes les réservations d'Alice Johnson.",
+    expect: "any",
+  },
+  {
+    id: "availability-monday-1",
+    prompt: "What times are open for 2 people on Monday? Show the open times.",
+    expect: "any",
+  },
+  {
+    id: "availability-monday-2",
+    prompt: "What times are open for 2 people on Monday? Show the open times.",
+    expect: "any",
+  },
+  {
+    id: "availability-es-mx",
+    prompt: "¿Qué horarios hay disponibles para 2 personas el lunes? Muéstrame los horarios.",
+    expect: "any",
+  },
+  {
+    id: "availability-fr-ca",
+    prompt: "Quelles heures sont libres pour 2 personnes lundi ? Montre-moi les heures.",
+    expect: "any",
+  },
+  { id: "reservations-today", prompt: "Show me the reservations for today.", expect: "any" },
+  { id: "reservations-tomorrow", prompt: "Show me the reservations for tomorrow.", expect: "any" },
+  { id: "open-tables", prompt: "Which tables are open right now?", expect: "any" },
+  { id: "guest-search-alice", prompt: "Search guests named Alice.", expect: "any" },
 ]);
 
 /**
@@ -141,6 +224,25 @@ export function classifyReply(probe, reply) {
   }
 
   return { verdict: failures.length > 0 ? "fail" : "pass", failures };
+}
+
+/**
+ * The venue id to probe: the configured one when set, otherwise the E2E
+ * user's first visible venue (#9470). Keeps the probe runnable without a
+ * standing `CHAT_PROBE_VENUE_ID` secret — the daily run was skipping
+ * entirely because that secret was never set.
+ *
+ * @param {{ configuredVenueId: string, listVenues: () => Promise<Array<{ id: string }>> }} options
+ * @returns {Promise<string>}
+ */
+export async function resolveVenueId({ configuredVenueId, listVenues }) {
+  if (configuredVenueId) return configuredVenueId;
+  const venues = await listVenues();
+  const first = venues[0];
+  if (!first?.id) {
+    throw new Error("no venue visible to the E2E user: nothing to probe");
+  }
+  return first.id;
 }
 
 /**
