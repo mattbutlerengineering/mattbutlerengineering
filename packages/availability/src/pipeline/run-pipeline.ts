@@ -1,0 +1,308 @@
+import { localDateTimeOf, serviceDayInstant } from "../instant.js";
+import { resolveDay, type ResolvedClosure, type ResolvedDaySummary } from "../resolve-day.js";
+import { pacingRefusal } from "../slot-rules.js";
+import {
+  closesSeating,
+  containing,
+  keptThroughClosure,
+  owningServiceDay,
+  plannedDay,
+  seatingMinutes,
+  tableVerdict,
+  type BookingRequest,
+  type BookingSnapshot,
+} from "../slots.js";
+import type { TraceWindow } from "../trace-day.js";
+import type { ResolvedService, ServiceDate } from "../types.js";
+import { GATES, type GateId, type ReasonCode, type SoftCode } from "./reason-codes.js";
+
+/**
+ * The availability pipeline (ADR-037): one request through eight gates, in
+ * order. A hard stop ends the run. A soft limit is noted and the run carries
+ * on (ADR-039). Every gate leaves a step record, which is data, never prose.
+ */
+
+export type GateFacts = Record<string, string | number | boolean | null>;
+
+export type StepStatus = "pass" | "stop" | "soft" | "skipped" | "not_reached";
+
+export interface GateStep {
+  gate: GateId;
+  /** 1 to 8, the gate's place in the pipeline. */
+  index: number;
+  status: StepStatus;
+  /** Set when the status is `stop` or `soft`. */
+  code?: ReasonCode;
+  /** Why the gate did not run: `phone_channel`, `not_supplied` or `no_service_at_time`. */
+  skipped?: string;
+  /** What the gate checked and the venue setting that decided it. */
+  facts: GateFacts;
+}
+
+/** Facts the engine cannot compute; the caller supplies them. A missing fact skips its gate. */
+export interface PipelineFacts {
+  /** The guest booking window. The phone channel skips it (ADR-038). */
+  window?: TraceWindow;
+  guest?: { audienceAllowed: boolean; underCap: boolean };
+}
+
+export interface PipelineResult {
+  outcome: "available" | "unavailable" | "needs_override";
+  /** The one reason for a refusal, or the first soft limit awaiting an override. */
+  code?: ReasonCode;
+  /** The gate that decided a refusal or raised the first soft limit. */
+  stoppedAt?: number;
+  /** Soft limits hit, in gate order. */
+  softLimits: SoftCode[];
+  /** Soft limits a staff reason overrode. */
+  overridden?: SoftCode[];
+  serviceDate: ServiceDate;
+  /** Minutes past the service day's midnight; may exceed 1440. */
+  minute: number;
+  venueServiceId?: string;
+  guestMessage?: string;
+  steps: GateStep[];
+}
+
+type GateOutcome = Omit<GateStep, "gate" | "index">;
+
+interface Context {
+  snapshot: BookingSnapshot;
+  request: BookingRequest;
+  now: Date;
+  facts: PipelineFacts;
+  serviceDate: ServiceDate;
+  minute: number;
+  day: ResolvedDaySummary;
+  /** A booking kept through a closure is judged against the day as planned. */
+  kept: boolean;
+  plannedServiceId: string | undefined;
+  service: ResolvedService | undefined;
+}
+
+const pass = (facts: GateFacts = {}): GateOutcome => ({ status: "pass", facts });
+const stop = (code: ReasonCode, facts: GateFacts = {}): GateOutcome => ({
+  status: "stop",
+  code,
+  facts,
+});
+const soft = (code: SoftCode, facts: GateFacts = {}): GateOutcome => ({
+  status: "soft",
+  code,
+  facts,
+});
+const skip = (skipped: string, facts: GateFacts = {}): GateOutcome => ({
+  status: "skipped",
+  skipped,
+  facts,
+});
+
+function venueGate({ day, request }: Context): GateOutcome {
+  const facts = { channel: request.channel };
+  return day.bookingOpen[request.channel] ? pass(facts) : stop("booking_off", facts);
+}
+
+function bookingWindow({ request, facts, snapshot }: Context): GateOutcome {
+  if (request.channel === "phone") return skip("phone_channel");
+  const window = facts.window;
+  if (!window) return skip("not_supplied");
+  const detail = {
+    earliest: window.earliest.toISOString(),
+    latestLocalDate: window.latestLocalDate,
+  };
+  if (request.start < window.earliest) return stop("too_soon", detail);
+  const localDate = localDateTimeOf(request.start, snapshot.timezone).date;
+  if (window.latestLocalDate !== null && localDate > window.latestLocalDate) {
+    return stop("too_far", detail);
+  }
+  return pass(detail);
+}
+
+/** A venue closure that covers every service of the day closes the day, not a window of it. */
+function wholeDayClosure(day: ResolvedDaySummary): ResolvedClosure | undefined {
+  return day.closures.find(
+    (b) =>
+      b.targetKind === "venue" &&
+      day.services.every((s) => b.from <= s.opensAt && s.closesAt <= b.to)
+  );
+}
+
+function resolveDayGate({ day, kept }: Context): GateOutcome {
+  const facts = { scheduleId: day.scheduleId, services: day.services.length };
+  if (day.services.length === 0) return stop("closed", facts);
+  const closure = kept ? undefined : wholeDayClosure(day);
+  return closure ? stop("closed", { ...facts, ruleId: closure.ruleId }) : pass(facts);
+}
+
+function serviceFilter({ service, request, snapshot }: Context): GateOutcome {
+  if (!service) return skip("no_service_at_time");
+  const maxPartySize = snapshot.settings?.maxPartySize ?? null;
+  const facts = {
+    venueServiceId: service.venueServiceId,
+    serviceName: service.name,
+    channel: request.channel,
+    partySize: request.partySize,
+    maxPartySize,
+  };
+  if (!service.bookingTypes.includes(request.channel)) return stop("channel_not_offered", facts);
+  return maxPartySize !== null && request.partySize > maxPartySize
+    ? soft("party_size", facts)
+    : pass(facts);
+}
+
+function seatingTimes({ service, request, minute, serviceDate, snapshot }: Context): GateOutcome {
+  if (!service) return stop("outside_service", { minute });
+  const gridChecked = request.channel === "online";
+  const facts = {
+    minute,
+    opensAt: service.opensAt,
+    lastSeatingAt: service.lastSeatingAt,
+    closesAt: service.closesAt,
+    gridChecked,
+  };
+  if (minute > service.lastSeatingAt) return soft("after_last_seating", facts);
+  if (!gridChecked) return pass(facts);
+  // Online guests book only the exact instants the listing offers: a seating minute,
+  // at second 0, and the first occurrence of a repeated fall-back hour.
+  const offered = serviceDayInstant(serviceDate, minute, snapshot.timezone);
+  const onGrid =
+    seatingMinutes(service).includes(minute) && offered?.getTime() === request.start.getTime();
+  return onGrid ? pass(facts) : stop("outside_service", facts);
+}
+
+function blocks({ day, kept, minute, plannedServiceId, request }: Context): GateOutcome {
+  if (kept || plannedServiceId === undefined) return pass();
+  const band = day.closures.find((b) =>
+    closesSeating(b, minute, plannedServiceId, request.channel)
+  );
+  if (!band) return pass();
+  const { ruleId, targetKind, from, to } = band;
+  return stop("blocked", { ruleId, targetKind, from, to });
+}
+
+function guestAccess({ facts }: Context): GateOutcome {
+  const guest = facts.guest;
+  if (!guest) return skip("not_supplied");
+  if (!guest.audienceAllowed) return stop("members_only", { ...guest });
+  return guest.underCap ? pass({ ...guest }) : stop("guest_cap", { ...guest });
+}
+
+function capacity({ snapshot, day, minute, request, now, service }: Context): GateOutcome {
+  const tableIssue = tableVerdict(snapshot, day, minute, request, now);
+  if (tableIssue?.kind === "hard") return stop("no_table", { tableIssue: tableIssue.reason });
+  const refusal = pacingRefusal(
+    request.start,
+    request.partySize,
+    snapshot.settings,
+    snapshot.reservations,
+    snapshot.holds,
+    now,
+    day.pacingCovers,
+    service?.pacing
+  );
+  if (!refusal) return pass({ partySize: request.partySize });
+  return soft("pacing", {
+    partySize: request.partySize,
+    pacingScope: refusal.scope,
+    pacingLimit: refusal.limit,
+    pacingWindowMinutes: refusal.windowMinutes,
+    pacingCovers: refusal.covers,
+  });
+}
+
+const RUN: Record<GateId, (context: Context) => GateOutcome> = {
+  venue_gate: venueGate,
+  booking_window: bookingWindow,
+  resolve_day: resolveDayGate,
+  service_filter: serviceFilter,
+  seating_times: seatingTimes,
+  blocks,
+  guest_access: guestAccess,
+  capacity,
+};
+
+function buildContext(
+  snapshot: BookingSnapshot,
+  request: BookingRequest,
+  now: Date,
+  facts: PipelineFacts
+): Context {
+  const owner = owningServiceDay(snapshot, request.start);
+  // No planned service covers the instant: judge it on its own calendar date.
+  const local = localDateTimeOf(request.start, snapshot.timezone);
+  const serviceDate = owner?.serviceDate ?? local.date;
+  const minute = owner?.minute ?? local.minute;
+  const resolved = resolveDay(snapshot, serviceDate);
+  const kept = owner !== undefined && keptThroughClosure(snapshot, request, serviceDate);
+  const planned = kept ? plannedDay(snapshot, serviceDate) : undefined;
+  const day = planned
+    ? { ...resolved, services: planned.services, bookingOpen: planned.bookingOpen }
+    : resolved;
+  const plannedServiceId = owner?.planned.venueServiceId;
+  const service = day.services
+    .filter((s) => s.venueServiceId === plannedServiceId)
+    .find(containing(minute));
+  return {
+    snapshot,
+    request,
+    now,
+    facts,
+    serviceDate,
+    minute,
+    day,
+    kept,
+    plannedServiceId,
+    service,
+  };
+}
+
+const isSoft = (step: GateStep): step is GateStep & { code: SoftCode } => step.status === "soft";
+
+/** Run one request through the eight gates. Pure: no database, framework or clock. */
+export function runPipeline(
+  snapshot: BookingSnapshot,
+  request: BookingRequest,
+  now: Date,
+  facts: PipelineFacts = {}
+): PipelineResult {
+  const context = buildContext(snapshot, request, now, facts);
+  const steps = GATES.reduce<GateStep[]>((done, gate, i) => {
+    const stopped = done.some((s) => s.status === "stop");
+    const outcome: GateOutcome = stopped
+      ? { status: "not_reached", facts: {} }
+      : RUN[gate](context);
+    return [...done, { gate, index: i + 1, ...outcome }];
+  }, []);
+
+  const base = {
+    serviceDate: context.serviceDate,
+    minute: context.minute,
+    ...(context.service ? { venueServiceId: context.service.venueServiceId } : {}),
+    ...(context.day.guestMessage ? { guestMessage: context.day.guestMessage } : {}),
+    steps,
+  };
+  const softSteps = steps.filter(isSoft);
+  const softLimits = softSteps.map((s) => s.code);
+  const hardStop = steps.find((s) => s.status === "stop");
+  if (hardStop) {
+    return {
+      ...base,
+      outcome: "unavailable",
+      softLimits,
+      ...(hardStop.code ? { code: hardStop.code } : {}),
+      stoppedAt: hardStop.index,
+    };
+  }
+  const firstSoft = softSteps[0];
+  if (!firstSoft) return { ...base, outcome: "available", softLimits };
+  const staffReason = request.channel === "phone" && (request.override?.reason.trim() ?? "") !== "";
+  if (staffReason) return { ...base, outcome: "available", softLimits, overridden: softLimits };
+  return {
+    ...base,
+    // A soft limit is a refusal for a guest; staff may book through it with a reason.
+    outcome: request.channel === "phone" ? "needs_override" : "unavailable",
+    softLimits,
+    code: firstSoft.code,
+    stoppedAt: firstSoft.index,
+  };
+}
