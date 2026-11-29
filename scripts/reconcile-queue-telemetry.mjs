@@ -49,6 +49,8 @@ import { loadCostIndex, lookupCost } from "./lib/queue-telemetry-cost-source.mjs
 
 // Each lookup is ~5 REST calls; 120 stays under GITHUB_TOKEN's 1000/hour budget
 // while clearing a merge-burst day (~100 PRs, 2026-11-28) in one run (#10626).
+// Human-touch lookups (fetchPrDetails) also spend one cap unit each, so a backlog
+// heavy with reworked PRs can take a few daily runs to clear.
 const DEFAULT_MAX_CALLS = 120;
 const STALE_PRLESS_DAYS = 30;
 
