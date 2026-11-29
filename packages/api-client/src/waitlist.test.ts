@@ -196,6 +196,17 @@ describe("WaitlistClient", () => {
     });
   });
 
+  describe("path encoding", () => {
+    it("encodes the id, since `client.call` interpolates it into the endpoint path", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: fakeEntry }));
+
+      await makeClient().seat("w/1 x");
+
+      const [url] = mockFetch.mock.calls[0]!;
+      expect(url).toBe("https://api.test.com/api/v1/waitlist/w%2F1%20x/seat");
+    });
+  });
+
   describe("error handling", () => {
     it("propagates 404 errors", async () => {
       mockFetch.mockResolvedValueOnce(

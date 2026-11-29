@@ -1,11 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
-import {
-  createProblemDetails,
-  createWaitlistBodyJsonSchema,
-  listWaitlistQueryJsonSchema,
-} from "@mbe/types";
+import { createProblemDetails, waitlistEndpoints } from "@mbe/types";
+import type { WaitlistEntry } from "@mbe/types";
 import { requireAuth } from "@mbe/auth/fastify";
-import type { OnPositionsImproved } from "../services/waitlist.js";
+import { registerEndpoint } from "@mbe/service-bootstrap";
+import type { OnPositionsImproved, WaitlistEntryData } from "../services/waitlist.js";
 import { validatePhone } from "../services/waitlist-notifier.js";
 import { venueScoped } from "./venue-scope.js";
 
@@ -23,28 +21,25 @@ const entryVenue = {
   notFound: ENTRY_NOT_FOUND,
 } as const;
 
-/** Shared schema for a WaitlistEntry response object */
-const WaitlistEntrySchema = {
-  type: "object",
-  properties: {
-    id: { type: "string" },
-    venueId: { type: "string" },
-    partySize: { type: "integer" },
-    guestName: { type: "string" },
-    guestPhone: { type: "string" },
-    position: { type: "integer" },
-    estimatedWaitMinutes: { type: ["integer", "null"] },
-    status: {
-      type: "string",
-      enum: ["waiting", "notified", "seated", "expired", "cancelled"],
-    },
-    notifiedAt: { type: ["string", "null"] },
-    expiresAt: { type: ["string", "null"] },
-    createdAt: { type: "string" },
-    updatedAt: { type: "string" },
-  },
-};
+/**
+ * The entry as the wire carries it: timestamps as ISO strings, which is what the
+ * response serializer made of the service's `Date`s before the schema was typed.
+ */
+function toWire(entry: WaitlistEntryData): WaitlistEntry {
+  return {
+    ...entry,
+    notifiedAt: entry.notifiedAt?.toISOString() ?? null,
+    expiresAt: entry.expiresAt?.toISOString() ?? null,
+    createdAt: entry.createdAt.toISOString(),
+    updatedAt: entry.updatedAt.toISOString(),
+  };
+}
 
+/**
+ * Waitlist routes. Each registers from its `waitlistEndpoints` definition
+ * (#9657), which declares the request schemas, the success response and the
+ * error statuses.
+ */
 export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
   const { waitlistService } = fastify.services;
 
@@ -59,34 +54,10 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
   };
 
   // POST / — create waitlist entry
-  fastify.post<{
-    Body: {
-      venueId: string;
-      partySize: number;
-      guestName: string;
-      guestPhone: string;
-      avgTurnTimeMinutes?: number;
-    };
-  }>(
-    "/",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Add to waitlist",
-        operationId: "createWaitlistEntry",
-        tags: ["Waitlist"],
-        body: createWaitlistBodyJsonSchema,
-        response: {
-          201: {
-            type: "object",
-            properties: { data: WaitlistEntrySchema },
-          },
-          400: { $ref: "Error#" },
-          500: { $ref: "Error#" },
-        },
-      },
-    },
-    venueScoped({ venue: "body" }, async (request, reply) => {
+  registerEndpoint(fastify, waitlistEndpoints.create, {
+    docs: { summary: "Add to waitlist", operationId: "createWaitlistEntry", tags: ["Waitlist"] },
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: "body" }, async (request, reply) => {
       const { guestPhone } = request.body;
       if (!validatePhone(guestPhone)) {
         return reply
@@ -109,103 +80,50 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
           // Already logged inside the notifier
         });
 
-      return reply.code(201).send({ data: entry });
-    })
-  );
+      return reply.code(201).send({ data: toWire(entry) });
+    }),
+  });
 
   // GET / — list waiting entries for venue
-  fastify.get<{
-    Querystring: { venueId: string };
-  }>(
-    "/",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "List waitlist entries",
-        operationId: "listWaitlistEntries",
-        tags: ["Waitlist"],
-        querystring: listWaitlistQueryJsonSchema,
-        response: {
-          200: {
-            type: "object",
-            properties: {
-              data: { type: "array", items: WaitlistEntrySchema },
-            },
-          },
-          400: { $ref: "Error#" },
-        },
-      },
+  registerEndpoint(fastify, waitlistEndpoints.list, {
+    docs: {
+      summary: "List waitlist entries",
+      operationId: "listWaitlistEntries",
+      tags: ["Waitlist"],
     },
-    venueScoped({ venue: "query" }, async (_request, reply, { venueId }) => {
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: "query" }, async (_request, _reply, { venueId }) => {
       const entries = await waitlistService.withLiveEstimates(
         await waitlistService.listActive(venueId)
       );
-      return reply.send({ data: entries });
-    })
-  );
+      return { data: entries.map(toWire) };
+    }),
+  });
 
   // GET /:id — get single entry
-  fastify.get<{
-    Params: { id: string };
-  }>(
-    "/:id",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Get waitlist entry",
-        operationId: "getWaitlistEntry",
-        tags: ["Waitlist"],
-        params: {
-          type: "object",
-          required: ["id"],
-          properties: { id: { type: "string" } },
-        },
-        response: {
-          200: {
-            type: "object",
-            properties: { data: WaitlistEntrySchema },
-          },
-          404: { $ref: "Error#" },
-        },
-      },
-    },
-    venueScoped(
+  registerEndpoint(fastify, waitlistEndpoints.get, {
+    docs: { summary: "Get waitlist entry", operationId: "getWaitlistEntry", tags: ["Waitlist"] },
+    preHandler: requireAuth,
+    handler: venueScoped(
       { venue: { ...entryVenue, load: (id) => waitlistService.getById(id) } },
-      async (_request, reply, { entity }) => {
+      async (_request, _reply, { entity }) => {
         const [live] = await waitlistService.withLiveEstimates([entity]);
-        return reply.send({ data: live ?? entity });
+        return { data: toWire(live ?? entity) };
       }
-    )
-  );
+    ),
+  });
 
   // PUT /:id/notify — send "table ready" SMS and schedule 5-min claim window
-  fastify.put<{
-    Params: { id: string };
-  }>(
-    "/:id/notify",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Notify guest table is ready",
-        operationId: "notifyWaitlistEntry",
-        tags: ["Waitlist"],
-        params: {
-          type: "object",
-          required: ["id"],
-          properties: { id: { type: "string" } },
-        },
-        response: {
-          200: {
-            type: "object",
-            properties: { data: WaitlistEntrySchema },
-          },
-          404: { $ref: "Error#" },
-        },
-      },
+  registerEndpoint(fastify, waitlistEndpoints.notify, {
+    docs: {
+      summary: "Notify guest table is ready",
+      operationId: "notifyWaitlistEntry",
+      tags: ["Waitlist"],
     },
-    venueScoped(
+    preHandler: requireAuth,
+    handler: venueScoped(
       { venue: { ...entryVenue, load: (id) => waitlistService.getById(id) } },
-      async (_request, reply, { entity: entry }) => {
+      async (_request, _reply, { entity: entry }) => {
         await fastify.waitlistNotifier.notifyTableReady({
           id: entry.id,
           guestPhone: entry.guestPhone,
@@ -215,110 +133,55 @@ export const waitlistRoutes: FastifyPluginAsync = async (fastify) => {
 
         // Re-read so the response carries the persisted notified state.
         const current = await waitlistService.getById(entry.id);
-        return reply.send({ data: current ?? entry });
+        return { data: toWire(current ?? entry) };
       }
-    )
-  );
+    ),
+  });
 
   // PUT /:id/seat — mark seated, recalculate remaining
-  fastify.put<{
-    Params: { id: string };
-  }>(
-    "/:id/seat",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Mark guest as seated",
-        operationId: "seatWaitlistEntry",
-        tags: ["Waitlist"],
-        params: {
-          type: "object",
-          required: ["id"],
-          properties: { id: { type: "string" } },
-        },
-        response: {
-          200: {
-            type: "object",
-            properties: { data: WaitlistEntrySchema },
-          },
-          404: { $ref: "Error#" },
-        },
-      },
-    },
-    venueScoped({ venue: entryVenue }, async (request, reply) => {
+  registerEndpoint(fastify, waitlistEndpoints.seat, {
+    docs: { summary: "Mark guest as seated", operationId: "seatWaitlistEntry", tags: ["Waitlist"] },
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: entryVenue }, async (request, reply) => {
       const entry = await waitlistService.seat(request.params.id, notifyImproved);
       if (!entry) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", ENTRY_NOT_FOUND));
       }
-      return reply.send({ data: entry });
-    })
-  );
+      return { data: toWire(entry) };
+    }),
+  });
 
   // PUT /:id/cancel — mark cancelled, recalculate remaining
-  fastify.put<{
-    Params: { id: string };
-  }>(
-    "/:id/cancel",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Cancel waitlist entry",
-        operationId: "cancelWaitlistEntry",
-        tags: ["Waitlist"],
-        params: {
-          type: "object",
-          required: ["id"],
-          properties: { id: { type: "string" } },
-        },
-        response: {
-          200: {
-            type: "object",
-            properties: { data: WaitlistEntrySchema },
-          },
-          404: { $ref: "Error#" },
-        },
-      },
+  registerEndpoint(fastify, waitlistEndpoints.cancel, {
+    docs: {
+      summary: "Cancel waitlist entry",
+      operationId: "cancelWaitlistEntry",
+      tags: ["Waitlist"],
     },
-    venueScoped({ venue: entryVenue }, async (request, reply) => {
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: entryVenue }, async (request, reply) => {
       const entry = await waitlistService.cancel(request.params.id, notifyImproved);
       if (!entry) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", ENTRY_NOT_FOUND));
       }
-      return reply.send({ data: entry });
-    })
-  );
+      return { data: toWire(entry) };
+    }),
+  });
 
   // PUT /:id/expire — mark expired
-  fastify.put<{
-    Params: { id: string };
-  }>(
-    "/:id/expire",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Mark waitlist entry as expired",
-        operationId: "expireWaitlistEntry",
-        tags: ["Waitlist"],
-        params: {
-          type: "object",
-          required: ["id"],
-          properties: { id: { type: "string" } },
-        },
-        response: {
-          200: {
-            type: "object",
-            properties: { data: WaitlistEntrySchema },
-          },
-          404: { $ref: "Error#" },
-        },
-      },
+  registerEndpoint(fastify, waitlistEndpoints.expire, {
+    docs: {
+      summary: "Mark waitlist entry as expired",
+      operationId: "expireWaitlistEntry",
+      tags: ["Waitlist"],
     },
-    venueScoped({ venue: entryVenue }, async (request, reply) => {
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: entryVenue }, async (request, reply) => {
       const entry = await waitlistService.expire(request.params.id);
       if (!entry) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", ENTRY_NOT_FOUND));
       }
-      return reply.send({ data: entry });
-    })
-  );
+      return { data: toWire(entry) };
+    }),
+  });
 };
