@@ -27,6 +27,14 @@ describe("overlays use tokens, not literal colours", () => {
   }
 });
 
+describe("Drawer shadows stay dark in both themes", () => {
+  it("uses the overlay token, never the theme-flipping text colour", () => {
+    const source = css("Drawer");
+    expect(source).toContain("var(--rialto-overlay)");
+    expect(source).not.toContain("--rialto-text-primary) 15%");
+  });
+});
+
 describe("DropdownMenu highlight is plum-muted", () => {
   it("hover, focus and active items use plum-muted", () => {
     const source = css("DropdownMenu");
