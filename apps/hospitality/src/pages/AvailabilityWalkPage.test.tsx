@@ -85,11 +85,12 @@ function renderPage(entry = ENTRY, scope = scopeOf()) {
     ],
     { initialEntries: [entry] }
   );
-  return render(
+  const rendered = render(
     <main>
       <RouterProvider router={router} />
     </main>
   );
+  return { ...rendered, router };
 }
 
 const serve = (data: WalkResult) => {
@@ -222,6 +223,15 @@ describe("AvailabilityWalkPage", () => {
     await waitFor(() =>
       expect(scene.setStep).toHaveBeenCalledWith({ gate: 7, outcome: "refused", refusedAt: 6 })
     );
+  });
+
+  it("does not re-send the same gate to the Passage when the page re-renders", async () => {
+    const { router } = renderPage();
+    await waitFor(() => expect(scene.start).toHaveBeenCalledTimes(1));
+    scene.setStep.mockClear();
+    await router.navigate(`${ENTRY}&unrelated=1`);
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toContain("unrelated=1"));
+    expect(scene.setStep).not.toHaveBeenCalled();
   });
 
   it("gives a Host no link to a screen only a Manager can open", () => {

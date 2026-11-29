@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
@@ -188,6 +188,8 @@ function WalkResultView(props: {
   const [selected, setSelected] = useState(() => openingStepIndex(result));
   const count = result.steps.length;
   const step = result.steps[selected];
+  // A fresh object each render would re-fire PassageCanvas's step effect for the same gate.
+  const passageStep = useMemo(() => passageStepFor(result, selected), [result, selected]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const next = steppedIndex(event.key, selected, count);
@@ -206,7 +208,7 @@ function WalkResultView(props: {
       <Text variant="body" color="primary" role="status">
         {walkSummaryText(result, minuteText(result.minute, t, format), t)}
       </Text>
-      <PassageCanvas step={passageStepFor(result, selected)} className={styles.passage} />
+      <PassageCanvas step={passageStep} className={styles.passage} />
       <div className={styles.layout}>
         <Stack gap="sm" className={styles.gates} onKeyDown={onKeyDown}>
           <Steps

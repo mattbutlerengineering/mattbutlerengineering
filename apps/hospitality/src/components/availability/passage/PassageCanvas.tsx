@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { reportHandledError } from "@mbe/sentry/react";
 import type { PassageScene } from "./passage-scene";
 import type { PassageStep } from "./passage-layout";
 
@@ -32,17 +33,21 @@ export function PassageCanvas({ step, className }: PassageCanvasProps) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let cancelled = false;
-    void import("./passage-scene").then(({ startPassageScene }) => {
-      const scene = startPassageScene(canvas, {
-        step: stepRef.current,
-        reducedMotion: prefersReducedMotion(),
-      });
-      if (cancelled) {
-        scene.dispose();
-        return;
-      }
-      sceneRef.current = scene;
-    });
+    void import("./passage-scene")
+      .then(({ startPassageScene }) => {
+        const scene = startPassageScene(canvas, {
+          step: stepRef.current,
+          reducedMotion: prefersReducedMotion(),
+        });
+        if (cancelled) {
+          scene.dispose();
+          return;
+        }
+        sceneRef.current = scene;
+      })
+      // A stale chunk hash after a deploy, or a renderer that throws: the gate list beside the
+      // canvas carries every fact, so keep no scene (setStep and dispose are optional-chained).
+      .catch((error: unknown) => reportHandledError(error, "passage-scene"));
     return () => {
       cancelled = true;
       sceneRef.current?.dispose();

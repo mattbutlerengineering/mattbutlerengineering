@@ -5,6 +5,8 @@ const dispose = vi.fn();
 const setStep = vi.fn();
 const start = vi.fn(() => ({ setStep, dispose }));
 vi.mock("./passage-scene", () => ({ startPassageScene: start }));
+const reportHandledError = vi.hoisted(() => vi.fn());
+vi.mock("@mbe/sentry/react", () => ({ reportHandledError }));
 
 import { PassageCanvas } from "./PassageCanvas";
 
@@ -35,5 +37,20 @@ describe("PassageCanvas", () => {
     const { unmount } = render(<PassageCanvas step={{ gate: 1, outcome: "booked" }} />);
     unmount();
     await waitFor(() => expect(dispose).toHaveBeenCalledTimes(1));
+  });
+
+  it("falls back to no scene and reports once when the scene fails to start", async () => {
+    const failure = new Error("WebGLRenderer: context creation failed");
+    start.mockImplementationOnce(() => {
+      throw failure;
+    });
+    const { rerender, unmount } = render(<PassageCanvas step={{ gate: 1, outcome: "booked" }} />);
+    await waitFor(() => expect(reportHandledError).toHaveBeenCalledTimes(1));
+    expect(reportHandledError).toHaveBeenCalledWith(failure, "passage-scene");
+    expect(() => rerender(<PassageCanvas step={{ gate: 3, outcome: "booked" }} />)).not.toThrow();
+    expect(setStep).not.toHaveBeenCalled();
+    unmount();
+    expect(dispose).not.toHaveBeenCalled();
+    expect(reportHandledError).toHaveBeenCalledTimes(1);
   });
 });
