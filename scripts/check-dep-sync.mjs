@@ -170,20 +170,32 @@ const WIDENING_PATHS = new Set([
   "pnpm-workspace.yaml",
   "package.json",
   "scripts/check-dep-sync.mjs",
-  // depcheck finds its config with cosmiconfig's `search(<package dir>)`,
-  // which ASCENDS to the repo root -- so a root rc file re-verdicts every
+  // depcheck finds its config through cosmiconfig's `search(<package dir>)`,
+  // which ASCENDS to the repo root -- so a root config re-verdicts every
   // package, including ones the diff never touched. Verified against the
   // pinned depcheck 1.4.7: a root `.depcheckrc.json` of `{"skipMissing":true}`
-  // turns a real `missing` into none. Root `package.json` is already above
-  // (cosmiconfig reads its `depcheck` key).
+  // turns a real `missing` into none, from any cwd.
+  //
+  // These are cosmiconfig 7.1.0's 15 `searchPlaces` for moduleName `depcheck`
+  // minus `package.json`, which is already above (cosmiconfig reads its
+  // `depcheck` key). The list is deliberately the WHOLE set rather than the
+  // plausible subset: depcheck overrides only the `.js` loader with
+  // `() => null`, so `.cjs` and every `.config/*.{json,yaml,yml}` form loads
+  // for real. `depcheck.config.mjs` is NOT a search place and is left out.
   ".depcheckrc",
   ".depcheckrc.json",
   ".depcheckrc.yaml",
   ".depcheckrc.yml",
   ".depcheckrc.js",
+  ".depcheckrc.cjs",
+  ".config/depcheckrc",
+  ".config/depcheckrc.json",
+  ".config/depcheckrc.yaml",
+  ".config/depcheckrc.yml",
+  ".config/depcheckrc.js",
+  ".config/depcheckrc.cjs",
   "depcheck.config.js",
   "depcheck.config.cjs",
-  "depcheck.config.mjs",
 ]);
 
 /**

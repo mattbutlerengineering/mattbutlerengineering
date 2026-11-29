@@ -514,22 +514,35 @@ describe("resolveAuditScope", () => {
     // not hypothetical.
     const quoted = String.raw`"apps/hospitality/src/caf\303\251.tsx"`;
     expect(resolveAuditScope([quoted], PACKAGES).scope).toBe("all");
-    expect(resolveAuditScope([String.raw`apps/a/src/x\tty.ts`], PACKAGES).scope).toBe("all");
+    // A known package, so the unknown-package branch cannot satisfy this:
+    // only the escape guard can widen it.
+    expect(resolveAuditScope([String.raw`apps/hospitality/src/x\tty.ts`], PACKAGES).scope).toBe(
+      "all"
+    );
   });
 
   it("widens on a root depcheck config, which re-verdicts every package", () => {
     // depcheck resolves its config with cosmiconfig `search(<package dir>)`,
     // which ascends to the repo root, so a root rc file applies workspace-wide
     // however few packages the diff touches.
+    // cosmiconfig 7.1.0's whole `searchPlaces` set for moduleName `depcheck`,
+    // minus `package.json` (already a widening path). Pinned in full so a
+    // depcheck or cosmiconfig bump that adds a search place fails here.
     for (const file of [
       ".depcheckrc",
       ".depcheckrc.json",
       ".depcheckrc.yaml",
       ".depcheckrc.yml",
       ".depcheckrc.js",
+      ".depcheckrc.cjs",
+      ".config/depcheckrc",
+      ".config/depcheckrc.json",
+      ".config/depcheckrc.yaml",
+      ".config/depcheckrc.yml",
+      ".config/depcheckrc.js",
+      ".config/depcheckrc.cjs",
       "depcheck.config.js",
       "depcheck.config.cjs",
-      "depcheck.config.mjs",
     ]) {
       expect(resolveAuditScope([file], PACKAGES).scope, file).toBe("all");
     }
