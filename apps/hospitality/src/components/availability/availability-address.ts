@@ -53,7 +53,18 @@ type AvailabilityView =
   | { readonly view: "floorPlans"; readonly floorPlanId?: string }
   /** Explain this day: `date` and `partySize` ride in the address so the page can be shared. */
   | { readonly view: "explain"; readonly date?: string; readonly partySize?: number }
+  /** Walk one request through the eight gates; the whole request rides in the address. */
+  | {
+      readonly view: "walk";
+      readonly date?: string;
+      readonly time?: string;
+      readonly partySize?: number;
+      readonly channel?: WalkChannel;
+    }
   | { readonly view: "map" };
+
+/** The channels a walk replays: the guest's online booking or a staff phone booking. */
+export type WalkChannel = "online" | "phone";
 
 /** A view, plus the dialog to open over it and whether the visit came from the Availability map. */
 export type AvailabilityTarget = AvailabilityView & {
@@ -127,6 +138,7 @@ const PAGE_TAB: Readonly<Record<AvailabilityView["view"], AvailabilityTab | unde
   history: undefined,
   floorPlans: undefined,
   explain: undefined,
+  walk: undefined,
   map: undefined,
 };
 
@@ -182,6 +194,61 @@ export function readExplainAddress(location: { readonly search: string }): {
   };
 }
 
+/** The gate walkthrough, inside Explain (ADR-043). */
+const WALK = `${EXPLAIN}/walk`;
+const WALK_DEFAULT_TIME = "19:00";
+const WALK_TIME_SHAPE = /^(\d{1,2}):(\d{2})$/;
+/** Latest start hour a walk may name; a service past midnight belongs to the day it opens on. */
+const WALK_TIME_MAX_HOUR = 29;
+
+/** `HH:mm` zero-padded when the text is a clock time the walk accepts, else `null`. */
+const walkTime = (value: string | null): string | null => {
+  const match = value === null ? null : WALK_TIME_SHAPE.exec(value);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > WALK_TIME_MAX_HOUR || minutes > 59) return null;
+  return `${String(hours).padStart(2, "0")}:${match[2]}`;
+};
+
+/** The walk for one Explain row: that date, the row's time (a service-day minute), party and channel. */
+export function walkPathForTime(request: {
+  readonly date: string;
+  readonly minute: number;
+  readonly partySize: number;
+  readonly channel: WalkChannel;
+}): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const { date, minute, partySize, channel } = request;
+  return availabilityPath({
+    view: "walk",
+    date,
+    time: `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`,
+    partySize,
+    channel,
+  });
+}
+
+/**
+ * The request a walk address names. Each field is read on its own: a date that is not a real day
+ * is `null` (the page uses today), anything else invalid reads as its default.
+ */
+export function readWalkAddress(location: { readonly search: string }): {
+  readonly date: string | null;
+  readonly time: string;
+  readonly partySize: number;
+  readonly channel: WalkChannel;
+} {
+  const params = new URLSearchParams(location.search);
+  const explain = readExplainAddress(location);
+  return {
+    date: explain.date,
+    time: walkTime(params.get("time")) ?? WALK_DEFAULT_TIME,
+    partySize: explain.partySize,
+    channel: params.get("channel") === "phone" ? "phone" : "online",
+  };
+}
+
 /**
  * The views with a path of their own: the hub, booking rules, History, regular hours, and Closures
  * and pauses. The Availability map is retired (#10032): the rail in the sidebar shows the same
@@ -195,6 +262,7 @@ const OWN_PATHS: Readonly<Partial<Record<AvailabilityView["view"], string>>> = {
   closures: CLOSURES,
   specialDates: SPECIAL_DATES,
   explain: EXPLAIN,
+  walk: WALK,
   map: ROUTE,
 };
 
@@ -276,9 +344,14 @@ export function availabilityPath(target: AvailabilityTarget): string {
     if (target.view === "seasonal" && target.screen === "new" && target.copy) {
       params.set("copy", target.copy);
     }
-    if (target.view === "explain") {
+    if (target.view === "explain" || target.view === "walk") {
       if (target.date && isDate(target.date)) params.set("date", target.date);
       if (target.partySize) params.set("partySize", String(target.partySize));
+    }
+    if (target.view === "walk") {
+      const time = walkTime(target.time ?? null);
+      if (time) params.set("time", time);
+      if (target.channel) params.set("channel", target.channel);
     }
     setOverlay(params, target);
     return withSearch(ownPath, params);

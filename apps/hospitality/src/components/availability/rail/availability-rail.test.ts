@@ -122,9 +122,28 @@ describe("buildAvailabilityRail", () => {
     );
   });
 
-  it("links the How availability works guide after History in the views group", () => {
+  it("links Explain this day after History, for a Host too", () => {
+    const views = rail({ isManager: false }).find((g) => g.id === "views");
+    expect(views?.nodes.map((n) => n.id)).toEqual(["calendar", "history", "explain", "help"]);
+    expect(find(all(rail()), "explain")).toMatchObject({
+      label: { key: "availabilityExplain.title" },
+      to: "/availability/explain",
+    });
+  });
+
+  it("keeps Explain selected on the gate walkthrough inside it", () => {
+    const groups = rail();
+    expect(selectedRailId(groups, { pathname: "/availability/explain", search: "" })).toBe(
+      "explain"
+    );
+    expect(
+      selectedRailId(groups, { pathname: "/availability/explain/walk", search: "?time=19:00" })
+    ).toBe("explain");
+  });
+
+  it("links the How availability works guide last in the views group", () => {
     const views = rail().find((g) => g.id === "views");
-    expect(views?.nodes.map((n) => n.id)).toEqual(["calendar", "history", "help"]);
+    expect(views?.nodes.map((n) => n.id)).toEqual(["calendar", "history", "explain", "help"]);
     expect(find(all(rail()), "help")).toMatchObject({
       label: { key: "availabilityHub.guide.title" },
       to: "/help/availability",
