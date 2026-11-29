@@ -25,6 +25,7 @@ import {
   classifyDepcheckResult,
   evaluateDepSync,
   auditPackages,
+  parseResolvedBin,
   AUDIT_CONCURRENCY,
 } from "../check-dep-sync.mjs";
 
@@ -42,7 +43,7 @@ const CLEAN_PAYLOAD =
 
 /** A depcheck run that never produces output — registry blip / npx failure. */
 const STUB_SPAWN_FAILURE = `#!/bin/sh
-case "$*" in *--version*) echo "1.4.7"; exit 0 ;; esac
+case "$*" in *--package*) echo "$DEP_SYNC_STUB_DEPCHECK"; exit 0 ;; esac
 echo "npm ERR! ECONNRESET registry unreachable" >&2
 exit 1
 `;
@@ -55,13 +56,14 @@ exit 1
 
 /** Answers clean for every package. */
 const STUB_ALL_CLEAN = `#!/bin/sh
+case "$*" in *--package*) echo "$DEP_SYNC_STUB_DEPCHECK"; exit 0 ;; esac
 echo '${CLEAN_PAYLOAD}'
 `;
 
 /** Clean for apps/site, spawn failure for everything else. */
 const STUB_MIXED = `#!/bin/sh
 case "$*" in
-  *--version*) echo "1.4.7" ;;
+  *--package*) echo "$DEP_SYNC_STUB_DEPCHECK" ;;
   *apps/site*) echo '${CLEAN_PAYLOAD}' ;;
   *) echo "npm ERR! ECONNRESET registry unreachable" >&2; exit 1 ;;
 esac
@@ -69,7 +71,7 @@ esac
 
 /** Reports two missing dependencies (depcheck itself exits non-zero then). */
 const STUB_MISSING_DEPS = `#!/bin/sh
-case "$*" in *--version*) echo "1.4.7"; exit 0 ;; esac
+case "$*" in *--package*) echo "$DEP_SYNC_STUB_DEPCHECK"; exit 0 ;; esac
 echo '{"dependencies":[],"devDependencies":[],"missing":{"lodash":["src/a.js"],"zod":["src/b.js"]},"using":{},"invalidFiles":{},"invalidDirs":{}}'
 exit 255
 `;
@@ -79,6 +81,7 @@ exit 255
  * major that restructures its output would produce. Must never read as clean.
  */
 const STUB_SHAPE_DRIFT = `#!/bin/sh
+case "$*" in *--package*) echo "$DEP_SYNC_STUB_DEPCHECK"; exit 0 ;; esac
 echo '{"issues":{"missing":{}}}'
 `;
 
@@ -88,16 +91,41 @@ echo '{"issues":{"missing":{}}}'
  * serial one by reading the interleaving.
  */
 const STUB_RECORDS_OVERLAP = `#!/bin/sh
-case "$*" in *--version*)
+case "$*" in *--package*)
   echo "prime-start" >> "$DEP_SYNC_STUB_LOG"
   sleep 0.2
   echo "prime-end" >> "$DEP_SYNC_STUB_LOG"
-  echo "1.4.7"
+  echo "$DEP_SYNC_STUB_DEPCHECK"
   exit 0 ;;
 esac
 echo "start" >> "$DEP_SYNC_STUB_LOG"
 sleep 0.4
 echo "end" >> "$DEP_SYNC_STUB_LOG"
+echo '${CLEAN_PAYLOAD}'
+`;
+
+/**
+ * Logs the basename of the program it was invoked as, one line per
+ * invocation, in $DEP_SYNC_STUB_LOG. Installed as both `npx` and `depcheck`,
+ * so the log distinguishes "resolved once, then ran depcheck directly" from
+ * "shelled out to npx per package".
+ */
+const STUB_LOGS_PROGRAM = `#!/bin/sh
+basename "$0" >> "$DEP_SYNC_STUB_LOG"
+case "$*" in *--package*) echo "$DEP_SYNC_STUB_DEPCHECK"; exit 0 ;; esac
+case "$*" in *--version*) echo "1.4.7"; exit 0 ;; esac
+echo '${CLEAN_PAYLOAD}'
+`;
+
+/** Resolves to a path that does not exist — the gate must fail closed. */
+const STUB_RESOLVES_MISSING = `#!/bin/sh
+case "$*" in *--package*) echo "/nonexistent/depcheck"; exit 0 ;; esac
+echo '${CLEAN_PAYLOAD}'
+`;
+
+/** Resolves to nothing at all (exit 0, empty stdout) — also fail closed. */
+const STUB_RESOLVES_NOTHING = `#!/bin/sh
+case "$*" in *--package*) exit 0 ;; esac
 echo '${CLEAN_PAYLOAD}'
 `;
 
@@ -116,16 +144,26 @@ function makeFixture({ packages, npxStub }) {
   }
   const bin = join(root, "stub-bin");
   mkdirSync(bin);
-  writeFileSync(join(bin, "npx"), npxStub);
-  chmodSync(join(bin, "npx"), 0o755);
-  return { root, bin };
+  // The same script serves as both the `npx` that answers the one resolution
+  // call and the `depcheck` that resolution points at, so a stub describes one
+  // behaviour and the log tells the two invocation paths apart.
+  for (const name of ["npx", "depcheck"]) {
+    writeFileSync(join(bin, name), npxStub);
+    chmodSync(join(bin, name), 0o755);
+  }
+  return { root, bin, depcheck: join(bin, "depcheck") };
 }
 
 function runScript({ root, bin }, extraEnv = {}) {
   return spawnSync(process.execPath, [SCRIPT], {
     cwd: root,
     encoding: "utf8",
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...extraEnv },
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      DEP_SYNC_STUB_DEPCHECK: join(bin, "depcheck"),
+      ...extraEnv,
+    },
   });
 }
 
@@ -230,9 +268,9 @@ describe("depcheck tool pin", () => {
     expect(DEPCHECK_SPEC).toMatch(/^depcheck@\d+\.\d+\.\d+$/);
   });
 
-  it("spawns depcheck through the pinned spec", () => {
-    const source = readFileSync(SCRIPT, "utf8");
-    expect(source).toMatch(/execFileAsync\(\s*"npx",\s*\[DEPCHECK_SPEC,/);
+  it("resolves depcheck through the pinned spec", async () => {
+    const { RESOLVE_ARGS, DEPCHECK_SPEC } = await import("../check-dep-sync.mjs");
+    expect(RESOLVE_ARGS).toContain(DEPCHECK_SPEC);
   });
 });
 
@@ -247,6 +285,20 @@ describe("static-checks job (hosts Dependency Sync, #10012) in ci.yml", () => {
     const nextJob = rest.slice(1).search(/\n {2}[\w-]+:/);
     const jobBlock = nextJob === -1 ? rest : rest.slice(0, nextJob + 1);
     expect(jobBlock).toMatch(/^\s+timeout-minutes:\s*\d+$/m);
+  });
+});
+
+describe("parseResolvedBin", () => {
+  it("takes the last non-empty line, so npm notices above the path are ignored", () => {
+    expect(parseResolvedBin("npm warn exec\n/tmp/x/node_modules/depcheck/bin/depcheck.js\n")).toBe(
+      "/tmp/x/node_modules/depcheck/bin/depcheck.js"
+    );
+  });
+
+  it("returns null for empty output or a relative path, never a guess", () => {
+    expect(parseResolvedBin("")).toBe(null);
+    expect(parseResolvedBin("\n  \n")).toBe(null);
+    expect(parseResolvedBin("node_modules/depcheck/bin/depcheck.js")).toBe(null);
   });
 });
 
@@ -357,6 +409,41 @@ describe("check-dep-sync fan-out wiring", () => {
     const lines = readFileSync(log, "utf8").trim().split("\n");
     expect(lines.slice(0, 2)).toEqual(["prime-start", "prime-end"]);
     expect(lines.filter((line) => line.startsWith("prime-"))).toHaveLength(2);
+  });
+
+  it("resolves depcheck once and then runs it directly, not npx per package (#10009)", () => {
+    // The defect: one `npx` per package. `npx depcheck@1.4.7 --help` alone is
+    // 4.7s of npm resolution on this machine against 4.4s for the whole
+    // audit, so 28 packages paid ~2x their own work in npx startup.
+    const fixture = makeFixture({
+      packages: ["apps/a", "apps/b", "packages/c", "packages/d"],
+      npxStub: STUB_LOGS_PROGRAM,
+    });
+    const log = join(fixture.root, "stub.log");
+    const run = runScript(fixture, { DEP_SYNC_STUB_LOG: log });
+
+    expect(run.status).toBe(0);
+    const programs = readFileSync(log, "utf8").trim().split("\n");
+    expect(programs.filter((name) => name === "npx")).toHaveLength(1);
+    expect(programs.filter((name) => name === "depcheck")).toHaveLength(4);
+  });
+
+  it("fails closed when resolution points at a path that does not exist", () => {
+    const fixture = makeFixture({ packages: ["apps/a"], npxStub: STUB_RESOLVES_MISSING });
+    const run = runScript(fixture);
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("Could not resolve depcheck@");
+    expect(run.stdout).not.toContain("Auditing");
+  });
+
+  it("fails closed when resolution prints no path", () => {
+    const fixture = makeFixture({ packages: ["apps/a"], npxStub: STUB_RESOLVES_NOTHING });
+    const run = runScript(fixture);
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("Could not resolve depcheck@");
+    expect(run.stdout).not.toContain("Auditing");
   });
 
   it("fails the script with a clear message when the priming call fails (#10226)", () => {
