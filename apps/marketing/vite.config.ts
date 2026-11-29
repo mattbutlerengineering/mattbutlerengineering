@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
@@ -7,8 +8,24 @@ import { workboxPrecacheGlobPatterns, workboxRuntimeCaching } from "./pwa/workbo
 import { routeHtmlPlugin } from "./pwa/route-html.js";
 import { ROUTE_META } from "./src/utils/route-meta-data.js";
 
+/**
+ * Visual-regression builds only (playwright.visual.config.ts sets the flag):
+ * the committed shipped-features/videos JSON is bundled, so no route mock can
+ * freeze it, and it changes with merges. Resolve both to the frozen copies in
+ * e2e/fixtures/visual/ instead. Never set for the production build.
+ */
+const frozenShippedData = (): Plugin => ({
+  name: "visual-frozen-shipped-data",
+  enforce: "pre",
+  resolveId(source) {
+    const match = /(?:^|\/)(shipped-(?:features|videos)\.json)$/.exec(source);
+    return match === null ? null : resolve(__dirname, "e2e/fixtures/visual", match[1] ?? "");
+  },
+});
+
 export default defineConfig({
   plugins: [
+    ...(process.env.VISUAL_FROZEN_DATA === "1" ? [frozenShippedData()] : []),
     react(),
     routeHtmlPlugin(ROUTE_META),
     VitePWA({

@@ -46,9 +46,12 @@ export default defineConfig({
   webServer: {
     // `pnpm exec vite preview`, never `pnpm preview -- --port`: pnpm forwards
     // the `--` literally and vite then ignores the flags.
-    command: "pnpm exec vite preview --port 4176 --strictPort",
+    // The shot is taken from a dedicated build (dist/visual) whose shipped
+    // JSON resolves to the frozen e2e/fixtures/visual copies (vite.config.ts).
+    command:
+      "VISUAL_FROZEN_DATA=1 pnpm exec vite build --outDir dist/visual && pnpm exec vite preview --outDir dist/visual --port 4176 --strictPort",
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    timeout: 180_000,
   },
 });

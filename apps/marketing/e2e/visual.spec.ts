@@ -100,6 +100,16 @@ const isAppData = (url: URL) =>
 const isFontRequest = (url: URL) =>
   url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
 
+/** Promo videos are served same-origin from `/videos/*.mp4`. */
+const isMediaRequest = (url: URL) =>
+  url.hostname === "localhost" && /^\/videos\/.+\.mp4$/.test(url.pathname);
+
+/**
+ * Regions whose pixels depend on decode timing, not on layout. The AspectRatio
+ * box keeps its size, so layout shifts around the player still fail the shot.
+ */
+const MASKED_SELECTORS = ["video"] as const;
+
 const test = base.extend<{ unmockedApi: string[] }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright's fixture signature
   unmockedApi: async ({}, use) => {
@@ -130,6 +140,11 @@ const test = base.extend<{ unmockedApi: string[] }>({
       unmockedApi.push(`${route.request().method()} ${url.host}${url.pathname}`);
       return route.fulfill({ status: 599, contentType: "text/plain", body: "unmocked" });
     });
+    // `/shipped` embeds a promo `<video preload="metadata">`. Whether the first
+    // frame has decoded and painted by the shot depends on runner speed, so the
+    // same build rendered 442 px differently between capture and check. Refuse
+    // the media bytes; the shot masks the player box (see MASKED_SELECTORS).
+    await page.route(isMediaRequest, (route) => route.abort());
     await use(page);
   },
 });
@@ -172,6 +187,7 @@ for (const { route } of pages) {
       expect(unmockedApi, `${route} reached API requests no mock answered`).toEqual([]);
       await expect(page).toHaveScreenshot(`${slug(route)}@${width}x${height}.png`, {
         fullPage: true,
+        mask: MASKED_SELECTORS.map((selector) => page.locator(selector)),
         timeout: 15_000,
       });
     });
