@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { ALL_LANGUAGES } from "../codeql-language-scope.mjs";
 import { loadWorkflow } from "../lib/workflow.mjs";
 
 const workflow = loadWorkflow("codeql.yml");
@@ -21,11 +22,24 @@ describe("codeql.yml", () => {
   });
 
   it("analyses the languages default setup analysed", () => {
-    expect(workflow.jobs.analyze.strategy.matrix.language).toEqual([
-      "actions",
-      "javascript-typescript",
-      "python",
-    ]);
+    expect(ALL_LANGUAGES).toEqual(["actions", "javascript-typescript", "python"]);
+  });
+
+  // #10009: the matrix is the languages the diff can have changed the alerts
+  // of. The literal in the expression is the fallback a scope job that wrote
+  // no output falls back to, so it must stay the full set.
+  it("takes its matrix from the scope job, falling back to every language", () => {
+    const matrix = workflow.jobs.analyze.strategy.matrix.language;
+    expect(matrix).toContain("needs.scope.outputs.languages");
+    for (const language of ALL_LANGUAGES) expect(matrix).toContain(`"${language}"`);
+    expect(workflow.jobs.analyze.needs).toEqual(["scope"]);
+  });
+
+  it("gives the scope job read-only permissions", () => {
+    expect(workflow.jobs.scope.permissions).toEqual({
+      contents: "read",
+      "pull-requests": "read",
+    });
   });
 
   it("grants only the permissions CodeQL needs", () => {
