@@ -18,7 +18,7 @@ Unauthenticated routes: `/health`, `/ready`, `/api/v1/stripe/webhook`, and all `
 
 ## Invariants
 
-- Every `Table.status` change must call `recordTableEvent(tx, …)` in the same transaction. **No test enforces this**, so a missed call silently drops events from `table_events`.
+- Every `Table.status` change must call `recordTableEvent(tx, …)` in the same transaction, or a missed call silently drops events from `table_events`. Guarded by `src/services/table-event-coverage.test.ts`, which flags any `table.update`/`updateMany` call whose `data` sets `status` with no `recordTableEvent(` in the same function.
 - Every `reservation` mutation or deposit status CAS must call `recordReservationEvent` in the same function, or be allowlisted with a reason in `src/services/reservation-event-coverage.test.ts` (fails `CI Gate` otherwise).
 
 ## Testing Patterns
