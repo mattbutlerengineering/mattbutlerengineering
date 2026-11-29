@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, copyFileSync, readFileSync, renameSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { appendFileSync, copyFileSync, mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
 
 /**
  * Every tracked Playwright spec under an app's `e2e/` must be linted by that
@@ -121,19 +124,34 @@ describe("app lint covers e2e", () => {
     expect(uncovered, `not linted by \`${lint}\``).toEqual([]);
   });
 
-  it.each(apps)("$name lint hash responds to an e2e edit", ({ name, specPaths }) => {
-    const probe = join(ROOT, specPaths[0]);
-    const backup = `${probe}.lint-input-probe`;
-    const before = lintHash(name);
+  // Under the probe lock, because `turbo-task-inputs.test.mjs` runs in a
+  // parallel worker and appends to a tracked baseline PNG, which root
+  // `tasks.lint.inputs` hashes through `e2e/**`: an overlap makes the
+  // restore assertion below compare against a tree this probe never touched.
+  // See `scripts/lib/turbo-probe-lock.mjs` for the measured hash moves.
+  it.each(apps)("$name lint hash responds to an e2e edit", ({ name, specPaths }) =>
+    withTurboProbeLock(() => {
+      const probe = join(ROOT, specPaths[0]);
+      // The backup lives OUTSIDE the repo: an untracked file beside the spec
+      // is itself hashed by `scripts/turbo.json`'s explicit `apps/**` globs
+      // (#4644), so a sibling copy moved `@mbe/scripts#test`'s hash — 5534 ->
+      // 5535 resolved inputs — for as long as this test held it.
+      const scratch = mkdtempSync(join(tmpdir(), "lint-input-probe-"));
+      const backup = join(scratch, basename(probe));
+      const before = lintHash(name);
 
-    copyFileSync(probe, backup);
-    try {
-      appendFileSync(probe, "\n// turbo lint input probe\n");
-      expect(lintHash(name), "turbo.json tasks.lint.inputs must include e2e/**").not.toBe(before);
-    } finally {
-      renameSync(backup, probe);
-    }
+      copyFileSync(probe, backup);
+      try {
+        appendFileSync(probe, "\n// turbo lint input probe\n");
+        expect(lintHash(name), "turbo.json tasks.lint.inputs must include e2e/**").not.toBe(before);
+      } finally {
+        // copy, not rename: `renameSync` across filesystems throws EXDEV, and
+        // the temp dir need not share a device with the checkout.
+        copyFileSync(backup, probe);
+        rmSync(scratch, { recursive: true, force: true });
+      }
 
-    expect(lintHash(name)).toBe(before);
-  });
+      expect(lintHash(name)).toBe(before);
+    })
+  );
 });

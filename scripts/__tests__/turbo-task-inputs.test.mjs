@@ -4,6 +4,8 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
+
 /**
  * `@mbe/scripts`'s `test` / `test:coverage` turbo hashes must respond to the
  * files the suite actually reads — including files OUTSIDE `scripts/`.
@@ -106,8 +108,20 @@ function atomicWrite(target, contents) {
   renameSync(tmp, target);
 }
 
-/** Append a semantically inert comment to `target`, run `fn`, restore byte-identically. */
+/**
+ * Append a semantically inert comment to `target`, run `fn`, restore byte-identically.
+ *
+ * Under the probe lock, because `app-lint-covers-e2e.test.mjs` runs in a
+ * parallel worker and appends to `apps/<app>/e2e/<n>.spec.ts`, which
+ * `scripts/turbo.json` hashes through `$TURBO_ROOT$/apps/**`: an overlap makes
+ * the restore check below compare against a tree this probe never touched.
+ * See `scripts/lib/turbo-probe-lock.mjs` for the measured hash moves.
+ */
 function withAppendedProbe(target, fn) {
+  return withTurboProbeLock(() => appendProbe(target, fn));
+}
+
+function appendProbe(target, fn) {
   const original = readFileSync(target);
   let result;
   let fnError;
@@ -137,7 +151,9 @@ function withAppendedProbe(target, fn) {
 }
 
 describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
-  const baseline = taskHashes();
+  // Locked like the probes: a bare read here can still land inside another
+  // worker's mutation window, and every later comparison is against it.
+  const baseline = withTurboProbeLock(taskHashes);
 
   it("resolves no runtime-written paths into the hash (determinism under concurrent runs)", () => {
     // If this fails, an input glob in scripts/turbo.json matches a tree that
