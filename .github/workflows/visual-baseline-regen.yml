@@ -87,9 +87,6 @@ jobs:
         # excluding itself"; every app package is `@mbe/<app>`.
         if: inputs.app != 'rialto'
         run: pnpm build --filter "@mbe/$APP^..."
-      - name: Build marketing (its visual config serves dist via vite preview)
-        if: inputs.app == 'marketing'
-        run: pnpm --dir apps/marketing exec vite build
       - name: Install Playwright browsers
         env:
           PACKAGE_JSON: ${{ steps.plan.outputs.package_json }}

@@ -102,9 +102,6 @@ jobs:
       # excluding itself"; every app package is `@mbe/<app>`.
       - name: Build the app's workspace dependencies (dist exports)
         run: pnpm build --filter "@mbe/$APP^..."
-      - name: Build marketing (its visual config serves dist via vite preview)
-        if: env.APP == 'marketing'
-        run: pnpm --dir apps/marketing exec vite build
       - name: Install Playwright browsers
         run: pnpm --dir "apps/$APP" exec playwright install --with-deps chromium
 
