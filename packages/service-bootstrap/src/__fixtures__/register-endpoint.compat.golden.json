@@ -1146,6 +1146,62 @@
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
     "responseSha256": "1481add4d96a132879e6a7bf3fccddf32651bebd0960228b1a63822ab1e3a868"
   },
+  "holdEndpoints.create": {
+    "method": "POST",
+    "url": "/api/v1/holds",
+    "request": {
+      "body": ["date", "holdDurationMinutes", "partySize", "tableId", "time", "venueId"],
+      "headers": ["x-session-id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "2f90989363485b56aa10855edfce7ffca53fa33de35fc3d66728ea9fd5745cd8",
+    "responseSha256": "3d7ee581a347b9f809304b88a5f06dcd07794e5d92a878bea63e20105b9fc1b2"
+  },
+  "holdEndpoints.get": {
+    "method": "GET",
+    "url": "/api/v1/holds/:id",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "2a28c33df0ca34b655685dba49063a67eaad08df8bec8d6f52055e35a34bddc2",
+    "responseSha256": "4e81e07378ac6c15248df8301c3ab8e1c33329619c7b8e08aac45c6e28be9b51"
+  },
+  "holdEndpoints.release": {
+    "method": "DELETE",
+    "url": "/api/v1/holds/:id",
+    "request": {
+      "params": ["id"],
+      "headers": ["x-session-id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "d970b2c9ff1be041a7d970be4f0c9f0eab1fc5caeecc3c1616724e093c125cf0",
+    "responseSha256": "aad634ecc76c6169289f3c03e31af6d4ece7410a7fff534c87d4f06564fa3895"
+  },
+  "holdEndpoints.confirm": {
+    "method": "POST",
+    "url": "/api/v1/holds/:id/confirm",
+    "request": {
+      "params": ["id"],
+      "body": [
+        "guestEmail",
+        "guestId",
+        "guestName",
+        "guestPhone",
+        "notes",
+        "occasion",
+        "seatingPreference"
+      ],
+      "headers": ["x-session-id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "1640bfe61c0a27a795d3f39cb91606d5bcbb6899ce7175a574e42fbe134bee7a",
+    "responseSha256": "0d803ed07b49e7dd12dd72dbd49261bf709d92e153f81470976cd2f372191ce5"
+  },
   "venueGroupEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/venues/groups",

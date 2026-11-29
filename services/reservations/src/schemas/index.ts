@@ -29,6 +29,50 @@ export const GuestSegmentSchema = guestSegmentJsonSchema;
 export const FloorPlanLayoutSchema = floorPlanLayoutJsonSchema;
 export const FloorPlanSchema = floorPlanJsonSchema;
 
+// Schema for ReservationHold. Its `$id` is the `ReservationHold#` ref endpoint
+// definitions emit (`SHARED_RESPONSE_REFS`), pinned by `shared-response-refs.test.ts`.
+export const HoldSchema = {
+  $id: "ReservationHold",
+  type: "object",
+  description: "A temporary hold on a reservation slot",
+  required: [
+    "id",
+    "venueId",
+    "tableId",
+    "date",
+    "startTime",
+    "endTime",
+    "partySize",
+    "sessionId",
+    "expiresAt",
+    "createdAt",
+  ],
+  properties: {
+    id: { type: "string", description: "Unique identifier for the hold" },
+    venueId: { type: "string", description: "ID of the venue" },
+    tableId: { type: "string", description: "ID of the held table" },
+    date: { type: "string", format: "date", description: "Reservation date" },
+    startTime: {
+      type: "string",
+      format: "date-time",
+      description: "Start time",
+    },
+    endTime: { type: "string", format: "date-time", description: "End time" },
+    partySize: { type: "integer", description: "Number of guests" },
+    sessionId: { type: "string", description: "Session identifier" },
+    expiresAt: {
+      type: "string",
+      format: "date-time",
+      description: "When the hold expires",
+    },
+    createdAt: {
+      type: "string",
+      format: "date-time",
+      description: "When the hold was created",
+    },
+  },
+} as const;
+
 export function registerSchemas(fastify: FastifyInstance) {
   fastify.addSchema(TableShapeMetadataSchema);
   fastify.addSchema(TableSchema);
@@ -41,4 +85,5 @@ export function registerSchemas(fastify: FastifyInstance) {
   fastify.addSchema(GuestSegmentSchema);
   fastify.addSchema(FloorPlanLayoutSchema);
   fastify.addSchema(FloorPlanSchema);
+  fastify.addSchema(HoldSchema);
 }
