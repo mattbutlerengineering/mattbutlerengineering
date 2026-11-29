@@ -12,6 +12,7 @@ import {
   asMember,
   expectBroken,
   expectDenied,
+  inWindowDate,
   type SweepContext,
 } from "./rls-route-sweep.fixtures.js";
 import { PUBLIC_FIXTURES } from "./rls-route-sweep.fixtures-public.js";
@@ -344,11 +345,14 @@ describe.skipIf(!DATABASE_URL)("RLS route sweep (#5369 PR 2)", () => {
         [waitlistBId, venueBId]
       );
     });
+    // Confirming a hold re-checks the booking window (ADR-037 gate 2), so the seeded hold sits
+    // inside it, on a day no other fixture books (inWindowDate is 4, 8, 9, 10, 12 and 15).
+    const holdDate = inWindowDate(6);
     await seedClient.query(
       `INSERT INTO reservation_holds
          (id, venue_id, table_id, date, start_time, end_time, party_size, session_id, expires_at)
-       VALUES ($1, $2, $3, '2026-10-02', '2026-10-02T18:00:00Z', '2026-10-02T19:00:00Z', 2, $4, now() + interval '10 minutes')`,
-      [holdAId, venueAId, tableAId, holdASessionId]
+       VALUES ($1, $2, $3, $5::text::date, ($5::text || 'T18:00:00Z')::timestamptz, ($5::text || 'T19:00:00Z')::timestamptz, 2, $4, now() + interval '10 minutes')`,
+      [holdAId, venueAId, tableAId, holdASessionId, holdDate]
     );
 
     ctx = {

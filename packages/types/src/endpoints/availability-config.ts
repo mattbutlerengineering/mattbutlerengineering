@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { defineEndpoint, problem } from "./define.js";
+import { WalkQuerySchema, WalkResultSchema } from "../schemas/availability-walk.js";
 import {
   AvailabilityChangesPageSchema,
   AvailabilityChangesQuerySchema,
@@ -367,6 +368,25 @@ export const availabilityConfigEndpoints = {
         body: z.object({ data: DayTraceResultSchema }),
       },
       400: problem("Date more than a year ahead"),
+      401: authRequired,
+      403: notMember,
+      404: venueNotFound,
+    },
+  }),
+  walkRequest: defineEndpoint({
+    method: "GET",
+    path: `${AVAILABILITY_CONFIG_PREFIX}/:id/availability/walk`,
+    params: VenueParamsSchema,
+    query: WalkQuerySchema,
+    responses: {
+      200: {
+        description:
+          "One request walked through the eight gates, with the reason code of a refusal and a step record per gate",
+        body: z.object({ data: WalkResultSchema }),
+      },
+      400: problem(
+        "Date more than a year ahead, or a time that does not exist on the venue's clock"
+      ),
       401: authRequired,
       403: notMember,
       404: venueNotFound,

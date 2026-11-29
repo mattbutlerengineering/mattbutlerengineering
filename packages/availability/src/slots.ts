@@ -131,6 +131,16 @@ function blockedTables(day: ResolvedDaySummary, minute: number): Set<string> {
   );
 }
 
+/**
+ * The tables a block covers at an instant, on the service day that owns it. A hold
+ * that picks its own table must skip these, or the gate refuses a table that was never free.
+ */
+export function blockedTableIdsAt(snapshot: AvailabilitySnapshot, start: Date): Set<string> {
+  const owner = owningServiceDay(snapshot, start);
+  if (!owner) return new Set();
+  return blockedTables(resolveDay(snapshot, owner.serviceDate), owner.minute);
+}
+
 export function freeTables(
   snapshot: BookingSnapshot,
   day: ResolvedDaySummary,
@@ -185,6 +195,9 @@ export function listSlots(
 ): Slot[] {
   const day = resolveDay(snapshot, serviceDate);
   if (!day.bookingOpen[channel]) return [];
+  // A guest cannot book past the party limit (ADR-039), so offer no time for it.
+  const maxParty = snapshot.settings?.maxPartySize;
+  if (channel === "online" && maxParty !== undefined && partySize > maxParty) return [];
   return day.services
     .filter((service) => service.bookingTypes.includes(channel))
     .flatMap((service) =>

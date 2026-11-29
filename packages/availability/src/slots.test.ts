@@ -1,6 +1,12 @@
 import type { AvailabilityConfig, DateRule } from "@mbe/types";
 import { describe, expect, it } from "vitest";
-import { judge, listSlots, type BookingSnapshot, type EngineTable } from "./slots.js";
+import {
+  blockedTableIdsAt,
+  judge,
+  listSlots,
+  type BookingSnapshot,
+  type EngineTable,
+} from "./slots.js";
 
 const TZ = "America/Los_Angeles";
 const DATE = "2026-11-06"; // Friday, PST (UTC−8)
@@ -167,6 +173,19 @@ describe("listSlots", () => {
     });
     const [first] = listSlots(blocked, DATE, 2, "online", NOW);
     expect(first?.tables.map((t) => t.id)).toEqual(["t-2"]);
+  });
+
+  describe("party outside the venue's range (ADR-039)", () => {
+    const capped = snapshot({ settings: { maxPartySize: 3 } });
+
+    it("lists nothing online for a party over the maximum", () => {
+      expect(listSlots(capped, DATE, 4, "online", NOW)).toEqual([]);
+      expect(listSlots(capped, DATE, 3, "online", NOW)).not.toEqual([]);
+    });
+
+    it("still lists for staff, who may override the party limit with a reason", () => {
+      expect(listSlots(capped, DATE, 4, "phone", NOW)).not.toEqual([]);
+    });
   });
 
   describe("per-service pacing", () => {
@@ -545,6 +564,18 @@ describe("listSlots ↔ judge agreement (review follow-ups)", () => {
       },
     });
     expect(listSlots(flush, DATE, 2, "online", NOW).at(-1)?.minute).toBe(1170);
+  });
+
+  it("names the tables a block covers at the instant (blockedTableIdsAt)", () => {
+    const blocked = withRules({
+      id: "t",
+      kind: "closure",
+      targetKind: "tables",
+      tableIds: ["t-4"],
+      startsOn: DATE,
+    });
+    expect([...blockedTableIdsAt(blocked, at("17:30"))]).toEqual(["t-4"]);
+    expect(blockedTableIdsAt(snapshot(), at("17:30")).size).toBe(0);
   });
 
   it("says booking_closed for a booking-type closure", () => {

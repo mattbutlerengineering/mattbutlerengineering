@@ -1595,6 +1595,44 @@ describe("reservationService", () => {
       });
     });
 
+    it("re-checks a booking with a stored override against the limits it already overrode (ADR-039)", async () => {
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
+        makePrismaReservation({ overrideReason: "VIP", overrideLimits: ["pacing"] }) as never
+      );
+      vi.mocked(judgeBooking).mockResolvedValueOnce({ kind: "ok", overrideLimits: ["pacing"] });
+      const tx = useSlotTxOnce(makePrismaReservation({ tableId: "table-2" }));
+
+      const result = await reservationService.updateWithConflictCheck("res-1", {
+        tableId: "table-2",
+      });
+
+      expect(result.success).toBe(true);
+      expect(judgeBooking).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({ priorOverride: { limits: ["pacing"] } })
+      );
+      // The reason travels with the limits it covered; the move needs no new reason.
+      expect(tx.reservation.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ overrideReason: "VIP", overrideLimits: ["pacing"] }),
+        })
+      );
+    });
+
+    it("sends no prior override for a booking that carries none", async () => {
+      vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
+        makePrismaReservation() as never
+      );
+      const tx = useSlotTxOnce(makePrismaReservation({ tableId: "table-2" }));
+
+      await reservationService.updateWithConflictCheck("res-1", { tableId: "table-2" });
+
+      expect(judgeBooking).toHaveBeenCalledWith(
+        tx,
+        expect.not.objectContaining({ priorOverride: expect.anything() })
+      );
+    });
+
     it("clears an earlier override when the new slot needs none", async () => {
       vi.mocked(prisma.reservation.findUnique).mockResolvedValueOnce(
         makePrismaReservation({ overrideReason: "VIP", overrideLimits: ["pacing"] }) as never

@@ -83,7 +83,15 @@ export interface BookSlotIntent<T> {
    * reading the committed configuration through this transaction
    * ({@link judgeBooking}). Requires venueId. Walk-ins never set it.
    */
-  gate?: { channel: BookingChannel; override?: { reason: string }; movingFrom?: Date };
+  gate?: {
+    channel: BookingChannel;
+    override?: { reason: string };
+    movingFrom?: Date;
+    /** Check the booking window too (hold confirmation); see {@link GateRequest.bookingWindow}. */
+    bookingWindow?: { member?: boolean };
+    /** Limits the booking already carries an override for; see {@link GateRequest.priorOverride}. */
+    priorOverride?: { limits: readonly SoftLimit[] };
+  };
   /**
    * Runs immediately after the lock, before the conflict re-check. Returning a
    * {@link SlotConflict} short-circuits the write (e.g. a hold that expired
@@ -226,6 +234,8 @@ async function availabilityVerdict(
     channel: gate.channel,
     override: gate.override,
     movingFrom: gate.movingFrom,
+    bookingWindow: gate.bookingWindow,
+    priorOverride: gate.priorOverride,
     excludeReservationId: intent.excludeReservationId,
     excludeHoldId: intent.excludeHoldId,
     excludeSessionId: intent.excludeSessionId,

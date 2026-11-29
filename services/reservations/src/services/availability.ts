@@ -8,6 +8,7 @@ import type {
 } from "@mbe/types";
 import {
   addDays,
+  blockedTableIdsAt,
   shadowListSlots,
   serviceDayInstant,
   type BookingSnapshot,
@@ -303,8 +304,27 @@ async function findBestTable(
   const tables = await findSuitableTables(venueId, partySize);
 
   const { reservations, holds } = await fetchConflictData(venueId, date);
+  const blocked = await blockedTableIds(venueId, date, startTime);
 
-  return selectBestTable(tables, startTime, endTime, reservations, holds, new Date());
+  return selectBestTable(
+    tables.filter((t) => !blocked.has(t.id)),
+    startTime,
+    endTime,
+    reservations,
+    holds,
+    new Date()
+  );
+}
+
+/** The tables a venue block covers at `startTime`: a hold must not pick one the gate would refuse. */
+async function blockedTableIds(
+  venueId: string,
+  date: string,
+  startTime: Date
+): Promise<Set<string>> {
+  const now = new Date();
+  const loaded = await loadOrNull(venueId, addDays(date, -1), date, now, {});
+  return loaded ? blockedTableIdsAt(loaded.snapshot, startTime) : new Set();
 }
 
 // --- Helper functions ---
