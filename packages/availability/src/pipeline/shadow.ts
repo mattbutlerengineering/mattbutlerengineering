@@ -1,0 +1,96 @@
+import {
+  judge,
+  type BookingRequest,
+  type BookingSnapshot,
+  type HardReason,
+  type Verdict,
+} from "../slots.js";
+import type { ReasonCode } from "./reason-codes.js";
+import { runPipeline, type PipelineFacts, type PipelineResult } from "./run-pipeline.js";
+
+/**
+ * Shadow mode (ADR-037): `judge` stays the answer, the pipeline runs beside it,
+ * and any disagreement is handed to a logger. A caller switches to the pipeline
+ * only when its log is clean.
+ */
+
+const WINDOW_OR_DAY: ReasonCode[] = [
+  "booking_off",
+  "not_released",
+  "too_soon",
+  "too_far",
+  "closed",
+  "channel_not_offered",
+];
+
+/** The pipeline codes each of today's hard reasons may become. `outside_service` also splits into `after_last_seating` (ADR-039). */
+const LEGACY_HARD_CODES: Record<HardReason, ReasonCode[]> = {
+  closed: WINDOW_OR_DAY,
+  booking_closed: WINDOW_OR_DAY,
+  outside_service: ["outside_service", "after_last_seating"],
+  table_blocked: ["no_table", "blocked"],
+  table_unavailable: ["no_table"],
+  conflict: ["no_table"],
+};
+
+const sameSet = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+/** Why the pipeline's answer differs from `judge`'s, or null when they agree. */
+export function pipelineDisagreement(legacy: Verdict, result: PipelineResult): string | null {
+  switch (legacy.kind) {
+    case "ok":
+      return result.outcome === "available" && result.softLimits.length === 0
+        ? null
+        : `outcome: judge ok, pipeline ${result.outcome}`;
+    case "ok_with_override":
+      return result.outcome === "available" && sameSet(legacy.limits, result.overridden ?? [])
+        ? null
+        : `outcome: judge ok_with_override, pipeline ${result.outcome}`;
+    case "soft":
+      if (result.outcome !== "needs_override")
+        return `outcome: judge soft, pipeline ${result.outcome}`;
+      return sameSet(legacy.limits, result.softLimits)
+        ? null
+        : `limits: judge ${legacy.limits.join("+")}, pipeline ${result.softLimits.join("+")}`;
+    case "hard":
+      if (result.outcome !== "unavailable")
+        return `outcome: judge hard, pipeline ${result.outcome}`;
+      return result.code && LEGACY_HARD_CODES[legacy.reason].includes(result.code)
+        ? null
+        : `code: judge ${legacy.reason}, pipeline ${result.code ?? "none"}`;
+  }
+}
+
+export interface ShadowMismatch {
+  legacy: Verdict;
+  pipeline?: PipelineResult;
+  reason: string;
+}
+
+/** `judge`'s verdict, with the pipeline run beside it. Never throws on the pipeline's account. */
+export function shadowJudge(
+  snapshot: BookingSnapshot,
+  request: BookingRequest,
+  now: Date,
+  onMismatch: (mismatch: ShadowMismatch) => void,
+  run: (
+    snapshot: BookingSnapshot,
+    request: BookingRequest,
+    now: Date,
+    facts?: PipelineFacts
+  ) => PipelineResult = runPipeline
+): Verdict {
+  const legacy = judge(snapshot, request, now);
+  try {
+    const pipeline = run(snapshot, request, now);
+    const reason = pipelineDisagreement(legacy, pipeline);
+    if (reason) onMismatch({ legacy, pipeline, reason });
+  } catch (error) {
+    onMismatch({
+      legacy,
+      reason: `pipeline threw: ${error instanceof Error ? error.message : String(error)}`,
+    });
+  }
+  return legacy;
+}

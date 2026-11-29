@@ -127,6 +127,7 @@ export {
   type PipelineResult,
   type StepStatus,
 } from "./pipeline/run-pipeline.js";
+export { pipelineDisagreement, shadowJudge, type ShadowMismatch } from "./pipeline/shadow.js";
 export { WEEK_CHANGES_DAYS, weekChanges, type WeekChange } from "./week-changes.js";
 export {
   MAX_REBOOK_OFFERS,
