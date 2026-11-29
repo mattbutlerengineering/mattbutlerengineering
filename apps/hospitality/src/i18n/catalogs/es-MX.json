@@ -3657,35 +3657,35 @@
     "gate": {
       "venue_gate": {
         "name": "Local",
-        "checked": "Las reservaciones y este canal están activados."
+        "checked": "Si las reservaciones y este canal están activados."
       },
       "booking_window": {
         "name": "Ventana de reservación",
-        "checked": "La fecha está liberada, cumple el aviso mínimo y está dentro de cuánto se puede reservar con anticipación."
+        "checked": "Si la fecha está liberada, cumple el aviso mínimo y está dentro de cuánto se puede reservar con anticipación."
       },
       "resolve_day": {
         "name": "Horario del día",
-        "checked": "Los horarios especiales de la fecha o el horario semanal definen los servicios del día."
+        "checked": "Si los horarios especiales de la fecha o el horario semanal definen algún servicio del día."
       },
       "service_filter": {
         "name": "Servicio",
-        "checked": "Un servicio acepta este canal y el grupo cabe en su rango."
+        "checked": "Si un servicio acepta este canal y el grupo cabe en su rango."
       },
       "seating_times": {
         "name": "Horas de asiento",
-        "checked": "La hora está dentro del servicio y, para clientes en línea, en la cuadrícula de asientos."
+        "checked": "Si la hora está dentro del servicio y, para clientes en línea, en la cuadrícula de asientos."
       },
       "blocks": {
         "name": "Bloqueos",
-        "checked": "Ningún cierre cubre esta hora."
+        "checked": "Si algún cierre cubre esta hora."
       },
       "guest_access": {
         "name": "Acceso del cliente",
-        "checked": "El cliente tiene acceso y no supera el límite de reservaciones."
+        "checked": "Si el cliente tiene acceso y no supera el límite de reservaciones."
       },
       "capacity": {
         "name": "Capacidad",
-        "checked": "Hay una mesa libre durante todo el turno y el ritmo permite los cubiertos."
+        "checked": "Si hay una mesa libre durante todo el turno y el ritmo permite los cubiertos."
       }
     },
     "code": {
@@ -3772,7 +3772,9 @@
       "closures": "Cierres",
       "calendar": "Calendario",
       "bookingRules": "Reglas de reserva",
-      "history": "Historial"
+      "history": "Historial",
+      "explain": "Explicar este día",
+      "explainWalk": "Recorrer una solicitud"
     },
     "rail": {
       "label": "Secciones de disponibilidad",

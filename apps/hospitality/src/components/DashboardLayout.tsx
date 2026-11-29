@@ -85,6 +85,8 @@ const ROUTE_LABEL_KEYS = {
   calendar: "availabilityHub.routes.calendar",
   "booking-rules": "availabilityHub.routes.bookingRules",
   history: "availabilityHub.routes.history",
+  explain: "availabilityHub.routes.explain",
+  "explain/walk": "availabilityHub.routes.explainWalk",
 } as const;
 
 /** The label for a route segment: under its parent first, then by itself, then as an id (or not found at the top level). */
