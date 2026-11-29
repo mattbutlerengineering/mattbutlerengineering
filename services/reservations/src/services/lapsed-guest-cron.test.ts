@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createLapsedGuestMonitor } from "./lapsed-guest-cron.js";
 import type { LapsingGuest } from "@mbe/types";
 import type { FastifyBaseLogger } from "fastify";
@@ -120,14 +120,19 @@ async function runOneScan(prisma: unknown): Promise<FastifyBaseLogger> {
   const log = makeLogger();
 
   monitor.start(log);
-  await new Promise((r) => setTimeout(r, SCAN_SETTLE_MS));
+  await vi.advanceTimersByTimeAsync(SCAN_SETTLE_MS);
   monitor.stop();
 
   return log;
 }
 
 describe("createLapsedGuestMonitor (prisma interface)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -282,11 +287,11 @@ describe("createLapsedGuestMonitor (prisma interface)", () => {
     const log = makeLogger();
 
     monitor.start(log);
-    await new Promise((r) => setTimeout(r, SCAN_SETTLE_MS));
+    await vi.advanceTimersByTimeAsync(SCAN_SETTLE_MS);
     monitor.stop();
 
     const callsAfterStop = queryRawVenueIds.mock.calls.length;
-    await new Promise((r) => setTimeout(r, PAST_NEXT_INTERVAL_MS));
+    await vi.advanceTimersByTimeAsync(PAST_NEXT_INTERVAL_MS);
     expect(queryRawVenueIds.mock.calls.length).toBe(callsAfterStop);
   });
 
@@ -312,7 +317,12 @@ describe("createLapsedGuestMonitor (prisma interface)", () => {
 });
 
 describe("createLapsedGuestMonitor — concurrent scanning", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -343,8 +353,8 @@ describe("createLapsedGuestMonitor — concurrent scanning", () => {
     });
 
     monitor.start(log);
-    // Wait long enough for all concurrent scans to finish (all 10ms timers + buffer)
-    await new Promise((r) => setTimeout(r, 50));
+    // Advance long enough for all concurrent scans to finish (all 10ms timers + buffer)
+    await vi.advanceTimersByTimeAsync(50);
     monitor.stop();
 
     // All three scans were launched (v2 rejects, v1 and v3 succeed)
@@ -382,7 +392,7 @@ describe("createLapsedGuestMonitor — concurrent scanning", () => {
     });
 
     monitor.start(log);
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.advanceTimersByTimeAsync(20);
     monitor.stop();
 
     // vb was still scanned even though va failed
@@ -408,7 +418,12 @@ function makeDeps(overrides: Partial<Parameters<typeof createLapsedGuestMonitor>
 }
 
 describe("createLapsedGuestMonitor (legacy callback interface)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -418,7 +433,7 @@ describe("createLapsedGuestMonitor (legacy callback interface)", () => {
     const monitor = createLapsedGuestMonitor(deps);
 
     monitor.start(log);
-    await new Promise((r) => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(10);
     monitor.stop();
 
     expect(deps.getVenueIds).toHaveBeenCalledTimes(1);
@@ -435,7 +450,7 @@ describe("createLapsedGuestMonitor (legacy callback interface)", () => {
     const monitor = createLapsedGuestMonitor(deps);
 
     monitor.start(log);
-    await new Promise((r) => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(10);
     monitor.stop();
 
     expect(log.info).toHaveBeenCalledWith(
@@ -454,7 +469,7 @@ describe("createLapsedGuestMonitor (legacy callback interface)", () => {
     const monitor = createLapsedGuestMonitor(deps);
 
     monitor.start(log);
-    await new Promise((r) => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(10);
     monitor.stop();
 
     expect(log.error).toHaveBeenCalledWith({ err }, "lapsed guest scan: error");
@@ -467,11 +482,11 @@ describe("createLapsedGuestMonitor (legacy callback interface)", () => {
     const monitor = createLapsedGuestMonitor(deps);
 
     monitor.start(log);
-    await new Promise((r) => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(10);
     monitor.stop();
 
     const callsAfterStop = runScan.mock.calls.length;
-    await new Promise((r) => setTimeout(r, 120));
+    await vi.advanceTimersByTimeAsync(120);
     expect(runScan.mock.calls.length).toBe(callsAfterStop);
   });
 });
