@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router";
 import { axe } from "vitest-axe";
 import type { WalkResult } from "@mbe/types";
@@ -19,6 +19,11 @@ const walk = vi.hoisted(() => ({
   },
   params: vi.fn(),
 }));
+const scene = vi.hoisted(() => {
+  const setStep = vi.fn();
+  const dispose = vi.fn();
+  return { setStep, dispose, start: vi.fn(() => ({ setStep, dispose })) };
+});
 
 vi.mock("../hooks/useWalkRequest.js", () => ({
   useWalkRequest: (params: unknown) => {
@@ -30,6 +35,10 @@ vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({
     selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
   }),
+}));
+
+vi.mock("../components/availability/passage/passage-scene.js", () => ({
+  startPassageScene: scene.start,
 }));
 
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
@@ -194,12 +203,25 @@ describe("AvailabilityWalkPage", () => {
     );
   });
 
-  it("works with no WebGL: the gates are a flat list and nothing needs a canvas", () => {
+  it("works with no WebGL: the gates stay a flat list and the canvas is decorative", () => {
     expect("WebGLRenderingContext" in window).toBe(false);
     renderPage();
-    expect(document.querySelector("canvas")).toBeNull();
+    expect(document.querySelector("canvas")?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.getAllByRole("listitem")).toHaveLength(8);
     expect(within(panel()).getByText(/Closure applies to/)).toBeVisible();
+  });
+
+  it("starts the Passage on the opening gate and follows the open gate", async () => {
+    renderPage();
+    await waitFor(() => expect(scene.start).toHaveBeenCalledTimes(1));
+    expect(scene.start).toHaveBeenCalledWith(
+      expect.any(HTMLCanvasElement),
+      expect.objectContaining({ step: { gate: 6, outcome: "refused", refusedAt: 6 } })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    await waitFor(() =>
+      expect(scene.setStep).toHaveBeenCalledWith({ gate: 7, outcome: "refused", refusedAt: 6 })
+    );
   });
 
   it("gives a Host no link to a screen only a Manager can open", () => {
