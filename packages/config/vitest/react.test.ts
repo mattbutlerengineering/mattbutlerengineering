@@ -146,6 +146,42 @@ describe("defineVitestConfig (react preset)", () => {
       }
     });
 
+    it("runs the dom project under domPool, leaving the node project on the default pool", () => {
+      const config = defineVitestConfig({
+        include: ["src/**/*.test.{ts,tsx}"],
+        domInclude: ["src/**/*.test.tsx"],
+        domPool: "vmThreads",
+        coverage: { include: ["src/**/*.tsx"], exclude: [], thresholds: { lines: 70 } },
+      });
+      const projects = config.test?.projects ?? [];
+      const byName = (name: string) => {
+        const found = projects.find(
+          (entry) => typeof entry === "object" && "test" in entry && entry.test?.name === name
+        );
+        if (!found || typeof found !== "object" || !("test" in found)) {
+          throw new Error(`no inline project named ${name}`);
+        }
+        return found;
+      };
+
+      expect(byName("dom").test?.pool).toBe("vmThreads");
+      expect(byName("node").test?.pool).toBeUndefined();
+    });
+
+    it("refuses domPool without domInclude, rather than silently dropping it", () => {
+      expect(() =>
+        defineVitestConfig({
+          domPool: "vmThreads",
+          coverage: { include: ["src/**/*.tsx"], exclude: [], thresholds: { lines: 70 } },
+        })
+      ).toThrow(/domPool requires domInclude/);
+    });
+
+    it("leaves both pools unset when domPool is omitted", () => {
+      expect(project("dom").test?.pool).toBeUndefined();
+      expect(project("node").test?.pool).toBeUndefined();
+    });
+
     it("keeps coverage and reporters at the root, where vitest reads them", () => {
       const config = split();
 

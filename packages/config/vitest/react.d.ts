@@ -10,6 +10,13 @@ export interface ReactVitestPresetOptions extends VitestPresetOptions {
    * setup files, so a DOM-needing file left out fails with "document is not defined".
    */
   domInclude?: string[];
+  /**
+   * Pool for the `domInclude` project only (required together with it — passing this
+   * alone throws, rather than silently leaving the pool unchanged). jsdom is built once
+   * per test file; `"vmThreads"` builds it once per worker instead and keeps per-file
+   * isolation. The node project builds no jsdom, so it stays on the default pool.
+   */
+  domPool?: NonNullable<NonNullable<ViteUserConfig["test"]>["pool"]>;
 }
 
 /** React vitest preset: jsdom environment (overridable) + @vitejs/plugin-react. */
