@@ -1,48 +1,34 @@
 {
-  "collected_at": "2026-11-29T19:19:49.460Z",
+  "collected_at": "2026-11-29T23:59:51.439Z",
   "period_days": 90,
   "categories": {
-    "feature": {
-      "total": 61,
-      "accepted": 57,
-      "rejected": 0,
-      "wontfix": 4,
-      "rejection_rate": 0
-    },
-    "ci-fix": {
-      "total": 78,
-      "accepted": 11,
-      "rejected": 3,
-      "wontfix": 64,
-      "rejection_rate": 0.038461538461538464
-    },
-    "feature": {
-      "total": 56,
-      "accepted": 48,
-      "rejected": 1,
-      "wontfix": 7,
-      "rejection_rate": 0.017857142857142856
-    },
-    "meta-improvement": {
-      "total": 32,
-      "accepted": 26,
-      "rejected": 0,
-      "wontfix": 6,
-      "rejection_rate": 0
-    },
-    "acmm": {
-      "total": 1,
-      "accepted": 0,
-      "rejected": 0,
-      "wontfix": 1,
-      "rejection_rate": 0
-    },
     "audit": {
       "total": 31,
       "accepted": 26,
       "rejected": 1,
       "wontfix": 4,
       "rejection_rate": 0.03225806451612903
+    },
+    "ci-fix": {
+      "total": 77,
+      "accepted": 9,
+      "rejected": 3,
+      "wontfix": 65,
+      "rejection_rate": 0.03896103896103896
+    },
+    "feature": {
+      "total": 59,
+      "accepted": 56,
+      "rejected": 0,
+      "wontfix": 3,
+      "rejection_rate": 0
+    },
+    "meta-improvement": {
+      "total": 30,
+      "accepted": 25,
+      "rejected": 0,
+      "wontfix": 5,
+      "rejection_rate": 0
     },
     "sentry": {
       "total": 1,
