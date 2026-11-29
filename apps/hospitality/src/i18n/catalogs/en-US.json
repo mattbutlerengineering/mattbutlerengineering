@@ -3557,35 +3557,35 @@
     "gate": {
       "venue_gate": {
         "name": "Venue",
-        "checked": "Booking and this channel are switched on."
+        "checked": "Whether booking and this channel are switched on."
       },
       "booking_window": {
         "name": "Booking window",
-        "checked": "The date is released, past the minimum notice and inside how far ahead guests can book."
+        "checked": "Whether the date is released, past the minimum notice and inside how far ahead guests can book."
       },
       "resolve_day": {
         "name": "The day's hours",
-        "checked": "The date's special hours or the weekly schedule give the day's services."
+        "checked": "Whether the date's special hours or the weekly schedule give the day any services."
       },
       "service_filter": {
         "name": "Service",
-        "checked": "A service takes this channel and the party fits its range."
+        "checked": "Whether a service takes this channel and the party fits its range."
       },
       "seating_times": {
         "name": "Seating times",
-        "checked": "The time is inside service hours and, for online guests, on the seating grid."
+        "checked": "Whether the time is inside service hours and, for online guests, on the seating grid."
       },
       "blocks": {
         "name": "Blocks",
-        "checked": "No closure covers this time."
+        "checked": "Whether a closure covers this time."
       },
       "guest_access": {
         "name": "Guest access",
-        "checked": "The guest is allowed in and is under the booking cap."
+        "checked": "Whether the guest is allowed in and is under the booking cap."
       },
       "capacity": {
         "name": "Capacity",
-        "checked": "A table is free for the whole turn and pacing allows the covers."
+        "checked": "Whether a table is free for the whole turn and pacing allows the covers."
       }
     },
     "code": {
@@ -3672,7 +3672,9 @@
       "closures": "Closures",
       "calendar": "Calendar",
       "bookingRules": "Booking rules",
-      "history": "History"
+      "history": "History",
+      "explain": "Explain this day",
+      "explainWalk": "Walk a request"
     },
     "rail": {
       "label": "Availability sections",

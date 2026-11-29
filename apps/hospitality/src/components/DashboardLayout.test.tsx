@@ -361,6 +361,17 @@ describe("DashboardLayout", () => {
       expect(document.title).toBe("Settings · Hospitality");
     });
 
+    it("names the Explain page then the walk page in the breadcrumb of the walk address", () => {
+      renderLayout("/availability/explain/walk");
+      const crumbs = screen.getAllByTestId(/^breadcrumb-item-/).map((item) => item.textContent);
+      expect(crumbs).toEqual(["Home", "Availability", "Explain this day", "Walk a request"]);
+    });
+
+    it("titles the Explain page by its own name, not as details", () => {
+      renderLayout("/availability/explain");
+      expect(document.title).toBe("Explain this day · Hospitality");
+    });
+
     it("titles an unknown top-level path as not found, not as a details page", () => {
       renderLayout("/nope-xyz");
       expect(document.title).toBe("Page not found · Hospitality");

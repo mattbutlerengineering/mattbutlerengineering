@@ -3657,35 +3657,35 @@
     "gate": {
       "venue_gate": {
         "name": "Établissement",
-        "checked": "Les réservations et ce canal sont activés."
+        "checked": "Si les réservations et ce canal sont activés."
       },
       "booking_window": {
         "name": "Fenêtre de réservation",
-        "checked": "La date est ouverte, respecte le préavis minimal et se situe dans le délai maximal de réservation."
+        "checked": "Si la date est ouverte, respecte le préavis minimal et se situe dans le délai maximal de réservation."
       },
       "resolve_day": {
         "name": "Heures de la journée",
-        "checked": "Les heures spéciales de la date ou l’horaire hebdomadaire donnent les services de la journée."
+        "checked": "Si les heures spéciales de la date ou l’horaire hebdomadaire donnent un service à la journée."
       },
       "service_filter": {
         "name": "Service",
-        "checked": "Un service accepte ce canal et le groupe respecte sa taille permise."
+        "checked": "Si un service accepte ce canal et le groupe respecte sa taille permise."
       },
       "seating_times": {
         "name": "Heures de service",
-        "checked": "L’heure est comprise dans le service et, pour les clients en ligne, sur la grille des heures d’arrivée."
+        "checked": "Si l’heure est comprise dans le service et, pour les clients en ligne, sur la grille des heures d’arrivée."
       },
       "blocks": {
         "name": "Blocages",
-        "checked": "Aucune fermeture ne couvre cette heure."
+        "checked": "Si une fermeture couvre cette heure."
       },
       "guest_access": {
         "name": "Accès du client",
-        "checked": "Le client est admis et n’a pas atteint la limite de réservations."
+        "checked": "Si le client est admis et n’a pas atteint la limite de réservations."
       },
       "capacity": {
         "name": "Capacité",
-        "checked": "Une table est libre pour toute la durée et le rythme permet les couverts."
+        "checked": "Si une table est libre pour toute la durée et le rythme permet les couverts."
       }
     },
     "code": {
@@ -3772,7 +3772,9 @@
       "closures": "Fermetures",
       "calendar": "Calendrier",
       "bookingRules": "Règles de réservation",
-      "history": "Historique"
+      "history": "Historique",
+      "explain": "Expliquer cette journée",
+      "explainWalk": "Parcourir une demande"
     },
     "rail": {
       "label": "Sections de disponibilité",
