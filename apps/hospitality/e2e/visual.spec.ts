@@ -49,6 +49,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import {
   buildAvailabilityConfigFixture,
+  buildBriefingTableFixture,
   buildDepositsFixture,
   buildSlotsBody,
 } from "./api-mocks.js";
@@ -134,7 +135,7 @@ function briefingEntry(id: string, start: string, end: string, guestName: string
     occasion: null,
     seatingPreference: null,
     tableId: "tbl_e2e_001",
-    table: { id: "tbl_e2e_001", name: "Table 1", tableNumber: "1" },
+    table: buildBriefingTableFixture(),
     venueId: VENUE.id,
     createdAt: at("00:00"),
     updatedAt: at("00:00"),
