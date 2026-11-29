@@ -112,6 +112,19 @@ describe("validatePartySize", () => {
     const result = validatePartySize("Infinity");
     expect(result.valid).toBe(false);
   });
+
+  it("returns invalid for a numeric prefix followed by trailing garbage", () => {
+    // parseInt("5abc", 10) === 5 — reject the whole string unless every
+    // character is a digit, instead of silently truncating at the first
+    // non-digit.
+    const result = validatePartySize("5abc");
+    expect(result.valid).toBe(false);
+  });
+
+  it("returns invalid for exponential notation", () => {
+    const result = validatePartySize("5e2");
+    expect(result.valid).toBe(false);
+  });
 });
 
 describe("validateDateRange", () => {
