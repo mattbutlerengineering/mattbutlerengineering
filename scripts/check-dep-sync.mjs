@@ -170,6 +170,20 @@ const WIDENING_PATHS = new Set([
   "pnpm-workspace.yaml",
   "package.json",
   "scripts/check-dep-sync.mjs",
+  // depcheck finds its config with cosmiconfig's `search(<package dir>)`,
+  // which ASCENDS to the repo root -- so a root rc file re-verdicts every
+  // package, including ones the diff never touched. Verified against the
+  // pinned depcheck 1.4.7: a root `.depcheckrc.json` of `{"skipMissing":true}`
+  // turns a real `missing` into none. Root `package.json` is already above
+  // (cosmiconfig reads its `depcheck` key).
+  ".depcheckrc",
+  ".depcheckrc.json",
+  ".depcheckrc.yaml",
+  ".depcheckrc.yml",
+  ".depcheckrc.js",
+  "depcheck.config.js",
+  "depcheck.config.cjs",
+  "depcheck.config.mjs",
 ]);
 
 /**
@@ -200,6 +214,14 @@ export function resolveAuditScope(changedFiles, packageLabels) {
     if (!file) continue;
     if (WIDENING_PATHS.has(file)) {
       return { scope: "all", reason: `${file} changed` };
+    }
+    // `git diff --name-only` QUOTES any path with a non-ASCII or control byte
+    // (`core.quotePath` defaults to true), e.g. `"apps/a/src/caf\303\251.tsx"`.
+    // Such a path cannot be split into a package label, so it is an
+    // unaccounted case and must widen -- the scope step also passes
+    // `-c core.quotePath=false`, and this is the second line of defence.
+    if (file.startsWith('"') || file.includes("\\")) {
+      return { scope: "all", reason: `${file} is a quoted or escaped path` };
     }
     const parts = file.split("/");
     if (parts.length < 3 || !DIRS.includes(parts[0])) continue;
@@ -462,12 +484,9 @@ async function run() {
     console.log("✅ Workspace dependency sync verified.");
     process.exit(0);
   }
-  if (verdict.discovered === 0) {
-    console.error("❌ No workspace packages discovered — the audit ran against nothing.");
-  }
   if (verdict.failed > 0) {
     console.error(
-      `❌ ${verdict.failed} of ${verdict.audited} audited packages could not be audited — failing closed.`
+      `❌ ${verdict.failed} of ${verdict.discovered} packages could not be audited — failing closed.`
     );
   }
   if (verdict.gaps > 0) {

@@ -505,6 +505,36 @@ describe("resolveAuditScope", () => {
     }
   });
 
+  it("widens on a git-quoted path, which it cannot turn into a package label", () => {
+    // `git diff --name-only` quotes any path with a non-ASCII byte because
+    // `core.quotePath` defaults to true: `apps/hospitality/src/café.tsx`
+    // arrives as `"apps/hospitality/src/caf\303\251.tsx"`. Skipping it would
+    // let a PR adding only an accented-name source file with an undeclared
+    // import pass the gate. This repo ships es-MX and fr-CA, so the case is
+    // not hypothetical.
+    const quoted = String.raw`"apps/hospitality/src/caf\303\251.tsx"`;
+    expect(resolveAuditScope([quoted], PACKAGES).scope).toBe("all");
+    expect(resolveAuditScope([String.raw`apps/a/src/x\tty.ts`], PACKAGES).scope).toBe("all");
+  });
+
+  it("widens on a root depcheck config, which re-verdicts every package", () => {
+    // depcheck resolves its config with cosmiconfig `search(<package dir>)`,
+    // which ascends to the repo root, so a root rc file applies workspace-wide
+    // however few packages the diff touches.
+    for (const file of [
+      ".depcheckrc",
+      ".depcheckrc.json",
+      ".depcheckrc.yaml",
+      ".depcheckrc.yml",
+      ".depcheckrc.js",
+      "depcheck.config.js",
+      "depcheck.config.cjs",
+      "depcheck.config.mjs",
+    ]) {
+      expect(resolveAuditScope([file], PACKAGES).scope, file).toBe("all");
+    }
+  });
+
   it("widens to every package when a path names a package it does not know", () => {
     // A package added or removed by the diff itself: discovery on this commit
     // cannot be trusted to describe the audit the diff needs.
