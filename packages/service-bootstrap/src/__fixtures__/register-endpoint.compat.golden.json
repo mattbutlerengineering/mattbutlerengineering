@@ -922,6 +922,83 @@
     "requestSha256": "3e0b612c31292a7e5d99f963936d7bf51707e8a28e7a3dc335d8fe90b0fd18f4",
     "responseSha256": "ab27e9962db54f04d8281d162933854a8cedce545b55aa51b68c98c5a7a83407"
   },
+  "waitlistEndpoints.create": {
+    "method": "POST",
+    "url": "/api/v1/waitlist",
+    "request": {
+      "body": ["avgTurnTimeMinutes", "guestName", "guestPhone", "partySize", "venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "6d14f4c5a89017867cef7036d648b7d52af1211a71f1bc6583d048c434e1f022",
+    "responseSha256": "1a1ffa29e1efb78d609bd81aac664ba6d85383cf241f9cc35df5943cb4a0188c"
+  },
+  "waitlistEndpoints.list": {
+    "method": "GET",
+    "url": "/api/v1/waitlist",
+    "request": {
+      "querystring": ["venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "627f3bb3034bbb35764125485dab511b17016364d31d636536579ef86e5c0657",
+    "responseSha256": "3288596b97d6ad218954dcad9ea2d06d727aa008eaaff7c757d41662a5221908"
+  },
+  "waitlistEndpoints.get": {
+    "method": "GET",
+    "url": "/api/v1/waitlist/:id",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "bbc4ba590b6bc330af6914a714cb2739e2af96e34d54c6fbe2c1d5f18fd2d360"
+  },
+  "waitlistEndpoints.notify": {
+    "method": "PUT",
+    "url": "/api/v1/waitlist/:id/notify",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "70b9a01e4e02935d936cba00f4c14f2ab634ddfd491ab282ff9613413368f4ce"
+  },
+  "waitlistEndpoints.seat": {
+    "method": "PUT",
+    "url": "/api/v1/waitlist/:id/seat",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "d3ec59d03c1dd4d203dbdaeb28d23bc57052f399eaefaa4181d0e0d4f2e31640"
+  },
+  "waitlistEndpoints.cancel": {
+    "method": "PUT",
+    "url": "/api/v1/waitlist/:id/cancel",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "f4e44400004eb1e138dc495867085b7b7a3b254817ac369d4d3de85cbf939875"
+  },
+  "waitlistEndpoints.expire": {
+    "method": "PUT",
+    "url": "/api/v1/waitlist/:id/expire",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
+    "responseSha256": "1481add4d96a132879e6a7bf3fccddf32651bebd0960228b1a63822ab1e3a868"
+  },
   "endOfServiceEndpoints.get": {
     "method": "GET",
     "url": "/api/v1/reservations/metrics/end-of-service",
