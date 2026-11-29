@@ -409,6 +409,16 @@ describe("toResponseJsonSchema (endpoint definitions → Fastify response schema
     });
   });
 
+  it("keeps a record's value schema so the serializer echoes its keys (#10512)", () => {
+    const schema = toResponseJsonSchema(
+      z.object({ settings: z.record(z.string(), z.unknown()).nullable() })
+    );
+    expect(JSON.stringify(schema)).toContain('"additionalProperties":{}');
+    expect(
+      toResponseJsonSchema(z.object({ closed: z.object({ a: z.string() }).strict() }))
+    ).not.toHaveProperty("properties.closed.additionalProperties");
+  });
+
   it("ReservationHoldSchema parses a hold as the holds routes return it", () => {
     const hold = {
       id: "h1",

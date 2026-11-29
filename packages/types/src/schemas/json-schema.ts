@@ -123,17 +123,29 @@ import {
  * `propertyNames` for `Record<string, unknown>` types. Both cause AJV strict mode
  * warnings and are unnecessary for Fastify response schemas (the old hand-written
  * schemas never restricted additional properties or property names).
+ *
+ * With `keepRecordValues` (response schemas), an object-valued
+ * `additionalProperties` — what `z.record(...)` emits — survives: without it
+ * fast-json-stringify sees a bare `type: "object"` and serializes `{}`, dropping
+ * every stored key (#10512). Only `false` (closed objects) is still stripped.
  */
-function stripAdditionalProperties(obj: Record<string, unknown>): Record<string, unknown> {
+function stripAdditionalProperties(
+  obj: Record<string, unknown>,
+  keepRecordValues = false
+): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
-    if (key === "additionalProperties" || key === "propertyNames") continue;
+    if (key === "propertyNames") continue;
+    if (key === "additionalProperties") {
+      const isRecordValue = value !== null && typeof value === "object" && !Array.isArray(value);
+      if (!(keepRecordValues && isRecordValue)) continue;
+    }
     if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-      result[key] = stripAdditionalProperties(value as Record<string, unknown>);
+      result[key] = stripAdditionalProperties(value as Record<string, unknown>, keepRecordValues);
     } else if (Array.isArray(value)) {
       result[key] = value.map((item) =>
         item !== null && typeof item === "object" && !Array.isArray(item)
-          ? stripAdditionalProperties(item as Record<string, unknown>)
+          ? stripAdditionalProperties(item as Record<string, unknown>, keepRecordValues)
           : item
       );
     } else {
@@ -322,7 +334,7 @@ export function toResponseJsonSchema(zodSchema: ZodType): Record<string, unknown
     },
   });
   const cleaned = numericExclusiveBounds(
-    stripRequired(stripAdditionalProperties(raw as Record<string, unknown>))
+    stripRequired(stripAdditionalProperties(raw as Record<string, unknown>, true))
   );
   const { $schema: _schema, ...rest } = cleaned;
   return rest;

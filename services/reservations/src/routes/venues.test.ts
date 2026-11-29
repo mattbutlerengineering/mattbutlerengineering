@@ -551,9 +551,8 @@ describe("Venue Routes", () => {
       vi.mocked(venueGroupService.create).mockResolvedValueOnce(nestedGroup);
       vi.mocked(venueGroupService.update).mockResolvedValueOnce(nestedGroup);
 
-      // Pinned as shipped: the `VenueGroup#` schema declares `settings` as a bare object,
-      // so a non-empty settings blob serializes as `{}` on every group response.
-      const wire = { ...nestedGroup, settings: {} };
+      // `settings` is a free-form record, so the stored blob is echoed whole (#10512).
+      const wire = nestedGroup;
       const cases = [
         [
           await send("GET", `${GROUPS_URL}?page=2&limit=5`),
