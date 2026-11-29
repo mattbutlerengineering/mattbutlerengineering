@@ -59,6 +59,7 @@ export const tableEndpoints = {
       201: { description: "Table created successfully", body: tableBody },
       400: problem("Invalid request body or table name already exists"),
       401: authRequired,
+      403: problem("The floor plan does not belong to the venue"),
       500: serverError,
     },
   }),

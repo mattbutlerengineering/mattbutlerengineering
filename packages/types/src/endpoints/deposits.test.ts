@@ -67,7 +67,7 @@ describe("depositEndpoints", () => {
     expect(errorStatuses(e.lookup)).toEqual([400, 404]);
     expect(errorStatuses(e.get)).toEqual([404]);
     for (const def of [e.capture, e.refund, e.forfeit]) {
-      expect(errorStatuses(def)).toEqual([404, 422]);
+      expect(errorStatuses(def)).toEqual([404, 409, 422]);
     }
   });
 

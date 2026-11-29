@@ -1,4 +1,5 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
+import type { ProblemDetails } from "../api.js";
 import { z } from "zod";
 import { venueTeamEndpoints } from "./venue-team.js";
 import {
@@ -8,7 +9,6 @@ import {
   type EndpointRouteGeneric,
   type EndpointSuccess,
 } from "./define.js";
-import type { ProblemDetails } from "../api.js";
 import {
   VenueTeamSchema,
   toRequestJsonSchema,
@@ -29,13 +29,15 @@ function _typeLevelAssertions(): void {
   expectTypeOf<EndpointSuccess<typeof get>>().toEqualTypeOf<{ data: VenueTeam }>();
   type Route = EndpointRouteGeneric<typeof get>;
   expectTypeOf<Route["Params"]>().toEqualTypeOf<{ id: string }>();
-  expectTypeOf<Route["Reply"]>().toEqualTypeOf<{ data: VenueTeam } | ProblemDetails>();
+  expectTypeOf<Route["Reply"][keyof Route["Reply"]]>().toEqualTypeOf<
+    { data: VenueTeam } | ProblemDetails
+  >();
 
   // A handler reply that mismatches the declared 200 schema fails tsc: the
   // emergency-close grant alone is not the team.
   const grantOnly = {} as { data: { hostEmergencyClose: boolean } };
   // @ts-expect-error — not the team shape
-  const _wrongSchema: Route["Reply"] = grantOnly;
+  const _wrongSchema: Route["Reply"][keyof Route["Reply"]] = grantOnly;
   void _wrongSchema;
 
   // Wrong params fail tsc: the path segment is `:id`.
@@ -72,8 +74,8 @@ describe("venueTeamEndpoints", () => {
       properties: { id: { type: "string" }, userSub: { type: "string" } },
       required: ["id", "userSub"],
     });
-    expect(Object.keys(setRole.responses)).toEqual(["200"]);
-    expect(Object.keys(setHostEmergencyClose.responses)).toEqual(["200"]);
+    expect(Object.keys(setRole.responses)).toEqual(["200", "403", "404", "409"]);
+    expect(Object.keys(setHostEmergencyClose.responses)).toEqual(["200", "404"]);
   });
 
   it("allowlists exactly the keys the service returns", () => {
@@ -84,8 +86,8 @@ describe("venueTeamEndpoints", () => {
     ]);
   });
 
-  it("declares only the 200 the route declared", () => {
-    expect(Object.keys(get.responses)).toEqual(["200"]);
+  it("declares the 200 and the venue 404 the route answers", () => {
+    expect(Object.keys(get.responses)).toEqual(["200", "404"]);
     expect(successResponse(get).status).toBe(200);
   });
 

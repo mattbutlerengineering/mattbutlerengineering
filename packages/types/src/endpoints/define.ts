@@ -196,22 +196,27 @@ export type EndpointSuccess<D extends AnyEndpointDefinition> = BodyOutput<
   ResponsesOf<D>[SuccessKey<ResponsesOf<D>> & keyof ResponsesOf<D>]
 >;
 
-type ReplyOf<R> =
-  | { [K in keyof R]: R[K] extends ProblemResponse ? never : BodyOutput<R[K]> }[keyof R]
-  | ProblemDetails;
+/**
+ * Status-keyed reply map (Fastify narrows `reply.code(N).send(body)` by key),
+ * so a status the endpoint does not declare fails `tsc`.
+ */
+type ReplyOf<R> = {
+  -readonly [K in keyof R]: R[K] extends ProblemResponse ? ProblemDetails : BodyOutput<R[K]>;
+};
 
 /**
  * Fastify route generic for a handler of this endpoint. Uses `z.output`
  * because AJV `useDefaults` applies querystring defaults before the handler
- * runs (e.g. `page: "1"`). `Reply` is the union of every declared body plus
- * `ProblemDetails`; it is omitted for a body-less (204) success so
- * `reply.code(204).send()` type-checks, as today's hand-written routes do.
+ * runs (e.g. `page: "1"`). `Reply` is keyed by declared status (problem
+ * responses map to `ProblemDetails`, a body-less one to `undefined` so
+ * `reply.code(204).send()` type-checks).
  * `Headers` types the declared keys of `request.headers`.
  */
 export type EndpointRouteGeneric<D extends AnyEndpointDefinition> = Simplify<
   Declared<"Params", ParamsOf<D>, z.output<NonNullable<ParamsOf<D>>>> &
     Declared<"Querystring", QueryOf<D>, z.output<NonNullable<QueryOf<D>>>> &
     Declared<"Body", BodyOf<D>, z.output<NonNullable<BodyOf<D>>>> &
-    Declared<"Headers", HeadersSchemaOf<D>, z.output<NonNullable<HeadersSchemaOf<D>>>> &
-    (EndpointSuccess<D> extends undefined ? unknown : { Reply: ReplyOf<ResponsesOf<D>> })
+    Declared<"Headers", HeadersSchemaOf<D>, z.output<NonNullable<HeadersSchemaOf<D>>>> & {
+      Reply: ReplyOf<ResponsesOf<D>>;
+    }
 >;

@@ -50,10 +50,10 @@ function _typeLevelAssertions(): void {
   expectTypeOf<EndpointInput<typeof accessTokenEndpoints.revoke>>().toEqualTypeOf<{
     params: { id: string };
   }>();
-  // A body-less 204 declares no Reply, so the route's 404 problem still type-checks.
-  expectTypeOf<EndpointRouteGeneric<typeof accessTokenEndpoints.revoke>>().toEqualTypeOf<{
-    Params: { id: string };
-  }>();
+  // A body-less 204 maps to `undefined`, so `reply.code(204).send()` type-checks.
+  expectTypeOf<
+    EndpointRouteGeneric<typeof accessTokenEndpoints.revoke>["Reply"][204]
+  >().toEqualTypeOf<undefined>();
 
   // A handler reply that mismatches the declared 201 schema fails tsc: the
   // listed token shape is not a minted token (no one-time `token`).
@@ -98,9 +98,10 @@ describe("accessTokenEndpoints", () => {
     expect(accessTokenEndpoints.revoke.responses[204].body).toBeNull();
   });
 
-  it("declares no error status: the routes declared none, so problem bodies stay unserialized", () => {
+  it("declares every error status as a problem response, so an undeclared status fails tsc", () => {
     for (const def of Object.values(accessTokenEndpoints)) {
-      expect(Object.keys(def.responses)).toHaveLength(1);
+      const responses = Object.values(def.responses);
+      expect(responses.filter((r) => !("kind" in r))).toHaveLength(1);
     }
   });
 

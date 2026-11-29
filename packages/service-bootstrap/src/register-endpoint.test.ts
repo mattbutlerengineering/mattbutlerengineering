@@ -386,4 +386,25 @@ describe("registerEndpoint", () => {
       )
     ).rejects.toThrow(/params keys \[thingId\] do not match path segments \[id\]/);
   });
+
+  it("types reply statuses: only declared statuses compile (checked by tsc)", async () => {
+    const undeclared = await boot((f) =>
+      registerEndpoint(f, getThing, {
+        docs,
+        handler: async (_req, reply) =>
+          // @ts-expect-error — 409 is not declared on getThing
+          reply.code(409).send({ type: "x", title: "t", status: 409, detail: "d" }),
+      })
+    );
+    expect(undeclared.routes.some((r) => r.method === "GET")).toBe(true);
+    await app?.close();
+    const declared = await boot((f) =>
+      registerEndpoint(f, getThing, {
+        docs,
+        handler: async (_req, reply) =>
+          reply.code(404).send({ type: "x", title: "t", status: 404, detail: "d" }),
+      })
+    );
+    expect(declared.routes.some((r) => r.method === "GET")).toBe(true);
+  });
 });

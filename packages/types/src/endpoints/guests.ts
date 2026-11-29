@@ -173,6 +173,7 @@ export const guestsEndpoints = {
     responses: {
       201: { description: "Member invited; the member link was emailed", body: memberEnvelope },
       401: authRequired,
+      404: problem("Venue not found"),
       424: problem(
         "The member was added but the invitation email was rejected or email isn't configured; the operator can invite again to retry."
       ),

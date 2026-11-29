@@ -8,7 +8,6 @@ import {
   type EndpointRouteGeneric,
   type EndpointSuccess,
 } from "./define.js";
-import type { ProblemDetails } from "../api.js";
 import {
   FloorPlanSchema,
   TableSchema,
@@ -55,16 +54,16 @@ function _typeLevelAssertions(): void {
   expectTypeOf<EndpointInput<typeof e.assignTable>["params"]>().toEqualTypeOf<{
     tableId: string;
   }>();
-  // A body-less 204 declares no Reply, so the route's 404 problem still type-checks.
-  expectTypeOf<EndpointRouteGeneric<typeof e.delete>>().toEqualTypeOf<{
-    Params: { id: string };
-  }>();
-  expectTypeOf<EndpointRouteGeneric<typeof e.get>["Reply"]>().toEqualTypeOf<
-    { data: FloorPlan } | ProblemDetails
-  >();
+  // A body-less 204 maps to `undefined`, so `reply.code(204).send()` type-checks.
+  expectTypeOf<EndpointRouteGeneric<typeof e.delete>["Reply"][204]>().toEqualTypeOf<undefined>();
+  expectTypeOf<
+    EndpointRouteGeneric<typeof e.get>["Reply"][keyof EndpointRouteGeneric<typeof e.get>["Reply"]]
+  >().toEqualTypeOf<{ data: FloorPlan }>();
 
   // A handler reply that mismatches the declared schema fails tsc.
-  type TableReply = EndpointRouteGeneric<typeof e.assignTable>["Reply"];
+  type TableReply = EndpointRouteGeneric<typeof e.assignTable>["Reply"][keyof EndpointRouteGeneric<
+    typeof e.assignTable
+  >["Reply"]];
   const plan = {} as { data: FloorPlan };
   // @ts-expect-error — a floor plan is not a table
   const _wrongSchema: TableReply = plan;
@@ -94,9 +93,10 @@ describe("floorPlanEndpoints", () => {
     expect(e.delete.responses[204].body).toBeNull();
   });
 
-  it("declares no error status: the routes declared none, so problem bodies stay unserialized", () => {
+  it("declares every error status as a problem response, so an undeclared status fails tsc", () => {
     for (const def of Object.values(e)) {
-      expect(Object.keys(def.responses)).toHaveLength(1);
+      const responses = Object.values(def.responses);
+      expect(responses.filter((r) => !("kind" in r))).toHaveLength(1);
     }
   });
 

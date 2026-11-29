@@ -249,7 +249,7 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         if (!result.success) {
-          const statusMap: Record<string, number> = {
+          const statusMap: Record<string, 403 | 404 | 409 | 410 | 422> = {
             NOT_FOUND: 404,
             EXPIRED: 410,
             SESSION_MISMATCH: 403,

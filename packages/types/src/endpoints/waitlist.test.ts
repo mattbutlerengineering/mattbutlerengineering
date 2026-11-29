@@ -39,9 +39,9 @@ function _typeLevelAssertions(): void {
   const e = waitlistEndpoints;
   expectTypeOf<EndpointSuccess<typeof e.get>>().toEqualTypeOf<{ data: Entry }>();
   expectTypeOf<EndpointInput<typeof e.seat>>().toEqualTypeOf<{ params: { id: string } }>();
-  expectTypeOf<EndpointRouteGeneric<typeof e.get>["Reply"]>().toEqualTypeOf<
-    { data: Entry } | ProblemDetails
-  >();
+  expectTypeOf<
+    EndpointRouteGeneric<typeof e.get>["Reply"][keyof EndpointRouteGeneric<typeof e.get>["Reply"]]
+  >().toEqualTypeOf<{ data: Entry } | ProblemDetails>();
 
   // Wrong params fail tsc: the path segment is `:id`, not `:entryId`.
   // @ts-expect-error — params key `entryId` does not match `:id`

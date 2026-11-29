@@ -41,13 +41,11 @@ function _typeLevelAssertions(): void {
   expectTypeOf<EndpointSuccess<typeof e.get>>().toEqualTypeOf<{ data: Table }>();
   expectTypeOf<EndpointSuccess<typeof e.delete>>().toEqualTypeOf<undefined>();
   expectTypeOf<EndpointInput<typeof e.get>>().toEqualTypeOf<{ params: { id: string } }>();
-  expectTypeOf<EndpointRouteGeneric<typeof e.get>["Reply"]>().toEqualTypeOf<
-    { data: Table } | ProblemDetails
-  >();
-  // A body-less 204 declares no Reply, so the route's 404 problem still type-checks.
-  expectTypeOf<EndpointRouteGeneric<typeof e.delete>>().toEqualTypeOf<{
-    Params: { id: string };
-  }>();
+  expectTypeOf<
+    EndpointRouteGeneric<typeof e.get>["Reply"][keyof EndpointRouteGeneric<typeof e.get>["Reply"]]
+  >().toEqualTypeOf<{ data: Table } | ProblemDetails>();
+  // A body-less 204 maps to `undefined`, so `reply.code(204).send()` type-checks.
+  expectTypeOf<EndpointRouteGeneric<typeof e.delete>["Reply"][204]>().toEqualTypeOf<undefined>();
 
   // Wrong params fail tsc: the path segment is `:id`, not `:tableId`.
   // @ts-expect-error — params key `tableId` does not match `:id`
@@ -80,7 +78,7 @@ describe("tableEndpoints", () => {
         .map(([status]) => Number(status));
     expect(errorStatuses(e.list)).toEqual([500]);
     expect(errorStatuses(e.get)).toEqual([404, 500]);
-    expect(errorStatuses(e.create)).toEqual([400, 401, 500]);
+    expect(errorStatuses(e.create)).toEqual([400, 401, 403, 500]);
     expect(errorStatuses(e.update)).toEqual([401, 403, 404, 500]);
     expect(errorStatuses(e.updateStatus)).toEqual([400, 401, 404, 500]);
     expect(errorStatuses(e.delete)).toEqual([401, 404, 409, 500]);

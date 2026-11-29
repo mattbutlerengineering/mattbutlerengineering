@@ -83,15 +83,16 @@ function _typeLevelAssertions(): void {
   // EndpointRouteGeneric uses z.output (querystring defaults applied) and a ProblemDetails reply
   type G = EndpointRouteGeneric<typeof listThings>;
   expectTypeOf<G["Querystring"]>().toEqualTypeOf<{ venueId: string; page: string }>();
-  expectTypeOf<G["Reply"]>().toEqualTypeOf<
-    { data: { id: string; name: string | null }[] } | ProblemDetails
-  >();
+  expectTypeOf<G["Reply"]>().toEqualTypeOf<{
+    200: { data: { id: string; name: string | null }[] };
+    401: ProblemDetails;
+  }>();
+  // A status the endpoint does not declare is not a key of Reply.
+  expectTypeOf<keyof G["Reply"]>().toEqualTypeOf<200 | 401>();
   type P = EndpointRouteGeneric<typeof getThing>;
   expectTypeOf<P["Params"]>().toEqualTypeOf<{ id: string }>();
-  // A body-less 204 declares no Reply, so `reply.code(204).send()` type-checks.
-  expectTypeOf<EndpointRouteGeneric<typeof deleteThing>>().toEqualTypeOf<{
-    Params: { id: string };
-  }>();
+  // A body-less 204 maps to `undefined`, so `reply.code(204).send()` type-checks.
+  expectTypeOf<EndpointRouteGeneric<typeof deleteThing>["Reply"][204]>().toEqualTypeOf<undefined>();
 
   // rejects a :param with no matching params key, and params keys with no :segment
   // @ts-expect-error — `:id` in the path but no `params` schema
