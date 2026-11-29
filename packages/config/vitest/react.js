@@ -10,9 +10,9 @@ import { buildVitestPreset } from "#vitest-base";
  * @param {import("./react.js").ReactVitestPresetOptions} options
  * @returns {import("vitest/config").ViteUserConfig}
  */
-export function defineVitestConfig({ domInclude, ...options }) {
+export function defineVitestConfig({ domInclude, domPool, ...options }) {
   const config = buildVitestPreset({ environment: "jsdom", ...options }, { plugins: [react()] });
-  return domInclude ? splitByDom(config, domInclude) : config;
+  return domInclude ? splitByDom(config, domInclude, domPool) : config;
 }
 
 /**
@@ -27,11 +27,22 @@ export function defineVitestConfig({ domInclude, ...options }) {
  * project that extends the root (the default) concatenates `include` and `setupFiles`,
  * so each project is given the whole config with `extends: false`; coverage and
  * reporters are read from the root only.
+ *
+ * `domPool` sets the dom project's pool only. jsdom is built once per test file, so a
+ * per-worker pool (`vmThreads`) builds it once per worker instead while keeping per-file
+ * isolation; the node project never builds jsdom, so it stays on the default pool.
  */
-function splitByDom(config, domInclude) {
+function splitByDom(config, domInclude, domPool) {
   const { test, ...vite } = config;
   const { coverage, reporters, outputFile, include, setupFiles, environment, ...shared } = test;
-  const dom = { ...shared, name: "dom", environment, setupFiles, include: domInclude };
+  const dom = {
+    ...shared,
+    name: "dom",
+    environment,
+    setupFiles,
+    include: domInclude,
+    ...(domPool ? { pool: domPool } : {}),
+  };
   const node = {
     ...shared,
     name: "node",
