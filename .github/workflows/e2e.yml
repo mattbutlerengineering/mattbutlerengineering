@@ -184,6 +184,26 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Turbo's cache, exactly as `ci.yml` restores it in Typecheck, Lint and
+      # every Test leg (#6665). Without it each suite job — and each of the
+      # three hospitality shards — compiles its whole workspace closure from
+      # cold: 28.8s at 0/12 cached against 0.9s at 12/12 `FULL TURBO` locally,
+      # 23-26s on CI. A dispatched run on a branch never matches the exact key
+      # (it carries `github.sha`), so the `restore-keys` prefix is what makes
+      # it hit: it reads the default branch's entry, which `prepare` saves.
+      # Keyed on task inputs, so a package the diff changed still rebuilds.
+      # Pinned by scripts/__tests__/e2e-turbo-cache.test.mjs. Refs #10009.
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+
+      - name: Restore turbo local cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+
       # The app's and both services' workspace dependencies, not just rialto.
       # `@mbe/types` resolves its runtime export condition to `dist/`, so
       # `@mbe/service-bootstrap` cannot import it from source and `users-api` dies at
@@ -551,6 +571,26 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Turbo's cache, exactly as `ci.yml` restores it in Typecheck, Lint and
+      # every Test leg (#6665). Without it each suite job — and each of the
+      # three hospitality shards — compiles its whole workspace closure from
+      # cold: 28.8s at 0/12 cached against 0.9s at 12/12 `FULL TURBO` locally,
+      # 23-26s on CI. A dispatched run on a branch never matches the exact key
+      # (it carries `github.sha`), so the `restore-keys` prefix is what makes
+      # it hit: it reads the default branch's entry, which `prepare` saves.
+      # Keyed on task inputs, so a package the diff changed still rebuilds.
+      # Pinned by scripts/__tests__/e2e-turbo-cache.test.mjs. Refs #10009.
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+
+      - name: Restore turbo local cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+
       - name: Build rialto (styles export requires dist/)
         run: pnpm build --filter @mattbutlerengineering/rialto
 
@@ -616,6 +656,26 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Turbo's cache, exactly as `ci.yml` restores it in Typecheck, Lint and
+      # every Test leg (#6665). Without it each suite job — and each of the
+      # three hospitality shards — compiles its whole workspace closure from
+      # cold: 28.8s at 0/12 cached against 0.9s at 12/12 `FULL TURBO` locally,
+      # 23-26s on CI. A dispatched run on a branch never matches the exact key
+      # (it carries `github.sha`), so the `restore-keys` prefix is what makes
+      # it hit: it reads the default branch's entry, which `prepare` saves.
+      # Keyed on task inputs, so a package the diff changed still rebuilds.
+      # Pinned by scripts/__tests__/e2e-turbo-cache.test.mjs. Refs #10009.
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+
+      - name: Restore turbo local cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Build rialto (styles export requires dist/)
         run: pnpm build --filter @mattbutlerengineering/rialto
