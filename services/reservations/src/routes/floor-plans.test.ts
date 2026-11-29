@@ -1266,6 +1266,40 @@ describe("Floor Plan Routes", () => {
       }
     });
 
+    it("serializes nested layoutJson walls, sections and floorMaterial without dropping or coercing fields", async () => {
+      const walls = [
+        { id: "w1", x1: 0, y1: 0, x2: 400, y2: 0, thickness: 8, wallType: "window" as const },
+        { id: "w2", x1: 400, y1: 0, x2: 400, y2: 300, thickness: 12.5 },
+      ];
+      const sections = [{ id: "s1", x: 10, y: 20, width: 300, height: 150 }];
+      const layoutJson = { width: 1200, height: 800, walls, sections, floorMaterial: null };
+      const nested = { ...mockFloorPlan, layoutJson };
+      const marble = { ...nested, layoutJson: { ...layoutJson, floorMaterial: "marble" as const } };
+      vi.mocked(floorPlanService.getById).mockResolvedValueOnce(nested);
+      vi.mocked(floorPlanService.getById).mockResolvedValueOnce(marble);
+
+      const nestedRes = await send("GET", `${FLOOR_PLANS_URL}/floor-plan-123`);
+      const marbleRes = await send("GET", `${FLOOR_PLANS_URL}/floor-plan-123`);
+
+      expect(nestedRes.statusCode).toBe(200);
+      expect(nestedRes.body).toBe(JSON.stringify({ data: nested }));
+      expect(marbleRes.statusCode).toBe(200);
+      expect(marbleRes.body).toBe(JSON.stringify({ data: marble }));
+    });
+
+    it("serializes an empty layoutJson as an empty object", async () => {
+      const empty = { ...mockFloorPlan, layoutJson: {} };
+      // Stored JSON can be `{}` even though the typed shape requires width/height.
+      vi.mocked(floorPlanService.getById).mockResolvedValueOnce(
+        empty as unknown as typeof mockFloorPlan
+      );
+
+      const res = await send("GET", `${FLOOR_PLANS_URL}/floor-plan-123`);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toBe(JSON.stringify({ data: empty }));
+    });
+
     it("answers the delete 204 with an empty body", async () => {
       vi.mocked(floorPlanService.delete).mockResolvedValueOnce("deleted");
       const res = await send("DELETE", `${FLOOR_PLANS_URL}/floor-plan-123`);
