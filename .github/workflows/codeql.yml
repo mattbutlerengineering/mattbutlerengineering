@@ -54,7 +54,10 @@ jobs:
           # this job only decides how much of a check to run, so its own
           # failure mode is all three languages. The mapper reads an empty or
           # short list as "widen", and the matrix below falls back to all three
-          # if this step writes no output at all.
+          # if this step writes no output at all. Both calls below are
+          # explicitly guarded, because the default shell is `bash -e {0}` and
+          # `set -uo pipefail` does NOT clear errexit: an unguarded failure
+          # would fail this job and SKIP `analyze` altogether.
           : > changed.txt
           if [ "$EVENT_NAME" = "pull_request" ] && [ -n "${PR_NUMBER:-}" ]; then
             gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
@@ -63,11 +66,15 @@ jobs:
           node scripts/codeql-language-scope.mjs \
             --event "$EVENT_NAME" \
             --changed-files changed.txt \
-            --expected-count "${PR_CHANGED_FILES:-}" >> "$GITHUB_OUTPUT"
+            --expected-count "${PR_CHANGED_FILES:-}" >> "$GITHUB_OUTPUT" || true
 
   analyze:
     name: Analyze (${{ matrix.language }})
     needs: scope
+    # A `scope` job that died before its step ran (checkout flake, timeout)
+    # must still widen, not skip the analysis: the matrix below then falls back
+    # to every language.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

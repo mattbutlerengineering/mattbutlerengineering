@@ -35,6 +35,17 @@ describe("codeql.yml", () => {
     expect(workflow.jobs.analyze.needs).toEqual(["scope"]);
   });
 
+  // #10009: GitHub Actions' default shell is `bash -e {0}`, and `set -uo
+  // pipefail` does not clear errexit. An unguarded mapper call would fail the
+  // `scope` job, which SKIPS `analyze` -- red, with zero analyses, the exact
+  // opposite of widening. `ci.yml`'s dependency-sync scope step guards the
+  // same call with `|| SCOPE=all`.
+  it("cannot let the mapper's own failure skip the analysis", () => {
+    const step = workflow.jobs.scope.steps.find((s) => s.id === "scope");
+    expect(step.run).toMatch(/codeql-language-scope\.mjs(?:[^\n]*\\\n)*[^\n]*\|\|\s*true/);
+    expect(workflow.jobs.analyze.if).toBe("${{ !cancelled() }}");
+  });
+
   it("gives the scope job read-only permissions", () => {
     expect(workflow.jobs.scope.permissions).toEqual({
       contents: "read",
