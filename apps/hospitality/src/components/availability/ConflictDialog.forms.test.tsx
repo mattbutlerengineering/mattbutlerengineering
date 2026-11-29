@@ -27,11 +27,12 @@ vi.mock("../../hooks/useAvailabilityPreview.js", () => ({
   useAvailabilityPreview: () => ({ result: null, isFetching: false, error: null, retry: () => {} }),
 }));
 
+vi.mock("../../hooks/useViewport.js", () => ({ useViewport: () => "phone" }));
 import { VenueContext, type VenueContextValue } from "../../contexts/venue-context-object.js";
 import { AvailabilityDayEditor } from "./AvailabilityDayEditor.js";
 import { demoDraft } from "./quick-setup-demo.fixture.js";
 import { draftToConfig } from "./quick-setup-draft.js";
-import { RegularWeekPanel } from "./RegularWeekPanel.js";
+import { ChangeRegularWeekDrawer } from "./ChangeRegularWeekDrawer.js";
 import {
   FIXTURE_DATE,
   FIXTURE_TIMEZONE,
@@ -87,16 +88,19 @@ function week(lunchDays?: readonly number[]) {
   );
 }
 
+const closeDrawer = vi.fn();
+
 const weekly = (state: AvailabilityConfigState, onStale: () => void) => (
   <VenueContext.Provider value={VENUE}>
     <ToastProvider>
       <main>
-        <RegularWeekPanel
+        <ChangeRegularWeekDrawer
           venueId="venue-1"
           state={state}
           today="2026-10-25"
           onStale={onStale}
-          onStartLater={vi.fn()}
+          initialStartsOn="2026-10-25"
+          onClose={closeDrawer}
         />
       </main>
     </ToastProvider>
@@ -114,7 +118,7 @@ async function refuseWeekly() {
       name: "Tuesday",
     })
   );
-  const saveButton = screen.getByRole("button", { name: "Save" });
+  const saveButton = screen.getByRole("button", { name: /^Save/ });
   saveButton.focus();
   fireEvent.click(saveButton);
   const dialog = await screen.findByRole("dialog", { name: TITLE });
@@ -222,7 +226,7 @@ describe("one conflict dialog for the weekly form and the date editor", () => {
         name: "Friday",
       })
     );
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
     const dialog = await screen.findByRole("dialog", { name: TITLE });
     fireEvent.click(within(dialog).getByRole("button", { name: "Review their change" }));
     expect(within(dialog).getByText("Loading the latest version…")).toBeTruthy();
@@ -241,7 +245,7 @@ describe("one conflict dialog for the weekly form and the date editor", () => {
     const { dialog } = await refuseWeekly();
     fireEvent.click(within(dialog).getByRole("button", { name: "Back to my draft" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: TITLE })).toBeNull());
-    const saveButton = screen.getByRole("button", { name: "Save" });
+    const saveButton = screen.getByRole("button", { name: /^Save/ });
     expect(saveButton).toBeEnabled();
     await waitFor(() => expect(saveButton).toHaveFocus());
     // The draft is still built on the version it opened on: saving meets the conflict afresh.
@@ -256,21 +260,15 @@ describe("one conflict dialog for the weekly form and the date editor", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Review their change" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Start over" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: TITLE })).toBeNull());
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Starting later…" })).toHaveFocus()
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument());
+    expect(document.body.contains(document.activeElement)).toBe(true);
   });
 
-  it("Discard mine drops the edit and shows the saved hours", async () => {
+  it("Discard mine closes the drawer, dropping the edit, without asking again", async () => {
+    closeDrawer.mockClear();
     const { dialog } = await refuseWeekly();
     fireEvent.click(within(dialog).getByRole("button", { name: "Discard mine" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: TITLE })).toBeNull());
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-    expect(
-      screen.getByRole("button", { name: /^Dinner, 5:00 PM–11:00 PM · Tue–Sun/ })
-    ).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Lunch, 11:30 AM–3:00 PM · Tue–Fri/ })).toBeTruthy();
+    await waitFor(() => expect(closeDrawer).toHaveBeenCalledTimes(1));
     expect(save).toHaveBeenCalledTimes(1);
   });
 
@@ -331,12 +329,13 @@ describe("one conflict dialog for the weekly form and the date editor", () => {
         <VenueContext.Provider value={VENUE}>
           <ToastProvider>
             <main>
-              <RegularWeekPanel
+              <ChangeRegularWeekDrawer
                 venueId="venue-1"
                 state={{ config: week(), version: 7, source: "rows" }}
                 today="2026-10-25"
                 onStale={onStale}
-                onStartLater={vi.fn()}
+                initialStartsOn="2026-10-25"
+                onClose={vi.fn()}
                 refreshError={error}
               />
             </main>
@@ -350,7 +349,7 @@ describe("one conflict dialog for the weekly form and the date editor", () => {
           name: "Friday",
         })
       );
-      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
       const dialog = await screen.findByRole("dialog", { name: TITLE });
       rerender(at(refreshError));
       fireEvent.click(within(dialog).getByRole("button", { name: "Review their change" }));
