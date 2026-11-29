@@ -286,6 +286,27 @@ describe("GuestDrawer", () => {
     expect(mockToast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "success" }));
   });
 
+  it("rejects a phone with no digits, matching the Add Guest dialog's rule", async () => {
+    const user = userEvent.setup();
+    render(
+      <GuestDrawer
+        guest={makeGuest()}
+        open={true}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        guestReservations={[]}
+        isLoadingHistory={false}
+      />
+    );
+    fireEvent.click(screen.getByText("Edit Guest"));
+    await waitFor(() => expect(screen.getByText("Save")).toBeDefined());
+    const phoneInput = screen.getByLabelText("Phone");
+    await user.clear(phoneInput);
+    await user.type(phoneInput, "-------");
+    expect(screen.getByTestId("input-error-phone")).toBeDefined();
+    expect(screen.getByText("Save")).toBeDisabled();
+  });
+
   it("disables Save when name is cleared", async () => {
     const user = userEvent.setup();
     render(
