@@ -43,7 +43,7 @@
 
 .option:hover,
 .option[data-active="true"] {
-  background: var(--rialto-accent-muted);
+  background: var(--rialto-plum-muted);
 }
 
 .option:focus-visible {
