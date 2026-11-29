@@ -111,6 +111,24 @@ describe("DepositsClient", () => {
     });
   });
 
+  describe("lookup narrowing", () => {
+    it("rejects a list answered to a reservation lookup", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: [fakeDeposit] }));
+
+      await expect(makeClient().getByReservation("res_1")).rejects.toBeInstanceOf(
+        ApiValidationError
+      );
+    });
+
+    it("rejects a single deposit answered to a venue-date list", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: fakeDeposit }));
+
+      await expect(makeClient().listByVenueAndDate("venue_1", "2026-01-25")).rejects.toBeInstanceOf(
+        ApiValidationError
+      );
+    });
+  });
+
   describe("listByVenueAndDate", () => {
     it("GETs /api/v1/deposits?venueId=&date= and returns the validated deposit array", async () => {
       mockFetch.mockResolvedValueOnce(jsonResponse({ data: [fakeDeposit] }));

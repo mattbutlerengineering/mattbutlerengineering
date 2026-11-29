@@ -859,11 +859,11 @@ describe("Deposit API routes", () => {
   /**
    * Refusal pins (docs/fixes/venue-scoped-routes, PR 4), written against the
    * pre-`venueScoped` routes so the migration keeps every refusal
-   * byte-identical, not only its status. The wire body is `{}`: each route's
-   * 400/404 response schema is a bare `{ type: "object" }`, so
-   * fast-json-stringify drops every problem-details field (pre-existing, noted
-   * in breakdown.md, not changed here). The routes still choose the detail
-   * text; only the status and that empty body reach the caller.
+   * identical in status. Before the routes registered from `depositEndpoints`
+   * (#9657) each 400/404 response schema was a bare `{ type: "object" }`, so
+   * fast-json-stringify dropped every problem-details field and the wire body
+   * was `{}`. They now declare `problem()` (the `Error#` serializer), so the
+   * same statuses carry the route's own problem body.
    */
   describe("refusal bodies (venue-scoped-routes pins)", () => {
     async function send(method: "GET" | "POST", url: string, payload?: object) {
@@ -876,6 +876,12 @@ describe("Deposit API routes", () => {
       return { statusCode: response.statusCode, body: response.body };
     }
 
+    /** A refusal: this status, carrying a problem-details body of the same status. */
+    const refused = (status: number) => ({
+      statusCode: status,
+      body: expect.stringContaining(`"status":${status}`) as unknown as string,
+    });
+
     const BY_ID = [
       ["GET", depositUrl("dep-123")],
       ["POST", depositUrl("dep-123", "capture")],
@@ -885,13 +891,13 @@ describe("Deposit API routes", () => {
 
     it.each(BY_ID)("%s %s: unresolvable venue → 404, nothing read", async (method, url) => {
       mockQueryRaw.mockResolvedValue([{ app_resolve_venue_id: null }]);
-      expect(await send(method, url)).toEqual({ statusCode: 404, body: "{}" });
+      expect(await send(method, url)).toEqual(refused(404));
       expect(mockDepositDb.findUnique).not.toHaveBeenCalled();
     });
 
     it.each(BY_ID)("%s %s: venue resolves, deposit gone → 404", async (method, url) => {
       mockDepositDb.findUnique.mockResolvedValue(null);
-      expect(await send(method, url)).toEqual({ statusCode: 404, body: "{}" });
+      expect(await send(method, url)).toEqual(refused(404));
       expect(mockDepositDb.updateMany).not.toHaveBeenCalled();
     });
 
@@ -899,25 +905,19 @@ describe("Deposit API routes", () => {
       mockQueryRaw.mockResolvedValue([{ app_resolve_venue_id: null }]);
       expect(
         await send("POST", DEPOSITS_URL, { reservationId: "res-x", amountCents: 5000 })
-      ).toEqual({ statusCode: 404, body: "{}" });
+      ).toEqual(refused(404));
       expect(mockDepositDb.create).not.toHaveBeenCalled();
     });
 
     it("GET ?reservationId=: unresolvable reservation → 404", async () => {
       mockQueryRaw.mockResolvedValue([{ app_resolve_venue_id: null }]);
-      expect(await send("GET", `${DEPOSITS_URL}?reservationId=res-x`)).toEqual({
-        statusCode: 404,
-        body: "{}",
-      });
+      expect(await send("GET", `${DEPOSITS_URL}?reservationId=res-x`)).toEqual(refused(404));
     });
 
     it.each(["", "?venueId=venue-1", "?date=2026-02-15", "?venueId=&date=2026-02-15"])(
       "GET %s: no usable selector → 400, nothing resolved or read",
       async (query) => {
-        expect(await send("GET", `${DEPOSITS_URL}${query}`)).toEqual({
-          statusCode: 400,
-          body: "{}",
-        });
+        expect(await send("GET", `${DEPOSITS_URL}${query}`)).toEqual(refused(400));
         expect(mockQueryRaw).not.toHaveBeenCalled();
         expect(mockDepositDb.findMany).not.toHaveBeenCalled();
       }
@@ -930,6 +930,161 @@ describe("Deposit API routes", () => {
         body: JSON.stringify({ data: [] }),
       });
       expect(mockQueryRaw).not.toHaveBeenCalled();
+    });
+  });
+
+  /**
+   * Wire-contract pins (#9657), written against the hand-written routes first
+   * and kept unchanged across the move to `depositEndpoints`: the exact success
+   * bodies (allowlisted keys only, ISO dates) and the exact bytes of the
+   * statuses the routes answer but declare no schema for.
+   */
+  describe("wire contract (#9657 pins)", () => {
+    /** The 15 allowlisted keys, in the order the old response schema listed them. */
+    const WIRE_DEPOSIT = {
+      id: "dep-123",
+      reservationId: "res-123",
+      amountCents: 5000,
+      currency: "usd",
+      status: "pending",
+      stripePaymentIntentId: null,
+      stripeCustomerId: null,
+      heldAt: null,
+      appliedAt: null,
+      refundedAt: null,
+      forfeitedAt: null,
+      uncollectableAt: null,
+      postCaptureRefundCents: null,
+      createdAt: "2026-01-25T00:00:00.000Z",
+      updatedAt: "2026-01-25T00:00:00.000Z",
+    };
+
+    /** A row carrying columns the allowlist must keep off the wire. */
+    const leakyDeposit = (overrides: Partial<Deposit> = {}) =>
+      makeDeposit({
+        forfeitOrigin: "staff",
+        feeAmountCents: 100,
+        refundAmountCents: 200,
+        ...overrides,
+      });
+
+    const json = (body: string): unknown => JSON.parse(body);
+
+    it("POST /: 201 body is the allowlisted deposit, extra columns dropped", async () => {
+      mockDepositDb.create.mockResolvedValueOnce(leakyDeposit());
+      const response = await app.inject({
+        method: "POST",
+        url: DEPOSITS_URL,
+        headers: { authorization: ADMIN_TOKEN },
+        payload: { reservationId: "res-123", amountCents: 5000 },
+      });
+      expect(response.statusCode).toBe(201);
+      expect(json(response.body)).toEqual({ data: WIRE_DEPOSIT });
+    });
+
+    it("GET /:id: 200 body is the allowlisted deposit with ISO dates", async () => {
+      const heldAt = new Date("2026-01-26T10:00:00.000Z");
+      mockDepositDb.findUnique.mockResolvedValue(leakyDeposit({ status: "held", heldAt }));
+      const response = await app.inject({
+        method: "GET",
+        url: depositUrl("dep-123"),
+        headers: { authorization: ADMIN_TOKEN },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(json(response.body)).toEqual({
+        data: { ...WIRE_DEPOSIT, status: "held", heldAt: heldAt.toISOString() },
+      });
+    });
+
+    it("GET ?reservationId=: 200 body is the deposit object, then null", async () => {
+      mockDepositDb.findUnique.mockResolvedValueOnce(leakyDeposit());
+      const found = await app.inject({
+        method: "GET",
+        url: `${DEPOSITS_URL}?reservationId=res-123`,
+        headers: { authorization: ADMIN_TOKEN },
+      });
+      expect(json(found.body)).toEqual({ data: WIRE_DEPOSIT });
+
+      mockDepositDb.findUnique.mockResolvedValueOnce(null);
+      const none = await app.inject({
+        method: "GET",
+        url: `${DEPOSITS_URL}?reservationId=res-123`,
+        headers: { authorization: ADMIN_TOKEN },
+      });
+      expect(none.body).toBe('{"data":null}');
+    });
+
+    it("GET ?venueId=&date=: 200 body is the array of allowlisted deposits", async () => {
+      mockDepositDb.findMany.mockResolvedValueOnce([leakyDeposit(), leakyDeposit({ id: "dep-b" })]);
+      const response = await app.inject({
+        method: "GET",
+        url: `${DEPOSITS_URL}?venueId=${VENUE_ID}&date=2026-01-25`,
+        headers: { authorization: ADMIN_TOKEN },
+      });
+      expect(json(response.body)).toEqual({
+        data: [WIRE_DEPOSIT, { ...WIRE_DEPOSIT, id: "dep-b" }],
+      });
+    });
+
+    it("POST /: a body breaking the request schema is a 400", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: DEPOSITS_URL,
+        headers: { authorization: ADMIN_TOKEN },
+        payload: { reservationId: "res-123", amountCents: 0 },
+      });
+      expect(response.statusCode).toBe(400);
+      expect(mockDepositDb.create).not.toHaveBeenCalled();
+    });
+
+    it("POST /: a currency differing from the venue's is a 400", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: DEPOSITS_URL,
+        headers: { authorization: ADMIN_TOKEN },
+        payload: { reservationId: "res-123", amountCents: 5000, currency: "eur" },
+      });
+      expect(response.statusCode).toBe(400);
+      expect(mockDepositDb.create).not.toHaveBeenCalled();
+    });
+
+    it.each(["capture", "refund", "forfeit"] as const)(
+      "POST /:id/%s: a deposit not in held state answers 422",
+      async (action) => {
+        mockDepositDb.findUnique.mockResolvedValue(makeDeposit({ status: "pending" }));
+        const response = await app.inject({
+          method: "POST",
+          url: depositUrl("dep-123", action),
+          headers: { authorization: ADMIN_TOKEN },
+        });
+        expect(response.statusCode).toBe(422);
+        expect(response.body).toMatchSnapshot();
+      }
+    );
+
+    it("POST /:id/capture: losing the compare-and-swap race answers 409", async () => {
+      mockDepositDb.findUnique.mockResolvedValue(makeDeposit({ status: "held" }));
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 0 });
+      const response = await app.inject({
+        method: "POST",
+        url: depositUrl("dep-123", "capture"),
+        headers: { authorization: ADMIN_TOKEN },
+      });
+      expect(response.statusCode).toBe(409);
+      expect(response.body).toMatchSnapshot();
+    });
+
+    it("POST /:id/capture: a non-admin is refused 403 with the guard's body", async () => {
+      vi.mocked(requireAuth).mockImplementationOnce(async (request: { user?: unknown }) => {
+        request.user = { sub: "auth0|guest-456", permissions: [] };
+      });
+      const response = await app.inject({
+        method: "POST",
+        url: depositUrl("dep-123", "capture"),
+        headers: { authorization: ADMIN_TOKEN },
+      });
+      expect(response.statusCode).toBe(403);
+      expect(response.body).toMatchSnapshot();
     });
   });
 });

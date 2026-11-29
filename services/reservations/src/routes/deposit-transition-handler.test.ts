@@ -21,6 +21,28 @@ import { depositTransitionHandler } from "./deposit-transition-handler.js";
 const depositService = { getById: vi.fn() };
 const deposits = depositService as unknown as DepositService;
 
+/** A full deposit row, as the transition returns it before the wire mapping. */
+const APPLIED_DEPOSIT = {
+  id: "dep-1",
+  reservationId: "res-1",
+  amountCents: 5000,
+  currency: "usd",
+  status: "applied",
+  stripePaymentIntentId: null,
+  stripeCustomerId: null,
+  heldAt: null,
+  appliedAt: new Date("2026-01-26T10:00:00.000Z"),
+  refundedAt: null,
+  forfeitedAt: null,
+  forfeitOrigin: null,
+  uncollectableAt: null,
+  feeAmountCents: null,
+  refundAmountCents: null,
+  postCaptureRefundCents: null,
+  createdAt: new Date("2026-01-25T00:00:00.000Z"),
+  updatedAt: new Date("2026-01-25T00:00:00.000Z"),
+};
+
 type DepositTransitionRequest = FastifyRequest<{ Params: { id: string } }>;
 
 /**
@@ -104,7 +126,7 @@ describe("depositTransitionHandler", () => {
     let observed: string | null | undefined;
     const transition = vi.fn().mockImplementation(async () => {
       observed = getCurrentVenueId();
-      return { id: "dep-1", status: "applied" } as never;
+      return APPLIED_DEPOSIT as never;
     });
 
     await handlerFor(transition)(makeRequest("dep-1"), makeReply());
@@ -154,13 +176,30 @@ describe("depositTransitionHandler", () => {
 
   it("returns the transitioned deposit on success", async () => {
     vi.mocked(depositService.getById).mockResolvedValueOnce({ id: "dep-1" } as never);
-    const transitioned = { id: "dep-1", status: "applied" };
-    const transition = vi.fn().mockResolvedValueOnce(transitioned as never);
+    const transition = vi.fn().mockResolvedValueOnce(APPLIED_DEPOSIT as never);
     const reply = makeReply();
 
     const result = await handlerFor(transition)(makeRequest("dep-1"), reply);
 
     expect(transition).toHaveBeenCalledWith("dep-1");
-    expect(result).toEqual({ data: transitioned });
+    expect(result).toEqual({
+      data: {
+        id: "dep-1",
+        reservationId: "res-1",
+        amountCents: 5000,
+        currency: "usd",
+        status: "applied",
+        stripePaymentIntentId: null,
+        stripeCustomerId: null,
+        heldAt: null,
+        appliedAt: "2026-01-26T10:00:00.000Z",
+        refundedAt: null,
+        forfeitedAt: null,
+        uncollectableAt: null,
+        postCaptureRefundCents: null,
+        createdAt: "2026-01-25T00:00:00.000Z",
+        updatedAt: "2026-01-25T00:00:00.000Z",
+      },
+    });
   });
 });
