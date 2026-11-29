@@ -515,6 +515,213 @@ describe("Venue Routes", () => {
     });
   });
 
+  // Wire-contract pins for the venue-group routes' move onto typed endpoint
+  // definitions (#9657): exact bodies, so a serializer or status change cannot pass unnoticed.
+  describe("Venue Group wire contract", () => {
+    const JSON_TYPE = "application/json; charset=utf-8";
+    const GROUPS_URL = `${VENUES_PATH}/groups`;
+    // Nested settings and every field set; the plain group carries `settings: null`.
+    const nestedGroup = {
+      ...mockVenueGroup,
+      id: "group-9",
+      settings: { brand: { colors: ["#111", "#222"], loyalty: true }, seats: 40, note: null },
+    };
+    const pagination = {
+      page: 2,
+      limit: 5,
+      total: 11,
+      totalPages: 3,
+      hasNext: true,
+      hasPrev: true,
+    };
+    const send = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) =>
+      app.inject({
+        method,
+        url,
+        headers: { "x-auth-bypass": "true" },
+        ...(payload ? { payload } : {}),
+      });
+
+    it("answers every success body field for field, nested settings and null included", async () => {
+      vi.mocked(venueGroupService.list).mockResolvedValueOnce({
+        data: [nestedGroup, mockVenueGroup],
+        pagination,
+      });
+      vi.mocked(venueGroupService.getById).mockResolvedValueOnce(nestedGroup);
+      vi.mocked(venueGroupService.create).mockResolvedValueOnce(nestedGroup);
+      vi.mocked(venueGroupService.update).mockResolvedValueOnce(nestedGroup);
+
+      // Pinned as shipped: the `VenueGroup#` schema declares `settings` as a bare object,
+      // so a non-empty settings blob serializes as `{}` on every group response.
+      const wire = { ...nestedGroup, settings: {} };
+      const cases = [
+        [
+          await send("GET", `${GROUPS_URL}?page=2&limit=5`),
+          200,
+          {
+            data: [wire, mockVenueGroup],
+            pagination,
+          },
+        ],
+        [await send("GET", `${GROUPS_URL}/group-9`), 200, { data: wire }],
+        [
+          await send("POST", GROUPS_URL, { name: "A", slug: "a", settings: nestedGroup.settings }),
+          201,
+          { data: wire },
+        ],
+        [await send("PATCH", `${GROUPS_URL}/group-9`, { name: "B" }), 200, { data: wire }],
+      ] as const;
+
+      for (const [res, status, body] of cases) {
+        expect(res.statusCode).toBe(status);
+        expect(res.headers["content-type"]).toBe(JSON_TYPE);
+        // Parsed JSON: key order is not part of the contract (the allowlist is, and
+        // `toEqual` fails on a dropped or extra key, null or absent).
+        expect(res.json()).toEqual(body);
+      }
+    });
+
+    it("answers an empty list", async () => {
+      const empty = { ...pagination, page: 1, limit: 10, total: 0, totalPages: 0 };
+      vi.mocked(venueGroupService.list).mockResolvedValueOnce({
+        data: [],
+        pagination: { ...empty, hasNext: false, hasPrev: false },
+      });
+      const res = await send("GET", GROUPS_URL);
+      expect(res.json()).toEqual({
+        data: [],
+        pagination: { ...empty, hasNext: false, hasPrev: false },
+      });
+    });
+
+    it("passes the default page and limit to the service", async () => {
+      vi.mocked(venueGroupService.list).mockResolvedValueOnce({
+        data: [],
+        pagination: { ...pagination, hasNext: false, hasPrev: false },
+      });
+      await send("GET", GROUPS_URL);
+      expect(venueGroupService.list).toHaveBeenCalledWith(1, 10);
+    });
+
+    it("answers the exact 404 problem body of each by-id route", async () => {
+      vi.mocked(venueGroupService.getById).mockResolvedValueOnce(null);
+      vi.mocked(venueGroupService.update).mockResolvedValueOnce(null);
+      vi.mocked(venueGroupService.delete).mockResolvedValueOnce(false);
+
+      const responses = [
+        await send("GET", `${GROUPS_URL}/x`),
+        await send("PATCH", `${GROUPS_URL}/x`, { name: "N" }),
+        await send("DELETE", `${GROUPS_URL}/x`),
+      ];
+      expect(responses.map((res) => res.statusCode)).toEqual([404, 404, 404]);
+      expect(responses.map((res) => res.json())).toMatchInlineSnapshot(`
+        [
+          {
+            "detail": "Venue group not found",
+            "status": 404,
+            "title": "Not Found",
+            "type": "about:blank",
+          },
+          {
+            "detail": "Venue group not found",
+            "status": 404,
+            "title": "Not Found",
+            "type": "about:blank",
+          },
+          {
+            "detail": "Venue group not found",
+            "status": 404,
+            "title": "Not Found",
+            "type": "about:blank",
+          },
+        ]
+      `);
+    });
+
+    it("answers an empty 204 on delete", async () => {
+      vi.mocked(venueGroupService.delete).mockResolvedValueOnce(true);
+      const res = await send("DELETE", `${GROUPS_URL}/group-9`);
+      expect(res.statusCode).toBe(204);
+      expect(res.body).toBe("");
+    });
+
+    it("answers the exact 401, 400 and slug-conflict problem bodies", async () => {
+      const unauthenticated = await app.inject({ method: "GET", url: GROUPS_URL });
+      expect(unauthenticated.statusCode).toBe(401);
+      expect(unauthenticated.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Missing or invalid authorization header",
+          "status": 401,
+          "title": "Unauthorized",
+          "type": "about:blank",
+        }
+      `);
+
+      const missingSlug = await send("POST", GROUPS_URL, { name: "A" });
+      expect(missingSlug.statusCode).toBe(400);
+      expect(missingSlug.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'slug' must have required property 'slug'",
+          "instance": "/api/v1/venues/groups",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badSettings = await send("POST", GROUPS_URL, { name: "A", slug: "a", settings: 3 });
+      expect(badSettings.statusCode).toBe(400);
+      expect(badSettings.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'settings' must be object",
+          "instance": "/api/v1/venues/groups",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badPatch = await send("PATCH", `${GROUPS_URL}/group-9`, { settings: 3 });
+      expect(badPatch.statusCode).toBe(400);
+      expect(badPatch.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'settings' must be object",
+          "details": {
+            "validation": [
+              {
+                "instancePath": "/settings",
+                "keyword": "type",
+                "message": "must be object",
+                "params": {
+                  "type": "object",
+                },
+                "schemaPath": "#/properties/settings/type",
+              },
+            ],
+          },
+          "instance": "/api/v1/venues/groups/group-9",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      vi.mocked(venueGroupService.create).mockRejectedValueOnce(
+        new Error("Unique constraint failed on the fields: (`slug`)")
+      );
+      const taken = await send("POST", GROUPS_URL, { name: "A", slug: "a" });
+      expect(taken.statusCode).toBe(400);
+      expect(taken.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "A venue group with this slug already exists",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+    });
+  });
+
   describe("Venue Endpoints", () => {
     describe("GET /v1/venues", () => {
       it("returns all venues for a platform admin (bypass identity is admin)", async () => {

@@ -12,16 +12,14 @@ import type {
 } from "@mbe/types";
 import {
   VenueSchema,
-  VenueGroupSchema,
   PublicVenueSchema,
   PublicVenueConfigSchema,
   paginatedResponseSchema,
+  venueGroupEndpoints,
 } from "@mbe/types";
 import type { ApiClient, QueryParams } from "./client.js";
 
 const venueListSchema: z.ZodSchema<PaginatedResponse<Venue>> = paginatedResponseSchema(VenueSchema);
-const venueGroupListSchema: z.ZodSchema<PaginatedResponse<VenueGroup>> =
-  paginatedResponseSchema(VenueGroupSchema);
 
 export class VenuesClient {
   constructor(private client: ApiClient) {}
@@ -92,6 +90,10 @@ export class VenuesClient {
   }
 }
 
+/**
+ * Venue group administration. Each method runs the endpoint definition the route
+ * in `services/reservations/src/routes/venues.ts` is registered from.
+ */
 export class VenueGroupsClient {
   constructor(private client: ApiClient) {}
 
@@ -99,42 +101,37 @@ export class VenueGroupsClient {
    * List venue groups
    */
   async list(page = 1, limit = 10): Promise<PaginatedResponse<VenueGroup>> {
-    return this.client.get<PaginatedResponse<VenueGroup>>(
-      `/api/v1/venues/groups?page=${page}&limit=${limit}`,
-      undefined,
-      venueGroupListSchema
-    );
+    return this.client.call(venueGroupEndpoints.list, {
+      query: { page: String(page), limit: String(limit) },
+    });
   }
 
   /**
    * Get a venue group by ID
    */
   async get(id: string): Promise<VenueGroup> {
-    return this.client.getOne<VenueGroup>(
-      `/api/v1/venues/groups/${id}`,
-      undefined,
-      VenueGroupSchema
-    );
+    return (await this.client.call(venueGroupEndpoints.get, { params: { id } })).data;
   }
 
   /**
    * Create a new venue group
    */
   async create(data: CreateVenueGroupRequest): Promise<VenueGroup> {
-    return this.client.postOne<VenueGroup>("/api/v1/venues/groups", data, VenueGroupSchema);
+    return (await this.client.call(venueGroupEndpoints.create, { body: data })).data;
   }
 
   /**
    * Update a venue group
    */
   async update(id: string, data: UpdateVenueGroupRequest): Promise<VenueGroup> {
-    return this.client.patchOne<VenueGroup>(`/api/v1/venues/groups/${id}`, data, VenueGroupSchema);
+    return (await this.client.call(venueGroupEndpoints.update, { params: { id }, body: data }))
+      .data;
   }
 
   /**
    * Delete a venue group
    */
   async delete(id: string): Promise<void> {
-    await this.client.delete(`/api/v1/venues/groups/${id}`);
+    await this.client.call(venueGroupEndpoints.delete, { params: { id } });
   }
 }

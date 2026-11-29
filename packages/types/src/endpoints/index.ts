@@ -26,6 +26,7 @@ export { menuEndpoints, MENUS_PREFIX } from "./menus.js";
 export { floorPlanEndpoints, FLOOR_PLANS_PREFIX } from "./floor-plans.js";
 export { tableEndpoints, TABLES_PREFIX } from "./tables.js";
 export { waitlistEndpoints, WAITLIST_PREFIX } from "./waitlist.js";
+export { venueGroupEndpoints, VENUE_GROUPS_PREFIX } from "./venue-groups.js";
 export {
   endOfServiceEndpoints,
   END_OF_SERVICE_PATH,

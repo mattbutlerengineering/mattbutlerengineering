@@ -999,6 +999,62 @@
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
     "responseSha256": "1481add4d96a132879e6a7bf3fccddf32651bebd0960228b1a63822ab1e3a868"
   },
+  "venueGroupEndpoints.list": {
+    "method": "GET",
+    "url": "/api/v1/venues/groups",
+    "request": {
+      "querystring": ["limit", "page"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "ee87ce085a8cd4f824f028cb19f19cb9d99c56d7cf43d1b69fa24f96b2b005e5",
+    "responseSha256": "a3915b7522e043a65f0fcad13503b96fd61272ede810eab2a15c88d5b57124f2"
+  },
+  "venueGroupEndpoints.get": {
+    "method": "GET",
+    "url": "/api/v1/venues/groups/:id",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "d822fe9753d9c1eae1a116c151fa9f92d868ee895c13d4bb53b009fecee383b1",
+    "responseSha256": "88f06ed2be72c6fd51d02c6e7e5a9d1808c950109f9c8ccc332cc6f986f70f44"
+  },
+  "venueGroupEndpoints.create": {
+    "method": "POST",
+    "url": "/api/v1/venues/groups",
+    "request": {
+      "body": ["name", "settings", "slug"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "14fa50c1362443d1360005ea8b7badd8fafa5a2be541a7dd774b393199eb735c",
+    "responseSha256": "40de98912bf42677829eaf43b267ec2ab1d7f28653af547d074bf12967624438"
+  },
+  "venueGroupEndpoints.update": {
+    "method": "PATCH",
+    "url": "/api/v1/venues/groups/:id",
+    "request": {
+      "params": ["id"],
+      "body": ["name", "settings", "slug"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "40dc6b57334abe1047db0a3bf3d507e16ff6502d923f308532a62a365e2f0e30",
+    "responseSha256": "44d137de07b31ecb996ec1295877dcd2164a691b87d74957fd4acceb285d2023"
+  },
+  "venueGroupEndpoints.delete": {
+    "method": "DELETE",
+    "url": "/api/v1/venues/groups/:id",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "d822fe9753d9c1eae1a116c151fa9f92d868ee895c13d4bb53b009fecee383b1",
+    "responseSha256": "f867774e74080204d014a507687103493fd11da134275cb3e3d4651c2e2e37b1"
+  },
   "endOfServiceEndpoints.get": {
     "method": "GET",
     "url": "/api/v1/reservations/metrics/end-of-service",
