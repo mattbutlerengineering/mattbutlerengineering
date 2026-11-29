@@ -4522,9 +4522,6 @@
     "comingSoon": "Próximamente",
     "banner": "Solo vista previa: el widget de reservas integrable aún no está disponible. Todo lo que ves en esta página es una vista previa de diseño de lo que viene; hoy no se puede agregar a tu sitio web.",
     "loadError": "No se pudieron cargar los locales.",
-    "selectVenue": "Seleccionar local",
-    "venue": "Local",
-    "venuePlaceholder": "Elige un local...",
     "noVenues": "No se encontraron locales. Primero crea un local en el flujo de configuración inicial.",
     "device": {
       "desktop": "Escritorio",
@@ -4535,7 +4532,6 @@
     "preview": {
       "title": "Vista previa del widget",
       "badge": "Vista previa",
-      "selectVenue": "Selecciona un local arriba para ver la vista previa del widget.",
       "note": "Así se ve y se comporta el widget para tus clientes. Podrás integrarlo en tu propio sitio muy pronto."
     },
     "embed": {

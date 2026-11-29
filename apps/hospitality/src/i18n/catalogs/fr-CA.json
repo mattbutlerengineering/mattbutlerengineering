@@ -4522,9 +4522,6 @@
     "comingSoon": "Bientôt disponible",
     "banner": "Aperçu seulement : le widget de réservation intégrable n'est pas encore en ligne. Tout ce qui figure sur cette page est un aperçu de conception de ce qui s'en vient; il ne peut pas être ajouté à votre site Web aujourd'hui.",
     "loadError": "Impossible de charger les établissements.",
-    "selectVenue": "Choisir un établissement",
-    "venue": "Établissement",
-    "venuePlaceholder": "Choisissez un établissement...",
     "noVenues": "Aucun établissement trouvé. Créez d'abord un établissement dans le parcours d'accueil.",
     "device": {
       "desktop": "Ordinateur",
@@ -4535,7 +4532,6 @@
     "preview": {
       "title": "Aperçu du widget",
       "badge": "Aperçu",
-      "selectVenue": "Choisissez un établissement ci-dessus pour afficher l'aperçu du widget.",
       "note": "Voici l'apparence et le comportement du widget pour vos clients. Vous pourrez bientôt l'intégrer à votre propre site."
     },
     "embed": {
