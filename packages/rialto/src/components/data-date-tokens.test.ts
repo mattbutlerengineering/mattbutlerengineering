@@ -1,0 +1,54 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Restyle batch 4 (#10526): data and dates. Row and option hover are
+ * plum-muted, the today marker is plum, the selected day stays gold.
+ */
+const css = (name: string): string =>
+  readFileSync(resolve(__dirname, name, `${name}.module.css`), "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    ""
+  );
+
+const body = (source: string, selector: string): string => {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const m = new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(source);
+  if (!m) throw new Error(`Rule not found: ${selector}`);
+  return m[1] as string;
+};
+
+describe("Table row hover is plum-muted", () => {
+  it("has no gold rgb() literal on rows", () => {
+    expect(css("Table")).not.toMatch(/rgb\(196 146 42/);
+  });
+
+  it("plain and striped row hover use plum-muted", () => {
+    const source = css("Table");
+    expect(body(source, ".tr:hover")).toContain("var(--rialto-plum-muted)");
+    expect(body(source, ".striped .tr:nth-child(even):hover")).toContain(
+      "var(--rialto-plum-muted)"
+    );
+  });
+});
+
+describe("Calendar markers", () => {
+  it("today marker is plum", () => {
+    expect(body(css("Calendar"), ".dayToday")).toContain("var(--rialto-plum)");
+  });
+
+  it("selected day stays gold", () => {
+    expect(body(css("Calendar"), ".daySelected,\n.daySelected:hover")).toContain(
+      "var(--rialto-accent)"
+    );
+  });
+});
+
+describe("TimePicker option hover is plum-muted", () => {
+  it("hover and active option", () => {
+    expect(body(css("TimePicker"), '.option:hover,\n.option[data-active="true"]')).toContain(
+      "var(--rialto-plum-muted)"
+    );
+  });
+});
