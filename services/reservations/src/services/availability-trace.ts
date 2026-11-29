@@ -1,7 +1,15 @@
-import { localDateTimeOf, traceDay } from "@mbe/availability";
+import { localDateTimeOf, shadowTraceDay } from "@mbe/availability";
 import type { DayTraceResult } from "@mbe/types";
 import { bookingWindow } from "./slot-rules.js";
-import { VenueNotFoundError, loadAvailabilitySnapshot } from "./availability-snapshot.js";
+import {
+  VenueNotFoundError,
+  loadAvailabilitySnapshot,
+  type SnapshotLogger,
+} from "./availability-snapshot.js";
+
+const CONSOLE_LOGGER: SnapshotLogger = {
+  warn: (obj, msg) => console.warn(JSON.stringify({ level: "warn", msg, ...obj })),
+};
 
 /**
  * Staff's per-day slot trace: the guest listing's pipeline (engine seatings, then the
@@ -10,12 +18,15 @@ import { VenueNotFoundError, loadAvailabilitySnapshot } from "./availability-sna
  *
  * A past date is traced against today's rules and no booking window: it shows what the
  * rules produce now, which is not necessarily what was offered then.
+ *
+ * Shadow mode (ADR-037): traceDay's answer stands; the pipeline's disagreements are logged.
  */
 export async function traceAvailabilityDay(
   venueId: string,
   date: string,
   partySize: number,
-  now: Date
+  now: Date,
+  logger: SnapshotLogger = CONSOLE_LOGGER
 ): Promise<DayTraceResult | null> {
   let loaded;
   try {
@@ -31,7 +42,16 @@ export async function traceAvailabilityDay(
     : (({ earliest, latestLocalDate }) => ({ earliest, latestLocalDate }))(
         bookingWindow(venueSettings, now, snapshot.timezone)
       );
-  const { day, times } = traceDay(snapshot, date, { partySize, now, channel: "online", window });
+  const { day, times } = shadowTraceDay(
+    snapshot,
+    date,
+    { partySize, now, channel: "online", window },
+    (mismatch) =>
+      logger.warn(
+        { venueId, channel: "online", ...mismatch },
+        "availability_pipeline_shadow_mismatch"
+      )
+  );
   return {
     serviceDate: date,
     partySize,
