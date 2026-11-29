@@ -168,6 +168,15 @@ describe("defineVitestConfig (react preset)", () => {
       expect(byName("node").test?.pool).toBeUndefined();
     });
 
+    it("refuses domPool without domInclude, rather than silently dropping it", () => {
+      expect(() =>
+        defineVitestConfig({
+          domPool: "vmThreads",
+          coverage: { include: ["src/**/*.tsx"], exclude: [], thresholds: { lines: 70 } },
+        })
+      ).toThrow(/domPool requires domInclude/);
+    });
+
     it("leaves both pools unset when domPool is omitted", () => {
       expect(project("dom").test?.pool).toBeUndefined();
       expect(project("node").test?.pool).toBeUndefined();

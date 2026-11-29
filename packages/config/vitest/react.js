@@ -11,6 +11,11 @@ import { buildVitestPreset } from "#vitest-base";
  * @returns {import("vitest/config").ViteUserConfig}
  */
 export function defineVitestConfig({ domInclude, domPool, ...options }) {
+  if (domPool && !domInclude) {
+    // Without the split there is no dom project to put the pool on, and silently
+    // dropping it would leave a caller believing their suite changed pool.
+    throw new Error("domPool requires domInclude: there is no dom project without it");
+  }
   const config = buildVitestPreset({ environment: "jsdom", ...options }, { plugins: [react()] });
   return domInclude ? splitByDom(config, domInclude, domPool) : config;
 }

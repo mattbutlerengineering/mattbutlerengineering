@@ -11,7 +11,8 @@ export interface ReactVitestPresetOptions extends VitestPresetOptions {
    */
   domInclude?: string[];
   /**
-   * Pool for the `domInclude` project only (requires `domInclude`). jsdom is built once
+   * Pool for the `domInclude` project only (required together with it — passing this
+   * alone throws, rather than silently leaving the pool unchanged). jsdom is built once
    * per test file; `"vmThreads"` builds it once per worker instead and keeps per-file
    * isolation. The node project builds no jsdom, so it stays on the default pool.
    */
