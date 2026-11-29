@@ -52,6 +52,7 @@ import {
   buildBriefingTableFixture,
   buildDepositsFixture,
   buildSlotsBody,
+  mockWalk,
 } from "./api-mocks.js";
 import { test as base, expect } from "./fixtures.js";
 
@@ -280,42 +281,6 @@ const VISUAL_ROUTES: ReadonlyArray<readonly [RegExp, unknown]> = [
     },
   ],
 ];
-
-/**
- * The gate walk the walkthrough page renders (shape per availability-walk.spec.ts): gates 1-2
- * and 3-5 passed, a soft limit at the booking window, a stop at Blocks, the rest not reached.
- */
-function walkResult(date: string, time: string, partySize: number, channel: string) {
-  const gates = [
-    "venue_gate",
-    "booking_window",
-    "resolve_day",
-    "service_filter",
-    "seating_times",
-    "blocks",
-    "guest_access",
-    "capacity",
-  ];
-  return {
-    request: { date, time, partySize, channel },
-    outcome: "unavailable",
-    code: "blocked",
-    stoppedAt: 6,
-    softLimits: ["too_soon"],
-    serviceDate: date,
-    minute: 1140,
-    venueServiceId: "vs-dinner",
-    steps: gates.map((gate, i) => ({
-      gate,
-      index: i + 1,
-      status: i === 1 ? "soft" : i < 5 ? "pass" : i === 5 ? "stop" : "not_reached",
-      ...(i === 1 && { code: "too_soon" }),
-      ...(i === 5 && { code: "blocked" }),
-      facts:
-        i === 5 ? { ruleId: "rule-1", targetKind: "tables", from: 1080, to: 1200 } : { channel },
-    })),
-  };
-}
 
 /**
  * The availability trace the explain page renders (shape per availability-explain-day.spec.ts):
@@ -599,20 +564,7 @@ for (const { route } of pages) {
         });
       });
       // The walkthrough (#10474) replays one request through the gates; answer from the address.
-      await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/walk\?/, (r) => {
-        const params = new URL(r.request().url()).searchParams;
-        return r.fulfill({
-          status: 200,
-          json: {
-            data: walkResult(
-              params.get("date") ?? DAY,
-              params.get("time") ?? "19:00",
-              Number(params.get("partySize") ?? 2),
-              params.get("channel") ?? "online"
-            ),
-          },
-        });
-      });
+      await mockWalk(page, DAY);
       if (route === "availability/seasonal/:scheduleId") {
         // The edit form only renders for a schedule the venue's config holds (#10235); the
         // shared one-schedule config would baseline "These seasonal hours are no longer there".
