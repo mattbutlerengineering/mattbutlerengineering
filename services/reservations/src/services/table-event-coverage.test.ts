@@ -31,17 +31,45 @@ function matchingParen(source: string, openIndex: number): number {
 }
 
 /**
+ * Index of the `{` opening the call's own top-level `data: {` value, or -1.
+ * Only a `data` key at brace depth 1 of the argument object counts, at a key
+ * boundary (previous significant char `{` or `,`), so a nested `data` key or a
+ * field merely ending in "data" (`shapeMetadata:`) is never mistaken for it.
+ * Quoted strings are skipped. Limitation: template-literal `${}` bodies are
+ * treated as plain string text, and `//` inside a string is blanked earlier
+ * by blankComments.
+ */
+function topLevelDataBrace(args: string): number {
+  let depth = 0;
+  let prev = "";
+  for (let i = 0; i < args.length; i++) {
+    const ch = args[i] as string;
+    if (ch === '"' || ch === "'" || ch === "`") {
+      i++;
+      while (i < args.length && args[i] !== ch) i += args[i] === "\\" ? 2 : 1;
+      prev = ch;
+      continue;
+    }
+    if (depth === 1 && (prev === "{" || prev === ",")) {
+      const key = /^data\s*:\s*\{/.exec(args.slice(i));
+      if (key) return i + key[0].length - 1;
+    }
+    if (ch === "{") depth++;
+    else if (ch === "}") depth--;
+    if (!/\s/.test(ch)) prev = ch;
+  }
+  return -1;
+}
+
+/**
  * True when the call's own `data:` object sets a `status` field (a `where:`
- * filter does not count). The `data` key must sit at a key boundary
- * (preceded by `{`, `,`, or the start of the args) so a field whose own name
- * merely ends in "data" — e.g. `shapeMetadata:` — can't be mistaken for it.
+ * filter does not count).
  */
 function callWritesStatus(source: string, callOpenParen: number): boolean {
   const callEnd = matchingParen(source, callOpenParen);
   const args = source.slice(callOpenParen, callEnd);
-  const dataKey = /(?:^|[{,])\s*data\s*:\s*\{/.exec(args);
-  if (!dataKey) return false;
-  const braceStart = dataKey.index + dataKey[0].length - 1;
+  const braceStart = topLevelDataBrace(args);
+  if (braceStart === -1) return false;
   let depth = 0;
   let braceEnd = args.length;
   for (let i = braceStart; i < args.length; i++) {
@@ -157,6 +185,21 @@ describe("unEventedStatusSites", () => {
   it("still flags a status write when an earlier key's name ends in 'data'", () => {
     const src = `async function dirty() { await tx.table.updateMany({ where: { id, shapeMetadata: { not: null } }, data: { status: "DIRTY" } }); }`;
     expect(unEventedStatusSites(src)).toEqual(["tx.table.updateMany"]);
+  });
+
+  it("still flags a status write when a nested key named 'data' precedes the top-level data", () => {
+    const src = `async function f() { await tx.table.updateMany({ where: { id, config: { data: { foo: true } } }, data: { status: "DIRTY" } }); }`;
+    expect(unEventedStatusSites(src)).toEqual(["tx.table.updateMany"]);
+  });
+
+  it("does not credit a nested 'data' key's status after a top-level data without status", () => {
+    const src = `async function f() { await tx.table.update({ data: { name: "A" }, include: { data: { status: true } } }); }`;
+    expect(unEventedStatusSites(src)).toEqual([]);
+  });
+
+  it("is not thrown off by braces and data-like text inside strings", () => {
+    const src = `async function f() { await tx.table.update({ where: { label: "}, data: { x" }, data: { status: "DIRTY" } }); }`;
+    expect(unEventedStatusSites(src)).toEqual(["tx.table.update"]);
   });
 
   it("does not credit an event recorded in a different function", () => {
