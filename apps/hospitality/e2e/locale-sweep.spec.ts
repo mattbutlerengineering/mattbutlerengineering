@@ -38,7 +38,7 @@ import { enGB as rialtoEnGB } from "@mattbutlerengineering/rialto/locales/en-GB"
 import { esMX as rialtoEsMX } from "@mattbutlerengineering/rialto/locales/es-MX";
 import { frCA as rialtoFrCA } from "@mattbutlerengineering/rialto/locales/fr-CA";
 import { atLocal, localDay } from "./local-day.js";
-import { buildBriefingTableFixture } from "./api-mocks.js";
+import { buildBriefingTableFixture, mockWalk } from "./api-mocks.js";
 import { test, expect } from "./fixtures.js";
 import { pickBookingDate } from "./booking-date.js";
 import { hasReadableLiteral, matcherFor } from "./fixtures/locale-sweep-readable.js";
@@ -786,6 +786,8 @@ async function mockGatedRoutes(page: Page, route: string): Promise<void> {
       })
     );
   });
+  // `availability/explain/walk` (#10474) replays one request through the eight gates.
+  await mockWalk(page, day);
   if (route === "availability/floor-plans/:id") {
     await page.route(/\/api\/v1\/floor-plans\/[^/?]+(\?.*)?$/, (r) => r.fulfill(ok(EDITOR_PLAN)));
   }
