@@ -534,6 +534,278 @@ describe("Table Routes", () => {
     });
   });
 
+  // Wire-contract pins for the routes' move onto typed endpoint definitions
+  // (#9657): exact bodies, so a serializer or status change cannot pass unnoticed.
+  describe("wire contract", () => {
+    const JSON_TYPE = "application/json; charset=utf-8";
+    const ADMIN = { "x-auth-bypass": "true" };
+    const PAGINATION = {
+      page: 1,
+      limit: 10,
+      total: 2,
+      totalPages: 1,
+      hasNext: false,
+      hasPrev: false,
+    };
+    // Every nested field set, in the schema's key order, with null vs absent mixed.
+    const richTable = {
+      id: "table-9",
+      name: "Patio A",
+      tableNumber: null,
+      capacity: 6,
+      minCovers: 2,
+      maxCovers: 8,
+      location: null,
+      isActive: false,
+      priority: 3,
+      status: "OCCUPIED" as const,
+      venueId: "venue-1",
+      floorPlanId: "plan-1",
+      shapeMetadata: {
+        x: 1.5,
+        y: 2,
+        width: 80,
+        height: 60,
+        shape: "circle" as const,
+        rotation: 45,
+        color: "#ff0000",
+      },
+      createdAt: "2026-01-25T00:00:00.000Z",
+      updatedAt: "2026-02-25T00:00:00.000Z",
+      sectionId: "section-1",
+    };
+    // `sectionId` explicitly null; the stock `mockTable` leaves it absent.
+    const nullSection = { ...mockTable, sectionId: null };
+    const NOT_FOUND = {
+      type: "about:blank",
+      title: "Not Found",
+      status: 404,
+      detail: "Table not found",
+    };
+
+    const send = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) =>
+      app.inject({ method, url, headers: ADMIN, ...(payload ? { payload } : {}) });
+
+    it("answers every success body field for field, nested and null fields included", async () => {
+      vi.mocked(tableService.list).mockResolvedValueOnce({
+        data: [richTable, mockTable],
+        pagination: PAGINATION,
+      });
+      vi.mocked(tableService.getById).mockResolvedValueOnce(richTable);
+      vi.mocked(tableService.create).mockResolvedValueOnce(nullSection);
+      vi.mocked(tableService.update).mockResolvedValueOnce(richTable);
+      vi.mocked(tableService.updateStatus).mockResolvedValueOnce(richTable);
+
+      const cases = [
+        [
+          await send("GET", TABLES_URL),
+          200,
+          { data: [richTable, mockTable], pagination: PAGINATION },
+        ],
+        [await send("GET", `${TABLES_URL}/table-9`), 200, { data: richTable }],
+        [
+          await send("POST", TABLES_URL, { name: "Table 1", capacity: 4 }),
+          201,
+          { data: nullSection },
+        ],
+        [
+          await send("PATCH", `${TABLES_URL}/table-9`, { name: "Patio A" }),
+          200,
+          { data: richTable },
+        ],
+        [
+          await send("PATCH", `${TABLES_URL}/table-9/status`, { status: "OCCUPIED" }),
+          200,
+          { data: richTable },
+        ],
+      ] as const;
+
+      for (const [res, status, body] of cases) {
+        expect(res.statusCode).toBe(status);
+        expect(res.headers["content-type"]).toBe(JSON_TYPE);
+        // Compared as parsed JSON: the response schema's key order is not part of the contract
+        // (the allowlist is, and `toEqual` fails on a dropped or extra key, null or absent).
+        expect(res.json()).toEqual(body);
+      }
+    });
+
+    it("answers an empty page", async () => {
+      const empty = { ...PAGINATION, total: 0, totalPages: 0 };
+      vi.mocked(tableService.list).mockResolvedValueOnce({ data: [], pagination: empty });
+      const res = await send("GET", TABLES_URL);
+      expect(res.body).toBe(JSON.stringify({ data: [], pagination: empty }));
+    });
+
+    it("answers the delete 204 with an empty body", async () => {
+      vi.mocked(tableService.delete).mockResolvedValueOnce(true);
+      const res = await send("DELETE", `${TABLES_URL}/table-9`);
+      expect(res.statusCode).toBe(204);
+      expect(res.body).toBe("");
+    });
+
+    it("answers the exact 404 problem body of each by-id route", async () => {
+      vi.mocked(tableService.getById).mockResolvedValueOnce(null);
+      vi.mocked(tableService.update).mockResolvedValueOnce(null);
+      vi.mocked(tableService.updateStatus).mockResolvedValueOnce(null);
+      vi.mocked(tableService.delete).mockResolvedValueOnce(false);
+
+      const responses = [
+        await send("GET", `${TABLES_URL}/x`),
+        await send("PATCH", `${TABLES_URL}/x`, { name: "n" }),
+        await send("PATCH", `${TABLES_URL}/x/status`, { status: "DIRTY" }),
+        await send("DELETE", `${TABLES_URL}/x`),
+      ];
+      for (const res of responses) {
+        expect(res.statusCode).toBe(404);
+        expect(res.json()).toEqual({ ...NOT_FOUND, instance: expect.any(String) });
+      }
+      expect(responses.map((res) => res.json().instance)).toEqual([
+        `${TABLES_URL}/x`,
+        `${TABLES_URL}/x`,
+        `${TABLES_URL}/x/status`,
+        `${TABLES_URL}/x`,
+      ]);
+    });
+
+    it("answers the exact 409 and 403 problem bodies", async () => {
+      const transition = new TableTransitionError("AVAILABLE", "DIRTY", ["OCCUPIED"]);
+      vi.mocked(tableService.updateStatus).mockRejectedValueOnce(transition);
+      const conflict = await send("PATCH", `${TABLES_URL}/table-9/status`, { status: "DIRTY" });
+      expect(conflict.statusCode).toBe(409);
+      expect(conflict.json()).toEqual({
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        detail: transition.message,
+        instance: `${TABLES_URL}/table-9/status`,
+      });
+
+      vi.mocked(floorPlanService.getById).mockResolvedValueOnce({
+        ...mockFloorPlan,
+        venueId: "other-venue",
+      });
+      const crossVenue = await send("POST", TABLES_URL, {
+        name: "T",
+        capacity: 2,
+        venueId: "venue-1",
+        floorPlanId: "floor-plan-123",
+      });
+      expect(crossVenue.statusCode).toBe(403);
+      expect(crossVenue.json()).toEqual({
+        type: "about:blank",
+        title: "Forbidden",
+        status: 403,
+        detail: "The requested floor plan does not belong to this venue",
+      });
+    });
+
+    it("answers the exact 401 and 400 problem bodies", async () => {
+      const unauthenticated = await app.inject({ method: "GET", url: TABLES_URL });
+      expect(unauthenticated.statusCode).toBe(401);
+      expect(unauthenticated.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Missing or invalid authorization header",
+          "status": 401,
+          "title": "Unauthorized",
+          "type": "about:blank",
+        }
+      `);
+
+      const badCreate = await send("POST", TABLES_URL, { name: "T" });
+      expect(badCreate.statusCode).toBe(400);
+      expect(badCreate.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'capacity' must have required property 'capacity'",
+          "instance": "/api/v1/tables",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badStatus = await send("PATCH", `${TABLES_URL}/table-9/status`, { status: "NOPE" });
+      expect(badStatus.statusCode).toBe(400);
+      expect(badStatus.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'status' must be equal to one of the allowed values",
+          "instance": "/api/v1/tables/table-9/status",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badShape = await send("PATCH", `${TABLES_URL}/table-9`, { shapeMetadata: { x: 1 } });
+      expect(badShape.statusCode).toBe(400);
+      expect(badShape.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'shapeMetadata' must have required property 'y', 'shapeMetadata' must be null, 'shapeMetadata' must match a schema in anyOf",
+          "details": {
+            "validation": [
+              {
+                "instancePath": "/shapeMetadata",
+                "keyword": "required",
+                "message": "must have required property 'y'",
+                "params": {
+                  "missingProperty": "y",
+                },
+                "schemaPath": "#/properties/shapeMetadata/anyOf/0/required",
+              },
+              {
+                "instancePath": "/shapeMetadata",
+                "keyword": "type",
+                "message": "must be null",
+                "params": {
+                  "type": "null",
+                },
+                "schemaPath": "#/properties/shapeMetadata/anyOf/1/type",
+              },
+              {
+                "instancePath": "/shapeMetadata",
+                "keyword": "anyOf",
+                "message": "must match a schema in anyOf",
+                "params": {},
+                "schemaPath": "#/properties/shapeMetadata/anyOf",
+              },
+            ],
+          },
+          "instance": "/api/v1/tables/table-9",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+
+      const badQuery = await send("GET", `${TABLES_URL}?activeOnly=maybe`);
+      expect(badQuery.statusCode).toBe(400);
+      expect(badQuery.json()).toMatchInlineSnapshot(`
+        {
+          "detail": "Validation failed: 'activeOnly' must be equal to one of the allowed values",
+          "details": {
+            "validation": [
+              {
+                "instancePath": "/activeOnly",
+                "keyword": "enum",
+                "message": "must be equal to one of the allowed values",
+                "params": {
+                  "allowedValues": [
+                    "true",
+                    "false",
+                  ],
+                },
+                "schemaPath": "#/properties/activeOnly/enum",
+              },
+            ],
+          },
+          "instance": "/api/v1/tables?activeOnly=maybe",
+          "status": 400,
+          "title": "Bad Request",
+          "type": "about:blank",
+        }
+      `);
+    });
+  });
+
   describe("auth enforcement on reads (#3103)", () => {
     it("returns 401 for anonymous GET /v1/tables", async () => {
       const response = await app.inject({ method: "GET", url: TABLES_URL });

@@ -1,23 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
-import type {
-  Table,
-  CreateTableRequest,
-  UpdateTableRequest,
-  UpdateTableStatusRequest,
-  ApiResponse,
-  ProblemDetails,
-  PaginatedResponse,
-} from "@mbe/types";
-import {
-  createProblemDetails,
-  titleForStatus,
-  listTablesQueryJsonSchema,
-  createTableBodyJsonSchema,
-  updateTableBodyJsonSchema,
-  updateTableStatusBodyJsonSchema,
-} from "@mbe/types";
+import { createProblemDetails, tableEndpoints, titleForStatus } from "@mbe/types";
 import { requireAuth, requireVenueAccess } from "@mbe/auth/fastify";
-import { parsePaginationQuery, createListResponseSchema } from "@mbe/database";
+import { registerEndpoint } from "@mbe/service-bootstrap";
+import { parsePaginationQuery } from "@mbe/database";
 import { TableTransitionError, TableConcurrentUpdateError } from "../services/table.js";
 import { bodyVenueId, inNamedVenueContext, queryVenueId } from "./named-venue.js";
 import { venueScoped } from "./venue-scope.js";
@@ -46,136 +31,59 @@ function tableNotFound(): Error {
   return error;
 }
 
+/**
+ * Table routes. Each registers from its `tableEndpoints` definition (#9657),
+ * which declares the request schemas, the success response and the error statuses.
+ */
 export const tableRoutes: FastifyPluginAsync = async (fastify) => {
   // Resolve domain services from the buildApp seam (issue #3357) rather than
   // importing the sibling singleton directly — tests inject fakes via
   // buildApp({ services }).
   const { tableService, floorPlanService, floorPlanSectionService } = fastify.services;
 
-  // List tables
-  fastify.get<{
-    Querystring: { page?: string; limit?: string; activeOnly?: string; venueId?: string };
-    Reply: PaginatedResponse<Table>;
-  }>(
-    "/",
-    {
-      preHandler: [requireAuth, requireVenueAccess(fastify.venueMembershipLookup, queryVenueId)],
-      schema: {
-        summary: "List all tables",
-        operationId: "listTables",
-        description:
-          "Retrieve a paginated list of all tables. Optionally filter to only active tables.",
-        tags: ["Tables"],
-        querystring: listTablesQueryJsonSchema,
-        response: {
-          200: {
-            description: "Successful response with paginated table list",
-            ...createListResponseSchema("Table#"),
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, tableEndpoints.list, {
+    docs: {
+      summary: "List all tables",
+      operationId: "listTables",
+      description:
+        "Retrieve a paginated list of all tables. Optionally filter to only active tables.",
+      tags: ["Tables"],
     },
-    async (request) => {
+    preHandler: [requireAuth, requireVenueAccess(fastify.venueMembershipLookup, queryVenueId)],
+    handler: async (request) => {
       const { page, limit } = parsePaginationQuery(request.query);
       const activeOnly = request.query.activeOnly === "true";
       return inNamedVenueContext(request.query.venueId, () =>
         tableService.list(page, limit, activeOnly, request.query.venueId)
       );
-    }
-  );
-
-  // Get table by ID
-  fastify.get<{
-    Params: { id: string };
-    Reply: ApiResponse<Table> | ProblemDetails;
-  }>(
-    "/:id",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Get table by ID",
-        operationId: "getTableById",
-        description: "Retrieve a single table by its unique identifier.",
-        tags: ["Tables"],
-        params: {
-          type: "object",
-          properties: {
-            id: {
-              type: "string",
-              description: "Unique table identifier",
-            },
-          },
-          required: ["id"],
-        },
-        response: {
-          200: {
-            description: "Table found",
-            type: "object",
-            properties: {
-              data: { $ref: "Table#" },
-            },
-          },
-          404: {
-            description: "Table not found",
-            $ref: "Error#",
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
     },
-    venueScoped(tableVenue, async (request) => {
+  });
+
+  registerEndpoint(fastify, tableEndpoints.get, {
+    docs: {
+      summary: "Get table by ID",
+      operationId: "getTableById",
+      description: "Retrieve a single table by its unique identifier.",
+      tags: ["Tables"],
+    },
+    preHandler: requireAuth,
+    handler: venueScoped(tableVenue, async (request) => {
       const table = await tableService.getById(request.params.id);
       if (!table) throw tableNotFound();
       return { data: table };
-    })
-  );
+    }),
+  });
 
-  // Create table (requires auth)
-  fastify.post<{
-    Body: CreateTableRequest;
-    Reply: ApiResponse<Table> | ProblemDetails;
-  }>(
-    "/",
-    {
-      preHandler: [requireAuth, requireVenueAccess(fastify.venueMembershipLookup, bodyVenueId)],
-      schema: {
-        summary: "Create a new table",
-        operationId: "createTable",
-        description: "Create a new table. Requires authentication.",
-        tags: ["Tables"],
-        security: [{ bearerAuth: [] }],
-        body: createTableBodyJsonSchema,
-        response: {
-          201: {
-            description: "Table created successfully",
-            type: "object",
-            properties: {
-              data: { $ref: "Table#" },
-            },
-          },
-          400: {
-            description: "Invalid request body or table name already exists",
-            $ref: "Error#",
-          },
-          401: {
-            description: "Authentication required",
-            $ref: "Error#",
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, tableEndpoints.create, {
+    docs: {
+      summary: "Create a new table",
+      operationId: "createTable",
+      description: "Create a new table. Requires authentication.",
+      tags: ["Tables"],
+      security: [{ bearerAuth: [] }],
     },
-    async (request, reply) =>
+    preHandler: [requireAuth, requireVenueAccess(fastify.venueMembershipLookup, bodyVenueId)],
+    handler: async (request, reply) =>
       inNamedVenueContext(request.body.venueId, async () => {
         // `floorPlanId` is written as a raw foreign key, which Postgres checks
         // without RLS, so it must be proved to belong to the body's venue first
@@ -208,64 +116,20 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
           }
           throw error;
         }
-      })
-  );
+      }),
+  });
 
-  // Update table (requires auth)
-  fastify.patch<{
-    Params: { id: string };
-    Body: UpdateTableRequest;
-    Reply: ApiResponse<Table> | ProblemDetails;
-  }>(
-    "/:id",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Update a table",
-        operationId: "updateTable",
-        description:
-          "Update an existing table. Only provided fields will be updated. Requires authentication.",
-        tags: ["Tables"],
-        security: [{ bearerAuth: [] }],
-        params: {
-          type: "object",
-          properties: {
-            id: {
-              type: "string",
-              description: "Unique table identifier",
-            },
-          },
-          required: ["id"],
-        },
-        body: updateTableBodyJsonSchema,
-        response: {
-          200: {
-            description: "Table updated successfully",
-            type: "object",
-            properties: {
-              data: { $ref: "Table#" },
-            },
-          },
-          401: {
-            description: "Authentication required",
-            $ref: "Error#",
-          },
-          403: {
-            description: "Requested floor plan belongs to a different venue",
-            $ref: "Error#",
-          },
-          404: {
-            description: "Table not found",
-            $ref: "Error#",
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, tableEndpoints.update, {
+    docs: {
+      summary: "Update a table",
+      operationId: "updateTable",
+      description:
+        "Update an existing table. Only provided fields will be updated. Requires authentication.",
+      tags: ["Tables"],
+      security: [{ bearerAuth: [] }],
     },
-    venueScoped(tableVenue, async (request, reply) => {
+    preHandler: requireAuth,
+    handler: venueScoped(tableVenue, async (request, reply) => {
       const { floorPlanId, sectionId } = request.body;
 
       // ADR-026 §3.3 item 5 / #5369 PR 7: the floor-plan reassignment
@@ -333,64 +197,20 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
       const table = await tableService.update(request.params.id, request.body);
       if (!table) throw tableNotFound();
       return { data: table };
-    })
-  );
+    }),
+  });
 
-  // Update table status (requires auth)
-  fastify.patch<{
-    Params: { id: string };
-    Body: UpdateTableStatusRequest;
-    Reply: ApiResponse<Table> | ProblemDetails;
-  }>(
-    "/:id/status",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Update table status",
-        operationId: "updateTableStatus",
-        description:
-          "Update the operational status of a table (AVAILABLE, OCCUPIED, DIRTY, READY). Requires authentication.",
-        tags: ["Tables"],
-        security: [{ bearerAuth: [] }],
-        params: {
-          type: "object",
-          properties: {
-            id: {
-              type: "string",
-              description: "Unique table identifier",
-            },
-          },
-          required: ["id"],
-        },
-        body: updateTableStatusBodyJsonSchema,
-        response: {
-          200: {
-            description: "Table status updated successfully",
-            type: "object",
-            properties: {
-              data: { $ref: "Table#" },
-            },
-          },
-          400: {
-            description: "Invalid status value",
-            $ref: "Error#",
-          },
-          401: {
-            description: "Authentication required",
-            $ref: "Error#",
-          },
-          404: {
-            description: "Table not found",
-            $ref: "Error#",
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, tableEndpoints.updateStatus, {
+    docs: {
+      summary: "Update table status",
+      operationId: "updateTableStatus",
+      description:
+        "Update the operational status of a table (AVAILABLE, OCCUPIED, DIRTY, READY). Requires authentication.",
+      tags: ["Tables"],
+      security: [{ bearerAuth: [] }],
     },
-    venueScoped(tableVenue, async (request) => {
+    preHandler: requireAuth,
+    handler: venueScoped(tableVenue, async (request) => {
       try {
         const table = await tableService.updateStatus(
           request.params.id,
@@ -408,61 +228,23 @@ export const tableRoutes: FastifyPluginAsync = async (fastify) => {
         }
         throw err;
       }
-    })
-  );
+    }),
+  });
 
-  // Delete table (requires auth)
-  fastify.delete<{
-    Params: { id: string };
-  }>(
-    "/:id",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Delete a table",
-        operationId: "deleteTable",
-        description:
-          "Delete a table. This will fail if the table has reservations. Requires authentication.",
-        tags: ["Tables"],
-        security: [{ bearerAuth: [] }],
-        params: {
-          type: "object",
-          properties: {
-            id: {
-              type: "string",
-              description: "Unique table identifier",
-            },
-          },
-          required: ["id"],
-        },
-        response: {
-          204: {
-            description: "Table deleted successfully",
-            type: "null",
-          },
-          401: {
-            description: "Authentication required",
-            $ref: "Error#",
-          },
-          404: {
-            description: "Table not found",
-            $ref: "Error#",
-          },
-          409: {
-            description: "Table has reservations and cannot be deleted",
-            $ref: "Error#",
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, tableEndpoints.delete, {
+    docs: {
+      summary: "Delete a table",
+      operationId: "deleteTable",
+      description:
+        "Delete a table. This will fail if the table has reservations. Requires authentication.",
+      tags: ["Tables"],
+      security: [{ bearerAuth: [] }],
     },
-    venueScoped(tableVenue, async (request, reply) => {
+    preHandler: requireAuth,
+    handler: venueScoped(tableVenue, async (request, reply) => {
       const deleted = await tableService.delete(request.params.id);
       if (!deleted) throw tableNotFound();
       return reply.code(204).send();
-    })
-  );
+    }),
+  });
 };
