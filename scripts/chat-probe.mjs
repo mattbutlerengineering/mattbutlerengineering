@@ -14,7 +14,15 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildIssue, parseNdjson, runProbe } from "./lib/chat-probe.mjs";
+import {
+  F36_COST_CEILING_USD,
+  F36_PROMPTS,
+  buildIssue,
+  createCostGuard,
+  parseNdjson,
+  resolveVenueId,
+  runProbe,
+} from "./lib/chat-probe.mjs";
 
 const REQUEST_TIMEOUT_MS = 90_000;
 
@@ -30,12 +38,34 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
 
   const token = requireEnv("CHAT_PROBE_TOKEN");
-  const context = {
-    venueId: requireEnv("CHAT_PROBE_VENUE_ID"),
-    timeZone: process.env.CHAT_PROBE_TIME_ZONE || "America/Los_Angeles",
-  };
   // The full chat endpoint comes from the workflow, so this script carries no route literal.
   const chatUrl = requireEnv("CHAT_PROBE_URL");
+  const apiOrigin = new URL(chatUrl).origin;
+
+  const venueId = await resolveVenueId({
+    configuredVenueId: process.env.CHAT_PROBE_VENUE_ID || "",
+    listVenues: async () => {
+      const response = await fetch(`${apiOrigin}/api/v1/venues?limit=1`, {
+        headers: { authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        throw new Error(`failed to list venues for the E2E user: HTTP ${response.status}`);
+      }
+      const body = await response.json();
+      return body.data ?? [];
+    },
+  });
+  const context = {
+    venueId,
+    timeZone: process.env.CHAT_PROBE_TIME_ZONE || "America/Los_Angeles",
+  };
+
+  // workflow_dispatch `set: f36` sends the F36 verification prompts (#9470)
+  // instead of the daily set, under its own, explicitly raised, cost ceiling.
+  const isF36Set = process.env.CHAT_PROBE_SET === "f36";
+  const prompts = isF36Set ? F36_PROMPTS : undefined;
+  const guard = isF36Set ? createCostGuard({ ceilingUsd: F36_COST_CEILING_USD }) : undefined;
 
   const send = async (body) => {
     const response = await fetch(chatUrl, {
@@ -47,7 +77,7 @@ async function main() {
     return { status: response.status, events: parseNdjson(await response.text()) };
   };
 
-  const report = await runProbe({ send, context });
+  const report = await runProbe({ send, context, guard, prompts });
   writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2));
 
   const issue = buildIssue(report.results, {
