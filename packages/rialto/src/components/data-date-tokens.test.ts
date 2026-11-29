@@ -33,6 +33,16 @@ describe("Table row hover is plum-muted", () => {
   });
 });
 
+describe("Table header band is tinted", () => {
+  it("band layers plum-muted over the surface gradient", () => {
+    expect(body(css("Table"), ".thead")).toContain("var(--rialto-plum-muted)");
+  });
+
+  it("header text moves to secondary for contrast on the tint", () => {
+    expect(body(css("Table"), ".th")).toContain("color: var(--rialto-text-secondary)");
+  });
+});
+
 describe("Calendar markers", () => {
   it("today marker is plum", () => {
     expect(body(css("Calendar"), ".dayToday")).toContain("var(--rialto-plum)");
