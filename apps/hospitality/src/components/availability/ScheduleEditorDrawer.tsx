@@ -19,10 +19,22 @@ import { draftRows, FormConflictDialog } from "./FormConflictDialog.js";
 import { NameSuggestionChip } from "./NameSuggestionChip.js";
 import { QuickSetupForm } from "./QuickSetupForm.js";
 import { useDiscardGuard } from "./use-discard-guard.js";
-import { useScheduleEditor, type ScheduleEditorInput } from "./use-schedule-editor.js";
+import {
+  useScheduleEditor,
+  type ScheduleEditorInput,
+  type ScheduleEditorMode,
+} from "./use-schedule-editor.js";
 import styles from "./ScheduleFormParts.module.css";
 
 export type { ScheduleEditorMode } from "./use-schedule-editor.js";
+
+/** What the page asks the schedule editor to open: a new, duplicated or edited schedule. */
+export interface ScheduleEditorTarget {
+  readonly mode: ScheduleEditorMode;
+  readonly sourceId?: string;
+  /** Add a schedule…: new, seeded from the regular week. */
+  readonly seed?: "regular";
+}
 
 export interface ScheduleEditorDrawerProps extends Omit<ScheduleEditorInput, "offerUndo"> {
   /** Retries the config read from the conflict dialog; the saver already reloads on a lost race. */

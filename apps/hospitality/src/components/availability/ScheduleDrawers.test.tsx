@@ -39,7 +39,6 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
 
 import { ChangeRegularWeekDrawer } from "./ChangeRegularWeekDrawer.js";
 import { ScheduleEditorDrawer } from "./ScheduleEditorDrawer.js";
-import { SchedulesLayer } from "./schedules-tab.harness.js";
 import { demoDraft } from "./quick-setup-demo.fixture.js";
 import { draftToConfig } from "./quick-setup-draft.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
@@ -909,7 +908,7 @@ describe("schedule drawers", () => {
     });
   });
 
-  describe("Schedules tab", () => {
+  describe("a copy of a schedule a Use seasonal hours rule runs", () => {
     /** Spare is used by no weekday, only by a Use seasonal hours rule for Dec 24. */
     function usedByRule(): AvailabilityConfig {
       const base = fixtureConfig();
@@ -935,25 +934,6 @@ describe("schedule drawers", () => {
         ],
       };
     }
-
-    const renderTab = (config: AvailabilityConfig, comparing = false) =>
-      render(
-        <main>
-          <SchedulesLayer
-            {...common}
-            state={stateOf(config)}
-            onStale={vi.fn()}
-            comparing={comparing}
-          />
-        </main>
-      );
-
-    it("a schedule a Use seasonal hours rule points at is not 'Not used yet', and its Delete says why", () => {
-      renderTab(usedByRule());
-      expect(screen.queryByText("Not used yet")).not.toBeInTheDocument();
-      expect(screen.getByText("Used by 1 Use seasonal hours rule")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Delete Spare" })).toBeDisabled();
-    });
 
     it("a copy of a schedule only a Use seasonal hours rule runs needs days before it can save (it would otherwise win every day)", async () => {
       render(
@@ -984,43 +964,6 @@ describe("schedule drawers", () => {
       await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
       const assignments = save.mock.calls[0]?.[0].body.changes.upsert.assignments ?? [];
       expect(assignments.map((a: { weekdays: number[] }) => a.weekdays)).toEqual([[1, 2, 3, 4, 5]]);
-    });
-
-    it("asks before closing Compare services drops edited rows", () => {
-      const base = fixtureConfig();
-      const config: AvailabilityConfig = {
-        ...base,
-        schedules: [
-          ...base.schedules,
-          { id: "wk", name: "Weeknight", kind: "alternate", isRegular: false },
-        ],
-        scheduleServices: [
-          ...base.scheduleServices,
-          ...base.scheduleServices.map((s) => ({ ...s, id: `${s.id}-wk`, scheduleId: "wk" })),
-        ],
-      };
-      renderTab(config, true);
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Weekend" }));
-      fireEvent.click(screen.getByRole("button", { name: "Set selected to…" }));
-      fireEvent.click(screen.getByRole("combobox", { name: "Booking" }));
-      fireEvent.click(screen.getByRole("option", { name: "Phone only" }));
-      fireEvent.click(screen.getByRole("button", { name: "Apply to 1 selected" }));
-
-      fireEvent.click(screen.getByRole("button", { name: "Close" }));
-      const dialog = screen.getByRole("alertdialog", { name: "Discard your changes?" });
-      fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));
-      expect(screen.getByRole("checkbox", { name: "Select Weekend" })).toBeInTheDocument();
-
-      fireEvent.click(screen.getByRole("button", { name: "Close" }));
-      fireEvent.click(
-        within(screen.getByRole("alertdialog", { name: "Discard your changes?" })).getByRole(
-          "button",
-          {
-            name: "Discard",
-          }
-        )
-      );
-      expect(screen.queryByRole("checkbox", { name: "Select Weekend" })).not.toBeInTheDocument();
     });
   });
 });

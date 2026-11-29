@@ -32,7 +32,7 @@ import {
 import { closeTargetForDates } from "../components/availability/close-dialog-start.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { ScheduleEditorDrawer } from "../components/availability/ScheduleEditorDrawer.js";
-import { type ScheduleEditorTarget } from "../components/availability/SchedulesTab.js";
+import { type ScheduleEditorTarget } from "../components/availability/ScheduleEditorDrawer.js";
 import {
   shiftAnchor,
   visibleDates,
