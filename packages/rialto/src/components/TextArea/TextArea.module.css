@@ -15,6 +15,7 @@
 
 /* ── Textarea ────────────────────────────────── */
 .textarea {
+  caret-color: var(--rialto-input-caret);
   composes: recessed from "../../styles/surfaces.module.css";
   composes: focusRing from "../../styles/surfaces.module.css";
 
@@ -38,8 +39,13 @@
   color: var(--rialto-text-tertiary);
 }
 
+.textarea::selection {
+  background: var(--rialto-input-selection-bg);
+  color: var(--rialto-input-selection-text);
+}
+
 .textarea:hover {
-  border-color: var(--rialto-border-strong);
+  border-color: var(--rialto-input-border-hover);
 }
 
 .textarea:focus-visible {

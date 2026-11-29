@@ -26,7 +26,7 @@
   box-shadow:
     0 0 0 2px var(--rialto-surface),
     0 0 0 4px var(--rialto-accent),
-    0 0 12px rgb(196 146 42 / 0.15);
+    0 0 12px color-mix(in srgb, var(--rialto-accent) 15%, transparent);
 }
 
 /* ── Stepper buttons ─────────────────────────── */
@@ -58,8 +58,8 @@
 .stepper:active {
   transform: scale(0.96);
   box-shadow:
-    inset 0 1px 3px rgb(0 0 0 / 0.12),
-    inset 0 0 1px rgb(0 0 0 / 0.06);
+    inset 0 1px 3px color-mix(in srgb, var(--rialto-text-primary) 12%, transparent),
+    inset 0 0 1px color-mix(in srgb, var(--rialto-text-primary) 6%, transparent);
 }
 
 .stepper:disabled {
@@ -100,6 +100,7 @@
   composes: recessed from "../../styles/surfaces.module.css";
 
   width: 72px;
+  caret-color: var(--rialto-input-caret);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   border-radius: 0;
   font-family: var(--rialto-font-mono);
@@ -125,6 +126,15 @@
 /* ── Size variants ───────────────────────────── */
 .small .stepper {
   width: 30px;
+}
+
+.input:hover {
+  border-color: var(--rialto-input-border-hover);
+}
+
+.input::selection {
+  background: var(--rialto-input-selection-bg);
+  color: var(--rialto-input-selection-text);
 }
 
 .small .input {
@@ -161,7 +171,7 @@
   box-shadow:
     0 0 0 2px var(--rialto-surface),
     0 0 0 4px var(--rialto-error),
-    0 0 12px rgb(184 74 60 / 0.2);
+    0 0 12px color-mix(in srgb, var(--rialto-error) 20%, transparent);
 }
 
 /* ── Disabled state ──────────────────────────── */

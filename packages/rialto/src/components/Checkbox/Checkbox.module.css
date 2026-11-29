@@ -31,7 +31,7 @@
 }
 
 .checkboxItem:hover {
-  background: var(--rialto-surface-recessed);
+  background: var(--rialto-plum-muted);
 }
 
 .checkboxItem:has(input:checked),
@@ -95,7 +95,7 @@
   border-radius: var(--rialto-radius-sharp);
   border: 1.5px solid var(--rialto-border-strong);
   background: var(--rialto-surface);
-  box-shadow: inset 0 1px 2px rgb(26 25 24 / 0.06);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--rialto-text-primary) 6%, transparent);
   transition:
     border-color var(--rialto-duration-fast) var(--rialto-ease-precision),
     background var(--rialto-duration-fast) var(--rialto-ease-precision),
@@ -105,7 +105,7 @@
 .input:focus-visible + .box {
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow:
-    inset 0 1px 2px rgb(26 25 24 / 0.06),
+    inset 0 1px 2px color-mix(in srgb, var(--rialto-text-primary) 6%, transparent),
     0 0 0 3px var(--rialto-accent-glow);
 }
 
@@ -143,7 +143,7 @@
   border-radius: var(--rialto-radius-round);
   border: 1.5px solid var(--rialto-border-strong);
   background: var(--rialto-surface);
-  box-shadow: inset 0 1px 2px rgb(26 25 24 / 0.06);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--rialto-text-primary) 6%, transparent);
   transition:
     border-color var(--rialto-duration-fast) var(--rialto-ease-precision),
     box-shadow var(--rialto-duration-fast) var(--rialto-ease-precision);
@@ -152,13 +152,13 @@
 .input:focus-visible + .circle {
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow:
-    inset 0 1px 2px rgb(26 25 24 / 0.06),
+    inset 0 1px 2px color-mix(in srgb, var(--rialto-text-primary) 6%, transparent),
     0 0 0 3px var(--rialto-accent-glow);
 }
 
 .label:hover .circle {
   border-color: var(--rialto-border-strong);
-  box-shadow: inset 0 1px 2px rgb(26 25 24 / 0.04);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--rialto-text-primary) 4%, transparent);
 }
 
 .input:checked + .circle {
@@ -238,7 +238,7 @@
 }
 
 .radioItem:hover {
-  background: var(--rialto-surface-recessed);
+  background: var(--rialto-plum-muted);
 }
 
 .radioItem:has(input:checked) {
