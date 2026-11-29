@@ -48,7 +48,10 @@ export function MenuQrDownload({ url, active, menuSlug }: MenuQrDownloadProps) {
         });
         const blobUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
         save(blobUrl, filename);
-        URL.revokeObjectURL(blobUrl);
+        // The browser's download manager reads the blob's bytes a moment
+        // after `click()` returns, not before — revoking synchronously can
+        // lose the only reference to the data and produce a broken file.
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 0);
       }
     } finally {
       setBusy(false);
