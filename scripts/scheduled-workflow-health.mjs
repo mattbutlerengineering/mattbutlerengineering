@@ -543,12 +543,19 @@ export function extractScheduleCrons(source) {
  * Deliberately conservative: any pattern this can't classify with confidence
  * returns `null` rather than guessing — a wrong guess would either miss a
  * real gap or flood `ci-fix` issues on a workflow that is actually fine.
- * Only the two shapes actually used by this repo's scheduled workflows are
- * supported:
+ * Supported shapes:
  *   - `min hour * * *` (fixed minute+hour, every day) -> 1
  *   - `min hour * * <dow>` (fixed day-of-week, not `*`) -> 7
- * Multiple schedule entries, wildcard/step/list fields, or any dom/month
- * constraint return `null` (undeterminable).
+ *   - `min * * * *` (hourly) -> 1/24
+ *   - `min *\/N * * *` (every N hours, 1 <= N <= 23) -> N/24
+ * Multiple schedule entries, minute wildcards/steps, hour lists/ranges, any
+ * dom/month constraint, or a dow constraint on a sub-daily hour return `null`
+ * (undeterminable).
+ *
+ * Staleness tolerance for sub-daily crons: `classifyRunRecency` adds
+ * `DEFAULT_OVERDUE_TOLERANCE_HOURS` (12h) to the period, so an hourly cron is
+ * flagged only after ~13h without a run — clearing GitHub's measured 5-7h
+ * scheduling delay and several skipped runs, so one delayed run never files.
  *
  * @param {string[]} crons
  * @returns {number|null}
@@ -561,8 +568,15 @@ export function estimateCronPeriodDays(crons) {
   const [minute, hour, dom, month, dow] = fields;
 
   const isFixed = (field) => /^\d+$/.test(field);
-  if (!isFixed(minute) || !isFixed(hour) || dom !== "*" || month !== "*") return null;
+  if (!isFixed(minute) || dom !== "*" || month !== "*") return null;
 
+  if (hour === "*" || /^\*\/\d+$/.test(hour)) {
+    const stepHours = hour === "*" ? 1 : Number(hour.slice(2));
+    if (dow !== "*" || stepHours < 1 || stepHours > 23) return null;
+    return stepHours / 24;
+  }
+
+  if (!isFixed(hour)) return null;
   if (dow === "*") return 1;
   return isFixed(dow) ? 7 : null;
 }

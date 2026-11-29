@@ -178,6 +178,9 @@ export function EditReservationDrawer({
                 disabled={isLoading}
                 {...register("partySize", {
                   validate: (value) => {
+                    // parseInt alone truncates trailing garbage ("4.5" -> 4, "4abc" -> 4)
+                    // instead of rejecting it; anchor to a bare positive integer first.
+                    if (!/^\d+$/.test(value)) return t("timeline.edit.partySizePositive");
                     const parsed = parseInt(value, 10);
                     if (isNaN(parsed) || parsed < 1) return t("timeline.edit.partySizePositive");
                     return true;

@@ -31,6 +31,7 @@ vi.mock("./database.js", async () => {
   });
 });
 
+import * as availability from "@mbe/availability";
 import { availabilityService, fetchConflictData } from "./availability.js";
 import { prisma } from "./database.js";
 import { bookableTableWhere } from "./bookable-tables.js";
@@ -919,6 +920,31 @@ describe("availabilityService.getDayAvailability", () => {
 
     expect(day).toMatchObject({ slots: [] });
     expect(day).not.toHaveProperty("closure");
+  });
+
+  it("runs listSlots' pipeline in shadow mode and logs a disagreement without changing the answer", async () => {
+    stubOpenVenue();
+    const plain = await availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2);
+    stubOpenVenue();
+    const spy = vi
+      .spyOn(availability, "shadowListSlots")
+      .mockImplementation((snap, date, party, channel, now, onMismatch) => {
+        onMismatch({ slot: { minute: 1020 }, reason: "pipeline says no" } as never);
+        return availability.listSlots(snap, date, party, channel, now);
+      });
+    const logger = { warn: vi.fn() };
+
+    const day = await availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2, undefined, {
+      logger,
+    });
+
+    expect(spy).toHaveBeenCalled();
+    expect(day.slots).toEqual(plain.slots);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ venueId: VENUE_ID, reason: "pipeline says no" }),
+      "availability_pipeline_shadow_mismatch"
+    );
+    spy.mockRestore();
   });
 
   it("is closed, and logs a warning, when the legacy hours cannot be read", async () => {
