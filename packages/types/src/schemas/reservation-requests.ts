@@ -509,7 +509,13 @@ export const PublicHoldBodySchema = z.object({
   // never read this field. Requiring it only forced callers to invent a value
   // (#4487, when the booking widget migrated onto this route).
   endTime: z.string().min(1).optional(),
-  partySize: z.number().int().min(1).max(20),
+  // The booking widget trusts the venue's own configured ceiling (Booking
+  // Rules' "largest party online", up to 100 — see booking-rules.ts
+  // LIMITS.largestParty) to decide whether a size is online-bookable, so this
+  // cap must match that ceiling rather than an unrelated, smaller constant
+  // (#4979 left the two disagreeing: any venue configured above 20 could
+  // select a size the widget treats as bookable but this route still 400s).
+  partySize: z.number().int().min(1).max(100),
 });
 
 /**
