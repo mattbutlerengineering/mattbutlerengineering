@@ -66,6 +66,8 @@ type Row = Record<string, unknown>;
 
 /** Committed state every transaction reads. */
 interface World {
+  /** The venue's `settings` column. */
+  settings?: unknown;
   dateRules: unknown[];
   holds: Row[];
   reservations: Row[];
@@ -76,7 +78,7 @@ function makeTx(world: World) {
   return {
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     $executeRaw: vi.fn().mockResolvedValue(0),
-    venue: { findUnique: vi.fn(async () => VENUE) },
+    venue: { findUnique: vi.fn(async () => ({ ...VENUE, settings: world.settings ?? null })) },
     schedule: rows(() => [
       {
         id: "s1",
@@ -226,6 +228,24 @@ describe("booking gate on the hold path", () => {
     });
     expect(world.reservations).toEqual([]);
     expect(world.holds).toEqual([]);
+  });
+
+  it("fails the confirm when the booking window closed on the slot since the hold (ADR-037 gate 2)", async () => {
+    expect((await createHold()).success).toBe(true);
+
+    world.settings = { minAdvanceBooking: 200 };
+    const result = await confirmHold({
+      holdId: "hold-1",
+      sessionId: "session-1",
+      guestDetails: {},
+    });
+
+    expect(result).toMatchObject({
+      success: false,
+      errorCode: "NOT_BOOKABLE",
+      rejection: { code: "outside-availability", reason: "booking_closed" },
+    });
+    expect(world.reservations).toEqual([]);
   });
 
   it("refuses the hold itself once the closure is saved", async () => {

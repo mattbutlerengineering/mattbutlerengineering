@@ -32,6 +32,8 @@ import type {
   AvailabilityCheckBody,
   AvailabilityCheckResult,
   DayTraceResult,
+  WalkQuery,
+  WalkResult,
   PreviewAvailabilityBody,
   PreviewResult,
   PutAvailabilityConfigBodySchema,
@@ -381,6 +383,18 @@ export class AvailabilityClient {
     const response = await this.client.call(availabilityConfigEndpoints.traceDay, {
       params: { id: venueId },
       query: { date: request.date, partySize: request.partySize },
+    });
+    return response.data;
+  }
+
+  /**
+   * One request (date, venue-local HH:mm time, party, channel) walked through the eight gates of the
+   * availability pipeline: the outcome, one reason code for a refusal, and a record per gate. Any member may read.
+   */
+  async walkRequest(venueId: string, request: WalkQuery): Promise<WalkResult> {
+    const response = await this.client.call(availabilityConfigEndpoints.walkRequest, {
+      params: { id: venueId },
+      query: request,
     });
     return response.data;
   }

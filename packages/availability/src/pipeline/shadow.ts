@@ -90,11 +90,12 @@ export function shadowJudge(
     request: BookingRequest,
     now: Date,
     facts?: PipelineFacts
-  ) => PipelineResult = runPipeline
+  ) => PipelineResult = runPipeline,
+  facts: PipelineFacts = {}
 ): Verdict {
   const legacy = judge(snapshot, request, now);
   try {
-    const pipeline = run(snapshot, request, now);
+    const pipeline = run(snapshot, request, now, facts);
     const reason = pipelineDisagreement(legacy, pipeline);
     if (reason) onMismatch({ legacy, pipeline, reason });
   } catch (error) {

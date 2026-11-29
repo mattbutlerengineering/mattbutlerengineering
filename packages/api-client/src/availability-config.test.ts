@@ -135,6 +135,30 @@ describe("AvailabilityClient config API", () => {
     );
   });
 
+  it("walkRequest reads one request's walk through the pipeline", async () => {
+    const walk = {
+      request: { date: "2026-11-06", time: "19:00", partySize: 4, channel: "phone" },
+      outcome: "available",
+      softLimits: [],
+      serviceDate: "2026-11-06",
+      minute: 1140,
+      steps: [{ gate: "venue_gate", index: 1, status: "pass", facts: { channel: "phone" } }],
+    };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: walk }));
+
+    const result = await client().walkRequest("v1", {
+      date: "2026-11-06",
+      time: "19:00",
+      partySize: 4,
+      channel: "phone",
+    });
+
+    expect(result).toEqual(walk);
+    expect(mockFetch.mock.calls[0]?.[0]).toBe(
+      "https://api.test.com/api/v1/venues/v1/availability/walk?date=2026-11-06&time=19%3A00&partySize=4&channel=phone"
+    );
+  });
+
   it("listChanges reads a filtered page of the history endpoint", async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: { total: 0, offset: 0, items: [] } }));
 

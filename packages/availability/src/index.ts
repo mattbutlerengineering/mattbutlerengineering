@@ -99,6 +99,7 @@ export {
   type TableFilter,
 } from "./slot-rules.js";
 export {
+  blockedTableIdsAt,
   judge,
   listSlots,
   owningServiceDate,

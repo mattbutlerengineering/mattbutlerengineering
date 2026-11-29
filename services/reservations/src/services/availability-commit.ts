@@ -9,6 +9,7 @@ import { referenceIssues } from "./availability-config-plan.js";
 import { findStrandedReservations } from "./availability-config-checks.js";
 import { checkAvailability } from "./availability-check.js";
 import { traceAvailabilityDay } from "./availability-trace.js";
+import { walkAvailabilityRequest } from "./availability-walk.js";
 import { touchedIssues } from "./availability-touched-issues.js";
 import { inAvailabilityTransaction, refuse, Refused } from "./availability-refusal.js";
 import { ConfigRowConflict, writeConfigDiff } from "./availability-config-rows.js";
@@ -274,6 +275,7 @@ export async function saveAvailabilityConfig(
 export const availabilityConfigService = {
   check: checkAvailability,
   traceDay: traceAvailabilityDay,
+  walkRequest: walkAvailabilityRequest,
   get: getAvailabilityConfig,
   listDays: listAvailabilityDays,
   save: saveAvailabilityConfig,
