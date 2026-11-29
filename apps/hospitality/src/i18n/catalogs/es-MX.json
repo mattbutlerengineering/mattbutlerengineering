@@ -3628,6 +3628,7 @@
     "resultHeading": "Resultado",
     "reasonCode": "Código de motivo",
     "noSetting": "Ninguna pantalla edita esta regla todavía.",
+    "managerOnly": "Solo un gerente puede cambiar este ajuste.",
     "stepLabel": "{{name}}, {{status}}",
     "edit": {
       "closures": "Editar cierres",

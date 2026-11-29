@@ -3528,6 +3528,7 @@
     "resultHeading": "Result",
     "reasonCode": "Reason code",
     "noSetting": "No screen edits this rule yet.",
+    "managerOnly": "Only a Manager can change this setting.",
     "stepLabel": "{{name}}, {{status}}",
     "edit": {
       "closures": "Edit closures",
