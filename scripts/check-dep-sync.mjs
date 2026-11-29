@@ -199,6 +199,14 @@ const WIDENING_PATHS = new Set([
 ]);
 
 /**
+ * A depcheck config at ANY depth. cosmiconfig ascends from each package dir, so
+ * `packages/.depcheckrc.json` or `tools/.config/depcheckrc` applies to every
+ * package below it, not just to a package the diff names (#10631).
+ */
+const DEPCHECK_CONFIG_AT_ANY_DEPTH =
+  /(^|\/)(\.depcheckrc(\.(json|ya?ml|js|cjs))?|\.config\/depcheckrc(\.(json|ya?ml|js|cjs))?|depcheck\.config\.c?js)$/;
+
+/**
  * Decide which packages a pull request's diff can have taken out of sync.
  *
  * A package's verdict is a function of exactly two things: its own
@@ -224,7 +232,7 @@ export function resolveAuditScope(changedFiles, packageLabels) {
   const touched = new Set();
   for (const file of files) {
     if (!file) continue;
-    if (WIDENING_PATHS.has(file)) {
+    if (WIDENING_PATHS.has(file) || DEPCHECK_CONFIG_AT_ANY_DEPTH.test(file)) {
       return { scope: "all", reason: `${file} changed` };
     }
     // `git diff --name-only` QUOTES any path with a non-ASCII or control byte

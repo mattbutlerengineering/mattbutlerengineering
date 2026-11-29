@@ -548,6 +548,37 @@ describe("resolveAuditScope", () => {
     }
   });
 
+  it.each(["apps", "packages", "services", "tools"])(
+    "widens on a depcheck config in the %s/ parent directory, which cosmiconfig ascends to",
+    (root) => {
+      for (const name of [
+        ".depcheckrc",
+        ".depcheckrc.json",
+        ".depcheckrc.yml",
+        ".depcheckrc.cjs",
+        ".config/depcheckrc",
+        ".config/depcheckrc.json",
+        ".config/depcheckrc.yaml",
+        "depcheck.config.js",
+        "depcheck.config.cjs",
+      ]) {
+        const file = `${root}/${name}`;
+        expect(resolveAuditScope([file], PACKAGES).scope, file).toBe("all");
+      }
+    }
+  );
+
+  it("widens on a depcheck config nested at any deeper depth", () => {
+    expect(resolveAuditScope(["apps/hospitality/.depcheckrc.json"], PACKAGES).scope).toBe("all");
+    expect(resolveAuditScope(["apps/hospitality/src/.depcheckrc"], PACKAGES).scope).toBe("all");
+  });
+
+  it("does not widen on a look-alike file name", () => {
+    expect(resolveAuditScope(["apps/hospitality/src/my.depcheckrc.json"], PACKAGES).scope).toBe(
+      "subset"
+    );
+  });
+
   it("widens to every package when a path names a package it does not know", () => {
     // A package added or removed by the diff itself: discovery on this commit
     // cannot be trusted to describe the audit the diff needs.
