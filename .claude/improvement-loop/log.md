@@ -1118,6 +1118,7 @@ A full `pnpm lint` first failed in `@mbe/agent-service` with `Cannot find module
 **Coverage before this fire:** 99.3% (146/147, uncovered `rialto-web *`), `coverage.mjs` exit 1 (breach). After `ledger.mjs record`: 100% (146/146).
 
 **Blockers / pipeline bugs:** none. Browser resolved (`chrome-headless-shell`), all three capture runs passed (hospitality had no planned routes — all auth-gated).
+
 ## 2026-11-28 — mbe-learning-loop
 
 **Sensors:** 19/19 available — ✅ Healthy (acmm L5 73/83, ciHealth 100% (1/1), mutationScore 98.21% PASS, 1 flaky (585213 runs), metricsFreshness 0 unhealthy, queueEfficiency composite 0.887).
@@ -1285,3 +1286,25 @@ Phase 3/4: no merge train (nothing enqueued). Worktree reap: 1 examined, 0 eligi
 **Regressions:**
 
 - review_coverage_trend: 0.348 (was 0.583, Δ-0.235) [high]
+
+## 2026-11-29 — mbe-ui-quality
+
+**State:** `source: branch` (`ui-quality/ledger` @ 812cb35, merged `origin/main` fe1aad1; resolved `metrics/ui-quality-ledger.jsonl` by rule).
+
+**Routes:** 40 due / 39 captured / 39 audited (rialto-web 36, hospitality 3, marketing 0 — no marketing routes planned). 33 rows `unreachable:auth`, 1 `unreachable:build` — `rialto-web *` (catch-all, `no-fixture`; all three app builds green).
+
+**Judging:** rubric v2. 0 unjudged, 0 dropped tells. 0 judged tells — all 39 routes viewed (desktop + mobile) and judged clean. Mechanical: 0 findings. Non-rubric observations (no tell id, not filed): `components/chalkboard` mobile — chalkboard inner panel overflows its frame on the right; `components/textarea` mobile — full-page capture paints only the first viewport, rest blank (likely capture artifact); ambient canvas demos (champagne, contour, ember, constellation) capture as empty frames.
+
+**Calibration:** stamp `failed` — `calibration-status` exit 1 on the first query (key claude-opus-5-5 / r2: agreement 0.30, 3 inversions vs pass mark 0.80 / 0). No calibrate, no `rate.mjs pairs`/`record`.
+
+**Rubric migration:** `findings.mjs migrate --from 1 --to 2` — 0 rekeyed, 0 retired.
+
+**Filing: STOPPED.** `findings.mjs plan` exit 2 — 5 `ui-quality`-labelled issues unknown to the findings ledger, titles match no current finding: #10523, #10524, #10525, #10526, #10527 (all `feat(rialto): restyle …`, closed `completed` today). It wrote `findings.escalation.json`; opened escalation **#10577** (`ui-quality`, `needs-review`). Recovery is the Owner's: remove the `ui-quality` label from those five (or retitle), then close #10577. 0 created, 0 reopened, 0 commented. 0 seeds. Labelled-issue read: 46 issues, one page.
+
+**Fix PR:** none — filing stopped before planning.
+
+**P1 SLA:** skipped (filing stopped at plan exit 2 → step 7).
+
+**Coverage before this fire:** 100% (146/146), `coverage.mjs` exit 0. After `ledger.mjs record`: 100% (146/146).
+
+**Blockers / pipeline bugs:** none. Browser resolved (`chrome-headless-shell`), all three capture runs passed.
