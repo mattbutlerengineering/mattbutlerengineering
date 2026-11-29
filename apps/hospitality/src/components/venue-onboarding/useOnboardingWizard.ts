@@ -1,4 +1,4 @@
-import { useReducer, useCallback, useMemo } from "react";
+import { useReducer, useCallback, useEffect, useMemo } from "react";
 import type {
   OperatingHours,
   CreateVenueRequest,
@@ -25,6 +25,11 @@ import {
 import { draftFromTemplate, resizeDraft, type TemplateId } from "./floor-plan-templates.js";
 import type { RoomSizeId } from "../floor-plan/room-templates.js";
 import { INITIAL_LAUNCH_PROGRESS, type LaunchProgress } from "./launch-sequence.js";
+import {
+  clearOnboardingDraft,
+  loadOnboardingDraft,
+  saveOnboardingDraft,
+} from "./onboarding-draft-storage.js";
 
 export const TOTAL_STEPS = 6;
 
@@ -119,6 +124,78 @@ const INITIAL_STATE: OnboardingWizardState = {
   slugStatus: "idle",
   launch: INITIAL_LAUNCH_PROGRESS,
 };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A stored value only replaces a default when it has the shape the step reads; else the default stays. */
+function restoreKey<K extends keyof OnboardingWizardData>(
+  stored: Record<string, unknown>,
+  key: K,
+  fallback: OnboardingWizardData[K],
+  hasShape: (value: Record<string, unknown>) => boolean = () => true
+): OnboardingWizardData[K] {
+  const value = stored[key];
+  if (!isRecord(value) || !hasShape(value)) return fallback;
+  return { ...fallback, ...value };
+}
+
+function restoreData(stored: Record<string, unknown>): OnboardingWizardData {
+  const base = INITIAL_STATE.data;
+  return {
+    basicInfo: restoreKey(
+      stored,
+      "basicInfo",
+      base.basicInfo,
+      (v) => typeof v.name === "string" && typeof v.slug === "string"
+    ),
+    locationTime: restoreKey(stored, "locationTime", base.locationTime),
+    operatingHours: restoreKey(stored, "operatingHours", base.operatingHours),
+    settings: restoreKey(stored, "settings", base.settings),
+    floorPlan: restoreKey(stored, "floorPlan", base.floorPlan, (v) => Array.isArray(v.tables)),
+    hoursDraft: restoreKey(
+      stored,
+      "hoursDraft",
+      base.hoursDraft,
+      (v) => Array.isArray(v.services) && Array.isArray(v.days)
+    ),
+  };
+}
+
+/**
+ * The launch resume point only: which writes already happened. Whether one is in flight or failed
+ * belongs to the page that was just closed, so those fields start clear and Retry works as usual.
+ */
+function restoreLaunch(stored: Record<string, unknown>): LaunchProgress {
+  const names = Array.isArray(stored.createdTableNames)
+    ? stored.createdTableNames.filter((n): n is string => typeof n === "string")
+    : [];
+  const id = (value: unknown): string | null => (typeof value === "string" ? value : null);
+  return {
+    ...INITIAL_LAUNCH_PROGRESS,
+    venueId: id(stored.venueId),
+    floorPlanId: id(stored.floorPlanId),
+    hoursSaved: stored.hoursSaved === true,
+    sectionsDone: stored.sectionsDone === true,
+    membershipDone: stored.membershipDone === true,
+    createdTableNames: names,
+  };
+}
+
+/** The stored draft if there is a usable one, else the blank wizard. */
+function initState(userId: string | undefined): OnboardingWizardState {
+  const draft = userId === undefined ? null : loadOnboardingDraft(userId);
+  const inRange = (n: number) => Number.isInteger(n) && n >= 1 && n <= TOTAL_STEPS;
+  if (!draft || !inRange(draft.step) || !inRange(draft.highestStepReached)) return INITIAL_STATE;
+  return {
+    ...INITIAL_STATE,
+    step: draft.step,
+    highestStepReached: Math.max(draft.highestStepReached, draft.step),
+    data: restoreData(draft.data),
+    launch: restoreLaunch(draft.launch),
+  };
+}
 
 /** Recompute validation errors for the wizard's current step. Pure. */
 function runStepValidation(state: OnboardingWizardState): {
@@ -363,8 +440,35 @@ export interface OnboardingWizardResult {
   actions: OnboardingWizardActions;
 }
 
-export function useOnboardingWizard(): OnboardingWizardResult {
-  const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
+/**
+ * `userId` scopes the persisted draft to the signed-in user. Without one (not signed in, or an
+ * auth user with no id) nothing is read or written, so no draft can ever cross accounts.
+ */
+export function useOnboardingWizard(userId?: string): OnboardingWizardResult {
+  const [state, dispatch] = useReducer(reducer, userId, initState);
+
+  // Persist as the owner goes, so a failed submit, a reload or a navigation away loses nothing
+  // (#10567). Once Launch has activated the plan the venue exists and the draft is spent.
+  useEffect(() => {
+    if (userId === undefined) return;
+    if (state.launch.activated) {
+      clearOnboardingDraft();
+      return;
+    }
+    saveOnboardingDraft(userId, {
+      step: state.step,
+      highestStepReached: state.highestStepReached,
+      data: { ...state.data },
+      launch: {
+        venueId: state.launch.venueId,
+        floorPlanId: state.launch.floorPlanId,
+        hoursSaved: state.launch.hoursSaved,
+        sectionsDone: state.launch.sectionsDone,
+        membershipDone: state.launch.membershipDone,
+        createdTableNames: state.launch.createdTableNames,
+      },
+    });
+  }, [userId, state.step, state.highestStepReached, state.data, state.launch]);
 
   const setStepData = useCallback(
     <K extends keyof OnboardingWizardData>(step: K, data: OnboardingWizardData[K]) => {

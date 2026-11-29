@@ -18,6 +18,11 @@ vi.mock("../hooks/useVenues.js", () => ({
   useVenues: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
 }));
 
+// The wizard provider scopes its saved draft to the signed-in user.
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ user: { id: "user-a" } }),
+}));
+
 // The rialto dist is not built during unit tests, so mock it to lightweight
 // semantic elements — mirrors the pattern used across the hospitality suite.
 vi.mock("@mattbutlerengineering/rialto", () => ({

@@ -25,7 +25,7 @@ vi.mock("react-router", async () => {
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({
     accessToken: "mock-token",
-    user: { name: "Test User" },
+    user: { id: "user-a", name: "Test User" },
     signOut: vi.fn(),
   }),
 }));
@@ -890,6 +890,38 @@ describe("VenueOnboardingPage", () => {
 
     expect(mockRefetchVenues).not.toHaveBeenCalled();
     expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  // #10567: a failed create-venue submit, then a reload, must not send the owner back to a blank form.
+  it("#10567: after a failed submit and a reload, every answer is still there and a retry creates the venue", async () => {
+    mockVenuesCreate.mockRejectedValueOnce(new Error("Network down"));
+
+    const first = renderPage();
+    advanceToLaunchStep("Choose Blank", "Rosa's Table");
+    fireEvent.click(screen.getByText("Launch Venue"));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Network down");
+    });
+    first.unmount();
+
+    mockVenuesCreate.mockResolvedValueOnce(makeVenue("venue-1"));
+    mockFloorPlansCreate.mockResolvedValueOnce(makeFloorPlan("plan-1", "venue-1"));
+    mockFloorPlansSetActive.mockResolvedValueOnce(makeFloorPlan("plan-1", "venue-1", true));
+    mockVenuesFixture = [{ id: "venue-1" }];
+
+    renderPage();
+    // Back on the Launch review, not step 1 with an empty form.
+    fireEvent.click(screen.getByText("Launch Venue"));
+    await waitFor(() => {
+      expect(mockFloorPlansSetActive).toHaveBeenCalledOnce();
+    });
+
+    expect(mockVenuesCreate).toHaveBeenCalledTimes(2);
+    expect(mockVenuesCreate.mock.calls[1]?.[0]).toMatchObject({
+      name: "Rosa's Table",
+      slug: "rosas-table",
+      ianaTimezone: "America/New_York",
+    });
   });
 
   it("M8: retry after a mid-table failure issues no second venue/floor-plan POST and resumes at the first uncreated table", async () => {
