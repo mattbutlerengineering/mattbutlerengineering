@@ -547,7 +547,8 @@ export function extractScheduleCrons(source) {
  * supported:
  *   - `min hour * * *` (fixed minute+hour, every day) -> 1
  *   - `min hour * * <dow>` (fixed day-of-week, not `*`) -> 7
- * Multiple schedule entries, wildcard/step/list fields, or any dom/month
+ *   - `min * * * *` (hourly) -> 1/24; `min *\/N * * *` -> N/24
+ * Multiple schedule entries, list/range fields, or any dom/month
  * constraint return `null` (undeterminable).
  *
  * @param {string[]} crons
@@ -561,7 +562,15 @@ export function estimateCronPeriodDays(crons) {
   const [minute, hour, dom, month, dow] = fields;
 
   const isFixed = (field) => /^\d+$/.test(field);
-  if (!isFixed(minute) || !isFixed(hour) || dom !== "*" || month !== "*") return null;
+  if (!isFixed(minute) || dom !== "*" || month !== "*") return null;
+
+  // Sub-daily: `*` (hourly) or `*/N` (every N hours), any weekday.
+  if (hour === "*" || /^\*\/\d+$/.test(hour)) {
+    if (dow !== "*") return null;
+    const step = hour === "*" ? 1 : Number(hour.slice(2));
+    return step >= 1 && step <= 23 ? step / 24 : null;
+  }
+  if (!isFixed(hour)) return null;
 
   if (dow === "*") return 1;
   return isFixed(dow) ? 7 : null;

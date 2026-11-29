@@ -12,7 +12,7 @@ These run on every push or pull request and gate merges.
 | `deploy-static.yml`   | push to main | Deploy static sites to Cloudflare Workers                  |
 | `deploy-services.yml` | push to main | Deploy API services to DigitalOcean App Platform           |
 | `pulumi-up.yml`       | push to main | Apply infrastructure changes via Pulumi                    |
-| `release.yml`         | hourly cron  | Publish packages (changesets)                              |
+| `release.yml`         | hourly cron  | Open the changesets version PR (no publish)                |
 | `merge-queue.yml`     | PR, schedule | Manage merge queue and conflict detection                  |
 | `post-merge.yml`      | push to main | Post-merge reconciliation (dep-graph, schema baselines)    |
 

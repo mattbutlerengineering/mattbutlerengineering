@@ -1189,8 +1189,41 @@ describe("estimateCronPeriodDays", () => {
     expect(estimateCronPeriodDays([])).toBeNull();
   });
 
-  it("returns null for a step/wildcard hour (sub-daily cadence, not supported)", () => {
-    expect(estimateCronPeriodDays(["0 */6 * * *"])).toBeNull();
+  it("estimates 1/24 day for an hourly cron (fixed minute, wildcard hour)", () => {
+    expect(estimateCronPeriodDays(["17 * * * *"])).toBe(1 / 24);
+  });
+
+  it("estimates N/24 days for a step-hour cron", () => {
+    expect(estimateCronPeriodDays(["0 */6 * * *"])).toBe(6 / 24);
+    expect(estimateCronPeriodDays(["5 */1 * * *"])).toBe(1 / 24);
+  });
+
+  it("returns null for a malformed or non-step hour field", () => {
+    expect(estimateCronPeriodDays(["0 */0 * * *"])).toBeNull();
+    expect(estimateCronPeriodDays(["0 1-5 * * *"])).toBeNull();
+    expect(estimateCronPeriodDays(["0 1,5 * * *"])).toBeNull();
+  });
+
+  it("returns null for a wildcard-hour cron with a dom/month/dow constraint", () => {
+    expect(estimateCronPeriodDays(["17 * * * 1"])).toBeNull();
+    expect(estimateCronPeriodDays(["17 * 1 * *"])).toBeNull();
+  });
+
+  it("flags an hourly cron whose last scheduled run is stale as overdue", () => {
+    const nowMs = Date.parse("2026-11-28T12:00:00Z");
+    const periodDays = estimateCronPeriodDays(["17 * * * *"]);
+    const stale = classifyRunRecency({
+      lastRunAt: "2026-11-27T12:00:00Z",
+      periodDays,
+      nowMs,
+    });
+    expect(stale.status).toBe("overdue");
+    const fresh = classifyRunRecency({
+      lastRunAt: "2026-11-28T11:17:00Z",
+      periodDays,
+      nowMs,
+    });
+    expect(fresh.status).toBe("fresh");
   });
 
   it("returns null for a wildcard minute", () => {
