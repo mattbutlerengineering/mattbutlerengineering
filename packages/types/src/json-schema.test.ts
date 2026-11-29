@@ -100,6 +100,15 @@ describe("JSON Schema generation (toFastifyJsonSchema)", () => {
         expect.objectContaining({ type: "object", additionalProperties: expect.any(Object) })
       );
     });
+
+    it("keeps VenueGroup.settings open too (#10623)", () => {
+      const { properties } = venueGroupJsonSchema as unknown as {
+        properties: Record<string, { anyOf?: unknown[] }>;
+      };
+      expect(properties.settings?.anyOf).toContainEqual(
+        expect.objectContaining({ type: "object", additionalProperties: expect.any(Object) })
+      );
+    });
   });
 
   describe("specific schema $id values", () => {

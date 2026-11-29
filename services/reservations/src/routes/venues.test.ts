@@ -1840,6 +1840,20 @@ describe("Venue Routes", () => {
           );
           expect(response.json().data.settings).toEqual(settings);
         });
+
+        // #10623: the nullable record must serialize as null, not be dropped or coerced to {}.
+        it("answers a venue with null settings as settings: null", async () => {
+          vi.mocked(venueService.getById).mockResolvedValueOnce({ ...mockVenue, settings: null });
+
+          const response = await app.inject({
+            method: "GET",
+            url: "/api/v1/venues/venue-123",
+            headers: { "x-auth-bypass": "true" },
+          });
+
+          expect(response.statusCode).toBe(200);
+          expect(response.json().data.settings).toBeNull();
+        });
       });
     });
 
