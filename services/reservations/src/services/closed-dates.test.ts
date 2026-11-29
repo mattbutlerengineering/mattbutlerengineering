@@ -20,10 +20,10 @@ vi.mock("./database.js", async () => {
 
 vi.mock("@mbe/availability", async (importOriginal) => {
   const actual = await importOriginal<typeof Engine>();
-  return { ...actual, listSlots: vi.fn(actual.listSlots) };
+  return { ...actual, shadowListSlots: vi.fn(actual.shadowListSlots) };
 });
 
-import { listSlots } from "@mbe/availability";
+import { shadowListSlots as listSlots } from "@mbe/availability";
 import { availabilityService, type ListingOptions } from "./availability.js";
 import { prisma } from "./database.js";
 
