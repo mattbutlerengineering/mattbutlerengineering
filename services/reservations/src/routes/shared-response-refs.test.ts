@@ -21,8 +21,8 @@ vi.mock("../services/database.js", async () => {
   return createMockDatabaseService();
 });
 
-import { registerSchemas } from "../schemas/index.js";
-import { holdRoutes, HoldSchema } from "./holds.js";
+import { registerSchemas, HoldSchema } from "../schemas/index.js";
+import { holdRoutes } from "./holds.js";
 import { createMockReservation } from "../test/mocks.js";
 
 const apps: FastifyInstance[] = [];
@@ -106,7 +106,6 @@ describe("shared response refs for Reservation and ReservationHold", () => {
     const app = Fastify({ logger: false });
     apps.push(app);
     registerSchemas(app);
-    app.addSchema(HoldSchema);
     const confirmBody = { data: reservation, manageToken: "tok-1" };
     const holdBody = { data: hold };
     await app.register(

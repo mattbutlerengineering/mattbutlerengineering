@@ -29,22 +29,42 @@ const fakeDateAvailability = {
   slotsCount: 5,
 };
 
+// The staff holds methods validate success bodies against the endpoint
+// definition's schemas, so these fakes are complete wire bodies.
 const fakeHold = {
   id: "h1",
   venueId: "v1",
   tableId: "t1",
-  guestId: "g1",
   date: "2026-06-01",
-  startTime: "19:00",
+  startTime: "2026-06-01T19:00:00.000Z",
+  endTime: "2026-06-01T20:30:00.000Z",
   partySize: 2,
-  expiresAt: "2026-06-01T20:00:00Z",
-  status: "ACTIVE",
+  sessionId: "sess-abc",
+  expiresAt: "2026-06-01T19:10:00.000Z",
+  createdAt: "2026-06-01T19:00:00.000Z",
 };
 
 const fakeReservation = {
   id: "r1",
-  venueId: "v1",
+  date: "2026-06-01",
+  startTime: "2026-06-01T19:00:00.000Z",
+  endTime: "2026-06-01T20:30:00.000Z",
+  partySize: 2,
   status: "CONFIRMED",
+  notes: null,
+  cancellationReason: null,
+  cancellationNote: null,
+  occasion: null,
+  seatingPreference: null,
+  guestName: null,
+  guestEmail: null,
+  guestPhone: null,
+  guestId: "g1",
+  userId: null,
+  tableId: "t1",
+  venueId: "v1",
+  createdAt: "2026-06-01T18:00:00.000Z",
+  updatedAt: "2026-06-01T18:00:00.000Z",
 };
 
 describe("AvailabilityClient", () => {

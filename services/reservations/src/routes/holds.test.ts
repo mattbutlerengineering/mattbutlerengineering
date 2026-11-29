@@ -841,6 +841,136 @@ describe("Hold Routes", () => {
     });
   });
 
+  // #10611: the wire contract the typed definitions must keep byte-for-byte.
+  describe("wire contract pins (#10611)", () => {
+    const CREATE_PAYLOAD = {
+      venueId: "venue-123",
+      date: "2024-02-15",
+      time: "2024-02-15T18:00:00.000Z",
+      partySize: 4,
+    };
+
+    it("create echoes the caller's x-session-id on the response", async () => {
+      vi.mocked(holdService.create).mockResolvedValue({ success: true, hold: mockHold });
+
+      const response = await authInject({
+        method: "POST",
+        url: HOLDS_URL,
+        headers: { "x-session-id": "session-abc" },
+        payload: CREATE_PAYLOAD,
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.headers["x-session-id"]).toBe("session-abc");
+    });
+
+    it("create keeps the per-route rate limit of 20 a minute", async () => {
+      vi.mocked(holdService.create).mockResolvedValue({ success: true, hold: mockHold });
+
+      const response = await authInject({
+        method: "POST",
+        url: HOLDS_URL,
+        headers: { "x-session-id": "session-abc" },
+        payload: CREATE_PAYLOAD,
+      });
+
+      expect(response.headers["x-ratelimit-limit"]).toBe("20");
+    });
+
+    it("create drops a column the contract does not list", async () => {
+      vi.mocked(holdService.create).mockResolvedValue({
+        success: true,
+        hold: { ...mockHold, internalNote: "never on the wire" } as typeof mockHold,
+      });
+
+      const response = await authInject({
+        method: "POST",
+        url: HOLDS_URL,
+        payload: CREATE_PAYLOAD,
+      });
+
+      expect(JSON.parse(response.body)).toEqual({ data: mockHold });
+    });
+
+    it("create answers 422 with a problem body when the party does not fit", async () => {
+      vi.mocked(holdService.create).mockResolvedValue({
+        success: false,
+        error: "Party does not fit at any table",
+        partyDoesNotFit: true,
+      });
+
+      const response = await authInject({
+        method: "POST",
+        url: HOLDS_URL,
+        payload: CREATE_PAYLOAD,
+      });
+
+      expect(response.statusCode).toBe(422);
+      expect(JSON.parse(response.body)).toMatchObject({
+        status: 422,
+        detail: "Party does not fit at any table",
+      });
+    });
+
+    it("release answers exactly { success: true }", async () => {
+      vi.mocked(holdService.release).mockResolvedValue(true);
+
+      const response = await authInject({
+        method: "DELETE",
+        url: HOLD_URL,
+        headers: { "x-session-id": "session-abc" },
+      });
+
+      expect(JSON.parse(response.body)).toEqual({ success: true });
+    });
+
+    it("confirm answers 201 with data and manageToken only", async () => {
+      vi.mocked(confirmHold).mockResolvedValue({ success: true, reservation: mockReservation });
+
+      const response = await authInject({
+        method: "POST",
+        url: CONFIRM_URL,
+        headers: { "x-session-id": "session-abc" },
+        payload: { guestName: "John Doe", guestEmail: "john@example.com" },
+      });
+
+      const body = JSON.parse(response.body);
+      expect(Object.keys(body).sort()).toEqual(["data", "manageToken"]);
+      expect(body.data).toEqual(mockReservation);
+    });
+
+    it("a non-venue-member gets a 403 problem body on GET", async () => {
+      const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
+      const scoped = await buildApp({
+        logger: false,
+        venueMembershipLookup: lookup,
+        services: { holdService },
+      });
+      await scoped.ready();
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: {
+          sub: "auth0|staff-member",
+          iss: "https://test.auth0.com/",
+          aud: "https://api.example.com",
+          exp: Math.floor(Date.now() / 1000) + 3600,
+          iat: Math.floor(Date.now() / 1000),
+          permissions: [],
+        },
+        protectedHeader: { alg: "RS256" },
+      } as never);
+
+      const response = await scoped.inject({
+        method: "GET",
+        url: HOLD_URL,
+        headers: { authorization: "Bearer staff-token" },
+      });
+      await scoped.close();
+
+      expect(response.statusCode).toBe(403);
+      expect(JSON.parse(response.body)).toMatchObject({ status: 403, title: "Forbidden" });
+    });
+  });
+
   // #4487: /api/v1/holds is the STAFF surface. This service's own CLAUDE.md
   // contract is "all /api/v1/* routes require a JWT except /api/v1/availability",
   // and holds was silently exempt — the live public booking widget called it
