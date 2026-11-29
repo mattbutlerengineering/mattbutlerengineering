@@ -1,12 +1,3 @@
-## 2026-11-14 — mbe-learning-loop
-
-**Sensors:** 16/18 available (`e2eStability` not available; `queueEfficiency` query failed — `GET /repos/.../pulls/8576: fetch failed`). Status: ✅ Healthy. acmm L5 73/84, ciHealth 96% (24/25), mutationScore 99.07% PASS, flakyTests 0/13830, metricsFreshness 0 unhealthy (all 10 watched metrics fresh).
-**Regressions:** 0 detected, 0 issues created.
-**Verifications:** 5 checked (issues closed in last 48h: #8849, #8845, #8841, #8824, #8797) — 0 verified, 0 failed, 5 skipped (no matching verifier for labels / no completed CI runs / lighthouse inventory unavailable to verify against). Nothing reopened.
-**Skill proposals:** 0 (Saturday — Friday-only).
-**Threshold notes:** auto-tuner applied 1 adjustment (acmm headroom 1.662 → 1.674). 30d fix-effectiveness 6/123 (4.9%) looks low but is dominated by `skip` outcomes (115/123) from verifier data gaps, not actual fix failures — not treated as a fix-strategy signal this run. 30d false-positive rate (wontfix+invalid / created) 14/200 = 7.0%, well under the 30% loosen-threshold; issue-feedback budgets unchanged (all 7 categories <40% rejected, budget=3 each).
-**Notes:** GitHub GraphQL 403s (expected in CCR sessions, #5958) forced `queue-efficiency` and `collect-ai-issue-feedback.mjs`'s linked-PR lookup onto REST fallbacks; both degraded gracefully, no action needed.
-
 ## 2026-11-15 — mbe-evening (implement-queue)
 
 Phase 0 preflight: `main` green (0 failures in last 5 `gh run list` entries; `CI Gate` present and `success` on head `c581f21`). No `in-progress` issues from another session. None of the 6 open PRs belong to this queue (3 are `auto-merge`-labeled metrics/audit PRs from other automations with no linked issue; the other 3 carry `needs-review` and close issues that don't carry this queue's state labels) — nothing to gate or merge-train this run.
@@ -1264,3 +1255,12 @@ Phase 3/4: no merge train (nothing enqueued). Worktree reap: 1 examined, 0 eligi
 ### Skipped Issues
 
 0 (`agent-skip` label: empty). (5 `ready` issues were judgment-skipped this cycle, not `agent-skip` — see Implement-queue iteration, Phase 1, above.)
+
+## 2026-11-29
+
+**queueEfficiency:** composite 0.905 (baseline n/a) — 1 regression(s) detected
+**Difficulty distribution:** size:xl:15, size:l:30, size:xs:66, size:m:64, size:s:92
+**Issues filed:** 1
+**Regressions:**
+
+- review_coverage_trend: 0.348 (was 0.583, Δ-0.235) [high]
