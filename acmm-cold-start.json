@@ -70,5 +70,14 @@
     "test_passed": false,
     "install_passed": true,
     "commit": "ae62ee9ad13753d9c84ef0bcd19ce14cd90846bc"
+  },
+  {
+    "ts": "2026-11-29T15:01:26Z",
+    "install_seconds": 17,
+    "test_seconds": 330,
+    "total_seconds": 347,
+    "test_passed": false,
+    "install_passed": true,
+    "commit": "bf8219175a8d8eee0aafd0ad6e42e3e325bf8cf0"
   }
 ]
