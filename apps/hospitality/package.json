@@ -96,6 +96,11 @@
       "limit": "3.2 kB"
     },
     {
+      "name": "Gate walkthrough page (lazy chunk: the controls, the gate stepper, the per-gate panel and its fact lines, ADR-043, #10474; 3.01 kB (3,010 B) brotlied measured; the three.js scene is a separate chunk with its own budget)",
+      "path": "dist/assets/AvailabilityWalkPage-*.js",
+      "limit": "3.5 kB"
+    },
+    {
       "name": "Day drawer (a chunk of its own once the Calendar page and Explain this day both load it, #10047; 13.85 kB measured: code that was inside the Calendar page's chunk, not new weight)",
       "path": "dist/assets/AvailabilityDayDrawer-*.js",
       "limit": "14.8 kB"

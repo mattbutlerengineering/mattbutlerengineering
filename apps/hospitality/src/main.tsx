@@ -131,6 +131,9 @@ const AvailabilityExplainPage = lazy(() =>
     default: m.AvailabilityExplainPage,
   }))
 );
+const AvailabilityWalkPage = lazy(() =>
+  import("./pages/AvailabilityWalkPage.js").then((m) => ({ default: m.AvailabilityWalkPage }))
+);
 const AvailabilityGuidePage = lazy(() =>
   import("./pages/AvailabilityGuidePage.js").then((m) => ({ default: m.AvailabilityGuidePage }))
 );
@@ -518,6 +521,15 @@ const router = createBrowserRouter(
                   element: (
                     <Suspense fallback={<LoadingPage />}>
                       <AvailabilityExplainPage />
+                    </Suspense>
+                  ),
+                },
+                {
+                  // Read by a Host too: the walk is read-only (ADR-043).
+                  path: "explain/walk",
+                  element: (
+                    <Suspense fallback={<LoadingPage />}>
+                      <AvailabilityWalkPage />
                     </Suspense>
                   ),
                 },

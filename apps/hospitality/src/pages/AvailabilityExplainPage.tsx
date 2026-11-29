@@ -16,6 +16,8 @@ import {
   availabilityPath,
   EXPLAIN_PARTY_MAX,
   readExplainAddress,
+  walkPathForTime,
+  type WalkChannel,
 } from "../components/availability/availability-address.js";
 import { minuteText } from "../components/availability/closure-band.js";
 import { DayBody } from "../components/availability/AvailabilityDayDrawer.js";
@@ -227,6 +229,8 @@ function TraceResult(props: {
                       time={time}
                       date={result.serviceDate}
                       isManager={isManager}
+                      partySize={result.partySize}
+                      channel={result.channel}
                     />
                   ))}
                 </ul>
@@ -243,8 +247,10 @@ function TimeRow(props: {
   readonly time: TracedTime;
   readonly date: string;
   readonly isManager: boolean;
+  readonly partySize: number;
+  readonly channel: WalkChannel;
 }) {
-  const { time, date, isManager } = props;
+  const { time, date, isManager, partySize, channel } = props;
   const { t } = useTranslation();
   const format = useVenueFormat();
   const label = minuteText(time.minute, t, format);
@@ -274,6 +280,13 @@ function TimeRow(props: {
           {linkText}
         </Link>
       )}
+      <Link
+        to={walkPathForTime({ date, minute: time.minute, partySize, channel })}
+        className={styles.link}
+        aria-label={t("availabilityExplain.walkLabel", { time: label })}
+      >
+        {t("availabilityExplain.walk")}
+      </Link>
     </li>
   );
 }

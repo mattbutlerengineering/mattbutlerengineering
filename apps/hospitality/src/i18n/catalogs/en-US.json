@@ -3441,6 +3441,8 @@
     "title": "Explain this day",
     "description": "What the rules do on one date, and why each time is or is not bookable.",
     "open": "Explain this day",
+    "walk": "Walk",
+    "walkLabel": "Walk {{time}} through the gates",
     "guideLink": "Open Explain this day for any date",
     "dateLabel": "Date",
     "partySizeLabel": "Party size",
@@ -3500,6 +3502,153 @@
       "pacing": {
         "venue": "Pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over.",
         "service": "{{service}} pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over."
+      }
+    }
+  },
+  "availabilityWalk": {
+    "title": "Walk a request through the gates",
+    "description": "Replay one booking request gate by gate, and see which setting decided each step.",
+    "back": "Back to Explain this day",
+    "timeLabel": "Time",
+    "channelLabel": "Booked by",
+    "channel": {
+      "online": "Online guest",
+      "phone": "Phone"
+    },
+    "loading": "Walking the request through the gates",
+    "loadError": "Couldn't walk this request",
+    "pastDate": "This date has passed. The walk uses today's rules and skips the booking window, so guests may not have been offered this time.",
+    "gatesLabel": "The eight gates",
+    "hint": "Use the arrow keys to move between gates.",
+    "previous": "Previous gate",
+    "next": "Next gate",
+    "panelHeading": "Gate {{index}} of {{total}}: {{name}}",
+    "checkedHeading": "What was checked",
+    "settingHeading": "The setting",
+    "resultHeading": "Result",
+    "reasonCode": "Reason code",
+    "noSetting": "No screen edits this rule yet.",
+    "stepLabel": "{{name}}, {{status}}",
+    "edit": {
+      "closures": "Edit closures",
+      "regularHours": "Edit regular hours",
+      "bookingRules": "Edit booking rules",
+      "floorPlan": "Edit the floor plan",
+      "calendar": "Open this day in the Calendar"
+    },
+    "summary": {
+      "available": "{{time}} for a party of {{partySize}} is bookable. It passed every gate.",
+      "unavailable": "{{time}} for a party of {{partySize}} is not bookable. It stopped at {{gate}}: {{reason}}.",
+      "needsOverride": "{{time}} for a party of {{partySize}} needs a staff override. It reached a limit at {{gate}}: {{reason}}."
+    },
+    "status": {
+      "pass": "Passed",
+      "stop": "Stopped here",
+      "soft": "Limit reached, needs an override",
+      "skipped": "Skipped",
+      "not_reached": "Not reached"
+    },
+    "skipped": {
+      "phone_channel": "Phone bookings skip this gate.",
+      "not_supplied": "Not checked in this walk, because it depends on a guest.",
+      "no_service_at_time": "No service runs at this time."
+    },
+    "gate": {
+      "venue_gate": {
+        "name": "Venue",
+        "checked": "Booking and this channel are switched on."
+      },
+      "booking_window": {
+        "name": "Booking window",
+        "checked": "The date is released, past the minimum notice and inside how far ahead guests can book."
+      },
+      "resolve_day": {
+        "name": "The day's hours",
+        "checked": "The date's special hours or the weekly schedule give the day's services."
+      },
+      "service_filter": {
+        "name": "Service",
+        "checked": "A service takes this channel and the party fits its range."
+      },
+      "seating_times": {
+        "name": "Seating times",
+        "checked": "The time is inside service hours and, for online guests, on the seating grid."
+      },
+      "blocks": {
+        "name": "Blocks",
+        "checked": "No closure covers this time."
+      },
+      "guest_access": {
+        "name": "Guest access",
+        "checked": "The guest is allowed in and is under the booking cap."
+      },
+      "capacity": {
+        "name": "Capacity",
+        "checked": "A table is free for the whole turn and pacing allows the covers."
+      }
+    },
+    "code": {
+      "booking_off": "booking is switched off for this channel",
+      "not_released": "the date is not released yet",
+      "too_soon": "it is inside the minimum notice",
+      "too_far": "it is further ahead than guests can book",
+      "closed": "the venue is closed that day",
+      "channel_not_offered": "no service takes this channel",
+      "party_size": "the party is larger than the maximum",
+      "outside_service": "the time is outside service hours or off the seating grid",
+      "after_last_seating": "it is after the last seating",
+      "blocked": "a closure covers this time",
+      "members_only": "the service is for members only",
+      "guest_cap": "the guest is at the booking cap",
+      "no_table": "no table is free",
+      "pacing": "pacing would be exceeded"
+    },
+    "fact": {
+      "none": "None",
+      "yes": "Yes",
+      "no": "No",
+      "channel": "Channel",
+      "earliest": "Earliest booking",
+      "latestLocalDate": "Latest date",
+      "services": "Services that day",
+      "serviceName": "Service",
+      "partySize": "Party size",
+      "maxPartySize": "Largest party",
+      "minute": "Time",
+      "opensAt": "Opens",
+      "lastSeatingAt": "Last seating",
+      "closesAt": "Closes",
+      "gridChecked": "Seating grid checked",
+      "targetKind": "Closure applies to",
+      "from": "Closed from",
+      "to": "Closed until",
+      "audienceAllowed": "Audience allowed",
+      "underCap": "Under the booking cap",
+      "tableIssue": "Table problem",
+      "pacingScope": "Pacing limit set on",
+      "pacingLimit": "Covers allowed",
+      "pacingCovers": "Covers already booked",
+      "pacingWindowMinutes": "Pacing window in minutes"
+    },
+    "value": {
+      "channel": {
+        "online": "Online",
+        "phone": "Phone"
+      },
+      "targetKind": {
+        "venue": "The venue",
+        "service": "A service",
+        "booking": "Booking",
+        "tables": "Tables"
+      },
+      "pacingScope": {
+        "venue": "The venue",
+        "service": "A service"
+      },
+      "tableIssue": {
+        "conflict": "Every suitable table is booked",
+        "table_blocked": "Tables are blocked",
+        "table_unavailable": "No table is available"
       }
     }
   },

@@ -22,6 +22,7 @@ export type RailKey =
   | "availabilityHub.routes.bookingRules"
   | "availabilityHub.routes.calendar"
   | "availabilityHub.routes.history"
+  | "availabilityExplain.title"
   | "availabilityHub.guide.title";
 
 /** A fixed node is named by a catalog key; a record (a service, a schedule, a plan) by its name. */
@@ -159,6 +160,11 @@ export function buildAvailabilityRail(input: RailInput): RailGroup[] {
           to: availabilityPath({ view: "history" }),
         },
         {
+          id: "explain",
+          label: { key: "availabilityExplain.title" },
+          to: availabilityPath({ view: "explain" }),
+        },
+        {
           id: "help",
           label: { key: "availabilityHub.guide.title" },
           to: GUIDE_PATH,
@@ -207,6 +213,10 @@ export function selectedRailId(
   groups.forEach((g) => visit(g.nodes));
   const found = (best as { id: string } | null)?.id ?? null;
   if (found) return found;
+  // The gate walkthrough is a page inside Explain (ADR-043), so Explain stays selected on it.
+  if (pathname === normalPath(availabilityPath({ view: "walk" })) && hasNode(groups, "explain")) {
+    return "explain";
+  }
   // Today's Schedules layer edits the weekly hours, regular and seasonal alike (until #9944 S6).
   const tab = isTodaysPage(location.pathname) ? parseAvailabilityEntry(params).tab : undefined;
   if (tab === "schedules" && hasNode(groups, "hours")) return "hours";

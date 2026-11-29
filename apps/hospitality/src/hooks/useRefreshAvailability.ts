@@ -4,6 +4,7 @@ import {
   AVAILABILITY_CONFIG_QUERY_KEY,
   AVAILABILITY_DAYS_QUERY_KEY,
   AVAILABILITY_DAY_TRACE_QUERY_KEY,
+  AVAILABILITY_WALK_QUERY_KEY,
 } from "./useAvailability.js";
 
 /**
@@ -16,5 +17,6 @@ export function useRefreshAvailability(): () => void {
     void queryClient.invalidateQueries({ queryKey: [AVAILABILITY_CONFIG_QUERY_KEY] });
     void queryClient.invalidateQueries({ queryKey: [AVAILABILITY_DAYS_QUERY_KEY] });
     void queryClient.invalidateQueries({ queryKey: [AVAILABILITY_DAY_TRACE_QUERY_KEY] });
+    void queryClient.invalidateQueries({ queryKey: [AVAILABILITY_WALK_QUERY_KEY] });
   }, [queryClient]);
 }
