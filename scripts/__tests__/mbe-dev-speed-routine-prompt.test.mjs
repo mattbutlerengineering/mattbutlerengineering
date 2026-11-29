@@ -73,12 +73,15 @@ describe("docs/routines/mbe-dev-speed.md", () => {
     expect(block).not.toMatch(/file a `ready` issue/);
   });
 
-  it("holds the merge hand-off while main is red or a deploy is undeployed", () => {
+  it("holds the merge hand-off while main is red or a deploy is stuck", () => {
     const hold = block.indexOf("check the hand-off hold");
     const handOff = block.indexOf("When the hold is clear");
     expect(hold).toBeGreaterThan(-1);
     expect(handOff).toBeGreaterThan(hold);
-    expect(block).toContain("`deploys.undeployed` is above 0, do NOT post `reviewed-merge:`");
+    expect(block).toContain("`deploys.oldestUndeployedMin` is greater than `deploys.leadP90`");
+    expect(block).toContain("held #PR (main red)");
+    expect(block).toContain("held #PR (deploy stuck)");
+    expect(block).toContain("do NOT post `reviewed-merge:`");
     expect(block).toContain("Never call the merge endpoint and never enable auto-merge yourself.");
   });
 
