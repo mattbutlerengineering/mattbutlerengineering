@@ -1,8 +1,13 @@
 /// <reference types="@testing-library/jest-dom/vitest" />
-import { expect, vi } from "vitest";
+import { afterEach, expect, vi } from "vitest";
 import * as jestDomMatchers from "@testing-library/jest-dom/matchers";
 
 expect.extend(jestDomMatchers);
+
+// Anything persisted to localStorage (the onboarding draft, #10567) must not leak into the next test.
+afterEach(() => {
+  if (typeof window !== "undefined") window.localStorage.clear();
+});
 
 // axe's label-content-name-mismatch (WCAG 2.5.3) measures glyphs on a 2D canvas to skip
 // icon-font ligatures. jsdom has no canvas: the rule throws, lands in `incomplete`, and
