@@ -21,7 +21,7 @@
 
 import { execFile } from "node:child_process";
 import { readdirSync, existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -37,9 +37,44 @@ const DIRS = ["apps", "packages", "services", "tools"];
 export const DEPCHECK_SPEC = "depcheck@1.4.7";
 
 /**
+ * The one `npx` call this gate makes (#10009).
+ *
+ * `npx <spec> <pkg> --json` per package paid npm's resolution twice over:
+ * measured on this workspace, `npx depcheck@1.4.7 --help` is 4.7s of pure npm
+ * startup against 4.4s for depcheck's whole analysis of a package, so 28
+ * packages spent more time resolving the tool than auditing. npm exec installs
+ * the pinned spec once and prepends its `node_modules/.bin` to PATH, so a
+ * child `node -e` can hand back the absolute path of depcheck's own entry
+ * point through node's resolver; every audit then spawns that file directly.
+ *
+ * Resolution stays a single serial call, which is also what #10226 needs: a
+ * cold `~/.npm/_npx` must be populated once, not by 4 concurrent installers
+ * racing in the same directory.
+ */
+export const RESOLVE_SNIPPET = [
+  "const { delimiter, resolve: r } = require('node:path');",
+  "const roots = (process.env.PATH || '').split(delimiter).filter(Boolean)",
+  ".map((d) => r(d, '..', '..'));",
+  // `process.stdout.write`, not `console.log`: this file is scanned by
+  // scripts/check-ai-antipatterns.mjs, whose `consoleLogs` ratchet counts the
+  // literal wherever it appears, quoted snippet included.
+  "process.stdout.write(require.resolve('depcheck/bin/depcheck.js', { paths: roots }) + '\\n');",
+].join("");
+
+export const RESOLVE_ARGS = [
+  "--yes",
+  "--package",
+  DEPCHECK_SPEC,
+  "--",
+  "node",
+  "-e",
+  RESOLVE_SNIPPET,
+];
+
+/**
  * How many packages are audited at once.
  *
- * One `npx depcheck` per package, in series, measured 149s over this
+ * One depcheck invocation per package, in series, measured 149s over this
  * workspace's 28 packages locally and 1m52s as ci.yml's `Dependency Sync`
  * step — nearly the whole of the former `repo-checks` job, and ~6% of a PR run's
  * runner minutes, which is what the fan-out wave's queue wait is drawn from
@@ -105,6 +140,26 @@ export function evaluateDepSync(outcomes) {
   };
 }
 
+/**
+ * The absolute path `RESOLVE_ARGS` printed, or null.
+ *
+ * npm writes its own notices (`npm warn exec ...`) to stdout, so the path is
+ * the last non-empty line, not the first. Anything that is not an absolute
+ * path is null rather than a guess: a wrong path here would spawn whatever
+ * else answers that name, which is the opposite of the exact-version pin.
+ *
+ * @param {string} stdout
+ * @returns {string | null}
+ */
+export function parseResolvedBin(stdout) {
+  const lines = String(stdout ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const last = lines[lines.length - 1];
+  return last && isAbsolute(last) ? last : null;
+}
+
 /** Walk apps/packages/services/tools for directories with a package.json. */
 function discoverPackages(root) {
   const found = [];
@@ -156,15 +211,19 @@ export async function auditPackages(items, audit, concurrency) {
  * off the rejection too, keeping classification on stdout exactly as the
  * serial version did.
  *
+ * `bin` is the entry point `resolveDepcheck` handed back, spawned directly: no
+ * shell (nothing here is a shell construct, and package paths stay literal)
+ * and no second npm resolution.
+ *
  * @param {{ label: string, path: string }} pkg
+ * @param {string} bin absolute path to depcheck's own entry point
  */
-async function auditPackage(pkg) {
+async function auditPackage(pkg, bin) {
   let stdout;
   let stderr;
   try {
-    ({ stdout, stderr } = await execFileAsync("npx", [DEPCHECK_SPEC, pkg.path, "--json"], {
+    ({ stdout, stderr } = await execFileAsync(bin, [pkg.path, "--json"], {
       encoding: "utf8",
-      shell: true,
       maxBuffer: 64 * 1024 * 1024,
     }));
   } catch (error) {
@@ -175,43 +234,56 @@ async function auditPackage(pkg) {
 }
 
 /**
- * Resolve depcheck once, serially, before the concurrent audits start (#10226).
- * On a cold runner the `~/.npm/_npx` cache has no depcheck, so concurrent
- * `npx` processes install it into the same directory at once and one reads a
- * package.json another is still writing (ERR_INVALID_PACKAGE_CONFIG). After
- * this call every audit is a cache hit.
+ * Install the pinned depcheck once, serially, and return the path the audits
+ * will spawn (#10226, #10009).
  *
- * @returns {Promise<{ ok: true } | { ok: false, reason: string }>}
+ * On a cold runner the `~/.npm/_npx` cache has no depcheck, so concurrent
+ * `npx` processes would install it into the same directory at once and one
+ * would read a package.json another is still writing
+ * (ERR_INVALID_PACKAGE_CONFIG). This call populates the cache, and its output
+ * is the entry point every later audit runs directly.
+ *
+ * Fail-closed, like every other outcome in this gate: a resolution that fails,
+ * prints nothing, or names a path that is not there returns `ok: false` and
+ * the caller exits non-zero. It never falls back to a different depcheck.
+ *
+ * @returns {Promise<{ ok: true, bin: string } | { ok: false, reason: string }>}
  */
-export async function primeDepcheck() {
+export async function resolveDepcheck() {
+  let stdout;
   try {
-    await execFileAsync("npx", [DEPCHECK_SPEC, "--version"], {
+    ({ stdout } = await execFileAsync("npx", RESOLVE_ARGS, {
       encoding: "utf8",
-      shell: true,
       maxBuffer: 64 * 1024 * 1024,
-    });
-    return { ok: true };
+    }));
   } catch (error) {
-    const detail = String(error?.stderr || error?.message || "").trim();
-    return { ok: false, reason: detail };
+    return { ok: false, reason: String(error?.stderr || error?.message || "").trim() };
   }
+  const bin = parseResolvedBin(stdout);
+  if (!bin) return { ok: false, reason: "Resolution printed no absolute path." };
+  if (!existsSync(bin)) return { ok: false, reason: `Resolved path is not there: ${bin}` };
+  return { ok: true, bin };
 }
 
 async function run() {
   const root = resolve(process.cwd());
   console.log("🔍 Starting Dependency Sync Audit...");
 
-  const primed = await primeDepcheck();
-  if (!primed.ok) {
+  const resolved = await resolveDepcheck();
+  if (!resolved.ok) {
     console.error(`❌ Could not resolve ${DEPCHECK_SPEC} before auditing — failing closed.`);
-    if (primed.reason) console.error(`   ${primed.reason}`);
+    if (resolved.reason) console.error(`   ${resolved.reason}`);
     process.exit(1);
   }
 
   const packages = discoverPackages(root);
   // Reported after the fan-out, in discovery order: interleaving 28 concurrent
   // audits' lines would make the log unreadable.
-  const audited = await auditPackages(packages, auditPackage, AUDIT_CONCURRENCY);
+  const audited = await auditPackages(
+    packages,
+    (pkg) => auditPackage(pkg, resolved.bin),
+    AUDIT_CONCURRENCY
+  );
   const outcomes = audited.map((entry) => entry.result);
 
   for (const { pkg, stdout, stderr, result } of audited) {
