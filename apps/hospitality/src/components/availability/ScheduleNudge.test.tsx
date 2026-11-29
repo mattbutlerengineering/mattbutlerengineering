@@ -46,7 +46,6 @@ function renderNudge(config: AvailabilityConfig = fixtureConfig(...SINGLE_DATES)
         state={{ config, version: 7, source: "rows" }}
         date={date}
         day={resolveDay({ timezone: FIXTURE_TIMEZONE, config }, date)}
-        onStale={vi.fn()}
       />
     </main>
   );

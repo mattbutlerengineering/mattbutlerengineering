@@ -251,7 +251,6 @@ describe("Use seasonal hours previews before saving (F-MS)", () => {
           dates={["2026-11-02", "2026-11-09"]}
           onClose={vi.fn()}
           onFinished={vi.fn()}
-          onStale={vi.fn()}
         />
       )
     );
@@ -453,7 +452,6 @@ describe("Retry in Use seasonal hours (#7982 review)", () => {
           dates={["2026-11-02", "2026-11-09"]}
           onClose={vi.fn()}
           onFinished={vi.fn()}
-          onStale={vi.fn()}
         />
       )
     );
@@ -486,7 +484,6 @@ describe("Use seasonal hours has no review step, so it does not promise one (#79
           dates={["2026-11-02", "2026-11-09"]}
           onClose={vi.fn()}
           onFinished={vi.fn()}
-          onStale={vi.fn()}
         />
       )
     );

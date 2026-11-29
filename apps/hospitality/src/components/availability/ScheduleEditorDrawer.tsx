@@ -25,6 +25,8 @@ import styles from "./ScheduleFormParts.module.css";
 export type { ScheduleEditorMode } from "./use-schedule-editor.js";
 
 export interface ScheduleEditorDrawerProps extends Omit<ScheduleEditorInput, "offerUndo"> {
+  /** Retries the config read from the conflict dialog; the saver already reloads on a lost race. */
+  readonly onStale: () => void;
   /** The reload of the config failed (the page's read); a conflict being reviewed says so. */
   readonly refreshError?: string | null;
 }

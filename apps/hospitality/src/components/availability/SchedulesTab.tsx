@@ -65,7 +65,7 @@ export function SchedulesTab(props: SchedulesTabProps) {
   const { t } = useTranslation();
   const offerUndo = useAvailabilityUndo();
   const usage = useUsageText(state.config);
-  const saver = useScheduleSave(onStale);
+  const saver = useScheduleSave();
   const [compareDirty, setCompareDirty] = useState(false);
   const [weekDirty, setWeekDirty] = useState(false);
   // Starting later…: Change regular week opens carrying the week form's draft.

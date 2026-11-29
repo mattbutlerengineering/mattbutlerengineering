@@ -13,8 +13,6 @@ export interface ClearChangesDialogProps {
   readonly onClose: () => void;
   /** The change was saved; the caller drops the selection. */
   readonly onFinished: () => void;
-  /** Someone else saved first: reload the config so the next try is against it. */
-  readonly onStale: () => void;
 }
 
 /**

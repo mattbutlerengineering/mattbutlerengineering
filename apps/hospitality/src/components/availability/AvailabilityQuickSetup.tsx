@@ -12,8 +12,6 @@ export interface AvailabilityQuickSetupProps {
   readonly venueId: string;
   /** The empty config the save is checked against (its `version` is the compare-and-set). */
   readonly state: AvailabilityConfigState;
-  /** Refetch the config; used after a lost race so the retry carries the winning version. */
-  readonly onStale: () => void;
   /**
    * The week was saved: the frame offers Undo under `title` and moves on (Regular hours returns
    * to the hub). Without it the card offers Undo itself.

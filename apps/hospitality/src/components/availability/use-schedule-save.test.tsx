@@ -9,7 +9,8 @@ const saveConfig = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useApiClient.js", () => ({
   useApiClient: () => ({ availability: { saveConfig } }),
 }));
-vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => vi.fn() }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 
 import { fixtureConfig } from "./resolved-day-fixtures.js";
 import { useScheduleSave } from "./use-schedule-save.js";
@@ -44,13 +45,12 @@ const winning = (id: string) => ({
 
 /** A hook whose first save lost a race the 409 described with `extra`. */
 async function refused(extra: Record<string, unknown>) {
-  const onStale = vi.fn();
-  const hook = renderHook(() => useScheduleSave(onStale), { wrapper });
+  const hook = renderHook(() => useScheduleSave(), { wrapper });
   saveConfig.mockRejectedValueOnce(problem("version-conflict", extra));
   await act(async () => {
     expect(await hook.result.current.save("venue-1", STATE, CHANGES, "keep")).toBeNull();
   });
-  return { ...hook, onStale };
+  return hook;
 }
 
 describe("useScheduleSave", () => {
@@ -61,13 +61,14 @@ describe("useScheduleSave", () => {
 
   it("keeps what the 409 said: the winning change, the changes since and the version", async () => {
     const changesSince = { total: 1, changes: [winning("chg-8")] };
-    const { result, onStale } = await refused({
+    const { result } = await refused({
       currentVersion: 8,
       winningChange: winning("chg-8"),
       changesSince,
     });
     expect(saveConfig.mock.calls[0]![1].expectedVersion).toBe(7);
-    expect(onStale).toHaveBeenCalledTimes(1);
+    // A refused save still reloads, through the saver.
+    expect(refresh).toHaveBeenCalledTimes(1);
     expect(result.current.conflicted).toBe(true);
     expect(result.current.conflict).toEqual({
       winningChange: winning("chg-8"),
@@ -84,7 +85,7 @@ describe("useScheduleSave", () => {
   });
 
   it("has no overwrite: no form reaches one, and the saver owns Overwrite", () => {
-    const { result } = renderHook(() => useScheduleSave(vi.fn()), { wrapper });
+    const { result } = renderHook(() => useScheduleSave(), { wrapper });
     expect("overwrite" in result.current).toBe(false);
   });
 });

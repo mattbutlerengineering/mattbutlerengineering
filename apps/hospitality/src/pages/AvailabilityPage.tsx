@@ -392,11 +392,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
       <Stack gap="md">
         {pageHeader(null)}
         {isManager ? (
-          <AvailabilityQuickSetup
-            venueId={selectedVenueId}
-            state={config.data}
-            onStale={() => void config.refetch()}
-          />
+          <AvailabilityQuickSetup venueId={selectedVenueId} state={config.data} />
         ) : team?.viewerRole ? (
           <Text variant="body" color="secondary">
             {t("availability.quickSetup.hostEmpty")}
@@ -604,7 +600,6 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
             dates={selection}
             onClose={() => setSelectionAction(null)}
             onFinished={finishSelectionAction}
-            onStale={() => void config.refetch()}
           />
           <ClearChangesDialog
             open={selectionAction === "clear"}
@@ -613,7 +608,6 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
             dates={selection}
             onClose={() => setSelectionAction(null)}
             onFinished={finishSelectionAction}
-            onStale={() => void config.refetch()}
           />
         </>
       )}

@@ -36,7 +36,8 @@ vi.mock("../../hooks/useClosures.js", () => ({
   useCreateClosures: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }) }));
-vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => vi.fn() }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 vi.mock("./AvailabilityGuestPreview.js", () => ({ AvailabilityGuestPreview: () => null }));
 vi.mock("../../contexts/VenueContext.js", () => ({
   useVenue: () => ({
@@ -223,12 +224,12 @@ describe("AvailabilityDayDrawer: Remove and Edit in Why this day (#7981)", () =>
         winningChange: null,
       },
     });
-    const { onFinished, onStale } = renderDrawer();
+    const { onFinished } = renderDrawer();
     fireEvent.click(screen.getByRole("button", { name: /Remove special hours/ }));
     fireEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" })
     );
-    await waitFor(() => expect(onStale).toHaveBeenCalledOnce());
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
     expect(onFinished).not.toHaveBeenCalled();
   });
 

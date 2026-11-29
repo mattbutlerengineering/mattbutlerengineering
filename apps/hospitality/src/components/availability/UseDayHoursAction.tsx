@@ -12,7 +12,6 @@ export interface UseDayHoursActionProps {
   readonly date: string;
   /** The change was saved; the drawer closes. */
   readonly onFinished: () => void;
-  readonly onStale: () => void;
   /** An editor is open, or a reload is due: saving now would conflict with a save of ours. */
   readonly waiting?: boolean;
   /** The element that says why the action is waiting. */
@@ -31,7 +30,7 @@ export interface UseDayHoursActionProps {
  * the version on hand.
  */
 export function UseDayHoursAction(props: UseDayHoursActionProps) {
-  const { venueId, state, timezone, date, onFinished, onStale, closedReason } = props;
+  const { venueId, state, timezone, date, onFinished, closedReason } = props;
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const closedId = useId();
@@ -67,7 +66,6 @@ export function UseDayHoursAction(props: UseDayHoursActionProps) {
             setOpen(false);
             onFinished();
           }}
-          onStale={onStale}
         />
       )}
     </>

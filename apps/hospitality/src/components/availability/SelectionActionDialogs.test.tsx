@@ -87,7 +87,6 @@ describe("ClearChangesDialog", () => {
             dates={[FIXTURE_DATE, OTHER]}
             onClose={onClose}
             onFinished={onFinished}
-            onStale={vi.fn()}
           />
         </main>
       </ToastProvider>
@@ -122,7 +121,6 @@ describe("ClearChangesDialog", () => {
             dates={[FIXTURE_DATE, OTHER, "2026-11-01", "2026-11-02"]}
             onClose={vi.fn()}
             onFinished={vi.fn()}
-            onStale={vi.fn()}
           />
         </main>
       </ToastProvider>
@@ -187,7 +185,6 @@ describe("UseScheduleDialog", () => {
             dates={[FIXTURE_DATE, OTHER]}
             onClose={vi.fn()}
             onFinished={onFinished}
-            onStale={vi.fn()}
           />
         </main>
       </ToastProvider>

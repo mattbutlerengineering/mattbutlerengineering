@@ -293,8 +293,7 @@ describe("AvailabilityHoursPage", () => {
         },
       })
     );
-    const refresh = vi.fn();
-    const { router, update } = renderPage(scopeOf({ refresh }));
+    const { router, update } = renderPage(scopeOf());
     fireEvent.click(lunchMonday());
     fireEvent.click(saveButton());
     await waitFor(() => expect(refresh).toHaveBeenCalled());

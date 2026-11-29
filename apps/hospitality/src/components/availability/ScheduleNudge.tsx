@@ -15,7 +15,6 @@ export interface ScheduleNudgeProps {
   readonly state: AvailabilityConfigState;
   readonly date: string;
   readonly day: ResolvedDay;
-  readonly onStale: () => void;
   /** An editor is open, or a reload is due: the nudge's save would conflict with a save of ours. */
   readonly waiting?: boolean;
   /** The element that says why the nudge is waiting. */
@@ -29,11 +28,11 @@ export interface ScheduleNudgeProps {
  * still follows the regular week.
  */
 export function ScheduleNudge(props: ScheduleNudgeProps) {
-  const { venueId, state, date, day, onStale, waiting = false, reasonId } = props;
+  const { venueId, state, date, day, waiting = false, reasonId } = props;
   const { t } = useTranslation();
   const format = useVenueFormat();
   const offerUndo = useAvailabilityUndo();
-  const saver = useScheduleSave(onStale);
+  const saver = useScheduleSave();
 
   const weekday = weekdayIndexOf(date);
   const onRegular = state.config.schedules.find((s) => s.id === day.scheduleId)?.isRegular === true;

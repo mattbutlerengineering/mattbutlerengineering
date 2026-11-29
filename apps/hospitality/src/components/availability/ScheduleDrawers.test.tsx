@@ -1,4 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { AvailabilityConfig, AvailabilityConfigState } from "@mbe/types";
 
@@ -201,7 +204,7 @@ describe("schedule drawers", () => {
       );
       fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(props.onStale).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
 
       // The refetch lands: the colleague's Brunch is now in the schedule.
       rerender(
@@ -244,7 +247,7 @@ describe("schedule drawers", () => {
       );
       fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(props.onStale).toHaveBeenCalled());
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
       rerender(
         <main>
           <ScheduleEditorDrawer {...props} state={stateOf(withBrunch(opened), 8)} />
@@ -278,7 +281,7 @@ describe("schedule drawers", () => {
       );
       fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(props.onStale).toHaveBeenCalled());
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
       rerender(
         <main>
           <ScheduleEditorDrawer {...props} state={stateOf(latest, 8)} />
@@ -519,11 +522,11 @@ describe("schedule drawers", () => {
     it("two no-end regular week changes: Reapply keeps the Manager's rows and says the week was replaced", async () => {
       const opened = tueSat();
       save.mockRejectedValueOnce(conflict());
-      const { props, rerenderWith } = renderWeek(opened);
+      const { rerenderWith } = renderWeek(opened);
       fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
       fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-02" } });
       fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
-      await waitFor(() => expect(props.onStale).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
 
       rerenderWith(autumnRegular(opened), 8);
       fireEvent.click(await screen.findByRole("button", { name: "Review their change" }));
@@ -557,11 +560,11 @@ describe("schedule drawers", () => {
           problemDetails: { ...conflict().problemDetails, currentVersion: 8 },
         })
       );
-      const { props, rerenderWith } = renderWeek(opened);
+      const { rerenderWith } = renderWeek(opened);
       fireEvent.click(screen.getByRole("button", { name: "Remove service 1" }));
       fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-02" } });
       fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
-      await waitFor(() => expect(props.onStale).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
       rerenderWith(withBrunch(opened), 8);
       const overwrite = await screen.findByRole("button", { name: "Overwrite" });
       expect(overwrite).toBeDisabled();
@@ -583,7 +586,7 @@ describe("schedule drawers", () => {
         target: { value: "Winter" },
       });
       fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
-      await waitFor(() => expect(props.onStale).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
       rerenderWith(tueSat(), 8);
       fireEvent.click(await screen.findByRole("button", { name: "Review their change" }));
       fireEvent.click(screen.getByRole("button", { name: "Start over" }));
@@ -788,7 +791,7 @@ describe("schedule drawers", () => {
       fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
       fireEvent.change(screen.getByLabelText("Ending"), { target: { value: "2026-11-30" } });
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(props.onStale).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
 
       rerenderWith(withBrunch(opened), 8);
       fireEvent.click(await screen.findByRole("button", { name: "Review their change" }));
@@ -807,7 +810,7 @@ describe("schedule drawers", () => {
     it("New seasonal hours: Reapply my changes saves the draft against the winning version", async () => {
       const opened = fixtureConfig();
       save.mockRejectedValueOnce(conflict());
-      const { props, rerenderWith } = renderNew("new", opened);
+      const { rerenderWith } = renderNew("new", opened);
       fireEvent.change(screen.getByRole("textbox", { name: /Seasonal hours name/ }), {
         target: { value: "Pop-up" },
       });
@@ -815,7 +818,7 @@ describe("schedule drawers", () => {
       fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
       fireEvent.change(screen.getByLabelText("Ending"), { target: { value: "2026-11-30" } });
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(props.onStale).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
       rerenderWith(withBrunch(opened), 8);
       fireEvent.click(await screen.findByRole("button", { name: "Review their change" }));
       fireEvent.click(screen.getByRole("button", { name: "Reapply my changes" }));
@@ -827,11 +830,11 @@ describe("schedule drawers", () => {
     it("Duplicate: a colleague deleting the original does not stop the copy being saved", async () => {
       const opened = fixtureConfig();
       save.mockRejectedValueOnce(conflict());
-      const { props, rerenderWith } = renderNew("duplicate", opened);
+      const { rerenderWith } = renderNew("duplicate", opened);
       fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
       fireEvent.change(screen.getByLabelText("Ending"), { target: { value: "2026-11-30" } });
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(props.onStale).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
       const deleted = {
         ...opened,
         schedules: opened.schedules.map((x) => ({ ...x, archivedAt: "2026-10-26T00:00:00Z" })),

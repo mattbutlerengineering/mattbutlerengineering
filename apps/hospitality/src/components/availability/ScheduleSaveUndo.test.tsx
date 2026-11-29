@@ -221,7 +221,6 @@ describe("Undo after a schedule save", () => {
           state={{ ...state, config: fixtureConfig(...singleDates) }}
           date={FIXTURE_DATE}
           day={resolveFixtureDay(...singleDates)}
-          onStale={vi.fn()}
         />
       </main>
     );

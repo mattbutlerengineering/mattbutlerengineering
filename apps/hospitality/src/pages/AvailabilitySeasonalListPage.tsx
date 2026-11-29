@@ -109,7 +109,7 @@ function SeasonalList({ venueId, state, scope, address }: ListProps) {
   const { t } = useTranslation();
   const { config } = state;
   const usage = useUsageText(config);
-  const saver = useScheduleSave(scope.refresh);
+  const saver = useScheduleSave();
   const [deleting, setDeleting] = useState<Schedule | null>(null);
   const serviceDate = useMemo(
     () => currentServiceDate(config, scope.timezone, new Date()),

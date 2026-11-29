@@ -1,4 +1,7 @@
 import { beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 import { render, screen, within, fireEvent, waitFor } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, DateRule } from "@mbe/types";
@@ -134,12 +137,12 @@ describe("AvailabilityDayDrawer: use another day's hours (#7981)", () => {
         winningChange: null,
       },
     });
-    const { onFinished, onStale } = renderDrawer({ extraSchedule: true });
+    const { onFinished } = renderDrawer({ extraSchedule: true });
     await openCopyFrom(/Use seasonal hours/);
     fireEvent.click(screen.getByRole("combobox", { name: "Seasonal hours" }));
     fireEvent.click(screen.getByRole("option", { name: "Summer hours" }));
     fireEvent.click(screen.getByRole("button", { name: "Apply to 1 date" }));
-    await waitFor(() => expect(onStale).toHaveBeenCalledOnce());
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
     expect(onFinished).not.toHaveBeenCalled();
   });
 
