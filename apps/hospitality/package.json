@@ -146,9 +146,14 @@
       "limit": "3.9 kB"
     },
     {
-      "name": "Compare services (lazy chunk: one service across all hours, availability-hub E4.7; 2.96 kB gzipped measured)",
-      "path": "dist/assets/CompareServices-*.js",
-      "limit": "3.2 kB"
+      "name": "Seasonal hours list page (lazy chunk: the list, delete confirm and compare link, availability-hub E4.5; 1.84 kB (1,837 B) brotlied measured)",
+      "path": "dist/assets/AvailabilitySeasonalListPage-*.js",
+      "limit": "2.2 kB"
+    },
+    {
+      "name": "Seasonal compare page (lazy chunk: the page frame and Compare services, which only this page loads since the Schedules tab was deleted, availability-hub E4.7; 3.3 kB brotlied measured)",
+      "path": "dist/assets/AvailabilitySeasonalComparePage-*.js",
+      "limit": "3.9 kB"
     },
     {
       "name": "Form conflict dialog (lazy chunk shared by the schedule editors and Compare services, availability-hub E4.7; 5.32 kB gzipped measured)",
