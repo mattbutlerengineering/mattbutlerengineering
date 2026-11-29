@@ -46,10 +46,13 @@ describe("text fields match the Input remap", () => {
     expect(body(css("TextArea"), ".textarea:hover")).toContain("var(--rialto-input-border-hover)");
     expect(body(css("Autocomplete"), ".input:hover")).toContain("var(--rialto-input-border-hover)");
   });
-  it("NumberInput control hover border is the Input plum", () => {
-    expect(body(css("NumberInput"), ".control:hover")).toContain(
-      "var(--rialto-input-border-hover)"
-    );
+  it("NumberInput field hover border is the Input plum", () => {
+    expect(body(css("NumberInput"), ".input:hover")).toContain("var(--rialto-input-border-hover)");
+  });
+  it("NumberInput focus ring is gold, and red only in the error state", () => {
+    const source = css("NumberInput");
+    expect(body(source, ".control:focus-within")).toContain("var(--rialto-accent)");
+    expect(body(source, ".error .control:focus-within")).toContain("var(--rialto-error)");
   });
 });
 

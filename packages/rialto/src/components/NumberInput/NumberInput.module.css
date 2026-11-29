@@ -21,10 +21,6 @@
   transition: box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
-.control:hover {
-  border-color: var(--rialto-input-border-hover);
-}
-
 .control:focus-within {
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow:
@@ -132,6 +128,10 @@
   width: 30px;
 }
 
+.input:hover {
+  border-color: var(--rialto-input-border-hover);
+}
+
 .input::selection {
   background: var(--rialto-input-selection-bg);
   color: var(--rialto-input-selection-text);
@@ -166,11 +166,7 @@
   border-color: var(--rialto-error);
 }
 
-.error .control:hover {
-  border-color: var(--rialto-input-border-hover);
-}
-
-.control:focus-within {
+.error .control:focus-within {
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow:
     0 0 0 2px var(--rialto-surface),
