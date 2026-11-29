@@ -161,10 +161,13 @@ test("venue onboarding journey against the live site", async ({ page }) => {
       createdVenueNames.push(`${venueName}-bootstrap`);
       expect(first.status).toBe(201);
 
-      // The invariant: the relaxation is for the FIRST venue only.
+      // #10445 / ADR-020: bootstrapping seeds the creator as the venue owner, and
+      // an owner or manager of an existing venue may open another (up to the
+      // per-account cap). The second create must therefore succeed; refusal is
+      // reserved for identities holding only lower-role memberships.
       const second = await createVenueAs(nonAdmin.accessToken, `${venueName}-second`);
       createdVenueNames.push(`${venueName}-second`);
-      expect(second.status).toBe(403);
+      expect(second.status).toBe(201);
     },
     // Unset credentials record this step `blocked`, not `failed` (#4527):
     // E2E_NONADMIN_AUTH_EMAIL/PASSWORD need an Auth0 account only a human can
