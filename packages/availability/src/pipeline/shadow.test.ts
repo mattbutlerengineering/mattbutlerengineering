@@ -1,8 +1,8 @@
 import type { AvailabilityConfig } from "@mbe/types";
 import { describe, expect, it, vi } from "vitest";
-import type { BookingSnapshot, Verdict } from "../slots.js";
+import { listSlots, type BookingSnapshot, type Slot, type Verdict } from "../slots.js";
 import { runPipeline, type PipelineResult } from "./run-pipeline.js";
-import { pipelineDisagreement, shadowJudge } from "./shadow.js";
+import { pipelineDisagreement, shadowJudge, shadowListSlots, slotDisagreement } from "./shadow.js";
 
 const NOW = new Date("2026-11-06T12:00:00Z");
 
@@ -132,5 +132,62 @@ describe("shadowJudge", () => {
     });
     expect(verdict).toEqual({ kind: "ok" });
     expect(log).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("slotDisagreement / shadowListSlots", () => {
+  it("returns listSlots unchanged and stays silent when the pipeline agrees", () => {
+    const log = vi.fn();
+    const slots = shadowListSlots(snapshot, "2026-11-06", 2, "online", NOW, log);
+    expect(slots).toEqual(listSlots(snapshot, "2026-11-06", 2, "online", NOW));
+    expect(slots.length).toBeGreaterThan(0);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("logs each slot the pipeline disagrees on, and still returns the legacy slots", () => {
+    const log = vi.fn();
+    const slots = shadowListSlots(snapshot, "2026-11-06", 2, "online", NOW, log, () =>
+      result({ outcome: "unavailable", code: "closed" })
+    );
+    expect(slots).toEqual(listSlots(snapshot, "2026-11-06", 2, "online", NOW));
+    expect(log).toHaveBeenCalledTimes(slots.length);
+    expect(log.mock.calls[0]?.[0]).toMatchObject({ reason: expect.stringMatching(/slot/) });
+  });
+
+  it("maps legacy no_table and pacing reasons to pipeline codes", () => {
+    const slot = (s: Partial<Slot>): Slot => ({
+      start: start("01:00"),
+      serviceDate: "2026-11-06",
+      minute: 1020,
+      venueServiceId: "vs-dinner",
+      tables: [],
+      available: false,
+      ...s,
+    });
+    expect(
+      slotDisagreement(
+        slot({ reason: "no_table" }),
+        result({ outcome: "unavailable", code: "no_table" })
+      )
+    ).toBeNull();
+    expect(
+      slotDisagreement(
+        slot({ reason: "pacing" }),
+        result({ outcome: "unavailable", code: "pacing", softLimits: ["pacing"] })
+      )
+    ).toBeNull();
+    expect(slotDisagreement(slot({ reason: "pacing" }), result({ outcome: "available" }))).toMatch(
+      /slot/
+    );
+    expect(slotDisagreement(slot({ available: true }), result({}))).toBeNull();
+  });
+
+  it("never throws when the pipeline throws", () => {
+    const log = vi.fn();
+    const slots = shadowListSlots(snapshot, "2026-11-06", 2, "online", NOW, log, () => {
+      throw new Error("boom");
+    });
+    expect(slots.length).toBeGreaterThan(0);
+    expect(log.mock.calls[0]?.[0].reason).toMatch(/threw/);
   });
 });
