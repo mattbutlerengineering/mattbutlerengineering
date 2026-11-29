@@ -86,9 +86,21 @@ describe("PromptBar", () => {
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 
+  it("stops a generation clicked within 500ms of page load when no submit was recorded", () => {
+    const onStop = vi.fn();
+    const now = vi.spyOn(performance, "now");
+    now.mockReturnValue(100);
+    render(<PromptBar {...defaultProps} isStreaming={true} onStop={onStop} />);
+    fireEvent.click(screen.getByRole("button", { name: /stop/i }));
+    expect(onStop).toHaveBeenCalledTimes(1);
+    now.mockRestore();
+  });
+
   it("does not abort when the second click of a double-click lands on Stop", () => {
     const onSubmit = vi.fn();
     const onStop = vi.fn();
+    const now = vi.spyOn(performance, "now");
+    now.mockReturnValue(5_000);
     function Harness() {
       const [streaming, setStreaming] = useState(false);
       return (
@@ -116,6 +128,7 @@ describe("PromptBar", () => {
     expect(onSubmit).toHaveBeenCalledWith("a 500-row table of users");
     expect(onStop).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /stop/i })).toBeDefined();
+    now.mockRestore();
   });
 
   it("stops a generation after the double-click window", () => {
