@@ -23,6 +23,7 @@ vi.mock("../../hooks/useTables.js", () => ({
 vi.mock("../../hooks/useAvailabilityPreview.js", () => ({
   useAvailabilityPreview: () => ({ result: null, isFetching: false, error: null, retry: () => {} }),
 }));
+vi.mock("../../hooks/useViewport.js", () => ({ useViewport: () => "phone" }));
 import type * as Rialto from "@mattbutlerengineering/rialto";
 vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
   ...(await importOriginal<typeof Rialto>()),
@@ -31,7 +32,7 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
 
 import { demoDraft } from "./quick-setup-demo.fixture.js";
 import { draftToConfig, type ServiceDraft } from "./quick-setup-draft.js";
-import { RegularWeekPanel } from "./RegularWeekPanel.js";
+import { ChangeRegularWeekDrawer } from "./ChangeRegularWeekDrawer.js";
 
 /**
  * What a refused save does to the DATA in the weekly form (availability-hub E4.3). These were
@@ -78,19 +79,20 @@ const refusal = (currentVersion: number) =>
 
 const panel = (state: AvailabilityConfigState, onStale: () => void) => (
   <main>
-    <RegularWeekPanel
+    <ChangeRegularWeekDrawer
+      initialStartsOn="2026-10-25"
+      onClose={vi.fn()}
       venueId="venue-1"
       state={state}
       today={TODAY}
       onStale={onStale}
-      onStartLater={vi.fn()}
     />
   </main>
 );
 
 const dayOf = (service: string, day: string) => {
-  const line = screen.getByRole("button", { name: new RegExp(`^${service}, `) });
-  if (line.getAttribute("aria-expanded") === "false") fireEvent.click(line);
+  const line = screen.queryByRole("button", { name: new RegExp(`^${service}, `) });
+  if (line?.getAttribute("aria-expanded") === "false") fireEvent.click(line);
   return within(screen.getByRole("group", { name: `${service} runs on` })).getByRole("checkbox", {
     name: day,
   });
@@ -115,13 +117,13 @@ async function loseTheRace() {
   const onStale = vi.fn();
   const utils = render(panel(stateOf(week(), 7), onStale));
   fireEvent.click(dayOf("Dinner", "Tuesday"));
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
   await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   utils.rerender(panel(stateOf(lunchWithoutMonday(), 8), onStale));
   return { ...utils, onStale };
 }
 
-describe("RegularWeekPanel after a refused save: what happens to the hours", () => {
+describe("ChangeRegularWeekDrawer after a refused save: what happens to the hours", () => {
   beforeAll(() => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
   });
@@ -144,13 +146,13 @@ describe("RegularWeekPanel after a refused save: what happens to the hours", () 
     expect(dayOf("Lunch", "Monday")).not.toBeChecked();
     expect(dayOf("Lunch", "Tuesday")).toBeChecked();
     // Still an unsaved edit: the Manager checks the result, then saves.
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Save/ })).toBeEnabled();
   });
 
   it("the save that follows a Reapply is checked against the latest version", async () => {
     await loseTheRace();
     await answer("Reapply my changes");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
     expect(save.mock.calls[1]![0].body.expectedVersion).toBe(8);
   });
@@ -163,8 +165,6 @@ describe("RegularWeekPanel after a refused save: what happens to the hours", () 
       screen.getByRole("button", { name: /^Dinner, 5:00 PM–11:00 PM · Tue–Sun/ })
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Lunch, 11:30 AM–3:00 PM · Tue–Fri/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
     expect(save).toHaveBeenCalledTimes(1);
   });
 
@@ -172,7 +172,7 @@ describe("RegularWeekPanel after a refused save: what happens to the hours", () 
     const { rerender, onStale } = await loseTheRace();
     await answer("Reapply my changes");
     save.mockRejectedValueOnce(refusal(9));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
     expect(save.mock.calls[1]![0].body.expectedVersion).toBe(8);
     rerender(panel(stateOf(lunchWedToFri(), 9), onStale));
@@ -184,7 +184,7 @@ describe("RegularWeekPanel after a refused save: what happens to the hours", () 
     expect(dayOf("Lunch", "Wednesday")).toBeChecked();
 
     save.mockResolvedValueOnce({ version: 10, changeId: "chg-10" });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
     expect(save.mock.calls[2]![0].body.expectedVersion).toBe(9);
   });
