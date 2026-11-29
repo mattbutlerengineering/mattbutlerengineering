@@ -1,7 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { Reservation } from "@mbe/types";
 import type { PublicVenueConfig } from "@mbe/types";
-import { buildReservationIcs } from "./ics.js";
+import { buildReservationIcs, downloadIcsFile } from "./ics.js";
 
 const FIXED_NOW = new Date("2026-01-10T12:00:00.000Z");
 
@@ -230,5 +230,33 @@ describe("buildReservationIcs", () => {
         process.env.TZ = originalTz;
       }
     });
+  });
+});
+
+describe("downloadIcsFile", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    URL.createObjectURL = vi.fn(() => "blob:ics");
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("does not revoke the object URL before the click has had a chance to start the download", () => {
+    // The browser's download manager reads the blob a moment after
+    // `anchor.click()` returns, not before it — revoking synchronously
+    // loses the browser's only reference to the blob's bytes (#9996-style
+    // race; same failure mode documented in docs/assembly-line/index.html).
+    downloadIcsFile("BEGIN:VCALENDAR\r\nEND:VCALENDAR", "reservation.ics");
+
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+
+    vi.runAllTimers();
+
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:ics");
   });
 });
