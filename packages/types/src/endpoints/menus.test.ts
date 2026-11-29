@@ -1,4 +1,5 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
+import type { ProblemDetails } from "../api.js";
 import { z } from "zod";
 import { menuEndpoints, MENUS_PREFIX } from "./menus.js";
 import {
@@ -8,7 +9,6 @@ import {
   type EndpointRouteGeneric,
   type EndpointSuccess,
 } from "./define.js";
-import type { ProblemDetails } from "../api.js";
 import {
   MenuItemSchema,
   MenuSchema,
@@ -73,17 +73,16 @@ function _typeLevelAssertions(): void {
     query: { venueId: string };
     body: { ids: string[] };
   }>();
-  // A body-less 204 declares no Reply, so the route's 404 problem still type-checks.
-  expectTypeOf<EndpointRouteGeneric<typeof e.delete>>().toEqualTypeOf<{
-    Params: { menuId: string };
-    Querystring: { venueId: string };
-  }>();
-  expectTypeOf<EndpointRouteGeneric<typeof e.get>["Reply"]>().toEqualTypeOf<
-    { data: MenuWithSections } | ProblemDetails
-  >();
+  // A body-less 204 maps to `undefined`, so `reply.code(204).send()` type-checks.
+  expectTypeOf<EndpointRouteGeneric<typeof e.delete>["Reply"][204]>().toEqualTypeOf<undefined>();
+  expectTypeOf<
+    EndpointRouteGeneric<typeof e.get>["Reply"][keyof EndpointRouteGeneric<typeof e.get>["Reply"]]
+  >().toEqualTypeOf<{ data: MenuWithSections } | ProblemDetails>();
 
   // A handler reply that mismatches the declared schema fails tsc.
-  type SectionReply = EndpointRouteGeneric<typeof e.reorderSections>["Reply"];
+  type SectionReply = EndpointRouteGeneric<
+    typeof e.reorderSections
+  >["Reply"][keyof EndpointRouteGeneric<typeof e.reorderSections>["Reply"]];
   const items = {} as { data: MenuItem[] };
   // @ts-expect-error — items are not sections
   const _wrongSchema: SectionReply = items;
@@ -118,9 +117,10 @@ describe("menuEndpoints", () => {
     }
   });
 
-  it("declares no error status: the routes declared none, so problem bodies stay unserialized", () => {
+  it("declares every error status as a problem response, so an undeclared status fails tsc", () => {
     for (const def of Object.values(e)) {
-      expect(Object.keys(def.responses)).toHaveLength(1);
+      const responses = Object.values(def.responses);
+      expect(responses.filter((r) => !("kind" in r))).toHaveLength(1);
     }
   });
 

@@ -326,6 +326,60 @@ describe("Hold Routes", () => {
       });
     });
 
+    // Wire pin (#10616): the gate-422 carries exactly its rejection's members
+    // beside the RFC 7807 fields; a member leaking across rejections, or one
+    // dropped by the response serializer, fails here.
+    it.each([
+      [
+        "outside-availability",
+        { code: "outside-availability", reason: "outside_service" } as const,
+        "Outside Availability",
+        { code: "outside-availability", reason: "outside_service" },
+      ],
+      [
+        "date-mismatch",
+        { code: "date-mismatch", serviceDate: "2024-02-14" } as const,
+        "Date Mismatch",
+        { code: "date-mismatch", serviceDate: "2024-02-14" },
+      ],
+      [
+        "soft-limit",
+        { code: "soft-limit", limits: ["after_last_seating"] } as const,
+        "Soft Limit",
+        { code: "soft-limit", limits: ["after_last_seating"] },
+      ],
+    ])(
+      "pins the exact 422 wire body for a %s rejection",
+      async (_name, rejection, title, members) => {
+        vi.mocked(holdService.create).mockResolvedValue({
+          success: false,
+          error: "refused",
+          rejection: rejection as never,
+        });
+
+        const response = await authInject({
+          method: "POST",
+          url: HOLDS_URL,
+          headers: { "x-session-id": "session-abc" },
+          payload: {
+            venueId: "venue-123",
+            date: "2024-02-15",
+            time: "2024-02-15T10:00:00.000Z",
+            partySize: 4,
+          },
+        });
+
+        expect(response.statusCode).toBe(422);
+        expect(JSON.parse(response.body)).toEqual({
+          type: "about:blank",
+          title,
+          status: 422,
+          detail: expect.any(String),
+          ...members,
+        });
+      }
+    );
+
     it("should return 404 when venue not found", async () => {
       vi.mocked(holdService.create).mockResolvedValue({
         success: false,
@@ -571,6 +625,13 @@ describe("Hold Routes", () => {
       const body = JSON.parse(response.body);
       expect(body.title).toBe("Hold Expired");
       expect(body.detail).toBe("Hold has expired");
+      // Wire pin (#10616): the whole 410 body, nothing dropped or added.
+      expect(body).toEqual({
+        type: "about:blank",
+        title: "Hold Expired",
+        status: 410,
+        detail: "Hold has expired",
+      });
     });
 
     it("should return 404 for nonexistent hold", async () => {

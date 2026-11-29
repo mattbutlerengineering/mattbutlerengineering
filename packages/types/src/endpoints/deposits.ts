@@ -5,9 +5,10 @@
  * `deposit-status` read lives in `deposit-status.ts`.
  *
  * The error statuses are the ones the hand-written routes declared, so their
- * problem bodies go through the `Error#` serializer. Statuses the routes answer
- * without declaring (a 403 from the admin or venue guard, the 409 of a lost
- * compare-and-swap race) stay undeclared, as they were.
+ * problem bodies go through the `Error#` serializer. A status a handler sends
+ * must be declared (#10616), so the 409 of a lost compare-and-swap race is
+ * declared on the transitions; a 403 from the admin or venue guard is sent by
+ * a preHandler, not a handler, and stays undeclared.
  */
 import { z } from "zod";
 import { defineEndpoint, problem } from "./define.js";
@@ -24,11 +25,12 @@ const depositBody = z.object({ data: DepositSchema });
 const depositNotFound = problem("Not found");
 const reservationNotFound = problem("Reservation not found, or not in any venue");
 
-/** Capture, refund and forfeit answer the moved deposit, a 404 or a 422. */
+/** Capture, refund and forfeit answer the moved deposit, a 404, a 409 or a 422. */
 const transitionResponses = (description: string) =>
   ({
     200: { description, body: depositBody },
     404: depositNotFound,
+    409: problem("The deposit was changed concurrently"),
     422: problem("Invalid state transition"),
   }) as const;
 

@@ -2,11 +2,12 @@
  * Settings → Team (venue-availability, #7510), declared once (#9657): the team
  * read and its two writes.
  *
- * No error status is declared: the routes declared none, so their problem
- * bodies are sent as written rather than through the `Error#` serializer.
+ * Every error status a handler sends is declared with `problem()`, so
+ * an undeclared status fails `tsc` (#10616); those bodies now go through the
+ * `Error#` serializer.
  */
 import { z } from "zod";
-import { defineEndpoint } from "./define.js";
+import { defineEndpoint, problem } from "./define.js";
 import {
   UpdateTeamMemberRoleRequestSchema,
   UpdateVenueTeamRequestSchema,
@@ -19,7 +20,7 @@ export const venueTeamEndpoints = {
     method: "GET",
     path: "/api/v1/venues/:id/team",
     params: z.object({ id: z.string() }),
-    responses: { 200: { body: z.object({ data: VenueTeamSchema }) } },
+    responses: { 200: { body: z.object({ data: VenueTeamSchema }) }, 404: problem() },
   }),
   /** Needs Manager. Answers the stored grant. */
   setHostEmergencyClose: defineEndpoint({
@@ -27,7 +28,7 @@ export const venueTeamEndpoints = {
     path: "/api/v1/venues/:id/team",
     params: z.object({ id: z.string() }),
     body: UpdateVenueTeamRequestSchema,
-    responses: { 200: { body: z.object({ data: UpdateVenueTeamRequestSchema }) } },
+    responses: { 200: { body: z.object({ data: UpdateVenueTeamRequestSchema }) }, 404: problem() },
   }),
   /** Needs Manager. 403 when a non-owner changes an owner; 409 when no Manager would remain. */
   setRole: defineEndpoint({
@@ -35,6 +36,11 @@ export const venueTeamEndpoints = {
     path: "/api/v1/venues/:id/team/members/:userSub",
     params: z.object({ id: z.string(), userSub: z.string() }),
     body: UpdateTeamMemberRoleRequestSchema,
-    responses: { 200: { body: z.object({ data: UpdatedTeamMemberSchema }) } },
+    responses: {
+      200: { body: z.object({ data: UpdatedTeamMemberSchema }) },
+      403: problem(),
+      404: problem(),
+      409: problem(),
+    },
   }),
 };

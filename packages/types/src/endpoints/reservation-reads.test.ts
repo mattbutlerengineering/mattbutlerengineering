@@ -121,6 +121,6 @@ describe("publicMenuEndpoints", () => {
     expect(`${list.method} ${list.path}`).toBe("GET /public/v1/venues/:slug/menus");
     expect(`${get.method} ${get.path}`).toBe("GET /public/v1/venues/:slug/menus/:menuSlug");
     expect(Object.keys(list.responses)).toEqual(["200"]);
-    expect(Object.keys(get.responses)).toEqual(["200"]);
+    expect(Object.keys(get.responses)).toEqual(["200", "404"]);
   });
 });
