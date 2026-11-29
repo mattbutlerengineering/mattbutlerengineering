@@ -24,6 +24,7 @@ export { floorPlanSectionEndpoints, FLOOR_PLAN_SECTIONS_PREFIX } from "./floor-p
 export { venueTeamEndpoints } from "./venue-team.js";
 export { menuEndpoints, MENUS_PREFIX } from "./menus.js";
 export { floorPlanEndpoints, FLOOR_PLANS_PREFIX } from "./floor-plans.js";
+export { tableEndpoints, TABLES_PREFIX } from "./tables.js";
 export {
   endOfServiceEndpoints,
   END_OF_SERVICE_PATH,

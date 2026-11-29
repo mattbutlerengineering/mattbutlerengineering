@@ -1,13 +1,15 @@
 import { z } from "zod";
 import type {
+  EndpointInput,
   PaginatedResponse,
   Table,
   CreateTableRequest,
   UpdateTableRequest,
+  TableStatus,
   TableStatusDelta,
 } from "@mbe/types";
-import { TableSchema, TableStatusDeltaSchema, paginatedResponseSchema } from "@mbe/types";
-import type { ApiClient, QueryParams } from "./client.js";
+import { TableStatusDeltaSchema, tableEndpoints } from "@mbe/types";
+import type { ApiClient } from "./client.js";
 
 export interface ListTablesParams {
   page?: number;
@@ -16,8 +18,10 @@ export interface ListTablesParams {
   activeOnly?: boolean;
 }
 
-const tableListSchema: z.ZodSchema<PaginatedResponse<Table>> = paginatedResponseSchema(TableSchema);
-
+/**
+ * Table management. Each method runs the endpoint definition the route in
+ * `services/reservations/src/routes/tables.ts` is registered from.
+ */
 export class TablesClient {
   constructor(private client: ApiClient) {}
 
@@ -25,50 +29,55 @@ export class TablesClient {
    * List tables with optional filters
    */
   async list(params: ListTablesParams = {}): Promise<PaginatedResponse<Table>> {
-    return this.client.get<PaginatedResponse<Table>>(
-      "/api/v1/tables",
-      params as QueryParams,
-      tableListSchema
-    );
+    const { venueId, page, limit, activeOnly } = params;
+    return this.client.call(tableEndpoints.list, {
+      query: {
+        venueId,
+        page: page === undefined ? undefined : String(page),
+        limit: limit === undefined ? undefined : String(limit),
+        activeOnly: activeOnly === undefined ? undefined : activeOnly ? "true" : "false",
+      },
+    });
   }
 
   /**
    * Get a table by ID
    */
   async get(id: string): Promise<Table> {
-    return this.client.getOne<Table>(`/api/v1/tables/${id}`, undefined, TableSchema);
+    return (await this.client.call(tableEndpoints.get, { params: { id } })).data;
   }
 
   /**
    * Create a new table
    */
   async create(data: CreateTableRequest): Promise<Table> {
-    return this.client.postOne<Table>("/api/v1/tables", data, TableSchema);
+    const body = data as EndpointInput<typeof tableEndpoints.create>["body"];
+    return (await this.client.call(tableEndpoints.create, { body })).data;
   }
 
   /**
    * Update a table
    */
   async update(id: string, data: UpdateTableRequest): Promise<Table> {
-    return this.client.patchOne<Table>(`/api/v1/tables/${id}`, data, TableSchema);
+    const body = data as EndpointInput<typeof tableEndpoints.update>["body"];
+    return (await this.client.call(tableEndpoints.update, { params: { id }, body })).data;
   }
 
   /**
    * Delete a table
    */
   async delete(id: string): Promise<void> {
-    await this.client.delete(`/api/v1/tables/${id}`);
+    await this.client.call(tableEndpoints.delete, { params: { id } });
   }
 
   /**
    * Update the status of a table
    */
   async updateStatus(id: string, tableStatus: string): Promise<Table> {
-    return this.client.patchOne<Table>(
-      `/api/v1/tables/${id}/status`,
-      { status: tableStatus },
-      TableSchema
-    );
+    const status = tableStatus as TableStatus;
+    return (
+      await this.client.call(tableEndpoints.updateStatus, { params: { id }, body: { status } })
+    ).data;
   }
 
   /**
