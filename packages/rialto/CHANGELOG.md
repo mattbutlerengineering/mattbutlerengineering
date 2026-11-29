@@ -1,5 +1,11 @@
 # @mattbutlerengineering/rialto
 
+## 3.1.21
+
+### Patch Changes
+
+- [#10580](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10580) [`382abec`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/382abec51494346a998a634122e9a9629d3eca1e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Steps: a step item takes an optional `completed: false` so a step before the current one can show its number instead of a check mark (a stopped or skipped step in a walkthrough).
+
 ## 3.1.20
 
 ### Patch Changes
