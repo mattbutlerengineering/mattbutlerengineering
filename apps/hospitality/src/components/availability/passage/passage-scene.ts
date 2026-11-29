@@ -8,6 +8,7 @@ import {
   MeshStandardMaterial,
   OrthographicCamera,
   PlaneGeometry,
+  SRGBColorSpace,
   Scene,
   SphereGeometry,
   WebGLRenderer,
@@ -38,7 +39,16 @@ const MAX_DPR = 2;
 
 const NOOP_SCENE: PassageScene = { setStep() {}, dispose() {} };
 
-const toColor = (rgb: Rgb): Color => new Color(rgb[0], rgb[1], rgb[2]);
+/** Rialto tokens are sRGB; `new Color(r, g, b)` would read them as linear and wash them out. */
+export const toColor = (rgb: Rgb): Color =>
+  new Color().setRGB(rgb[0], rgb[1], rgb[2], SRGBColorSpace);
+
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+const DARK_SCHEME_QUERY = "(prefers-color-scheme: dark)";
+
+function mediaQuery(query: string): MediaQueryList | null {
+  return typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
+}
 
 /**
  * Start the Passage on `canvas`: eight doorways in a raised three-quarter view,
@@ -166,7 +176,7 @@ export function startPassageScene(
     if (stopped) return;
     const target = tokenTarget(step);
     const distance = Math.hypot(target.x - token.position.x, target.z - token.position.z);
-    const ms = travelMs({ reducedMotion: inputs.reducedMotion, distance });
+    const ms = travelMs({ reducedMotion, distance });
     if (frameId) cancelAnimationFrame(frameId);
     frameId = 0;
     if (ms === 0) {
@@ -198,14 +208,26 @@ export function startPassageScene(
     }
   }
 
-  const themeChange = new MutationObserver(() => {
+  function onThemeChange(): void {
     applyPalette(readPassagePalette(canvas));
     render();
-  });
+  }
+  // `subtree` catches a nested `data-theme` scope; the media query catches the OS scheme.
+  const themeChange = new MutationObserver(onThemeChange);
   themeChange.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["data-theme"],
+    subtree: true,
   });
+  const scheme = mediaQuery(DARK_SCHEME_QUERY);
+  scheme?.addEventListener("change", onThemeChange);
+  // The motion preference can flip while the page is open; read it live.
+  const motion = mediaQuery(REDUCED_MOTION_QUERY);
+  let reducedMotion = inputs.reducedMotion;
+  const onMotionChange = (event: MediaQueryListEvent): void => {
+    reducedMotion = event.matches;
+  };
+  motion?.addEventListener("change", onMotionChange);
   window.addEventListener("resize", onResize);
   document.addEventListener("visibilitychange", onVisibility);
 
@@ -225,6 +247,8 @@ export function startPassageScene(
       stopped = true;
       if (frameId) cancelAnimationFrame(frameId);
       themeChange.disconnect();
+      scheme?.removeEventListener("change", onThemeChange);
+      motion?.removeEventListener("change", onMotionChange);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onVisibility);
       for (const item of disposables) item.dispose();

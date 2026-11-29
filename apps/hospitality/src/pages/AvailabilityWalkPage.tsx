@@ -31,6 +31,8 @@ import {
   walkDestinationPath,
   walkSummaryText,
 } from "../components/availability/walk-gates.js";
+import { PassageCanvas } from "../components/availability/passage/PassageCanvas.js";
+import { passageStepFor } from "../components/availability/passage/passage-step.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
@@ -204,6 +206,7 @@ function WalkResultView(props: {
       <Text variant="body" color="primary" role="status">
         {walkSummaryText(result, minuteText(result.minute, t, format), t)}
       </Text>
+      <PassageCanvas step={passageStepFor(result, selected)} className={styles.passage} />
       <div className={styles.layout}>
         <Stack gap="sm" className={styles.gates} onKeyDown={onKeyDown}>
           <Steps
