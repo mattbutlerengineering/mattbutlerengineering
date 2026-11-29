@@ -51,8 +51,8 @@
     var(--rialto-surface-elevated) 100%
   );
   box-shadow:
-    0 1px 3px rgb(26 25 24 / 0.15),
-    0 0 1px rgb(26 25 24 / 0.1);
+    0 1px 3px color-mix(in srgb, var(--rialto-text-primary) 15%, transparent),
+    0 0 1px color-mix(in srgb, var(--rialto-text-primary) 10%, transparent);
 }
 
 .label {

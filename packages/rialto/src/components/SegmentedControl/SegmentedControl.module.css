@@ -64,6 +64,12 @@
 
 .segment:hover:not([aria-disabled="true"]) {
   color: var(--rialto-text-primary);
+  background: var(--rialto-plum-muted);
+  border-radius: var(--rialto-radius-round);
+}
+
+.segmentActive:hover:not([aria-disabled="true"]) {
+  background: transparent;
 }
 
 .segmentActive {
