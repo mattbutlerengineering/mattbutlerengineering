@@ -15,6 +15,13 @@ on:
 permissions:
   contents: read
 
+# One run at a time: two overlapping runs would race on venue creation and
+# revoke each other's token. Queue rather than cancel so a revoke step is
+# never cut short.
+concurrency:
+  group: mcp-two-venue-demo
+  cancel-in-progress: false
+
 jobs:
   demo:
     name: Two-venue MCP demo

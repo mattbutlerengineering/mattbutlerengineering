@@ -38,11 +38,12 @@ async function main() {
 
   mkdirSync(outDir, { recursive: true });
   const makeMcpCall = (token) => createClient({ baseUrl, token });
-  const transcript = await runDemo({ userCall, makeMcpCall });
+  // Masked the moment it exists, before any further call can echo it.
+  const onToken = (token) => process.stdout.write(`::add-mask::${token}\n`);
+  const transcript = await runDemo({ userCall, makeMcpCall, onToken });
   writeFileSync(join(outDir, "transcript.json"), JSON.stringify(transcript, null, 2));
-  for (const warning of transcript.warnings) process.stdout.write(`::warning::${warning}\n`);
   process.stdout.write(
-    `asked "${transcript.question}" of ${transcript.entries.length} venue(s); created ${transcript.createdVenues}\n`
+    `asked "${transcript.question}" of ${transcript.entries.length} venue(s); created ${transcript.createdVenues} venue(s), seeded ${transcript.seededReservations} reservation(s)\n`
   );
 }
 

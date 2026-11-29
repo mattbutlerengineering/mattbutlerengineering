@@ -57,6 +57,7 @@ function buildReservationBodies({ venueId, tableId, date, offset }) {
       date,
       partySize,
       guestName,
+      override: { reason: "two-venue MCP demo seed" },
       startTime: at(hour),
       endTime: at(hour + 1),
     };
@@ -101,42 +102,41 @@ export function createClient({ baseUrl, token, fetch: doFetch = fetch }) {
   };
 }
 
-async function seedVenue(call, demo, clock) {
-  const { data: venue } = await call("POST", "/api/v1/venues", buildVenueBody(demo));
-  const { data: table } = await call("POST", "/api/v1/tables", buildTableBody(venue.id));
-  const bodies = buildReservationBodies({
-    venueId: venue.id,
-    tableId: table.id,
-    ...localDateAndOffset(clock()),
-  });
-  const warnings = [];
+/**
+ * Creates only the missing demo venues. `memberCall` lists with the read-only
+ * token, which is member-scoped (the E2E user is a platform admin, so its own
+ * list would return every venue and could match a foreign "Demo Venue A").
+ * Returns the demo venues the E2E user belongs to, in demo order.
+ */
+export async function ensureDemoVenues(userCall, memberCall) {
+  const listDemo = async () => {
+    const { data } = await memberCall("GET", "/api/v1/venues?limit=100");
+    return DEMO_VENUES.map((demo) => data.find((v) => v.name === demo.name)).filter(Boolean);
+  };
+  const existing = await listDemo();
+  const missing = planVenueCreation(existing);
+  for (const demo of missing) {
+    await userCall("POST", "/api/v1/venues", buildVenueBody(demo));
+  }
+  if (missing.length === 0) return { venues: existing, created: 0 };
+  const venues = await listDemo();
+  if (venues.length < DEMO_VENUES.length) throw new Error("demo venues are missing after creation");
+  return { venues, created: missing.length };
+}
+
+/** Per day: a table if the venue has none, today's reservations if it has none. Failures throw. */
+export async function ensureVenueSeeded(call, venue, clock = () => new Date()) {
+  const { date, offset } = localDateAndOffset(clock());
+  const query = (extra) => `?venueId=${encodeURIComponent(venue.id)}${extra}&limit=50`;
+  const { data: tables } = await call("GET", `/api/v1/tables${query("")}`);
+  const table = tables[0] ?? (await call("POST", "/api/v1/tables", buildTableBody(venue.id))).data;
+  const { data: today } = await call("GET", `/api/v1/reservations${query(`&date=${date}`)}`);
+  if (today.length > 0) return { seeded: 0 };
+  const bodies = buildReservationBodies({ venueId: venue.id, tableId: table.id, date, offset });
   for (const body of bodies) {
-    try {
-      await call("POST", "/api/v1/reservations", body);
-    } catch (err) {
-      warnings.push(`${demo.name}: ${err.message}`);
-    }
+    await call("POST", "/api/v1/reservations", body);
   }
-  return { venue, warnings };
-}
-
-/** Creates only the missing demo venues; returns the created ids and any seeding warnings. */
-export async function ensureDemoVenues(call, { clock = () => new Date() } = {}) {
-  const { data: existing } = await call("GET", "/api/v1/venues?limit=100");
-  const created = [];
-  const warnings = [];
-  for (const demo of planVenueCreation(existing)) {
-    const seeded = await seedVenue(call, demo, clock);
-    created.push(seeded.venue);
-    warnings.push(...seeded.warnings);
-  }
-  return { created, warnings };
-}
-
-/** The demo venues as the E2E user sees them now, in demo order. */
-async function findDemoVenues(call) {
-  const { data } = await call("GET", "/api/v1/venues?limit=100");
-  return DEMO_VENUES.map((demo) => data.find((v) => v.name === demo.name)).filter(Boolean);
+  return { seeded: bodies.length };
 }
 
 async function mintReadOnlyToken(call) {
@@ -179,21 +179,23 @@ async function askTonight(call, venue, id) {
   };
 }
 
-/** The whole demo: seed, mint, ask per venue. The caller revokes in an always-run step. */
-export async function runDemo({ userCall, makeMcpCall, clock }) {
-  const seeded = await ensureDemoVenues(userCall, { clock });
-  const venues = await findDemoVenues(userCall);
-  if (venues.length < DEMO_VENUES.length) throw new Error("demo venues are missing after seeding");
+/**
+ * The whole demo: mint the read-only token first (and hand it to `onToken` so
+ * the caller can mask it), find or create the demo venues, seed today, ask per
+ * venue. The caller revokes in an always-run step.
+ */
+export async function runDemo({ userCall, makeMcpCall, onToken = () => {}, clock }) {
   const minted = await mintReadOnlyToken(userCall);
+  onToken(minted.token);
   const mcpCall = makeMcpCall(minted.token);
+  const { venues, created } = await ensureDemoVenues(userCall, mcpCall);
+  let seededReservations = 0;
+  for (const venue of venues) {
+    seededReservations += (await ensureVenueSeeded(userCall, venue, clock)).seeded;
+  }
   const entries = [];
   for (const [index, venue] of venues.entries()) {
     entries.push(await askTonight(mcpCall, venue, index + 1));
   }
-  return {
-    question: QUESTION,
-    entries,
-    createdVenues: seeded.created.length,
-    warnings: seeded.warnings,
-  };
+  return { question: QUESTION, entries, createdVenues: created, seededReservations };
 }
