@@ -1140,6 +1140,7 @@
     "guestCleared": "Guest cleared.",
     "email": "Guest Email",
     "emailPlaceholder": "guest@example.com",
+    "emailInvalid": "Enter a valid guest email address.",
     "phone": "Guest Phone",
     "date": "Date",
     "dateRequired": "Date is required.",

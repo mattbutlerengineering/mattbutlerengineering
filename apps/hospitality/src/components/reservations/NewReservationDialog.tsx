@@ -11,6 +11,7 @@ import type {
   Table,
 } from "@mbe/types";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { isValidGuestEmail } from "../booking-widget/guest-email.js";
 import { useStatusMessage } from "../../hooks/useStatusMessage.js";
 import { LiveStatus } from "../LiveStatus.js";
 import { GuestLookup } from "../crm/GuestLookup.js";
@@ -248,6 +249,12 @@ export function NewReservationDialog({
     const guestPhone = data.guestPhone.trim();
     if (!guestEmail && !guestPhone) {
       setError(t("newReservation.needContact"));
+      return;
+    }
+    // The server rejects a malformed address (same CreateReservationBodySchema check as the
+    // guest booking widget's isValidGuestEmail) — catch it here instead of a generic 400 (#9996).
+    if (guestEmail && !isValidGuestEmail(guestEmail)) {
+      setError(t("newReservation.emailInvalid"));
       return;
     }
 

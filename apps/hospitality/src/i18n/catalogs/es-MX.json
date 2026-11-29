@@ -1166,6 +1166,7 @@
     "guestCleared": "Cliente quitado.",
     "email": "Correo del cliente",
     "emailPlaceholder": "cliente@ejemplo.com",
+    "emailInvalid": "Ingresa un correo del cliente válido.",
     "phone": "Teléfono del cliente",
     "date": "Fecha",
     "dateRequired": "La fecha es obligatoria.",
