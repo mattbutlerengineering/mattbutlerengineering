@@ -33,6 +33,11 @@ export function manualChunks(id: string): string | undefined {
     if (id.includes("/node_modules/konva/") || id.includes("/node_modules/react-konva/")) {
       return "canvas-vendor";
     }
+    // three.js for the availability Passage scene (#10475): lazy, own chunk, never
+    // preloaded (scripts/check-three-vendor-isolation.mjs reads the built output).
+    if (id.includes("/node_modules/three/")) {
+      return "three-vendor";
+    }
     // JSON Render — used for spec rendering
     if (id.includes("/node_modules/@json-render/")) {
       return "json-render-vendor";
