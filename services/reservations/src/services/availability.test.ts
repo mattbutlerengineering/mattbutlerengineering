@@ -1,3 +1,4 @@
+import { resetShadowTallies } from "./shadow-summary.js";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("./database.js", async () => {
@@ -945,6 +946,35 @@ describe("availabilityService.getDayAvailability", () => {
       "availability_pipeline_shadow_mismatch"
     );
     spy.mockRestore();
+  });
+
+  it("counts every listSlots shadow comparison and mismatch into one summary line", async () => {
+    stubOpenVenue();
+    resetShadowTallies();
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const spy = vi
+      .spyOn(availability, "shadowListSlots")
+      .mockImplementation((snap, date, party, channel, now, onMismatch, _run, onCompared) => {
+        onCompared?.();
+        onCompared?.();
+        onCompared?.();
+        onMismatch({ slot: { minute: 1020 }, reason: "x" } as never);
+        return availability.listSlots(snap, date, party, channel, now);
+      });
+    await availabilityService.getDayAvailability(VENUE_ID, "2026-05-05", 2, undefined, {
+      logger: { warn: vi.fn() },
+    });
+    vi.advanceTimersByTime(60_000);
+    expect(JSON.parse(String(info.mock.calls[0]?.[0]))).toMatchObject({
+      msg: "availability_pipeline_shadow_summary",
+      caller: "list_day",
+      compared: 3,
+      mismatched: 1,
+    });
+    spy.mockRestore();
+    info.mockRestore();
+    vi.useRealTimers();
   });
 
   it("is closed, and logs a warning, when the legacy hours cannot be read", async () => {

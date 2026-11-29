@@ -1,3 +1,4 @@
+import { shadowTally } from "./shadow-summary.js";
 import {
   createProblemDetails,
   partyFitsTable,
@@ -257,6 +258,7 @@ export async function judgeBooking(
   if (window && !isSlotInBookingWindow(request.start, window)) {
     return outsideAvailability("booking_closed", BOOKING_WINDOW_DETAIL);
   }
+  const tally = shadowTally("assert_bookable");
   const verdict = shadowJudge(
     snapshot,
     {
@@ -270,13 +272,16 @@ export async function judgeBooking(
     },
     now,
     // Shadow mode (ADR-037): judge's answer stands; the pipeline's disagreements are logged.
-    (mismatch) =>
+    (mismatch) => {
+      tally.mismatched();
       logger.warn(
         { venueId: request.venueId, channel: request.channel, ...mismatch },
         "availability_pipeline_shadow_mismatch"
-      ),
+      );
+    },
     undefined,
-    window && { window: { earliest: window.earliest, latestLocalDate: window.latestLocalDate } }
+    window && { window: { earliest: window.earliest, latestLocalDate: window.latestLocalDate } },
+    tally.compared
   );
   const staffOnUnsetHours =
     loaded.unconfigured &&
