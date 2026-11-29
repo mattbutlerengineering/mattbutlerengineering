@@ -114,21 +114,21 @@ export function deriveTelemetryRows(prs, existingRows) {
   return { rows, skipped };
 }
 
-/** @param {string[]} argv @param {string} name @param {number} fallback */
-function numArg(argv, name, fallback) {
-  const i = argv.indexOf(name);
-  const n = i === -1 ? NaN : Number(argv[i + 1]);
-  return Number.isFinite(n) && n > 0 ? n : fallback;
-}
+/**
+ * `maxBuffer` must exceed execFileSync's 1 MiB default: ~500 PR bodies overflow
+ * it, `gh` dies with ENOBUFS, and the daily collector appends no rows at all, so
+ * every merged PR reads as unreviewed to review_coverage (#10536).
+ */
+const GH_MAX_BUFFER_BYTES = 64 * 1024 * 1024;
 
-function main(argv) {
-  const days = numArg(argv, "--days", 7);
-  // 500, not 100: the repo merges about 390 PRs in 7 days, so a 100 cap dropped
-  // every agent PR outside the newest ~2 days and it never got a row (#9308).
-  const limit = numArg(argv, "--limit", 500);
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-
-  const raw = execFileSync(
+/**
+ * @param {string} since `YYYY-MM-DD`
+ * @param {number} limit
+ * @param {typeof execFileSync} [exec]
+ * @returns {Array<object>}
+ */
+export function readMergedPrs(since, limit, exec = execFileSync) {
+  const raw = exec(
     "gh",
     [
       "pr",
@@ -144,9 +144,26 @@ function main(argv) {
       "--json",
       "number,headRefName,author,body,labels,createdAt,mergedAt",
     ],
-    { encoding: "utf8" }
+    { encoding: "utf8", maxBuffer: GH_MAX_BUFFER_BYTES }
   );
-  const prs = JSON.parse(raw);
+  return JSON.parse(raw);
+}
+
+/** @param {string[]} argv @param {string} name @param {number} fallback */
+function numArg(argv, name, fallback) {
+  const i = argv.indexOf(name);
+  const n = i === -1 ? NaN : Number(argv[i + 1]);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+function main(argv) {
+  const days = numArg(argv, "--days", 7);
+  // 500, not 100: the repo merges about 390 PRs in 7 days, so a 100 cap dropped
+  // every agent PR outside the newest ~2 days and it never got a row (#9308).
+  const limit = numArg(argv, "--limit", 500);
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  const prs = readMergedPrs(since, limit);
   const { rows, skipped } = deriveTelemetryRows(prs, readTelemetryRows());
 
   let written = 0;
