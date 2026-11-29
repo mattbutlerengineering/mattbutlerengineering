@@ -13,15 +13,37 @@ import { ROUTE_META } from "./src/utils/route-meta-data.js";
  * the committed shipped-features/videos JSON is bundled, so no route mock can
  * freeze it, and it changes with merges. Resolve both to the frozen copies in
  * e2e/fixtures/visual/ instead. Never set for the production build.
+ *
+ * The build fails if either file was never swapped (a renamed file or a new
+ * import form the regex misses), so a frozen build can't silently bundle live
+ * data and restart the baseline drift of #10529.
  */
-const frozenShippedData = (): Plugin => ({
-  name: "visual-frozen-shipped-data",
-  enforce: "pre",
-  resolveId(source) {
-    const match = /(?:^|\/)(shipped-(?:features|videos)\.json)$/.exec(source);
-    return match === null ? null : resolve(__dirname, "e2e/fixtures/visual", match[1] ?? "");
-  },
-});
+const FROZEN_FILES = ["shipped-features.json", "shipped-videos.json"] as const;
+
+const frozenShippedData = (): Plugin => {
+  const swapped = new Set<string>();
+  return {
+    name: "visual-frozen-shipped-data",
+    enforce: "pre",
+    apply: "build",
+    resolveId(source) {
+      const match = /(?:^|\/)(shipped-(?:features|videos)\.json)$/.exec(source);
+      if (match?.[1] === undefined) return null;
+      swapped.add(match[1]);
+      return resolve(__dirname, "e2e/fixtures/visual", match[1]);
+    },
+    buildEnd(error) {
+      if (error) return;
+      const missed = FROZEN_FILES.filter((file) => !swapped.has(file));
+      if (missed.length > 0) {
+        throw new Error(
+          `VISUAL_FROZEN_DATA=1 but no import resolved to ${missed.join(", ")}; ` +
+            "update the regex in visual-frozen-shipped-data so the visual build uses the frozen fixtures."
+        );
+      }
+    },
+  };
+};
 
 export default defineConfig({
   plugins: [
