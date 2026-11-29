@@ -67,6 +67,7 @@ jobs:
       has_rialto: ${{ steps.filter.outputs.has_rialto }}
       has_container_changes: ${{ steps.filter.outputs.has_container_changes }}
       has_backend: ${{ steps.filter.outputs.has_backend }}
+      dep_sync_scope: ${{ steps.dep-sync-scope.outputs.scope }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
@@ -126,6 +127,43 @@ jobs:
           else
             echo "has_code=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # Which workspace packages Static Checks' `Dependency Sync` step has to
+      # audit (#10009). depcheck compares a package's declared dependencies
+      # against what its own sources import, so a package no path in the diff
+      # touches still carries the verdict the push to `main` recorded for it;
+      # auditing all 28 every time was 30s of a 131s job. Computed here
+      # because this is the only job that checks out full history.
+      #
+      # `scripts/check-dep-sync.mjs --scope-from` owns the mapping and fails
+      # CLOSED: it prints `all` on an unreadable diff, on a change to the
+      # lockfile, the workspace manifests, the root package.json or itself,
+      # and on a path naming a package discovery does not know. On a non-PR
+      # event this step does not run at all, so the output is empty and the
+      # audit reads that as the full sweep -- every push to `main` audits all
+      # 28 packages exactly as before.
+      - name: Scope the dependency-sync audit
+        id: dep-sync-scope
+        # has_code as well as pull_request, so a docs-only pull request keeps
+        # `prepare` down to the checkout and the filter (#10064). That leaves
+        # the output empty, which the audit reads as the full sweep -- and
+        # `static-checks` does not run on a docs-only change anyway.
+        if: github.event_name == 'pull_request' && steps.filter.outputs.has_code == 'true'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -uo pipefail
+          # A failing `git diff` must widen the audit, not redden `prepare`:
+          # this step only ever decides how much of a check to run, so its own
+          # failure mode is the full sweep.
+          if ! git diff --name-only "origin/$BASE_REF"...HEAD > /tmp/dep-sync-changed.txt; then
+            echo "scope=all" >> "$GITHUB_OUTPUT"
+            echo "dependency-sync scope: all (git diff failed)"
+            exit 0
+          fi
+          SCOPE=$(node scripts/check-dep-sync.mjs --scope-from /tmp/dep-sync-changed.txt) || SCOPE=all
+          echo "scope=${SCOPE:-all}" >> "$GITHUB_OUTPUT"
+          echo "dependency-sync scope: ${SCOPE:-all}"
 
       # Every step below is gated on has_code: a docs-only change needs no
       # install or library build (#10064).
@@ -358,6 +396,10 @@ jobs:
 
       - name: Dependency Sync
         if: ${{ !cancelled() }}
+        env:
+          # Empty on a push to `main` (the scope step is pull_request-only),
+          # which the script reads as the full 28-package audit (#10009).
+          DEP_SYNC_SCOPE: ${{ needs.prepare.outputs.dep_sync_scope }}
         run: node scripts/check-dep-sync.mjs
 
       - name: Check for instruction rot
