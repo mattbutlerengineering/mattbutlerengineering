@@ -170,7 +170,41 @@ const WIDENING_PATHS = new Set([
   "pnpm-workspace.yaml",
   "package.json",
   "scripts/check-dep-sync.mjs",
+  // depcheck finds its config through cosmiconfig's `search(<package dir>)`,
+  // which ASCENDS to the repo root -- so a root config re-verdicts every
+  // package, including ones the diff never touched. Verified against the
+  // pinned depcheck 1.4.7: a root `.depcheckrc.json` of `{"skipMissing":true}`
+  // turns a real `missing` into none, from any cwd.
+  //
+  // These are cosmiconfig 7.1.0's 15 `searchPlaces` for moduleName `depcheck`
+  // minus `package.json`, which is already above (cosmiconfig reads its
+  // `depcheck` key). The list is deliberately the WHOLE set rather than the
+  // plausible subset: depcheck overrides only the `.js` loader with
+  // `() => null`, so `.cjs` and every `.config/*.{json,yaml,yml}` form loads
+  // for real. `depcheck.config.mjs` is NOT a search place and is left out.
+  ".depcheckrc",
+  ".depcheckrc.json",
+  ".depcheckrc.yaml",
+  ".depcheckrc.yml",
+  ".depcheckrc.js",
+  ".depcheckrc.cjs",
+  ".config/depcheckrc",
+  ".config/depcheckrc.json",
+  ".config/depcheckrc.yaml",
+  ".config/depcheckrc.yml",
+  ".config/depcheckrc.js",
+  ".config/depcheckrc.cjs",
+  "depcheck.config.js",
+  "depcheck.config.cjs",
 ]);
+
+/**
+ * A depcheck config at ANY depth. cosmiconfig ascends from each package dir, so
+ * `packages/.depcheckrc.json` or `tools/.config/depcheckrc` applies to every
+ * package below it, not just to a package the diff names (#10631).
+ */
+const DEPCHECK_CONFIG_AT_ANY_DEPTH =
+  /(^|\/)(\.depcheckrc(\.(json|ya?ml|js|cjs))?|\.config\/depcheckrc(\.(json|ya?ml|js|cjs))?|depcheck\.config\.c?js)$/;
 
 /**
  * Decide which packages a pull request's diff can have taken out of sync.
@@ -198,8 +232,16 @@ export function resolveAuditScope(changedFiles, packageLabels) {
   const touched = new Set();
   for (const file of files) {
     if (!file) continue;
-    if (WIDENING_PATHS.has(file)) {
+    if (WIDENING_PATHS.has(file) || DEPCHECK_CONFIG_AT_ANY_DEPTH.test(file)) {
       return { scope: "all", reason: `${file} changed` };
+    }
+    // `git diff --name-only` QUOTES any path with a non-ASCII or control byte
+    // (`core.quotePath` defaults to true), e.g. `"apps/a/src/caf\303\251.tsx"`.
+    // Such a path cannot be split into a package label, so it is an
+    // unaccounted case and must widen -- the scope step also passes
+    // `-c core.quotePath=false`, and this is the second line of defence.
+    if (file.startsWith('"') || file.includes("\\")) {
+      return { scope: "all", reason: `${file} is a quoted or escaped path` };
     }
     const parts = file.split("/");
     if (parts.length < 3 || !DIRS.includes(parts[0])) continue;
@@ -462,12 +504,9 @@ async function run() {
     console.log("✅ Workspace dependency sync verified.");
     process.exit(0);
   }
-  if (verdict.discovered === 0) {
-    console.error("❌ No workspace packages discovered — the audit ran against nothing.");
-  }
   if (verdict.failed > 0) {
     console.error(
-      `❌ ${verdict.failed} of ${verdict.audited} audited packages could not be audited — failing closed.`
+      `❌ ${verdict.failed} of ${verdict.discovered} packages could not be audited — failing closed.`
     );
   }
   if (verdict.gaps > 0) {

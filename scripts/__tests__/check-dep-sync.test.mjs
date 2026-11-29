@@ -505,6 +505,80 @@ describe("resolveAuditScope", () => {
     }
   });
 
+  it("widens on a git-quoted path, which it cannot turn into a package label", () => {
+    // `git diff --name-only` quotes any path with a non-ASCII byte because
+    // `core.quotePath` defaults to true: `apps/hospitality/src/café.tsx`
+    // arrives as `"apps/hospitality/src/caf\303\251.tsx"`. Skipping it would
+    // let a PR adding only an accented-name source file with an undeclared
+    // import pass the gate. This repo ships es-MX and fr-CA, so the case is
+    // not hypothetical.
+    const quoted = String.raw`"apps/hospitality/src/caf\303\251.tsx"`;
+    expect(resolveAuditScope([quoted], PACKAGES).scope).toBe("all");
+    // A known package, so the unknown-package branch cannot satisfy this:
+    // only the escape guard can widen it.
+    expect(resolveAuditScope([String.raw`apps/hospitality/src/x\tty.ts`], PACKAGES).scope).toBe(
+      "all"
+    );
+  });
+
+  it("widens on a root depcheck config, which re-verdicts every package", () => {
+    // depcheck resolves its config with cosmiconfig `search(<package dir>)`,
+    // which ascends to the repo root, so a root rc file applies workspace-wide
+    // however few packages the diff touches.
+    // cosmiconfig 7.1.0's whole `searchPlaces` set for moduleName `depcheck`,
+    // minus `package.json` (already a widening path). Pinned in full so a
+    // depcheck or cosmiconfig bump that adds a search place fails here.
+    for (const file of [
+      ".depcheckrc",
+      ".depcheckrc.json",
+      ".depcheckrc.yaml",
+      ".depcheckrc.yml",
+      ".depcheckrc.js",
+      ".depcheckrc.cjs",
+      ".config/depcheckrc",
+      ".config/depcheckrc.json",
+      ".config/depcheckrc.yaml",
+      ".config/depcheckrc.yml",
+      ".config/depcheckrc.js",
+      ".config/depcheckrc.cjs",
+      "depcheck.config.js",
+      "depcheck.config.cjs",
+    ]) {
+      expect(resolveAuditScope([file], PACKAGES).scope, file).toBe("all");
+    }
+  });
+
+  it.each(["apps", "packages", "services", "tools"])(
+    "widens on a depcheck config in the %s/ parent directory, which cosmiconfig ascends to",
+    (root) => {
+      for (const name of [
+        ".depcheckrc",
+        ".depcheckrc.json",
+        ".depcheckrc.yml",
+        ".depcheckrc.cjs",
+        ".config/depcheckrc",
+        ".config/depcheckrc.json",
+        ".config/depcheckrc.yaml",
+        "depcheck.config.js",
+        "depcheck.config.cjs",
+      ]) {
+        const file = `${root}/${name}`;
+        expect(resolveAuditScope([file], PACKAGES).scope, file).toBe("all");
+      }
+    }
+  );
+
+  it("widens on a depcheck config nested at any deeper depth", () => {
+    expect(resolveAuditScope(["apps/hospitality/.depcheckrc.json"], PACKAGES).scope).toBe("all");
+    expect(resolveAuditScope(["apps/hospitality/src/.depcheckrc"], PACKAGES).scope).toBe("all");
+  });
+
+  it("does not widen on a look-alike file name", () => {
+    expect(resolveAuditScope(["apps/hospitality/src/my.depcheckrc.json"], PACKAGES).scope).toBe(
+      "subset"
+    );
+  });
+
   it("widens to every package when a path names a package it does not know", () => {
     // A package added or removed by the diff itself: discovery on this commit
     // cannot be trusted to describe the audit the diff needs.

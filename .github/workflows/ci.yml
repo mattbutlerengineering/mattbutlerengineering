@@ -156,7 +156,11 @@ jobs:
           # A failing `git diff` must widen the audit, not redden `prepare`:
           # this step only ever decides how much of a check to run, so its own
           # failure mode is the full sweep.
-          if ! git diff --name-only "origin/$BASE_REF"...HEAD > /tmp/dep-sync-changed.txt; then
+          # `-c core.quotePath=false`: git otherwise QUOTES any path holding a
+          # non-ASCII byte (`"apps/a/src/caf\303\251.tsx"`), which the mapper
+          # cannot turn into a package label. It widens on such a path rather
+          # than skipping it, but this keeps it from arriving quoted at all.
+          if ! git -c core.quotePath=false diff --name-only "origin/$BASE_REF"...HEAD > /tmp/dep-sync-changed.txt; then
             echo "scope=all" >> "$GITHUB_OUTPUT"
             echo "dependency-sync scope: all (git diff failed)"
             exit 0
