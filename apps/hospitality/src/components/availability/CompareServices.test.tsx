@@ -134,6 +134,15 @@ beforeAll(() => {
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 
+describe("CompareServices with nothing edited (#7979)", () => {
+  it("keeps Save off and says why: Change a row to save.", () => {
+    render(ui(atV5));
+    const saveButton = screen.getByRole("button", { name: /^Save/ });
+    expect(saveButton).toBeDisabled();
+    expect(saveButton).toHaveAccessibleDescription("Change a row to save.");
+  });
+});
+
 describe("CompareServices against a colleague's change to the same row (#7999)", () => {
   beforeEach(() => {
     vi.clearAllMocks();

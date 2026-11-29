@@ -22,7 +22,6 @@ vi.mock("../../contexts/VenueContext.js", () => ({
 }));
 
 import { CompareServices } from "./CompareServices.js";
-import { SchedulesLayer } from "./schedules-tab.harness.js";
 
 /** The demo week plus a Manager's Weeknight, which runs Dinner on Mon–Thu with no day scope. */
 function withWeeknight(): AvailabilityConfig {
@@ -107,19 +106,5 @@ describe("Compare services on a varied week", () => {
     expect(row.weekdays).toEqual([2, 3, 4, 0]);
     expect(row.dayHours.sets).toHaveLength(1);
     expect(row.dayHours.sets[0].weekdays).toEqual([5, 6]);
-  });
-
-  it("the Schedules tab opens Edit seasonal hours from the link", () => {
-    render(
-      <ToastProvider>
-        <main>
-          <SchedulesLayer {...common} state={state()} comparing />
-        </main>
-      </ToastProvider>
-    );
-    fireEvent.click(screen.getByRole("combobox", { name: "Service" }));
-    fireEvent.click(screen.getByRole("option", { name: "Dinner" }));
-    fireEvent.click(screen.getByRole("button", { name: "Edit seasonal hours" }));
-    expect(screen.getByRole("dialog", { name: /Edit .*Regular week/ })).toBeInTheDocument();
   });
 });

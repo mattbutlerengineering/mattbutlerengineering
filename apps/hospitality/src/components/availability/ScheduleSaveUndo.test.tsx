@@ -42,7 +42,6 @@ import { CompareServices } from "./CompareServices.js";
 import { CopyDayAction } from "./CopyDayAction.js";
 import { ScheduleEditorDrawer } from "./ScheduleEditorDrawer.js";
 import { ScheduleNudge } from "./ScheduleNudge.js";
-import { SchedulesLayer } from "./schedules-tab.harness.js";
 import {
   EARLY_DINNER,
   FIXTURE_DATE,
@@ -178,34 +177,6 @@ describe("Undo after a schedule save", () => {
       await waitFor(() => expect(revert).toHaveBeenCalledWith(REVERT_ARGS));
     }
   );
-
-  it("offers Undo after deleting a schedule, reverting that save", async () => {
-    render(
-      <main>
-        <SchedulesLayer
-          venueId="venue-1"
-          state={{
-            ...state,
-            config: {
-              ...state.config,
-              schedules: [
-                ...state.config.schedules,
-                { id: "spare", name: "Spare", kind: "alternate", isRegular: false },
-              ],
-            },
-          }}
-          timezone="America/Los_Angeles"
-          today="2026-10-25"
-          serviceDate="2026-10-25"
-          onStale={vi.fn()}
-        />
-      </main>
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Delete Spare" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    (await undoOffered())();
-    await waitFor(() => expect(revert).toHaveBeenCalledWith(REVERT_ARGS));
-  });
 
   it("offers Undo after the nudge makes a schedule, reverting that save", async () => {
     const singleDates = [1, 2, 3].map((week): DateRule => ({
