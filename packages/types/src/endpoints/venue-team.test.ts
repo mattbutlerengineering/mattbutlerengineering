@@ -14,6 +14,8 @@ import {
   toRequestJsonSchema,
   toResponseJsonSchema,
   venueTeamResponseJsonSchema,
+  updateTeamMemberRoleBodyJsonSchema,
+  updateVenueTeamBodyJsonSchema,
   type VenueTeam,
 } from "../schemas/index.js";
 
@@ -49,9 +51,37 @@ void _typeLevelAssertions;
 describe("venueTeamEndpoints", () => {
   const { get } = venueTeamEndpoints;
 
-  it("declares the one team read", () => {
-    expect(Object.keys(venueTeamEndpoints)).toEqual(["get"]);
+  it("declares the team read and its two writes", () => {
+    expect(Object.keys(venueTeamEndpoints)).toEqual(["get", "setHostEmergencyClose", "setRole"]);
     expect(`${get.method} ${get.path}`).toBe("GET /api/v1/venues/:id/team");
+    const { setHostEmergencyClose, setRole } = venueTeamEndpoints;
+    expect(`${setHostEmergencyClose.method} ${setHostEmergencyClose.path}`).toBe(
+      "PATCH /api/v1/venues/:id/team"
+    );
+    expect(`${setRole.method} ${setRole.path}`).toBe(
+      "PATCH /api/v1/venues/:id/team/members/:userSub"
+    );
+  });
+
+  it("derives the request and response schemas the hand-written writes used", () => {
+    const { setHostEmergencyClose, setRole } = venueTeamEndpoints;
+    expect(toRequestJsonSchema(setHostEmergencyClose.body)).toEqual(updateVenueTeamBodyJsonSchema);
+    expect(toRequestJsonSchema(setRole.body)).toEqual(updateTeamMemberRoleBodyJsonSchema);
+    expect(toRequestJsonSchema(setRole.params)).toEqual({
+      type: "object",
+      properties: { id: { type: "string" }, userSub: { type: "string" } },
+      required: ["id", "userSub"],
+    });
+    expect(Object.keys(setRole.responses)).toEqual(["200"]);
+    expect(Object.keys(setHostEmergencyClose.responses)).toEqual(["200"]);
+  });
+
+  it("allowlists exactly the keys the service returns", () => {
+    const { setHostEmergencyClose, setRole } = venueTeamEndpoints;
+    expect(Object.keys(setRole.responses[200].body.shape.data.shape)).toEqual(["userSub", "role"]);
+    expect(Object.keys(setHostEmergencyClose.responses[200].body.shape.data.shape)).toEqual([
+      "hostEmergencyClose",
+    ]);
   });
 
   it("declares only the 200 the route declared", () => {

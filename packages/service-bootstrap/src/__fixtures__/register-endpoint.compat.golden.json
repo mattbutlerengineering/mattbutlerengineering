@@ -624,6 +624,30 @@
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
     "responseSha256": "430842b75d2d2298d82191b266e658fb10c1fc08691c0838cebe616fdfe238cd"
   },
+  "venueTeamEndpoints.setHostEmergencyClose": {
+    "method": "PATCH",
+    "url": "/api/v1/venues/:id/team",
+    "request": {
+      "params": ["id"],
+      "body": ["hostEmergencyClose"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "964ee68fecd27af21300865c8e63e27ac26f3e8db3783b881dbb1456b9e4f8fb",
+    "responseSha256": "027e3d6ca53ce843e34497f2dae9beb64050ee1ce6ea67086a3181e252fc5c8d"
+  },
+  "venueTeamEndpoints.setRole": {
+    "method": "PATCH",
+    "url": "/api/v1/venues/:id/team/members/:userSub",
+    "request": {
+      "params": ["id", "userSub"],
+      "body": ["role"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "96cfcbda02c064be2fc14796d8afa5d125192f5cbbc66939b3ac9164709aa7b0",
+    "responseSha256": "3dd48efb0d0ea4c0856fef76061500ded5ac7018ae5ea41e51e7632374e2f7b4"
+  },
   "menuEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/menus",
