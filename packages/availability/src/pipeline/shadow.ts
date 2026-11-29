@@ -91,9 +91,11 @@ export function shadowJudge(
     now: Date,
     facts?: PipelineFacts
   ) => PipelineResult = runPipeline,
-  facts: PipelineFacts = {}
+  facts: PipelineFacts = {},
+  onCompared?: () => void
 ): Verdict {
   const legacy = judge(snapshot, request, now);
+  onCompared?.();
   try {
     const pipeline = run(snapshot, request, now, facts);
     const reason = pipelineDisagreement(legacy, pipeline);
@@ -139,10 +141,12 @@ export function shadowListSlots(
     request: BookingRequest,
     now: Date,
     facts?: PipelineFacts
-  ) => PipelineResult = runPipeline
+  ) => PipelineResult = runPipeline,
+  onCompared?: () => void
 ): Slot[] {
   const slots = listSlots(snapshot, serviceDate, partySize, channel, now);
   for (const slot of slots) {
+    onCompared?.();
     try {
       const pipeline = run(snapshot, { start: slot.start, partySize, channel }, now);
       const reason = slotDisagreement(slot, pipeline);
@@ -201,13 +205,15 @@ export function shadowTraceDay(
     request: BookingRequest,
     now: Date,
     facts?: PipelineFacts
-  ) => PipelineResult = runPipeline
+  ) => PipelineResult = runPipeline,
+  onCompared?: () => void
 ): DayTrace {
   const trace = traceDay(snapshot, serviceDate, options);
   const channel = options.channel ?? "online";
   for (const time of trace.times) {
     // A time the venue clock skips has no instant to ask about.
     if (!time.startsAt) continue;
+    onCompared?.();
     try {
       const pipeline = run(
         snapshot,

@@ -143,6 +143,65 @@ describe("shadowJudge", () => {
   });
 });
 
+describe("onCompared", () => {
+  it("shadowJudge counts agreement, disagreement and a throw alike", () => {
+    const counted = vi.fn();
+    const quiet = vi.fn();
+    shadowJudge(snapshot, online("01:00"), NOW, quiet, undefined, {}, counted);
+    shadowJudge(
+      snapshot,
+      online("01:00"),
+      NOW,
+      quiet,
+      () => result({ outcome: "unavailable", code: "closed" }),
+      {},
+      counted
+    );
+    shadowJudge(
+      snapshot,
+      online("01:00"),
+      NOW,
+      quiet,
+      () => {
+        throw new Error("boom");
+      },
+      {},
+      counted
+    );
+    expect(counted).toHaveBeenCalledTimes(3);
+    expect(quiet).toHaveBeenCalledTimes(2);
+  });
+
+  it("shadowListSlots counts once per seating", () => {
+    const counted = vi.fn();
+    const slots = shadowListSlots(
+      snapshot,
+      "2026-11-06",
+      2,
+      "online",
+      NOW,
+      vi.fn(),
+      undefined,
+      counted
+    );
+    expect(slots.length).toBeGreaterThan(0);
+    expect(counted).toHaveBeenCalledTimes(slots.length);
+  });
+
+  it("shadowTraceDay counts once per time that has an instant", () => {
+    const counted = vi.fn();
+    const trace = shadowTraceDay(
+      snapshot,
+      "2026-11-06",
+      { partySize: 2, now: NOW },
+      vi.fn(),
+      undefined,
+      counted
+    );
+    expect(counted).toHaveBeenCalledTimes(trace.times.filter((t) => t.startsAt).length);
+  });
+});
+
 describe("slotDisagreement / shadowListSlots", () => {
   it("returns listSlots unchanged and stays silent when the pipeline agrees", () => {
     const log = vi.fn();

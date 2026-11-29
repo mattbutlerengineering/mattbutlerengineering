@@ -1,4 +1,6 @@
+import * as availability from "@mbe/availability";
 import { describe, expect, it, vi } from "vitest";
+import { resetShadowTallies } from "./shadow-summary.js";
 import type { LoadSnapshotOptions } from "./availability-snapshot.js";
 import {
   gateProblem,
@@ -145,6 +147,32 @@ const booked = (id: string, start: Date) => ({
 describe("judgeBooking", () => {
   it("accepts a seating inside the resolved service", async () => {
     expect(await judgeBooking(fakeDb(), request(), NOW)).toEqual({ kind: "ok" });
+  });
+
+  it("counts every judge shadow comparison and mismatch into one summary line", async () => {
+    resetShadowTallies();
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const spy = vi
+      .spyOn(availability, "shadowJudge")
+      .mockImplementation((snap, req, now, onMismatch, _run, _facts, onCompared) => {
+        onCompared?.();
+        onCompared?.();
+        onMismatch({ legacy: { kind: "ok" }, reason: "x" });
+        return availability.judge(snap, req, now);
+      });
+    const outcome = await judgeBooking(fakeDb(), request(), NOW, { warn: vi.fn() });
+    vi.advanceTimersByTime(60_000);
+    expect(outcome).toEqual({ kind: "ok" });
+    expect(JSON.parse(String(info.mock.calls[0]?.[0]))).toMatchObject({
+      msg: "availability_pipeline_shadow_summary",
+      caller: "assert_bookable",
+      compared: 2,
+      mismatched: 1,
+    });
+    spy.mockRestore();
+    info.mockRestore();
+    vi.useRealTimers();
   });
 
   it("refuses a time outside every service as outside-availability", async () => {
