@@ -1,5 +1,19 @@
 # @mattbutlerengineering/rialto
 
+## 3.1.20
+
+### Patch Changes
+
+- [#10557](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10557) [`b1021bb`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b1021bbf08e671b66e5057a8778952e4df1e5fdf) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Restyle data and date components onto the signature palette: the Table header band is tinted plum-muted (header text moves from tertiary to secondary for contrast), Table row hover and TimePicker option hover use plum-muted, and the Calendar today marker is plum while the selected day stays gold. Timeline, Steps, DatePicker and Pagination verified, no change.
+
+- [#10544](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10544) [`d1e8d4d`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d1e8d4dcd34156ee037671d4545386cf184ecc39) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Restyle Checkbox, Toggle, TextArea, SegmentedControl, NumberInput and Autocomplete onto the signature palette: plum caret, selection and hover border to match Input, plum-muted hover tints, no literal colours in Checkbox, Toggle and NumberInput. Checked and selected states stay gold.
+
+- [#10556](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10556) [`41498db`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/41498dbb2f1842d74194156ed6177413d55e1482) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Restyle navigation onto the signature palette: Sidebar, Breadcrumb and CommandPalette hover and active rows use plum-muted (Sidebar keeps its gold active indicator), and CommandPalette shadows move from literal colours to the overlay token. Heading, PageHeader and GlobalNav verified, no change.
+
+- [#10551](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10551) [`34ac2a7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/34ac2a7fb329ba33a2464b42eb48ac52822eda2e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Restyle DropdownMenu and Drawer onto the signature palette: menu item hover and highlight use plum-muted like Select options, and Drawer shadows and the destructive menu tint move from literal colours to tokens. Popover, Dialog and ConfirmDialog verified, no change.
+
+- [#10535](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10535) [`522b84e`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/522b84e28286fb75a732bd4407c5b126640cf79a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Restyle Badge, Tag, StatusLED, Alert and Banner onto semantic tokens: no literal colours, plum hover on Tag, plum accent on info Alert and Banner.
+
 ## 3.1.19
 
 ### Patch Changes
