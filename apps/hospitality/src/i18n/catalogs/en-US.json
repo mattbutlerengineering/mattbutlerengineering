@@ -4410,9 +4410,6 @@
     "comingSoon": "Coming soon",
     "banner": "Preview only — the embeddable booking widget is not live yet. Everything on this page is a design preview of what is coming; it cannot be added to your website today.",
     "loadError": "Couldn't load venues.",
-    "selectVenue": "Select Venue",
-    "venue": "Venue",
-    "venuePlaceholder": "Choose a venue...",
     "noVenues": "No venues found. Create a venue in the onboarding flow first.",
     "device": {
       "desktop": "Desktop",
@@ -4423,7 +4420,6 @@
     "preview": {
       "title": "Widget Preview",
       "badge": "Preview",
-      "selectVenue": "Select a venue above to preview the widget.",
       "note": "This is how the widget looks and behaves for guests. Embedding it on your own site is coming soon."
     },
     "embed": {
