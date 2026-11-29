@@ -34,7 +34,7 @@ Not taken: Solid: chat adds, removes and edits tables with preview and approve, 
 Demo: pass — a manager uploads a floor plan image and sees the tables, seats and sections drawn on the canvas
 Removes a step: pass — the manager no longer places every table by hand
 Only this product: pass — the venue's own tables, sections, reservations and editor context, which a generic image tool does not hold
-Achievable: pass — riskiest piece is the vision model misreading layouts; a two-day spike on 10 real images proves or kills it
+Achievable: pass — riskiest piece is the model misreading layouts; a two-day spike on 10 real images proves or kills it
 
 ## The demo
 
@@ -42,15 +42,15 @@ Before: a manager with a photo of their room drags in each table and sets its se
 
 ## Riskiest piece + spike
 
-A mid-tier vision model may misread real floor plans (hand drawn, low contrast, partial). Spike of about two days: run 10 real floor plan images through the model with a draft table schema, and count the tables a manager would have to fix by hand.
+The configured model (`claude-haiku-5-5`, Owner decision 2026-11-29) may misread real floor plans (hand drawn, low contrast, partial). Spike of about two days: run 10 real floor plan images through the model with a draft table schema, and count the tables a manager would have to fix by hand.
 
 ## Cheapest kill test
 
-Run 10 real floor plan images through the vision model. If fewer than 7 reach "approved in under 5 minutes with at most 20 percent of tables fixed by hand", kill or re-scope the image import and keep chat edits.
+Run 10 real floor plan images through the configured model. If fewer than 7 reach "approved in under 5 minutes with at most 20 percent of tables fixed by hand", kill or re-scope the image import and keep chat edits.
 
 ## Solution hunch
 
-The existing hospitality chat becomes floor plan aware through page context and gets floor plan tools. Chat and image import both produce typed patches. The manager sees a diff of tables added, removed and changed, and nothing saves until they approve. Removing or moving a table with upcoming reservations is blocked and lists the bookings. Image upload accepts PNG, JPEG and WebP up to 10 MB, and the image is deleted after the import. A mid-tier vision model reads the image under a per-import cap (about $0.10, set at PRD), and chat edits use the cheap model. Settled in #10620.
+The existing hospitality chat becomes floor plan aware through page context and gets floor plan tools. Chat and image import both produce typed patches. The manager sees a diff of tables added, removed and changed, and nothing saves until they approve. Removing or moving a table with upcoming reservations is blocked and lists the bookings. Image upload accepts PNG, JPEG and WebP up to 10 MB, and the image is deleted after the import. The configured model (`claude-haiku-5-5`) reads the image under a per-import cap (about $0.10, set at PRD), and chat edits use the cheap model. Settled in #10620.
 
 ## Success in one sentence
 
@@ -59,7 +59,7 @@ A manager uploads a floor plan image and approves a bookable plan in under 5 min
 ## Unknowns & risks
 
 - No outside evidence that managers want this. Cheapest check: show the demo to one venue.
-- Vision accuracy on real, messy floor plans is unmeasured. This is the most likely way the image half dies.
+- Model accuracy on real, messy floor plans is unmeasured. This is the most likely way the image half dies.
 - Whether the agent service already has floor plan tools is unchecked.
 - Per-import cost against the $0.10 suggestion is untested.
 - Table positions from an image have no scale. How the plan maps to the canvas is undecided.

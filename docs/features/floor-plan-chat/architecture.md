@@ -7,7 +7,8 @@ assumptions:
     "Unattended run: every answer comes from autorun-brief.md, idea.md, prd.md, ux.md and the origin/main code; the local checkout was not trusted",
     "Rows per proposal capped at 40 for chat edits and 60 for an image import. The brief sets no figure. Past the cap the proposal is refused with a narrower-request message, never silently truncated",
     "Upcoming reservation means the repo's own rule from floorPlanService.delete: status not in CANCELLED, NO_SHOW, COMPLETED and endTime later than now (this includes a seated, in-progress booking)",
-    "Block rule is wider than the PRD wording: removing a table, moving it, or reducing its seats below the party size of an upcoming booking is blocked. The PRD names remove and move only; the seats rule is added so that 'make the patio tables 2-tops' cannot strand a party of 4. Human to confirm",
+    "Block rule: removing a table, moving it, or reducing its seats below the party size of an upcoming booking is blocked. Owner confirmed the seats rule on 2026-11-29 so that 'make the patio tables 2-tops' cannot strand a party of 4",
+    "Owner decisions 2026-11-29: refuse the whole proposal while any row is blocked; tables only (no walls or sections); image import has its own $2 per day budget; configured model claude-haiku-5-5; image import flag stays off until the Owner records vendor terms in #10620",
     "Image import limits: 10 requests per user per hour, 90 s model timeout. No figure in the brief",
     "A single image import adds tables only, to the open plan; it never removes or moves existing tables (from ux.md)",
     "Chat floor plan edits need the editor open (page context focus floorPlan), as ux.md assumed",
@@ -18,7 +19,7 @@ assumptions:
 
 ## Approach
 
-Both inputs produce the same thing: a **floor plan proposal**, a typed list of add, update and remove rows that the server has already checked against upcoming reservations. Chat produces it through a new read-only agent tool; the image import produces it through a new agent route that reads the picture with a vision model. The proposal travels to the editor page as an NDJSON event, is held in client state only, and is drawn as ghosts plus a Proposal panel. Nothing is saved until Apply, which sends the checked rows to **one new reservations-service endpoint** that rechecks reservations inside a transaction and writes all rows or none. The same endpoint with `dryRun: true` is how the proposal is checked in the first place, so the booking rule lives in one place.
+Both inputs produce the same thing: a **floor plan proposal**, a typed list of add, update and remove rows that the server has already checked against upcoming reservations. Chat produces it through a new read-only agent tool; the image import produces it through a new agent route that reads the picture with the configured model (`claude-haiku-5-5`). The proposal travels to the editor page as an NDJSON event, is held in client state only, and is drawn as ghosts plus a Proposal panel. Nothing is saved until Apply, which is available only when no row is blocked and sends the checked rows to **one new reservations-service endpoint** that rechecks reservations inside a transaction and writes all rows or none. The same endpoint with `dryRun: true` is how the proposal is checked in the first place, so the booking rule lives in one place.
 
 Alternative shape considered: reuse the existing chat confirm gate (`action_request` plus `actionConfirm`) and apply through per-table writes. It loses because the gate shows a title and label/value pairs, not a spatial diff; because it confirms one tool call as a whole, with no per-row accept; and because per-table writes are not atomic and each one re-implements the booking rule.
 
@@ -27,7 +28,7 @@ Alternative shape considered: reuse the existing chat confirm gate (`action_requ
 - **Floor plan tools exist, but only for reading and switching.** `services/agent/src/routes/gen-agent-floor-plan-tools.ts` has `list_floor_plans` and `activate_floor_plan` (confirm-gated). The agent prompt (`gen-agent-prompt.ts`) says "Editing a layout stays in the floor plan editor". No table add, update or remove tool exists. That prompt line is superseded for the editor page.
 - **Typed-patch pattern (#9381).** `gen-onboarding-tools.ts` has one tool, `propose_onboarding_patch`, that writes nothing, shape-checks the model output against a Zod schema and returns it. `gen-runner.ts` turns the result into an `onboarding_patch` stream event. This feature copies that: a `floor_plan_proposal` event.
 - **Cost plumbing.** `gen-route-factory.ts` owns auth, per-identity rate limit, the `trackGenSpend` daily ceiling preHandler (`enforceSpendCeiling`, 503 `gen-spend-ceiling-reached`), `logGenCost`, worst-case charge for failed or aborted runs and the keep-alive newline pulse (DO's gateway 504s on silent requests). It takes `messages: {role, content: string}[]`, so it cannot carry an image.
-- **Provider config has one model per vendor.** `gen-stream.ts` `GEN_MODELS` is `anthropic: claude-haiku-5-5`, `google: gemini-3.1-flash-lite`, priced in `GEN_MODEL_PRICING` and read at module load into one `GEN_PRICING`. `logGenCost` hard-codes `modelId: GEN_MODEL_ID` and `genCostMicroUsd` uses `GEN_PRICING`. There is **no mid-tier or vision model id configured anywhere in the repo.** See "Stop-and-surface".
+- **Provider config has one model per vendor.** `gen-stream.ts` `GEN_MODELS` is `anthropic: claude-haiku-5-5`, `google: gemini-3.1-flash-lite`, priced in `GEN_MODEL_PRICING` and read at module load into one `GEN_PRICING`. `logGenCost` hard-codes `modelId: GEN_MODEL_ID` and `genCostMicroUsd` uses `GEN_PRICING`. The configured `claude-haiku-5-5` is the default and measured production pick (#6948); the import reuses it and its rates, and the AI SDK call gains an image part. See "Model" below.
 - **The editor draft holds positions only.** `floor-plan-draft-reducer.ts` tracks moves; the 1 s autosave sends bulk positions. Table add (`POST /tables`), delete (`DELETE /tables/:id`) and seat or name edits (`PATCH /tables/:id`) are immediate per-table API calls. **ux.md's assumption that Apply writes into the draft and autosave persists it does not hold.** Apply is a server write, then a refetch and a `synced` draft action.
 - **The table delete route does not check upcoming reservations.** It deletes, and a foreign key fails if the table has any reservation at all (409). `floorPlanService.delete` has the upcoming rule (above) and archives rather than deletes when history exists. Table names are unique per venue (create returns 400 on a duplicate).
 - **Chat context.** `chatPageContext.ts` already sends `focus {kind: "floorPlan", id}` for the editor; the agent body schema accepts it. `useRefreshingChatStream.ts` wraps the `ChatStreamFn` handed to `ChatPanel`, which is where a proposal event can be intercepted.
@@ -47,7 +48,7 @@ Alternative shape considered: reuse the existing chat confirm gate (`action_requ
 
 ### Image import route (agent service)
 
-- Responsibility: `POST /api/gen/floor-plan-import`. Accepts the raw image, validates it, makes one vision-model call that returns structured tables, maps them onto the canvas, checks the cap, runs the proposal checker, streams one result line. Reuses the factory's auth, identity limiter and daily-ceiling preHandler by extracting `enforceSpendCeiling` into `services/gen-spend-guard.ts` (the factory imports it back). Does not use `createGenRoute` itself (messages-only, string content).
+- Responsibility: `POST /api/gen/floor-plan-import`. Accepts the raw image, validates it, makes one model call (configured provider and model, image part) that returns structured tables, maps them onto the canvas, checks the cap, runs the proposal checker, streams one result line. Reuses the factory's auth and identity limiter, and its spend-guard code by extracting `enforceSpendCeiling` into `services/gen-spend-guard.ts` (the factory imports it back). The import route applies its own daily budget (see Daily budget), not the shared ceiling. Does not use `createGenRoute` itself (messages-only, string content).
 - Collaborators: `gen-provider.ts`, `gen-spend-ceiling.ts`, `logGenCost`, `api-client`.
 
 ### Image-to-canvas mapper (agent service, policy)
@@ -114,10 +115,10 @@ Access patterns: (1) at proposal time, read tables of one plan and upcoming book
 | `over_cap`        | cost would pass or passed the per-import cap, or output was truncated   | 200                              | nothing                 |
 | `unreadable`      | model or network failure, or invalid structured output, or 90 s timeout | 200 line after the pulse started | nothing                 |
 
-The daily ceiling is the factory's existing 503 `gen-spend-ceiling-reached` problem, returned before any model call (`daily_limit` in the Dialog). Per-user limit: 10 per hour, 429. If the model fails before any byte has been flushed the client sees a 502 like the other gen routes; the Dialog maps both to `unreadable`.
+The import's own daily budget returns a 503 `gen-import-budget-reached` problem before any model call (`daily_limit` in the Dialog). Per-user limit: 10 per hour, 429. If the model fails before any byte has been flushed the client sees a 502 like the other gen routes; the Dialog maps both to `unreadable`.
 
-- Cost: `logGenCost` with label `gen-floor-plan-import cost log`, extended with an optional `modelId` (it logs `GEN_MODEL_ID` today, which would mislabel the vision model). `genCostMicroUsd` takes the pricing as an argument, defaulting to `GEN_PRICING`. Actual cost goes to `trackGenSpend`; a failed or aborted run is charged the worst case, as the factory does. Retrying costs again.
-- Per-import cap ($0.10, from the PRD): enforced as a **bound before the call**, not only a check after. Output tokens are capped so that `inputBound x inputRate + maxOutputTokens x outputRate <= cap`, with `inputBound` the model's image-token ceiling plus the prompt. The rates come from the vision model's row in a pricing table that, like `GEN_MODEL_PRICING`, fails at module load if missing. A run that still reports more than the cap (or hits the output cap) returns `over_cap` and its rows are dropped.
+- Cost: `logGenCost` with label `gen-floor-plan-import cost log`, uses the configured model, so `GEN_MODEL_ID` and `GEN_PRICING` apply unchanged and no `modelId` or pricing argument is added. Actual cost goes to the import's own spend window (see Daily budget), not the shared `trackGenSpend` row; a failed or aborted run is charged the worst case, as the factory does. Retrying costs again.
+- Per-import cap ($0.10, from the PRD): enforced as a **bound before the call**, not only a check after. Output tokens are capped so that `inputBound x inputRate + maxOutputTokens x outputRate <= cap`, with `inputBound` the model's image-token ceiling plus the prompt. The rates are the configured model's existing rows in `GEN_MODEL_PRICING` (`gen-stream.ts`). A run that still reports more than the cap (or hits the output cap) returns `over_cap` and its rows are dropped.
 
 ### Image-to-canvas mapping
 
@@ -125,11 +126,11 @@ The model returns each table as a fraction of the image, not pixels: centre `cx,
 
 ### Image handling and where the bytes go
 
-PNG, JPEG, WebP, at most 10 MB. The bytes live in the request buffer in the agent process memory, are passed once to the vision model call as an image part, and go nowhere else: not to disk, not to the database, not to logs (the cost log carries token counts only), not to the Postgres spec cache (the import route does not use it), not to Sentry (request bodies are not attached; Implement confirms the agent's Sentry config drops the body). They are garbage collected when the request ends, on success, failure, abort and client disconnect alike. **Nothing is stored**, so "deleted after import" holds by construction and needs no deletion job. The one external hop is the model vendor, which receives the image to read it; its retention follows the vendor's API terms, which this run did not verify.
+PNG, JPEG, WebP, at most 10 MB. The bytes live in the request buffer in the agent process memory, are passed once to the model call as an image part, and go nowhere else: not to disk, not to the database, not to logs (the cost log carries token counts only), not to the Postgres spec cache (the import route does not use it), not to Sentry (request bodies are not attached; Implement confirms the agent's Sentry config drops the body). They are garbage collected when the request ends, on success, failure, abort and client disconnect alike. **Nothing is stored**, so "deleted after import" holds by construction and needs no deletion job. The one external hop is the model vendor, which receives the image to read it; its retention follows the vendor's API terms. The Owner will confirm Anthropic's retention and training terms for API inputs and record the answer in #10620; until then the import entry point and route sit behind a flag that stays off.
 
-### Daily ceiling interaction
+### Daily budget
 
-The existing daily ceiling is **$0.50 per UTC day for the whole service** (`GEN_DAILY_CEILING_DEFAULT_USD`, env `GEN_DAILY_CEILING_USD`). At a cap of $0.10 per import, five imports in a day shut off every gen route, onboarding chat and the assistant included. Raising it is a spend decision for the Owner, listed below.
+Image import has its **own daily budget of $2 per UTC day**, read from a new env var in the import route (for example `GEN_IMPORT_DAILY_BUDGET_USD`, default `2`), tracked in its own spend window, and separate from the shared `GEN_DAILY_CEILING_USD` ($0.50 per day by default, `gen-spend-ceiling.ts`), which is unchanged. The per-import cap stays $0.10. Imports therefore cannot shut off the onboarding chat or the assistant, and chat traffic cannot use up the import budget. Implement picks the spend-window key (a distinct scope on the existing `gen_spend_windows` helper if it supports one, else a small sibling) and tests it first.
 
 ## Stack & dependencies
 
@@ -147,35 +148,36 @@ The existing daily ceiling is **$0.50 per UTC day for the whole service** (`GEN_
 - **Raw image body with a per-route 10 MB limit** over base64 in JSON (about 13.4 MB, forces a larger global limit) and over multipart (new dependency). The DO gateway's own request-size limit is not verified here; Implement checks it with a 10 MB upload on a deployed environment.
 - **Per-import cap as a pre-call bound plus post-call check** over a post-call check alone: a check after the call cannot un-spend.
 - **Stale proposal rows detected by `updatedAt`** over locking the plan during preview.
-- **Partial apply is the design, flagged for human review.** The PRD says a blocked table blocks the removal; ux.md walkthrough 4 assumed the other changes still apply. This design follows ux.md: the client holds blocked rows out and applies the rest. The server is all-or-nothing on what it receives, so the strict alternative (refuse the whole proposal while any row is blocked) is a client-only change if the PRD owner prefers it.
-- No ADR: each decision above is cheap to reverse (a revert, or a client-side change), so none passes the protocol's three-leg test.
+- **Refuse the whole proposal while any row is blocked** (Owner decision 2026-11-29). The panel disables Apply and shows guidance on each blocked row; nothing saves. The server stays all-or-nothing (409 `blocked` on a conflict), which now matches the client.
+- One ADR came out of the Owner's live answers: ADR-044 (number provisional until merge), every user-facing refusal offers a path to fix it. The decisions above are otherwise cheap to reverse.
 
 ## Traceability
 
-| PRD item                                                           | Where                                                                                         |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| Chat add, remove, edit tables and floor plan items                 | Chat edit tool; apply endpoint (tables). Walls and sections: **not designed here**, see below |
-| Preview, approve, reject leaves plan unchanged                     | Proposal store, panel, apply endpoint (writes only on Apply)                                  |
-| Accept or reject rows individually; only accepted tables saved     | Panel checkboxes; client sends checked rows only                                              |
-| Image import, PNG/JPEG/WebP, 10 MB, rejected before any model call | Import route pre-model checks                                                                 |
-| Image not stored                                                   | "Image handling"                                                                              |
-| Blocked remove or move with booking list                           | Proposal checker, `Blocked[]`                                                                 |
-| $0.10 per import, cost logged, daily ceiling                       | Import route cost section                                                                     |
-| Distinct error messages                                            | Result-kind table                                                                             |
-| Rialto UI rules                                                    | Panel and Dialog (ux.md)                                                                      |
-| 7 of 10 images kill test                                           | Spike before building out the route; mapper and model slot are small enough to run it first   |
+| PRD item                                                           | Where                                                                                       |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Chat add, remove, edit tables and floor plan items                 | Chat edit tool; apply endpoint (tables). Walls and sections: out of scope (PRD)             |
+| Preview, approve, reject leaves plan unchanged                     | Proposal store, panel, apply endpoint (writes only on Apply)                                |
+| Accept or reject rows individually; only accepted tables saved     | Panel checkboxes; client sends checked rows only                                            |
+| Image import, PNG/JPEG/WebP, 10 MB, rejected before any model call | Import route pre-model checks                                                               |
+| Image not stored                                                   | "Image handling"                                                                            |
+| Blocked remove or move with booking list                           | Proposal checker, `Blocked[]`                                                               |
+| $0.10 per import, cost logged, own $2 daily budget                 | Import route cost section; Daily budget                                                     |
+| Distinct error messages                                            | Result-kind table                                                                           |
+| Rialto UI rules                                                    | Panel and Dialog (ux.md)                                                                    |
+| 7 of 10 images kill test                                           | Spike before building out the route; mapper and model slot are small enough to run it first |
 
-## Not covered, for the human
+## Out of scope, decided by the Owner
 
-- **Floor plan items other than tables.** The PRD says "tables and other floor plan items". Walls (`layoutJson.walls`) and sections (`layoutJson.sections` plus section rows) are saved through other endpoints and have no booking rule. This design proposes tables only. Extending the row type to walls and sections is additive; decide whether the first release needs it.
-- **Seats rule beyond the PRD** (see assumptions).
+- **Floor plan items other than tables.** Walls and sections are out of scope for this run, for both chat and image import (2026-11-29). Extending the row type later is additive.
+
+## Model
+
+The import reuses the configured provider and model, `claude-haiku-5-5` on Anthropic (default and measured production pick, #6948), with its existing rates in `gen-stream.ts`. Work: add image-part input to the call. The 10-image spike confirms the model reads images and meets the kill-test bar (7 of 10). If the spike fails, **stop and return to the Owner** before any switch to a pricier model; that is a decision gate, not an automatic escalation.
 
 ## Stop-and-surface
 
-- **Vision model id and price: not decided.** The brief says a mid-tier vision model; the repo configures only `claude-haiku-5-5` and `gemini-3.1-flash-lite`, neither named as vision-capable in the code. Choosing a model sets the spend per import and the real value of the $0.10 cap, so it is the Owner's call and was not guessed. The design leaves one slot (`GEN_VISION_MODELS` keyed by provider, with pricing, failing at module load if missing, like `GEN_MODEL_PRICING`). The two-day spike on 10 real images can run on any candidate and is the right place to pick it. The breakdown must make "set the vision model id and rates" its first image-route item, blocked on the Owner.
-- **Raising `GEN_DAILY_CEILING_USD`** to leave room for imports (above).
-- **Sending customers' floor plan images to the model vendor** is an external data flow; the Owner should confirm they accept it before the image half ships.
+- **Vendor terms.** The Owner confirms Anthropic's retention and training terms for API inputs and records the answer in #10620 before image import is enabled. The feature flag stays off until then.
 
 ## ADRs
 
-none — no decision met the ADR bar.
+ADR-044 (provisional number, take the next free one at merge): every user-facing refusal offers a path to fix it.

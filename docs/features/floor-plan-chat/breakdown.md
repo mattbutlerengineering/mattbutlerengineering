@@ -8,38 +8,30 @@ assumptions:
     "No docs/factory/decompose-lessons.jsonl exists in the repo, so no past lessons were applied",
     "Every item is tagged (tracker: #10620) because the brief seeds the whole run from that issue, including Owner decision items",
     "Each item is written test first (RED then GREEN) per the repo's TDD mandate, so the failing test is part of each item's Accept line rather than a separate item",
-    "Seats-below-party rule is built as architecture.md specifies, behind the single checker function, so the Owner decision on it can be applied by editing one rule",
-    "Partial apply is built as architecture.md specifies (client holds blocked rows out); the strict alternative is a client-only change after the Owner decides",
-    "The 10-image spike runs on a throwaway script with the author's own images on any candidate model, so it is not blocked on the model decision; it needs only a few cents of spend",
+    "Owner decisions of 2026-11-29 are applied: refuse the whole proposal while any row is blocked; tables only; seats-below-party rule confirmed; image import has its own $2 per day budget; the configured model claude-haiku-5-5 is reused; vendor terms stay Owner-blocked",
+    "The 10-image spike runs on a throwaway script with the author's own images on the configured model; it needs only a few cents of spend",
   ]
 ---
 
 # Breakdown: Floor plan by chat and by photo
 
 Progress lives in the checkboxes below. Implement checks items off as their
-acceptance criteria are met. Chat edits (Milestones 1 to 3) never depend on the
-vision model, so they ship before the image half. Items marked **BLOCKED ON
-OWNER** wait for the Owner's answer and must not be started or labelled `ready`.
+acceptance criteria are met. Chat edits (Milestones 1 to 3) never depend on image
+import, so they ship before the image half. Items marked **BLOCKED ON OWNER**
+wait for the Owner's answer and must not be started or labelled `ready`.
 
-## Milestone 0: Owner decisions and unverified facts
+Count: 25 work items in five milestones. 2 are blocked on the Owner (vendor terms, and the enablement gate that waits on the same answer); 1 decision gate (the spike) returns to the Owner if it fails.
 
-Nothing demonstrable ships here; these settle spend, vendor and scope questions so later items are not built on guesses. They are cheap and can run in parallel with Milestone 1.
+## Milestone 0: Open Owner answer and unverified facts
 
-- [ ] **Decide: partial apply or refuse the whole proposal** — **BLOCKED ON OWNER.** Choose whether a proposal with blocked rows applies the unblocked rows (design in architecture.md, matches ux.md walkthrough 4) or is refused whole while any row is blocked (PRD wording). (tracker: #10620)
-  - Accept: the Owner's answer is recorded in Notes; if "refuse whole", the panel item below is amended to disable Apply while any row is blocked (a client-only change)
-  - Blocked by: —
-- [ ] **Decide: scope of floor plan items and the wider block rule** — **BLOCKED ON OWNER.** Choose (a) tables only for release 1, or add walls and sections to the row type; and (b) whether the block rule also blocks reducing seats below an upcoming party size (architecture.md assumes yes). (tracker: #10620)
-  - Accept: both answers recorded in Notes; if walls or sections are wanted, a design gap is logged and routed to Architect; if the seats rule is rejected, the seats rule in the checker item is removed
-  - Blocked by: —
-- [ ] **Decide: raise `GEN_DAILY_CEILING_USD`** — **BLOCKED ON OWNER.** The default is $0.50 per UTC day for the whole service; five $0.10 imports would shut off every gen route. Choose the new ceiling or accept the risk. (tracker: #10620)
-  - Accept: the chosen value is recorded in Notes and set in the deploy configuration before the image route ships
-  - Blocked by: —
+Nothing demonstrable ships here. The Owner settled partial apply, scope, the seats rule, the import budget and the model on 2026-11-29 (applied in the items below); what is left is the vendor terms answer and one fact check. They are cheap and can run in parallel with Milestone 1.
+
 - [ ] **Verify the DigitalOcean gateway request-size limit for a 10 MB body** — upload a 10 MB body to a deployed agent service environment. (tracker: #10620)
   - Accept: the result (accepted, or the observed limit) is recorded in Notes; if the gateway refuses 10 MB, a design gap is logged for Architect
   - Blocked by: **Add the 10 MB body limit and pre-model checks to `POST /api/gen/floor-plan-import`** (needs a route to hit)
-- [ ] **Confirm the model vendor's retention terms for customer images** — **BLOCKED ON OWNER.** Read the chosen vendor's API terms for image retention and training use; the Owner accepts or rejects sending customers' floor plan images to it. (tracker: #10620)
-  - Accept: the terms and the Owner's acceptance are recorded in Notes before the import route is enabled in production
-  - Blocked by: **Set the vision model id and per-token rates in `GEN_VISION_MODELS`**
+- [ ] **Confirm Anthropic's retention and training terms for API inputs** — **BLOCKED ON OWNER.** The Owner confirms the terms for customers' floor plan images and records the answer in #10620. (tracker: #10620)
+  - Accept: the terms and the Owner's acceptance are recorded in #10620 before the import flag is turned on
+  - Blocked by: —
 - [ ] **Correct ux.md's description of Apply** — edit `docs/features/floor-plan-chat/ux.md` so Apply reads: the editor draft holds table positions only; add, delete and seat edits are immediate per-table API calls; Apply is a server write to the proposal endpoint, then a refetch and a `synced` draft action (architecture.md). (tracker: #10620)
   - Accept: ux.md no longer says Apply writes into the draft with autosave persisting it; a grep of ux.md for the draft-and-autosave claim finds nothing; change is its own docs commit
   - Blocked by: —
@@ -49,7 +41,7 @@ Nothing demonstrable ships here; these settle spend, vendor and scope questions 
 - [ ] **Extract the upcoming-reservation rule into one exported function** — move the rule `floorPlanService.delete` uses (status not in CANCELLED, NO_SHOW, COMPLETED and endTime later than now) into one function both callers use. (tracker: #10620)
   - Accept: a test fails first, then passes, for a seated in-progress booking (blocks), a cancelled booking (does not block) and a past booking (does not block); the existing `floorPlanService.delete` tests still pass unchanged
   - Blocked by: —
-- [ ] **Proposal checker: per-row ok or blocked with bookings** — in the reservations service, decide each row `ok` or `blocked` (`has_upcoming`, `seats_below_party`) and return the `Blocked[]` shape with reservation id, guest name, date, start time and party size. (tracker: #10620)
+- [ ] **Proposal checker: per-row ok or blocked with bookings** — in the reservations service, decide each row `ok` or `blocked` (`has_upcoming`, `seats_below_party`; the seats rule is confirmed by the Owner) and return the `Blocked[]` shape with reservation id, guest name, date, start time and party size. (tracker: #10620)
   - Accept: tests cover remove and move of a table with and without upcoming bookings, and seats reduced below an upcoming party size (blocked) versus at or above it (ok); each blocked entry lists every affected booking
   - Blocked by: **Extract the upcoming-reservation rule into one exported function**
 - [ ] **`POST /api/v1/floor-plans/:id/proposal` with `dryRun: true`** — `requireAuth`, `venueScoped`, max 60 rows, returns `{ applied: [], blocked }` and writes nothing. (tracker: #10620)
@@ -79,52 +71,55 @@ Nothing demonstrable ships here; these settle spend, vendor and scope questions 
 - [ ] **Ghost layer in `FloorPlanCanvas`** — read-only SVG after the tables, `pointer-events: none`, outline styles for add, change and remove from ux.md. (tracker: #10620)
   - Accept: component test shows ghosts render for each row kind and receive no pointer events; ghosts do not change the draft
   - Blocked by: **Proposal store and `FloorPlanProposalProvider`**
-- [ ] **Proposal panel with per-row checkboxes, Blocked list and Discard** — on `FloorPlanEditorPage`; Rialto components only; keyboard operable, labelled, 44px targets; a row whose `updatedAt` differs shows "Changed since proposed" and unchecks. (tracker: #10620)
-  - Accept: component tests show rows toggle by keyboard, the Blocked list shows each booking, Discard clears the proposal and leaves the plan unchanged, a stale row unchecks; the repo's Rialto UI checks pass
-  - Blocked by: **Proposal store and `FloorPlanProposalProvider`**, **Decide: partial apply or refuse the whole proposal**
-- [ ] **Apply: send checked rows, refetch, dispatch `synced`** — hook to the proposal endpoint; on 409 `blocked` or `stale` move those rows to Blocked or stale and let the manager retry; on success invalidate the plan query and dispatch `synced`. (tracker: #10620)
-  - Accept: tests show only checked rows are sent, success refetches and clears the proposal, 409 `blocked` moves rows to Blocked with nothing saved, and an unchecked row is never written
+- [ ] **Proposal panel with per-row checkboxes, Blocked list and Discard** — on `FloorPlanEditorPage`; while any row is blocked Apply is disabled and says why, and each blocked row shows its fix guidance (`has_upcoming`: move or cancel the listed bookings, or ask chat to leave that table alone; `seats_below_party`: keep seats at or above the party size, or move the booking first) per ADR-044; Rialto components only; keyboard operable, labelled, 44px targets; a row whose `updatedAt` differs shows "Changed since proposed" and unchecks. (tracker: #10620)
+  - Accept: component tests show rows toggle by keyboard, the Blocked list shows each booking and its guidance, Apply is disabled while any row is blocked, Discard clears the proposal and leaves the plan unchanged, a stale row unchecks; the repo's Rialto UI checks pass
+  - Blocked by: **Proposal store and `FloorPlanProposalProvider`**
+- [ ] **Apply: send checked rows, refetch, dispatch `synced`** — hook to the proposal endpoint; on 409 `blocked` move those rows to Blocked (Apply disabled, nothing saved, guidance shown), on 409 `stale` mark the rows and let the manager retry; on success invalidate the plan query and dispatch `synced`. (tracker: #10620)
+  - Accept: tests show only checked rows are sent, success refetches and clears the proposal, 409 `blocked` moves rows to Blocked with Apply disabled and nothing saved, and an unchecked row is never written
   - Blocked by: **Proposal panel with per-row checkboxes, Blocked list and Discard**, **Apply endpoint writes: one transaction under a plan-row lock**, **Correct ux.md's description of Apply**
 - [ ] **E2E: "make the patio tables 2-tops", preview, approve, reject** — Playwright spec for the chat half of the demo, covering a blocked table. (tracker: #10620)
-  - Accept: the spec passes in CI and is picked up by the functional list in `rialto-web-e2e.yml` conventions for hospitality e2e; rejecting leaves the saved plan unchanged; a table with an upcoming booking shows in Blocked
+  - Accept: the spec passes in CI and is picked up by the functional list in `rialto-web-e2e.yml` conventions for hospitality e2e; rejecting leaves the saved plan unchanged; a table with an upcoming booking shows in Blocked with Apply disabled and nothing saved
   - Blocked by: **Apply: send checked rows, refetch, dispatch `synced`**
 
 ## Milestone 4: Image import (demo step one; ships after Milestone 3, gated by the kill test)
 
-- [ ] **Run the 10-image spike (kill test)** — throwaway script outside the production routes, 10 real floor plan images, on any candidate vision model; measure cost per image and the number reaching an approved bookable plan in under 5 minutes with at most 20 percent of tables fixed by hand. (tracker: #10620)
-  - Accept: results table (image, tables found, tables fixed, minutes, cost) recorded in Notes; 7 or more passing continues the milestone; fewer than 7 stops it and reports to the Owner to kill or re-scope; observed cost per image compared with the $0.10 cap
+- [ ] **Run the 10-image spike (kill test)** — throwaway script outside the production routes, 10 real floor plan images, on the configured model (`claude-haiku-5-5`); measure cost per image and the number reaching an approved bookable plan in under 5 minutes with at most 20 percent of tables fixed by hand. (tracker: #10620)
+  - Accept: results table (image, tables found, tables fixed, minutes, cost) recorded in Notes; 7 or more passing continues the milestone; fewer than 7 stops it and returns to the Owner (decision gate: no switch to a pricier model without the Owner's answer); observed cost per image compared with the $0.10 cap
   - Blocked by: —
-- [ ] **Set the vision model id and per-token rates in `GEN_VISION_MODELS`** — **BLOCKED ON OWNER.** A spend and vendor decision: the repo configures only `claude-haiku-5-5` and `gemini-3.1-flash-lite`, neither named vision-capable. Add `GEN_VISION_MODELS` keyed by provider with a pricing row that fails at module load if missing, like `GEN_MODEL_PRICING`. (tracker: #10620)
-  - Accept: the Owner's model choice is recorded in Notes; a test shows module load throws when a vision model has no pricing row; the chosen rates match the vendor's published price
+- [ ] **Add image input to the configured model call** — reuse the configured provider and model (`claude-haiku-5-5`, #6948) and its rates in `gen-stream.ts`; add an image part to the AI SDK call with a Zod structured output. (tracker: #10620)
+  - Accept: a test fails first, then passes, showing the call carries an image part and the cost uses the existing `GEN_PRICING`; the spike confirms the model reads images
   - Blocked by: **Run the 10-image spike (kill test)**
 - [ ] **Image-to-canvas mapper** — pure `mapImageTablesToCanvas(rows, plan, existingNames)`: contain-fit and centre the image aspect ratio, convert fractions, clamp, snap to `gridSize`, clamp table size to `SHAPE_DEFAULTS`, default seats from size, unique names. (tracker: #10620)
   - Accept: unit tests with no model or HTTP types for a wide and a tall image, edge clamping, grid snapping, a label clashing with an existing table name (falls to next free `T<n>`) and seats defaulting when null
   - Blocked by: —
-- [ ] **Cost plumbing changes** — extract `enforceSpendCeiling` into `services/gen-spend-guard.ts` (the factory imports it back); give `logGenCost` an optional `modelId`; make `genCostMicroUsd` take pricing as an argument defaulting to `GEN_PRICING`. (tracker: #10620)
-  - Accept: existing gen route tests pass unchanged; new tests show the import label logs the vision model id and the default path still logs `GEN_MODEL_ID`
+- [ ] **Cost plumbing changes** — extract `enforceSpendCeiling` into `services/gen-spend-guard.ts` (the factory imports it back); keep `logGenCost` and `genCostMicroUsd` on the configured model (no `modelId` or pricing argument). (tracker: #10620)
+  - Accept: existing gen route tests pass unchanged; new tests show the import label logs `GEN_MODEL_ID` with the import cost label
   - Blocked by: —
+- [ ] **Own daily budget for image import** — a new env var read in the import route (for example `GEN_IMPORT_DAILY_BUDGET_USD`, default 2) with its own spend window, separate from `GEN_DAILY_CEILING_USD` ($0.50 per day), which stays unchanged; the per-import cap stays $0.10. (tracker: #10620)
+  - Accept: a test written first shows imports blocked with a 503 `gen-import-budget-reached` once $2 per day is spent, import spend does not count toward the shared ceiling, shared-ceiling spend does not count toward the import budget, and the shared ceiling default is untouched
+  - Blocked by: **Cost plumbing changes**
 - [ ] **Add the 10 MB body limit and pre-model checks to `POST /api/gen/floor-plan-import`** — raw body parser for `image/png`, `image/jpeg`, `image/webp`, route-level `bodyLimit` of 10 MB, plan read with the caller's token, content-type allow-list, magic-byte check, size check. (tracker: #10620)
   - Accept: tests show 415 for a PDF and for a PNG-labelled file with other bytes, 413 over 10 MB, 404 for a plan in another venue, and that the model is never called in any of those cases
   - Blocked by: **Cost plumbing changes**
-- [ ] **Import route model call, cap bound and result lines** — one vision call with a Zod structured output, output tokens bounded so `inputBound x inputRate + maxOutputTokens x outputRate <= $0.10`, 10 s keep-alive pulse, 90 s timeout, one result line (`proposal`, `no_tables`, `too_many_tables` over 60, `over_cap`, `unreadable`), checker run with `dryRun: true`, 10 per user per hour, worst-case charge on failure, image bytes never logged or stored. (tracker: #10620)
-  - Accept: tests with a stubbed model show each result kind and its HTTP behaviour, nothing saved on any non-proposal kind, an over-cap run drops its rows, the cost log label `gen-floor-plan-import cost log` carries token counts only, the daily ceiling returns 503 `gen-spend-ceiling-reached` before any model call, and the agent's Sentry config is confirmed to drop request bodies
-  - Blocked by: **Set the vision model id and per-token rates in `GEN_VISION_MODELS`**, **Image-to-canvas mapper**, **Add the 10 MB body limit and pre-model checks to `POST /api/gen/floor-plan-import`**, **Proposal checker: per-row ok or blocked with bookings**
+- [ ] **Import route model call, cap bound and result lines** — one model call with a Zod structured output, output tokens bounded so `inputBound x inputRate + maxOutputTokens x outputRate <= $0.10`, 10 s keep-alive pulse, 90 s timeout, one result line (`proposal`, `no_tables`, `too_many_tables` over 60, `over_cap`, `unreadable`), checker run with `dryRun: true`, 10 per user per hour, worst-case charge on failure, image bytes never logged or stored. (tracker: #10620)
+  - Accept: tests with a stubbed model show each result kind and its HTTP behaviour, nothing saved on any non-proposal kind, an over-cap run drops its rows, the cost log label `gen-floor-plan-import cost log` carries token counts only, the import budget returns 503 `gen-import-budget-reached` before any model call, and the agent's Sentry config is confirmed to drop request bodies
+  - Blocked by: **Add image input to the configured model call**, **Own daily budget for image import**, **Image-to-canvas mapper**, **Add the 10 MB body limit and pre-model checks to `POST /api/gen/floor-plan-import`**, **Proposal checker: per-row ok or blocked with bookings**
 - [ ] **Import Dialog in the editor** — Rialto `Dialog` and `FileUpload`, client-side type and size message, maps each result kind and 503 or 429 to its own message (`daily_limit`, `unreadable` for 502), publishes a proposal into the same store; the panel marks it approximate. (tracker: #10620)
   - Accept: component tests show a distinct message for wrong type, over 10 MB, no tables, too many tables, over cap, daily limit and unreadable; a proposal opens the existing panel; Rialto UI checks pass
   - Blocked by: **Import route model call, cap bound and result lines**, **Proposal panel with per-row checkboxes, Blocked list and Discard**
-- [ ] **Raise the daily ceiling and confirm vendor terms before enabling in production** — apply the Owner's two decisions. (tracker: #10620)
-  - Accept: `GEN_DAILY_CEILING_USD` is set to the Owner's value in the deploy configuration and the vendor terms acceptance is recorded in Notes; until both hold, the import entry point stays hidden
-  - Blocked by: **Decide: raise `GEN_DAILY_CEILING_USD`**, **Confirm the model vendor's retention terms for customer images**
+- [ ] **Image import feature flag, off until the Owner records vendor terms** — **BLOCKED ON OWNER.** Image import entry point and route ship behind a flag that stays OFF until the Owner records Anthropic's retention and training answer in #10620. (tracker: #10620)
+  - Accept: a test shows the entry point is hidden and the route refuses with the flag off; the flag is turned on only after the answer is recorded in #10620
+  - Blocked by: **Confirm Anthropic's retention and training terms for API inputs**, **Import Dialog in the editor**
 - [ ] **E2E: upload an image, review, approve, then ask for "2-tops"** — Playwright spec for the full demo with the model stubbed. (tracker: #10620)
   - Accept: the spec passes in CI; only checked tables are saved; a rejected import leaves the plan unchanged
   - Blocked by: **Import Dialog in the editor**, **Apply: send checked rows, refetch, dispatch `synced`**
 
 ## Design gaps found
 
-none. The Owner decisions above may open one (walls and sections, or a gateway limit under 10 MB); each is routed to Architect if it does.
+none. A gateway limit under 10 MB, if found, is routed to Architect.
 
 ## Notes
 
 - Tracker: no GitHub issue was created, edited or labelled and no item was published to the tracker. Filing child issues waits for the Owner's review of this breakdown. Items carry `(tracker: #10620)` only to record the seed.
-- Items blocked on the Owner: Decide partial apply; Decide scope and wider block rule; Decide daily ceiling; Confirm vendor retention terms; Set the vision model id and rates. Items that wait on a deployed environment: Verify the DigitalOcean gateway request-size limit.
-- Chat-edit work (Milestones 1 to 3) has no dependency on the vision model and can ship first.
+- Items blocked on the Owner: Confirm Anthropic's retention and training terms (answer goes in #10620); Image import feature flag (enablement gate, waits on the same answer). The spike is a decision gate: if it fails, stop and return to the Owner. Items that wait on a deployed environment: Verify the DigitalOcean gateway request-size limit.
+- Chat-edit work (Milestones 1 to 3) has no dependency on image import and can ship first.

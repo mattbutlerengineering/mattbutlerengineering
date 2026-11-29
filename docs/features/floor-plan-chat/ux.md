@@ -8,10 +8,10 @@ assumptions:
     "The proposal review lives on the floor plan editor page (canvas ghosts plus a Proposal panel). The chat holds the conversation and a one-line summary only. Reason: the diff is spatial and the existing ChatPanel confirm bar shows only a title and label/value pairs",
     "Chat floor plan edits work only while a floor plan is open in the editor (page context focus kind floorPlan). From any other page the chat answers with a link to the editor instead of proposing edits",
     "Image import starts from an Import from image button in the editor toolbar, opening a Dialog with Rialto FileUpload. ChatPanel has no attachment control today, so attaching an image inside the chat is not designed",
-    "A blocked change (table with upcoming reservations) is dropped from the proposal and shown in a Blocked list; the remaining changes can still be applied. Nothing is half-applied",
+    "Owner decision 2026-11-29: a proposal with any blocked row is refused whole. The blocked rows stay in a Blocked list with guidance, Apply is disabled and nothing saves until the blocks are cleared (see ADR-044, provisional number)",
     "Image proposals only add tables; they never remove or move tables already on the plan",
-    "Image proposal rows start checked; chat proposal rows start checked too. The manager unchecks what they do not want. Apply saves only checked, unblocked rows",
-    "Apply writes into the editor draft and the editor existing 1 second autosave persists it. No new save path in the UI",
+    "Image proposal rows start checked; chat proposal rows start checked too. The manager unchecks what they do not want. Apply saves only checked rows and is available only when no row is blocked",
+    "Apply is a server write to the proposal endpoint, then a refetch and a synced draft action. The editor draft holds table positions only, so autosave does not persist an Apply",
     "No undo after Apply is designed; the existing editor has no undo, and Discard before Apply is the safety net",
     "Booking-list scope: upcoming means future-dated reservations on that table, as the reservations service defines it (Architect confirms)",
     "Independent review not run: see Review",
@@ -37,14 +37,14 @@ assumptions:
 ### 3. Removing a table with upcoming reservations
 
 - Actor and goal: manager; "remove table T7" while T7 has 3 upcoming bookings.
-- Steps: type the request -> the Proposal panel shows no Removed row for T7; the Blocked list shows "T7 not removed: 3 upcoming reservations" with guest, date, time, party size and an Open reservation link (new tab) per booking -> manager moves the bookings by hand elsewhere, then asks again.
+- Steps: type the request -> the Proposal panel shows T7 in the Blocked list: "T7 not removed: 3 upcoming reservations" with guest, date, time, party size and an Open reservation link (new tab) per booking, and the guidance "Move or cancel these bookings, or ask chat to leave this table alone." Apply is disabled -> manager moves the bookings by hand elsewhere, or tells chat to leave T7, then asks again.
 - Result: completes. Reassigning from the panel is out of scope (PRD).
 
 ### 4. Mixed proposal: one blockable change among ordinary ones
 
 - Actor and goal: manager; "remove T7 and add two 2-tops by the window".
-- Steps: Proposal shows 2 Added rows, T7 in Blocked -> Apply 2 changes -> T7 stays.
-- Result: completes (assumption: partial apply).
+- Steps: Proposal shows 2 Added rows, T7 in Blocked, Apply disabled with the line "Fix the blocked table to apply" -> manager asks chat "leave T7 alone" -> the new proposal has 2 Added rows and no blocked row -> Apply 2 changes.
+- Result: completes. Nothing is applied while any row is blocked (Owner decision 2026-11-29).
 
 ### 5. Import stops: cap, ceiling, bad file, unreadable
 
@@ -114,15 +114,17 @@ Desktop: right-hand panel beside the canvas      Phone: bottom sheet, ~60% heigh
 |  ! T7 not removed: 3 upcoming reservations
 |    Ana Ruiz  Sat 7:30 pm  party of 4  Open reservation
 |    ...
-| [ Apply 14 changes ]   [ Discard ]
+|    Move or cancel these bookings, or ask chat to leave T7 alone.
+| [ Apply 14 changes ]  (disabled while Blocked is not empty)  [ Discard ]
 +---------------------------------------------------
 Canvas: added = dashed outline in accent; removed = struck through; changed = outline plus before/after label; blocked = warning mark.
 ```
 
 - Purpose: review each proposed change, keep what is right, apply.
+- Blocked rows: while any row is blocked the whole proposal is refused. Apply is disabled and says why; nothing saves. Every blocked row shows guidance on how to fix it, per [ADR-044](../../adr/ADR-044-every-user-facing-refusal-offers-a-path-to-fix-it.md) (number provisional until merge): for `has_upcoming`, move or cancel the listed bookings, or ask chat to leave that table alone; for `seats_below_party`, keep the seats at or above the party size, or move the booking first. The Open reservation link is the control where one exists.
 - Empty state: no proposal means the panel is not shown. If the chat returns zero changes, the chat says "Nothing to change" and no panel opens.
 - Loading state: chat shows its normal streaming state; the panel shows Skeleton rows once the count is known.
-- Error state: a proposal that fails to apply (save fails) keeps the panel open and shows `ErrorRetryBanner`'s message with Retry; the draft is unchanged. A conflict found at apply time (a new booking on a table to be removed) moves that row to Blocked and re-labels Apply with the new count; nothing is applied until the manager clicks again.
+- Error state: a proposal that fails to apply (save fails) keeps the panel open and shows `ErrorRetryBanner`'s message with Retry; the draft is unchanged. A conflict found at apply time (a new booking on a table to be removed) moves that row to Blocked, disables Apply and shows the same guidance; nothing is applied.
 - Keyboard: rows are Checkbox controls in tab order; focusing a row highlights its ghost; Apply and Discard are reachable by Tab; Esc returns focus to the chat and does not discard. After Apply, focus moves to the first applied table and a polite live region reads the count. Row labels include the verb ("Add T21", "Remove B4").
 - Mobile: bottom sheet, 44 px rows and buttons, Apply pinned at the bottom; tapping a row highlights the ghost and keeps the sheet open.
 - Over-cap state (rows): a proposal larger than the plan can hold is not designed here; see Dependencies.
@@ -158,7 +160,7 @@ Zero tables: a card with "Start from a photo" (Import from image, primary) and "
 ### Chat reply and blocked reply
 
 - Success: "6 changes proposed. Review them beside the plan." Link-free; the panel is the review.
-- Blocked: "I can't remove T7: it has 3 upcoming reservations. They are listed in the panel." No offer to reassign.
+- Blocked: "I can't remove T7: it has 3 upcoming reservations. Move or cancel them (listed in the panel), or tell me to leave T7 alone." No offer to reassign.
 - Ceiling or stream failure on chat edits: the chat says editing by chat is unavailable and the editor works as before (same stepping-aside rule as onboarding).
 
 ## Conventions to match
@@ -184,12 +186,12 @@ Zero tables: a card with "Start from a photo" (Import from image, primary) and "
 - Undo after Apply.
 - Reassigning bookings from the Blocked list.
 - PDF, video, scan, layout suggestions (PRD out of scope).
-- Per-table confidence indicators from the vision model.
+- Per-table confidence indicators from the model.
 - Visual polish of ghosts beyond the outline rules above.
 
 ## Review
 
 - Review: inline, not independent. The pass was a cold re-read against the seven walkthroughs and the code facts, using only controls defined above. All seven finish.
-- Finding: walkthrough 4 depends on partial apply, which the PRD does not state. Recorded as an assumption in frontmatter for the PRD owner.
+- Finding: walkthrough 4 first assumed partial apply. The Owner decided on 2026-11-29 to refuse the whole proposal while any row is blocked; walkthroughs 3 and 4 now follow that.
 - Finding: PRD story 7 error messages are covered in the Import dialog; chat-edit failures are covered in the Chat reply section.
 - Every PRD user story is reachable: 1 and 2 by the chat flow, 3 by row checkboxes, 4 and 6 by the photo flow, 5 by the Blocked list, 7 by Import dialog errors.
