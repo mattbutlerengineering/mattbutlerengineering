@@ -1,59 +1,3 @@
-## 2026-11-15 — mbe-evening (implement-queue)
-
-Phase 0 preflight: `main` green (0 failures in last 5 `gh run list` entries; `CI Gate` present and `success` on head `c581f21`). No `in-progress` issues from another session. None of the 6 open PRs belong to this queue (3 are `auto-merge`-labeled metrics/audit PRs from other automations with no linked issue; the other 3 carry `needs-review` and close issues that don't carry this queue's state labels) — nothing to gate or merge-train this run.
-
-Phase 1 claim: **0 issues claimed.** The only `ready` issue (#8864, "Availability hierarchy") still carries `needs-human` and is still a product/design call ("redefine what it actually is"), not independently implementable — same correct hold as yesterday. No batch composed, no workers dispatched, no worktrees cut, no `metrics/queue-telemetry.jsonl` rows to persist this iteration.
-
-Phase 4: no worktrees present (`.claude/worktrees/` doesn't exist), no merge-train locks were acquired, working tree clean — nothing to reap or persist.
-
-## 2026-11-15 — mbe-evening (progress-tracker)
-
-### Metrics
-
-| Metric                                                    | Value                                                                  | Band                     |
-| --------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------ |
-| Created (7d, audit+ci-fix)                                | 55 (20 audit + 35 ci-fix)                                              | —                        |
-| Closed (7d, audit+ci-fix)                                 | 46 (16 audit + 30 ci-fix)                                              | —                        |
-| Closure Rate                                              | 83.6%                                                                  | Green (>80%)             |
-| Time-to-Close (mean)                                      | ~14.3h                                                                 | Green (<24h)             |
-| Agent Success (has-pr/(has-pr+failed), snapshot)          | 4/5 = 80%                                                              | Green (>70%)             |
-| CI Pass (main, last 20 runs, skipped excluded)            | 16/16 completed non-skipped = 100%                                     | Green                    |
-| Queue (ready, open)                                       | 1 (#8864, held on `needs-human`)                                       | Green (<5)               |
-| Stale (ready>7d)                                          | 0 (#8864 created 2026-11-13, ~1.5d old)                                | Green                    |
-| Blocked (agent-failed, open)                              | 1 (#8566, now also `stealable` — see below)                            | Red (target 0, 1 open)   |
-| Skipped (agent-skip, open)                                | 0                                                                      | Green                    |
-| Daily/7d Spend (attributed, `agent-spend/sessions.jsonl`) | $0 today, $2.44 (7d, 6 sessions)                                       | Green                    |
-| Queue worker usage (7d, `queue-telemetry.jsonl`)          | 7 sessions, 1,235,590 tokens, **cost unknown** (67 rows missing usage) | not $0 — unattributed    |
-| Cost/Issue (attributed $ only, lower bound)               | $2.44 / 46 ≈ $0.05                                                     | Green (<$2, undercounts) |
-
-### Patterns
-
-- **Nothing to claim, for a legitimate reason, 2nd day running.** #8864 is still the sole `ready` issue and still `needs-human`. Same correct hold as 2026-11-14's entry — a design call, not a queue failure.
-- **`auto-retry-stale.mjs` would have re-queued a `stealable` (twice-failed) issue.** #8566 was auto-retried by this same routine yesterday (2026-11-14T01:15), failed its second attempt within hours (2026-11-14T05:39, now carries `stealable` — "needs a different approach" per the Labels table), and `node scripts/auto-retry-stale.mjs --dry-run` today selected it for a _third_ attempt — because `selectStaleForRetry` gates on the issue's `createdAt` (2026-11-09, permanently >3 days old), never on the most recent `agent-failed` transition, and never checks for `stealable` at all. Did not run the real retry: `stealable` already blocks #8566 from `implement-queue` Phase 1 claiming regardless, so re-queuing it to `ready` would misrepresent its state and burn a third mechanical attempt on an issue the system already flagged as needing a different approach. Filed **#8874** (`meta-improvement`) with the full timeline and a two-part fix (exclude `stealable`; measure staleness from the label transition, not `createdAt`).
-- No open-PR label hygiene issues observed this run (unlike 2026-11-14's stale `has-pr` note — not re-checked in detail today since Phase 0 already classified all 6 open PRs as foreign).
-- Reverts (7d): 1 — within the >3/week alarm threshold, no action needed.
-
-### Recommendations
-
-- #8864 still needs a human product decision before it can be decomposed into `ready` agent work; correctly held, not stuck.
-- #8566 needs a human to pick a different approach (per its own `stealable` label) rather than another automated retry; left `agent-failed`+`stealable` this run.
-- `auto-retry-stale.mjs`'s staleness measure should move off `createdAt` before the next scheduled fire re-selects #8566 again (#8874).
-- 1 of 2 `meta-improvement`/run filed this run (#8874); auto-retry budget (max 2/run) left fully unused — correctly, since the only candidate needed a bug fix, not a retry.
-
-### Skipped Issues
-
-0 open `agent-skip` issues — nothing to review.
-
-### Auto-retry
-
-0 issues re-queued this run (see Patterns: the one candidate, #8566, is `stealable` and was deliberately not retried — tracked as #8874 instead).
-
-## 2026-11-15
-
-**queueEfficiency:** composite 0.917 (baseline n/a) — healthy
-**Difficulty distribution:** size:s:18, size:m:11, size:xs:19, size:xl:6, size:l:10
-**Issues filed:** 0
-
 ## 2026-11-15 — mbe-ui-quality
 
 - **State:** `state.mjs checkout` source `branch` (ui-quality/ledger @ ebdeb0b, merged origin/main 0142a94, 0 conflicts resolved).
@@ -1308,3 +1252,15 @@ Phase 3/4: no merge train (nothing enqueued). Worktree reap: 1 examined, 0 eligi
 **Coverage before this fire:** 100% (146/146), `coverage.mjs` exit 0. After `ledger.mjs record`: 100% (146/146).
 
 **Blockers / pipeline bugs:** none. Browser resolved (`chrome-headless-shell`), all three capture runs passed.
+
+## 2026-11-29 — mbe-learning-loop
+
+**Sensors:** 19/19 available
+**Regressions:** 1 detected, 0 new issues created, 0 fix PRs opened
+**Verifications:** 5 checked, 5 verified, 0 failed (reopened)
+**Skill proposals:** 0 (not Friday)
+**Threshold notes:** threshold-tuner reports no adjustments needed; AI issue feedback budget for `sentry` halved to 1 (>40% rejected, 1/1 historical)
+
+**Regression triage (per `docs/routines/fix-protocol.md`):**
+
+- `queueEfficiency.review_coverage_trend`: 0.583 → 0.294 (-0.289) [high]. Root-caused: `scripts/collect-queue-telemetry-from-github.mjs` crashed with `spawnSync gh ENOBUFS` on the once-daily `metrics-collectors.yml` run (`continue-on-error: true` hid it), so the telemetry backfill appended zero rows while merge volume kept climbing (332 agent PRs in the trailing 7 days by this fire, 185 with no telemetry row at all). Confirmed already fixed and merged: PR #10564 (raised `execFileSync` maxBuffer 1 MiB → 64 MiB), tracked by open issue #10536 (labelled `blocked`, correctly awaiting verification from the next successful `metrics-collectors.yml` run). No duplicate fix PR or issue filed — the backstop hadn't run yet today (last run 2026-11-28T19:00Z; today's 11:29 UTC cron is ~8h overdue, within the known GH Actions scheduling-lag tolerance). Attempted to dispatch the workflow manually to speed up verification; denied by the auto-mode classifier as a destructive/unwanted action, so left to the scheduled cron and the next routine fire to verify.
