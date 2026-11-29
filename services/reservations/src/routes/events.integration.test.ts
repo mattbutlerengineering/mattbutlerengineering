@@ -87,8 +87,11 @@ describe("SSE Event Stream Integration", () => {
       headers: { "x-auth-bypass": "true" },
     });
 
-    // Give the connection time to establish
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Wait for the actual subscription, not a guessed delay: the server's
+    // test-only auto-close (events.ts) fires on a FIXED 50ms timer regardless
+    // of testClose, so a blind sleep here ate into that same window and left
+    // the emit below racing the close with no margin (#10188-class flake).
+    await vi.waitFor(() => expect(app.reservationEvents.getConnectionCount()).toBe(1));
 
     // Emit a reservation event
     app.reservationEvents.emitChange({
@@ -99,16 +102,13 @@ describe("SSE Event Stream Integration", () => {
       data: { id: "res-123", guestName: "Test Guest" } as any,
     });
 
-    // Small delay for event propagation
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
     const response = await responsePromise;
     const body = response.body;
 
     // Should contain both the connected event and the reservation event
     expect(body).toContain("event: connected");
-    // The event may or may not have been captured before inject() returns
-    // depending on timing — this is the nature of SSE integration testing
+    expect(body).toContain("event: reservation:created");
+    expect(body).toContain("res-123");
   });
 
   it("filters events by venueId query parameter", async () => {
@@ -118,7 +118,7 @@ describe("SSE Event Stream Integration", () => {
       headers: { "x-auth-bypass": "true" },
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.waitFor(() => expect(app.reservationEvents.getConnectionCount()).toBe(1));
 
     // Emit event for different venue — should be filtered out
     app.reservationEvents.emitChange({
@@ -128,8 +128,6 @@ describe("SSE Event Stream Integration", () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       data: { id: "res-other" } as any,
     });
-
-    await new Promise((resolve) => setTimeout(resolve, 50));
 
     const response = await responsePromise;
     // Only the connected event should be present, not the filtered event
