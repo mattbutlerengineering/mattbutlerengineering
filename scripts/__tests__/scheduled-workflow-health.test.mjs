@@ -1189,8 +1189,25 @@ describe("estimateCronPeriodDays", () => {
     expect(estimateCronPeriodDays([])).toBeNull();
   });
 
-  it("returns null for a step/wildcard hour (sub-daily cadence, not supported)", () => {
-    expect(estimateCronPeriodDays(["0 */6 * * *"])).toBeNull();
+  it("estimates 1/24 day for an hourly cron (min * * * *)", () => {
+    expect(estimateCronPeriodDays(["17 * * * *"])).toBe(1 / 24);
+  });
+
+  it("estimates the step length for a step-hour cron", () => {
+    expect(estimateCronPeriodDays(["0 */6 * * *"])).toBe(0.25);
+    expect(estimateCronPeriodDays(["5 */2 * * *"])).toBe(2 / 24);
+  });
+
+  it("returns null for a sub-daily hour combined with a dow/dom/month constraint", () => {
+    expect(estimateCronPeriodDays(["17 * * * 1"])).toBeNull();
+    expect(estimateCronPeriodDays(["17 * 1 * *"])).toBeNull();
+  });
+
+  it("returns null for a list, range, or invalid-step hour", () => {
+    expect(estimateCronPeriodDays(["0 1,13 * * *"])).toBeNull();
+    expect(estimateCronPeriodDays(["0 8-17 * * *"])).toBeNull();
+    expect(estimateCronPeriodDays(["0 */0 * * *"])).toBeNull();
+    expect(estimateCronPeriodDays(["0 */24 * * *"])).toBeNull();
   });
 
   it("returns null for a wildcard minute", () => {
@@ -1302,6 +1319,38 @@ describe("runScheduledWorkflowRecencyCheck", () => {
       { workflow: "routine-liveness.yml", status: "overdue", action: "create", issueNumber: 55 },
       { workflow: "fresh.yml", status: "fresh" },
     ]);
+  });
+
+  describe("hourly cron", () => {
+    const hourly = [
+      { name: "release.yml", path: ".github/workflows/release.yml", file: "release.yml" },
+    ];
+    const run = (ageHours) => {
+      const created = [];
+      const results = runScheduledWorkflowRecencyCheck({
+        workflows: hourly,
+        getRuns: () => [{ createdAt: new Date(NOW - ageHours * HOUR_MS).toISOString() }],
+        getPeriodDays: () => estimateCronPeriodDays(["17 * * * *"]),
+        nowMs: NOW,
+        createIssue: (title) => {
+          created.push(title);
+          return 77;
+        },
+      });
+      return { created, results };
+    };
+
+    it("flags an hourly cron whose last scheduled run is stale", () => {
+      const { created, results } = run(30);
+      expect(created).toEqual(["ci-fix: release.yml missed its scheduled run"]);
+      expect(results[0].status).toBe("overdue");
+    });
+
+    it("tolerates a delayed run (GitHub starts scheduled runs hours late)", () => {
+      const { created, results } = run(8);
+      expect(created).toEqual([]);
+      expect(results[0].status).toBe("fresh");
+    });
   });
 
   it("does not file for never-ran or undeterminable — same restraint as insufficient-history", () => {
