@@ -31,8 +31,10 @@ describe("visual-baseline-regen workflow", () => {
     // shape of #7042 — with the suite still green.
     expect(depBuild.run).toMatch(/pnpm build --filter "@mbe\/\$APP\^\.\.\."/);
     expect(depBuild.if).toMatch(/inputs\.app != 'rialto'/);
-    const marketingBuild = steps.find((s) => /^Build marketing/.test(s.name ?? ""));
-    expect(marketingBuild.if).toBe("inputs.app == 'marketing'");
+    // marketing's visual config builds its own frozen bundle (dist/visual) in
+    // its webServer, so a separate `vite build` into dist is unread (#10532).
+    expect(steps.find((s) => /^Build marketing/.test(s.name ?? ""))).toBeUndefined();
+    expect(JSON.stringify(steps)).not.toMatch(/exec vite build/);
   });
 
   it("installs Playwright browsers in the planned package dir", () => {

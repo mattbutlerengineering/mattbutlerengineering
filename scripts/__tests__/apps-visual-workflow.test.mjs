@@ -49,6 +49,12 @@ describe.each(APPS)("apps-visual.yml — %s", (app) => {
     expect(job(`${app}-visual`)).toContain(`pnpm build --filter '@mbe/${app}^...'`);
   });
 
+  // Hospitality's webServer builds in place; marketing's builds its own frozen
+  // bundle into dist/visual, so a separate `vite build` into dist is unread (#10532).
+  it("runs no separate app `vite build` outside the config's webServer", () => {
+    expect(job(`${app}-visual`)).not.toMatch(/^\s+run: .*exec vite build/m);
+  });
+
   it("uploads <app>-visual-diffs and <app>-visual-report", () => {
     const block = job(`${app}-visual`);
     expect(block).toContain(`name: ${app}-visual-diffs`);
