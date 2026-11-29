@@ -131,9 +131,12 @@ export {
   pipelineDisagreement,
   shadowJudge,
   shadowListSlots,
+  shadowTraceDay,
   slotDisagreement,
+  traceDisagreement,
   type ShadowMismatch,
   type SlotShadowMismatch,
+  type TraceShadowMismatch,
 } from "./pipeline/shadow.js";
 export { WEEK_CHANGES_DAYS, weekChanges, type WeekChange } from "./week-changes.js";
 export {
