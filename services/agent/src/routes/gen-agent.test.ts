@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 // Must mock before importing buildApp
@@ -117,14 +117,17 @@ const AGENT_URL = "/api/gen/agent";
 describe("POST /api/gen/agent", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   it("returns 401 without auth", async () => {
@@ -670,7 +673,11 @@ describe("POST /api/gen/agent", () => {
 
   it("caps repeated calls with a 429 (max: 30/hour)", async () => {
     // Per-user cap declared in gen-route-factory.ts's config.rateLimit —
-    // regression coverage so the limiter can't silently stop enforcing.
+    // regression coverage so the limiter can't silently stop enforcing. This
+    // route's rate-limit bucket is shared across every request the
+    // suite-wide `app` handles, so a fresh instance is needed here to start
+    // the count at zero — the shared app would carry over requests already
+    // made by the tests above and trip 429 before request 31.
     vi.mocked(streamText).mockImplementation(
       () =>
         ({
@@ -680,20 +687,26 @@ describe("POST /api/gen/agent", () => {
         }) as never
     );
 
-    const post = () =>
-      app.inject({
-        method: "POST",
-        url: AGENT_URL,
-        payload: { messages: [{ role: "user", content: "hello" }] },
-      });
+    const freshApp = await buildApp({ logger: false });
+    await freshApp.ready();
+    try {
+      const post = () =>
+        freshApp.inject({
+          method: "POST",
+          url: AGENT_URL,
+          payload: { messages: [{ role: "user", content: "hello" }] },
+        });
 
-    const GEN_AGENT_RATE_LIMIT_MAX = 30;
-    const codes: number[] = [];
-    for (let i = 0; i < GEN_AGENT_RATE_LIMIT_MAX + 1; i++) {
-      codes.push((await post()).statusCode);
+      const GEN_AGENT_RATE_LIMIT_MAX = 30;
+      const codes: number[] = [];
+      for (let i = 0; i < GEN_AGENT_RATE_LIMIT_MAX + 1; i++) {
+        codes.push((await post()).statusCode);
+      }
+
+      expect(codes.slice(0, GEN_AGENT_RATE_LIMIT_MAX)).not.toContain(429);
+      expect(codes.at(-1)).toBe(429);
+    } finally {
+      await freshApp.close();
     }
-
-    expect(codes.slice(0, GEN_AGENT_RATE_LIMIT_MAX)).not.toContain(429);
-    expect(codes.at(-1)).toBe(429);
   });
 });
