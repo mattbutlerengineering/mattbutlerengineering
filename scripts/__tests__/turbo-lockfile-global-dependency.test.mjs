@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -80,6 +80,44 @@ function dryRun() {
     globalFiles: Object.keys(parsed.globalCacheInputs.files),
     hashOfExternalDependencies: parsed.globalCacheInputs.hashOfExternalDependencies,
   };
+}
+
+/**
+ * Paths build/test tooling writes into at runtime — all gitignored, all hashed
+ * anyway when an explicit glob matches them (#4644). Kept identical in spirit
+ * to `turbo-task-inputs.test.mjs`'s constant of the same name, which pins this
+ * property for TASK inputs; this file pins it for the GLOBAL inputs.
+ */
+const RUNTIME_WRITTEN_PATH =
+  /(^|\/)(\.turbo|node_modules|coverage|test-results|dist|playwright-report|storybook-static)\//;
+
+/** A log file inside `packages/config/.turbo/`, as turbo streams one per task. */
+const CONFIG_TURBO_DIR = join(ROOT, "packages/config/.turbo");
+const CONFIG_TASK_LOG = join(CONFIG_TURBO_DIR, `turbo-probe-${process.pid}.log`);
+
+/**
+ * Run `fn` with a turbo task log present under `packages/config/.turbo/`.
+ *
+ * This is what turbo itself does to the tree the moment `@mbe/config#lint`
+ * runs, so the probe reproduces the mid-job state rather than simulating it.
+ * The directory is removed again only when this probe created it, so a real
+ * `.turbo` tree (CI jobs and local runs both have one) survives untouched.
+ */
+function withConfigTaskLog(fn) {
+  let createdDir = false;
+  try {
+    mkdirSync(CONFIG_TURBO_DIR);
+    createdDir = true;
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+  }
+  try {
+    writeFileSync(CONFIG_TASK_LOG, `cache miss, executing ${Date.now()}\n`);
+    return fn();
+  } finally {
+    rmSync(CONFIG_TASK_LOG, { force: true });
+    if (createdDir) rmSync(CONFIG_TURBO_DIR, { recursive: true, force: true });
+  }
 }
 
 function atomicWrite(target, contents) {
@@ -293,4 +331,68 @@ describe("patch content is a global hash input", () => {
     const files = withTurboProbeLock(dryRun).globalFiles;
     expect(files.some((f) => f.startsWith("patches/"))).toBe(true);
   });
+});
+
+/**
+ * The global hash may not depend on a file that tooling writes at runtime.
+ *
+ * This is #4644's lesson applied to `globalDependencies`, where nobody had
+ * applied it: an explicit glob does NOT respect `.gitignore`, so
+ * `packages/config/**` resolved `packages/config/.turbo/turbo-*.log`,
+ * `packages/config/coverage/*` and `packages/config/test-results/junit.xml`
+ * into `globalCacheInputs.files` — all of them written by `@mbe/config`'s own
+ * turbo tasks. `turbo-task-inputs.test.mjs`'s `RUNTIME_WRITTEN_PATH` pins the
+ * same property for TASK inputs; the global set had no such guard.
+ *
+ * Why it costs cache hits rather than merely being untidy: turbo computes the
+ * global hash ONCE per invocation, and several CI jobs invoke turbo more than
+ * once. In `Static Checks`, `pnpm turbo run lint typecheck` executes
+ * `@mbe/config#lint`, which makes turbo stream
+ * `packages/config/.turbo/turbo-lint.log` into the tree; every later turbo
+ * invocation in that job (`Architecture Audit - build CLI and its
+ * dependencies`, `Dependency Sync`) then hashes a file that did not exist when
+ * the step before it ran. Measured on 2026-11-30 against this checkout:
+ * creating `packages/config/.turbo/turbo-lint.log` moved ALL 118 task hashes
+ * in a `lint typecheck` dry-run (118 moved, 0 unchanged), and the file joined
+ * `globalCacheInputs.files` (31 entries -> 32).
+ *
+ * Excluding these trees can hide no change, because every path the exclusions
+ * cover is gitignored build output (`.gitignore:12` `.turbo/`, `:36`
+ * `coverage/`, `:102` `test-results/`) — never a source file, never an input
+ * any test reads. `packages/config`'s real sources (the eslint, prettier,
+ * typescript and vitest presets, its manifest and tsconfig) stay hashed, which
+ * the second test pins.
+ */
+describe("the global hash inputs contain no runtime-written path", () => {
+  it("resolves no runtime-written path into the global file inputs", () => {
+    // Probed with a task log PRESENT. Read against whatever the tree happens
+    // to hold, this assertion passes on a checkout where no turbo task has
+    // run yet — exactly the state a fresh CI job starts in — so it would have
+    // been green before the fix and pinned nothing.
+    const offenders = withTurboProbeLock(() =>
+      withConfigTaskLog(() => dryRun().globalFiles.filter((p) => RUNTIME_WRITTEN_PATH.test(p)))
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it("still resolves packages/config's real sources into the global file inputs", () => {
+    const files = withTurboProbeLock(dryRun).globalFiles;
+    // A narrowing that threw the whole glob away would satisfy the test above.
+    expect(files).toContain("packages/config/typescript/base.json");
+    expect(files).toContain("packages/config/eslint/base.js");
+    expect(files).toContain("packages/config/vitest/base.js");
+    expect(files).toContain("packages/config/package.json");
+  });
+
+  it(
+    "leaves every task hash untouched when a turbo task log appears mid-run",
+    { timeout: 120_000 },
+    () => {
+      const before = withTurboProbeLock(dryRun);
+      const after = withTurboProbeLock(() => withConfigTaskLog(() => dryRun()));
+      expect(after.globalFiles).toEqual(before.globalFiles);
+      expect(after.probed).toBe(before.probed);
+      expect(after.unrelated).toBe(before.unrelated);
+    }
+  );
 });

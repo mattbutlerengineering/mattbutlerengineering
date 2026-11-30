@@ -4,7 +4,17 @@
   "remoteCache": {
     "enabled": true
   },
-  "globalDependencies": ["eslint.config.js", "packages/config/**", "patches/**"],
+  "globalDependencies": [
+    "eslint.config.js",
+    "packages/config/**",
+    "!packages/config/**/.turbo/**",
+    "!packages/config/**/coverage/**",
+    "!packages/config/**/test-results/**",
+    "!packages/config/**/dist/**",
+    "!packages/config/**/playwright-report/**",
+    "!packages/config/**/storybook-static/**",
+    "patches/**"
+  ],
   "globalPassThroughEnv": [
     "CI",
     "NODE_ENV",

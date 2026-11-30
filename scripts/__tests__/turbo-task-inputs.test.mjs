@@ -58,6 +58,32 @@ const PACKAGE_TSCONFIG = join(ROOT, "packages/cancellation-policy/tsconfig.test.
 const RUNTIME_WRITTEN_PATH =
   /(^|\/)(\.turbo|node_modules|coverage|test-results|dist|playwright-report|storybook-static)\/|src\/generated\//;
 
+/**
+ * Every task in the workspace, with its resolved input paths.
+ *
+ * `testTaskInputPaths()` below reads ONE task (`@mbe/scripts#test`), which is
+ * how `@mbe/scripts#lint` kept 1,621 runtime-written inputs for as long as
+ * this guard has existed: `scripts/turbo.json` gave `test` and `test:coverage`
+ * the negation set in #4644 and left `lint`'s recursive JS glob bare,
+ * so it resolved every workspace dependency's built JS under
+ * `scripts/node_modules` into the lint hash. A per-task guard cannot report a
+ * sibling task it never looks at (the #10679 lesson), so this one is derived
+ * from the dry-run itself and covers whatever tasks exist.
+ */
+function allTaskInputPaths() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "build", "lint", "typecheck", "test", "test:coverage", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 256 * 1024 * 1024 }
+  );
+  const { tasks } = JSON.parse(stdout);
+  if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
+  return tasks.map((t) => ({ taskId: t.taskId, inputs: Object.keys(t.inputs ?? {}) }));
+}
+
 /** One dry-run returns both task hashes; nothing executes and nothing caches. */
 function taskHashes() {
   const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
@@ -150,6 +176,33 @@ function appendProbe(target, fn) {
   return result;
 }
 
+/**
+ * The one runtime-written input set this guard does NOT yet forbid: each Prisma
+ * service's own `src/generated/prisma/**` tree, hashed into its `build`, `lint`
+ * and `typecheck` because root `turbo.json` gives all three a bare `src/**`
+ * input and the Prisma client is generated INTO `src/`.
+ *
+ * Listed rather than filtered out of the regex so the list is visible, exact
+ * and has to shrink deliberately. It is NOT asserted to be harmless: whether
+ * these may be excluded turns on whether turbo folds the in-graph
+ * `db:generate` task hash (which hashes `prisma/schema.prisma`) into its
+ * dependents, and `lint`/`typecheck` do not list the schema themselves. Until
+ * that is measured, excluding them could let a schema change replay a stale
+ * typecheck — so they stay hashed. Tracked as a bottleneck row by the
+ * `mbe-dev-speed` routine (#10180), refs #10009.
+ */
+const KNOWN_PRISMA_CLIENT_INPUT_TASKS = [
+  "@mbe/agent-service#build: 21 (e.g. src/generated/prisma/client.d.ts)",
+  "@mbe/agent-service#lint: 21 (e.g. src/generated/prisma/client.d.ts)",
+  "@mbe/agent-service#typecheck: 21 (e.g. src/generated/prisma/client.d.ts)",
+  "@mbe/reservations-service#build: 21 (e.g. src/generated/prisma/client.d.ts)",
+  "@mbe/reservations-service#lint: 21 (e.g. src/generated/prisma/client.d.ts)",
+  "@mbe/reservations-service#typecheck: 21 (e.g. src/generated/prisma/client.d.ts)",
+  "@mbe/users-service#build: 21 (e.g. src/generated/prisma/client.d.ts)",
+  "@mbe/users-service#lint: 21 (e.g. src/generated/prisma/client.d.ts)",
+  "@mbe/users-service#typecheck: 21 (e.g. src/generated/prisma/client.d.ts)",
+];
+
 describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
   // Locked like the probes: a bare read here can still land inside another
   // worker's mutation window, and every later comparison is against it.
@@ -162,6 +215,28 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
     const offenders = testTaskInputPaths().filter((p) => RUNTIME_WRITTEN_PATH.test(p));
     expect(offenders).toEqual([]);
   });
+
+  it(
+    "resolves no runtime-written paths into ANY task in the workspace",
+    { timeout: 180_000 },
+    () => {
+      // Same property as above, derived from the dry-run's own task list
+      // instead of one hardcoded taskId, so a new package or task is covered
+      // the day it is added and cannot be silently skipped.
+      const offenders = allTaskInputPaths()
+        .map(({ taskId, inputs }) => ({
+          taskId,
+          paths: inputs.filter((p) => RUNTIME_WRITTEN_PATH.test(p)),
+        }))
+        .filter(({ paths }) => paths.length > 0)
+        .map(({ taskId, paths }) => `${taskId}: ${paths.length} (e.g. ${paths[0]})`);
+      // Fails CLOSED: a task not on this list, including one a new package or
+      // a fourth Prisma service adds, reddens this test rather than being
+      // waved through. Shrinking the list is the point; growing it needs the
+      // same argument the exclusions above carry.
+      expect(offenders).toEqual(KNOWN_PRISMA_CLIENT_INPUT_TASKS);
+    }
+  );
 
   it(
     "test:coverage and test respond to apps/rialto-web/playwright.config.ts",
