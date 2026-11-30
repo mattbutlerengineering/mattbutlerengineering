@@ -74,13 +74,14 @@ describe("DashboardSidebar", () => {
       sections: NavSection[],
       activePath: string,
       setSlot: () => void,
-      withSlot = true
+      withSlot = true,
+      onAction: () => void = vi.fn()
     ) => {
       const sidebar = (
         <DashboardSidebar
           sections={sections}
           activePath={activePath}
-          onAction={vi.fn()}
+          onAction={onAction}
           isMobileOpen={false}
           onMobileClose={vi.fn()}
         />
@@ -100,11 +101,13 @@ describe("DashboardSidebar", () => {
 
     const renderAt = (sections: NavSection[], activePath: string, withSlot = true) => {
       const setSlot = vi.fn();
-      const view = render(tree(sections, activePath, setSlot, withSlot));
-      const goTo = (path: string) => view.rerender(tree(sections, path, setSlot, withSlot));
+      const onAction = vi.fn();
+      const view = render(tree(sections, activePath, setSlot, withSlot, onAction));
+      const goTo = (path: string) =>
+        view.rerender(tree(sections, path, setSlot, withSlot, onAction));
       const slotElement = () =>
         (setSlot.mock.calls.at(-1)?.[0] as HTMLElement | null | undefined) ?? null;
-      return { setSlot, goTo, slotElement };
+      return { setSlot, goTo, slotElement, onAction };
     };
 
     const backButton = () => screen.queryByRole("button", { name: "Main menu" });
@@ -142,6 +145,31 @@ describe("DashboardSidebar", () => {
       fireEvent.click(backButton()!);
       fireEvent.click(screen.getByRole("button", { name: "Availability" }));
       expect(backButton()).toBeInTheDocument();
+    });
+
+    it("going back into the panel from a deep page stays on that page", () => {
+      const { onAction } = renderAt(withAvailability, "/availability/floor-plans/abc");
+      fireEvent.click(backButton()!);
+      fireEvent.click(screen.getByRole("button", { name: "Availability" }));
+      expect(backButton()).toBeInTheDocument();
+      // A route change would tear down the page, and any unsaved edit with it.
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it("keeps focus in the nav when the section holding Availability is collapsed", () => {
+      localStorage.setItem("hospitality-sidebar-collapsed", JSON.stringify(["Manage"]));
+      renderAt(withAvailability, "/availability");
+      fireEvent.click(backButton()!);
+      expect(screen.queryByRole("button", { name: "Availability" })).not.toBeInTheDocument();
+      expect(document.activeElement).not.toBe(document.body);
+      expect(screen.getByRole("navigation")).toContainElement(
+        document.activeElement as HTMLElement
+      );
+    });
+
+    it("keeps the launch progress count in the panel title", () => {
+      renderAt(mockSections, "/availability");
+      expect(screen.getByRole("heading", { name: "Availability 1 of 3" })).toBeInTheDocument();
     });
 
     it("moving to another Availability page drills back in", () => {

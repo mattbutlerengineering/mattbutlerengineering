@@ -29,9 +29,10 @@ import styles from "./AvailabilityLayout.module.css";
  * Close and Pause dialogs over any child, from `?close=` and `?pause=1` (`openClose`, `openPause`).
  *
  * It renders no page chrome. Its one piece of navigation, the rail (#9944), goes into the app
- * sidebar's Availability panel (#10645), so the page keeps its full width. Each child renders its own header and says itself when the config failed to load, so the layout
- * showing either would show it twice. The scope says where the read stands (`load`,
- * `rolePending`) and each child words it.
+ * sidebar's Availability panel (#10645), so the page keeps its full width. Each child renders its
+ * own header and says itself when the config failed to load, so the layout showing either would
+ * show it twice. The scope says where the read stands (`load`, `rolePending`) and each child words
+ * it.
  */
 export function AvailabilityLayout() {
   const { selectedVenueId, selectedVenue } = useVenue();
@@ -115,7 +116,8 @@ export function AvailabilityLayout() {
   return (
     <>
       <Outlet context={scope} />
-      {/* The rail stays on the canvas editor too: it is in the sidebar, so it takes no canvas width. */}
+      {/* The rail stays on the canvas editor too: it is in the sidebar, so it takes no canvas
+          width. */}
       {subnav?.slot &&
         createPortal(
           <AvailabilityRail groups={rail} selectedId={selectedId} onPick={subnav.onPick} />,

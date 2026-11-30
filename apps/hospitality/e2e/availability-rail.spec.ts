@@ -3,9 +3,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./fixtures.js";
 
 /**
- * The Availability rail (#9944): every Availability screen as one tree, in the sidebar's Availability panel
- * beside the open page, so a Manager sees how the rules and the floor plans
- * relate while editing any of them, and reaches any screen in one click. The demo venue is `mockApi`'s.
+ * The Availability rail (#9944): every Availability screen as one tree, in the sidebar's
+ * Availability panel beside the open page, so a Manager sees how the rules and the floor plans
+ * relate while editing any of them, and reaches any screen in one click. The demo venue is
+ * `mockApi`'s.
  */
 
 const DESKTOP = { width: 1280, height: 800 };
