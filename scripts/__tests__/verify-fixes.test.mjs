@@ -256,6 +256,87 @@ describe("verifyCiFix", () => {
     expect(result.confidence).toBe("skip");
     expect(shouldActOnResult(result)).toBe(false);
   });
+
+  // ---------------------------------------------------------------------
+  // #10738: one shared "last 10 runs" window reopened unrelated, already-fixed
+  // ci-fix issues when a contemporaneous incident had itself already been
+  // fixed. Rule (needs the issue's fix time, so it only applies when given):
+  //  1. runs that started before the fix are irrelevant to it;
+  //  2. too few post-fix runs -> abstain;
+  //  3. rate < 90% but newest run passed and the failures form one
+  //     contiguous block (a recovered incident) -> abstain;
+  //  4. newest run failing (ongoing regression) still reopens.
+  // ---------------------------------------------------------------------
+
+  describe("temporal awareness (#10738)", () => {
+    const FIXED_AT = "2026-11-30T15:00:00Z";
+    const run = (conclusion, minute) => ({
+      status: "completed",
+      conclusion,
+      createdAt: `2026-11-30T${String(16 + Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}:00Z`,
+    });
+    // gh returns newest first.
+    const newestFirst = (...runs) =>
+      [...runs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    it("does not reopen when a post-fix incident was already recovered by a later green run", () => {
+      const runs = newestFirst(
+        run("success", 90),
+        run("success", 80),
+        run("success", 70),
+        run("failure", 60),
+        run("failure", 50),
+        run("failure", 40),
+        run("success", 30),
+        run("success", 20),
+        run("success", 10),
+        run("success", 0)
+      );
+      const result = verifyCiFix(depsWithRuns(runs), { fixedAt: FIXED_AT });
+
+      expect(result.verified).toBe(false);
+      expect(result.confidence).toBe("skip");
+      expect(shouldActOnResult(result)).toBe(false);
+    });
+
+    it("still reopens an ongoing regression (newest run failing)", () => {
+      const runs = newestFirst(
+        run("failure", 90),
+        run("failure", 80),
+        run("failure", 70),
+        run("success", 60),
+        run("success", 50),
+        run("success", 40)
+      );
+      const result = verifyCiFix(depsWithRuns(runs), { fixedAt: FIXED_AT });
+
+      expect(result.verified).toBe(false);
+      expect(result.confidence).toBeUndefined();
+      expect(shouldActOnResult(result)).toBe(true);
+    });
+
+    it("ignores runs that predate the fix", () => {
+      const runs = newestFirst(
+        run("success", 90),
+        run("success", 80),
+        run("success", 70),
+        { ...run("failure", 0), createdAt: "2026-11-30T10:00:00Z" },
+        { ...run("failure", 0), createdAt: "2026-11-30T09:00:00Z" },
+        { ...run("failure", 0), createdAt: "2026-11-30T08:00:00Z" }
+      );
+      const result = verifyCiFix(depsWithRuns(runs), { fixedAt: FIXED_AT });
+
+      expect(result.verified).toBe(true);
+      expect(result.reason).toContain("100%");
+    });
+
+    it("abstains when too few runs post-date the fix", () => {
+      const runs = newestFirst(run("failure", 90), run("failure", 80));
+      const result = verifyCiFix(depsWithRuns(runs), { fixedAt: FIXED_AT });
+
+      expect(result.confidence).toBe("skip");
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------

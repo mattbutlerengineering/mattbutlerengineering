@@ -29,6 +29,8 @@ const DRY_RUN = args.includes("--dry-run");
 const hoursIdx = args.indexOf("--hours");
 const LOOKBACK_HOURS = hoursIdx >= 0 ? parseInt(args[hoursIdx + 1] ?? "48", 10) : 48;
 const MAX_VERIFICATIONS = 5;
+// #10738: fewer post-fix CI runs than this is too little to judge a fix by.
+const MIN_POST_FIX_RUNS = 3;
 
 const SENSOR_LABELS = getAllLabels();
 
@@ -116,8 +118,10 @@ export function queryClosedIssuesWithSensorLabels(listIssues, opts = {}) {
  * with zero connection to what the fix actually touched.
  *
  * @param {VerifyDeps} deps
+ * @param {{ fixedAt?: string }} [opts]  ISO time the issue's fix landed (its
+ *   closedAt); enables the temporal rules of #10738
  */
-export function verifyCiFix(deps) {
+export function verifyCiFix(deps, opts = {}) {
   const runs = safe(
     () =>
       deps.listWorkflowRuns([
@@ -140,9 +144,26 @@ export function verifyCiFix(deps) {
   // #6659: only success/failure are outcomes. `cancelled` (concurrency-
   // superseded pushes) and `skipped` are not failures and must stay out of
   // the denominator — same class as the ciHealth sensor fixed in #4687.
-  const completed = runs.filter(
+  const outcomes = runs.filter(
     (r) => r.status === "completed" && (r.conclusion === "success" || r.conclusion === "failure")
   );
+  const fixedAtMs = opts.fixedAt ? Date.parse(opts.fixedAt) : Number.NaN;
+  const temporal = !Number.isNaN(fixedAtMs);
+  // #10738: runs that started before this issue's fix cannot show it regressed.
+  // Newest first; a run without a parseable createdAt cannot be shown to
+  // post-date the fix, so it is excluded.
+  const completed = temporal
+    ? outcomes
+        .filter((r) => Date.parse(r.createdAt) > fixedAtMs)
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    : outcomes;
+  if (temporal && completed.length > 0 && completed.length < MIN_POST_FIX_RUNS) {
+    return {
+      verified: false,
+      reason: `Only ${completed.length} CI run(s) since the fix; too few to judge`,
+      confidence: "skip",
+    };
+  }
   if (completed.length === 0) {
     // #4246 (second reopening): zero completed CI-workflow runs among the
     // last N queried computed `0/0 = 0%` and read as a confident "still
@@ -164,10 +185,31 @@ export function verifyCiFix(deps) {
       reason: `CI pass rate on main: ${passRate}% (${passed.length}/${completed.length} recent runs passing)`,
     };
   }
+  if (temporal && isRecoveredIncident(completed)) {
+    // #10738: the dip is one contiguous failure block that a newer green run
+    // already followed — a resolved incident, not evidence this fix regressed.
+    return {
+      verified: false,
+      reason: `CI pass rate ${passRate}% but the failures are a single incident already recovered by a later green run`,
+      confidence: "skip",
+    };
+  }
   return {
     verified: false,
     reason: `CI pass rate still low: ${passRate}% (${passed.length}/${completed.length})`,
   };
+}
+
+/**
+ * Pure: newest-first completed runs where the newest passed and every failure
+ * sits in one contiguous block (so the incident ended).
+ *
+ * @param {Array<{ conclusion: string }>} newestFirst
+ */
+function isRecoveredIncident(newestFirst) {
+  if (newestFirst[0]?.conclusion !== "success") return false;
+  const failIdx = newestFirst.flatMap((r, i) => (r.conclusion === "failure" ? [i] : []));
+  return failIdx.length > 0 && failIdx[failIdx.length - 1] - failIdx[0] + 1 === failIdx.length;
 }
 
 /**
@@ -340,7 +382,7 @@ export function verifySecurity() {
 export function verifyIssue(issue, deps) {
   const labelNames = (issue.labels ?? []).map((l) => l.name);
 
-  if (labelNames.includes("ci-fix")) return verifyCiFix(deps);
+  if (labelNames.includes("ci-fix")) return verifyCiFix(deps, { fixedAt: issue.closedAt });
   if (labelNames.includes("acmm")) return verifyAcmm(issue.title, deps);
   if (labelNames.includes("audit")) return verifyAudit(issue.title, issue.body, deps);
   if (labelNames.includes("sentry")) return verifySentry();
