@@ -8,6 +8,7 @@ assumptions:
   - "Working resource set = the 20 non-action nodes of the Terminology diagram (TERM_POSITIONS minus pause). Availability, Booking and Calendar are glossary terms that sit outside that diagram; they are left out of the baseline and raised under Open questions (no skill default exists, so not guessed)."
   - "Nav items with no matching resource (Profile, Settings, Terminology, Users, Dashboard, Menus) get a plain utility icon and no resource color, per the idea's solution hunch."
   - "Success is checked with the hide-the-text test named in the brief; the number of testers and the pass bar are left open, not invented."
+  - "Delegated by the Owner (do what you think is best, iterate later): Menus gets a plain utility icon; hide-the-text test uses 5 testers, pass at 4 of 5 correct, pairs confused by 2 or more testers gain extra styling."
 ---
 
 # PRD: Resource identity (icon and color per resource)
@@ -67,8 +68,8 @@ A page that shows several resources (Availability is the known case) needs one r
 ## Open questions
 
 - Resolved 2026-11-29 by the Owner: Availability is a resource (21 total); Booking and Calendar are not. The Owner added: "do what you think is best, we can always iterate as needed."
-- Which color tints a page that shows several resources (Availability)? The Owner's second biggest concern; no default offered — Owner, with UX Design.
-- Does Menus, a sidebar item with no glossary term, get a resource identity or a plain utility icon? — Owner.
-- Hide-the-text test: how many testers and what pass bar? Idea says "a few people" and "many pairs" without numbers — Owner.
+- Resolved 2026-11-29 by the Owner: a page takes the color of the one resource its sidebar item names. Resources inside the page keep their own icon and color on cards and rows.
+- Resolved by delegation (Owner: "do what you think is best, we can always iterate as needed"): Menus gets a plain utility icon and no color, as its sidebar item names no glossary term.
+- Resolved by delegation, logged as an assumption: hide-the-text test uses 5 testers and passes when each resource is named correctly by at least 4 of 5; any pair confused by 2 or more testers must gain extra styling (shape, pattern or border). Numbers are a starting point to iterate.
 - Palette, icon set and how a tint reaches shared components are design questions — UX Design and Architect.
 - Evidence is the Owner's judgement alone; there is no user signal to size success against — Owner (operate is skipped for the same reason).
