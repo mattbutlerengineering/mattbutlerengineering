@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -192,6 +192,59 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
     expect(mutated.test).not.toBe(baseline.test);
     expect(mutated.coverage).not.toBe(baseline.coverage);
     expect(withTurboProbeLock(taskHashes)).toEqual(baseline);
+  });
+});
+
+/**
+ * Root `globalCacheInputs.files` resolved from one dry-run (nothing executes,
+ * nothing caches). Unlike a task's own `inputs`, `globalDependencies` is an
+ * explicit glob with no `$TURBO_DEFAULT$` .gitignore respect, so a path a
+ * build/test tool writes under it at runtime gets hashed into EVERY task in
+ * the workspace once it exists on disk.
+ */
+function globalCacheInputFiles() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "test", "--filter=@mbe/scripts", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  );
+  return Object.keys(JSON.parse(stdout).globalCacheInputs.files);
+}
+
+/**
+ * `packages/config/**` in root `globalDependencies` (turbo.json) is an
+ * explicit glob and does not respect `.gitignore` -- the same hole #4644
+ * fixed for task-level `inputs` (rule 7's shape, generalised to the global
+ * list). `@mbe/config`'s own `test:coverage`/`lint` write
+ * `packages/config/coverage/**`, `packages/config/.turbo/turbo-*.log` and
+ * `packages/config/test-results/junit.xml`, all gitignored; once any of them
+ * exists on disk the global hash picks it up and rotates EVERY task hash in
+ * the workspace on no source change. Reproduced: creating
+ * `packages/config/coverage/base.css` adds it to `globalCacheInputs.files`
+ * and moves `@mbe/scripts#test`'s hash.
+ */
+describe("global dependency inputs ignore paths packages/config writes at runtime", () => {
+  const PLANTED = join(ROOT, "packages/config/coverage/turbo-input-probe.css");
+
+  it("resolves no runtime-written packages/config paths into the global hash", () => {
+    mkdirSync(dirname(PLANTED), { recursive: true });
+    writeFileSync(PLANTED, "body{color:red}");
+    try {
+      const offenders = globalCacheInputFiles().filter(
+        (p) => p.startsWith("packages/config/") && RUNTIME_WRITTEN_PATH.test(p)
+      );
+      expect(offenders).toEqual([]);
+    } finally {
+      rmSync(dirname(PLANTED), { recursive: true, force: true });
+    }
+  });
+
+  it("still resolves packages/config's own tracked source into the global hash", () => {
+    const files = globalCacheInputFiles();
+    expect(files).toContain("packages/config/package.json");
   });
 });
 
