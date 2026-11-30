@@ -49,6 +49,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-041](ADR-041-venue-config-folds-into-three-concepts.md)                      | Venue Availability Config Folds into Weekly Schedule, Date Exception and Block                   | provisional                   | 2026-11-28 |
 | [ADR-042](ADR-042-a-time-based-waitlist-opens-only-when-the-venue-is-full.md)     | A Time-Based Waitlist Opens Only on no_table or pacing and Re-Runs the Check                     | provisional                   | 2026-11-28 |
 | [ADR-043](ADR-043-the-gate-walkthrough-dom-first-three-js-isolated.md)            | The Gate Walkthrough Keeps the DOM as the Source of Truth and three.js in an Isolated Lazy Chunk | active                        | 2026-11-28 |
+| [ADR-044](ADR-044-every-user-facing-refusal-offers-a-path-to-fix-it.md)           | Every User-Facing Refusal Offers a Path to Fix It                                                | active                        | 2026-11-29 |
 
 ## Format
 
