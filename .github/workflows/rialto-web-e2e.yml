@@ -113,6 +113,20 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # Without these two steps this job compiled rialto from cold on every
+      # run (9-16s, median 12s). `ci.yml`'s `prepare` saves this entry for the
+      # same closure, and the `restore-keys` prefix lets a branch read it.
+      # Same pattern as e2e.yml (#10603) and apps-visual.yml (#10606); pinned
+      # by scripts/__tests__/rialto-web-e2e-turbo-cache.test.mjs. Refs #10009.
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+      - name: Restore turbo local cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
       - name: Build rialto (styles + dist export required by rialto-web)
         run: pnpm build --filter @mattbutlerengineering/rialto
       - name: Install Playwright browsers
@@ -290,6 +304,18 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # This job built twice from cold: rialto (9-16s) and, for the CSP suite,
+      # rialto-web (13-21s). Same entry and rationale as the `visual` job
+      # above; pinned by the same test. Refs #10009.
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+      - name: Restore turbo local cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
       - name: Build rialto (styles + dist export required by rialto-web)
         run: pnpm build --filter @mattbutlerengineering/rialto
       - name: Install Playwright browsers
@@ -320,6 +346,25 @@ jobs:
         if: ${{ !cancelled() }}
         # vite dev serves a module graph that never ships; a violation
         # introduced by bundling or minification would be invisible there.
+        #
+        # MUST stay `pnpm --dir`, which runs the package script directly, and
+        # must NOT become `pnpm build --filter @mbe/rialto-web`: that would make
+        # this build a turbo task and so cache-replayable, and
+        # `@mbe/rialto-web#build`'s inputs do NOT include `index.html`,
+        # `public/**`, `route-html.ts` or the count configs (245 inputs, read
+        # from `turbo build --filter @mbe/rialto-web --dry=json`). A PR whose
+        # only change is a `<link>` or `<iframe>` added to index.html would then
+        # replay main's dist/, and this suite — which exists for exactly that
+        # violation class, the zero-web-fonts outage — would pass on output the
+        # PR never built. Same shape as e2e.yml:598 and apps-visual.yml:148,
+        # which cache the closure and keep the app's own build uncached — though
+        # unlike those two this workflow has no closure step, so the cache above
+        # reaches only the rialto build. Nothing in THIS step is cached: the
+        # `pnpm --filter @mbe/types build` and `pnpm --filter @mbe/api-client
+        # build` it shells out to are pnpm's workspace filter, not turbo's, and
+        # both packages' `build` is a plain `tsc`, so they never read
+        # `.turbo/cache`. Pinned by
+        # scripts/__tests__/rialto-web-e2e-turbo-cache.test.mjs. Refs #10009.
         run: pnpm --dir apps/rialto-web build
       - name: Run CSP e2e tests (built output, real edge policy)
         # Runs even if the functional step failed (#8890); see the header.
