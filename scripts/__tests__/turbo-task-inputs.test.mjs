@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -178,39 +178,57 @@ function appendProbe(target, fn) {
 
 /**
  * The one runtime-written input set this guard does NOT yet forbid: each Prisma
- * service's own `src/generated/prisma/**` tree, hashed into its `build`, `lint`
+ * service's own `src/generated/prisma` tree, hashed into its `build`, `lint`
  * and `typecheck` because root `turbo.json` gives all three a bare `src/**`
  * input and the Prisma client is generated INTO `src/`.
  *
- * Listed rather than filtered out of the regex so the list is visible, exact
- * and has to shrink deliberately. It is NOT asserted to be harmless: whether
- * these may be excluded turns on whether turbo folds the in-graph
- * `db:generate` task hash (which hashes `prisma/schema.prisma`) into its
- * dependents, and `lint`/`typecheck` do not list the schema themselves. Until
- * that is measured, excluding them could let a schema change replay a stale
- * typecheck — so they stay hashed. Tracked as a bottleneck row by the
- * `mbe-dev-speed` routine (#10180), refs #10009.
+ * It is NOT asserted to be harmless. Whether these may be excluded turns on
+ * whether turbo folds the in-graph `db:generate` task hash (which hashes
+ * `prisma/schema.prisma`) into its dependents, and `lint`/`typecheck` do not
+ * list the schema themselves. Until that is measured, excluding them could let
+ * a schema change replay a stale typecheck, so they must STAY hashed. Tracked
+ * as a bottleneck row by the `mbe-dev-speed` routine (#10180), refs #10009.
  *
- * Task IDs only, deliberately. An earlier form pinned formatted strings that
- * embedded the NUMBER of files Prisma emits ("21") and an example path, which
- * would redden on a `prisma`/`@prisma/client` bump that emits a different file
- * set — the WASM-era files here did not exist in the `.so.node` era — and on
- * any tree where the gitignored client is simply absent (`pnpm install
- * --ignore-scripts`). Neither is a hashing regression, and this repo merges
- * dependency bumps several times a day. The counts stay in the failure
- * message, where they are diagnostic rather than load-bearing.
+ * That "must stay hashed" is the reason the expectation below is derived from
+ * the filesystem instead of being a literal list, and the reason it is an
+ * equality rather than a subset check. Three forms were wrong before this one:
+ *
+ *   - Formatted strings embedding the NUMBER of files Prisma emits ("21") and
+ *     an example path. Reddens on a `prisma`/`@prisma/client` bump that emits a
+ *     different file set (the WASM-era files here did not exist in the
+ *     `.so.node` era), on exactly the dependency-bump pull requests this repo
+ *     merges several times a day.
+ *   - The same, as bare task IDs. Still reddens wherever the gitignored,
+ *     postinstall-generated client is absent — a fresh clone before install,
+ *     `pnpm install --ignore-scripts` — because zero offenders then face a
+ *     nine-entry expectation.
+ *   - A subset check ("nothing OUTSIDE the list"). Immune to both of those, but
+ *     it drops the forcing function: appending `"!**` + `/src/generated/**"` to
+ *     root `turbo.json`'s `build`/`lint`/`typecheck` inputs would take 63 files
+ *     out of nine task hashes and stay GREEN, and nothing else in the repo pins
+ *     that the generated client is hashed into a service's typecheck. That edit
+ *     is a cache-correctness regression, not list staleness, and it is
+ *     plausibly the next change this routine reaches for.
+ *
+ * Deriving the expectation from `existsSync` separates the two cases the other
+ * forms conflated: a service whose client is on disk MUST appear as an
+ * offender, and one whose client is absent must not. So an exclusion that
+ * un-hashes the client reddens, a turbo release that stopped reporting
+ * gitignored-but-hashed inputs reddens, a fourth Prisma service reddens, and a
+ * tree with no generated client passes.
  */
-const KNOWN_PRISMA_CLIENT_INPUT_TASKS = [
-  "@mbe/agent-service#build",
-  "@mbe/agent-service#lint",
-  "@mbe/agent-service#typecheck",
-  "@mbe/reservations-service#build",
-  "@mbe/reservations-service#lint",
-  "@mbe/reservations-service#typecheck",
-  "@mbe/users-service#build",
-  "@mbe/users-service#lint",
-  "@mbe/users-service#typecheck",
+const PRISMA_SERVICES = [
+  { pkg: "@mbe/agent-service", dir: "services/agent" },
+  { pkg: "@mbe/reservations-service", dir: "services/reservations" },
+  { pkg: "@mbe/users-service", dir: "services/users" },
 ];
+
+/** The task IDs that MUST carry Prisma-client inputs, given what is on disk. */
+function expectedPrismaClientInputTasks() {
+  return PRISMA_SERVICES.filter(({ dir }) =>
+    existsSync(join(ROOT, dir, "src/generated/prisma"))
+  ).flatMap(({ pkg }) => [`${pkg}#build`, `${pkg}#lint`, `${pkg}#typecheck`]);
+}
 
 describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
   // Locked like the probes: a bare read here can still land inside another
@@ -238,21 +256,17 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
           paths: inputs.filter((p) => RUNTIME_WRITTEN_PATH.test(p)),
         }))
         .filter(({ paths }) => paths.length > 0);
-      // Fails CLOSED on what matters: any offender NOT on the known list,
-      // including one a new package or a fourth Prisma service adds, reddens
-      // this test. Asserted as a set difference rather than as equality with
-      // the list, because the Prisma client is gitignored and generated by a
-      // postinstall, so it is legitimately ABSENT on some trees (a fresh
-      // clone before install, `pnpm install --ignore-scripts`). Equality
-      // would redden there while nothing had regressed; a missing offender
-      // cannot hide a defect, an extra one can.
+      // Fails closed in BOTH directions, which is the whole point: an extra
+      // offender is a new glob hashing build output, and a MISSING one is the
+      // Prisma client having stopped being hashed. See the comment on
+      // PRISMA_SERVICES for the three weaker forms this replaced.
       const detail = offenders
         .map(({ taskId, paths }) => `${taskId}: ${paths.length} (e.g. ${paths[0]})`)
         .join("; ");
-      const unexpected = offenders
-        .map(({ taskId }) => taskId)
-        .filter((taskId) => !KNOWN_PRISMA_CLIENT_INPUT_TASKS.includes(taskId));
-      expect(unexpected, `runtime-written task inputs: ${detail || "none"}`).toEqual([]);
+      expect(
+        offenders.map(({ taskId }) => taskId).sort(),
+        `runtime-written task inputs: ${detail || "none"}`
+      ).toEqual(expectedPrismaClientInputTasks().sort());
     }
   );
 
