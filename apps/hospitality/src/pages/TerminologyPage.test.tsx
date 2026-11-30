@@ -5,6 +5,7 @@ import { axe } from "vitest-axe";
 import { TerminologyPage } from "./TerminologyPage.js";
 import { TERM_GROUPS, TERM_RELATIONS } from "../i18n/terminology.js";
 import enUS from "../i18n/catalogs/en-US.json";
+import { RESOURCE_IDS, identityForTerm } from "../resource-identity/registry.js";
 
 function renderPage() {
   return render(
@@ -97,5 +98,49 @@ describe("TerminologyPage", () => {
     const { container } = renderPage();
     const result = await axe(container, { rules: { "color-contrast": { enabled: false } } });
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  });
+
+  describe("resource identity chips", () => {
+    const termChip = (id: string) => {
+      const name = screen.getAllByRole("term").find((n) => n.textContent === (TERMS[id] as string));
+      return name?.querySelector("[data-resource]") ?? null;
+    };
+
+    it("draws each of the 21 resource terms with the chip the registry gives it", () => {
+      renderPage();
+      expect(RESOURCE_IDS).toHaveLength(21);
+      for (const id of RESOURCE_IDS) {
+        const chip = termChip(id);
+        expect(chip, id).not.toBeNull();
+        expect(chip!.getAttribute("data-resource"), id).toBe(id);
+        expect(chip!.getAttribute("data-identity"), id).toBe(identityForTerm(id)!.slot);
+      }
+    });
+
+    it("draws no chip beside a term that is not a resource", () => {
+      renderPage();
+      const others = TERM_GROUPS.flatMap((g) => g.terms).filter(({ id }) => !identityForTerm(id));
+      expect(others.length).toBeGreaterThan(0);
+      for (const { id } of others) {
+        expect(termChip(id), id).toBeNull();
+      }
+    });
+
+    it("gives each diagram node the same slot as its list entry", () => {
+      renderPage();
+      const nodes = screen.getAllByTestId("diagram-node");
+      const chipped = nodes.filter((node) => node.querySelector("[data-resource]"));
+      // 20 resource nodes; the one action node (pause) draws nothing.
+      expect(chipped).toHaveLength(nodes.length - 1);
+      expect(nodes.filter((node) => !node.querySelector("[data-resource]"))).toHaveLength(1);
+      for (const node of chipped) {
+        const chip = node.querySelector("[data-resource]")!;
+        const id = chip.getAttribute("data-resource")!;
+        expect(node.getAttribute("data-identity")).toBe(identityForTerm(id)!.slot);
+        expect(chip.getAttribute("data-identity")).toBe(
+          termChip(id)!.getAttribute("data-identity")
+        );
+      }
+    });
   });
 });

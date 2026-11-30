@@ -170,6 +170,35 @@ describe("hospitality adapter", () => {
     expect(result.out).toBe("");
     expect(result.err).toMatch(/zero routes/);
   });
+
+  const routerSource = (spread) =>
+    `import { createBrowserRouter } from "react-router";
+const router = createBrowserRouter([
+  ${spread}
+  { path: "plain", element: <PlainPage /> },
+]);
+`;
+
+  it("skips a dev-only spread, which ships no route in a production build", () => {
+    const dev = {
+      ...io,
+      readFile: (rel) =>
+        rel.endsWith("main.tsx")
+          ? routerSource("...(import.meta.env.DEV ? devRoutes() : []),")
+          : io.readFile(rel),
+    };
+    const routes = extractApp("hospitality", dev).map((row) => row.route);
+    expect(routes).toEqual(["plain"]);
+  });
+
+  it("still throws on any other spread, so a route is never silently dropped", () => {
+    const other = {
+      ...io,
+      readFile: (rel) =>
+        rel.endsWith("main.tsx") ? routerSource("...someRoutes,") : io.readFile(rel),
+    };
+    expect(() => extractApp("hospitality", other)).toThrow(/unexpected spread/);
+  });
 });
 
 describe("marketing adapter", () => {

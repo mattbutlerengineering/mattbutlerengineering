@@ -5,6 +5,8 @@ import type { NavSection, NavItem } from "../nav-sections.js";
 import { useSubnavSlot } from "./availability/rail/subnav-slot.js";
 import type { NavAction } from "../nav-actions.js";
 import styles from "./DashboardSidebar.module.css";
+import { ResourceChip } from "../resource-identity/ResourceChip.js";
+import { UtilityIcon } from "../resource-identity/UtilityIcon.js";
 
 /* ── Constants ───────────────────────────────── */
 
@@ -61,6 +63,15 @@ function SubnavPanel() {
 }
 
 /** The short status text after a label, e.g. the pre-launch progress count. */
+/** A resource item wears its chip; a utility item a plain icon. */
+function NavMark({ item }: { item: NavItem }) {
+  return item.resource ? (
+    <ResourceChip resource={item.resource} size={20} />
+  ) : (
+    <UtilityIcon navId={item.id} />
+  );
+}
+
 function NavBadge({ badge }: { badge: string | undefined }) {
   if (badge === undefined) return null;
   return (
@@ -294,8 +305,11 @@ export function DashboardSidebar({
           data-nav-host={isHost ? "" : undefined}
           type="button"
         >
-          {item.label}
-          <NavBadge badge={item.badge} />
+          <NavMark item={item} />
+          <span className={styles.navText}>
+            {item.label}
+            <NavBadge badge={item.badge} />
+          </span>
         </button>
       </li>
     );
@@ -324,6 +338,7 @@ export function DashboardSidebar({
               {t("nav.backToMain")}
             </button>
             <Heading level={2} size={6} className={styles.drillTitle}>
+              <NavMark item={hostItem} />
               {hostItem.label}
               <NavBadge badge={hostItem.badge} />
             </Heading>

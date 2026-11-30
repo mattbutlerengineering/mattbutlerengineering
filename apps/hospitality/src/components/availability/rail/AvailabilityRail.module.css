@@ -46,7 +46,9 @@
 }
 
 .link {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   font-size: var(--rialto-text-sm);

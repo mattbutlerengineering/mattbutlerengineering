@@ -1,0 +1,51 @@
+.sheet {
+  padding: var(--rialto-space-lg);
+  background: var(--rialto-surface);
+  color: var(--rialto-text-primary);
+}
+
+.title {
+  margin: 0 0 var(--rialto-space-md);
+  font-family: var(--rialto-font-display);
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--rialto-space-md);
+}
+
+.panel {
+  padding: var(--rialto-space-md);
+  background: var(--rialto-surface);
+  color: var(--rialto-text-primary);
+  border: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-default);
+}
+
+.panelTitle {
+  margin: 0 0 var(--rialto-space-sm);
+  font-size: var(--rialto-text-sm);
+  text-transform: capitalize;
+}
+
+.cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr));
+  gap: var(--rialto-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--rialto-space-2xs);
+}
+
+.number {
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-text-secondary);
+}

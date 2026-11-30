@@ -250,6 +250,12 @@ describe("BookingWidgetDemoPage", () => {
     expect(embed).toContain("maxPartySize: 6");
   });
 
+  it("keeps the embedded guest widget preview untinted (data-identity none)", async () => {
+    renderPage();
+    const widget = await screen.findByTestId("booking-widget");
+    expect(widget.closest("[data-identity]")?.getAttribute("data-identity")).toBe("none");
+  });
+
   it("shows info alert when no venue is selected", async () => {
     setSidebarVenue(null);
     renderPage();

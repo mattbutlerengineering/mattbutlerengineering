@@ -24,6 +24,8 @@ import {
 import { useFloorPlans, useCloneFloorPlan, useDeleteFloorPlan } from "../hooks/useFloorPlans.js";
 import { useApiClient } from "../hooks/useApiClient.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
+import { ChipBeside } from "../resource-identity/ChipBeside.js";
+import { identityProps } from "../resource-identity/identity-props.js";
 import styles from "./FloorPlansPage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
@@ -233,7 +235,7 @@ export function FloorPlansPage() {
         {!isLoading && !error && floorPlans.length > 0 && (
           <div className={styles.cardGrid}>
             {floorPlans.map((floorPlan) => (
-              <article key={floorPlan.id} className={styles.card}>
+              <article key={floorPlan.id} className={styles.card} {...identityProps("floorPlan")}>
                 <Button
                   variant="ghost"
                   onClick={() =>
@@ -264,16 +266,18 @@ export function FloorPlansPage() {
                   </div>
                   <div className={styles.cardBody}>
                     <div className={styles.cardMeta}>
-                      <Text
-                        variant="body"
-                        color="primary"
-                        truncate
-                        data-truncate
-                        title={floorPlan.name}
-                        className={styles.cardName}
-                      >
-                        {floorPlan.name}
-                      </Text>
+                      <ChipBeside resource="floorPlan">
+                        <Text
+                          variant="body"
+                          color="primary"
+                          truncate
+                          data-truncate
+                          title={floorPlan.name}
+                          className={styles.cardName}
+                        >
+                          {floorPlan.name}
+                        </Text>
+                      </ChipBeside>
                       {floorPlan.isActive && (
                         <>
                           {" "}

@@ -3,7 +3,19 @@ import { Link } from "react-router";
 import { Button, Heading, Tag, Text } from "@mattbutlerengineering/rialto";
 import { OPENED_FROM_HUB } from "../opened-from-hub.js";
 import type { HubRowText } from "./hub-row-text.js";
+import { ChipBeside } from "../../../resource-identity/ChipBeside.js";
+import { identityProps } from "../../../resource-identity/identity-props.js";
+import type { ResourceId } from "../../../resource-identity/registry.js";
 import styles from "./Hub.module.css";
+
+/** The resource each of the hub's five rows is about, in row order. */
+const ROW_RESOURCE: Readonly<Record<HubRowText["row"], ResourceId>> = {
+  1: "regularHours",
+  2: "seasonalHours",
+  3: "specialDate",
+  4: "closure",
+  5: "bookingRules",
+};
 
 /** A row's one action: where it goes, the word on it, and its name out of context. */
 export interface HubRowAction {
@@ -42,10 +54,15 @@ export function HubRow({ text, action, serviceTo, marker, button }: HubRowProps)
   // Two lines can read the same, so a line is keyed by its rule, else by its place in the row.
   const lines = text.lines.map((line, index) => ({ line, key: line.ruleId ?? `line-${index}` }));
   return (
-    <li className={styles.row} aria-labelledby={titleId} data-testid={`hub-row-${text.row}`}>
+    <li
+      className={styles.row}
+      aria-labelledby={titleId}
+      data-testid={`hub-row-${text.row}`}
+      {...identityProps(ROW_RESOURCE[text.row])}
+    >
       <div className={styles.rowHead}>
         <Heading level={3} size={5} id={titleId}>
-          {text.title}
+          <ChipBeside resource={ROW_RESOURCE[text.row]}>{text.title}</ChipBeside>
         </Heading>
         {marker && <Tag>{marker}</Tag>}
         {button && (

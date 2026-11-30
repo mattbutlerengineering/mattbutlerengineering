@@ -44,6 +44,8 @@ import { useFocusAfter } from "../hooks/useFocusAfter.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { deviceDate } from "../utils/service-day.js";
 import { tablesThatFit } from "../utils/seating.js";
+import { ChipBeside } from "../resource-identity/ChipBeside.js";
+import { identityOf } from "../resource-identity/registry.js";
 import styles from "./WaitlistPage.module.css";
 
 /** Problem `type` the walk-in route answers a 409 with when its waitlist party is already seated. */
@@ -372,15 +374,21 @@ function WaitlistRow({
 
   return (
     // tabIndex={-1}: the card is a useFocusAfter target (rule (d) — the row that changed, or the next one).
-    <Card tabIndex={-1} data-testid={`waitlist-entry-${entry.id}`}>
+    <Card
+      tabIndex={-1}
+      data-testid={`waitlist-entry-${entry.id}`}
+      identity={identityOf("waitlist").slot}
+    >
       <div className={styles.row}>
         <Badge variant="neutral" size="sm">
           #{entry.position}
         </Badge>
         <div className={styles.details}>
-          <Text variant="body" color="primary">
-            {entry.guestName}
-          </Text>
+          <ChipBeside resource="waitlist">
+            <Text variant="body" color="primary">
+              {entry.guestName}
+            </Text>
+          </ChipBeside>
           <Text variant="caption" color="secondary">
             {t("waitlist.row.party", { size: entry.partySize })}
           </Text>

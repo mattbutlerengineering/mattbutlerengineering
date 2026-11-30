@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { identityOf } from "../resource-identity/registry.js";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -198,6 +199,8 @@ vi.mock("../components/floor-plan/index.js", () => ({
 /* ── Mock Rialto components ───────────────────────────────────── */
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  // ResourceChip resolves its glyph through getIcon; no glyph is fine here.
+  getIcon: () => undefined,
   Button: ({
     children,
     onClick,
@@ -760,6 +763,9 @@ describe("FloorPlanEditorPage", () => {
       expect(mockSectionsList).toHaveBeenCalledWith("venue-1", "fp-1");
       expect(screen.getByText("Patio")).toBeDefined();
       expect(screen.getByText("1 table")).toBeDefined();
+      const row = screen.getByText("Patio").closest("li")!;
+      expect(row.getAttribute("data-identity")).toBe(identityOf("section").slot);
+      expect(row.querySelector('[data-resource="section"]')).not.toBeNull();
     });
 
     it("passes each section's saved floor material through to the canvas", async () => {

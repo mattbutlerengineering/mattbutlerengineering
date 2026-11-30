@@ -4,6 +4,8 @@ import { Badge, Button, Card, Heading, Text } from "@mattbutlerengineering/rialt
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { ordinalVisitLabel } from "../../i18n/ordinal-visit.js";
 import { STATUS_BADGE_VARIANT, formatReservationTime } from "../../utils/reservation-display.js";
+import { ChipBeside } from "../../resource-identity/ChipBeside.js";
+import { identityOf } from "../../resource-identity/registry.js";
 import styles from "./ReservationCardList.module.css";
 
 export interface ReservationCardListProps {
@@ -33,18 +35,20 @@ export function ReservationCardList({
         const visitCount = reservation.guest?.visitCount ?? 0;
         return (
           <li key={reservation.id}>
-            <Card>
+            <Card identity={identityOf("reservation").slot}>
               <div className={styles.card}>
                 <Heading level={2} size={6} className={styles.heading}>
-                  {/* Spans, not Text's default <p>: a heading holds phrasing content only.
+                  <ChipBeside resource="reservation">
+                    {/* Spans, not Text's default <p>: a heading holds phrasing content only.
                       The module CSS lets the Heading's type win over Text's variant. */}
-                  <Text as="span" className={styles.time}>
-                    {formatReservationTime(reservation.startTime, fmt.locale, fmt.timeZone)} -{" "}
-                    {formatReservationTime(reservation.endTime, fmt.locale, fmt.timeZone)}
-                  </Text>{" "}
-                  <Text as="span" className={styles.guest}>
-                    {guestName}
-                  </Text>
+                    <Text as="span" className={styles.time}>
+                      {formatReservationTime(reservation.startTime, fmt.locale, fmt.timeZone)} -{" "}
+                      {formatReservationTime(reservation.endTime, fmt.locale, fmt.timeZone)}
+                    </Text>{" "}
+                    <Text as="span" className={styles.guest}>
+                      {guestName}
+                    </Text>
+                  </ChipBeside>
                 </Heading>
                 <div className={styles.details}>
                   <Text variant="body" color="secondary">

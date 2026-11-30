@@ -22,6 +22,7 @@ import { availabilityPath } from "./components/availability/availability-address
 import { FloorPlansRedirect } from "./components/availability/FloorPlansRedirect.js";
 import { SetupRedirect } from "./components/availability/SetupRedirect.js";
 import { NOT_FOUND_ROUTE_HANDLE } from "./hooks/useIsNotFoundRoute.js";
+import { identitySheetRoutes } from "./resource-identity/identity-sheet-route.js";
 
 initSentry({
   appName: "hospitality",
@@ -224,6 +225,8 @@ if (legacyPath !== null) {
  */
 const router = createBrowserRouter(
   [
+    // Hide-the-text identity sheet: dev server only, no route or chunk in a production build
+    ...(import.meta.env.DEV ? identitySheetRoutes() : []),
     // Public booking page — no auth, accessible without login
     {
       path: "book/:venueSlug",

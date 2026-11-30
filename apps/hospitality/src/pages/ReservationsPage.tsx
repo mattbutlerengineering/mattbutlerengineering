@@ -39,6 +39,8 @@ import { KpiStat } from "../components/KpiStat.js";
 import { LiveStatus } from "../components/LiveStatus.js";
 import { PageHeader } from "../components/PageHeader";
 import { deviceDate } from "../utils/service-day.js";
+import { ChipBeside } from "../resource-identity/ChipBeside.js";
+import { identityProps } from "../resource-identity/identity-props.js";
 import styles from "./ReservationsPage.module.css";
 
 /* ── URL filter schema ──────────────────────── */
@@ -363,15 +365,17 @@ export function ReservationsPage() {
                 </thead>
                 <tbody className={styles.tbody}>
                   {filteredReservations.map((reservation) => (
-                    <tr key={reservation.id}>
+                    <tr key={reservation.id} {...identityProps("reservation")}>
                       <td className={styles.td}>
                         {formatReservationTime(reservation.startTime, fmt.locale, fmt.timeZone)} -{" "}
                         {formatReservationTime(reservation.endTime, fmt.locale, fmt.timeZone)}
                       </td>
                       <td className={styles.td}>
-                        <Text variant="body" color="primary" className={styles.guestName}>
-                          {reservation.guestName ?? t("reservations.guestFallback")}
-                        </Text>
+                        <ChipBeside resource="reservation">
+                          <Text variant="body" color="primary" className={styles.guestName}>
+                            {reservation.guestName ?? t("reservations.guestFallback")}
+                          </Text>
+                        </ChipBeside>
                         {reservation.guestEmail && (
                           <Text variant="caption" color="secondary">
                             {reservation.guestEmail}

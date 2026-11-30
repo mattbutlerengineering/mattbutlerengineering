@@ -46,6 +46,37 @@ describe("DashboardSidebar", () => {
     );
   };
 
+  describe("resource identity", () => {
+    const identitySections: NavSection[] = [
+      {
+        items: [
+          {
+            id: "reservations",
+            label: "Reservations",
+            action: { type: "route", path: "/reservations" },
+            resource: "reservation",
+          },
+          { id: "home", label: "Dashboard", action: { type: "route", path: "/dashboard" } },
+        ],
+      },
+    ];
+
+    it("draws a chip beside a resource item and keeps its label text", () => {
+      renderSidebar({ sections: identitySections });
+      const button = screen.getByRole("button", { name: "Reservations" });
+      expect(button.textContent).toBe("Reservations");
+      expect(button.querySelector('[data-resource="reservation"][data-identity]')).not.toBeNull();
+    });
+
+    it("draws a plain utility icon, with no identity color, for a utility item", () => {
+      renderSidebar({ sections: identitySections });
+      const button = screen.getByRole("button", { name: "Dashboard" });
+      expect(button.textContent).toBe("Dashboard");
+      expect(button.querySelector("[data-identity]")).toBeNull();
+      expect(button.querySelector("svg[data-utility-icon]")).not.toBeNull();
+    });
+  });
+
   it("renders footerSlot after the nav sections", () => {
     renderSidebar({ footerSlot: <div data-testid="footer-slot">footer</div> });
     const footer = screen.getByTestId("footer-slot");
@@ -120,6 +151,27 @@ describe("DashboardSidebar", () => {
       expect(screen.queryByText("Menus")).not.toBeInTheDocument();
       // The slot is the panel's own element, not a row nested under a nav item.
       expect(slotElement()?.closest("li")).toBeNull();
+    });
+
+    it("titles the panel with the Availability chip beside the heading text", () => {
+      const sections: NavSection[] = [
+        {
+          label: "Manage",
+          items: [
+            {
+              id: "availability",
+              label: "Availability",
+              resource: "availability",
+              action: { type: "route", path: "/availability" },
+            },
+          ],
+        },
+      ];
+      renderAt(sections, "/availability");
+      const heading = screen.getByRole("heading", { name: "Availability" });
+      const chip = heading.querySelector('[data-resource="availability"][data-identity]');
+      expect(chip).not.toBeNull();
+      expect(heading.textContent).toBe("Availability");
     });
 
     it("drills in on the pre-launch Availability item, the one with the launch badge", () => {

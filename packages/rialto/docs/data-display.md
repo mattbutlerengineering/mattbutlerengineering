@@ -35,11 +35,12 @@ Content container with surface treatments.
 
 ### Props {#card-props}
 
-| Prop       | Type                              | Required | Default      | Description   |
-| ---------- | --------------------------------- | -------- | ------------ | ------------- |
-| `variant`  | `'elevated' \| 'glass' \| 'flat'` | No       | `'elevated'` | Visual style  |
-| `title`    | `string`                          | No       | -            | Card title    |
-| `subtitle` | `string`                          | No       | -            | Card subtitle |
+| Prop       | Type                               | Required | Default      | Description                                                                                 |
+| ---------- | ---------------------------------- | -------- | ------------ | ------------------------------------------------------------------------------------------- |
+| `variant`  | `'elevated' \| 'glass' \| 'flat'`  | No       | `'elevated'` | Visual style                                                                                |
+| `title`    | `string`                           | No       | -            | Card title                                                                                  |
+| `subtitle` | `string`                           | No       | -            | Card subtitle                                                                               |
+| `identity` | resource identity slot or `'none'` | No       | -            | Paints a 4px inline-start edge in that slot's color; `'none'` resets an inherited page tint |
 
 ### States {#card-states}
 

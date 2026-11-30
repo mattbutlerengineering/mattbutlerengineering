@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { identityOf } from "../resource-identity/registry.js";
 import { render, screen, waitFor, fireEvent, within, act } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { ReservationsPage } from "./ReservationsPage.js";
@@ -105,6 +106,8 @@ vi.mock("../components/reservations/NewReservationDialog.js", () => ({
 }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  // ResourceChip resolves its glyph through getIcon; no glyph is fine for these assertions.
+  getIcon: () => undefined,
   Badge: ({ children }: { children: React.ReactNode }) => (
     <span data-testid="badge">{children}</span>
   ),
@@ -389,6 +392,13 @@ describe("ReservationsPage", () => {
     renderPage();
     expect(screen.getByLabelText("Search by guest name")).toBeDefined();
     expect(screen.getByLabelText("Filter by date")).toBeDefined();
+  });
+
+  it("leads each reservation row's name cell with the Reservation chip and scope", () => {
+    renderPage();
+    const cell = screen.getAllByText("Alice")[0]!.closest("td")!;
+    expect(cell.querySelector('[data-resource="reservation"]')).not.toBeNull();
+    expect(cell.closest("tr")!.getAttribute("data-identity")).toBe(identityOf("reservation").slot);
   });
 
   it("displays guest names in the reservation list", () => {

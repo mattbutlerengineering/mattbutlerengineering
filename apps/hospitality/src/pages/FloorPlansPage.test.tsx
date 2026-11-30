@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { identityOf } from "../resource-identity/registry.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent, act, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -94,6 +95,8 @@ vi.mock("./FloorPlansPage.module.css", () => ({
 }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  // ResourceChip resolves its glyph through getIcon; no glyph is fine here.
+  getIcon: () => undefined,
   Badge: ({ children }: any) => <span data-testid="badge">{children}</span>,
   Button: ({ children, onClick, disabled, variant, size, ...rest }: any) => (
     <button
@@ -213,6 +216,16 @@ describe("FloorPlansPage", () => {
       expect(screen.getByText("Main Dining")).toBeDefined();
     });
     expect(screen.getByText("Patio")).toBeDefined();
+  });
+
+  it("each floor plan card carries the Floor Plan chip and identity scope", async () => {
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("Main Dining")).toBeDefined();
+    });
+    const card = screen.getByText("Main Dining").closest("article")!;
+    expect(card.getAttribute("data-identity")).toBe(identityOf("floorPlan").slot);
+    expect(card.querySelector('[data-resource="floorPlan"]')).not.toBeNull();
   });
 
   it("each card shows name, table count, and updated date", async () => {

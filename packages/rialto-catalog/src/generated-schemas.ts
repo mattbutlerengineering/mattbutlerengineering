@@ -77,6 +77,7 @@ export const generatedSchemas = {
     title: z.string().max(60).optional(),
     headingLevel: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]).optional(),
     subtitle: z.string().max(80).optional(),
+    identity: z.enum(["guest-1", "guest-2", "guest-3", "hours-1", "hours-2", "hours-3", "none", "offering-1", "offering-2", "offering-3", "place-1", "place-2", "place-3", "queue-1", "queue-2", "queue-3", "rules-1", "rules-2", "rules-3", "seating-1", "seating-2", "seating-3"]).optional(),
   }),
   ChatPanel: z.object({
     api: z.string(),

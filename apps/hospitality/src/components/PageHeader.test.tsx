@@ -5,8 +5,11 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import React from "react";
 import { PageHeader } from "./PageHeader.js";
+import { PageResourceContext } from "../resource-identity/PageResourceContext.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  // The resource chip reads the icon registry; no glyph is enough here.
+  getIcon: () => undefined,
   // Renders the `as` tag and forwards tabIndex, the two things rialto's Text does that PageHeader relies on.
   Text: ({
     children,
@@ -162,5 +165,34 @@ describe("vertical spend above content (#6367 WO-3)", () => {
     const aside = css.match(/\.asideBesideTitle \.aside\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(aside).toMatch(/flex:\s*1 1 0/);
     expect(aside).toMatch(/min-inline-size:\s*min-content/);
+  });
+
+  describe("resource identity", () => {
+    it("renders no chip and no edge when the page names no resource (no provider)", () => {
+      const { container } = render(<PageHeader title="Plain" />);
+      expect(container.querySelector("[data-resource]")).toBeNull();
+      expect(container.firstElementChild?.hasAttribute("data-identity-edge")).toBe(false);
+    });
+
+    it("renders no chip and no edge when the context is null", () => {
+      const { container } = render(
+        <PageResourceContext.Provider value={null}>
+          <PageHeader title="Plain" />
+        </PageResourceContext.Provider>
+      );
+      expect(container.querySelector("[data-resource]")).toBeNull();
+      expect(container.firstElementChild?.hasAttribute("data-identity-edge")).toBe(false);
+    });
+
+    it("renders the resource chip beside the title and marks the edge", () => {
+      const { container } = render(
+        <PageResourceContext.Provider value="floorPlan">
+          <PageHeader title="Floor plans" />
+        </PageResourceContext.Provider>
+      );
+      expect(container.querySelector('[data-resource="floorPlan"]')).not.toBeNull();
+      expect(container.firstElementChild?.hasAttribute("data-identity-edge")).toBe(true);
+      expect(screen.getByText("Floor plans").tagName).toBe("H1");
+    });
   });
 });

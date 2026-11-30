@@ -5,6 +5,8 @@ import { Heading, Text } from "@mattbutlerengineering/rialto";
 import { PageHeader } from "../components/PageHeader.js";
 import { TerminologyDiagram } from "../components/terminology/TerminologyDiagram.js";
 import { TERM_GROUPS, type TermGroup } from "../i18n/terminology.js";
+import { ResourceChip } from "../resource-identity/ResourceChip.js";
+import { identityForTerm } from "../resource-identity/registry.js";
 import styles from "./TerminologyPage.module.css";
 
 /**
@@ -51,7 +53,8 @@ function TermSection({ group }: { group: TermGroup }) {
       <dl className={styles.terms}>
         {group.terms.map(({ id }) => (
           <div key={id} className={styles.term}>
-            <Text as="dt" variant="label" color="primary">
+            <Text as="dt" variant="label" color="primary" className={styles.termName}>
+              {identityForTerm(id) ? <ResourceChip resource={id} size={24} /> : null}
               {t(`terminology.terms.${id}` as ParseKeys)}
             </Text>
             <Text

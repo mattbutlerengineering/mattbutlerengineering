@@ -13,6 +13,8 @@ import { availabilityPath } from "./components/availability/availability-address
 import { defaultT } from "./i18n/default-t.js";
 import type { NavAction } from "./nav-actions.js";
 import type { VenueReadiness } from "./hooks/useVenueReadiness.js";
+import type { ResourceId } from "./resource-identity/registry.js";
+import { resourceForAddress } from "./resource-identity/resource-for-path.js";
 
 export interface NavItem {
   id: string;
@@ -20,6 +22,8 @@ export interface NavItem {
   action: NavAction;
   /** Short status text after the label, e.g. the pre-launch progress count */
   badge?: string;
+  /** The resource this item's route is about; absent for a utility item (no chip, no tint). */
+  resource?: ResourceId;
 }
 
 export interface NavSection {
@@ -142,13 +146,25 @@ function buildOperationalSections(isAdmin: boolean, t: TFunction): readonly NavS
 
 /* ── Public API ─────────────────────────────── */
 
+/** Names each item's resource from its route, so nav never restates the mapping. */
+function withResources(sections: readonly NavSection[]): readonly NavSection[] {
+  return sections.map((section) => ({
+    ...section,
+    items: section.items.map((item) => {
+      const resource = item.action.type === "route" ? resourceForAddress(item.action.path) : null;
+      return resource ? { ...item, resource } : item;
+    }),
+  }));
+}
+
 export function buildNavSections(
   readiness: VenueReadiness,
   isAdmin: boolean,
   t: TFunction = defaultT
 ): readonly NavSection[] {
-  if (readiness.status !== "operational") {
-    return buildSetupSections(readiness, isAdmin, t);
-  }
-  return buildOperationalSections(isAdmin, t);
+  return withResources(
+    readiness.status !== "operational"
+      ? buildSetupSections(readiness, isAdmin, t)
+      : buildOperationalSections(isAdmin, t)
+  );
 }

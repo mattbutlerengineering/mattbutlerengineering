@@ -168,7 +168,8 @@ export function BookingWidgetDemoPage() {
             />
           </div>
 
-          <Card variant="flat" className={styles.previewCard}>
+          {/* The embedded widget is what a guest sees, so the preview wears no identity (none). */}
+          <Card variant="flat" className={styles.previewCard} data-identity="none">
             <div className={styles.deviceFrameWrapper}>
               <div
                 className={styles.deviceFrame}
