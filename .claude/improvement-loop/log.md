@@ -1299,3 +1299,18 @@ Phase 2/3/4: nothing to implement or gate; no merge train. Worktree reap: none p
 **queueEfficiency:** composite 0.923 (baseline n/a) — healthy
 **Difficulty distribution:** size:s:100, size:xs:63, size:m:53, size:l:28, size:xl:14
 **Issues filed:** 0
+
+## 2026-11-30 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger`, merged `origin/main` 0319766, 0 conflicts resolved). All builds green (cli, rialto, marketing, rialto-web, hospitality).
+- **Routes:** 40 due / 39 captured / 39 audited (marketing 2, rialto-web 35, hospitality 2). Unreachable: 34 `unreachable:auth` (hospitality app shell), 1 `unreachable:build` (`rialto-web *`, `no-fixture`). Unjudged 0. Dropped tells 0.
+- **Coverage before this fire:** 100% (146/146), not provisional.
+- **Mechanical findings:** 1 — `bugs/failed-request` on marketing `shipped`: the Latest-release video `/videos/venue-availability-phase-1-…-7493.mp4` reported `net::ERR_ABORTED`. The file exists in `apps/marketing/dist/videos/` (765 KB), so this is likely Chromium aborting a media preload/range request rather than a missing asset — possible detector false positive worth a look when the issue is filed.
+- **Judged findings:** 0. All 39 routes judged clean against the rubric's judged tells. Non-rubric observations (not filed, no tell fits): rialto-web `components/flip-dot` and `components/handshake` overflow their demo card at 375 px; `demos/dashboard` and `demos/drivers` cookie banner overlays content and its text wraps one word per line over the table at 375 px; `examples/pricing-table` and `examples/reservations` full-page captures end at the fold (content clipped by an inner scroll container).
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v2: agreement 0.30, 3 inversions vs pass mark 0.8 / 0). `rate.mjs pairs`/`record` skipped; calibration not re-run.
+- **Rubric migration:** `migrate --from 1 --to 2` — 0 rekeyed, 0 retired.
+- **Issue states:** 38 ledger issues, all `closed`. Labelled set via REST `search/issues`: 42 issues, 1 page, `incomplete_results: false`, 0 open.
+- **Plan:** exit 0 — create 1 (`marketing|shipped|r2|bugs/failed-request`), 0 seeds, 0 fix-PR candidates.
+- **STOPPED FILING:** the `create` (via `gh api POST …/issues`, since the GitHub MCP server is retired in this sandbox) was **denied by the auto-mode permission classifier** (`[Undermining Oversight]`). Not retried, not worked around. No issue created, `findings.mjs record` not run for it, so the finding stays unfiled and the next fire re-plans the same create. Issues created 0 / reopened 0 / commented 0. Seeds 0.
+- **Fix PRs:** none (no candidate; filing stopped).
+- **P1 SLA:** 0 open P1 issues, 0 breaches, 0 escalated.
