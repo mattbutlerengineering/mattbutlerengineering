@@ -52,8 +52,10 @@ test.describe("Venue Setup after the Availability map (#10032)", () => {
   }) => {
     await mockEmptyVenue(page);
     await page.goto("availability");
+    // On an Availability page the sidebar drills into the Availability panel (#10645): the item
+    // becomes the panel's title, still carrying the launch count.
     await expect(
-      sidebar(page).getByRole("button", { name: /^Availability \d of 3$/ })
+      sidebar(page).getByRole("heading", { level: 2, name: /^Availability \d of 3$/ })
     ).toBeVisible();
     await expect(sidebar(page).getByRole("button", { name: /Availability map/ })).toHaveCount(0);
   });
