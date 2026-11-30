@@ -1226,6 +1226,122 @@
     "requestSha256": "1640bfe61c0a27a795d3f39cb91606d5bcbb6899ce7175a574e42fbe134bee7a",
     "responseSha256": "0d803ed07b49e7dd12dd72dbd49261bf709d92e153f81470976cd2f372191ce5"
   },
+  "reservationsEndpoints.list": {
+    "method": "GET",
+    "url": "/api/v1/reservations",
+    "request": {
+      "querystring": ["date", "guestId", "limit", "page", "status", "tableId", "venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "13e5ea8b670a5fee6e621cf0a551274b54d9dcd9ab041b919f45d56c48521342",
+    "responseSha256": "3c15b956424dd8285f1876ce66075724e4c080e07ac2984b7826bcb56a021d40"
+  },
+  "reservationsEndpoints.getMine": {
+    "method": "GET",
+    "url": "/api/v1/reservations/me",
+    "request": {
+      "querystring": ["limit", "page"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "d70e76160aa256d5e762c803970e61a71849ba6576982e61cfd63a3c2ad8189f",
+    "responseSha256": "15e2a30b8f4a700268410d5d302dc50ef7aeddc89200662fa31a64760d764bf6"
+  },
+  "reservationsEndpoints.get": {
+    "method": "GET",
+    "url": "/api/v1/reservations/:id",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a6994ff5b638a3a8396a79170e0326cc00451a43d77fb4f5c66ff161f6adfeff",
+    "responseSha256": "dfc92b954ce920e5cf6929730850fc052153cdda340fc17a187571227de39d5e"
+  },
+  "reservationsEndpoints.walkIn": {
+    "method": "POST",
+    "url": "/api/v1/reservations/walk-in",
+    "request": {
+      "body": [
+        "durationMinutes",
+        "guestId",
+        "guestName",
+        "occasion",
+        "partySize",
+        "seatingPreference",
+        "tableId",
+        "venueId",
+        "waitlistEntryId"
+      ]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "e2a461e1af39b5ca13e3168ead7a7c4315c8fb30d2baca9e21d6dd0442f6835b",
+    "responseSha256": "55f854edc3e8e1f2bd0cbf1db482cd63da0eb0f7047a1f63efb0d32af89c72c6"
+  },
+  "reservationsEndpoints.create": {
+    "method": "POST",
+    "url": "/api/v1/reservations",
+    "request": {
+      "body": [
+        "date",
+        "endTime",
+        "guestEmail",
+        "guestId",
+        "guestName",
+        "guestPhone",
+        "notes",
+        "occasion",
+        "override",
+        "partySize",
+        "seatingPreference",
+        "startTime",
+        "tableId",
+        "venueId"
+      ]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "cd408c185c7e0a46388853367313f7c9fedc7cb67ad04b8d63d4cf377116d08a",
+    "responseSha256": "42f3fa5853f63461daa895c96a8950436bc41c33cc2caeee25cae4007a8cecdb"
+  },
+  "reservationsEndpoints.update": {
+    "method": "PATCH",
+    "url": "/api/v1/reservations/:id",
+    "request": {
+      "params": ["id"],
+      "body": [
+        "cancellationNote",
+        "cancellationReason",
+        "date",
+        "endTime",
+        "notes",
+        "occasion",
+        "override",
+        "partySize",
+        "seatingPreference",
+        "startTime",
+        "status",
+        "tableId"
+      ]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "ccda5110b697013b4f19ae70bb8c38c4316062e5274babb9a69650de3260347d",
+    "responseSha256": "775e3ae04a0de8150b17823c1526529f0acefaf60e6514dd468880dfd09be337"
+  },
+  "reservationsEndpoints.cancel": {
+    "method": "DELETE",
+    "url": "/api/v1/reservations/:id",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a6994ff5b638a3a8396a79170e0326cc00451a43d77fb4f5c66ff161f6adfeff",
+    "responseSha256": "36926ed1f4b40e757e0659c1234100f40e34909cc17464b88651843180bd1340"
+  },
   "venueGroupEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/venues/groups",
