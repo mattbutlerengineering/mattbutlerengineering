@@ -194,7 +194,7 @@ jobs:
       - name: Cache for Turbo
         if: steps.filter.outputs.has_code == 'true'
         # #6665: see the Typecheck job's identical step for rationale.
-        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
 
       - name: Restore turbo local cache
         if: steps.filter.outputs.has_code == 'true'
@@ -329,7 +329,7 @@ jobs:
         # shared setup-workspace action, so jobs with no turbo task don't pay
         # for a cache server they'd never use. Pinned by commit SHA per repo
         # convention.
-        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
 
       - name: Restore Prisma clients
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -614,7 +614,7 @@ jobs:
 
       - name: Cache for Turbo
         # #3388: see the Typecheck job's identical step for rationale.
-        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
 
       - name: Restore Prisma clients
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1048,7 +1048,7 @@ jobs:
 
       - name: Cache for Turbo
         # #3388: see the Typecheck job's identical step for rationale.
-        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
 
       - name: Restore Prisma clients
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
