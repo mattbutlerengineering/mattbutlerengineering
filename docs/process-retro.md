@@ -218,7 +218,18 @@ by hand at **2026-11-29T01:45:12Z**, 34 minutes later, and #9470 is closed
 `completed`. Recorded because it remains the binding constraint on any cloud
 routine merging its own work, and because it is already in `gotchas.md`.
 
-Correction, made after review of this entry: an earlier draft listed "merge
+Two corrections were made to this entry after review, and the second is a
+process finding in its own right. **The factory fixed one of this retro's own
+findings while the retro was still being written:** #10661 was filed at
+00:31Z, claimed by a worker within the hour, and closed `completed` at
+00:49:49Z by #10663 — so an escalation asking the Owner to decide it was stale
+18 minutes after it was drafted. Nothing went wrong there; it is how the fix
+protocol is supposed to work. The lesson for this routine is narrower: **an
+escalation must be re-verified against live state at merge time, not only at
+drafting time**, because a fire that takes an hour to write up can be
+overtaken by the hourly routines it is reporting on.
+
+The first correction: an earlier draft listed "merge
 #10518 by hand" as an escalation. That was wrong — it restated the
 `mbe-evening` log's "parked awaiting a human merge" instead of re-querying the
 PR, which had merged 34 minutes after that log was written. The same slip is
@@ -280,10 +291,17 @@ for the Owner, so it is filed with self-contained acceptance criteria.
    that recurring every week a class is thin.
 3. **A reserved label on an unrelated issue stalls the whole `mbe-ui-quality`
    routine** — [#10661](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10661)
-   (filed `ready`+`meta-improvement`; a worker claimed it to `in-progress`
-   within the hour). Filed, not fixed: the remedy is a policy call about a
-   fail-closed guard's contract. This has now happened **four times in
-   five weeks** (#7477, #7908, #8959, #10577). On 11-29 the fire captured and
+   (filed `ready`+`meta-improvement`; **fixed in
+   [#10663](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10663)**,
+   merged 2026-11-30T00:49:47Z, 15 minutes after filing). Filed rather than
+   fixed here because the remedy is a policy call about a fail-closed guard's
+   contract; #10663 took remedy (b) in code plus remedy (a)'s documentation
+   half, and it holds the acceptance criterion that mattered — a **closed**
+   issue whose title is not finding-shaped is now ignored, while an **open**
+   one, or a closed one whose key is merely taken or stale, still blocks and
+   still escalates. The guard stayed fail-closed where the state is genuinely
+   ambiguous. This had happened **four times in five weeks** (#7477, #7908,
+   #8959, #10577). On 11-29 the fire captured and
    judged all 39 due routes and filed nothing because five closed `feat(rialto):
 restyle …` issues (#10523–#10527) carried `ui-quality`, applied by the
    decompose session at creation (timeline: 01:36:10Z, same second as `ready`
@@ -318,7 +336,10 @@ live trigger, mint an admin token, or make a product call.
    (`GITHUB_TOKEN` lacks `Administration:read`). `main-strictness.mjs` fails
    closed to `strict: true` per ADR-027, which is indistinguishable from a real
    `true`, so two consecutive retros have been unable to say whether
-   `update-branch` churn is a genuine N-squared tax. **Ask: run
+   `update-branch` churn is a genuine N-squared tax. **This is the fourth retro
+   to ask** — the same escalation appears in the 2026-10-25, 2026-11-09 and
+   2026-11-16 entries, so either the ask is wrong or escalations are not being
+   read; worth knowing which. It costs about 30 seconds. **Ask: run
    `gh api repos/mattbutlerengineering/mattbutlerengineering/branches/main/protection/required_status_checks`
    with an admin token and put the result in `gotchas.md` with its date.**
 3. **Triage [#10637](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10637)
@@ -326,10 +347,6 @@ live trigger, mint an admin token, or make a product call.
    reservations and guest-search, found by the daily probe on 11-29. This is the
    only guest-facing item in the backlog and the only one where delay has a
    venue cost. **Ask: decide rollback vs forward fix.**
-4. **`mbe-ui-quality` will stall again until #10661 is decided.** The recovery
-   each time is to remove the `ui-quality` label from the offending issues (or
-   retitle them) and close the escalation — both past recoveries took 9–11
-   hours. **Ask: pick remedy (a) or (b) on #10661 so an agent can implement it.**
 
 ---
 
