@@ -123,7 +123,7 @@
         "nameTooShort": "Le nom doit comporter au moins 2 caractères",
         "slugRequired": "L’identifiant est obligatoire",
         "slugInvalid": "L’identifiant doit être compatible avec les URL (lettres minuscules, chiffres, traits d’union)",
-        "slugTaken": "Un établissement avec cet identifiant existe déjà"
+        "slugTaken": "Un établissement avec cet identifiant existe déjà. Essayez « {{suggestion}} » ou modifiez l'identifiant."
       }
     },
     "locationTime": {
@@ -244,7 +244,7 @@
       "created": "{{name}} créé",
       "venueFailed": "Impossible de créer l’établissement",
       "venueNotPermitted": "Votre compte ne peut pas ajouter un autre établissement : seul un propriétaire ou un gérant d'un établissement existant le peut. Demandez à un propriétaire ou à un gérant de créer cet établissement.",
-      "venueCapReached": "Votre compte a atteint la limite de 10 établissements; celui-ci ne peut pas être créé.",
+      "venueCapReached": "Votre compte a atteint la limite de 10 établissements; celui-ci ne peut pas être créé. Pour relever la limite, écrivez à {{email}}.",
       "savingHours": "Enregistrement de vos heures",
       "hoursSaved": "Heures enregistrées",
       "hoursFailed": "Impossible d’enregistrer vos heures",
@@ -4588,7 +4588,7 @@
       "slug": "Identifiant d’URL",
       "slugHint": "Minuscules, chiffres et traits d’union, comme menu-souper.",
       "slugInvalid": "Utilisez seulement des minuscules, des chiffres et des traits d’union.",
-      "slugTaken": "Un autre menu utilise déjà cet identifiant.",
+      "slugTaken": "Un autre menu utilise déjà cet identifiant. Modifiez l'identifiant de l'URL et enregistrez à nouveau, par exemple en ajoutant un numéro comme menu-souper-2.",
       "create": "Créer le menu",
       "save": "Enregistrer les modifications",
       "cancel": "Annuler"

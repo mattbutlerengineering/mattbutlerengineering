@@ -49,6 +49,7 @@ import type {
 } from "@mbe/types";
 import { ApiClientError } from "@mbe/api-client";
 import { localeRuntime } from "../../i18n/runtime.js";
+import { CONTACT_MAILTO } from "../showcase/service-night.js";
 import type { QuickSetupDraft } from "../availability/quick-setup-draft.js";
 import type { FloorPlanDraft } from "./floor-plan-draft.js";
 import {
@@ -263,11 +264,11 @@ async function runVenueStage(
   } catch (err) {
     if (err instanceof ApiClientError && err.problemDetails.status === 403) {
       throw new VenueNotPermittedError(
-        localeRuntime.i18n.t(
-          err.problemDetails.type === "urn:mbe:problem:venue-cap-reached"
-            ? "onboarding.stagePanel.venueCapReached"
-            : "onboarding.stagePanel.venueNotPermitted"
-        )
+        err.problemDetails.type === "urn:mbe:problem:venue-cap-reached"
+          ? localeRuntime.i18n.t("onboarding.stagePanel.venueCapReached", {
+              email: CONTACT_MAILTO.replace(/^mailto:/, ""),
+            })
+          : localeRuntime.i18n.t("onboarding.stagePanel.venueNotPermitted")
       );
     }
     throw withFallback(err, localeRuntime.i18n.t("onboarding.stagePanel.venueFailed"));
