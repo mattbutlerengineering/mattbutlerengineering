@@ -19,7 +19,12 @@ export interface DatePartySelectorProps {
   findTimesRef?: Ref<HTMLButtonElement>;
   minDate?: string;
   maxDate?: string;
-  maxPartySize?: number;
+  /**
+   * Omit for the fresh-booking default of 8. Pass `null` when the caller knows there is
+   * genuinely no cap (e.g. change-booking, when the venue never configured a limit) — unlike
+   * omitting the prop, `null` never falls back to the default of 8.
+   */
+  maxPartySize?: number | null;
   enableDateRange?: boolean;
   /** Venue contact phone, shown as a tel: link for parties above maxPartySize (#4979). */
   phone?: string;
@@ -74,12 +79,19 @@ export function DatePartySelector({
 
   const effectiveMaxDate = maxDate ?? addDays(today, 30);
 
-  const renderedMaxPartySize = Math.min(maxPartySize, MAX_RENDERED_PARTY_SIZE_BUTTONS);
+  const renderedMaxPartySize = Math.min(
+    maxPartySize ?? MAX_RENDERED_PARTY_SIZE_BUTTONS,
+    MAX_RENDERED_PARTY_SIZE_BUTTONS
+  );
   const partySizes = Array.from({ length: renderedMaxPartySize }, (_, i) => i + 1);
   // Genuinely over the venue's real cap (shows the "call the venue" note) — distinct from
   // merely being beyond the rendered button grid, which the overflow button can still reach.
-  const isOverflowSelected = partySize > maxPartySize;
+  // null means "no cap" (see the prop doc), so it can never be the genuine-overflow case.
+  const isOverflowSelected = maxPartySize !== null && partySize > maxPartySize;
   const isOverflowButtonActive = partySize > renderedMaxPartySize;
+  // Null has no real number to show on the overflow button or in the "call the venue" copy —
+  // fall back to the render cap, which is the first value the button can't already reach.
+  const overflowLabel = maxPartySize ?? renderedMaxPartySize;
 
   // #4981: the date input's `min` attribute only guides the native picker —
   // a typed (or pasted) past date is still accepted, so canProceed must
@@ -181,7 +193,7 @@ export function DatePartySelector({
               isOverflowButtonActive ? styles.partyButtonActive : "",
             ].join(" ")}
           >
-            {maxPartySize}+
+            {overflowLabel}+
           </Button>
         </div>
         {isOverflowSelected && (
@@ -189,7 +201,7 @@ export function DatePartySelector({
             {phone ? (
               <Trans
                 i18nKey="bookingWidget.dateParty.largePartyCall"
-                values={{ max: maxPartySize, phone }}
+                values={{ max: overflowLabel, phone }}
                 components={{
                   // Trans fills the link with the catalog's <phoneLink> content.
                   phoneLink: (
@@ -200,7 +212,7 @@ export function DatePartySelector({
                 }}
               />
             ) : (
-              t("bookingWidget.dateParty.largePartyContact", { max: maxPartySize })
+              t("bookingWidget.dateParty.largePartyContact", { max: overflowLabel })
             )}
           </p>
         )}

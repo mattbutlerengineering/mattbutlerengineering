@@ -102,6 +102,21 @@ describe("ChangeBookingDialog", () => {
     expect(screen.getByRole("button", { name: "6" })).toBeDefined();
   });
 
+  // The server treats an unset maxPartySizeChange as "no limit" on the change
+  // (slot-rules.ts checkGuestModificationPolicy). The dialog must not invent a
+  // cap of its own for a reservation already above the fresh-booking default of 8.
+  it("does not block changing a reservation above 8 when the venue sets no party-size-change cap", () => {
+    setup({
+      venue: { ...venue, maxPartySizeChange: null },
+      reservation: { ...reservation, partySize: 10 },
+    });
+    expect(screen.getByRole("button", { name: /find available times/i })).not.toHaveProperty(
+      "disabled",
+      true
+    );
+    expect(screen.queryByText(/contact the venue directly/i)).toBeNull();
+  });
+
   it("holds the slot, then confirm calls modifyManaged and onChanged", async () => {
     const { onChanged } = setup();
     await pickSlot();
