@@ -208,6 +208,25 @@ applies just as much to a routine verifying its own gates (it bit
 whoever lands the next `.claude/rules/**` change; this fire honoured the rule
 by reading every gate exit code unpiped, and says so in both fix PRs.
 
+**The #6125 cloud-merge denial recurred, and is not an escalation.** The
+2026-11-29 `mbe-evening` fire took [#10518](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10518)
+to a green `CI Gate` and a 9/10 review, then had its plain
+`gh api -X PUT …/merge` call denied as `[Destructive or Unwanted Actions]` — a
+second observed instance of the trap, under a classification other than the
+documented `[Merge Without Review]`. No ask attaches: the Owner merged #10518
+by hand at **2026-11-29T01:45:12Z**, 34 minutes later, and #9470 is closed
+`completed`. Recorded because it remains the binding constraint on any cloud
+routine merging its own work, and because it is already in `gotchas.md`.
+
+Correction, made after review of this entry: an earlier draft listed "merge
+#10518 by hand" as an escalation. That was wrong — it restated the
+`mbe-evening` log's "parked awaiting a human merge" instead of re-querying the
+PR, which had merged 34 minutes after that log was written. The same slip is
+what `CLAUDE.md`'s "trust live output" rule exists to prevent, and it is worth
+naming in the retro that reports on process: **a routine's own log entry is a
+snapshot, not current state.** The push notification for this fire went out
+carrying the stale ask.
+
 Two caveats on this pass, stated rather than hidden: the sample is 54% of
 failures, and `/idea-to-prod:knowledge-base`'s transcript harvest is local-only,
 so it did not run here.
@@ -261,8 +280,9 @@ for the Owner, so it is filed with self-contained acceptance criteria.
    that recurring every week a class is thin.
 3. **A reserved label on an unrelated issue stalls the whole `mbe-ui-quality`
    routine** — [#10661](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10661)
-   (`ready`, `meta-improvement`). Filed, not fixed: the remedy is a policy call
-   about a fail-closed guard's contract. This has now happened **four times in
+   (filed `ready`+`meta-improvement`; a worker claimed it to `in-progress`
+   within the hour). Filed, not fixed: the remedy is a policy call about a
+   fail-closed guard's contract. This has now happened **four times in
    five weeks** (#7477, #7908, #8959, #10577). On 11-29 the fire captured and
    judged all 39 due routes and filed nothing because five closed `feat(rialto):
 restyle …` issues (#10523–#10527) carried `ui-quality`, applied by the
@@ -274,7 +294,7 @@ restyle …` issues (#10523–#10527) carried `ui-quality`, applied by the
 ### Escalations
 
 Only the Owner can act on these. Not filed as `ready` — an agent cannot edit a
-live trigger, mint an admin token, or merge past the auto-mode classifier.
+live trigger, mint an admin token, or make a product call.
 
 1. **`mbe-weekly-improve` fired three times in seven days, twice concurrently —
    fix its RemoteTrigger.** Its cron is `CRON_TZ=America/Los_Angeles 0 7 * * 5`
@@ -301,21 +321,12 @@ live trigger, mint an admin token, or merge past the auto-mode classifier.
    `update-branch` churn is a genuine N-squared tax. **Ask: run
    `gh api repos/mattbutlerengineering/mattbutlerengineering/branches/main/protection/required_status_checks`
    with an admin token and put the result in `gotchas.md` with its date.**
-3. **Merge [#10518](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10518)
-   by hand; the auto-mode classifier still blocks every cloud merge.** The
-   2026-11-29 `mbe-evening` fire took it to green `CI Gate` and a 9/10 review,
-   and the plain `gh api -X PUT …/merge` call was denied as
-   `[Destructive or Unwanted Actions]` — the #6125 trap, second observed
-   instance, now on a non-`[Merge Without Review]` classification. It then needs
-   `gh workflow run chat-probe.yml --ref main -f set=f36`, the per-prompt table
-   posted on #9470, and #9470 closed if 0/20 replies leak. **This is the binding
-   constraint on any cloud routine ever merging its own work.**
-4. **Triage [#10637](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10637)
+3. **Triage [#10637](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10637)
    — production chat is returning `gen-error` to guests** on availability,
    reservations and guest-search, found by the daily probe on 11-29. This is the
    only guest-facing item in the backlog and the only one where delay has a
    venue cost. **Ask: decide rollback vs forward fix.**
-5. **`mbe-ui-quality` will stall again until #10661 is decided.** The recovery
+4. **`mbe-ui-quality` will stall again until #10661 is decided.** The recovery
    each time is to remove the `ui-quality` label from the offending issues (or
    retitle them) and close the escalation — both past recoveries took 9–11
    hours. **Ask: pick remedy (a) or (b) on #10661 so an agent can implement it.**
