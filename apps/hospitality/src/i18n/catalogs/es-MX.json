@@ -1313,6 +1313,7 @@
       "description": "Invita a clientes por correo. Cada miembro recibe un enlace de reservación personal que puedes revocar en cualquier momento.",
       "name": "Nombre",
       "email": "Correo electrónico",
+      "invalidEmail": "Ingresa un correo electrónico válido",
       "invite": "Enviar invitación",
       "sending": "Enviando...",
       "sent": "Invitación enviada a {{email}}",

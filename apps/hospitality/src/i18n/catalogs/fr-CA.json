@@ -1313,6 +1313,7 @@
       "description": "Invitez des clients par courriel. Chaque membre reçoit un lien de réservation personnel que vous pouvez révoquer en tout temps.",
       "name": "Nom",
       "email": "Courriel",
+      "invalidEmail": "Veuillez saisir une adresse courriel valide",
       "invite": "Envoyer l'invitation",
       "sending": "Envoi en cours...",
       "sent": "Invitation envoyée à {{email}}",
