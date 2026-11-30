@@ -518,6 +518,7 @@
       "capacityMin": "La capacité doit être d'au moins 1.",
       "minCovers": "Convives minimum",
       "minCoversMin": "Le nombre minimum de convives doit être d'au moins 1.",
+      "minCoversExceedsCapacity": "Le nombre minimum de convives ne peut pas dépasser la capacité.",
       "shape": "Forme",
       "shapes": {
         "rectangle": "Rectangle",
@@ -4649,7 +4650,8 @@
       "format": "Format",
       "size": "Taille",
       "pixels": "{{size}} px",
-      "download": "Télécharger le code QR"
+      "download": "Télécharger le code QR",
+      "downloadFailed": "Impossible de générer le code QR."
     }
   },
   "venueTheme": {

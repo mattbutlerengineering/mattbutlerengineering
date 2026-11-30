@@ -518,6 +518,7 @@
       "capacityMin": "La capacidad debe ser de al menos 1.",
       "minCovers": "Mínimo de comensales",
       "minCoversMin": "El mínimo de comensales debe ser de al menos 1.",
+      "minCoversExceedsCapacity": "El mínimo de comensales no puede superar la capacidad.",
       "shape": "Forma",
       "shapes": {
         "rectangle": "Rectángulo",
@@ -4649,7 +4650,8 @@
       "format": "Formato",
       "size": "Tamaño",
       "pixels": "{{size}} px",
-      "download": "Descargar QR"
+      "download": "Descargar QR",
+      "downloadFailed": "No se pudo generar el código QR."
     }
   },
   "venueTheme": {

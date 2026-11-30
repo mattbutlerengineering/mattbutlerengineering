@@ -96,6 +96,18 @@ describe("MenuQrDownload", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:qr");
   });
 
+  it("shows an error when QR generation fails", async () => {
+    qr.toDataURL.mockReset().mockRejectedValue(new Error("boom"));
+    render(<MenuQrDownload url={URL_UNDER_TEST} active menuSlug="dinner" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Download QR" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t generate the QR code.");
+    });
+    expect(clicked).toEqual([]);
+  });
+
   it("warns that the QR will not work until the menu is Active", () => {
     const { rerender } = render(
       <MenuQrDownload url={URL_UNDER_TEST} active={false} menuSlug="dinner" />
