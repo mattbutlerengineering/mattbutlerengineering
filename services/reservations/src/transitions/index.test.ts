@@ -131,7 +131,7 @@ describe("reservation transitions — verbs", () => {
 
   it("a domain failure runs no effects", async () => {
     const { transitions, messaging, events, jobs } = setup();
-    const failure = { success: false as const, status: 500, title: "x", detail: "y" };
+    const failure = { success: false as const, status: 500 as const, title: "x", detail: "y" };
     vi.mocked(cancelReservationWithDeposit).mockResolvedValue(failure);
     expect(await transitions.cancel(reservation, cancelOptions)).toBe(failure);
     expect(messaging.sent).toEqual([]);

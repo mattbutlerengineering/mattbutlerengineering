@@ -43,7 +43,7 @@ export interface CancelReservationOptions {
 
 export type CancelReservationResult =
   | { success: true; reservation: Reservation }
-  | { success: false; status: number; title: string; detail: string };
+  | { success: false; status: 409 | 500; title: string; detail: string };
 
 const DEPOSIT_FAILURE_RESULT: CancelReservationResult = {
   success: false,
