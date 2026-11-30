@@ -15,15 +15,17 @@ Feature run, slug `floor-plan-chat`. Rung: Showstopper.
 ## Decided (from #10620, settled 2026-11-29)
 
 1. Confirm step: preview, then approve. A diff of tables added, removed and changed. Nothing saves until approval.
-2. Removing or moving a table with upcoming reservations: block, and list the affected bookings. Reassigning bookings is out of scope.
+2. Removing or moving a table with upcoming reservations, or cutting its seats below an upcoming party size: block, and list the affected bookings. While any row is blocked, the whole proposal is refused: Apply is disabled and nothing saves. Each blocked row says how to fix it (ADR-044). Reassigning bookings is out of scope.
 3. Chat location: the existing hospitality chat, floor plan aware through page context (`chatPageContext.ts`) plus floor plan tools. No new chat panel.
 4. Image upload: PNG, JPEG and WebP only, 10 MB maximum, image deleted after import. Only accepted tables are saved. PDF is out of scope.
-5. Model and cost: a mid-tier vision model reads the image, with a per-import dollar cap set at PRD (suggested about $0.10). Chat edits use the cheap model, as in #9381. Log cost per import with `logGenCost`. The `trackGenSpend` daily ceiling stays in force.
+5. Model and cost: the configured `claude-haiku-5-5` on the Anthropic provider reads the image, with a per-import cap of $0.10. The 10-image spike decides whether it is good enough; if it fails, stop and return to the Owner before any switch to a pricier model. Chat edits use the same cheap model, as in #9381. Log cost per import with `logGenCost`.
+6. Budget: image import has its own $2 per day budget, separate from the shared `GEN_DAILY_CEILING_USD` ($0.50 per day default), which is unchanged.
+7. Vendor terms: the Owner confirms Anthropic's retention and training terms for API inputs before image import is enabled. It ships behind a flag that stays off until the Owner records the answer in #10620.
 
 ## Scope
 
-In: chat edits to tables and floor plan items with preview and approve; image import that proposes tables for review; cost logging and cap; reservation-conflict blocking.
-Out: PDF import, walkthrough video or scan, layout optimisation, reassigning bookings, a new chat panel, changes to the legacy availability ordering (#10476).
+In: chat edits to tables (add, remove, edit) with preview and approve; image import that proposes tables for review; cost logging and cap; reservation-conflict blocking.
+Out: walls and sections, PDF import, walkthrough video or scan, layout optimisation, reassigning bookings, a new chat panel, changes to the legacy availability ordering (#10476).
 
 ## Success criteria
 
