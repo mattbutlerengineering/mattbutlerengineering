@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -228,18 +228,28 @@ function globalCacheInputFiles() {
  */
 describe("global dependency inputs ignore paths packages/config writes at runtime", () => {
   const PLANTED = join(ROOT, "packages/config/coverage/turbo-input-probe.css");
+  // Stands in for @mbe/config's own coverage-final.json, written by a
+  // concurrent `test:coverage` task into this same directory on CI's "rest"
+  // leg (ci.yml runs `turbo test:coverage` over several packages' tasks in
+  // one invocation). Teardown must survive it (#10750 follow-up).
+  const SIBLING = join(ROOT, "packages/config/coverage/sibling-coverage-output.json");
 
-  it("resolves no runtime-written packages/config paths into the global hash", () => {
+  it("resolves no runtime-written packages/config paths into the global hash, without deleting a concurrent writer's output", () => {
     mkdirSync(dirname(PLANTED), { recursive: true });
     writeFileSync(PLANTED, "body{color:red}");
+    writeFileSync(SIBLING, "{}");
     try {
       const offenders = globalCacheInputFiles().filter(
         (p) => p.startsWith("packages/config/") && RUNTIME_WRITTEN_PATH.test(p)
       );
       expect(offenders).toEqual([]);
     } finally {
-      rmSync(dirname(PLANTED), { recursive: true, force: true });
+      rmSync(PLANTED, { force: true });
     }
+    // The teardown above must remove only the file this test planted, never
+    // the shared `coverage/` directory `@mbe/config`'s own task writes into.
+    expect(existsSync(SIBLING)).toBe(true);
+    rmSync(SIBLING, { force: true });
   });
 
   it("still resolves packages/config's own tracked source into the global hash", () => {
