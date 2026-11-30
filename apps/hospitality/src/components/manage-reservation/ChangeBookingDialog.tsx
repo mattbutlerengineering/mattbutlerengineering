@@ -66,8 +66,11 @@ export function ChangeBookingDialog({
 
   const durationMs =
     new Date(reservation.endTime).getTime() - new Date(reservation.startTime).getTime();
+  // Unset means the venue imposes no limit on the change (slot-rules.ts
+  // checkGuestModificationPolicy); null tells DatePartySelector that explicitly, instead of
+  // undefined, which it would otherwise read as "unknown" and cap at its fresh-booking default.
   const maxPartySize =
-    venue.maxPartySizeChange != null ? reservation.partySize + venue.maxPartySizeChange : undefined;
+    venue.maxPartySizeChange != null ? reservation.partySize + venue.maxPartySizeChange : null;
 
   const close = () => {
     void abandon();
