@@ -61,7 +61,7 @@ Demonstrable: the Owner's demo. Click Floor Plan in the sidebar, then Services; 
 - [x] **Page tint scope, PageHeader chip and Card identity edge** — `DashboardLayout` sets `data-identity` on the content wrapper around `<Outlet />` and provides `PageResourceContext`; `PageHeader` reads it for a chip beside the title and a 4px inline-start edge in `--rialto-identity-edge`; rialto `Card` gains optional `identity?: IdentitySlot` setting `data-identity` on its element, with the edge reusing the border width the element already has.
   - Accept: `DashboardLayout` test (RED first) proves navigating from Floor Plan to Services changes the wrapper's `data-identity` and the `PageHeader` chip; `PageHeader` renders no chip and no edge when context is `null` (existing tests with no provider stay green); a rialto `Card` test proves `identity` sets `data-identity` and a card without the prop inherits the page scope; the Availability overview test proves the page takes Availability's color while a card of another resource keeps its own chip and color (the multi-resource rule); the Booking Widget manager's embedded preview sits under `data-identity="none"`.
   - Blocked by: Sidebar and rail chips with utility icons
-- [ ] **Guest-surface isolation** — assert no identity styling reaches guest routes.
+- [x] **Guest-surface isolation** — assert no identity styling reaches guest routes.
   - Accept: a test (RED first, written before the tint scope lands if possible) proves `GuestSurface` and the booking widget render no `[data-identity]` other than `none`, and that `book/:venueSlug` and `reservations/manage` render outside the page tint scope.
   - Blocked by: Page tint scope, PageHeader chip and Card identity edge
 
