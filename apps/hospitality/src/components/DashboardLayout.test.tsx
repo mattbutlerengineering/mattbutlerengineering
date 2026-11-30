@@ -59,6 +59,8 @@ vi.mock("../hooks/use-command-palette.js", () => ({
 }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  // The chips in the sidebar read the icon registry; no glyph is enough here.
+  getIcon: () => undefined,
   Banner: ({
     children,
     action,

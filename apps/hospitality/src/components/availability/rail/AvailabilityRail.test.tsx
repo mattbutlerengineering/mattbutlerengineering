@@ -107,4 +107,28 @@ describe("AvailabilityRail", () => {
       HTMLElement.prototype.scrollIntoView = original;
     }
   });
+
+  it("draws a chip beside a node that names a resource, with its label text unchanged", () => {
+    render(
+      <MemoryRouter>
+        <AvailabilityRail
+          groups={[
+            {
+              id: "open",
+              nodes: [
+                { id: "a", label: { text: "Dinner" }, to: "/x", resource: "service" },
+                { id: "b", label: { text: "Plain" }, to: "/y" },
+              ],
+            },
+          ]}
+          selectedId={null}
+          onPick={onPick}
+        />
+      </MemoryRouter>
+    );
+    const chipped = screen.getByRole("link", { name: "Dinner" });
+    expect(chipped.textContent).toBe("Dinner");
+    expect(chipped.querySelector('[data-resource="service"][data-identity]')).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Plain" }).querySelector("[data-identity]")).toBeNull();
+  });
 });

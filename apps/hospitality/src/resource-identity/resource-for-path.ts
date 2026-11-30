@@ -6,6 +6,7 @@
  * Deepest matching prefix wins, then the nearest ancestor, then `null` (neutral).
  */
 import {
+  availabilityPath,
   parseAvailabilityEntry,
   readHoursService,
 } from "../components/availability/availability-address.js";
@@ -24,6 +25,10 @@ const calendarResource = (search: string): ResourceId => {
 const hoursResource = (search: string): ResourceId =>
   readHoursService({ search }) ? "service" : "regularHours";
 
+/** The path of an Availability view; the address module is the only place that writes one. */
+const viewPath = (target: Parameters<typeof availabilityPath>[0]): string =>
+  (availabilityPath(target).split("?")[0] ?? "").toLowerCase();
+
 /** Path prefix (lower-case, no trailing slash) to the resource a page under it is about. */
 const ROUTES: readonly (readonly [string, Resolver])[] = [
   ["/reservations", "reservation"],
@@ -31,14 +36,15 @@ const ROUTES: readonly (readonly [string, Resolver])[] = [
   ["/guests", "guest"],
   ["/booking-widget", "bookingWidget"],
   ["/floor-plans", "floorPlan"],
-  ["/availability", "availability"],
-  ["/availability/hours", hoursResource],
-  ["/availability/seasonal", "seasonalHours"],
-  ["/availability/special-dates", "specialDate"],
-  ["/availability/closures", "closure"],
-  ["/availability/booking-rules", "bookingRules"],
-  ["/availability/floor-plans", "floorPlan"],
-  ["/availability/calendar", calendarResource],
+  [viewPath({ view: "hub" }), "availability"],
+  [viewPath({ view: "hours" }), hoursResource],
+  [viewPath({ view: "seasonal" }), "seasonalHours"],
+  [viewPath({ view: "specialDates" }), "specialDate"],
+  [viewPath({ view: "closures" }), "closure"],
+  [viewPath({ view: "bookingRules" }), "bookingRules"],
+  [viewPath({ view: "floorPlans" }), "floorPlan"],
+  [viewPath({ view: "calendar" }), calendarResource],
+  // The staff guide lives outside the Availability layout; it is still about Availability.
   ["/help/availability", "availability"],
 ];
 
@@ -85,4 +91,10 @@ export function resourceForPath(pathname: string, search: string): ResourceId | 
   if (!match) return null;
   const resolver = match[1];
   return typeof resolver === "function" ? resolver(search) : resolver;
+}
+
+/** The resource an in-app address (`/path?query`) is about. */
+export function resourceForAddress(address: string): ResourceId | null {
+  const [path = "", ...query] = address.split("?");
+  return resourceForPath(path, query.length > 0 ? `?${query.join("?")}` : "");
 }

@@ -46,6 +46,37 @@ describe("DashboardSidebar", () => {
     );
   };
 
+  describe("resource identity", () => {
+    const identitySections: NavSection[] = [
+      {
+        items: [
+          {
+            id: "reservations",
+            label: "Reservations",
+            action: { type: "route", path: "/reservations" },
+            resource: "reservation",
+          },
+          { id: "home", label: "Dashboard", action: { type: "route", path: "/dashboard" } },
+        ],
+      },
+    ];
+
+    it("draws a chip beside a resource item and keeps its label text", () => {
+      renderSidebar({ sections: identitySections });
+      const button = screen.getByRole("button", { name: "Reservations" });
+      expect(button.textContent).toBe("Reservations");
+      expect(button.querySelector('[data-resource="reservation"][data-identity]')).not.toBeNull();
+    });
+
+    it("draws a plain utility icon, with no identity color, for a utility item", () => {
+      renderSidebar({ sections: identitySections });
+      const button = screen.getByRole("button", { name: "Dashboard" });
+      expect(button.textContent).toBe("Dashboard");
+      expect(button.querySelector("[data-identity]")).toBeNull();
+      expect(button.querySelector("svg[data-utility-icon]")).not.toBeNull();
+    });
+  });
+
   it("renders footerSlot after the nav sections", () => {
     renderSidebar({ footerSlot: <div data-testid="footer-slot">footer</div> });
     const footer = screen.getByTestId("footer-slot");

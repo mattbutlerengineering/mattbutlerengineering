@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { NavSection, NavItem } from "../nav-sections.js";
 import { useSubnavSlot } from "./availability/rail/subnav-slot.js";
 import type { NavAction } from "../nav-actions.js";
+import { ResourceChip } from "../resource-identity/ResourceChip.js";
+import { UtilityIcon } from "../resource-identity/UtilityIcon.js";
 import styles from "./DashboardSidebar.module.css";
 
 /* ── Constants ───────────────────────────────── */
@@ -55,6 +57,15 @@ function saveCollapsed(collapsed: Set<string>): void {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+/** A resource item wears its chip; a utility item a plain icon. */
+function NavMark({ item }: { item: NavItem }) {
+  return item.resource ? (
+    <ResourceChip resource={item.resource} size={20} />
+  ) : (
+    <UtilityIcon navId={item.id} />
+  );
 }
 
 /* ── Props ───────────────────────────────────── */
@@ -232,13 +243,16 @@ export function DashboardSidebar({
                             aria-current={currentFor(item, active)}
                             type="button"
                           >
-                            {item.label}
-                            {item.badge !== undefined && (
-                              <>
-                                {" "}
-                                <span className={styles.navBadge}>{item.badge}</span>
-                              </>
-                            )}
+                            <NavMark item={item} />
+                            <span className={styles.navText}>
+                              {item.label}
+                              {item.badge !== undefined && (
+                                <>
+                                  {" "}
+                                  <span className={styles.navBadge}>{item.badge}</span>
+                                </>
+                              )}
+                            </span>
                           </button>
                           {subnav && item.id === subnavHost && (
                             <div ref={subnav.setSlot} className={styles.subnav} />
@@ -280,13 +294,16 @@ export function DashboardSidebar({
                             aria-current={currentFor(item, active)}
                             type="button"
                           >
-                            {item.label}
-                            {item.badge !== undefined && (
-                              <>
-                                {" "}
-                                <span className={styles.navBadge}>{item.badge}</span>
-                              </>
-                            )}
+                            <NavMark item={item} />
+                            <span className={styles.navText}>
+                              {item.label}
+                              {item.badge !== undefined && (
+                                <>
+                                  {" "}
+                                  <span className={styles.navBadge}>{item.badge}</span>
+                                </>
+                              )}
+                            </span>
                           </button>
                           {subnav && item.id === subnavHost && (
                             <div ref={subnav.setSlot} className={styles.subnav} />
