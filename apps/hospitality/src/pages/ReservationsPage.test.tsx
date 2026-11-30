@@ -394,10 +394,11 @@ describe("ReservationsPage", () => {
     expect(screen.getByLabelText("Filter by date")).toBeDefined();
   });
 
-  it("leads each reservation row's name cell with the Reservation chip and scope", () => {
+  it("leads each reservation row's name cell with the Guest chip, the row keeping the Reservation scope", () => {
     renderPage();
     const cell = screen.getAllByText("Alice")[0]!.closest("td")!;
-    expect(cell.querySelector('[data-resource="reservation"]')).not.toBeNull();
+    expect(cell.querySelector('[data-resource="guest"]')).not.toBeNull();
+    expect(cell.querySelector('[data-resource="reservation"]')).toBeNull();
     expect(cell.closest("tr")!.getAttribute("data-identity")).toBe(identityOf("reservation").slot);
   });
 

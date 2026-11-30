@@ -371,7 +371,7 @@ export function ReservationsPage() {
                         {formatReservationTime(reservation.endTime, fmt.locale, fmt.timeZone)}
                       </td>
                       <td className={styles.td}>
-                        <ChipBeside resource="reservation">
+                        <ChipBeside resource="guest">
                           <Text variant="body" color="primary" className={styles.guestName}>
                             {reservation.guestName ?? t("reservations.guestFallback")}
                           </Text>

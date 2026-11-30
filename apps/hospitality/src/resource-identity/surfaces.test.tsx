@@ -120,17 +120,6 @@ const SURFACES: readonly Surface[] = [
     ),
   },
   {
-    name: "reservation cards",
-    resource: "reservation",
-    element: () => (
-      <ReservationCardList
-        reservations={[reservation]}
-        tableNameFor={() => "Table 1"}
-        onView={vi.fn()}
-      />
-    ),
-  },
-  {
     name: "guest table",
     resource: "guest",
     element: () => <GuestTable guests={[guest]} selectedGuestId={null} onRowClick={vi.fn()} />,
@@ -150,6 +139,26 @@ describe("reservation cards name their table", () => {
     expect(chip, "table chip").not.toBeNull();
     expect(chip!.getAttribute("data-identity")).toBe(identityOf("table").slot);
     expect(chip!.closest("span")!.parentElement!.textContent).toContain("Table 1");
+  });
+});
+
+describe("reservation cards name their guest", () => {
+  it("lead the guest name with the Guest chip, the card keeping the Reservation scope", () => {
+    const { container } = render(
+      <ReservationCardList
+        reservations={[reservation]}
+        tableNameFor={() => "Table 1"}
+        onView={vi.fn()}
+      />
+    );
+    const heading = container.querySelector("h2")!;
+    const chip = heading.querySelector('[data-resource="guest"]');
+    expect(chip, "guest chip in the heading").not.toBeNull();
+    expect(chip!.getAttribute("data-identity")).toBe(identityOf("guest").slot);
+    expect(heading.querySelector('[data-resource="reservation"]')).toBeNull();
+    expect(
+      container.querySelector('[data-identity="' + identityOf("reservation").slot + '"]')
+    ).not.toBeNull();
   });
 });
 

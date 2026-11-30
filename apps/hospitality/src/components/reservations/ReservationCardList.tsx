@@ -38,7 +38,7 @@ export function ReservationCardList({
             <Card identity={identityOf("reservation").slot}>
               <div className={styles.card}>
                 <Heading level={2} size={6} className={styles.heading}>
-                  <ChipBeside resource="reservation">
+                  <ChipBeside resource="guest">
                     {/* Spans, not Text's default <p>: a heading holds phrasing content only.
                       The module CSS lets the Heading's type win over Text's variant. */}
                     <Text as="span" className={styles.time}>
