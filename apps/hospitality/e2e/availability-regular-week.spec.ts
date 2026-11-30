@@ -438,7 +438,10 @@ test.describe("navigation and day-drawer controls (#7981)", () => {
         c.locale
       );
       await mockedPage.goto("availability?tab=calendar");
-      const day = localDay(1);
+      // Tomorrow, unless that is next month (neither the month view nor the phone list renders it,
+      // so on the last day of a month the test would wait for a button that never appears): today.
+      const tomorrow = localDay(1);
+      const day = tomorrow.slice(0, 7) === localDay().slice(0, 7) ? tomorrow : localDay();
       // Phone and tablet list the days; the grid is desktop only. Either way the date is a button.
       await mockedPage.locator(`button[data-date="${day}"]`).click();
       const drawer = mockedPage.getByRole("dialog").first();
