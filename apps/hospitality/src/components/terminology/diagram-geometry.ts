@@ -1,8 +1,8 @@
 /** The relationship diagram's geometry, in SVG user units. A node is a box on a grid cell. */
 
-export const CELL_WIDTH = 138;
+export const CELL_WIDTH = 146;
 export const CELL_HEIGHT = 64;
-export const NODE_WIDTH = 122;
+export const NODE_WIDTH = 130;
 export const NODE_HEIGHT = 38;
 
 /** A node with a chip: the chip sits at the start edge and the label takes the room beside it. */
@@ -22,15 +22,19 @@ export function chipLabelCenterX(centerX: number): number {
 /** A label longer than this wraps onto two lines inside its box. */
 const ONE_LINE_LIMIT = 13;
 
-/** One or two lines: a long label breaks at the space nearest its middle. */
+/** One or two lines: a long label breaks at the space (or after an apostrophe, as in the French
+ *  "d'établissements") nearest its middle. */
 export function labelLines(label: string): readonly string[] {
-  if (label.length <= ONE_LINE_LIMIT || !label.includes(" ")) return [label];
+  if (label.length <= ONE_LINE_LIMIT || !/[ '\u2019]/.test(label)) return [label];
   const middle = label.length / 2;
-  const breaks = [...label.matchAll(/ /g)].map((m) => m.index);
-  const at = breaks.reduce((best, i) =>
-    Math.abs(i - middle) < Math.abs(best - middle) ? i : best
-  );
-  return [label.slice(0, at), label.slice(at + 1)];
+  const spaces = [...label.matchAll(/ /g)].map((m) => ({ at: m.index, skip: 1 }));
+  const elisions = [...label.matchAll(/['\u2019](?=\S)/g)].map((m) => ({
+    at: m.index + 1,
+    skip: 0,
+  }));
+  const breaks = [...spaces, ...elisions];
+  const best = breaks.reduce((a, b) => (Math.abs(b.at - middle) < Math.abs(a.at - middle) ? b : a));
+  return [label.slice(0, best.at), label.slice(best.at + best.skip)];
 }
 
 export interface Point {

@@ -58,6 +58,17 @@ describe("resourceForPath", () => {
     expect(resourceForPath(path, "")).toBeNull();
   });
 
+  it.each([
+    "/availability/no-such-page",
+    "/availability/hours/extra",
+    "/availability/seasonal/a/b",
+    "/availability/floor-plans/fp-1/extra",
+    "/availability/explain/walk/extra",
+    "/AVAILABILITY/Nope",
+  ])("an unknown page under Availability, %s, is neutral", (path) => {
+    expect(resourceForPath(path, "")).toBeNull();
+  });
+
   it("does not depend on what a Host can see", () => {
     expect(resourceForPath("/availability/hours", "")).toBe("regularHours");
   });

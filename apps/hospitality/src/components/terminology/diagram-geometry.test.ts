@@ -1,4 +1,6 @@
 import enUS from "../../i18n/catalogs/en-US.json";
+import esMX from "../../i18n/catalogs/es-MX.json";
+import frCA from "../../i18n/catalogs/fr-CA.json";
 import { TERM_POSITIONS } from "../../i18n/terminology.js";
 import { describe, it, expect } from "vitest";
 import {
@@ -45,6 +47,8 @@ describe("diagram geometry", () => {
     ["Horarios de temporada", ["Horarios de", "temporada"]],
     ["Cliente sin reservación", ["Cliente sin", "reservación"]],
     ["Établissement", ["Établissement"]],
+    ["Groupe d'établissements", ["Groupe d'", "établissements"]],
+    ["Liste d'attente", ["Liste d'", "attente"]],
   ])("wraps %s into %j", (label, lines) => {
     expect(labelLines(label)).toEqual(lines);
   });
@@ -62,16 +66,23 @@ describe("diagram geometry", () => {
 const NODE_TERM_IDS = new Set(Object.keys(TERM_POSITIONS).filter((id) => id !== "pause"));
 
 describe("a node with a chip", () => {
-  it("leaves every resource label room beside the chip (no clipping, no overlap)", () => {
-    const labels = Object.entries(enUS.terminology.terms as Record<string, string>).filter(([id]) =>
-      NODE_TERM_IDS.has(id)
-    );
-    expect(labels.length).toBeGreaterThan(10);
-    for (const [id, label] of labels) {
-      const widest = Math.max(...labelLines(label).map((line) => line.length)) * LABEL_CHAR_WIDTH;
-      expect(widest, id).toBeLessThanOrEqual(CHIP_LABEL_ROOM);
+  it.each([
+    ["en-US", enUS],
+    ["es-MX", esMX],
+    ["fr-CA", frCA],
+  ])(
+    "leaves every resource label room beside the chip in %s (no clipping, no overlap)",
+    (_tag, catalog) => {
+      const labels = Object.entries(catalog.terminology.terms as Record<string, string>).filter(
+        ([id]) => NODE_TERM_IDS.has(id)
+      );
+      expect(labels.length).toBeGreaterThan(10);
+      for (const [id, label] of labels) {
+        const widest = Math.max(...labelLines(label).map((line) => line.length)) * LABEL_CHAR_WIDTH;
+        expect(widest, id).toBeLessThanOrEqual(CHIP_LABEL_ROOM);
+      }
     }
-  });
+  );
 
   it("centres the label in the room after the chip", () => {
     const left = 100 - NODE_WIDTH / 2;

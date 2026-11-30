@@ -46,12 +46,12 @@ The `identity` edge is drawn on every variant, `glass` included, and takes no la
 
 ### States {#card-states}
 
-| State    | Description                |
-| -------- | -------------------------- |
-| Default  | Varies by variant          |
-| Elevated | Subtle shadow, polished    |
-| Glass    | Translucent, blur backdrop |
-| Flat     | No shadow, matte           |
+| State    | Description              |
+| -------- | ------------------------ |
+| Default  | Varies by variant        |
+| Elevated | Subtle shadow, polished  |
+| Glass    | Opaque, border and shine |
+| Flat     | No shadow, matte         |
 
 ### Accessibility {#card-accessibility}
 
@@ -77,7 +77,7 @@ The `identity` edge is drawn on every variant, `glass` included, and takes no la
 ### Visual Design {#card-visual-design}
 
 - **Elevated**: `--rialto-surface-elevated`, shadow, radius `--rialto-radius-soft`
-- **Glass**: `backdrop-filter: blur(20px)`, semi-transparent
+- **Glass**: `--rialto-surface-elevated` (opaque), 1px light border, inset shine lines
 - **Flat**: `--rialto-surface`, no shadow
 - **Padding**: `--rialto-space-lg`
 

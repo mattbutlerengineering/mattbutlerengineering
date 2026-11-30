@@ -196,6 +196,18 @@ describe("vertical spend above content (#6367 WO-3)", () => {
       expect(container.querySelector("svg")?.getAttribute("width")).toBe("32");
     });
 
+    it("applies the edge class only when a resource is set (the forced-colors mask has no var() fallback)", () => {
+      const none = render(<PageHeader title="Plain" />);
+      expect(none.container.firstElementChild?.classList.contains("edge")).toBe(false);
+      none.unmount();
+      const set = render(
+        <PageResourceContext.Provider value="waitlist">
+          <PageHeader title="Waitlist" />
+        </PageResourceContext.Provider>
+      );
+      expect(set.container.firstElementChild?.classList.contains("edge")).toBe(true);
+    });
+
     it("keeps the header edge visible under forced colors in a system color", () => {
       const edgeCss = readFileSync(
         resolve(
