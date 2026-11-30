@@ -250,8 +250,12 @@ async function waitForFloorPlanSnapshotCached(page: Page): Promise<void> {
 }
 
 /** SPA-internal navigation only — never `page.reload()`/`page.goto()` while
- * `context.setOffline(true)` is active (see file header, note 1). */
+ * `context.setOffline(true)` is active (see file header, note 1).
+ * Always called from the floor plan editor, an Availability page, where the
+ * sidebar is drilled in to the Availability rail (#10677): "Main menu" brings
+ * back the full nav that holds the Timeline item. */
 async function navigateToTimeline(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Main menu", exact: true }).click();
   await page.getByRole("button", { name: "Timeline", exact: true }).click();
   await expect(page.getByTestId("dashboard-layout")).toBeVisible();
 }
