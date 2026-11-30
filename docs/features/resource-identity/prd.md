@@ -22,7 +22,7 @@ Every resource has one fixed icon and one unique color, drawn from a single sour
 
 Surfaces in scope: Terminology page, sidebar, page headers, tables, cards, command palette.
 
-Resource set. Of the 31 terms under `terminology.terms`, 20 are resources in the Terminology diagram: Venue group, Venue, Floor Plan, Section, Table, Service, Booking rules, Regular hours, Seasonal hours, Special date, Special hours, Closure, Booking widget, Guest, Reservation, Party size, Deposit, No-show, Walk-in, Waitlist. Six are actions (Close early, Pause, Reopen, Resume, Undo, Check a date) and two are relation labels (Booked by, Applies to); these get no identity. Availability, Booking and Calendar are unresolved (see Open questions). Twenty colors is above the roughly dozen people tell apart at a glance, so where colors look too similar the design adds other styling (shape, pattern, border treatment). Color is never the only signal; the icon always pairs with it.
+Resource set. Of the 31 terms under `terminology.terms`, 20 are resources in the Terminology diagram: Venue group, Venue, Floor Plan, Section, Table, Service, Booking rules, Regular hours, Seasonal hours, Special date, Special hours, Closure, Booking widget, Guest, Reservation, Party size, Deposit, No-show, Walk-in, Waitlist. Six are actions (Close early, Pause, Reopen, Resume, Undo, Check a date) and two are relation labels (Booked by, Applies to); these get no identity. Owner decision 2026-11-29: Availability is a resource, giving 21; Booking (same meaning as Reservation) and Calendar (a view of other resources) get no identity. Twenty-one colors is above the roughly dozen people tell apart at a glance, so where colors look too similar the design adds other styling (shape, pattern, border treatment). Color is never the only signal; the icon always pairs with it.
 
 A page that shows several resources (Availability is the known case) needs one rule for which resource's color tints it; the rule is an open design question.
 
@@ -66,7 +66,7 @@ A page that shows several resources (Availability is the known case) needs one r
 
 ## Open questions
 
-- Are Availability, Booking and Calendar resources that get an identity? Availability is a sidebar page; the other two sit outside the Terminology diagram. They change the count of 20 — Owner.
+- Resolved 2026-11-29 by the Owner: Availability is a resource (21 total); Booking and Calendar are not. The Owner added: "do what you think is best, we can always iterate as needed."
 - Which color tints a page that shows several resources (Availability)? The Owner's second biggest concern; no default offered — Owner, with UX Design.
 - Does Menus, a sidebar item with no glossary term, get a resource identity or a plain utility icon? — Owner.
 - Hide-the-text test: how many testers and what pass bar? Idea says "a few people" and "many pairs" without numbers — Owner.
