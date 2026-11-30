@@ -401,6 +401,20 @@ describe("ReservationsPage", () => {
     expect(cell.closest("tr")!.getAttribute("data-identity")).toBe(identityOf("reservation").slot);
   });
 
+  it("leads each reservation row's table cell with the Table chip beside the table name", () => {
+    renderPage();
+    const row = screen.getAllByText("Alice")[0]!.closest("tr")!;
+    const cell = [...row.querySelectorAll("td")].find((td) =>
+      td.querySelector('[data-resource="table"]')
+    );
+    expect(cell, "a cell with the Table chip").toBeDefined();
+    expect(cell!.querySelector('[data-resource="table"]')!.getAttribute("data-identity")).toBe(
+      identityOf("table").slot
+    );
+    // The name stays beside the chip as text.
+    expect((cell!.textContent ?? "").trim().length).toBeGreaterThan(0);
+  });
+
   it("displays guest names in the reservation list", () => {
     renderPage();
     expect(screen.getByText("Alice")).toBeDefined();

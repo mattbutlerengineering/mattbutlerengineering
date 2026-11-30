@@ -137,6 +137,22 @@ const SURFACES: readonly Surface[] = [
   },
 ];
 
+describe("reservation cards name their table", () => {
+  it("lead the table name with the Table chip, the name staying text beside it", () => {
+    const { container } = render(
+      <ReservationCardList
+        reservations={[reservation]}
+        tableNameFor={() => "Table 1"}
+        onView={vi.fn()}
+      />
+    );
+    const chip = container.querySelector('[data-resource="table"]');
+    expect(chip, "table chip").not.toBeNull();
+    expect(chip!.getAttribute("data-identity")).toBe(identityOf("table").slot);
+    expect(chip!.closest("span")!.parentElement!.textContent).toContain("Table 1");
+  });
+});
+
 describe("surfaces that list a resource", () => {
   it.each(SURFACES)("$name draws the $resource chip and scope from the registry", (surface) => {
     const { container } = render(surface.element());
