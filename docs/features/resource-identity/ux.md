@@ -4,7 +4,7 @@ run: feature:resource-identity
 date: 2026-11-29
 assumptions:
   - "Unattended run: no interview. The brief, idea.md and prd.md are the only source of answers; the scenario list below was not confirmed with the Owner (taken from the idea's demo, the PRD stories and its open questions)."
-  - "The PRD names the demo 'click Floor Plan in the sidebar', but the sidebar has no Floor Plan item; floor plans are a node in the Availability rail, which nests under the Availability sidebar item. Read 'sidebar item' as 'the deepest active node of the sidebar and its Availability rail'. A rail node that names a resource tints the page; one that names none (Overview, Calendar, History, Explain, guide) inherits the Availability tint."
+  - "The PRD names the demo 'click Floor Plan in the sidebar', but the sidebar has no Floor Plan item; floor plans are a node in the Availability rail, which, since #10677 and #10688 (2026-11-29), opens as a drill-in panel that replaces the main nav while an Availability page is open (a "Main menu" button returns to the full nav). Read 'sidebar item' as 'the deepest active node of the sidebar and its Availability rail'. A rail node that names a resource tints the page; one that names none (Overview, Calendar, History, Explain, guide) inherits the Availability tint."
   - "Resource families (7 families of 3) and their hue anchors are a proposal for the Owner to iterate; the PRD fixes the 21 resources, not their grouping. No skill default exists for grouping, so this is logged, not asserted."
   - "Frame shapes (circle, rounded square, hexagon) carry identity beyond hue; pattern is held in reserve as the escalation when the hide-the-text test finds a confused pair."
   - "Hide-the-text test stimulus: the chip alone (icon, frame, hue), labels hidden, shown with the list of 21 names to pick from, after two minutes on the labelled chips (learned recall, Owner decision 2026-11-29; a cold attempt is informational only); 5 testers, pass at 4 of 5 per resource (PRD), light and dark."
@@ -19,7 +19,7 @@ assumptions:
 ### 1. The demo: Floor Plan versus Service
 
 - Actor and goal: a first-time Manager who has not read the headings wants to know which page they are on.
-- Steps: open the Availability item in the sidebar; its rail unfolds beneath it. Choose Floor plan in the rail's "sit" group. The page header shows the Floor Plan chip (icon in its frame) and the title; the header's inline-start edge and the cards below take the Floor Plan hue. Choose a service (for example Dinner) under Regular hours: the header now shows the Service chip and the Service hue.
+- Steps: open the Availability item in the sidebar; the sidebar drills into the Availability panel (its title carries the Availability chip) and the rail sits in that panel. Choose Floor plan in the rail's "sit" group. The page header shows the Floor Plan chip (icon in its frame) and the title; the header's inline-start edge and the cards below take the Floor Plan hue. Choose a service (for example Dinner) under Regular hours: the header now shows the Service chip and the Service hue.
 - Result: completes. Both pages differ in chip shape, icon and hue, and the title and labels stay.
 
 ### 2. A page that shows many resources (the Owner's second concern)
