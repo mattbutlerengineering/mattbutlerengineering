@@ -305,10 +305,12 @@ describe("the packages that read the lockfile as data still rehash on it", () =>
       expect(after).not.toBe(before);
       // A/B/A: after the byte-checked restore the hash must return to the
       // baseline, which proves the move came from the probe and not from
-      // ambient churn. `globalDependencies`' `packages/config/**` glob
-      // resolves 15 runtime-written files (coverage output, turbo logs,
-      // junit.xml), and `@mbe/config#test:coverage` writes them, so a
-      // one-sided `not.toBe` here could pass with no lockfile involvement.
+      // ambient churn: a one-sided `not.toBe` would pass on any unrelated
+      // move of this task's hash. The `packages/config/**` glob used to be
+      // one such source (it resolved 15 runtime-written files that
+      // `@mbe/config`'s own tasks write); the negations added beside this
+      // test remove that one, and the check stays because the lockfile and
+      // this package's own broad input globs supply others.
       expect(withTurboProbeLock(scriptsHash)).toBe(before);
     }
   );
