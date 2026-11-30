@@ -11,6 +11,7 @@ import {
   labelLines,
   nodeCenter,
 } from "./diagram-geometry.js";
+import { IdentityGroup } from "../../resource-identity/IdentityGroup.js";
 import { ResourceChip } from "../../resource-identity/ResourceChip.js";
 import { identityForTerm } from "../../resource-identity/registry.js";
 import nodeIdentity from "../../resource-identity/identity-node.module.css";
@@ -106,7 +107,7 @@ export function TerminologyDiagram() {
             const lines = labelLines(term(id));
             const firstBaseline = center.y - ((lines.length - 1) * LINE_HEIGHT) / 2;
             return (
-              <g key={id} data-testid="diagram-node" data-identity={identityForTerm(id)?.slot}>
+              <IdentityGroup key={id} resource={id} testId="diagram-node">
                 <rect
                   x={center.x - NODE_WIDTH / 2}
                   y={center.y - NODE_HEIGHT / 2}
@@ -135,7 +136,7 @@ export function TerminologyDiagram() {
                     </tspan>
                   ))}
                 </text>
-              </g>
+              </IdentityGroup>
             );
           })}
         </svg>
