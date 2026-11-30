@@ -124,7 +124,7 @@
 }
 
 .th {
-  padding-inline: var(--rialto-space-lg);
+  padding-inline: var(--rialto-space-md);
   padding-block: var(--rialto-space-sm);
   text-align: start;
   font-size: var(--rialto-text-xs);
@@ -144,22 +144,27 @@
 }
 
 .td {
-  padding-inline: var(--rialto-space-lg);
+  padding-inline: var(--rialto-space-md);
   padding-block: var(--rialto-space-md);
   white-space: nowrap;
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-primary);
 }
 
+/* Long addresses wrap instead of widening the Guest column (and scrolling the table). */
+.guestEmail {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .tdMuted {
-  padding-inline: var(--rialto-space-lg);
+  padding-inline: var(--rialto-space-md);
   padding-block: var(--rialto-space-md);
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
   max-width: 16rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Wraps: a table cell ignores max-width under nowrap, so long notes widened the table. */
+  overflow-wrap: anywhere;
 }
 
 .guestName {
