@@ -23,8 +23,8 @@
 
 /* ── Identity edge ───────────────────────────────
    A 4px inline-start strip painted by the nearest [data-identity] scope (the card's own `identity`
-   prop, else the page's). A pseudo-element, not a border or inset shadow: the default card has no
-   border (it is a box-shadow), and a border would shift the layout. With no scope, or
+   prop, else the page's). A pseudo-element, not a border or inset shadow: it is absolutely
+   positioned inside the card's existing 1px border, so it takes no layout space. With no scope, or
    data-identity="none", the token is unset and the strip is transparent. */
 .card::before,
 .flat::before {

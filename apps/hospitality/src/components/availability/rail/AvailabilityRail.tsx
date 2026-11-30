@@ -41,7 +41,7 @@ function RailList({
             onClick={onPick}
           >
             {node.resource && <ResourceChip resource={node.resource} size={20} />}
-            <Text>{labelOf(node.label)}</Text>
+            {labelOf(node.label)}
           </Link>
           {node.children && node.children.length > 0 && (
             <RailList nodes={node.children} selectedId={selectedId} onPick={onPick} nested />
