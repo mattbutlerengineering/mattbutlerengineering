@@ -29,6 +29,52 @@ export class TableConcurrentUpdateError extends Error {
 
 const VALID_TABLE_STATUSES: TableStatus[] = ["AVAILABLE", "OCCUPIED", "DIRTY", "READY"];
 
+/**
+ * Update that touches minCovers/capacity/maxCovers: validate the merged row
+ * (current values + request) so a partial update cannot leave
+ * minCovers > (maxCovers ?? capacity). Read and write share one transaction and
+ * the write is a compare-and-set on `updatedAt`, so a concurrent change to the
+ * row between the read and the write fails with 409 instead of slipping an
+ * invalid combination through. Returns null when the table does not exist.
+ */
+async function updateCovers(
+  id: string,
+  data: UpdateTableRequest,
+  updateData: Prisma.TableUpdateInput
+): Promise<Table | null> {
+  return prisma.$transaction(async (tx) => {
+    await setVenueContext(tx, getCurrentVenueId());
+    const current = await tx.table.findUnique({ where: { id } });
+    if (!current) return null;
+
+    const minCovers = data.minCovers ?? current.minCovers;
+    const capacity = data.capacity ?? current.capacity;
+    const maxCovers = data.maxCovers ?? current.maxCovers;
+    const effectiveMax = maxCovers ?? capacity;
+    if (minCovers > effectiveMax) {
+      throw new AppError(
+        "TABLE_COVERS_INVALID",
+        400,
+        `minCovers (${minCovers}) cannot exceed the table's maximum covers (${effectiveMax}); the table would never fit any party.`
+      );
+    }
+
+    const { count } = await tx.table.updateMany({
+      where: { id, updatedAt: current.updatedAt },
+      data: updateData,
+    });
+    if (count === 0) {
+      throw new AppError(
+        "TABLE_CONCURRENT_UPDATE",
+        409,
+        `Table ${id} was changed by another request; reload and retry.`
+      );
+    }
+    const table = await tx.table.findUnique({ where: { id } });
+    return table ? toTable(table) : null;
+  });
+}
+
 export const tableService = {
   async list(
     page: number,
@@ -133,11 +179,15 @@ export const tableService = {
           : Prisma.DbNull;
       }
 
-      const table = await prisma.table.update({
-        where: { id },
-        data: updateData,
-      });
-      return toTable(table);
+      if (
+        data.minCovers === undefined &&
+        data.capacity === undefined &&
+        data.maxCovers === undefined
+      ) {
+        const table = await prisma.table.update({ where: { id }, data: updateData });
+        return toTable(table);
+      }
+      return await updateCovers(id, data, updateData);
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) return null;
       throw err;
