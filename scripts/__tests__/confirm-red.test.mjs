@@ -298,11 +298,39 @@ describe("revert-watchdog.yml job conditions", () => {
     );
   });
 
-  it("leaves on-success as it is on main", () => {
+  it("leaves on-success independent of confirm-red, and adds the dispatch escape hatch", () => {
     expect(JOBS["on-success"].needs).toBeUndefined();
     expect(JOBS["on-success"].if).toBe(
-      "${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' }}"
+      "${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}"
     );
+  });
+
+  // #10009: both green-main jobs paid an identical 50s checkout + install +
+  // CLI build for a ~1.4s REST payload, so they are one job. The merge may
+  // not change which sweep runs on which event, nor let one sweep's failure
+  // suppress the other, so all four facts below are pinned.
+  describe("the green-main sweeps share one job (#10009)", () => {
+    const steps = () => JOBS["on-success"].steps;
+    const step = (fragment) =>
+      steps().find((s) => (s.run ?? "").includes(fragment) || (s.name ?? "").includes(fragment));
+
+    it("has no separate close-stale-reverts job to set up a second runner", () => {
+      expect(JOBS["close-stale-reverts"]).toBeUndefined();
+    });
+
+    it("runs both sweeps in the one job", () => {
+      expect(step("close-recovered")).toBeDefined();
+      expect(step("close-stale-reverts")).toBeDefined();
+    });
+
+    it("keeps close-recovered off a manual dispatch, which asserts nothing about main", () => {
+      expect(step("close-recovered").if).toBe("${{ github.event_name == 'workflow_run' }}");
+    });
+
+    it("still runs the stale-revert sweep when the recovery sweep failed", () => {
+      expect(step("close-stale-reverts").if).toBe("${{ !cancelled() }}");
+      expect(step("close-stale-reverts")["continue-on-error"]).toBeUndefined();
+    });
   });
 
   const RERUN_REQUESTED = { result: "success", confirmed: "false" };
@@ -419,7 +447,7 @@ describe("revert-watchdog.yml job conditions", () => {
       "workflow_dispatch",
       { event: "workflow_dispatch" },
       CONFIRMED,
-      { confirmRed: false, onFailure: false, onSuccess: false },
+      { confirmRed: false, onFailure: false, onSuccess: true },
     ],
     [
       "pull_request closed",
