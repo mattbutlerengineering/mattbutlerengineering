@@ -168,8 +168,30 @@ describe("Card", () => {
       expect(rule).toContain("position: absolute");
     });
 
+    it("draws the same edge on the glass variant, which positions itself to hold it", () => {
+      const rule = edge(".glass::before");
+      expect(rule).toContain("var(--rialto-identity-edge");
+      expect(rule).toContain("inline-size: 4px");
+      expect(rule).toContain("position: absolute");
+      expect(/\.glass\s*\{([^}]*)\}/.exec(css)?.[1]).toContain("position: relative");
+    });
+
+    it("keeps the edge visible under forced colors in a system color, only when an identity is set", () => {
+      // Forced colors replaces a painted background with Canvas, hiding the strip. A mask built from
+      // the identity token keeps the strip's presence (token set) and paints it in CanvasText.
+      const forced = /@media \(forced-colors: active\)\s*\{([\s\S]*?\n\})/g;
+      const blocks = [...css.matchAll(forced)].map((m) => m[1] ?? "").join("\n");
+      for (const sel of [".card::before", ".flat::before", ".glass::before"]) {
+        expect(blocks, sel).toContain(sel);
+      }
+      expect(blocks).toMatch(/background:\s*CanvasText/);
+      expect(blocks).toMatch(
+        /mask:\s*linear-gradient\(var\(--rialto-identity-edge,\s*transparent\)/
+      );
+    });
+
     it("causes no layout shift: no border, padding or margin carries the edge (radius only)", () => {
-      for (const sel of [".card::before", ".flat::before"]) {
+      for (const sel of [".card::before", ".flat::before", ".glass::before"]) {
         const rule = edge(sel);
         expect(rule, sel).not.toMatch(
           /(?:^|[\s;])(?:border(?!-[a-z-]*radius)|padding|margin)[a-z-]*:/

@@ -42,6 +42,8 @@ Content container with surface treatments.
 | `subtitle` | `string`                           | No       | -            | Card subtitle                                                                               |
 | `identity` | resource identity slot or `'none'` | No       | -            | Paints a 4px inline-start edge in that slot's color; `'none'` resets an inherited page tint |
 
+The `identity` edge is drawn on every variant, `glass` included, and takes no layout space. Under `forced-colors: active` it is painted in `CanvasText` (only when an identity applies).
+
 ### States {#card-states}
 
 | State    | Description                |

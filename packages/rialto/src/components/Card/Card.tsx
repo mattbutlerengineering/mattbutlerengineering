@@ -37,7 +37,8 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   /**
    * The identity slot this card wears: sets `data-identity`, so the card's inline-start edge (and
    * any chip inside) takes that slot's paint. Without it the card inherits the nearest
-   * `[data-identity]` scope above it; `"none"` draws no edge.
+   * `[data-identity]` scope above it; `"none"` draws no edge. Works on every variant, including `glass`;
+   * under forced colors the edge is drawn in `CanvasText`.
    */
   identity?: CardIdentity;
 }

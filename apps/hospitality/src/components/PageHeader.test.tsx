@@ -184,6 +184,34 @@ describe("vertical spend above content (#6367 WO-3)", () => {
       expect(container.firstElementChild?.hasAttribute("data-identity-edge")).toBe(false);
     });
 
+    it("shrinks the header chip from 32px to 28px at phone width (ux.md: 32 page header, 28 on a phone)", () => {
+      expect(css).toMatch(
+        /@media \(max-width: 767px\)\s*\{\s*\.titleRow > svg\s*\{[^}]*inline-size:\s*28px;[^}]*block-size:\s*28px;[^}]*\}/
+      );
+      const { container } = render(
+        <PageResourceContext.Provider value="waitlist">
+          <PageHeader title="Waitlist" />
+        </PageResourceContext.Provider>
+      );
+      expect(container.querySelector("svg")?.getAttribute("width")).toBe("32");
+    });
+
+    it("keeps the header edge visible under forced colors in a system color", () => {
+      const edgeCss = readFileSync(
+        resolve(
+          dirname(fileURLToPath(import.meta.url)),
+          "../resource-identity/identity-edge.module.css"
+        ),
+        "utf-8"
+      );
+      const forced = /@media \(forced-colors: active\)\s*\{([\s\S]*?\n\})/.exec(edgeCss)?.[1] ?? "";
+      expect(forced).toContain(".edge::before");
+      expect(forced).toMatch(/background:\s*CanvasText/);
+      // .edge is only applied when the page names a resource, so the token is always set here and
+      // the mask needs no fallback (a fallback inside a gradient trips no-decorative-gradient).
+      expect(forced).toMatch(/mask:\s*linear-gradient\(var\(--rialto-identity-edge\)\s+0\s+0\)/);
+    });
+
     it("renders the resource chip beside the title and marks the edge", () => {
       const { container } = render(
         <PageResourceContext.Provider value="floorPlan">

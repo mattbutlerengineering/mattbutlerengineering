@@ -17,3 +17,35 @@
   border-radius: 2px;
   background: var(--rialto-identity-edge, transparent);
 }
+
+/* A card that is not a rialto Card (the floor plan article) takes the same strip. Its own rule sets
+   the card's position and clip; the strip sits inside the 1px border and takes no layout space. */
+.cardEdge {
+  position: relative;
+}
+
+.cardEdge::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 4px;
+  background: var(--rialto-identity-edge, transparent);
+  pointer-events: none;
+}
+
+/* Forced colors repaints a non-transparent background as Canvas, which hides the strip. Paint it
+   CanvasText and mask it by the edge token. .edge is applied only on a page that names a resource,
+   so the token is set here; the mask takes no fallback. The chip keeps identity by shape and glyph. */
+@media (forced-colors: active) {
+  .edge::before {
+    background: CanvasText;
+    mask: linear-gradient(var(--rialto-identity-edge) 0 0);
+  }
+
+  /* The card sets its own data-identity, so the token is always set; no fallback in the gradient. */
+  .cardEdge::before {
+    background: CanvasText;
+    mask: linear-gradient(var(--rialto-identity-edge) 0 0);
+  }
+}

@@ -14,6 +14,15 @@
   min-width: 0;
 }
 
+/* ux.md: the header chip is 32px, 28px on a phone. The chip's width/height attributes say 32; the
+   rule below wins at phone width so ResourceChip keeps its one size prop. */
+@media (max-width: 767px) {
+  .titleRow > svg {
+    inline-size: 28px;
+    block-size: 28px;
+  }
+}
+
 /* The title takes focus only from script (useFocusAfter, tabIndex -1) so a screen reader lands on
    the new page. It is not a control, so it gets no ring; :focus rather than :focus-visible because
    script focus after a keyboard action would still match :focus-visible (#10263). */

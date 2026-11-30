@@ -26,6 +26,7 @@ import { useApiClient } from "../hooks/useApiClient.js";
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityProps } from "../resource-identity/identity-props.js";
+import edge from "../resource-identity/identity-edge.module.css";
 import styles from "./FloorPlansPage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
@@ -235,7 +236,11 @@ export function FloorPlansPage() {
         {!isLoading && !error && floorPlans.length > 0 && (
           <div className={styles.cardGrid}>
             {floorPlans.map((floorPlan) => (
-              <article key={floorPlan.id} className={styles.card} {...identityProps("floorPlan")}>
+              <article
+                key={floorPlan.id}
+                className={`${styles.card} ${edge["cardEdge"] ?? ""}`}
+                {...identityProps("floorPlan")}
+              >
                 <Button
                   variant="ghost"
                   onClick={() =>
