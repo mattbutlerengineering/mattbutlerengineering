@@ -1,13 +1,3 @@
-## 2026-11-15 — mbe-learning-loop
-
-**Sensors:** 17/18 available
-**Regressions:** 0 detected, 0 issues created (status: Healthy — ACMM L5 73/84, CI 100% (22/22), mutation 99.07%, queueEfficiency composite 0.924, metricsFreshness 0 unhealthy)
-**Sentry triage:** skipped — Sentry MCP authorization expired (`whoami` returned Authorization Expired)
-**Verifications:** 5 checked (48h window), 0 verified, 0 failed, 5 skipped (no matching/automated verifier for their labels: #8895 security, #8891/#8892/#8893/#8894 meta-improvement)
-**AI issue feedback:** 7 categories collected, 0 unhealthy (>40% rejected); worst is acmm at 25% (4 total); all budgets remain at 3
-**Skill proposals:** 0 (Sunday — Friday-only)
-**Threshold notes:** 30d fix-effectiveness 75% (6/8 non-skip verifications, small sample) — healthy, no review needed; false-positive rate stayed low across all categories (max 25%, acmm) — no loosening needed; threshold-tuner auto-adjusted `acmm` 1.674 → 1.693 (headroom)
-
 ## 2026-11-16
 
 **queueEfficiency:** composite 0.924 (baseline n/a) — healthy
@@ -1293,3 +1283,9 @@ Phase 2/3/4: nothing to implement or gate; no merge train. Worktree reap: none p
 ### Skipped Issues
 
 0 (`agent-skip` label: empty). (17 `ready` issues were judgment- or rule-skipped this cycle, not `agent-skip` — see Implement-queue iteration, Phase 1, above.)
+
+## 2026-11-30
+
+**queueEfficiency:** composite 0.923 (baseline n/a) — healthy
+**Difficulty distribution:** size:s:100, size:xs:63, size:m:53, size:l:28, size:xl:14
+**Issues filed:** 0
