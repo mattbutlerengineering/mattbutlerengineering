@@ -82,22 +82,23 @@ Two families, and they do different jobs. The **issue-state** labels below drive
 
 #### Issue state
 
-| Label              | Meaning                                                                                                                                                                                              |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ready`            | Available for agent pickup                                                                                                                                                                           |
-| `in-progress`      | Agent is working on it                                                                                                                                                                               |
-| `has-pr`           | PR created, awaiting merge/review                                                                                                                                                                    |
-| `agent-failed`     | Agent could not complete — needs manual review or retry                                                                                                                                              |
-| `agent-skip`       | Exhausted max retries — needs manual review or different approach                                                                                                                                    |
-| `audit`            | Found by site-audit                                                                                                                                                                                  |
-| `ci-fix`           | CI failure needing fix                                                                                                                                                                               |
-| `feature`          | New feature (created by `/decompose`)                                                                                                                                                                |
-| `tracking`         | Parent issue tracking multi-part feature                                                                                                                                                             |
-| `meta-improvement` | Process improvement suggestion                                                                                                                                                                       |
-| `acmm`             | AI Codebase Maturity Model finding (created by `/acmm-audit --apply`)                                                                                                                                |
-| `sentry`           | Production error triaged from Sentry                                                                                                                                                                 |
-| `ready-for-human`  | Human-only action required (e.g. a visual-baseline regen a cloud routine cannot dispatch). Use it **instead of** `ready`, never alongside it — see [gotchas.md § CI](../.claude/rules/gotchas.md#ci) |
-| `vetoed`           | Owner vetoed a `feature-proposal` inside the veto window; blocks decomposition                                                                                                                       |
+| Label              | Meaning                                                                                                                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ready`            | Available for agent pickup                                                                                                                                                                                            |
+| `in-progress`      | Agent is working on it                                                                                                                                                                                                |
+| `has-pr`           | PR created, awaiting merge/review                                                                                                                                                                                     |
+| `agent-failed`     | Agent could not complete — needs manual review or retry                                                                                                                                                               |
+| `agent-skip`       | Exhausted max retries — needs manual review or different approach                                                                                                                                                     |
+| `audit`            | Found by site-audit                                                                                                                                                                                                   |
+| `ci-fix`           | CI failure needing fix                                                                                                                                                                                                |
+| `feature`          | New feature (created by `/decompose`)                                                                                                                                                                                 |
+| `tracking`         | Parent issue tracking multi-part feature                                                                                                                                                                              |
+| `meta-improvement` | Process improvement suggestion                                                                                                                                                                                        |
+| `acmm`             | AI Codebase Maturity Model finding (created by `/acmm-audit --apply`)                                                                                                                                                 |
+| `sentry`           | Production error triaged from Sentry                                                                                                                                                                                  |
+| `ready-for-human`  | Human-only action required (e.g. a visual-baseline regen a cloud routine cannot dispatch). Use it **instead of** `ready`, never alongside it — see [gotchas.md § CI](../.claude/rules/gotchas.md#ci)                  |
+| `ui-quality`       | **Reserved** for findings filed by `mbe-ui-quality` (title `ui-quality: <app> <route> — <tell> (rubric vN)`). Never apply it to work issues, e.g. a decompose batch: an open one stalls the routine's filing (#10661) |
+| `vetoed`           | Owner vetoed a `feature-proposal` inside the veto window; blocks decomposition                                                                                                                                        |
 
 #### PR merge gates
 
