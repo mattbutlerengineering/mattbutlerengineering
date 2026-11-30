@@ -32,16 +32,26 @@ test.describe("Venue Setup after the Availability map (#10032)", () => {
     await page.goto("availability");
     await expect(hubHeading(page)).toBeVisible();
 
-    const item = sidebar(page)
-      .getByRole("listitem")
-      .filter({
-        has: page.getByRole("button", { name: "Availability", exact: true }),
-      });
+    // Drilled in (#10645): the one Availability item is the panel's level-2 title, with the rail
+    // under it.
     await expect(
-      item.getByRole("navigation", { name: "Availability sections" }).getByRole("link", {
-        name: "Regular hours",
-      })
+      sidebar(page).getByRole("heading", { level: 2, name: "Availability" })
+    ).toHaveCount(1);
+    await expect(
+      sidebar(page)
+        .getByRole("navigation", { name: "Availability sections" })
+        .getByRole("link", { name: "Regular hours" })
     ).toBeVisible();
+    await expect(sidebar(page).getByRole("button", { name: /Availability map/ })).toHaveCount(0);
+
+    // "Main menu" returns the full nav: still one Availability item, now a button, no rail.
+    await sidebar(page).getByRole("button", { name: "Main menu", exact: true }).click();
+    await expect(
+      sidebar(page).getByRole("button", { name: "Availability", exact: true })
+    ).toHaveCount(1);
+    await expect(
+      sidebar(page).getByRole("navigation", { name: "Availability sections" })
+    ).toHaveCount(0);
     await expect(sidebar(page).getByRole("button", { name: /Availability map/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Availability map" })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Launch progress" })).toHaveCount(0);
