@@ -67,7 +67,7 @@ If no candidate passes the evidence bar, say so on #10652 with the measured numb
 - Never merge or enable auto-merge yourself. Hand off each PR as docs/routines/fix-protocol.md section 3 says: the `reviewer` subagent, the `reviewer-verdict:` comment, and on a pass the `reviewed-merge:` comment plus the `reviewed` label.
 - Never fetch live-site URLs; this environment has no egress to production.
 - Never lower a coverage threshold or edit vitest config to make a prune pass.
-- Post a `heartbeat:` comment on #10652 at the end of every run (ok, noop or error).
+- FINAL STEP, every run: post a comment on #10652 whose FIRST line is exactly `heartbeat: mbe-test-prune <YYYY-MM-DD> <ok|noop|error> [note]` (today's UTC date; `ok` when you opened a PR or issue, `noop` when you changed nothing, `error` when the run failed). This is the routine's liveness signal; zero changes is still a successful run.
 ```
 
 **Comment marker (#9428).** Every issue or PR comment this routine posts ends
