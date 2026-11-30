@@ -226,13 +226,13 @@ describe("AvailabilityLayout", () => {
       );
     });
 
-    it("hides while the floor plan canvas editor is open, and shows on the floor plan list", () => {
-      const name = "Availability sections";
-      const editor = renderLayout("/availability/floor-plans/fp-1");
-      expect(screen.queryByRole("navigation", { name })).not.toBeInTheDocument();
-      editor.unmount();
-      renderLayout("/availability/floor-plans");
-      expect(screen.getByRole("navigation", { name })).toBeInTheDocument();
+    it("stays while the floor plan canvas editor is open: it is in the sidebar, so it costs the canvas no width", () => {
+      plans.data = [{ id: "fp-1", name: "Main floor" }];
+      renderLayout("/availability/floor-plans/fp-1");
+      expect(within(rail()).getByRole("link", { name: "Main floor" })).toHaveAttribute(
+        "aria-current",
+        "page"
+      );
     });
 
     it("leaves regular and seasonal hours out for a Host", () => {

@@ -3,8 +3,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./fixtures.js";
 
 /**
- * The Availability rail (#9944): every Availability screen as one tree, nested under the sidebar's
- * Availability item beside the open page, so a Manager sees how the rules and the floor plans
+ * The Availability rail (#9944): every Availability screen as one tree, in the sidebar's Availability panel
+ * beside the open page, so a Manager sees how the rules and the floor plans
  * relate while editing any of them, and reaches any screen in one click. The demo venue is `mockApi`'s.
  */
 
@@ -72,12 +72,26 @@ test.describe("Availability rail", () => {
     );
   });
 
-  test("sits under the sidebar's Availability item, so the tree reads as part of it", async ({
+  test("takes over the sidebar on Availability, and Main menu brings the full nav back", async ({
     mockedPage: page,
   }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto("availability");
-    const item = page.getByRole("listitem").filter({ has: rail(page) });
-    await expect(item.getByRole("button", { name: "Availability", exact: true })).toBeVisible();
+    const mainMenu = page.getByRole("button", { name: "Main menu" });
+    await expect(mainMenu).toBeVisible();
+    await expect(rail(page)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reservations" })).toHaveCount(0);
+
+    await mainMenu.click();
+    await expect(page.getByRole("button", { name: "Reservations" })).toBeVisible();
+    await expect(rail(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Availability", exact: true })).toHaveAttribute(
+      "aria-current",
+      "true"
+    );
+
+    await page.getByRole("button", { name: "Availability", exact: true }).click();
+    await expect(mainMenu).toBeVisible();
+    await expect(rail(page)).toBeVisible();
   });
 });

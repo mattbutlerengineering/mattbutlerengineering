@@ -359,6 +359,7 @@
   },
   "nav": {
     "label": "Navegación del panel",
+    "backToMain": "Menú principal",
     "sections": {
       "account": "Cuenta",
       "admin": "Administración",
