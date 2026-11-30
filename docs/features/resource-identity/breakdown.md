@@ -44,7 +44,7 @@ Demonstrable: the dev-only sheet shows all 21 chips in both themes, with uniquen
 - [x] **No-hardcoded-identity guard** — `no-hardcoded-identity.test.ts` in the style of `token-usage.test.ts` and `no-decorative-gradient.test.ts`.
   - Accept: the test scans `apps/hospitality/src/**/*.{ts,tsx,css}` and fails on a literal `data-identity=`, a `--rialto-identity` read, or an import of a registry glyph outside `resource-identity/` and `Card`'s own use; proven by a deliberate fixture violation going RED first, then removed.
   - Blocked by: Identity registry and ResourceChip
-- [ ] **Hide-the-text IdentitySheet (dev only)** — `resource-identity/IdentitySheet.tsx`: 21 unlabeled chips in shuffled order, light and dark, registered in `main.tsx` only under `import.meta.env.DEV` behind a lazy import.
+- [x] **Hide-the-text IdentitySheet (dev only)** — `resource-identity/IdentitySheet.tsx`: 21 unlabeled chips in shuffled order, light and dark, registered in `main.tsx` only under `import.meta.env.DEV` behind a lazy import.
   - Accept: a route test (RED first) with `DEV` false has no sheet route; with `DEV` true the sheet renders 21 chips; a production build contains no sheet chunk (checked by `pnpm build` output listing for the hospitality app).
   - Blocked by: Identity registry and ResourceChip
 
