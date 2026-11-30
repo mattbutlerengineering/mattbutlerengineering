@@ -1,9 +1,10 @@
-import { createProblemDetails } from "@mbe/types";
+import { createProblemDetails, type depositEndpoints, type EndpointRouteGeneric } from "@mbe/types";
 import {
   DepositConcurrentUpdateError,
   DepositTransitionError,
   type DepositService,
 } from "../services/deposit.js";
+import { depositToWire } from "./deposit-wire.js";
 import { venueScoped } from "./venue-scope.js";
 import type { Deposit } from "../generated/prisma/index.js";
 
@@ -32,10 +33,7 @@ import type { Deposit } from "../generated/prisma/index.js";
  * service's, unchanged.
  */
 /** The capture/refund/forfeit routes' generic, shared with `./deposits.ts`. */
-export interface DepositTransitionRoute {
-  Params: { id: string };
-  Reply: { data: Deposit } | ReturnType<typeof createProblemDetails>;
-}
+export type DepositTransitionRoute = EndpointRouteGeneric<typeof depositEndpoints.capture>;
 
 export function depositTransitionHandler(
   deposits: DepositService,
@@ -52,7 +50,7 @@ export function depositTransitionHandler(
     },
     async (request, reply) => {
       try {
-        return { data: await transition(request.params.id) };
+        return { data: depositToWire(await transition(request.params.id)) };
       } catch (err) {
         if (err instanceof DepositTransitionError) {
           return reply

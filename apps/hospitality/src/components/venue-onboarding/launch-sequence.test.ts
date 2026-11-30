@@ -616,6 +616,7 @@ describe("launch-sequence", () => {
 
       expect(result.failedStage).toBe("venue");
       expect(result.errorMessage).toContain("10 venues");
+      expect(result.errorMessage).toContain("mattbutlerengineering+webapp@gmail.com");
     });
 
     it("leaves errorKind unset for other venue failures", async () => {

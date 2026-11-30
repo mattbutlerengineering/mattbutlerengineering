@@ -3,11 +3,12 @@
  * table-to-plan routes mounted beside them. A venue is named by the plan, the
  * table or the body, never a query, except the list's optional `venueId` filter.
  *
- * No error status is declared: the routes declared none, so their problem
- * bodies are sent as written rather than through the `Error#` serializer.
+ * Every error status a handler sends is declared with `problem()`, so
+ * an undeclared status fails `tsc` (#10616); those bodies now go through the
+ * `Error#` serializer.
  */
 import { z } from "zod";
-import { defineEndpoint } from "./define.js";
+import { defineEndpoint, problem } from "./define.js";
 import { paginatedResponseSchema } from "../schemas/common.js";
 import { FloorPlanSchema, TableSchema } from "../schemas/floor-plan.js";
 import {
@@ -33,13 +34,13 @@ export const floorPlanEndpoints = {
     method: "GET",
     path: FLOOR_PLANS_PREFIX,
     query: ListFloorPlansQuerySchema,
-    responses: { 200: { body: paginatedResponseSchema(FloorPlanSchema) } },
+    responses: { 200: { body: paginatedResponseSchema(FloorPlanSchema) }, 401: problem() },
   }),
   getActiveForVenue: defineEndpoint({
     method: "GET",
     path: `${FLOOR_PLANS_PREFIX}/venue/:venueId/active`,
     params: z.object({ venueId: z.string() }),
-    responses: { 200: { body: planBody } },
+    responses: { 200: { body: planBody }, 404: problem() },
   }),
   get: defineEndpoint({
     method: "GET",
@@ -57,44 +58,44 @@ export const floorPlanEndpoints = {
     method: "POST",
     path: `${PLAN_PATH}/clone`,
     params: planParams,
-    responses: { 201: { body: planBody } },
+    responses: { 201: { body: planBody }, 404: problem() },
   }),
   update: defineEndpoint({
     method: "PATCH",
     path: PLAN_PATH,
     params: planParams,
     body: UpdateFloorPlanBodySchema,
-    responses: { 200: { body: planBody } },
+    responses: { 200: { body: planBody }, 404: problem() },
   }),
   activate: defineEndpoint({
     method: "POST",
     path: `${PLAN_PATH}/activate`,
     params: planParams,
-    responses: { 200: { body: planBody } },
+    responses: { 200: { body: planBody }, 404: problem() },
   }),
   updateTablePositions: defineEndpoint({
     method: "POST",
     path: `${FLOOR_PLANS_PREFIX}/tables/positions`,
     body: UpdateTablePositionsBodySchema,
-    responses: { 200: { body: z.object({ data: z.array(TableSchema) }) } },
+    responses: { 200: { body: z.object({ data: z.array(TableSchema) }) }, 403: problem() },
   }),
   assignTable: defineEndpoint({
     method: "POST",
     path: `${TABLE_PATH}/assign`,
     params: tableParams,
     body: AssignTableBodySchema,
-    responses: { 200: { body: tableBody } },
+    responses: { 200: { body: tableBody }, 404: problem() },
   }),
   removeTable: defineEndpoint({
     method: "POST",
     path: `${TABLE_PATH}/remove`,
     params: tableParams,
-    responses: { 200: { body: tableBody } },
+    responses: { 200: { body: tableBody }, 404: problem() },
   }),
   delete: defineEndpoint({
     method: "DELETE",
     path: PLAN_PATH,
     params: planParams,
-    responses: { 204: { body: null } },
+    responses: { 204: { body: null }, 404: problem(), 409: problem() },
   }),
 };

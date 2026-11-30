@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Text } from "@mattbutlerengineering/rialto";
 import type { RailGroup, RailLabel, RailNode } from "./availability-rail.js";
+import { ResourceChip } from "../../../resource-identity/ResourceChip.js";
 import styles from "./AvailabilityRail.module.css";
 
 interface AvailabilityRailProps {
@@ -39,6 +40,7 @@ function RailList({
             aria-current={node.id === selectedId ? "page" : undefined}
             onClick={onPick}
           >
+            {node.resource && <ResourceChip resource={node.resource} size={20} />}
             {labelOf(node.label)}
           </Link>
           {node.children && node.children.length > 0 && (

@@ -2,6 +2,9 @@ import { describe, it, expect, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useCommandPalette } from "./use-command-palette.js";
 import type { NavSection } from "../nav-sections.js";
+import { ResourceChip } from "../resource-identity/ResourceChip.js";
+import { UtilityIcon } from "../resource-identity/UtilityIcon.js";
+import type { ReactElement } from "react";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   useThemeState: vi.fn(() => ({ preference: "system", setTheme: vi.fn(), resolved: "light" })),
@@ -191,5 +194,70 @@ describe("useCommandPalette", () => {
     item?.onSelect!();
 
     expect(mockRunAction).toHaveBeenCalledWith({ type: "route", path: "/reservations?new=true" });
+  });
+
+  describe("resource identity in the icon slot", () => {
+    const sections: NavSection[] = [
+      {
+        label: "Manage",
+        items: [
+          {
+            id: "floor-plans",
+            label: "Floor Plans",
+            resource: "floorPlan",
+            action: { type: "route", path: "/floor-plans" },
+          },
+          {
+            id: "sections",
+            label: "Sections",
+            resource: "section",
+            action: { type: "route", path: "/sections" },
+          },
+          { id: "settings", label: "Settings", action: { type: "route", path: "/settings" } },
+        ],
+      },
+    ];
+    const itemsOf = () =>
+      renderHook(() => useCommandPalette({ ...defaultOptions, sections })).result.current.items;
+    const iconOf = (id: string) => {
+      const item = itemsOf().find((i) => i.id === id);
+      expect(item, id).toBeDefined();
+      return item!.icon as ReactElement<{ resource?: string; navId?: string }>;
+    };
+
+    it("gives a Floor Plan result and a Section result different chips", () => {
+      const floor = iconOf("floor-plans");
+      const section = iconOf("sections");
+      expect(floor.type).toBe(ResourceChip);
+      expect(section.type).toBe(ResourceChip);
+      expect(floor.props.resource).toBe("floorPlan");
+      expect(section.props.resource).toBe("section");
+    });
+
+    it("gives a utility page the plain utility icon", () => {
+      const icon = iconOf("settings");
+      expect(icon.type).toBe(UtilityIcon);
+      expect(icon.props.navId).toBe("settings");
+    });
+
+    it("declares the resource of each resource-creating action", () => {
+      expect(iconOf("action-new-reservation").props.resource).toBe("reservation");
+      expect(iconOf("action-walkin").props.resource).toBe("walkIn");
+      expect(iconOf("action-new-floor-plan").props.resource).toBe("floorPlan");
+    });
+
+    it("gives the theme toggle a utility icon and leaves labels unchanged", () => {
+      expect(iconOf("action-toggle-theme").type).toBe(UtilityIcon);
+      const labels = itemsOf().map((i) => i.label);
+      expect(labels).toEqual([
+        "Floor Plans",
+        "Sections",
+        "Settings",
+        "New Reservation",
+        "Walk-in guest",
+        "New Floor Plan",
+        "Toggle Theme",
+      ]);
+    });
   });
 });

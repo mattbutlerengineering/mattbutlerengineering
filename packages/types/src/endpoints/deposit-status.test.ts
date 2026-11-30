@@ -29,14 +29,14 @@ function _typeLevelAssertions(): void {
   }>();
   type Route = EndpointRouteGeneric<typeof depositStatusEndpoints.get>;
   expectTypeOf<Route["Params"]>().toEqualTypeOf<{ id: string }>();
-  expectTypeOf<Route["Reply"]>().toEqualTypeOf<
+  expectTypeOf<Route["Reply"][keyof Route["Reply"]]>().toEqualTypeOf<
     { data: DepositStatusView | null } | ProblemDetails
   >();
 
   // A handler reply that mismatches the declared 200 schema fails tsc.
   const withStripeId = {} as { data: { stripePaymentIntentId: string } };
   // @ts-expect-error — not the allowlisted deposit status view
-  const _wrongSchema: Route["Reply"] = withStripeId;
+  const _wrongSchema: Route["Reply"][keyof Route["Reply"]] = withStripeId;
   void _wrongSchema;
 
   // A mismatched status fails tsc: a second 2xx beside the declared 200 is refused...

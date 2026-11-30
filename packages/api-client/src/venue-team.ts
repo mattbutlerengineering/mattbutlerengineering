@@ -1,14 +1,6 @@
-import { z } from "zod";
 import type { TeamRole, VenueTeam } from "@mbe/types";
-import { TeamRoleSchema, UpdateVenueTeamRequestSchema, venueTeamEndpoints } from "@mbe/types";
+import { venueTeamEndpoints } from "@mbe/types";
 import type { ApiClient } from "./client.js";
-
-const memberRoleSchema = z.object({ userSub: z.string(), role: TeamRoleSchema });
-
-/** `/api/v1/venues/:id/team[/...]` — a module function so it is not mistaken for a client method. */
-function teamPath(venueId: string, ...segments: string[]): string {
-  return ["/api/v1/venues", ...[venueId, "team", ...segments].map(encodeURIComponent)].join("/");
-}
 
 /**
  * Settings → Team: members' Manager / Host roles and the Host emergency-close
@@ -27,16 +19,19 @@ export class VenueTeamClient {
     userSub: string,
     role: TeamRole
   ): Promise<{ userSub: string; role: TeamRole }> {
-    return this.client.patchOne(teamPath(venueId, "members", userSub), { role }, memberRoleSchema);
+    const { data } = await this.client.call(venueTeamEndpoints.setRole, {
+      params: { id: venueId, userSub },
+      body: { role },
+    });
+    return data;
   }
 
   /** Needs Manager. Resolves to the stored grant. */
   async setHostEmergencyClose(venueId: string, enabled: boolean): Promise<boolean> {
-    const result = await this.client.patchOne(
-      teamPath(venueId),
-      { hostEmergencyClose: enabled },
-      UpdateVenueTeamRequestSchema
-    );
-    return result.hostEmergencyClose;
+    const { data } = await this.client.call(venueTeamEndpoints.setHostEmergencyClose, {
+      params: { id: venueId },
+      body: { hostEmergencyClose: enabled },
+    });
+    return data.hostEmergencyClose;
   }
 }

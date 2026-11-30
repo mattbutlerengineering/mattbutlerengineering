@@ -4,16 +4,24 @@ import type { ParseKeys } from "i18next";
 import { Heading, Text } from "@mattbutlerengineering/rialto";
 import { TERM_POSITIONS, TERM_RELATIONS } from "../../i18n/terminology.js";
 import {
+  CHIP_INSET,
+  CHIP_SIZE,
   NODE_HEIGHT,
+  chipLabelCenterX,
   NODE_WIDTH,
   diagramSize,
   edgeBetween,
   labelLines,
   nodeCenter,
 } from "./diagram-geometry.js";
+import { IdentityGroup } from "../../resource-identity/IdentityGroup.js";
+import { ResourceChip } from "../../resource-identity/ResourceChip.js";
+import { identityForTerm } from "../../resource-identity/registry.js";
+import nodeIdentity from "../../resource-identity/identity-node.module.css";
 import styles from "./TerminologyDiagram.module.css";
 
 const LINE_HEIGHT = 14;
+
 const NODE_IDS = [...new Set(TERM_RELATIONS.flatMap(({ from, to }) => [from, to]))];
 const SIZE = diagramSize(NODE_IDS.map((id) => TERM_POSITIONS[id]!));
 
@@ -95,32 +103,40 @@ export function TerminologyDiagram() {
           })}
           {NODE_IDS.map((id) => {
             const center = nodeCenter(TERM_POSITIONS[id]!);
+            const labelX = identityForTerm(id) ? chipLabelCenterX(center.x) : center.x;
             const lines = labelLines(term(id));
             const firstBaseline = center.y - ((lines.length - 1) * LINE_HEIGHT) / 2;
             return (
-              <g key={id} data-testid="diagram-node">
+              <IdentityGroup key={id} resource={id} testId="diagram-node">
                 <rect
                   x={center.x - NODE_WIDTH / 2}
                   y={center.y - NODE_HEIGHT / 2}
                   width={NODE_WIDTH}
                   height={NODE_HEIGHT}
                   rx={6}
-                  className={styles.node}
+                  className={`${styles.node} ${nodeIdentity.node}`}
                 />
+                {identityForTerm(id) ? (
+                  <g
+                    transform={`translate(${center.x - NODE_WIDTH / 2 + CHIP_INSET} ${center.y - CHIP_SIZE / 2})`}
+                  >
+                    <ResourceChip resource={id} size={CHIP_SIZE} />
+                  </g>
+                ) : null}
                 <text
-                  x={center.x}
+                  x={labelX}
                   y={firstBaseline}
                   textAnchor="middle"
                   dominantBaseline="central"
                   className={styles.label}
                 >
                   {lines.map((line, index) => (
-                    <tspan key={line} x={center.x} dy={index === 0 ? 0 : LINE_HEIGHT}>
+                    <tspan key={line} x={labelX} dy={index === 0 ? 0 : LINE_HEIGHT}>
                       {line}
                     </tspan>
                   ))}
                 </text>
-              </g>
+              </IdentityGroup>
             );
           })}
         </svg>

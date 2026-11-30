@@ -49,8 +49,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import {
   buildAvailabilityConfigFixture,
+  buildBriefingTableFixture,
   buildDepositsFixture,
   buildSlotsBody,
+  mockWalk,
 } from "./api-mocks.js";
 import { test as base, expect } from "./fixtures.js";
 
@@ -134,7 +136,7 @@ function briefingEntry(id: string, start: string, end: string, guestName: string
     occasion: null,
     seatingPreference: null,
     tableId: "tbl_e2e_001",
-    table: { id: "tbl_e2e_001", name: "Table 1", tableNumber: "1" },
+    table: buildBriefingTableFixture(),
     venueId: VENUE.id,
     createdAt: at("00:00"),
     updatedAt: at("00:00"),
@@ -561,6 +563,8 @@ for (const { route } of pages) {
           json: { data: explainTrace(serviceDate, partySize) },
         });
       });
+      // The walkthrough (#10474) replays one request through the gates; answer from the address.
+      await mockWalk(page, DAY);
       if (route === "availability/seasonal/:scheduleId") {
         // The edit form only renders for a schedule the venue's config holds (#10235); the
         // shared one-schedule config would baseline "These seasonal hours are no longer there".

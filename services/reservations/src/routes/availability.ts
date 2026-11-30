@@ -149,8 +149,9 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
           .send(createProblemDetails(400, "Bad Request", partySizeResult.error));
       }
 
+      // Anchored so parseInt can't truncate trailing garbage (e.g. "20abc", "15e2") into a false positive.
       const durationNum = duration ? parseInt(duration, 10) : undefined;
-      if (duration && (isNaN(durationNum!) || durationNum! < 15)) {
+      if (duration && (!/^\d+$/.test(duration) || isNaN(durationNum!) || durationNum! < 15)) {
         return reply
           .code(400)
           .send(

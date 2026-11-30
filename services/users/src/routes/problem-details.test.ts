@@ -4,7 +4,7 @@
  * Verifies that all 4xx/5xx responses from the users service carry the
  * required RFC 7807 fields: type, title, status, detail.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { ADMIN_JWT_PAYLOAD } from "../test/fixtures.js";
 
@@ -40,16 +40,19 @@ import { buildApp } from "../app.js";
 describe("Users service — RFC 7807 problem-details regression", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     process.env.AUTH_AUTHORITY = "https://test.auth0.com";
     process.env.AUTH_AUDIENCE = "https://api.test.com";
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   function assertProblemDetails(body: Record<string, unknown>) {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { buildApp } from "../app.js";
 import type { FastifyInstance } from "fastify";
 
@@ -58,7 +58,18 @@ describe("User Routes", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
+    process.env = {
+      ...originalEnv,
+      AUTH0_DOMAIN: "test.auth0.com",
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+    };
+    app = await buildApp({ logger: false });
+    await app.ready();
+  });
+
+  beforeEach(() => {
     process.env = {
       ...originalEnv,
       AUTH0_DOMAIN: "test.auth0.com",
@@ -69,14 +80,15 @@ describe("User Routes", () => {
       payload: mockJWTPayload,
       protectedHeader: { alg: "RS256" },
     } as never);
-    app = await buildApp({ logger: false });
-    await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
     process.env = originalEnv;
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   describe("GET /api/v1/users", () => {
@@ -241,30 +253,40 @@ describe("User Routes", () => {
     });
 
     it("has rate limiting configured at 20 req/min", async () => {
-      // Send 21 requests — the 21st should be rate-limited
-      const responses = [];
-      for (let i = 0; i < 21; i++) {
-        const response = await app.inject({
-          method: "POST",
-          url: "/api/v1/users",
-          headers: { authorization: "Bearer valid-token" },
-          payload: {
-            email: "not-an-email",
-          },
-        });
-        responses.push(response);
-      }
+      // This route's rate-limit bucket is shared across every request the
+      // suite-wide `app` handles, so a fresh instance is needed here to start
+      // the count at zero — the shared app would carry over requests already
+      // made by the other POST tests above and trip 429 before request 21.
+      const freshApp = await buildApp({ logger: false });
+      await freshApp.ready();
+      try {
+        // Send 21 requests — the 21st should be rate-limited
+        const responses = [];
+        for (let i = 0; i < 21; i++) {
+          const response = await freshApp.inject({
+            method: "POST",
+            url: "/api/v1/users",
+            headers: { authorization: "Bearer valid-token" },
+            payload: {
+              email: "not-an-email",
+            },
+          });
+          responses.push(response);
+        }
 
-      // First 20 return 400 (invalid email), 21st should be rate limited
-      for (let i = 0; i < 20; i++) {
-        const response = responses[i];
-        if (!response) throw new Error(`expected response at index ${i}`);
-        expect(response.statusCode).toBe(400);
+        // First 20 return 400 (invalid email), 21st should be rate limited
+        for (let i = 0; i < 20; i++) {
+          const response = responses[i];
+          if (!response) throw new Error(`expected response at index ${i}`);
+          expect(response.statusCode).toBe(400);
+        }
+        const twentyFirst = responses[20];
+        if (!twentyFirst) throw new Error("expected a 21st response");
+        expect(twentyFirst.statusCode).toBe(429);
+        expect(userService.create).not.toHaveBeenCalled();
+      } finally {
+        await freshApp.close();
       }
-      const twentyFirst = responses[20];
-      if (!twentyFirst) throw new Error("expected a 21st response");
-      expect(twentyFirst.statusCode).toBe(429);
-      expect(userService.create).not.toHaveBeenCalled();
     });
   });
 
@@ -373,7 +395,7 @@ describe("GET /api/v1/users/me", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH0_DOMAIN: "test.auth0.com",
@@ -384,10 +406,22 @@ describe("GET /api/v1/users/me", () => {
     await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  beforeEach(() => {
+    process.env = {
+      ...originalEnv,
+      AUTH0_DOMAIN: "test.auth0.com",
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+    };
+  });
+
+  afterEach(() => {
     vi.clearAllMocks();
     process.env = originalEnv;
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   it("returns user data for valid token with existing user", async () => {

@@ -17,6 +17,11 @@ import styles from "./Steps.module.css";
 export interface StepItem {
   label: string;
   description?: string;
+  /**
+   * Set `false` to show a step before `currentStep` as not complete (number, not check mark),
+   * for flows where earlier steps can be stopped or skipped. Defaults to complete.
+   */
+  completed?: boolean;
 }
 
 /**
@@ -69,7 +74,14 @@ export const Steps = forwardRef<HTMLDivElement, StepsProps>(
     return (
       <div ref={ref} className={containerClass} role="list" aria-label={messages.progressSteps}>
         {steps.map((step, i) => {
-          const state = i < currentStep ? "completed" : i === currentStep ? "current" : "upcoming";
+          const state =
+            i < currentStep
+              ? step.completed === false
+                ? "upcoming"
+                : "completed"
+              : i === currentStep
+                ? "current"
+                : "upcoming";
 
           const stepClass = cn(
             styles.step,

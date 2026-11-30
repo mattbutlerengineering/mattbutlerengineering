@@ -30,9 +30,11 @@ export function MenuQrDownload({ url, active, menuSlug }: MenuQrDownloadProps) {
   const [format, setFormat] = useState<QrFormat>("png");
   const [size, setSize] = useState<(typeof SIZES)[number]>("512");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
 
   const download = async () => {
     setBusy(true);
+    setError(false);
     try {
       // Lazy: keeps the generator out of the main entry chunk.
       const { default: QRCode } = await import("qrcode");
@@ -48,8 +50,13 @@ export function MenuQrDownload({ url, active, menuSlug }: MenuQrDownloadProps) {
         });
         const blobUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
         save(blobUrl, filename);
-        URL.revokeObjectURL(blobUrl);
+        // The browser's download manager reads the blob's bytes a moment
+        // after `click()` returns, not before — revoking synchronously can
+        // lose the only reference to the data and produce a broken file.
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 0);
       }
+    } catch {
+      setError(true);
     } finally {
       setBusy(false);
     }
@@ -63,6 +70,11 @@ export function MenuQrDownload({ url, active, menuSlug }: MenuQrDownloadProps) {
       {!active && (
         <Text variant="body" color="secondary">
           {t("menus.qr.draftHint")}
+        </Text>
+      )}
+      {error && (
+        <Text role="alert" variant="body" color="error">
+          {t("menus.qr.downloadFailed")}
         </Text>
       )}
       <Select

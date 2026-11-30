@@ -37,6 +37,9 @@ export const VenueTeamSchema = z.object({
 /** `PATCH /api/v1/venues/:id/team/members/:userSub`. */
 export const UpdateTeamMemberRoleRequestSchema = z.object({ role: TeamRoleSchema });
 
+/** The stored member after `PATCH /api/v1/venues/:id/team/members/:userSub`. */
+export const UpdatedTeamMemberSchema = z.object({ userSub: z.string(), role: TeamRoleSchema });
+
 /** `PATCH /api/v1/venues/:id/team`: the Host emergency-close grant. */
 export const UpdateVenueTeamRequestSchema = z.object({ hostEmergencyClose: z.boolean() });
 

@@ -83,6 +83,8 @@ export const ESCALATION_TITLE = "ui-quality: filing blocked by unknown labelled 
 const ESCALATION_LABELS = [LABEL.base, "needs-review"];
 
 const FINDING_TITLE = /^ui-quality: (\S+) (\S+) — (\S+) \(rubric v(\d+)\)$/;
+/** Any title this loop could have generated, at any rubric version or tell. */
+const FINDING_LIKE = /^ui-quality: /;
 const AGGREGATE_TITLE = /^ui-quality: (\S+) — (\S+) on multiple routes \(rubric v(\d+)\)$/;
 
 /**
@@ -129,7 +131,8 @@ function isDeclined(issue) {
  * current rubric version — and that key is not already carried by another
  * issue — is adopted under that key. A closed `not_planned` unknown issue is
  * never adopted or blocked: its title's key (if any) is recorded `declined`;
- * otherwise it is ignored. Any other unknown issue blocks filing, and asks
+ * otherwise it is ignored. A closed unknown issue (any reason) whose title is
+ * not shaped like a finding title is ignored too (#10661). Any other unknown issue blocks filing, and asks
  * for one escalation issue unless an open one already exists. Escalation
  * issues themselves are never unknown.
  *
@@ -170,10 +173,17 @@ export function reconcileLabelled(ledger, labelled, rubric) {
 
   const adopted = [];
   const blocked = [];
+  const ignored = [];
   for (const issue of candidates) {
     const parsed = availableKey(issue, adopted);
     if (parsed === null) {
-      if (!blocked.includes(issue.number)) blocked.push(issue.number);
+      // #10661: a closed issue whose title names no finding at all is another
+      // routine's work that borrowed the label — never ledger state. An open
+      // one, or a closed one whose key is merely taken/stale, still blocks.
+      const foreign =
+        String(issue.state).toLowerCase() === "closed" && !FINDING_LIKE.test(issue.title ?? "");
+      if (foreign) ignored.push(issue.number);
+      else if (!blocked.includes(issue.number)) blocked.push(issue.number);
       continue;
     }
     adopted.push({
@@ -184,7 +194,6 @@ export function reconcileLabelled(ledger, labelled, rubric) {
     });
   }
   const declined = [];
-  const ignored = [];
   for (const issue of declineCandidates) {
     const parsed = availableKey(issue, [...adopted, ...declined]);
     if (parsed === null) {

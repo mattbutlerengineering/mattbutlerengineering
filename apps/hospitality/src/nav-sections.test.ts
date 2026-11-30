@@ -59,6 +59,7 @@ describe("buildNavSections", () => {
           label: "Availability",
           action: { type: "route", path: "/availability" },
           badge: "1 of 3",
+          resource: "availability",
         },
       ]);
     });

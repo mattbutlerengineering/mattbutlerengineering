@@ -19,13 +19,24 @@ export { guestsEndpoints, GUESTS_PREFIX } from "./guests.js";
 export { availabilityConfigEndpoints, AVAILABILITY_CONFIG_PREFIX } from "./availability-config.js";
 export { holidayDecisionEndpoints } from "./holiday-decisions.js";
 export { accessTokenEndpoints } from "./access-tokens.js";
+export { depositEndpoints, DEPOSITS_PREFIX } from "./deposits.js";
 export { depositStatusEndpoints, RESERVATION_DEPOSIT_STATUS_PATH } from "./deposit-status.js";
 export { floorPlanSectionEndpoints, FLOOR_PLAN_SECTIONS_PREFIX } from "./floor-plan-sections.js";
 export { venueTeamEndpoints } from "./venue-team.js";
 export { menuEndpoints, MENUS_PREFIX } from "./menus.js";
+export { publicMenuEndpoints, PUBLIC_MENUS_PATH } from "./public-menus.js";
+export { briefingEndpoints, BRIEFING_PATH } from "./briefing.js";
+export {
+  reservationEventEndpoints,
+  ReservationEventSchema,
+  ReservationEventsQuerySchema,
+  RESERVATION_EVENTS_DEFAULT_LIMIT,
+  RESERVATION_EVENTS_MAX_LIMIT,
+} from "./reservation-events.js";
 export { floorPlanEndpoints, FLOOR_PLANS_PREFIX } from "./floor-plans.js";
 export { tableEndpoints, TABLES_PREFIX } from "./tables.js";
 export { waitlistEndpoints, WAITLIST_PREFIX } from "./waitlist.js";
+export { holdEndpoints, HOLDS_PREFIX, HOLD_SESSION_HEADER } from "./holds.js";
 export { venueGroupEndpoints, VENUE_GROUPS_PREFIX } from "./venue-groups.js";
 export {
   endOfServiceEndpoints,

@@ -1,8 +1,11 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, createElement, type ReactNode } from "react";
 import type { CommandItem } from "@mattbutlerengineering/rialto";
 import type { NavSection } from "../nav-sections.js";
 import type { NavAction } from "../nav-actions.js";
 import { useViewport } from "./useViewport.js";
+import { ResourceChip } from "../resource-identity/ResourceChip.js";
+import { UtilityIcon } from "../resource-identity/UtilityIcon.js";
+import type { ResourceId } from "../resource-identity/registry.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
 /* ── Types ──────────────────────────────────────── */
@@ -22,6 +25,15 @@ interface UseCommandPaletteResult {
 
 /* ── Helpers ────────────────────────────────────── */
 
+const ICON_SIZE = 20;
+
+/** A resource wears its chip; anything else the plain utility icon, keyed by its id. */
+function iconFor(id: string, resource: ResourceId | undefined): ReactNode {
+  return resource
+    ? createElement(ResourceChip, { resource, size: ICON_SIZE })
+    : createElement(UtilityIcon, { navId: id });
+}
+
 function sectionGroupName(section: NavSection): string {
   return section.label ?? "Navigation";
 }
@@ -36,6 +48,7 @@ function buildNavItems(
       id: item.id,
       label: item.label,
       group,
+      icon: iconFor(item.id, item.resource),
       onSelect: () => runAction(item.action),
     }));
   });
@@ -50,6 +63,7 @@ function buildActionItems(
       id: "action-new-reservation",
       label: "New Reservation",
       group: "Actions",
+      icon: iconFor("action-new-reservation", "reservation"),
       // Carries the intent the Reservations page reads on arrival (architecture § Amendment
       // 2026-09-04) — landing on the Timeline left the operator to find the button themselves.
       onSelect: () => runAction({ type: "route", path: "/reservations?new=true" }),
@@ -58,18 +72,21 @@ function buildActionItems(
       id: "action-walkin",
       label: "Walk-in guest",
       group: "Actions",
+      icon: iconFor("action-walkin", "walkIn"),
       onSelect: () => runAction({ type: "route", path: "/timeline?walkin=true" }),
     },
     {
       id: "action-new-floor-plan",
       label: "New Floor Plan",
       group: "Actions",
+      icon: iconFor("action-new-floor-plan", "floorPlan"),
       onSelect: () => runAction({ type: "route", path: availabilityPath({ view: "floorPlans" }) }),
     },
     {
       id: "action-toggle-theme",
       label: "Toggle Theme",
       group: "Actions",
+      icon: iconFor("action-toggle-theme", undefined),
       onSelect: toggleTheme,
     },
   ];

@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Routes, Route } from "react-router";
+import { Link, MemoryRouter, Routes, Route } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuth, useAccessToken } from "@mbe/auth/react";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
@@ -14,6 +14,7 @@ import { localeRuntime } from "../i18n/runtime.js";
 
 const SESSION_LAPSE_COPY = getSessionLapseCopy(localeRuntime.i18n.t);
 import { DashboardLayout } from "./DashboardLayout.js";
+import { PageHeader } from "./PageHeader.js";
 import { ChatPage } from "../pages/ChatPage.js";
 import React from "react";
 
@@ -59,6 +60,8 @@ vi.mock("../hooks/use-command-palette.js", () => ({
 }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  // The chips in the sidebar read the icon registry; no glyph is enough here.
+  getIcon: () => undefined,
   Banner: ({
     children,
     action,
@@ -162,7 +165,16 @@ describe("DashboardLayout", () => {
             <Route path="/" element={<DashboardLayout />}>
               <Route path="timeline" element={<div>Timeline Content</div>} />
               <Route path="guests" element={<div>Guests Content</div>} />
-              <Route path="floor-plans" element={<div>Floor Plans Content</div>} />
+              <Route
+                path="floor-plans"
+                element={
+                  <>
+                    <PageHeader title="Floor plans heading" />
+                    <Link to="/availability/hours?service=s1">to services</Link>
+                    <div>Floor Plans Content</div>
+                  </>
+                }
+              />
               <Route path="floor-plans/:id" element={<div>Floor Plan Editor</div>} />
               <Route path="reservations" element={<div>Reservations Content</div>} />
               <Route path="briefing" element={<div>Briefing Content</div>} />
@@ -171,7 +183,15 @@ describe("DashboardLayout", () => {
               <Route path="availability" element={<div>Availability Hub Content</div>} />
               <Route path="setup/hours" element={<div>Setup Hours Content</div>} />
               <Route path="chat" element={<ChatPage />} />
-              <Route path="availability/*" element={<div>Availability Content</div>} />
+              <Route
+                path="availability/*"
+                element={
+                  <>
+                    <PageHeader title="Availability heading" />
+                    <div>Availability Content</div>
+                  </>
+                }
+              />
               <Route path="*" element={<div>Not Found Content</div>} />
             </Route>
           </Routes>
@@ -361,9 +381,48 @@ describe("DashboardLayout", () => {
       expect(document.title).toBe("Settings · Hospitality");
     });
 
+    it("names the Explain page then the walk page in the breadcrumb of the walk address", () => {
+      renderLayout("/availability/explain/walk");
+      const crumbs = screen.getAllByTestId(/^breadcrumb-item-/).map((item) => item.textContent);
+      expect(crumbs).toEqual(["Home", "Availability", "Explain this day", "Walk a request"]);
+    });
+
+    it("titles the Explain page by its own name, not as details", () => {
+      renderLayout("/availability/explain");
+      expect(document.title).toBe("Explain this day · Hospitality");
+    });
+
     it("titles an unknown top-level path as not found, not as a details page", () => {
       renderLayout("/nope-xyz");
       expect(document.title).toBe("Page not found · Hospitality");
+    });
+  });
+
+  describe("resource identity scope", () => {
+    const scope = (container: HTMLElement) =>
+      container.querySelector<HTMLElement>("main [data-identity-scope]");
+
+    it("tints the page content with its resource and puts the chip in the header", () => {
+      const { container } = renderLayout("/floor-plans");
+      const wrapper = scope(container);
+      expect(wrapper?.getAttribute("data-identity")).toBe("place-3");
+      expect(wrapper?.querySelector('[data-resource="floorPlan"]')).not.toBeNull();
+    });
+
+    it("changes the wrapper's slot and the header chip when navigating Floor Plan to Services", async () => {
+      const { container } = renderLayout("/floor-plans");
+      expect(scope(container)?.getAttribute("data-identity")).toBe("place-3");
+      await userEvent.click(screen.getByText("to services"));
+      const wrapper = scope(container);
+      expect(wrapper?.getAttribute("data-identity")).toBe("offering-1");
+      expect(wrapper?.querySelector('[data-resource="service"]')).not.toBeNull();
+      expect(wrapper?.querySelector('[data-resource="floorPlan"]')).toBeNull();
+    });
+
+    it("resets to neutral on a utility page, with no chip in the header", () => {
+      const { container } = renderLayout("/settings");
+      expect(scope(container)?.getAttribute("data-identity")).toBe("none");
+      expect(scope(container)?.querySelector("[data-resource]")).toBeNull();
     });
   });
 

@@ -27,6 +27,7 @@ export default defineVitestConfig({
     "src/lib/logo-palette-canvas.test.ts",
     "src/components/timeline/seat-guest.test.ts",
     "src/components/booking-widget/formatDepositCancellationTerms.test.ts",
+    "src/utils/ics.test.ts",
   ],
   coverage: {
     include: ["src/**/*.ts", "src/**/*.tsx"],

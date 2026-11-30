@@ -9,7 +9,6 @@ import {
   Card,
   Divider,
   SegmentedControl,
-  Select,
   Skeleton,
   SkeletonGroup,
   Stack,
@@ -20,7 +19,7 @@ import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import { BookingWidget, WidgetLocaleScope, hasOperatingHours } from "../components/booking-widget";
-import { useVenues } from "../hooks/useVenues.js";
+import { useVenue } from "../contexts/VenueContext.js";
 import { highlightEmbedCode } from "./highlight-embed-code.js";
 import styles from "./BookingWidgetDemoPage.module.css";
 
@@ -98,26 +97,15 @@ function BookingWidgetDemoSkeleton() {
 export function BookingWidgetDemoPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { data: venues = [], isLoading, error, refetch } = useVenues({ limit: 50 });
-  const loadFailure = error ? describeApiError(error) : null;
-  const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
+  // The venue is the one picked in the side navigation, like every other page.
+  const { selectedVenue, selectedVenueId, isLoading, venuesError, refetchVenues } = useVenue();
+  const loadFailure = venuesError ? describeApiError(venuesError) : null;
   const [deviceFrame, setDeviceFrame] = useState("desktop");
-
-  // Auto-select first venue when venues load
-  const firstVenueId = venues[0]?.id ?? null;
-  const effectiveVenueId = selectedVenueId ?? firstVenueId;
-
-  const venueOptions = useMemo(() => venues.map((v) => ({ value: v.id, label: v.name })), [venues]);
-
-  const selectedVenue = useMemo(
-    () => venues.find((v) => v.id === effectiveVenueId) ?? null,
-    [venues, effectiveVenueId]
-  );
 
   const handleSetHours = useCallback(() => navigate(availabilityPath({ view: "hub" })), [navigate]);
 
   const embedCode = useMemo(() => {
-    const venueIdValue = effectiveVenueId ?? "YOUR_VENUE_ID";
+    const venueIdValue = selectedVenueId ?? "YOUR_VENUE_ID";
     const maxParty = selectedVenue?.settings?.maxPartySize ?? 8;
     return `<!-- embeddable widget — coming soon -->
 <!-- When available, add it to your website like this: -->
@@ -130,7 +118,7 @@ export function BookingWidgetDemoPage() {
     maxPartySize: ${maxParty},
   });
 </script>`;
-  }, [effectiveVenueId, selectedVenue]);
+  }, [selectedVenueId, selectedVenue]);
 
   if (isLoading) {
     return <BookingWidgetDemoSkeleton />;
@@ -156,31 +144,9 @@ export function BookingWidgetDemoPage() {
           title={t("widgetDemo.loadError")}
           error={loadFailure.detail}
           details={loadFailure.raw}
-          onRetry={refetch}
+          onRetry={refetchVenues}
         />
       )}
-
-      {/* Venue selector */}
-      <Card variant="flat" className={styles.venueSection}>
-        <Stack gap="sm">
-          <Text variant="label" color="primary">
-            {t("widgetDemo.selectVenue")}
-          </Text>
-          {venueOptions.length > 0 ? (
-            <Select
-              label={t("widgetDemo.venue")}
-              options={venueOptions}
-              value={effectiveVenueId ?? ""}
-              onChange={(value) => setSelectedVenueId(value)}
-              placeholder={t("widgetDemo.venuePlaceholder")}
-            />
-          ) : (
-            <Alert variant="info">{t("widgetDemo.noVenues")}</Alert>
-          )}
-        </Stack>
-      </Card>
-
-      <Divider />
 
       {/* Widget preview */}
       <section>
@@ -202,16 +168,17 @@ export function BookingWidgetDemoPage() {
             />
           </div>
 
-          <Card variant="flat" className={styles.previewCard}>
+          {/* The embedded widget is what a guest sees, so the preview wears no identity (none). */}
+          <Card variant="flat" className={styles.previewCard} data-identity="none">
             <div className={styles.deviceFrameWrapper}>
               <div
                 className={styles.deviceFrame}
                 style={{ maxInlineSize: DEVICE_WIDTHS[deviceFrame] }}
               >
-                {effectiveVenueId ? (
+                {selectedVenueId ? (
                   <WidgetLocaleScope followDashboardOnce>
                     <BookingWidget
-                      venueId={effectiveVenueId}
+                      venueId={selectedVenueId}
                       // The preview holds real slots through the public,
                       // slug-scoped route (#4487) — without the slug it could
                       // browse but never hold.
@@ -223,7 +190,7 @@ export function BookingWidgetDemoPage() {
                     />
                   </WidgetLocaleScope>
                 ) : (
-                  <Alert variant="info">{t("widgetDemo.preview.selectVenue")}</Alert>
+                  <Alert variant="info">{t("widgetDemo.noVenues")}</Alert>
                 )}
               </div>
               <Text variant="caption" color="tertiary" className={styles.frameSizeLabel}>

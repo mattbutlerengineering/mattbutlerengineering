@@ -1,20 +1,13 @@
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
-import type {
-  ReservationHold,
-  Reservation,
-  CreateHoldRequest,
-  ConfirmHoldRequest,
-  ApiResponse,
-  ProblemDetails,
-} from "@mbe/types";
 import {
   createProblemDetails,
+  holdEndpoints,
   titleForStatus,
-  createHoldBodyJsonSchema,
-  confirmHoldBodyJsonSchema,
+  HOLD_SESSION_HEADER,
 } from "@mbe/types";
 import { randomUUID } from "crypto";
 import { requireAuth } from "@mbe/auth/fastify";
+import { registerEndpoint } from "@mbe/service-bootstrap";
 import { TABLE_NOT_IN_VENUE_DETAIL } from "../services/table-venue.js";
 import { gateProblem } from "../services/assert-bookable.js";
 import type { DomainServices } from "../services/domain-services.js";
@@ -24,76 +17,19 @@ import { generateManageToken } from "./public-reservations.js";
 import { staffActor } from "../services/reservation-events.js";
 import { resolveGuestLink } from "../services/guest-link.js";
 
-// Session ID header name
-const SESSION_ID_HEADER = "x-session-id";
-
-// Schema for ReservationHold. Exported for the test pinning its `$id` to the
-// `ReservationHold#` ref endpoint definitions emit (`SHARED_RESPONSE_REFS`).
-export const HoldSchema = {
-  $id: "ReservationHold",
-  type: "object",
-  description: "A temporary hold on a reservation slot",
-  required: [
-    "id",
-    "venueId",
-    "tableId",
-    "date",
-    "startTime",
-    "endTime",
-    "partySize",
-    "sessionId",
-    "expiresAt",
-    "createdAt",
-  ],
-  properties: {
-    id: { type: "string", description: "Unique identifier for the hold" },
-    venueId: { type: "string", description: "ID of the venue" },
-    tableId: { type: "string", description: "ID of the held table" },
-    date: { type: "string", format: "date", description: "Reservation date" },
-    startTime: {
-      type: "string",
-      format: "date-time",
-      description: "Start time",
-    },
-    endTime: { type: "string", format: "date-time", description: "End time" },
-    partySize: { type: "integer", description: "Number of guests" },
-    sessionId: { type: "string", description: "Session identifier" },
-    expiresAt: {
-      type: "string",
-      format: "date-time",
-      description: "When the hold expires",
-    },
-    createdAt: {
-      type: "string",
-      format: "date-time",
-      description: "When the hold was created",
-    },
-  },
-} as const;
+type HoldIdRoute = { Params: { id: string } };
 
 /**
  * Gets or creates a session ID from the request.
  */
 function getSessionId(request: FastifyRequest): string {
-  const header = request.headers[SESSION_ID_HEADER];
+  const header = request.headers[HOLD_SESSION_HEADER];
   if (typeof header === "string" && header.length > 0) {
     return header;
   }
   // Generate a new session ID if not provided
   return randomUUID();
 }
-
-type HoldIdRoute = { Params: { id: string } };
-type CreateRoute = {
-  Body: CreateHoldRequest;
-  Reply: ApiResponse<ReservationHold> | ProblemDetails;
-};
-type GetRoute = HoldIdRoute & { Reply: ApiResponse<ReservationHold> | ProblemDetails };
-type ReleaseRoute = HoldIdRoute & { Reply: { success: boolean } | ProblemDetails };
-type ConfirmRoute = HoldIdRoute & {
-  Body: ConfirmHoldRequest;
-  Reply: (ApiResponse<Reservation> & { manageToken?: string }) | ProblemDetails;
-};
 
 /**
  * The venue owning the hold addressed by `:id`. `reservation_hold` has no RLS
@@ -114,6 +50,8 @@ const holdVenue = <RG extends HoldIdRoute>(
 
 /**
  * Authenticated (staff) hold routes, mounted under the api/v1 holds prefix.
+ * Each registers from its `holdEndpoints` definition (#9657), which declares the
+ * request schemas, the success response and every error status.
  *
  * Every route here requires a JWT (#4487) AND membership of the hold's venue
  * (ADR-020), declared through `venueScoped`: the create route reads the body's
@@ -129,9 +67,6 @@ const holdVenue = <RG extends HoldIdRoute>(
 export const holdRoutes: FastifyPluginAsync = async (fastify) => {
   const { holdService } = fastify.services;
 
-  // Register schemas
-  fastify.addSchema(HoldSchema);
-
   // Opportunistic cleanup hook. A failed sweep is maintenance, not the
   // caller's request: log it and carry on rather than answer 500.
   fastify.addHook("onRequest", async (request) => {
@@ -144,47 +79,18 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // POST / - Create a hold
-  fastify.post<CreateRoute>(
-    "/",
-    {
-      preHandler: requireAuth,
-      config: {
-        rateLimit: {
-          max: 20,
-          timeWindow: "1 minute",
-        },
-      },
-      schema: {
-        summary: "Create a reservation hold",
-        operationId: "createHold",
-        description:
-          "Create a temporary hold on a time slot. The hold expires after 10 minutes (configurable per venue). " +
-          "Pass a session ID via the x-session-id header to track your holds.",
-        tags: ["Holds"],
-        headers: {
-          type: "object",
-          properties: {
-            [SESSION_ID_HEADER]: {
-              type: "string",
-              description: "Session identifier. If not provided, one will be generated.",
-            },
-          },
-        },
-        body: createHoldBodyJsonSchema,
-        response: {
-          201: {
-            type: "object",
-            properties: {
-              data: { $ref: "ReservationHold#" },
-            },
-          },
-          400: { $ref: "Error#" },
-          403: { $ref: "Error#" },
-          409: { $ref: "Error#" },
-        },
-      },
+  registerEndpoint(fastify, holdEndpoints.create, {
+    docs: {
+      summary: "Create a reservation hold",
+      operationId: "createHold",
+      description:
+        "Create a temporary hold on a time slot. The hold expires after 10 minutes (configurable per venue). " +
+        "Pass a session ID via the x-session-id header to track your holds.",
+      tags: ["Holds"],
     },
-    venueScoped<CreateRoute>({ venue: "body" }, async (request, reply) => {
+    preHandler: requireAuth,
+    config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+    handler: venueScoped({ venue: "body" }, async (request, reply) => {
       const sessionId = getSessionId(request);
       const result = await holdService.create(request.body, sessionId);
 
@@ -215,45 +121,26 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       // Set the session ID header in response
-      reply.header(SESSION_ID_HEADER, sessionId);
+      reply.header(HOLD_SESSION_HEADER, sessionId);
       return reply.code(201).send({ data: result.hold! });
-    })
-  );
+    }),
+  });
 
   // GET /:id - Get hold status
-  fastify.get<GetRoute>(
-    "/:id",
-    {
-      // Issue #4487: the per-IP cap runs BEFORE requireAuth so anonymous
-      // 401-probing is bounded too, as a preHandler ON TOP of the service-wide
-      // 100/min onRequest limiter. Deliberately NOT a route-level
-      // config.rateLimit — that would replace the global limiter and (#4492)
-      // leave stages before the preHandler with no bound at all.
-      preHandler: [publicRateLimitHook, requireAuth],
-      schema: {
-        summary: "Get hold status",
-        operationId: "getHold",
-        description: "Get the status of a reservation hold. Returns 404 if the hold has expired.",
-        tags: ["Holds"],
-        params: {
-          type: "object",
-          required: ["id"],
-          properties: {
-            id: { type: "string", description: "Hold ID" },
-          },
-        },
-        response: {
-          200: {
-            type: "object",
-            properties: {
-              data: { $ref: "ReservationHold#" },
-            },
-          },
-          404: { $ref: "Error#" },
-        },
-      },
+  registerEndpoint(fastify, holdEndpoints.get, {
+    docs: {
+      summary: "Get hold status",
+      operationId: "getHold",
+      description: "Get the status of a reservation hold. Returns 404 if the hold has expired.",
+      tags: ["Holds"],
     },
-    venueScoped<GetRoute>(
+    // Issue #4487: the per-IP cap runs BEFORE requireAuth so anonymous
+    // 401-probing is bounded too, as a preHandler ON TOP of the service-wide
+    // 100/min onRequest limiter. Deliberately NOT a route-level
+    // config.rateLimit — that would replace the global limiter and (#4492)
+    // leave stages before the preHandler with no bound at all.
+    preHandler: [publicRateLimitHook, requireAuth],
+    handler: venueScoped(
       { venue: holdVenue(holdService, "Hold not found or expired") },
       async (request, reply) => {
         const hold = await holdService.getById(request.params.id);
@@ -266,59 +153,31 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
 
         return { data: hold };
       }
-    )
-  );
+    ),
+  });
 
   // DELETE /:id - Release a hold
-  fastify.delete<ReleaseRoute>(
-    "/:id",
-    {
-      // See the GET /:id comment — per-IP cap, then auth, on top of the global limiter.
-      preHandler: [publicRateLimitHook, requireAuth],
-      schema: {
-        summary: "Release a hold",
-        operationId: "releaseHold",
-        description:
-          "Release a reservation hold. Requires the same session ID that created the hold.",
-        tags: ["Holds"],
-        headers: {
-          type: "object",
-          required: [SESSION_ID_HEADER],
-          properties: {
-            [SESSION_ID_HEADER]: {
-              type: "string",
-              description: "Session identifier used when creating the hold",
-            },
-          },
-        },
-        params: {
-          type: "object",
-          required: ["id"],
-          properties: {
-            id: { type: "string", description: "Hold ID" },
-          },
-        },
-        response: {
-          200: {
-            type: "object",
-            properties: {
-              success: { type: "boolean" },
-            },
-          },
-          401: { $ref: "Error#" },
-          404: { $ref: "Error#" },
-        },
-      },
+  registerEndpoint(fastify, holdEndpoints.release, {
+    docs: {
+      summary: "Release a hold",
+      operationId: "releaseHold",
+      description:
+        "Release a reservation hold. Requires the same session ID that created the hold.",
+      tags: ["Holds"],
     },
-    venueScoped<ReleaseRoute>(
+    // See the GET /:id comment — per-IP cap, then auth, on top of the global limiter.
+    preHandler: [publicRateLimitHook, requireAuth],
+    handler: venueScoped(
       { venue: holdVenue(holdService, "Hold not found or not owned by this session") },
       async (request, reply) => {
-        const sessionId = request.headers[SESSION_ID_HEADER];
+        const sessionId = request.headers[HOLD_SESSION_HEADER];
 
         if (typeof sessionId !== "string" || sessionId.length === 0) {
           return reply
             .code(401)
-            .send(createProblemDetails(401, "Unauthorized", `Missing ${SESSION_ID_HEADER} header`));
+            .send(
+              createProblemDetails(401, "Unauthorized", `Missing ${HOLD_SESSION_HEADER} header`)
+            );
         }
 
         const released = await holdService.release(request.params.id, sessionId);
@@ -333,67 +192,32 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
 
         return { success: true };
       }
-    )
-  );
+    ),
+  });
 
   // POST /:id/confirm - Convert hold to reservation
-  fastify.post<ConfirmRoute>(
-    "/:id/confirm",
-    {
-      // See the GET /:id comment — per-IP cap, then auth, on top of the global limiter.
-      preHandler: [publicRateLimitHook, requireAuth],
-      schema: {
-        summary: "Confirm a hold and create reservation",
-        operationId: "confirmHold",
-        description:
-          "Convert a hold into a confirmed reservation. Requires the same session ID that created the hold. " +
-          "At least one of guestName, guestEmail, or guestPhone should be provided.",
-        tags: ["Holds"],
-        headers: {
-          type: "object",
-          required: [SESSION_ID_HEADER],
-          properties: {
-            [SESSION_ID_HEADER]: {
-              type: "string",
-              description: "Session identifier used when creating the hold",
-            },
-          },
-        },
-        params: {
-          type: "object",
-          required: ["id"],
-          properties: {
-            id: { type: "string", description: "Hold ID" },
-          },
-        },
-        body: confirmHoldBodyJsonSchema,
-        response: {
-          201: {
-            type: "object",
-            properties: {
-              data: { $ref: "Reservation#" },
-              manageToken: {
-                type: "string",
-                description: "Self-service token for managing/cancelling this reservation",
-              },
-            },
-          },
-          400: { $ref: "Error#" },
-          401: { $ref: "Error#" },
-          404: { $ref: "Error#" },
-          409: { $ref: "Error#" },
-        },
-      },
+  registerEndpoint(fastify, holdEndpoints.confirm, {
+    docs: {
+      summary: "Confirm a hold and create reservation",
+      operationId: "confirmHold",
+      description:
+        "Convert a hold into a confirmed reservation. Requires the same session ID that created the hold. " +
+        "At least one of guestName, guestEmail, or guestPhone should be provided.",
+      tags: ["Holds"],
     },
-    venueScoped<ConfirmRoute>(
+    // See the GET /:id comment — per-IP cap, then auth, on top of the global limiter.
+    preHandler: [publicRateLimitHook, requireAuth],
+    handler: venueScoped(
       { venue: holdVenue(holdService, "Hold not found") },
       async (request, reply, { venueId }) => {
-        const sessionId = request.headers[SESSION_ID_HEADER];
+        const sessionId = request.headers[HOLD_SESSION_HEADER];
 
         if (typeof sessionId !== "string" || sessionId.length === 0) {
           return reply
             .code(401)
-            .send(createProblemDetails(401, "Unauthorized", `Missing ${SESSION_ID_HEADER} header`));
+            .send(
+              createProblemDetails(401, "Unauthorized", `Missing ${HOLD_SESSION_HEADER} header`)
+            );
         }
 
         // A picked guest must belong to the hold's venue; unknown and foreign ids
@@ -425,7 +249,7 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         if (!result.success) {
-          const statusMap: Record<string, number> = {
+          const statusMap: Record<string, 403 | 404 | 409 | 410 | 422> = {
             NOT_FOUND: 404,
             EXPIRED: 410,
             SESSION_MISMATCH: 403,
@@ -460,6 +284,6 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
 
         return reply.code(201).send({ data: result.reservation, manageToken });
       }
-    )
-  );
+    ),
+  });
 };

@@ -1065,9 +1065,13 @@ describe("POST /api/v1/stripe/webhook", () => {
     it("still flips to failed when the live refund is the event's own", async () => {
       payments.respond("findDepositRefund", () => ({ id: "re_1", amount: 1000 }));
 
-      await post(ours);
+      const response = await post(ours);
 
-      expect(mockOutcomeUpdateMany).toHaveBeenCalled();
+      expect(response.statusCode).toBe(200);
+      expect(mockOutcomeUpdateMany).toHaveBeenCalledWith({
+        where: { reservationId: "res_closure", refund: "done" },
+        data: { refund: "failed" },
+      });
     });
 
     it("answers 500 while the outcome is still pending so Stripe redelivers", async () => {

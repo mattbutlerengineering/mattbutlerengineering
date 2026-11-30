@@ -62,10 +62,6 @@
   border-block-end: 1px solid var(--rialto-border);
 }
 
-.itemSoldOut {
-  opacity: 0.7;
-}
-
 .itemText {
   display: grid;
   gap: var(--rialto-space-xs);
@@ -74,6 +70,17 @@
 .price {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Dimming applies directly to the name/description/price, never to an
+ * ancestor of .soldOut: CSS opacity composites a whole subtree as one layer,
+ * so a parent opacity would mute the badge's contrast-checked accent/
+ * on-accent pair too, and the badge's own full opacity couldn't undo it.
+ */
+.itemSoldOut .itemText > span:not(.soldOut),
+.itemSoldOut .price {
+  opacity: 0.7;
 }
 
 .soldOut {

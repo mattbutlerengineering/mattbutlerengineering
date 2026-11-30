@@ -1,4 +1,5 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
+import type { ProblemDetails } from "../api.js";
 import { z } from "zod";
 import { floorPlanSectionEndpoints, FLOOR_PLAN_SECTIONS_PREFIX } from "./floor-plan-sections.js";
 import {
@@ -8,7 +9,6 @@ import {
   type EndpointRouteGeneric,
   type EndpointSuccess,
 } from "./define.js";
-import type { ProblemDetails } from "../api.js";
 import {
   FloorPlanSectionSchema,
   TableSchema,
@@ -60,18 +60,19 @@ function _typeLevelAssertions(): void {
     query: { venueId: string };
     body: { tableIds: string[] };
   }>();
-  // A body-less 204 declares no Reply, so the route's 404 problem still type-checks.
-  expectTypeOf<EndpointRouteGeneric<typeof e.delete>>().toEqualTypeOf<{
-    Params: { sectionId: string };
-    Querystring: { venueId: string };
-  }>();
-  expectTypeOf<EndpointRouteGeneric<typeof e.assignTables>["Reply"]>().toEqualTypeOf<
-    { data: Table[] } | ProblemDetails
-  >();
+  // A body-less 204 maps to `undefined`, so `reply.code(204).send()` type-checks.
+  expectTypeOf<EndpointRouteGeneric<typeof e.delete>["Reply"][204]>().toEqualTypeOf<undefined>();
+  expectTypeOf<
+    EndpointRouteGeneric<typeof e.assignTables>["Reply"][keyof EndpointRouteGeneric<
+      typeof e.assignTables
+    >["Reply"]]
+  >().toEqualTypeOf<{ data: Table[] } | ProblemDetails>();
 
   // A handler reply that mismatches the declared schema fails tsc: a list of
   // sections is not the list of tables an assignment answers.
-  type AssignReply = EndpointRouteGeneric<typeof e.assignTables>["Reply"];
+  type AssignReply = EndpointRouteGeneric<
+    typeof e.assignTables
+  >["Reply"][keyof EndpointRouteGeneric<typeof e.assignTables>["Reply"]];
   const sections = {} as { data: FloorPlanSection[] };
   // @ts-expect-error — sections are not tables
   const _wrongSchema: AssignReply = sections;
@@ -113,9 +114,10 @@ describe("floorPlanSectionEndpoints", () => {
     expect(e.delete.responses[204].body).toBeNull();
   });
 
-  it("declares no error status: the routes declared none, so problem bodies stay unserialized", () => {
+  it("declares every error status as a problem response, so an undeclared status fails tsc", () => {
     for (const def of Object.values(e)) {
-      expect(Object.keys(def.responses)).toHaveLength(1);
+      const responses = Object.values(def.responses);
+      expect(responses.filter((r) => !("kind" in r))).toHaveLength(1);
     }
   });
 

@@ -1,6 +1,8 @@
 import type { AvailabilityConfig } from "@mbe/types";
 import { availabilityPath, isTodaysPage, parseAvailabilityEntry } from "../availability-address.js";
 import { visibleSchedules } from "../superseded-schedules.js";
+import type { ResourceId } from "../../../resource-identity/registry.js";
+import { resourceForAddress } from "../../../resource-identity/resource-for-path.js";
 
 /**
  * The Availability rail (#9944): every Availability screen as one tree, time first (the rules, in
@@ -33,6 +35,8 @@ export interface RailNode {
   readonly label: RailLabel;
   readonly to: string;
   readonly children?: readonly RailNode[];
+  /** The resource the node's address is about; set by `buildAvailabilityRail`. */
+  readonly resource?: ResourceId;
 }
 
 export interface RailGroup {
@@ -84,7 +88,21 @@ function seasonalSchedules(config: AvailabilityConfig, serviceDate: string): Rai
     }));
 }
 
+const withResource = (node: RailNode): RailNode => {
+  const resource = resourceForAddress(node.to);
+  const children = node.children?.map(withResource);
+  return {
+    ...node,
+    ...(resource && { resource }),
+    ...(children && { children }),
+  };
+};
+
 export function buildAvailabilityRail(input: RailInput): RailGroup[] {
+  return railGroups(input).map((group) => ({ ...group, nodes: group.nodes.map(withResource) }));
+}
+
+function railGroups(input: RailInput): RailGroup[] {
   const { config, serviceDate, floorPlans, isManager } = input;
   const managerOnly: RailNode[] = isManager
     ? [

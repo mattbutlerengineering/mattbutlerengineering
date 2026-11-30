@@ -21,6 +21,24 @@
   }
 }
 
+/* ── Identity edge ───────────────────────────────
+   A 4px inline-start strip painted by the nearest [data-identity] scope (the card's own `identity`
+   prop, else the page's). A pseudo-element, not a border or inset shadow: it is absolutely
+   positioned inside the card's existing 1px border, so it takes no layout space. With no scope, or
+   data-identity="none", the token is unset and the strip is transparent. */
+.card::before,
+.flat::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 4px;
+  background: var(--rialto-identity-edge, transparent);
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+  pointer-events: none;
+}
+
 /* ── Glass variant ───────────────────────────── */
 .glass {
   composes: glass from "../../styles/surfaces.module.css";

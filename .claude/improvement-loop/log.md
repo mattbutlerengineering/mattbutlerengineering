@@ -1,77 +1,3 @@
-## 2026-11-15 — mbe-evening (implement-queue)
-
-Phase 0 preflight: `main` green (0 failures in last 5 `gh run list` entries; `CI Gate` present and `success` on head `c581f21`). No `in-progress` issues from another session. None of the 6 open PRs belong to this queue (3 are `auto-merge`-labeled metrics/audit PRs from other automations with no linked issue; the other 3 carry `needs-review` and close issues that don't carry this queue's state labels) — nothing to gate or merge-train this run.
-
-Phase 1 claim: **0 issues claimed.** The only `ready` issue (#8864, "Availability hierarchy") still carries `needs-human` and is still a product/design call ("redefine what it actually is"), not independently implementable — same correct hold as yesterday. No batch composed, no workers dispatched, no worktrees cut, no `metrics/queue-telemetry.jsonl` rows to persist this iteration.
-
-Phase 4: no worktrees present (`.claude/worktrees/` doesn't exist), no merge-train locks were acquired, working tree clean — nothing to reap or persist.
-
-## 2026-11-15 — mbe-evening (progress-tracker)
-
-### Metrics
-
-| Metric                                                    | Value                                                                  | Band                     |
-| --------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------ |
-| Created (7d, audit+ci-fix)                                | 55 (20 audit + 35 ci-fix)                                              | —                        |
-| Closed (7d, audit+ci-fix)                                 | 46 (16 audit + 30 ci-fix)                                              | —                        |
-| Closure Rate                                              | 83.6%                                                                  | Green (>80%)             |
-| Time-to-Close (mean)                                      | ~14.3h                                                                 | Green (<24h)             |
-| Agent Success (has-pr/(has-pr+failed), snapshot)          | 4/5 = 80%                                                              | Green (>70%)             |
-| CI Pass (main, last 20 runs, skipped excluded)            | 16/16 completed non-skipped = 100%                                     | Green                    |
-| Queue (ready, open)                                       | 1 (#8864, held on `needs-human`)                                       | Green (<5)               |
-| Stale (ready>7d)                                          | 0 (#8864 created 2026-11-13, ~1.5d old)                                | Green                    |
-| Blocked (agent-failed, open)                              | 1 (#8566, now also `stealable` — see below)                            | Red (target 0, 1 open)   |
-| Skipped (agent-skip, open)                                | 0                                                                      | Green                    |
-| Daily/7d Spend (attributed, `agent-spend/sessions.jsonl`) | $0 today, $2.44 (7d, 6 sessions)                                       | Green                    |
-| Queue worker usage (7d, `queue-telemetry.jsonl`)          | 7 sessions, 1,235,590 tokens, **cost unknown** (67 rows missing usage) | not $0 — unattributed    |
-| Cost/Issue (attributed $ only, lower bound)               | $2.44 / 46 ≈ $0.05                                                     | Green (<$2, undercounts) |
-
-### Patterns
-
-- **Nothing to claim, for a legitimate reason, 2nd day running.** #8864 is still the sole `ready` issue and still `needs-human`. Same correct hold as 2026-11-14's entry — a design call, not a queue failure.
-- **`auto-retry-stale.mjs` would have re-queued a `stealable` (twice-failed) issue.** #8566 was auto-retried by this same routine yesterday (2026-11-14T01:15), failed its second attempt within hours (2026-11-14T05:39, now carries `stealable` — "needs a different approach" per the Labels table), and `node scripts/auto-retry-stale.mjs --dry-run` today selected it for a _third_ attempt — because `selectStaleForRetry` gates on the issue's `createdAt` (2026-11-09, permanently >3 days old), never on the most recent `agent-failed` transition, and never checks for `stealable` at all. Did not run the real retry: `stealable` already blocks #8566 from `implement-queue` Phase 1 claiming regardless, so re-queuing it to `ready` would misrepresent its state and burn a third mechanical attempt on an issue the system already flagged as needing a different approach. Filed **#8874** (`meta-improvement`) with the full timeline and a two-part fix (exclude `stealable`; measure staleness from the label transition, not `createdAt`).
-- No open-PR label hygiene issues observed this run (unlike 2026-11-14's stale `has-pr` note — not re-checked in detail today since Phase 0 already classified all 6 open PRs as foreign).
-- Reverts (7d): 1 — within the >3/week alarm threshold, no action needed.
-
-### Recommendations
-
-- #8864 still needs a human product decision before it can be decomposed into `ready` agent work; correctly held, not stuck.
-- #8566 needs a human to pick a different approach (per its own `stealable` label) rather than another automated retry; left `agent-failed`+`stealable` this run.
-- `auto-retry-stale.mjs`'s staleness measure should move off `createdAt` before the next scheduled fire re-selects #8566 again (#8874).
-- 1 of 2 `meta-improvement`/run filed this run (#8874); auto-retry budget (max 2/run) left fully unused — correctly, since the only candidate needed a bug fix, not a retry.
-
-### Skipped Issues
-
-0 open `agent-skip` issues — nothing to review.
-
-### Auto-retry
-
-0 issues re-queued this run (see Patterns: the one candidate, #8566, is `stealable` and was deliberately not retried — tracked as #8874 instead).
-
-## 2026-11-15
-
-**queueEfficiency:** composite 0.917 (baseline n/a) — healthy
-**Difficulty distribution:** size:s:18, size:m:11, size:xs:19, size:xl:6, size:l:10
-**Issues filed:** 0
-
-## 2026-11-15 — mbe-ui-quality
-
-- **State:** `state.mjs checkout` source `branch` (ui-quality/ledger @ ebdeb0b, merged origin/main 0142a94, 0 conflicts resolved).
-- **Builds:** all green — `@mbe/cli...`, `@mattbutlerengineering/rialto`, and all three apps. No `unreachable:build` rows.
-- **Routes:** 40 due / 40 captured / 40 audited (rialto-web 39, hospitality 1, marketing 0 due). 24 rows `unreachable:auth`, never captured. **Unjudged: 0. Dropped tells: 0.**
-- **Browser:** resolved (`/opt/pw-browsers/chromium_headless_shell-1243/...`). No `blocker: no-browser`.
-- **Mechanical findings:** 2 — `accessibility/axe-serious` on rialto-web `demos/dashboard` (color-contrast, 1 node) and `demos/telemetry` (color-contrast, 4 nodes).
-- **Judged findings:** 2 raised — `agent-built/inter-headline` on hospitality `i/:token` (headline and body in the system sans, not the rialto display face) and `agent-built/gray-card-border` on rialto-web `demos/drivers/:id` (stat tiles are a bordered card wrapping an identically bordered inner box). **Both dropped by the plan** because the calibration stamp is `stale` — intended behaviour, not a pipeline fault.
-- **Calibration stamp: `stale`.** `calibration-status --model-id claude-opus-5` exited 3; `rate.mjs pairs --calibration` exited 2 — `docs/ui-quality/calibration.json` still has no labelled pairs (Verify-owned: Matt labels ≥ 10 pairs once). Logged, not retried. Re-queried after: still `stale`, so rating proceeded under the "exit 3 that calibration could not clear" branch.
-- **Rating:** 8 pairs judged and recorded (`rate.mjs record`: hospitality 0, rialto-web 5). Against the two dashboard references (shadcn, tremor) the hospitality invite page lost both pairs; against the two component-docs references (Mantine, Chakra) the rialto-web folds won all six.
-- **Issues:** 0 created, **1 reopened (#7268**, rialto-web demos/telemetry axe-serious — recurred), 0 commented, 1 skipped (#6422, already open). Reopened issue still carries `ui-quality`; no filing stop triggered.
-- **Seeds:** 0 appended to `docs/backlog.md` (no P2 overflow).
-- **Fix PR:** none — no action carried `fix_pr_candidate: true`.
-- **P1 breaches escalated:** 0 (0 open `ui-quality:p1` issues).
-- **Coverage before this fire:** 100% (137/137 routes), not provisional. Unchanged after.
-- **Pipeline bugs:** none. Checkpoint commit pushed to `ui-quality/ledger` before the P1 step, as required.
-- **Observed but not filable (no rubric tell covers it):** the cookie-consent banner overflows its container at 375px on every rialto-web route that shows it — its text wraps into a narrow column that paints on top of the page content behind it (seen on `demos/dashboard`, `demos/telemetry`, `demos/auth-flow`, `demos/drivers`, `demos/drivers/:id`, `demos/drivers/:id/edit`, `demos/drivers/new`, `demos/layouts`, `demos/session-expired`). axe does not flag it and rubric v1 has no overlap/overflow tell, so the judge could not name it. Worth a human look, and a candidate for a `rubric_version` bump proposal.
-
 ## 2026-11-15 — mbe-learning-loop
 
 **Sensors:** 17/18 available
@@ -1308,3 +1234,68 @@ Phase 3/4: no merge train (nothing enqueued). Worktree reap: 1 examined, 0 eligi
 **Coverage before this fire:** 100% (146/146), `coverage.mjs` exit 0. After `ledger.mjs record`: 100% (146/146).
 
 **Blockers / pipeline bugs:** none. Browser resolved (`chrome-headless-shell`), all three capture runs passed.
+
+## 2026-11-29 — mbe-learning-loop
+
+**Sensors:** 19/19 available
+**Regressions:** 1 detected, 0 new issues created, 0 fix PRs opened
+**Verifications:** 5 checked, 5 verified, 0 failed (reopened)
+**Skill proposals:** 0 (not Friday)
+**Threshold notes:** threshold-tuner reports no adjustments needed; AI issue feedback budget for `sentry` halved to 1 (>40% rejected, 1/1 historical)
+
+**Regression triage (per `docs/routines/fix-protocol.md`):**
+
+- `queueEfficiency.review_coverage_trend`: 0.583 → 0.294 (-0.289) [high]. Root-caused: `scripts/collect-queue-telemetry-from-github.mjs` crashed with `spawnSync gh ENOBUFS` on the once-daily `metrics-collectors.yml` run (`continue-on-error: true` hid it), so the telemetry backfill appended zero rows while merge volume kept climbing (332 agent PRs in the trailing 7 days by this fire, 185 with no telemetry row at all). Confirmed already fixed and merged: PR #10564 (raised `execFileSync` maxBuffer 1 MiB → 64 MiB), tracked by open issue #10536 (labelled `blocked`, correctly awaiting verification from the next successful `metrics-collectors.yml` run). No duplicate fix PR or issue filed — the backstop hadn't run yet today (last run 2026-11-28T19:00Z; today's 11:29 UTC cron is ~8h overdue, within the known GH Actions scheduling-lag tolerance). Attempted to dispatch the workflow manually to speed up verification; denied by the auto-mode classifier as a destructive/unwanted action, so left to the scheduled cron and the next routine fire to verify.
+
+## 2026-11-30 — mbe-evening (implement-queue + progress-tracker)
+
+### Implement-queue iteration
+
+Phase 0: main green (`CI Gate` success on `c3118b76`), `main-strictness` `strict: true`, base fresh (0 commits behind `origin/main`, ~0h old). Reconcile (`scripts/reconcile-issue-states.mjs check`): 0 stateless, 0 `has-pr`-closed-unmerged, 0 `has-pr`-merged, 0 `has-pr`-no-linked-PR. 1 open PR in the repo (`#10658`, docs-only floor-plan-chat decompose artifacts) — foreign to this queue (its own body: "Refs #10620 (does not close it)"), reported and left untouched. 2 `in-progress` issues belonging to other in-flight work (`#10645` feat(hospitality) drill-in sidebar, `#10626` metrics-collection-stale investigation), both updated within the last hour — active, not leaked.
+
+Phase 1: 17 `ready` issues at claim time. Dropped mechanically: 3 `tracking` (meta, not implementable units: `#10486`, `#10180`, `#10009`). Dropped on judgment: 8 carry `deferred` (the area:reservations availability-schedule-redesign chain `#10478`-`#10485`; `#10478`'s own body: "Not started; needs the Owner's go before it is labelled `ready`" — label looks leaked, not re-labelled here), 5 carry `blocked` on a named, unmet precondition (`#10536` queueEfficiency regression awaiting manual tuning per its own body; `#10408` CI-latency ADR-036 work; `#9834` Hospitality-E2E-required-check change, explicit "do not start before" streak precondition not yet met; `#9704` visual-baseline retirement awaiting #9701/#9702 plus a 14-day silent window; `#9670` explicitly "not drain-eligible... needs a local session"). The one remaining issue, `#9473` (spike(hospitality): onboarding kill test, priority:high, feature, its named dependency `#9437` already merged), carries no explicit blocker, but its title and acceptance criteria call for running the chat "against production" and making a pass/fail judgment call on live model output — skipped rather than dispatched to an unattended TDD worktree worker. **Claimed: 0 of 17.** No workers dispatched.
+
+Phase 2/3/4: nothing to implement or gate; no merge train. Worktree reap: none present (`.claude/worktrees/` absent). Telemetry: no rows to append (0 issues claimed). `node scripts/metrics-data.mjs push -m "chore(metrics): queue telemetry 2026-11-30"` → "Nothing to push." Circuit breaker: not triggered. Issues claimed: 0. PRs opened: 0. PRs merged: 0. Failures: 0.
+
+**Needs Owner attention:** `#10478`-`#10485` carry both `ready` and `deferred`, and at least `#10478`'s own body contradicts the `ready` label outright — not re-labelled by this session (label hygiene is the Owner's or a dedicated audit's call, not a nightly drain decision). `#9473` needs an explicit call on whether an unattended worker may run live chat/model calls against production for a kill test, and at what cost ceiling. `#10658` (foreign PR) needs its own driver to pick it back up — not touched here.
+
+### Metrics (7d; `audit`+`ci-fix` labels unless noted)
+
+| Metric                 | Value                                                                                                                                                                                                | Status                                                                                                 |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Created (7d)           | 116                                                                                                                                                                                                  | -                                                                                                      |
+| Closed (7d)            | 119                                                                                                                                                                                                  | -                                                                                                      |
+| Closure Rate           | 119/116 = 102.6%                                                                                                                                                                                     | 🟢 Green (>80%)                                                                                        |
+| Time-to-Close          | mean 27.5h (n=119)                                                                                                                                                                                   | 🟡 Yellow (24-72h)                                                                                     |
+| Agent Success          | has-pr/(has-pr+agent-failed), open snapshot = 0/(0+0)                                                                                                                                                | n/a — no open `has-pr` or `agent-failed` right now (clean snapshot, not a trend claim)                 |
+| CI Pass                | 16/16 settled of last 20 main pushes = 100% (4 skipped/non-terminal excluded)                                                                                                                        | 🟢 Green (>95%)                                                                                        |
+| Queue (ready)          | 17                                                                                                                                                                                                   | 🔴 Red (>10) — see Patterns: all 17 turned out not drain-eligible this cycle, not a real backlog of 17 |
+| Stale (ready>7d)       | 0                                                                                                                                                                                                    | 🟢 Green                                                                                               |
+| Blocked (agent-failed) | 0                                                                                                                                                                                                    | 🟢 Green                                                                                               |
+| Skipped (agent-skip)   | 0                                                                                                                                                                                                    | 🟢 Green                                                                                               |
+| Reverts (7d)           | 1                                                                                                                                                                                                    | 🟢 Green (<3/week)                                                                                     |
+| Daily/7d Spend         | agentCost sensor: $1.82 attributed (7d, 5 `mbe agent run` sessions) + 303 queue-worker telemetry rows / 924,074 tokens, all with `cost_usd: null` — queue-worker cost portion is **unknown**, not $0 | n/a — see Patterns                                                                                     |
+| Cost/Issue             | not computable — 7d spend is partly unknown (queue-worker `cost_usd` gap, #5885)                                                                                                                     | n/a                                                                                                    |
+
+### Patterns
+
+- **Second consecutive day the real, mechanically-claimable `ready` backlog is far smaller than the raw Queue count** (2026-11-29: 4 of 6 not actionable; 2026-11-30: 17 of 17 not drain-eligible — `tracking`, `deferred`, `blocked` on a named unmet precondition, or a production-judgment spike). The Queue metric reads 🔴 red at 17 but the Owner-actionable backlog this cycle was 0. Two days running of the same structural gap the 2026-11-29 entry already flagged as a candidate — one more consecutive day clears the "3+ days consistent" bar this skill sets before filing a `meta-improvement` issue proposing the compose/claim hook recognize `deferred`/`blocked`/a body precondition line before Phase 1 has to re-derive it by hand each cycle.
+- `#10478` is the clearest case of a likely label leak, not just a filtering gap: its own body says it is "Not started; needs the Owner's go before it is labelled `ready`" while currently carrying `ready`. Left alone per this routine's scope (label hygiene is the Owner's or a dedicated audit's call), but worth naming directly rather than folding into "judgment-skipped."
+- `review_coverage_trend` regression (`#10536`, -0.235, flagged 2026-11-29) is still open and still `blocked`, correctly awaiting verification from a successful `metrics-collectors.yml` run per the 2026-11-29 entry's root cause (PR #10564 already merged). Carried forward to tonight's `/optimize-implement-queue` step, not re-triaged here.
+- Main stayed green over the 7-day window measured (16/16 settled runs, 1 revert) — no CI-stability pattern to report.
+
+### Recommendations
+
+- If the "most `ready` issues aren't actually claimable" pattern shows a third consecutive day tomorrow, file the `meta-improvement` issue now described two days running instead of re-observing it a fourth time.
+- Owner: decide whether `#9473` may run as an unattended worker against production (and at what cost ceiling), and reconcile the `ready`+`deferred` labelling on `#10478`-`#10485` (at minimum `#10478`, which contradicts itself).
+- No circuit-breaker action needed this cycle (0 claims, 0 failures).
+
+### Skipped Issues
+
+0 (`agent-skip` label: empty). (17 `ready` issues were judgment- or rule-skipped this cycle, not `agent-skip` — see Implement-queue iteration, Phase 1, above.)
+
+## 2026-11-30
+
+**queueEfficiency:** composite 0.923 (baseline n/a) — healthy
+**Difficulty distribution:** size:s:100, size:xs:63, size:m:53, size:l:28, size:xl:14
+**Issues filed:** 0

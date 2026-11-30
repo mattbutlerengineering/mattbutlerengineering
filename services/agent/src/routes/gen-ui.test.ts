@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 // Must mock before importing buildApp
@@ -113,13 +113,20 @@ async function* mockAsyncIterable<T>(items: T[]): AsyncGenerator<T> {
 describe("POST /api/gen/ui", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  // Every mock below is static for the whole file (no per-test env or
+  // implementation swap that the app factory itself reads), so one app
+  // serves all 22 tests instead of paying buildApp()'s plugin-registration
+  // cost on each.
+  beforeAll(async () => {
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
+  });
+
+  afterEach(() => {
     vi.clearAllMocks();
   });
 
@@ -705,32 +712,49 @@ describe("POST /api/gen/ui", () => {
     });
   });
 
-  it("caps repeated calls with a 429 (max: 20/hour)", async () => {
-    // Per-user cap declared in gen-ui.ts's config.rateLimit — regression
-    // coverage so the limiter can't silently stop enforcing.
-    vi.mocked(streamText).mockImplementation(
-      () =>
-        ({
-          fullStream: mockAsyncIterable([]),
-          usage: Promise.resolve({ inputTokens: 1, outputTokens: 1 }),
-          providerMetadata: Promise.resolve({}),
-        }) as never
-    );
+  // A separate describe with its own app: gen-ui.ts's config.rateLimit
+  // tracks its 20/hour cap per app instance, so this test needs a clean
+  // bucket rather than the shared app above, which every other test in
+  // this file has already made requests against.
+  describe("rate limit", () => {
+    let rateLimitedApp: FastifyInstance;
 
-    const post = () =>
-      app.inject({
-        method: "POST",
-        url: "/api/gen/ui",
-        payload: { prompt: "make a form" },
-      });
+    beforeAll(async () => {
+      rateLimitedApp = await buildApp({ logger: false });
+      await rateLimitedApp.ready();
+    });
 
-    const GEN_UI_RATE_LIMIT_MAX = 20;
-    const codes: number[] = [];
-    for (let i = 0; i < GEN_UI_RATE_LIMIT_MAX + 1; i++) {
-      codes.push((await post()).statusCode);
-    }
+    afterAll(async () => {
+      await rateLimitedApp.close();
+    });
 
-    expect(codes.slice(0, GEN_UI_RATE_LIMIT_MAX)).not.toContain(429);
-    expect(codes.at(-1)).toBe(429);
+    it("caps repeated calls with a 429 (max: 20/hour)", async () => {
+      // Per-user cap declared in gen-ui.ts's config.rateLimit — regression
+      // coverage so the limiter can't silently stop enforcing.
+      vi.mocked(streamText).mockImplementation(
+        () =>
+          ({
+            fullStream: mockAsyncIterable([]),
+            usage: Promise.resolve({ inputTokens: 1, outputTokens: 1 }),
+            providerMetadata: Promise.resolve({}),
+          }) as never
+      );
+
+      const post = () =>
+        rateLimitedApp.inject({
+          method: "POST",
+          url: "/api/gen/ui",
+          payload: { prompt: "make a form" },
+        });
+
+      const GEN_UI_RATE_LIMIT_MAX = 20;
+      const codes: number[] = [];
+      for (let i = 0; i < GEN_UI_RATE_LIMIT_MAX + 1; i++) {
+        codes.push((await post()).statusCode);
+      }
+
+      expect(codes.slice(0, GEN_UI_RATE_LIMIT_MAX)).not.toContain(429);
+      expect(codes.at(-1)).toBe(429);
+    });
   });
 });

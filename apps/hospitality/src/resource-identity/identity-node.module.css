@@ -1,0 +1,4 @@
+/* A diagram node takes its resource's hue on the stroke; with no scope above it, the node keeps its border color. */
+rect.node {
+  stroke: var(--rialto-identity-stroke, var(--rialto-border-strong));
+}

@@ -22,6 +22,7 @@ vi.mock("../contexts/VenueContext.js", () => ({
 
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { fixtureConfig } from "../components/availability/resolved-day-fixtures.js";
+import { DEMO_WEEK_CONFIG } from "../utils/demo-week.fixture.js";
 import { AvailabilitySeasonalComparePage } from "./AvailabilitySeasonalComparePage.js";
 
 const TODAY = "2026-10-25";
@@ -40,6 +41,33 @@ function twoSchedules(): AvailabilityConfig {
     scheduleServices: [...base.scheduleServices, ...copies],
     assignments: [
       ...base.assignments,
+      { id: "as-wk", scheduleId: "wk", weekdays: [1, 2, 3, 4], precedence: 1 },
+    ],
+  };
+}
+
+/** The demo week plus a Weeknight running Dinner Mon-Thu, so the regular week's Dinner has scoped days. */
+function variedWeek(): AvailabilityConfig {
+  const dinner = DEMO_WEEK_CONFIG.scheduleServices.find((s) => s.id === "demo-ss-dinner")!;
+  return {
+    ...DEMO_WEEK_CONFIG,
+    schedules: [
+      ...DEMO_WEEK_CONFIG.schedules,
+      { id: "wk", name: "Weeknight", kind: "alternate", isRegular: false },
+    ],
+    scheduleServices: [
+      ...DEMO_WEEK_CONFIG.scheduleServices,
+      {
+        ...dinner,
+        id: "ss-dinner-wk",
+        scheduleId: "wk",
+        weekdays: [],
+        dayHours: { version: 1, sets: [] },
+        closesAt: 1320,
+      },
+    ],
+    assignments: [
+      ...DEMO_WEEK_CONFIG.assignments,
       { id: "as-wk", scheduleId: "wk", weekdays: [1, 2, 3, 4], precedence: 1 },
     ],
   };
@@ -128,6 +156,18 @@ describe("AvailabilitySeasonalComparePage", () => {
     levels.forEach((level, i) => {
       if (i > 0) expect(level - levels[i - 1]!).toBeLessThanOrEqual(1);
     });
+  });
+
+  it("opens Edit seasonal hours for the regular week from a scoped row's link", () => {
+    const router = renderPage(
+      "/availability/seasonal/compare",
+      scopeOf({ state: { config: variedWeek(), version: 7, source: "rows" } })
+    );
+    fireEvent.click(screen.getByRole("combobox", { name: "Service" }));
+    fireEvent.click(screen.getByRole("option", { name: "Dinner" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit seasonal hours" }));
+    expect(router.state.location.pathname).toBe("/availability/seasonal/demo-regular");
+    expect(screen.getByText("Editor")).toBeInTheDocument();
   });
 
   it("shows a loading status while the config loads", () => {

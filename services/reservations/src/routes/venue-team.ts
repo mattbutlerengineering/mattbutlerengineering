@@ -1,14 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import {
-  type ProblemDetails,
-  type TeamRole,
-  type UpdateTeamMemberRoleRequest,
-  type UpdateVenueTeamRequest,
-  createProblemDetails,
-  updateTeamMemberRoleBodyJsonSchema,
-  updateVenueTeamBodyJsonSchema,
-  venueTeamEndpoints,
-} from "@mbe/types";
+import { createProblemDetails, venueTeamEndpoints } from "@mbe/types";
 import { requireAuth } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { LastManagerError, OwnerProtectedError } from "../services/venue-team.js";
@@ -20,12 +11,6 @@ const venueManagerFromRouteId = { ...venueFromRouteId, access: "manager" } as co
 
 const VENUE_NOT_FOUND = "Venue not found";
 const MEMBER_NOT_FOUND = "This person is not a member of this venue";
-
-const idParams = {
-  type: "object",
-  properties: { id: { type: "string" } },
-  required: ["id"],
-};
 
 /**
  * Settings → Team (venue-availability, #7510): each member's Manager / Host
@@ -47,52 +32,27 @@ export const venueTeamRoutes: FastifyPluginAsync = async (fastify) => {
     }),
   });
 
-  fastify.patch<{
-    Params: { id: string };
-    Body: UpdateVenueTeamRequest;
-    Reply: { data: UpdateVenueTeamRequest } | ProblemDetails;
-  }>(
-    "/:id/team",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Set whether Hosts can close the venue in an emergency",
-        tags: ["Venues"],
-        params: idParams,
-        body: updateVenueTeamBodyJsonSchema,
-      },
-    },
-    venueScoped(venueManagerFromRouteId, async (request, reply, { venueId }) => {
+  registerEndpoint(fastify, venueTeamEndpoints.setHostEmergencyClose, {
+    docs: { summary: "Set whether Hosts can close the venue in an emergency", tags: ["Venues"] },
+    preHandler: requireAuth,
+    handler: venueScoped(venueManagerFromRouteId, async (request, reply, { venueId }) => {
       const { hostEmergencyClose } = request.body;
       if (!(await venueTeamService.setHostEmergencyClose(venueId, hostEmergencyClose))) {
         return reply.code(404).send(createProblemDetails(404, "Not Found", VENUE_NOT_FOUND));
       }
       return { data: { hostEmergencyClose } };
-    })
-  );
+    }),
+  });
 
-  fastify.patch<{
-    Params: { id: string; userSub: string };
-    Body: UpdateTeamMemberRoleRequest;
-    Reply: { data: { userSub: string; role: TeamRole } } | ProblemDetails;
-  }>(
-    "/:id/team/members/:userSub",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Make a member a Manager or a Host",
-        description:
-          "Refuses with 403 when a non-owner changes an owner's role, and with 409 when the change would leave the venue without an owner or manager.",
-        tags: ["Venues"],
-        params: {
-          type: "object",
-          properties: { id: { type: "string" }, userSub: { type: "string" } },
-          required: ["id", "userSub"],
-        },
-        body: updateTeamMemberRoleBodyJsonSchema,
-      },
+  registerEndpoint(fastify, venueTeamEndpoints.setRole, {
+    docs: {
+      summary: "Make a member a Manager or a Host",
+      description:
+        "Refuses with 403 when a non-owner changes an owner's role, and with 409 when the change would leave the venue without an owner or manager.",
+      tags: ["Venues"],
     },
-    venueScoped(venueManagerFromRouteId, async (request, reply, { venueId, isAdmin }) => {
+    preHandler: requireAuth,
+    handler: venueScoped(venueManagerFromRouteId, async (request, reply, { venueId, isAdmin }) => {
       // The caller's own role decides whether they may touch an owner's row;
       // an admin passes without a lookup, as in `requireVenueRole`.
       const callerRole = isAdmin
@@ -118,6 +78,6 @@ export const venueTeamRoutes: FastifyPluginAsync = async (fastify) => {
         }
         throw error;
       }
-    })
-  );
+    }),
+  });
 };

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { identityOf } from "../resource-identity/registry.js";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router";
 import { WaitlistPage } from "./WaitlistPage.js";
@@ -112,6 +113,8 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
   const { forwardRef } = await vi.importActual<typeof React>("react");
 
   return {
+    // ResourceChip resolves its glyph through getIcon; no glyph is fine here.
+    getIcon: () => undefined,
     Alert: ({ children }: { children: React.ReactNode }) => (
       <div data-testid="alert">{children}</div>
     ),
@@ -136,9 +139,10 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
     // Forwards tabIndex / data-testid: entry cards are useFocusAfter targets.
     Card: ({
       children,
+      identity,
       ...props
-    }: { children: React.ReactNode } & React.HTMLAttributes<HTMLDivElement>) => (
-      <div data-card="" {...props}>
+    }: { children: React.ReactNode; identity?: string } & React.HTMLAttributes<HTMLDivElement>) => (
+      <div data-card="" data-identity={identity} {...props}>
         {children}
       </div>
     ),
@@ -709,6 +713,19 @@ describe("WaitlistPage", () => {
     renderPage();
     expect(pageStatusRegions()).toHaveLength(1);
     expect(pageStatus()).toHaveTextContent("");
+  });
+
+  it("scopes each waitlist entry card to the Waitlist identity and shows its chip", () => {
+    vi.mocked(useWaitlist).mockReturnValue({
+      data: [makeEntry({ id: "wl-1", position: 1, guestName: "Alice" })],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    const { container } = renderPage();
+    const [card] = getRowCards(container);
+    expect(card!.getAttribute("data-identity")).toBe(identityOf("waitlist").slot);
+    expect(card!.querySelector('[data-resource="waitlist"]')).not.toBeNull();
   });
 
   it("renders entries ordered by position with guest name, party size and wait", () => {

@@ -34,7 +34,7 @@
  * A `{ error }` (or throw) from the PR source leaves the row as it was: a
  * transient failure is not an answer. Rows with no PR older than 30 days are
  * marked merged=false and get `no-pr` on the outcome fields that can never be
- * known. GitHub lookups are capped per run (`--max-calls`, default 50); the
+ * known. GitHub lookups are capped per run (`--max-calls`, default 120); the
  * cost lookup is local and uncounted.
  *
  * Pure core with dependency injection, matching queue-telemetry-store.mjs.
@@ -47,7 +47,11 @@ import { reconcileTelemetryRow } from "./reconcile-telemetry-row.mjs";
 import { fetchPrFacts } from "./lib/queue-telemetry-github-source.mjs";
 import { loadCostIndex, lookupCost } from "./lib/queue-telemetry-cost-source.mjs";
 
-const DEFAULT_MAX_CALLS = 50;
+// Each lookup is ~5 REST calls; 120 stays under GITHUB_TOKEN's 1000/hour budget
+// while clearing a merge-burst day (~100 PRs, 2026-11-28) in one run (#10626).
+// Human-touch lookups (fetchPrDetails) also spend one cap unit each, so a backlog
+// heavy with reworked PRs can take a few daily runs to clear.
+const DEFAULT_MAX_CALLS = 120;
 const STALE_PRLESS_DAYS = 30;
 
 /** REST-only PR reader (`gh pr view` is GraphQL-backed and 403s in CCR). */

@@ -48,6 +48,8 @@ import { availabilityPath } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
 import { SubnavSlotContext, type SubnavSlot } from "./availability/rail/subnav-slot.js";
 import { VenueSwitcher } from "./VenueSwitcher.js";
+import { PageIdentityScope } from "../resource-identity/PageIdentityScope.js";
+import { resourceForPath } from "../resource-identity/resource-for-path.js";
 import styles from "./DashboardLayout.module.css";
 
 /** Route segment -> catalog key for its breadcrumb / document-title label. */
@@ -85,6 +87,8 @@ const ROUTE_LABEL_KEYS = {
   calendar: "availabilityHub.routes.calendar",
   "booking-rules": "availabilityHub.routes.bookingRules",
   history: "availabilityHub.routes.history",
+  explain: "availabilityHub.routes.explain",
+  "explain/walk": "availabilityHub.routes.explainWalk",
 } as const;
 
 /** The label for a route segment: under its parent first, then by itself, then as an id (or not found at the top level). */
@@ -466,7 +470,9 @@ function DashboardLayoutInner() {
                 </Stack>
               }
             >
-              <Outlet />
+              <PageIdentityScope resource={resourceForPath(location.pathname, location.search)}>
+                <Outlet />
+              </PageIdentityScope>
             </ErrorBoundary>
           </main>
         </div>

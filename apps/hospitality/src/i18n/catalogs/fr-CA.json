@@ -123,7 +123,7 @@
         "nameTooShort": "Le nom doit comporter au moins 2 caractères",
         "slugRequired": "L’identifiant est obligatoire",
         "slugInvalid": "L’identifiant doit être compatible avec les URL (lettres minuscules, chiffres, traits d’union)",
-        "slugTaken": "Un établissement avec cet identifiant existe déjà"
+        "slugTaken": "Un établissement avec cet identifiant existe déjà. Essayez « {{suggestion}} » ou modifiez l'identifiant."
       }
     },
     "locationTime": {
@@ -244,7 +244,7 @@
       "created": "{{name}} créé",
       "venueFailed": "Impossible de créer l’établissement",
       "venueNotPermitted": "Votre compte ne peut pas ajouter un autre établissement : seul un propriétaire ou un gérant d'un établissement existant le peut. Demandez à un propriétaire ou à un gérant de créer cet établissement.",
-      "venueCapReached": "Votre compte a atteint la limite de 10 établissements; celui-ci ne peut pas être créé.",
+      "venueCapReached": "Votre compte a atteint la limite de 10 établissements; celui-ci ne peut pas être créé. Pour relever la limite, écrivez à {{email}}.",
       "savingHours": "Enregistrement de vos heures",
       "hoursSaved": "Heures enregistrées",
       "hoursFailed": "Impossible d’enregistrer vos heures",
@@ -359,6 +359,7 @@
   },
   "nav": {
     "label": "Navigation du tableau de bord",
+    "backToMain": "Menu principal",
     "sections": {
       "account": "Compte",
       "admin": "Administration",
@@ -517,6 +518,7 @@
       "capacityMin": "La capacité doit être d'au moins 1.",
       "minCovers": "Convives minimum",
       "minCoversMin": "Le nombre minimum de convives doit être d'au moins 1.",
+      "minCoversExceedsCapacity": "Le nombre minimum de convives ne peut pas dépasser la capacité.",
       "shape": "Forme",
       "shapes": {
         "rectangle": "Rectangle",
@@ -1166,6 +1168,7 @@
     "guestCleared": "Client retiré.",
     "email": "Courriel du client",
     "emailPlaceholder": "client@exemple.com",
+    "emailInvalid": "Entrez un courriel de client valide.",
     "phone": "Téléphone du client",
     "date": "Date",
     "dateRequired": "La date est obligatoire.",
@@ -1194,6 +1197,8 @@
         "party_size": "au-delà de la taille maximale du groupe"
       },
       "hardHeading": "Réservation impossible : {{message}}",
+      "pickAnotherTime": "Choisir une autre heure",
+      "pickAnotherTable": "Choisir une autre table",
       "reasonLabel": "Motif (obligatoire)",
       "reasonPlaceholder": "p. ex., client régulier, la cuisine est d’accord",
       "bookWithOverride": "Réserver avec dérogation",
@@ -1310,6 +1315,7 @@
       "description": "Invitez des clients par courriel. Chaque membre reçoit un lien de réservation personnel que vous pouvez révoquer en tout temps.",
       "name": "Nom",
       "email": "Courriel",
+      "invalidEmail": "Veuillez saisir une adresse courriel valide",
       "invite": "Envoyer l'invitation",
       "sending": "Envoi en cours...",
       "sent": "Invitation envoyée à {{email}}",
@@ -1654,6 +1660,7 @@
       "confirm": "Confirmer la modification",
       "confirming": "Modification…",
       "slotsFailed": "Impossible de charger les heures disponibles. Veuillez réessayer.",
+      "callVenue": "Appeler le {{phone}}",
       "errors": {
         "SLOT_UNAVAILABLE": "Cette heure vient d'être prise. Votre réservation initiale est inchangée; choisissez une autre heure.",
         "HOLD_EXPIRED": "Votre réservation temporaire a expiré. Votre réservation initiale est inchangée; choisissez à nouveau une heure.",
@@ -2709,13 +2716,13 @@
       "strandedTitle": "Ces réservations se retrouveraient sans service",
       "strandedClose": "Fermer",
       "errors": {
-        "guests-notified": "Cette modification a averti les clients; elle ne peut pas être annulée.",
-        "already-reverted": "Cette modification a déjà été annulée.",
-        "superseded": "Une modification plus récente existe. Seule la dernière peut être annulée.",
-        "not-revertable": "Cette modification ne peut pas être annulée.",
-        "version-conflict": "Les disponibilités ont changé depuis. Seule la dernière modification peut être annulée.",
+        "guests-notified": "Cette modification a averti les clients; elle ne peut pas être annulée. Pour l’inverser, faites la modification contraire.",
+        "already-reverted": "Cette modification a déjà été annulée. Vérifiez vos heures actuelles pour voir le résultat.",
+        "superseded": "Une modification plus récente existe. Seule la dernière peut être annulée. Ouvrez l’historique pour la trouver.",
+        "not-revertable": "Cette modification ne peut pas être annulée. Pour l’inverser, faites la modification contraire.",
+        "version-conflict": "Les disponibilités ont changé depuis. Seule la dernière modification peut être annulée. Ouvrez l’historique pour la trouver.",
         "stranded-bookings": "L’annuler laisserait des réservations existantes sans service.",
-        "invalid-config": "Cette modification ne peut plus être annulée avec vos heures actuelles."
+        "invalid-config": "Cette modification ne peut plus être annulée avec vos heures actuelles. Modifiez vos heures pour l’appliquer à la main."
       }
     },
     "conflict": {
@@ -3628,6 +3635,7 @@
     "resultHeading": "Résultat",
     "reasonCode": "Code de motif",
     "noSetting": "Aucun écran ne modifie encore cette règle.",
+    "managerOnly": "Seul un gérant peut modifier ce paramètre.",
     "stepLabel": "{{name}}, {{status}}",
     "edit": {
       "closures": "Modifier les fermetures",
@@ -3656,35 +3664,35 @@
     "gate": {
       "venue_gate": {
         "name": "Établissement",
-        "checked": "Les réservations et ce canal sont activés."
+        "checked": "Si les réservations et ce canal sont activés."
       },
       "booking_window": {
         "name": "Fenêtre de réservation",
-        "checked": "La date est ouverte, respecte le préavis minimal et se situe dans le délai maximal de réservation."
+        "checked": "Si la date est ouverte, respecte le préavis minimal et se situe dans le délai maximal de réservation."
       },
       "resolve_day": {
         "name": "Heures de la journée",
-        "checked": "Les heures spéciales de la date ou l’horaire hebdomadaire donnent les services de la journée."
+        "checked": "Si les heures spéciales de la date ou l’horaire hebdomadaire donnent un service à la journée."
       },
       "service_filter": {
         "name": "Service",
-        "checked": "Un service accepte ce canal et le groupe respecte sa taille permise."
+        "checked": "Si un service accepte ce canal et le groupe respecte sa taille permise."
       },
       "seating_times": {
         "name": "Heures de service",
-        "checked": "L’heure est comprise dans le service et, pour les clients en ligne, sur la grille des heures d’arrivée."
+        "checked": "Si l’heure est comprise dans le service et, pour les clients en ligne, sur la grille des heures d’arrivée."
       },
       "blocks": {
         "name": "Blocages",
-        "checked": "Aucune fermeture ne couvre cette heure."
+        "checked": "Si une fermeture couvre cette heure."
       },
       "guest_access": {
         "name": "Accès du client",
-        "checked": "Le client est admis et n’a pas atteint la limite de réservations."
+        "checked": "Si le client est admis et n’a pas atteint la limite de réservations."
       },
       "capacity": {
         "name": "Capacité",
-        "checked": "Une table est libre pour toute la durée et le rythme permet les couverts."
+        "checked": "Si une table est libre pour toute la durée et le rythme permet les couverts."
       }
     },
     "code": {
@@ -3771,7 +3779,9 @@
       "closures": "Fermetures",
       "calendar": "Calendrier",
       "bookingRules": "Règles de réservation",
-      "history": "Historique"
+      "history": "Historique",
+      "explain": "Expliquer cette journée",
+      "explainWalk": "Parcourir une demande"
     },
     "rail": {
       "label": "Sections de disponibilité",
@@ -4519,9 +4529,6 @@
     "comingSoon": "Bientôt disponible",
     "banner": "Aperçu seulement : le widget de réservation intégrable n'est pas encore en ligne. Tout ce qui figure sur cette page est un aperçu de conception de ce qui s'en vient; il ne peut pas être ajouté à votre site Web aujourd'hui.",
     "loadError": "Impossible de charger les établissements.",
-    "selectVenue": "Choisir un établissement",
-    "venue": "Établissement",
-    "venuePlaceholder": "Choisissez un établissement...",
     "noVenues": "Aucun établissement trouvé. Créez d'abord un établissement dans le parcours d'accueil.",
     "device": {
       "desktop": "Ordinateur",
@@ -4532,7 +4539,6 @@
     "preview": {
       "title": "Aperçu du widget",
       "badge": "Aperçu",
-      "selectVenue": "Choisissez un établissement ci-dessus pour afficher l'aperçu du widget.",
       "note": "Voici l'apparence et le comportement du widget pour vos clients. Vous pourrez bientôt l'intégrer à votre propre site."
     },
     "embed": {
@@ -4588,7 +4594,7 @@
       "slug": "Identifiant d’URL",
       "slugHint": "Minuscules, chiffres et traits d’union, comme menu-souper.",
       "slugInvalid": "Utilisez seulement des minuscules, des chiffres et des traits d’union.",
-      "slugTaken": "Un autre menu utilise déjà cet identifiant.",
+      "slugTaken": "Un autre menu utilise déjà cet identifiant. Modifiez l'identifiant de l'URL et enregistrez à nouveau, par exemple en ajoutant un numéro comme menu-souper-2.",
       "create": "Créer le menu",
       "save": "Enregistrer les modifications",
       "cancel": "Annuler"
@@ -4644,7 +4650,8 @@
       "format": "Format",
       "size": "Taille",
       "pixels": "{{size}} px",
-      "download": "Télécharger le code QR"
+      "download": "Télécharger le code QR",
+      "downloadFailed": "Impossible de générer le code QR."
     }
   },
   "venueTheme": {

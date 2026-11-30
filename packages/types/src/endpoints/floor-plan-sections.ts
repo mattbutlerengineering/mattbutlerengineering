@@ -2,11 +2,12 @@
  * Operator floor-plan section management, declared once (#9657). Every route
  * names its venue in the query (`?venueId=`).
  *
- * No error status is declared: the routes declared none, so their problem
- * bodies are sent as written rather than through the `Error#` serializer.
+ * Every error status a handler sends is declared with `problem()`, so
+ * an undeclared status fails `tsc` (#10616); those bodies now go through the
+ * `Error#` serializer.
  */
 import { z } from "zod";
-import { defineEndpoint } from "./define.js";
+import { defineEndpoint, problem } from "./define.js";
 import { TableSchema } from "../schemas/floor-plan.js";
 import {
   AssignSectionTablesRequestSchema,
@@ -37,14 +38,14 @@ export const floorPlanSectionEndpoints = {
     path: FLOOR_PLAN_SECTIONS_PREFIX,
     query: FloorPlanSectionVenueQuerySchema,
     body: CreateFloorPlanSectionRequestSchema,
-    responses: { 201: { body: sectionBody } },
+    responses: { 201: { body: sectionBody }, 404: problem() },
   }),
   reorder: defineEndpoint({
     method: "PUT",
     path: `${FLOOR_PLAN_SECTIONS_PREFIX}/order`,
     query: FloorPlanSectionVenueQuerySchema,
     body: ReorderFloorPlanSectionsRequestSchema,
-    responses: { 200: { body: sectionListBody } },
+    responses: { 200: { body: sectionListBody }, 404: problem() },
   }),
   update: defineEndpoint({
     method: "PATCH",
@@ -52,14 +53,14 @@ export const floorPlanSectionEndpoints = {
     params: sectionIdParams,
     query: FloorPlanSectionVenueQuerySchema,
     body: UpdateFloorPlanSectionRequestSchema,
-    responses: { 200: { body: sectionBody } },
+    responses: { 200: { body: sectionBody }, 404: problem() },
   }),
   delete: defineEndpoint({
     method: "DELETE",
     path: SECTION_PATH,
     params: sectionIdParams,
     query: FloorPlanSectionVenueQuerySchema,
-    responses: { 204: { body: null } },
+    responses: { 204: { body: null }, 404: problem() },
   }),
   assignTables: defineEndpoint({
     method: "PUT",
@@ -67,6 +68,6 @@ export const floorPlanSectionEndpoints = {
     params: sectionIdParams,
     query: FloorPlanSectionVenueQuerySchema,
     body: AssignSectionTablesRequestSchema,
-    responses: { 200: { body: z.object({ data: z.array(TableSchema) }) } },
+    responses: { 200: { body: z.object({ data: z.array(TableSchema) }) }, 404: problem() },
   }),
 };

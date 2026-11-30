@@ -1,0 +1,4 @@
+/* The scope only carries custom properties down; it must not become a layout box. */
+.scope {
+  display: contents;
+}

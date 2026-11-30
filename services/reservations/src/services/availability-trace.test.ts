@@ -1,3 +1,4 @@
+import { resetShadowTallies } from "./shadow-summary.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./database.js", async () => {
@@ -110,6 +111,31 @@ describe("traceAvailabilityDay", () => {
     });
     expect(trace?.times[1]).toMatchObject({ minute: 1050, outcome: "bookable" });
     expect(trace).toMatchObject({ basis: "current_rules", channel: "online", partySize: 2 });
+  });
+
+  it("counts every shadow comparison and mismatch into one summary line", async () => {
+    resetShadowTallies();
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const spy = vi
+      .spyOn(availability, "shadowTraceDay")
+      .mockImplementation((snap, date, options, onMismatch, _run, onCompared) => {
+        onCompared?.();
+        onCompared?.();
+        onMismatch({ time: { minute: 1020 }, reason: "x" } as never);
+        return availability.traceDay(snap, date, options);
+      });
+    await traceAvailabilityDay("venue-1", DATE, 2, NOW, { warn: vi.fn() });
+    vi.advanceTimersByTime(60_000);
+    expect(JSON.parse(String(info.mock.calls[0]?.[0]))).toMatchObject({
+      msg: "availability_pipeline_shadow_summary",
+      caller: "availability_trace",
+      compared: 2,
+      mismatched: 1,
+    });
+    spy.mockRestore();
+    info.mockRestore();
+    vi.useRealTimers();
   });
 
   it("labels a past date and applies no window to it", async () => {

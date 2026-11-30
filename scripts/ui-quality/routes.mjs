@@ -277,6 +277,18 @@ function walkObjectTree(ts, array, ctx, prefix, auth) {
 // Adapters
 // ---------------------------------------------------------------------------
 
+/** True for `...(import.meta.env.DEV ? <expr> : [])`: routes present only on the dev server. */
+function isDevOnlySpread(ts, spread) {
+  let expr = spread.expression;
+  while (ts.isParenthesizedExpression(expr)) expr = expr.expression;
+  return (
+    ts.isConditionalExpression(expr) &&
+    expr.condition.getText() === "import.meta.env.DEV" &&
+    ts.isArrayLiteralExpression(expr.whenFalse) &&
+    expr.whenFalse.elements.length === 0
+  );
+}
+
 /** hospitality: `createBrowserRouter([...])`; every descendant of `<App />` is auth0. */
 function hospitalityAdapter(io) {
   const { ts } = io;
@@ -302,7 +314,11 @@ function hospitalityAdapter(io) {
     fileExists: io.fileExists,
     authFor: (element, inherited) =>
       inherited === "auth0" || (element && rootTagName(ts, element) === "App") ? "auth0" : "public",
-    onSpread: () => {
+    onSpread: (spread) => {
+      // `...(import.meta.env.DEV ? routes() : [])` registers routes on the dev server only, so a
+      // production build ships none of them and the ledger has nothing to list. Any other
+      // spread could hide a shipped route, so it still fails loudly.
+      if (isDevOnlySpread(ts, spread)) return [];
       throw new Error(`${HOSPITALITY_ROUTER}: unexpected spread in the route tree`);
     },
   };

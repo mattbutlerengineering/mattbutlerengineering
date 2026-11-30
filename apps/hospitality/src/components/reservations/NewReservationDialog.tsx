@@ -11,6 +11,7 @@ import type {
   Table,
 } from "@mbe/types";
 import { describeApiError } from "../../lib/describe-api-error.js";
+import { isValidGuestEmail } from "../booking-widget/guest-email.js";
 import { useStatusMessage } from "../../hooks/useStatusMessage.js";
 import { LiveStatus } from "../LiveStatus.js";
 import { GuestLookup } from "../crm/GuestLookup.js";
@@ -91,6 +92,7 @@ export function NewReservationDialog({
   const { status, announce } = useStatusMessage();
 
   const panelRef = useRef<HTMLDivElement>(null);
+  const tableFieldRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -250,6 +252,12 @@ export function NewReservationDialog({
       setError(t("newReservation.needContact"));
       return;
     }
+    // The server rejects a malformed address (same CreateReservationBodySchema check as the
+    // guest booking widget's isValidGuestEmail) — catch it here instead of a generic 400 (#9996).
+    if (guestEmail && !isValidGuestEmail(guestEmail)) {
+      setError(t("newReservation.emailInvalid"));
+      return;
+    }
 
     if (isHardBlocked || isTableBlocked) return;
     if (needsOverride && !trimmedReason) {
@@ -391,6 +399,14 @@ export function NewReservationDialog({
                 reason={overrideReason}
                 onReasonChange={setOverrideReason}
                 disabled={isLoading}
+                onPickAnotherTime={() =>
+                  panelRef.current?.querySelector<HTMLElement>('input[name="startTime"]')?.focus()
+                }
+                onPickAnotherTable={() =>
+                  tableFieldRef.current
+                    ?.querySelector<HTMLElement>("button, select, [tabindex], input")
+                    ?.focus()
+                }
               />
 
               <div>
@@ -421,13 +437,15 @@ export function NewReservationDialog({
               {availableTables.length === 0 ? (
                 <Text color="secondary">{t("newReservation.noTables", { size: partySize })}</Text>
               ) : (
-                <Select
-                  label={t("newReservation.table")}
-                  value={tableId}
-                  onChange={setTableId}
-                  disabled={isLoading}
-                  options={tableOptions}
-                />
+                <div ref={tableFieldRef}>
+                  <Select
+                    label={t("newReservation.table")}
+                    value={tableId}
+                    onChange={setTableId}
+                    disabled={isLoading}
+                    options={tableOptions}
+                  />
+                </div>
               )}
 
               <OccasionSeatingFields

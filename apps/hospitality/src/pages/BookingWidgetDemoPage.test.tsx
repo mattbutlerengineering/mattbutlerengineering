@@ -18,15 +18,9 @@ function serverError(method: string, path: string): ApiClientError {
     path
   );
 }
-import React from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type React from "react";
 
-const mockApiClient = {
-  venues: {
-    list: vi.fn(),
-    getBySlug: vi.fn(),
-  },
-};
+const venueCtx = vi.hoisted(() => ({ current: {} as any }));
 
 const mockNavigate = vi.fn();
 
@@ -34,9 +28,7 @@ vi.mock("react-router", () => ({
   useNavigate: () => mockNavigate,
 }));
 
-vi.mock("../hooks/useApiClient.js", () => ({
-  useApiClient: vi.fn(() => mockApiClient),
-}));
+vi.mock("../contexts/VenueContext.js", () => ({ useVenue: () => venueCtx.current }));
 
 vi.mock("../components/PageHeader", () => ({
   PageHeader: ({ title }: any) => <div data-testid="page-header">{title}</div>,
@@ -96,7 +88,6 @@ vi.mock("./highlight-embed-code.js", () => ({
 vi.mock("./BookingWidgetDemoPage.module.css", () => ({
   default: {
     container: "container",
-    venueSection: "venueSection",
     previewHeader: "previewHeader",
     previewCard: "previewCard",
     deviceFrameWrapper: "deviceFrameWrapper",
@@ -201,28 +192,28 @@ const mockVenues = [
   },
 ];
 
-function createWrapper() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return function Wrapper({ children }: { children: React.ReactNode }) {
-    return React.createElement(QueryClientProvider, { client: queryClient }, children);
+const refetchVenues = vi.fn();
+
+function setSidebarVenue(index: number | null, overrides: Record<string, unknown> = {}) {
+  const selectedVenue = index === null ? null : { ...mockVenues[index], ...overrides };
+  venueCtx.current = {
+    venues: mockVenues,
+    selectedVenue,
+    selectedVenueId: selectedVenue?.id ?? null,
+    isLoading: false,
+    venuesError: null,
+    refetchVenues,
   };
 }
 
 function renderPage() {
-  const Wrapper = createWrapper();
-  return render(
-    <Wrapper>
-      <BookingWidgetDemoPage />
-    </Wrapper>
-  );
+  return render(<BookingWidgetDemoPage />);
 }
 
 describe("BookingWidgetDemoPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockApiClient.venues.list.mockResolvedValue({ data: mockVenues });
+    setSidebarVenue(0);
   });
 
   afterEach(() => {
@@ -230,7 +221,7 @@ describe("BookingWidgetDemoPage", () => {
   });
 
   it("shows loading skeleton initially", () => {
-    mockApiClient.venues.list.mockReturnValue(new Promise(() => {}));
+    venueCtx.current = { ...venueCtx.current, isLoading: true, selectedVenue: null };
     renderPage();
 
     const skeletons = screen.getAllByTestId("skeleton");
@@ -238,22 +229,35 @@ describe("BookingWidgetDemoPage", () => {
     expect(screen.getByTestId("skeleton-group")).toBeDefined();
   });
 
-  it("shows venue selector with options after loading", async () => {
+  it("has no venue dropdown of its own", async () => {
     renderPage();
 
-    await waitFor(() => {
-      const select = screen.getByTestId("select-Venue");
-      expect(select).toBeDefined();
-    });
-
-    const options = screen.getByTestId("select-Venue").querySelectorAll("option");
-    expect(options).toHaveLength(2);
-    expect(options[0]!.textContent).toBe("Downtown Grill");
-    expect(options[1]!.textContent).toBe("Uptown Bistro");
+    await screen.findByTestId("booking-widget");
+    expect(screen.queryByTestId("select-Venue")).toBeNull();
   });
 
-  it("shows info alert when no venues found", async () => {
-    mockApiClient.venues.list.mockResolvedValue({ data: [] });
+  it("follows the sidebar venue: preview and embed snippet update when it changes", async () => {
+    const view = renderPage();
+    expect((await screen.findByTestId("booking-widget")).textContent).toBe("v-1");
+    expect(screen.getByTestId("embed-coming-soon").textContent).toContain("maxPartySize: 10");
+
+    setSidebarVenue(1);
+    view.rerender(<BookingWidgetDemoPage />);
+
+    expect(screen.getByTestId("booking-widget").textContent).toBe("v-2");
+    const embed = screen.getByTestId("embed-coming-soon").textContent;
+    expect(embed).toContain("venueId: 'v-2'");
+    expect(embed).toContain("maxPartySize: 6");
+  });
+
+  it("keeps the embedded guest widget preview untinted (data-identity none)", async () => {
+    renderPage();
+    const widget = await screen.findByTestId("booking-widget");
+    expect(widget.closest("[data-identity]")?.getAttribute("data-identity")).toBe("none");
+  });
+
+  it("shows info alert when no venue is selected", async () => {
+    setSidebarVenue(null);
     renderPage();
 
     await waitFor(() => {
@@ -277,7 +281,12 @@ describe("BookingWidgetDemoPage", () => {
   });
 
   it("shows ErrorRetryBanner when fetch fails", async () => {
-    mockApiClient.venues.list.mockRejectedValue(serverError("GET", "/api/v1/venues"));
+    venueCtx.current = {
+      ...venueCtx.current,
+      selectedVenue: null,
+      selectedVenueId: null,
+      venuesError: serverError("GET", "/api/v1/venues"),
+    };
     renderPage();
 
     await waitFor(() => {
@@ -289,22 +298,11 @@ describe("BookingWidgetDemoPage", () => {
   });
 
   it("retries venue fetch when retry button is clicked", async () => {
-    mockApiClient.venues.list
-      .mockRejectedValueOnce(new Error("Timeout"))
-      .mockResolvedValue({ data: mockVenues });
-
+    venueCtx.current = { ...venueCtx.current, venuesError: new Error("Timeout") };
     renderPage();
 
-    await waitFor(() => {
-      expect(screen.getByTestId("error-retry-banner")).toBeDefined();
-    });
-
     screen.getByTestId("retry-button").click();
-
-    await waitFor(() => {
-      expect(screen.queryByTestId("error-retry-banner")).toBeNull();
-      expect(screen.getByTestId("select-Venue")).toBeDefined();
-    });
+    expect(refetchVenues).toHaveBeenCalledTimes(1);
   });
 
   it("renders 3 feature cards", async () => {
@@ -349,14 +347,7 @@ describe("BookingWidgetDemoPage", () => {
   });
 
   it("passes hasOperatingHours=true once the selected venue has hours configured", async () => {
-    mockApiClient.venues.list.mockResolvedValue({
-      data: [
-        {
-          ...mockVenues[0],
-          operatingHours: { monday: { open: "09:00", close: "22:00" } },
-        },
-      ],
-    });
+    setSidebarVenue(0, { operatingHours: { monday: { open: "09:00", close: "22:00" } } });
     renderPage();
 
     await waitFor(() => {

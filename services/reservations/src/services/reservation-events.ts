@@ -1,3 +1,4 @@
+import { RESERVATION_EVENTS_DEFAULT_LIMIT } from "@mbe/types";
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 
@@ -108,8 +109,8 @@ export async function recordReservationEvent(
   });
 }
 
-export const DEFAULT_EVENT_PAGE_SIZE = 50;
-export const MAX_EVENT_PAGE_SIZE = 200;
+// The page bounds are part of the endpoint contract (`reservationEventEndpoints`).
+export const DEFAULT_EVENT_PAGE_SIZE = RESERVATION_EVENTS_DEFAULT_LIMIT;
 
 /** One history entry as the API returns it; the venue and reservation ids stay server-side. */
 export interface ReservationEventDto {

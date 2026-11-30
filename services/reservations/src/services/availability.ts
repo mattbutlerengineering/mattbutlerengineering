@@ -1,3 +1,4 @@
+import { shadowTally } from "./shadow-summary.js";
 import type { SeatingRefusal } from "./lost-demand.js";
 import type {
   TimeSlot,
@@ -155,11 +156,22 @@ function listDay(
   const { venueSettings } = loaded;
   const snapshot = dayView(loaded.snapshot, date);
   // Shadow mode (ADR-037): listSlots' answer stands; the pipeline's disagreements are logged.
-  const seatings = shadowListSlots(snapshot, date, partySize, "online", now, (mismatch) =>
-    logger.warn(
-      { venueId, channel: "online", date, minute: mismatch.slot.minute, reason: mismatch.reason },
-      "availability_pipeline_shadow_mismatch"
-    )
+  const tally = shadowTally("list_day");
+  const seatings = shadowListSlots(
+    snapshot,
+    date,
+    partySize,
+    "online",
+    now,
+    (mismatch) => {
+      tally.mismatched();
+      logger.warn(
+        { venueId, channel: "online", date, minute: mismatch.slot.minute, reason: mismatch.reason },
+        "availability_pipeline_shadow_mismatch"
+      );
+    },
+    undefined,
+    tally.compared
   );
   // No table could ever seat the party: offer no times at all, as before the engine.
   if (filterSuitableTables(snapshot.tables, partySize).length === 0) {

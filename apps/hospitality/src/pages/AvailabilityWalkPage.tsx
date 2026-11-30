@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
@@ -31,6 +31,8 @@ import {
   walkDestinationPath,
   walkSummaryText,
 } from "../components/availability/walk-gates.js";
+import { PassageCanvas } from "../components/availability/passage/PassageCanvas.js";
+import { passageStepFor } from "../components/availability/passage/passage-step.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
@@ -186,6 +188,8 @@ function WalkResultView(props: {
   const [selected, setSelected] = useState(() => openingStepIndex(result));
   const count = result.steps.length;
   const step = result.steps[selected];
+  // A fresh object each render would re-fire PassageCanvas's step effect for the same gate.
+  const passageStep = useMemo(() => passageStepFor(result, selected), [result, selected]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const next = steppedIndex(event.key, selected, count);
@@ -204,6 +208,7 @@ function WalkResultView(props: {
       <Text variant="body" color="primary" role="status">
         {walkSummaryText(result, minuteText(result.minute, t, format), t)}
       </Text>
+      <PassageCanvas step={passageStep} className={styles.passage} />
       <div className={styles.layout}>
         <Stack gap="sm" className={styles.gates} onKeyDown={onKeyDown}>
           <Steps
@@ -213,6 +218,7 @@ function WalkResultView(props: {
             steps={result.steps.map((s) => ({
               label: t(`availabilityWalk.gate.${s.gate}.name`),
               description: t(`availabilityWalk.status.${s.status}`),
+              completed: s.status === "pass" || s.status === "soft",
             }))}
           />
           <Text variant="caption" color="secondary">
@@ -292,11 +298,16 @@ function GatePanel(props: {
           {t(`availabilityWalk.edit.${destination}`)}
         </Link>
       ) : (
-        destination === null && (
+        destination !== null && (
           <Text variant="caption" color="secondary">
-            {t("availabilityWalk.noSetting")}
+            {t("availabilityWalk.managerOnly")}
           </Text>
         )
+      )}
+      {destination === null && (
+        <Text variant="caption" color="secondary">
+          {t("availabilityWalk.noSetting")}
+        </Text>
       )}
       <div className={styles.moves}>
         <Button variant="secondary" disabled={step.index <= 1} onClick={() => onMove(-1)}>

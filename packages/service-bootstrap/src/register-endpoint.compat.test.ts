@@ -126,7 +126,8 @@ describe("registerEndpoint backward compatibility", () => {
         expect(route.handler).toBe(handler);
         expect(route.preHandler).toBe(preHandler);
         expect(route).not.toHaveProperty("config");
-        expect(route.schema).not.toHaveProperty("headers");
+        // A definition that declares `headers` (the holds endpoints) emits them.
+        if (def.headers === undefined) expect(route.schema).not.toHaveProperty("headers");
       }
     }
   });

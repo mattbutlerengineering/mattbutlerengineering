@@ -202,12 +202,13 @@ function stripRequestOverConstraints(obj: Record<string, unknown>): Record<strin
  * Uses Zod 4's built-in `toJSONSchema` targeting JSON Schema draft-07
  * (Fastify's default), strips `$schema` and `additionalProperties`.
  */
-function toFastifyJsonSchema(id: string, zodSchema: ZodType) {
+function toFastifyJsonSchema(id: string, zodSchema: ZodType, keepRecordValues = false) {
   const raw = toJSONSchema(zodSchema, {
     target: "draft-07",
     unrepresentable: "any",
   });
-  const cleaned = stripAdditionalProperties(raw as Record<string, unknown>);
+  // `keepRecordValues`: free-form `settings` records, or fast-json-stringify serializes `{}` (#10617).
+  const cleaned = stripAdditionalProperties(raw as Record<string, unknown>, keepRecordValues);
   const { $schema: _, ...rest } = cleaned;
   return { $id: id, ...rest };
 }
@@ -359,9 +360,9 @@ export const tableJsonSchema = toFastifyJsonSchema("Table", TableSchema);
 export const reservationJsonSchema = toFastifyJsonSchema("Reservation", ReservationSchema);
 
 // ── Venue schemas ─────────────────────────────────────────────
-export const venueGroupJsonSchema = toFastifyJsonSchema("VenueGroup", VenueGroupSchema);
+export const venueGroupJsonSchema = toFastifyJsonSchema("VenueGroup", VenueGroupSchema, true);
 
-export const venueJsonSchema = toFastifyJsonSchema("Venue", VenueSchema);
+export const venueJsonSchema = toFastifyJsonSchema("Venue", VenueSchema, true);
 
 export const publicVenueJsonSchema = toFastifyJsonSchema("PublicVenue", PublicVenueSchema);
 

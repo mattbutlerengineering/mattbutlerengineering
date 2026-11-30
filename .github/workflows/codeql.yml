@@ -3,7 +3,9 @@ name: CodeQL
 # Advanced setup (#10210). Analyses pull requests plus a weekly run on main,
 # deliberately NOT every push to main. Languages and query suite match what
 # default setup analysed (code-scanning/default-setup: languages actions,
-# javascript-typescript, python; query_suite "default").
+# javascript-typescript, python; query_suite "default"). On a pull request the
+# `scope` job narrows the matrix to the languages that diff can have changed the
+# alerts of; the weekly run on main always analyses all three (#10009).
 # Default setup must be turned off at merge time or the uploads conflict.
 on:
   pull_request:
@@ -21,8 +23,58 @@ permissions:
   contents: read
 
 jobs:
+  # Which languages this pull request can have changed the alerts of (#10009).
+  # A CodeQL alert for a language is a function of that language's own sources,
+  # so a pull request touching no Python carries the Python verdict the weekly
+  # run on `main` already recorded. `javascript-typescript` always runs, so
+  # every head commit still carries an analysis. Measured: `Analyze (python)`
+  # 58s and `Analyze (actions)` 54s median, against ~8s for this job.
+  scope:
+    name: Scope languages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      languages: ${{ steps.scope.outputs.languages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+
+      - name: Scope the analysis to the languages the diff touches
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          set -uo pipefail
+          # A failing lookup must widen the analysis, never redden the run:
+          # this job only decides how much of a check to run, so its own
+          # failure mode is all three languages. The mapper reads an empty or
+          # short list as "widen", and the matrix below falls back to all three
+          # if this step writes no output at all. Both calls below are
+          # explicitly guarded, because the default shell is `bash -e {0}` and
+          # `set -uo pipefail` does NOT clear errexit: an unguarded failure
+          # would fail this job and SKIP `analyze` altogether.
+          : > changed.txt
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "${PR_NUMBER:-}" ]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
+              --jq '.[].filename' > changed.txt || : > changed.txt
+          fi
+          node scripts/codeql-language-scope.mjs \
+            --event "$EVENT_NAME" \
+            --changed-files changed.txt \
+            --expected-count "${PR_CHANGED_FILES:-}" >> "$GITHUB_OUTPUT" || true
+
   analyze:
     name: Analyze (${{ matrix.language }})
+    needs: scope
+    # A `scope` job that died before its step ran (checkout flake, timeout)
+    # must still widen, not skip the analysis: the matrix below then falls back
+    # to every language.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -32,7 +84,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, javascript-typescript, python]
+        # An empty output means `scope` could not decide; analyse everything.
+        language: ${{ fromJSON(needs.scope.outputs.languages || '["actions","javascript-typescript","python"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
 

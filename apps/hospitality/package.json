@@ -96,9 +96,19 @@
       "limit": "3.2 kB"
     },
     {
-      "name": "Gate walkthrough page (lazy chunk: the controls, the gate stepper, the per-gate panel and its fact lines, ADR-043, #10474; 3.01 kB (3,010 B) brotlied measured; the three.js scene is a separate chunk with its own budget)",
+      "name": "Gate walkthrough page (lazy chunk: the controls, the gate stepper, the per-gate panel and its fact lines, ADR-043, #10474; 3.01 kB (3,010 B) brotlied measured, 3.46 kB (3,458 B) once the Passage canvas and its step mapping joined it, #10475; the three.js scene is a separate chunk with its own budget)",
       "path": "dist/assets/AvailabilityWalkPage-*.js",
-      "limit": "3.5 kB"
+      "limit": "3.9 kB"
+    },
+    {
+      "name": "Passage scene (lazy chunk: the three.js scene's own code, loaded by dynamic import, #10475; 1.85 kB (1,850 B) brotlied measured)",
+      "path": "dist/assets/passage-scene-*.js",
+      "limit": "2.3 kB"
+    },
+    {
+      "name": "three.js vendor (own lazy chunk, never preloaded: scripts/check-three-vendor-isolation.mjs, #10475; 106.47 kB (106,472 B) brotlied measured, 530 kB raw, only the Passage scene imports it)",
+      "path": "dist/assets/three-vendor-*.js",
+      "limit": "110 kB"
     },
     {
       "name": "Day drawer (a chunk of its own once the Calendar page and Explain this day both load it, #10047; 13.85 kB measured: code that was inside the Calendar page's chunk, not new weight)",
@@ -136,9 +146,14 @@
       "limit": "3.9 kB"
     },
     {
-      "name": "Compare services (lazy chunk: one service across all hours, availability-hub E4.7; 2.96 kB gzipped measured)",
-      "path": "dist/assets/CompareServices-*.js",
-      "limit": "3.2 kB"
+      "name": "Seasonal hours list page (lazy chunk: the list, delete confirm and compare link, availability-hub E4.5; 1.84 kB (1,837 B) brotlied measured)",
+      "path": "dist/assets/AvailabilitySeasonalListPage-*.js",
+      "limit": "2.2 kB"
+    },
+    {
+      "name": "Seasonal compare page (lazy chunk: the page frame and Compare services, which only this page loads since the Schedules tab was deleted, availability-hub E4.7; 3.3 kB brotlied measured)",
+      "path": "dist/assets/AvailabilitySeasonalComparePage-*.js",
+      "limit": "3.9 kB"
     },
     {
       "name": "Form conflict dialog (lazy chunk shared by the schedule editors and Compare services, availability-hub E4.7; 5.32 kB gzipped measured)",

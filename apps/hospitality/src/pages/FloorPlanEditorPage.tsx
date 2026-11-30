@@ -35,6 +35,8 @@ import { useFloorPlanDraft, type PositionUpdate } from "../hooks/useFloorPlanDra
 import { REHEARSAL_PARAM } from "../utils/timeline-intent.js";
 import { useTableStatuses } from "../hooks/useSSESync.js";
 import { useTableGuestSignalBadges } from "../hooks/useTableGuestSignalBadges.js";
+import { ChipBeside } from "../resource-identity/ChipBeside.js";
+import { identityProps } from "../resource-identity/identity-props.js";
 import styles from "./FloorPlanEditorPage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
@@ -432,8 +434,10 @@ function LiveFloorPlanEditorPage() {
               </Heading>
               <ul>
                 {sectionRows.map((row) => (
-                  <li key={row.id}>
-                    <Text className={styles.detailLabel}>{row.name}</Text>{" "}
+                  <li key={row.id} {...identityProps("section")}>
+                    <ChipBeside resource="section">
+                      <Text className={styles.detailLabel}>{row.name}</Text>
+                    </ChipBeside>{" "}
                     <Text className={styles.detailValue}>
                       {t("floorPlan.sections.tableCount", {
                         count: tables.filter((table) => table.sectionId === row.id).length,

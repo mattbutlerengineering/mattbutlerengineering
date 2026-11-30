@@ -2,11 +2,12 @@
  * Operator menu management, declared once (#9657). Every route names its venue
  * in the query (`?venueId=`).
  *
- * No error status is declared: the routes declared none, so their problem
- * bodies are sent as written rather than through the `Error#` serializer.
+ * Every error status a handler sends is declared with `problem()`, so
+ * an undeclared status fails `tsc` (#10616); those bodies now go through the
+ * `Error#` serializer.
  */
 import { z } from "zod";
-import { defineEndpoint } from "./define.js";
+import { defineEndpoint, problem } from "./define.js";
 import {
   CreateMenuItemRequestSchema,
   CreateMenuRequestSchema,
@@ -51,14 +52,14 @@ export const menuEndpoints = {
     path: MENUS_PREFIX,
     query,
     body: CreateMenuRequestSchema,
-    responses: { 201: { body: menuBody } },
+    responses: { 201: { body: menuBody }, 409: problem() },
   }),
   get: defineEndpoint({
     method: "GET",
     path: MENU_PATH,
     params: menuParams,
     query,
-    responses: { 200: { body: z.object({ data: MenuWithSectionsSchema }) } },
+    responses: { 200: { body: z.object({ data: MenuWithSectionsSchema }) }, 404: problem() },
   }),
   update: defineEndpoint({
     method: "PATCH",
@@ -66,14 +67,14 @@ export const menuEndpoints = {
     params: menuParams,
     query,
     body: UpdateMenuRequestSchema,
-    responses: { 200: { body: menuBody } },
+    responses: { 200: { body: menuBody }, 404: problem(), 409: problem() },
   }),
   delete: defineEndpoint({
     method: "DELETE",
     path: MENU_PATH,
     params: menuParams,
     query,
-    responses: { 204: { body: null } },
+    responses: { 204: { body: null }, 404: problem() },
   }),
   createSection: defineEndpoint({
     method: "POST",
@@ -81,7 +82,7 @@ export const menuEndpoints = {
     params: menuParams,
     query,
     body: CreateMenuSectionRequestSchema,
-    responses: { 201: { body: sectionBody } },
+    responses: { 201: { body: sectionBody }, 404: problem() },
   }),
   reorderSections: defineEndpoint({
     method: "PUT",
@@ -89,7 +90,7 @@ export const menuEndpoints = {
     params: menuParams,
     query,
     body: ReorderMenuRequestSchema,
-    responses: { 200: { body: z.object({ data: z.array(MenuSectionSchema) }) } },
+    responses: { 200: { body: z.object({ data: z.array(MenuSectionSchema) }) }, 404: problem() },
   }),
   updateSection: defineEndpoint({
     method: "PATCH",
@@ -97,14 +98,14 @@ export const menuEndpoints = {
     params: sectionParams,
     query,
     body: UpdateMenuSectionRequestSchema,
-    responses: { 200: { body: sectionBody } },
+    responses: { 200: { body: sectionBody }, 404: problem() },
   }),
   deleteSection: defineEndpoint({
     method: "DELETE",
     path: SECTION_PATH,
     params: sectionParams,
     query,
-    responses: { 204: { body: null } },
+    responses: { 204: { body: null }, 404: problem() },
   }),
   createItem: defineEndpoint({
     method: "POST",
@@ -112,7 +113,7 @@ export const menuEndpoints = {
     params: sectionParams,
     query,
     body: CreateMenuItemRequestSchema,
-    responses: { 201: { body: itemBody } },
+    responses: { 201: { body: itemBody }, 404: problem() },
   }),
   reorderItems: defineEndpoint({
     method: "PUT",
@@ -120,7 +121,7 @@ export const menuEndpoints = {
     params: sectionParams,
     query,
     body: ReorderMenuRequestSchema,
-    responses: { 200: { body: z.object({ data: z.array(MenuItemSchema) }) } },
+    responses: { 200: { body: z.object({ data: z.array(MenuItemSchema) }) }, 404: problem() },
   }),
   updateItem: defineEndpoint({
     method: "PATCH",
@@ -128,13 +129,13 @@ export const menuEndpoints = {
     params: itemParams,
     query,
     body: UpdateMenuItemRequestSchema,
-    responses: { 200: { body: itemBody } },
+    responses: { 200: { body: itemBody }, 404: problem() },
   }),
   deleteItem: defineEndpoint({
     method: "DELETE",
     path: ITEM_PATH,
     params: itemParams,
     query,
-    responses: { 204: { body: null } },
+    responses: { 204: { body: null }, 404: problem() },
   }),
 };

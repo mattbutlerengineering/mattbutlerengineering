@@ -1212,6 +1212,7 @@ exports[`Reservation service schemas > VenueGroupSchema matches snapshot 1`] = `
     "settings": {
       "anyOf": [
         {
+          "additionalProperties": {},
           "type": "object",
         },
         {
@@ -1394,6 +1395,7 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
     "settings": {
       "anyOf": [
         {
+          "additionalProperties": {},
           "type": "object",
         },
         {
@@ -1421,6 +1423,7 @@ exports[`Reservation service schemas > VenueSchema matches snapshot 1`] = `
         "settings": {
           "anyOf": [
             {
+              "additionalProperties": {},
               "type": "object",
             },
             {

@@ -46,6 +46,37 @@ describe("DashboardSidebar", () => {
     );
   };
 
+  describe("resource identity", () => {
+    const identitySections: NavSection[] = [
+      {
+        items: [
+          {
+            id: "reservations",
+            label: "Reservations",
+            action: { type: "route", path: "/reservations" },
+            resource: "reservation",
+          },
+          { id: "home", label: "Dashboard", action: { type: "route", path: "/dashboard" } },
+        ],
+      },
+    ];
+
+    it("draws a chip beside a resource item and keeps its label text", () => {
+      renderSidebar({ sections: identitySections });
+      const button = screen.getByRole("button", { name: "Reservations" });
+      expect(button.textContent).toBe("Reservations");
+      expect(button.querySelector('[data-resource="reservation"][data-identity]')).not.toBeNull();
+    });
+
+    it("draws a plain utility icon, with no identity color, for a utility item", () => {
+      renderSidebar({ sections: identitySections });
+      const button = screen.getByRole("button", { name: "Dashboard" });
+      expect(button.textContent).toBe("Dashboard");
+      expect(button.querySelector("[data-identity]")).toBeNull();
+      expect(button.querySelector("svg[data-utility-icon]")).not.toBeNull();
+    });
+  });
+
   it("renders footerSlot after the nav sections", () => {
     renderSidebar({ footerSlot: <div data-testid="footer-slot">footer</div> });
     const footer = screen.getByTestId("footer-slot");
@@ -55,7 +86,7 @@ describe("DashboardSidebar", () => {
     ).toBeTruthy();
   });
 
-  describe("the Availability rail's slot (#9944)", () => {
+  describe("the Availability drill-in panel (#9944, #10645)", () => {
     const withAvailability: NavSection[] = [
       {
         label: "Manage",
@@ -70,69 +101,176 @@ describe("DashboardSidebar", () => {
       },
     ];
 
-    const renderWithSlot = (sections: NavSection[]) => {
-      const setSlot = vi.fn();
-      render(
+    const tree = (
+      sections: NavSection[],
+      activePath: string,
+      setSlot: () => void,
+      withSlot = true,
+      onAction: () => void = vi.fn()
+    ) => {
+      const sidebar = (
+        <DashboardSidebar
+          sections={sections}
+          activePath={activePath}
+          onAction={onAction}
+          isMobileOpen={false}
+          onMobileClose={vi.fn()}
+        />
+      );
+      return (
         <BrowserRouter>
-          <SubnavSlotContext.Provider value={{ slot: null, setSlot, onPick: vi.fn() }}>
-            <DashboardSidebar
-              sections={sections}
-              activePath="/availability"
-              onAction={vi.fn()}
-              isMobileOpen={false}
-              onMobileClose={vi.fn()}
-            />
-          </SubnavSlotContext.Provider>
+          {withSlot ? (
+            <SubnavSlotContext.Provider value={{ slot: null, setSlot, onPick: vi.fn() }}>
+              {sidebar}
+            </SubnavSlotContext.Provider>
+          ) : (
+            sidebar
+          )}
         </BrowserRouter>
       );
-      return setSlot;
     };
 
-    it("puts the slot inside the Availability item, so the tree nests under it", () => {
-      const setSlot = renderWithSlot(withAvailability);
-      const slot = setSlot.mock.calls.map(([el]) => el as HTMLElement | null).find(Boolean)!;
-      expect(slot.closest("li")).toHaveTextContent(/^Availability$/);
+    const renderAt = (sections: NavSection[], activePath: string, withSlot = true) => {
+      const setSlot = vi.fn();
+      const onAction = vi.fn();
+      const view = render(tree(sections, activePath, setSlot, withSlot, onAction));
+      const goTo = (path: string) =>
+        view.rerender(tree(sections, path, setSlot, withSlot, onAction));
+      const slotElement = () =>
+        (setSlot.mock.calls.at(-1)?.[0] as HTMLElement | null | undefined) ?? null;
+      return { setSlot, goTo, slotElement, onAction };
+    };
+
+    const backButton = () => screen.queryByRole("button", { name: "Main menu" });
+
+    it("on an Availability page shows only the Availability panel, with the slot inside it", () => {
+      const { slotElement } = renderAt(withAvailability, "/availability");
+      expect(backButton()).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Availability" })).toBeInTheDocument();
+      expect(screen.queryByText("Manage")).not.toBeInTheDocument();
+      expect(screen.queryByText("Menus")).not.toBeInTheDocument();
+      // The slot is the panel's own element, not a row nested under a nav item.
+      expect(slotElement()?.closest("li")).toBeNull();
     });
 
-    it("puts it under the pre-launch Availability item, the one with the launch badge", () => {
-      const setSlot = renderWithSlot(mockSections);
-      const slot = setSlot.mock.calls.map(([el]) => el as HTMLElement | null).find(Boolean)!;
-      expect(slot.closest("li")).toHaveTextContent(/^Availability 1 of 3$/);
-      expect(screen.getByRole("button", { name: "Availability 1 of 3" })).toHaveAttribute(
-        "aria-current",
-        "true"
-      );
-    });
-
-    it("no longer hosts it under the retired map's item id", () => {
-      const setSlot = renderWithSlot([
+    it("titles the panel with the Availability chip beside the heading text", () => {
+      const sections: NavSection[] = [
         {
-          label: "Get Started",
+          label: "Manage",
           items: [
-            { id: "setup", label: "Setup", action: { type: "route", path: "/availability" } },
+            {
+              id: "availability",
+              label: "Availability",
+              resource: "availability",
+              action: { type: "route", path: "/availability" },
+            },
           ],
         },
-      ]);
-      expect(setSlot.mock.calls.some(([el]) => el)).toBe(false);
+      ];
+      renderAt(sections, "/availability");
+      const heading = screen.getByRole("heading", { name: "Availability" });
+      const chip = heading.querySelector('[data-resource="availability"][data-identity]');
+      expect(chip).not.toBeNull();
+      expect(heading.textContent).toBe("Availability");
     });
 
-    it("marks the Availability item as holding the current page, not as the page, so only the rail's node is the page", () => {
-      renderWithSlot(withAvailability);
+    it("drills in on the pre-launch Availability item, the one with the launch badge", () => {
+      renderAt(mockSections, "/availability");
+      expect(backButton()).toBeInTheDocument();
+      expect(screen.queryByText("Dashboard")).not.toBeInTheDocument();
+    });
+
+    it("Main menu shows the full nav, with Availability still marked as holding the page", () => {
+      const { slotElement } = renderAt(withAvailability, "/availability");
+      fireEvent.click(backButton()!);
+      expect(screen.getByText("Menus")).toBeInTheDocument();
+      expect(backButton()).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Availability" })).toHaveAttribute(
         "aria-current",
         "true"
       );
+      expect(slotElement()).toBeNull();
     });
 
-    it("renders no slot when no item hosts it", () => {
-      const setSlot = renderWithSlot([
-        {
-          label: "Main",
-          items: [
-            { id: "timeline", label: "Timeline", action: { type: "route", path: "/timeline" } },
-          ],
-        },
-      ]);
+    it("Main menu moves focus to the Availability item, and that item moves it back to Main menu", () => {
+      renderAt(withAvailability, "/availability");
+      fireEvent.click(backButton()!);
+      const host = screen.getByRole("button", { name: "Availability" });
+      expect(host).toHaveFocus();
+      fireEvent.click(host);
+      expect(backButton()).toHaveFocus();
+    });
+
+    it("Main menu keeps focus in the sidebar when the Availability item's section is collapsed", () => {
+      localStorage.setItem("hospitality-sidebar-collapsed", JSON.stringify(["Manage"]));
+      renderAt(withAvailability, "/availability");
+      fireEvent.click(backButton()!);
+      expect(screen.getByRole("button", { name: "Manage" })).toHaveFocus();
+    });
+
+    it("clicking Availability in the full nav drills back in", () => {
+      renderAt(withAvailability, "/availability");
+      fireEvent.click(backButton()!);
+      fireEvent.click(screen.getByRole("button", { name: "Availability" }));
+      expect(backButton()).toBeInTheDocument();
+    });
+
+    it("going back into the panel from a deep page stays on that page", () => {
+      const { onAction } = renderAt(withAvailability, "/availability/floor-plans/abc");
+      fireEvent.click(backButton()!);
+      fireEvent.click(screen.getByRole("button", { name: "Availability" }));
+      expect(backButton()).toBeInTheDocument();
+      // A route change would tear down the page, and any unsaved edit with it.
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it("keeps the launch progress count in the panel title", () => {
+      renderAt(mockSections, "/availability");
+      expect(screen.getByRole("heading", { name: "Availability 1 of 3" })).toBeInTheDocument();
+    });
+
+    it("moving to another Availability page drills back in", () => {
+      const { goTo } = renderAt(withAvailability, "/availability");
+      fireEvent.click(backButton()!);
+      goTo("/availability/calendar");
+      expect(backButton()).toBeInTheDocument();
+    });
+
+    it("leaving Availability and returning drills in, whatever was chosen before", () => {
+      const { goTo } = renderAt(withAvailability, "/availability");
+      fireEvent.click(backButton()!);
+      goTo("/menus");
+      expect(backButton()).not.toBeInTheDocument();
+      goTo("/availability");
+      expect(backButton()).toBeInTheDocument();
+    });
+
+    it("off Availability shows the full nav and no slot", () => {
+      const { setSlot } = renderAt(withAvailability, "/menus");
+      expect(backButton()).not.toBeInTheDocument();
+      expect(screen.getByText("Manage")).toBeInTheDocument();
+      expect(setSlot.mock.calls.some(([el]) => el)).toBe(false);
+    });
+
+    it("never drills in without a slot provider", () => {
+      renderAt(withAvailability, "/availability", false);
+      expect(backButton()).not.toBeInTheDocument();
+      expect(screen.getByText("Menus")).toBeInTheDocument();
+    });
+
+    it("no longer hosts it under the retired map's item id", () => {
+      const { setSlot } = renderAt(
+        [
+          {
+            label: "Get Started",
+            items: [
+              { id: "setup", label: "Setup", action: { type: "route", path: "/availability" } },
+            ],
+          },
+        ],
+        "/availability"
+      );
+      expect(backButton()).not.toBeInTheDocument();
       expect(setSlot.mock.calls.some(([el]) => el)).toBe(false);
     });
   });

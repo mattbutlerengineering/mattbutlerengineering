@@ -75,9 +75,11 @@ describe("JSON Schema generation (toFastifyJsonSchema)", () => {
           return;
         }
         const record = obj as Record<string, unknown>;
-        expect(record, `Found additionalProperties at ${path}`).not.toHaveProperty(
-          "additionalProperties"
-        );
+        // A record's value schema (an object) must survive, or the serializer drops its keys (#10617).
+        expect(
+          record.additionalProperties,
+          `Found closed additionalProperties at ${path}`
+        ).not.toBe(false);
         expect(record, `Found propertyNames at ${path}`).not.toHaveProperty("propertyNames");
         for (const [key, value] of Object.entries(record)) {
           checkNoAdditionalProperties(value, `${path}.${key}`);
@@ -88,6 +90,24 @@ describe("JSON Schema generation (toFastifyJsonSchema)", () => {
       checkNoAdditionalProperties(reservationJsonSchema);
       checkNoAdditionalProperties(sessionJsonSchema);
       checkNoAdditionalProperties(venueJsonSchema);
+    });
+
+    it("keeps Venue.settings open so the serializer echoes every stored rule (#10617)", () => {
+      const { properties } = venueJsonSchema as unknown as {
+        properties: Record<string, { anyOf?: unknown[] }>;
+      };
+      expect(properties.settings?.anyOf).toContainEqual(
+        expect.objectContaining({ type: "object", additionalProperties: expect.any(Object) })
+      );
+    });
+
+    it("keeps VenueGroup.settings open too (#10623)", () => {
+      const { properties } = venueGroupJsonSchema as unknown as {
+        properties: Record<string, { anyOf?: unknown[] }>;
+      };
+      expect(properties.settings?.anyOf).toContainEqual(
+        expect.objectContaining({ type: "object", additionalProperties: expect.any(Object) })
+      );
     });
   });
 

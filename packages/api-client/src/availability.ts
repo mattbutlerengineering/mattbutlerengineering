@@ -40,7 +40,7 @@ import type {
   HolidayDecision,
   HolidayDecisionKind,
 } from "@mbe/types";
-import { availabilityConfigEndpoints, holidayDecisionEndpoints } from "@mbe/types";
+import { availabilityConfigEndpoints, holdEndpoints, holidayDecisionEndpoints } from "@mbe/types";
 import type { ApiClient, PerRequestOptions, QueryParams } from "./client.js";
 
 export interface GetTimeSlotsParams {
@@ -476,12 +476,9 @@ export class HoldsClient {
       this.sessionId = crypto.randomUUID();
     }
 
-    const response = await this.client.request<{ data: ReservationHold }>("/api/v1/holds", {
-      method: "POST",
-      body: JSON.stringify(data),
-      headers: {
-        "x-session-id": this.sessionId,
-      },
+    const response = await this.client.call(holdEndpoints.create, {
+      body: data,
+      headers: { "x-session-id": this.sessionId },
     });
 
     return { hold: response.data, sessionId: this.sessionId };
@@ -491,7 +488,7 @@ export class HoldsClient {
    * Get a hold by ID
    */
   async get(id: string): Promise<ReservationHold> {
-    return this.client.getOne<ReservationHold>(`/api/v1/holds/${id}`);
+    return (await this.client.call(holdEndpoints.get, { params: { id } })).data;
   }
 
   /**
@@ -502,11 +499,9 @@ export class HoldsClient {
       throw new Error("Session ID required to release hold");
     }
 
-    await this.client.request<{ success: boolean }>(`/api/v1/holds/${id}`, {
-      method: "DELETE",
-      headers: {
-        "x-session-id": this.sessionId,
-      },
+    await this.client.call(holdEndpoints.release, {
+      params: { id },
+      headers: { "x-session-id": this.sessionId },
     });
   }
 
@@ -523,16 +518,11 @@ export class HoldsClient {
       throw new Error("Session ID required to confirm hold");
     }
 
-    const response = await this.client.request<{ data: Reservation; manageToken?: string }>(
-      `/api/v1/holds/${id}/confirm`,
-      {
-        method: "POST",
-        body: JSON.stringify(details),
-        headers: {
-          "x-session-id": this.sessionId,
-        },
-      }
-    );
+    const response = await this.client.call(holdEndpoints.confirm, {
+      params: { id },
+      body: details,
+      headers: { "x-session-id": this.sessionId },
+    });
 
     return { reservation: response.data, manageToken: response.manageToken };
   }

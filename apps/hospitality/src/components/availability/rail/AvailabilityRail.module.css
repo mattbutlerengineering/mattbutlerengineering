@@ -40,13 +40,15 @@
 /* A record hangs from its rule on a thin spine, so the hierarchy reads at a glance. */
 .nested {
   margin-block-start: 2px;
-  margin-inline-start: var(--rialto-space-md);
+  margin-inline-start: var(--rialto-space-sm);
   padding-inline-start: var(--rialto-space-xs);
   border-inline-start: 1px solid var(--rialto-border);
 }
 
 .link {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   font-size: var(--rialto-text-sm);

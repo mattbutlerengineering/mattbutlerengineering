@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import { Button, Text } from "@mattbutlerengineering/rialto";
 import type { ClosureSummary } from "@mbe/types";
 import { ClosureOutcomes } from "./ClosureOutcomes.js";
+import { ChipBeside } from "../../resource-identity/ChipBeside.js";
+import { identityProps } from "../../resource-identity/identity-props.js";
 import styles from "./ClosureListItem.module.css";
 
 export interface ClosureListItemProps {
@@ -33,9 +35,11 @@ export function ClosureListItem(props: ClosureListItemProps) {
   const { t } = useTranslation();
   const refundsOpen = (summary?.refundFailed ?? 0) + (summary?.refundPending ?? 0);
   return (
-    <li className={styles.item}>
+    <li className={styles.item} {...identityProps("closure")}>
       <div className={styles.summary}>
-        <Text variant="body">{title}</Text>
+        <ChipBeside resource="closure">
+          <Text variant="body">{title}</Text>
+        </ChipBeside>
         <ClosureOutcomes summary={summary} />
       </div>
       <div className={styles.actions}>

@@ -107,4 +107,44 @@ describe("AvailabilityRail", () => {
       HTMLElement.prototype.scrollIntoView = original;
     }
   });
+
+  it("draws a chip beside a node that names a resource, with its label text unchanged", () => {
+    render(
+      <MemoryRouter>
+        <AvailabilityRail
+          groups={[
+            {
+              id: "open",
+              nodes: [
+                { id: "a", label: { text: "Dinner" }, to: "/x", resource: "service" },
+                { id: "b", label: { text: "Plain" }, to: "/y" },
+              ],
+            },
+          ]}
+          selectedId={null}
+          onPick={onPick}
+        />
+      </MemoryRouter>
+    );
+    const chipped = screen.getByRole("link", { name: "Dinner" });
+    expect(chipped.textContent).toBe("Dinner");
+    expect(chipped.querySelector('[data-resource="service"][data-identity]')).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Plain" }).querySelector("[data-identity]")).toBeNull();
+  });
+
+  it("keeps a node's label inline text, so the link's own size and weight still apply", () => {
+    render(
+      <MemoryRouter>
+        <AvailabilityRail
+          groups={[{ id: "open", nodes: [{ id: "b", label: { text: "Plain" }, to: "/y" }] }]}
+          selectedId="b"
+          onPick={onPick}
+        />
+      </MemoryRouter>
+    );
+    const link = screen.getByRole("link", { name: "Plain" });
+    // A block <p> (rialto Text) would override the link's font-size and its aria-current weight.
+    expect(link.querySelector("p")).toBeNull();
+    expect(link.getAttribute("aria-current")).toBe("page");
+  });
 });

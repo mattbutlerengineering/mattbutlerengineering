@@ -69,6 +69,25 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Playwright browsers
         run: pnpm --dir apps/hospitality exec playwright install --with-deps chromium
+      # Without this the job compiles its workspace closure from cold on
+      # every run (#10603 did the same for e2e.yml's suite jobs). The exact
+      # key never matches here (it carries `github.sha`), so the
+      # `restore-keys` prefix is what makes it hit: it reads the default
+      # branch's entry, which ci.yml's `prepare` saves. Keyed on task inputs
+      # and on turbo's declared `VITE_*`/`PUBLIC_*` env, so a package the diff
+      # changed still rebuilds. Pinned by
+      # scripts/__tests__/visual-screenshot-turbo-cache.test.mjs. Refs #10009.
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+
+      - name: Restore turbo local cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+
       - name: Build hospitality and dependencies
         run: pnpm build --filter @mbe/hospitality...
       - name: Verify E2E secrets

@@ -177,6 +177,171 @@ describe("GET /api/v1/briefing", () => {
   });
 });
 
+/** Exactly the keys `services/briefing.ts` maps for one reservation (table included). */
+const mapperShapedEntry = {
+  id: "res-9",
+  date: "2026-06-19T00:00:00.000Z",
+  startTime: "2026-06-19T18:00:00.000Z",
+  endTime: "2026-06-19T20:00:00.000Z",
+  partySize: 4,
+  status: "CONFIRMED" as const,
+  notes: "Birthday",
+  cancellationReason: null,
+  cancellationNote: null,
+  guestName: "Jane Doe",
+  guestId: "guest-1",
+  userId: null,
+  occasion: "BIRTHDAY" as const,
+  seatingPreference: "WINDOW" as const,
+  tableId: "table-1",
+  table: {
+    id: "table-1",
+    name: "T1",
+    tableNumber: "1",
+    capacity: 4,
+    minCovers: 2,
+    maxCovers: 6,
+    location: "patio",
+    isActive: true,
+    priority: 1,
+    status: "AVAILABLE" as const,
+    venueId: "venue-abc",
+    floorPlanId: "fp-1",
+    shapeMetadata: {
+      x: 1,
+      y: 2,
+      width: 3,
+      height: 4,
+      rotation: 90,
+      shape: "circle",
+      color: "#fff",
+    },
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-02T00:00:00.000Z",
+  },
+  venueId: "venue-abc",
+  createdAt: "2026-01-25T00:00:00.000Z",
+  updatedAt: "2026-01-26T00:00:00.000Z",
+  guest: {
+    id: "guest-1",
+    name: "Jane Doe",
+    visitCount: 5,
+    lastVisit: "2026-06-01T00:00:00.000Z",
+    dietaryRestrictions: ["gluten-free"],
+    notes: "VIP guest",
+    staffNotes: [
+      { text: "Prefers window seat", createdBy: "staff-1", createdAt: "2026-01-01T00:00:00.000Z" },
+    ],
+    tags: ["VIP"],
+    communicationPreference: "both",
+  },
+};
+
+describe("GET /api/v1/briefing — wire contract (#9657 pins)", () => {
+  let app: FastifyInstance;
+  const originalEnv = process.env;
+  let nextTest: () => void;
+
+  beforeAll(async () => {
+    process.env = {
+      ...originalEnv,
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+      AUTH_BYPASS_IN_TESTS: "true",
+    };
+    app = await buildApp({ logger: false, services: { briefingService } });
+    await app.ready();
+    ({ nextTest } = perTestClientIp(app));
+  });
+
+  beforeEach(() => {
+    nextTest();
+    vi.mocked(jwtVerify).mockResolvedValue({
+      payload: createMockJWTPayload({ permissions: ["admin"] }),
+      protectedHeader: { alg: "RS256" },
+    } as never);
+  });
+
+  afterEach(() => vi.clearAllMocks());
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  const get = (query: string, headers: Record<string, string> = { authorization: "Bearer t" }) =>
+    app.inject({ method: "GET", url: `${BRIEFING_URL}?${query}`, headers });
+
+  it("answers every mapped key, the full table and the guest, and nothing else", async () => {
+    vi.mocked(briefingService.getBriefing).mockResolvedValueOnce([mapperShapedEntry] as never);
+
+    const response = await get("date=2026-06-19&venueId=venue-abc");
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toContain("application/json");
+    expect(response.json()).toEqual({ data: [mapperShapedEntry] });
+    expect(Object.keys(response.json<{ data: object[] }>().data[0]!).sort()).toEqual(
+      Object.keys(mapperShapedEntry).sort()
+    );
+  });
+
+  it("answers an entry without a table or guest, nulls kept", async () => {
+    const bare = { ...mapperShapedEntry, table: undefined, guest: null, guestId: null };
+    vi.mocked(briefingService.getBriefing).mockResolvedValueOnce([bare] as never);
+
+    const response = await get("date=2026-06-19&venueId=venue-abc");
+
+    const [entry] = response.json<{ data: Record<string, unknown>[] }>().data;
+    expect(entry).not.toHaveProperty("table");
+    expect(entry!.guest).toBeNull();
+    expect(entry!.guestId).toBeNull();
+  });
+
+  it("answers the guest's empty staffNotes and null lists as sent", async () => {
+    const guest = {
+      ...mapperShapedEntry.guest,
+      staffNotes: [],
+      tags: null,
+      dietaryRestrictions: null,
+    };
+    vi.mocked(briefingService.getBriefing).mockResolvedValueOnce([
+      { ...mapperShapedEntry, guest },
+    ] as never);
+
+    const response = await get("date=2026-06-19&venueId=venue-abc");
+
+    expect(response.json<{ data: { guest: unknown }[] }>().data[0]!.guest).toEqual(guest);
+  });
+
+  it("never sends guest contact fields even if a service row carried them (allowlist)", async () => {
+    vi.mocked(briefingService.getBriefing).mockResolvedValueOnce([
+      { ...mapperShapedEntry, guestEmail: "j@x.com", guestPhone: "555" },
+    ] as never);
+
+    const response = await get("date=2026-06-19&venueId=venue-abc");
+
+    const [entry] = response.json<{ data: Record<string, unknown>[] }>().data;
+    expect(entry).not.toHaveProperty("guestEmail");
+    expect(entry).not.toHaveProperty("guestPhone");
+  });
+
+  it("answers 400 without reaching the service for a missing, empty or malformed date", async () => {
+    for (const query of ["venueId=venue-abc", "date=&venueId=venue-abc", "date=nope&venueId=v"]) {
+      const response = await get(query);
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ status: 400 });
+    }
+    expect(briefingService.getBriefing).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 with a problem body and no token", async () => {
+    const response = await get("date=2026-06-19&venueId=venue-abc", {});
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ type: "about:blank", status: 401 });
+  });
+});
+
 /**
  * Venue-authorization gap tests (docs/fixes/venue-scoped-routes, PR 2), pinned
  * against the pre-`venueScoped` route so the migration has to keep every status

@@ -1,0 +1,19 @@
+/* A page that names a resource marks the header's inline-start with a 4px strip in that resource's
+   edge color (the nearest [data-identity] scope). A pseudo-element, so the title does not move
+   beyond the padding that makes room for it. Transparent when no scope is set. Lives here, with
+   the other readers of --rialto-identity-*, so no-hardcoded-identity.test.ts can keep the rest of
+   the app away from them. */
+.edge {
+  position: relative;
+  padding-inline-start: var(--rialto-space-sm);
+}
+
+.edge::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 4px;
+  border-radius: 2px;
+  background: var(--rialto-identity-edge, transparent);
+}

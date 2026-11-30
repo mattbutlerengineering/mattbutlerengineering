@@ -348,4 +348,132 @@ describe("Venue team routes", () => {
       `);
     });
   });
+
+  // Wire-contract pins for the two writes' move onto typed endpoint
+  // definitions (#9657): exact bodies and problem bodies, pinned on the
+  // hand-written routes first.
+  describe("PATCH wire contract", () => {
+    it("answers the exact member-role body", async () => {
+      signInAs("manager");
+      svc.setRole.mockResolvedValueOnce({ userSub: "auth0|host", role: "manager" });
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: MEMBER_URL,
+        headers: BEARER,
+        payload: { role: "manager" },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.headers["content-type"]).toBe("application/json; charset=utf-8");
+      expect(res.body).toBe(JSON.stringify({ data: { userSub: "auth0|host", role: "manager" } }));
+    });
+
+    it("answers the exact emergency-close body", async () => {
+      signInAs("owner");
+      svc.setHostEmergencyClose.mockResolvedValueOnce(true);
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: TEAM_URL,
+        headers: BEARER,
+        payload: { hostEmergencyClose: false },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toBe(JSON.stringify({ data: { hostEmergencyClose: false } }));
+    });
+
+    it("answers the 404 problem body when the venue is gone", async () => {
+      signInAs("owner");
+      svc.setHostEmergencyClose.mockResolvedValueOnce(false);
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: TEAM_URL,
+        headers: BEARER,
+        payload: { hostEmergencyClose: true },
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toEqual({
+        type: "about:blank",
+        title: "Not Found",
+        status: 404,
+        detail: "Venue not found",
+      });
+    });
+
+    it("answers the 404 problem body for a non-member", async () => {
+      signInAs("manager");
+      svc.setRole.mockResolvedValueOnce(null);
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: MEMBER_URL,
+        headers: BEARER,
+        payload: { role: "host" },
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toEqual({
+        type: "about:blank",
+        title: "Not Found",
+        status: 404,
+        detail: "This person is not a member of this venue",
+      });
+    });
+
+    it("answers the 403 and 409 problem bodies", async () => {
+      signInAs("manager");
+      svc.setRole.mockRejectedValueOnce(new OwnerProtectedError());
+      const forbidden = await app.inject({
+        method: "PATCH",
+        url: OWNER_URL,
+        headers: BEARER,
+        payload: { role: "host" },
+      });
+      svc.setRole.mockRejectedValueOnce(new LastManagerError());
+      const conflict = await app.inject({
+        method: "PATCH",
+        url: MEMBER_URL,
+        headers: BEARER,
+        payload: { role: "host" },
+      });
+
+      expect(forbidden.statusCode).toBe(403);
+      expect(forbidden.json()).toEqual({
+        type: "about:blank",
+        title: "Forbidden",
+        status: 403,
+        detail: "Only an owner can change an owner's role",
+      });
+      expect(conflict.statusCode).toBe(409);
+      expect(conflict.json()).toEqual({
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        detail: "A venue needs at least one Manager",
+      });
+    });
+
+    it("answers 401 without a token and 400 for a body outside the schema", async () => {
+      const anon = await app.inject({
+        method: "PATCH",
+        url: TEAM_URL,
+        payload: { hostEmergencyClose: true },
+      });
+      signInAs("owner");
+      const bad = await app.inject({
+        method: "PATCH",
+        url: TEAM_URL,
+        headers: BEARER,
+        payload: { hostEmergencyClose: "yes" },
+      });
+
+      expect(anon.statusCode).toBe(401);
+      expect(bad.statusCode).toBe(400);
+      expect(svc.setHostEmergencyClose).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -5,7 +5,7 @@
  * requests, so the non-admin code paths (own-profile checks, 401/403 guards)
  * are never exercised. This file covers those branches.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { MOCK_JWT_PAYLOAD, makeUser } from "../test/fixtures.js";
 
@@ -45,7 +45,17 @@ describe("User routes — authorization branches", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
+    process.env = {
+      ...originalEnv,
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.test.com",
+    };
+    app = await buildApp({ logger: false });
+    await app.ready();
+  });
+
+  beforeEach(() => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
@@ -56,14 +66,15 @@ describe("User routes — authorization branches", () => {
       payload: nonAdminPayload,
       protectedHeader: { alg: "RS256" },
     } as never);
-    app = await buildApp({ logger: false });
-    await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
     process.env = originalEnv;
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   // ── GET /api/v1/users (list) ─────────────────────────────────────

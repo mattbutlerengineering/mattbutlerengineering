@@ -1,3 +1,5 @@
+import enUS from "../../i18n/catalogs/en-US.json";
+import { TERM_POSITIONS } from "../../i18n/terminology.js";
 import { describe, it, expect } from "vitest";
 import {
   CELL_HEIGHT,
@@ -7,6 +9,11 @@ import {
   diagramSize,
   edgeBetween,
   labelLines,
+  CHIP_LABEL_ROOM,
+  LABEL_CHAR_WIDTH,
+  chipLabelCenterX,
+  CHIP_INSET,
+  CHIP_SIZE,
   nodeCenter,
 } from "./diagram-geometry.js";
 
@@ -49,5 +56,27 @@ describe("diagram geometry", () => {
         [3, 7],
       ])
     ).toEqual({ width: 4 * CELL_WIDTH, height: 8 * CELL_HEIGHT });
+  });
+});
+
+const NODE_TERM_IDS = new Set(Object.keys(TERM_POSITIONS).filter((id) => id !== "pause"));
+
+describe("a node with a chip", () => {
+  it("leaves every resource label room beside the chip (no clipping, no overlap)", () => {
+    const labels = Object.entries(enUS.terminology.terms as Record<string, string>).filter(([id]) =>
+      NODE_TERM_IDS.has(id)
+    );
+    expect(labels.length).toBeGreaterThan(10);
+    for (const [id, label] of labels) {
+      const widest = Math.max(...labelLines(label).map((line) => line.length)) * LABEL_CHAR_WIDTH;
+      expect(widest, id).toBeLessThanOrEqual(CHIP_LABEL_ROOM);
+    }
+  });
+
+  it("centres the label in the room after the chip", () => {
+    const left = 100 - NODE_WIDTH / 2;
+    const chipEnd = left + CHIP_INSET + CHIP_SIZE;
+    expect(chipLabelCenterX(100) - CHIP_LABEL_ROOM / 2).toBeGreaterThan(chipEnd);
+    expect(chipLabelCenterX(100) + CHIP_LABEL_ROOM / 2).toBeLessThanOrEqual(left + NODE_WIDTH);
   });
 });

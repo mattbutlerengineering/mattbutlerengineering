@@ -215,6 +215,24 @@ describe("NewReservationDialog", () => {
     expect(defaultProps.onConfirm).not.toHaveBeenCalled();
   });
 
+  it("should reject a malformed guest email before submitting (#9996 gap)", async () => {
+    render(<NewReservationDialog {...defaultProps} />);
+
+    fireEvent.change(screen.getByLabelText(/guest name/i), { target: { value: "Smith" } });
+    fireEvent.change(screen.getByLabelText(/guest email/i), {
+      target: { value: "not-an-email" },
+    });
+    fireEvent.change(screen.getByLabelText(/^date/i), { target: { value: "2026-04-10" } });
+    fireEvent.change(screen.getByLabelText(/start time/i), { target: { value: "18:30" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Create Reservation" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/valid guest email/i);
+    });
+    expect(defaultProps.onConfirm).not.toHaveBeenCalled();
+  });
+
   it("should call onConfirm with a complete CreateReservationRequest on submit", async () => {
     render(<NewReservationDialog {...defaultProps} />);
     fillRequiredFields();

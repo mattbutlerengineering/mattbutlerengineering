@@ -18,6 +18,7 @@ vi.mock("../../hooks/useTables.js", () => ({
 vi.mock("../../hooks/useAvailabilityPreview.js", () => ({
   useAvailabilityPreview: () => ({ result: null, isFetching: false, error: null, retry: () => {} }),
 }));
+vi.mock("../../hooks/useViewport.js", () => ({ useViewport: () => "phone" }));
 import type * as Rialto from "@mattbutlerengineering/rialto";
 vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
   ...(await importOriginal<typeof Rialto>()),
@@ -27,7 +28,7 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
 import { EVERY_DAY, draftBlock, draftService } from "./quick-setup-demo.fixture.js";
 import { draftToConfig } from "./quick-setup-draft.js";
 import { QuickSetupForm } from "./QuickSetupForm.js";
-import { RegularWeekPanel } from "./RegularWeekPanel.js";
+import { ChangeRegularWeekDrawer } from "./ChangeRegularWeekDrawer.js";
 
 /**
  * The weekly form and a service's seating and booking values (availability-hub E4.1). The first
@@ -90,12 +91,13 @@ const renderPanel = () => renderPanelWith(storedWeek());
 function renderPanelWith(config: AvailabilityConfig) {
   render(
     <main>
-      <RegularWeekPanel
+      <ChangeRegularWeekDrawer
+        initialStartsOn="2026-10-25"
+        onClose={vi.fn()}
         venueId="venue-1"
         state={state(config)}
         today="2026-10-25"
         onStale={vi.fn()}
-        onStartLater={vi.fn()}
       />
     </main>
   );
@@ -103,8 +105,8 @@ function renderPanelWith(config: AvailabilityConfig) {
 }
 
 const openService = (name: string) => {
-  const line = screen.getByRole("button", { name: new RegExp(`^${name}, `) });
-  if (line.getAttribute("aria-expanded") === "false") fireEvent.click(line);
+  const line = screen.queryByRole("button", { name: new RegExp(`^${name}, `) });
+  if (line?.getAttribute("aria-expanded") === "false") fireEvent.click(line);
 };
 
 const moreOptions = () => fireEvent.click(screen.getByRole("button", { name: "More options" }));
@@ -116,7 +118,7 @@ const choose = (select: string, option: string) => {
 
 /** Saves and answers the rows sent, by service name. */
 async function savedRows(config: AvailabilityConfig) {
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   const rows: ScheduleService[] = save.mock.calls[0]![0].body.changes.upsert.scheduleServices;
   const idOf = (name: string) => config.venueServices.find((v) => v.name === name)?.id;
@@ -124,7 +126,7 @@ async function savedRows(config: AvailabilityConfig) {
   return { lunch: row("Lunch"), dinner: row("Dinner") };
 }
 
-describe("RegularWeekPanel: seating and booking values", () => {
+describe("ChangeRegularWeekDrawer: seating and booking values", () => {
   beforeAll(() => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
   });
@@ -138,7 +140,7 @@ describe("RegularWeekPanel: seating and booking values", () => {
     // An edit that touches no stored service: a fourth one, after Dinner.
     fireEvent.click(screen.getByRole("button", { name: "Add another service" }));
     fireEvent.click(screen.getByText("Late"));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     const rows: ScheduleService[] = save.mock.calls[0]![0].body.changes.upsert.scheduleServices;
     const storedIds = new Set(config.venueServices.map((v) => v.id));
@@ -198,29 +200,6 @@ describe("RegularWeekPanel: seating and booking values", () => {
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("combobox", { name: "Booked by" })).toBeInTheDocument();
-  });
-
-  it("a change to Seat every alone is an edit: Save appears", () => {
-    renderPanel();
-    openService("Lunch");
-    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
-    moreOptions();
-    choose("Seat every", "20 min");
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
-  });
-
-  it("a change put back reads clean: Save goes, though the stored order is phone then online", () => {
-    renderPanel();
-    openService("Lunch");
-    moreOptions();
-    choose("Booked by", "Online only");
-    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
-    choose("Booked by", "Online + phone");
-    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
-    choose("Seat every", "10 min");
-    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
-    choose("Seat every", "30 min");
-    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
   describe("a service removed and added again under its stored name", () => {
@@ -292,22 +271,6 @@ describe("RegularWeekPanel: seating and booking values", () => {
       expect(screen.queryByText(/keep their own settings/)).not.toBeInTheDocument();
       expect(weekend()).not.toHaveAccessibleDescription();
     });
-  });
-
-  // Measured, not a budget: with three services and one open, today's panel had 35 before More
-  // options. ux.md's budget of 30 is for the regular hours page that replaces this panel (E4.4).
-  it("adds one control to the form after one edit: 35 before More options, 36 with it", () => {
-    renderPanel();
-    openService("Dinner");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Monday" }));
-    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
-    const controls = [
-      ...screen
-        .getByTestId("week-panel")
-        .querySelectorAll("button, input, select, textarea, a[href], [role='combobox']"),
-    ];
-    expect(controls.filter((c) => c.textContent === "More options")).toHaveLength(1);
-    expect(controls.length).toBe(36);
   });
 
   it("the onboarding wizard's form offers no More options: its save has no such values", () => {

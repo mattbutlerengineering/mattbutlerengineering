@@ -1,4 +1,6 @@
-import type { ApiClient, QueryParams } from "./client.js";
+import type { ReservationStatus } from "@mbe/types";
+import { briefingEndpoints } from "@mbe/types";
+import type { ApiClient } from "./client.js";
 
 export interface GetBriefingParams {
   date: string;
@@ -23,7 +25,8 @@ export interface BriefingEntry {
   startTime: string;
   endTime: string;
   partySize: number;
-  status: "PENDING" | "CONFIRMED";
+  /** The route lists PENDING and CONFIRMED only; the service types it as any status. */
+  status: ReservationStatus;
   notes: string | null;
   cancellationReason: string | null;
   cancellationNote: string | null;
@@ -48,9 +51,8 @@ export class BriefingClient {
    * the given date and venue, enriched with full guest CRM data.
    */
   async list(params: GetBriefingParams): Promise<BriefingEntry[]> {
-    return this.client.getOne<BriefingEntry[]>(
-      "/api/v1/briefing",
-      params as unknown as QueryParams
-    );
+    // The declared response is assignable to `BriefingEntry[]`, so a drift
+    // between the endpoint definition and these interfaces fails tsc here.
+    return (await this.client.call(briefingEndpoints.list, { query: params })).data;
   }
 }

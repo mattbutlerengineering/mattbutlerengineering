@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Deposit API routes > wire contract (#9657 pins) > POST /:id/capture: a deposit not in held state answers 422 1`] = `"{"type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"Invalid deposit transition: cannot transition from 'pending' to 'applied'. Valid transitions from 'pending': [held]"}"`;
+
+exports[`Deposit API routes > wire contract (#9657 pins) > POST /:id/capture: a non-admin is refused 403 with the guard's body 1`] = `"{"type":"about:blank","status":403,"title":"Forbidden","detail":"Admin role required"}"`;
+
+exports[`Deposit API routes > wire contract (#9657 pins) > POST /:id/capture: losing the compare-and-swap race answers 409 1`] = `"{"type":"about:blank","title":"Conflict","status":409,"detail":"Deposit dep-123 concurrent update conflict: lost race on apply. Another transition completed first."}"`;
+
+exports[`Deposit API routes > wire contract (#9657 pins) > POST /:id/forfeit: a deposit not in held state answers 422 1`] = `"{"type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"Invalid deposit transition: cannot transition from 'pending' to 'forfeited'. Valid transitions from 'pending': [held]"}"`;
+
+exports[`Deposit API routes > wire contract (#9657 pins) > POST /:id/refund: a deposit not in held state answers 422 1`] = `"{"type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"Invalid deposit transition: cannot transition from 'pending' to 'refunded'. Valid transitions from 'pending': [held]"}"`;

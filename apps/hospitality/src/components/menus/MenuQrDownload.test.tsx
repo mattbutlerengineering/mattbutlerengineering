@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const qr = vi.hoisted(() => ({
@@ -58,6 +58,54 @@ describe("MenuQrDownload", () => {
       margin: 2,
     });
     expect(clicked).toEqual([{ href: "blob:qr", download: "dinner-qr-1024.svg" }]);
+  });
+
+  it("does not revoke the SVG object URL before the click has had a chance to start the download", async () => {
+    // The browser's download manager reads the blob a moment after
+    // `anchor.click()` returns, not before — revoking synchronously can
+    // lose the only reference to the data and produce a broken file
+    // (same race documented in docs/assembly-line/index.html). `toString`
+    // is held open here so the test controls exactly when `save()` and the
+    // revoke run, without racing real timers RTL/userEvent may use.
+    let resolveToString!: (svg: string) => void;
+    qr.toString.mockReset().mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveToString = resolve;
+        })
+    );
+    const flushMicrotasks = async () => {
+      for (let i = 0; i < 10; i++) await new Promise<void>((resolve) => queueMicrotask(resolve));
+    };
+
+    render(<MenuQrDownload url={URL_UNDER_TEST} active menuSlug="dinner" />);
+    await userEvent.click(screen.getByRole("combobox", { name: "Format" }));
+    await userEvent.click(screen.getByRole("option", { name: "SVG" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download QR" }));
+    await waitFor(() => expect(qr.toString).toHaveBeenCalledTimes(1));
+
+    // Runs save() (a state-updating `finally`) and schedules the revoke, but no macrotask yet.
+    await act(async () => {
+      resolveToString("<svg></svg>");
+      await flushMicrotasks();
+    });
+    expect(clicked).toEqual([{ href: "blob:qr", download: "dinner-qr-512.svg" }]);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+
+    await new Promise((resolve) => setTimeout(resolve, 0)); // let the deferred macrotask run
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:qr");
+  });
+
+  it("shows an error when QR generation fails", async () => {
+    qr.toDataURL.mockReset().mockRejectedValue(new Error("boom"));
+    render(<MenuQrDownload url={URL_UNDER_TEST} active menuSlug="dinner" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Download QR" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t generate the QR code.");
+    });
+    expect(clicked).toEqual([]);
   });
 
   it("warns that the QR will not work until the menu is Active", () => {

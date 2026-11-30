@@ -1,3 +1,4 @@
+import { shadowTally } from "./shadow-summary.js";
 import { localDateTimeOf, shadowTraceDay } from "@mbe/availability";
 import type { DayTraceResult } from "@mbe/types";
 import { bookingWindow } from "./slot-rules.js";
@@ -42,15 +43,20 @@ export async function traceAvailabilityDay(
     : (({ earliest, latestLocalDate }) => ({ earliest, latestLocalDate }))(
         bookingWindow(venueSettings, now, snapshot.timezone)
       );
+  const tally = shadowTally("availability_trace");
   const { day, times } = shadowTraceDay(
     snapshot,
     date,
     { partySize, now, channel: "online", window },
-    (mismatch) =>
+    (mismatch) => {
+      tally.mismatched();
       logger.warn(
         { venueId, channel: "online", ...mismatch },
         "availability_pipeline_shadow_mismatch"
-      )
+      );
+    },
+    undefined,
+    tally.compared
   );
   return {
     serviceDate: date,

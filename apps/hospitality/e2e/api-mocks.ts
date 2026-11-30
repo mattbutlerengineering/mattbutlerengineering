@@ -8,11 +8,13 @@ import type {
   PublicMenuDetail,
   PublicVenue,
   PublicVenueConfig,
+  Table,
   VenueTeam,
 } from "@mbe/types";
 import {
   PublicVenueSchema,
   PublicVenueConfigSchema,
+  TableSchema,
   VenueTeamSchema,
   toPublicVenueProfile,
 } from "@mbe/types/schemas";
@@ -238,6 +240,85 @@ export function buildVenueTeamFixture(): VenueTeam {
     hostEmergencyClose: false,
     viewerRole: "manager",
     viewerCanChangeOwners: false,
+  });
+}
+
+/**
+ * The table a mocked `/api/v1/briefing` entry carries. `BriefingClient.list`
+ * validates the answer against the endpoint schema (#9657), so a partial
+ * table (id, name, tableNumber) now fails with `ApiValidationError`.
+ */
+export function buildBriefingTableFixture(): Table {
+  return TableSchema.parse({
+    id: "tbl_e2e_001",
+    name: "Table 1",
+    tableNumber: "1",
+    capacity: 4,
+    minCovers: 1,
+    maxCovers: 4,
+    location: "Main Floor",
+    isActive: true,
+    priority: 1,
+    status: "AVAILABLE",
+    venueId: "ven_e2e_001",
+    floorPlanId: "fp_e2e_001",
+    shapeMetadata: { x: 100, y: 100, width: 80, height: 80, shape: "square" },
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+}
+
+/**
+ * The gate walk the walkthrough page renders (shape per availability-walk.spec.ts): gates 1-2
+ * and 3-5 passed, a soft limit at the booking window, a stop at Blocks, the rest not reached.
+ */
+function walkResult(date: string, time: string, partySize: number, channel: string) {
+  const gates = [
+    "venue_gate",
+    "booking_window",
+    "resolve_day",
+    "service_filter",
+    "seating_times",
+    "blocks",
+    "guest_access",
+    "capacity",
+  ];
+  return {
+    request: { date, time, partySize, channel },
+    outcome: "unavailable",
+    code: "blocked",
+    stoppedAt: 6,
+    softLimits: ["too_soon"],
+    serviceDate: date,
+    minute: 1140,
+    venueServiceId: "vs-dinner",
+    steps: gates.map((gate, i) => ({
+      gate,
+      index: i + 1,
+      status: i === 1 ? "soft" : i < 5 ? "pass" : i === 5 ? "stop" : "not_reached",
+      ...(i === 1 && { code: "too_soon" }),
+      ...(i === 5 && { code: "blocked" }),
+      facts:
+        i === 5 ? { ruleId: "rule-1", targetKind: "tables", from: 1080, to: 1200 } : { channel },
+    })),
+  };
+}
+
+/** Answers `GET /availability/walk`, echoing the request in the address; `day` is the fallback date. */
+export async function mockWalk(page: Page, day: string): Promise<void> {
+  await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/walk\?/, (r) => {
+    const params = new URL(r.request().url()).searchParams;
+    return r.fulfill({
+      status: 200,
+      json: {
+        data: walkResult(
+          params.get("date") ?? day,
+          params.get("time") ?? "19:00",
+          Number(params.get("partySize") ?? 2),
+          params.get("channel") ?? "online"
+        ),
+      },
+    });
   });
 }
 

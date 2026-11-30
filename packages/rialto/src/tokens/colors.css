@@ -1,7 +1,7 @@
 /*
  * GENERATED FILE — DO NOT EDIT.
  * Authoring sources: src/tokens/colors.json (light), src/tokens/colors.dark.json (dark),
- * src/tokens/colors.surfaces.json (data-surface scopes).
+ * src/tokens/colors.surfaces.json (data-surface scopes), src/tokens/colors.identity.json (data-identity scopes).
  * Regenerate: pnpm --filter @mattbutlerengineering/rialto generate:tokens
  * Drift-checked by `pnpm regen:check` (rialto-color-tokens family).
  */
@@ -354,4 +354,901 @@
   --rialto-error: #ff9a8a;
   /* Dark label: the inherited ivory is 2.0:1 on the velvet error red */
   --rialto-text-on-error: #1a1918;
+}
+
+/* ── Identity scopes ───────────────────────────── */
+/* Neutral resource-identity slots (feature resource-icons). An
+   element carrying data-identity sets the --rialto-identity-*
+   paint for its subtree; data-identity=none resets it. These rules
+   follow the surface scopes and the more-contrast values sit in a
+   media block after them. */
+[data-identity="place-1"] {
+  --rialto-identity-fill: #ece1d7;
+  --rialto-identity-stroke: #863e00;
+  --rialto-identity-glyph: #863e00;
+  --rialto-identity-edge: #863e00;
+}
+
+[data-theme="dark"] [data-identity="place-1"] {
+  --rialto-identity-fill: #4c3c32;
+  --rialto-identity-stroke: #d29064;
+  --rialto-identity-glyph: #d29064;
+  --rialto-identity-edge: #d29064;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="place-1"] {
+  --rialto-identity-fill: #ece1d7;
+  --rialto-identity-stroke: #863e00;
+  --rialto-identity-glyph: #863e00;
+  --rialto-identity-edge: #863e00;
+}
+
+[data-identity="place-2"] {
+  --rialto-identity-fill: #ece2d7;
+  --rialto-identity-stroke: #844100;
+  --rialto-identity-glyph: #844100;
+  --rialto-identity-edge: #844100;
+}
+
+[data-theme="dark"] [data-identity="place-2"] {
+  --rialto-identity-fill: #4b3c31;
+  --rialto-identity-stroke: #cf925f;
+  --rialto-identity-glyph: #cf925f;
+  --rialto-identity-edge: #cf925f;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="place-2"] {
+  --rialto-identity-fill: #ece2d7;
+  --rialto-identity-stroke: #844100;
+  --rialto-identity-glyph: #844100;
+  --rialto-identity-edge: #844100;
+}
+
+[data-identity="place-3"] {
+  --rialto-identity-fill: #ece2d7;
+  --rialto-identity-stroke: #804400;
+  --rialto-identity-glyph: #804400;
+  --rialto-identity-edge: #804400;
+}
+
+[data-theme="dark"] [data-identity="place-3"] {
+  --rialto-identity-fill: #4a3d30;
+  --rialto-identity-stroke: #cc955b;
+  --rialto-identity-glyph: #cc955b;
+  --rialto-identity-edge: #cc955b;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="place-3"] {
+  --rialto-identity-fill: #ece2d7;
+  --rialto-identity-stroke: #804400;
+  --rialto-identity-glyph: #804400;
+  --rialto-identity-edge: #804400;
+}
+
+[data-identity="seating-1"] {
+  --rialto-identity-fill: #f1e3e8;
+  --rialto-identity-stroke: #a8477a;
+  --rialto-identity-glyph: #a8477a;
+  --rialto-identity-edge: #a8477a;
+}
+
+[data-theme="dark"] [data-identity="seating-1"] {
+  --rialto-identity-fill: #533f46;
+  --rialto-identity-stroke: #f89dc9;
+  --rialto-identity-glyph: #f89dc9;
+  --rialto-identity-edge: #f89dc9;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="seating-1"] {
+  --rialto-identity-fill: #f1e3e8;
+  --rialto-identity-stroke: #a8477a;
+  --rialto-identity-glyph: #a8477a;
+  --rialto-identity-edge: #a8477a;
+}
+
+[data-identity="seating-2"] {
+  --rialto-identity-fill: #f2e3e7;
+  --rialto-identity-stroke: #ab4671;
+  --rialto-identity-glyph: #ab4671;
+  --rialto-identity-edge: #ab4671;
+}
+
+[data-theme="dark"] [data-identity="seating-2"] {
+  --rialto-identity-fill: #543e44;
+  --rialto-identity-stroke: #fb9cc0;
+  --rialto-identity-glyph: #fb9cc0;
+  --rialto-identity-edge: #fb9cc0;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="seating-2"] {
+  --rialto-identity-fill: #f2e3e7;
+  --rialto-identity-stroke: #ab4671;
+  --rialto-identity-glyph: #ab4671;
+  --rialto-identity-edge: #ab4671;
+}
+
+[data-identity="seating-3"] {
+  --rialto-identity-fill: #f2e2e6;
+  --rialto-identity-stroke: #ad4568;
+  --rialto-identity-glyph: #ad4568;
+  --rialto-identity-edge: #ad4568;
+}
+
+[data-theme="dark"] [data-identity="seating-3"] {
+  --rialto-identity-fill: #543e42;
+  --rialto-identity-stroke: #fe9cb8;
+  --rialto-identity-glyph: #fe9cb8;
+  --rialto-identity-edge: #fe9cb8;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="seating-3"] {
+  --rialto-identity-fill: #f2e2e6;
+  --rialto-identity-stroke: #ad4568;
+  --rialto-identity-glyph: #ad4568;
+  --rialto-identity-edge: #ad4568;
+}
+
+[data-identity="hours-1"] {
+  --rialto-identity-fill: #eae1eb;
+  --rialto-identity-stroke: #723b8f;
+  --rialto-identity-glyph: #723b8f;
+  --rialto-identity-edge: #723b8f;
+}
+
+[data-theme="dark"] [data-identity="hours-1"] {
+  --rialto-identity-fill: #483c49;
+  --rialto-identity-stroke: #be8edb;
+  --rialto-identity-glyph: #be8edb;
+  --rialto-identity-edge: #be8edb;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="hours-1"] {
+  --rialto-identity-fill: #eae1eb;
+  --rialto-identity-stroke: #723b8f;
+  --rialto-identity-glyph: #723b8f;
+  --rialto-identity-edge: #723b8f;
+}
+
+[data-identity="hours-2"] {
+  --rialto-identity-fill: #eae1ea;
+  --rialto-identity-stroke: #77398a;
+  --rialto-identity-glyph: #77398a;
+  --rialto-identity-edge: #77398a;
+}
+
+[data-theme="dark"] [data-identity="hours-2"] {
+  --rialto-identity-fill: #493b48;
+  --rialto-identity-stroke: #c48cd5;
+  --rialto-identity-glyph: #c48cd5;
+  --rialto-identity-edge: #c48cd5;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="hours-2"] {
+  --rialto-identity-fill: #eae1ea;
+  --rialto-identity-stroke: #77398a;
+  --rialto-identity-glyph: #77398a;
+  --rialto-identity-edge: #77398a;
+}
+
+[data-identity="hours-3"] {
+  --rialto-identity-fill: #ebe0e9;
+  --rialto-identity-stroke: #7c3783;
+  --rialto-identity-glyph: #7c3783;
+  --rialto-identity-edge: #7c3783;
+}
+
+[data-theme="dark"] [data-identity="hours-3"] {
+  --rialto-identity-fill: #4a3b47;
+  --rialto-identity-stroke: #ca8acf;
+  --rialto-identity-glyph: #ca8acf;
+  --rialto-identity-edge: #ca8acf;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="hours-3"] {
+  --rialto-identity-fill: #ebe0e9;
+  --rialto-identity-stroke: #7c3783;
+  --rialto-identity-glyph: #7c3783;
+  --rialto-identity-edge: #7c3783;
+}
+
+[data-identity="rules-1"] {
+  --rialto-identity-fill: #e4e5f0;
+  --rialto-identity-stroke: #475bb2;
+  --rialto-identity-glyph: #475bb2;
+  --rialto-identity-edge: #475bb2;
+}
+
+[data-theme="dark"] [data-identity="rules-1"] {
+  --rialto-identity-fill: #3f4250;
+  --rialto-identity-stroke: #95acfe;
+  --rialto-identity-glyph: #95acfe;
+  --rialto-identity-edge: #95acfe;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="rules-1"] {
+  --rialto-identity-fill: #e4e5f0;
+  --rialto-identity-stroke: #475bb2;
+  --rialto-identity-glyph: #475bb2;
+  --rialto-identity-edge: #475bb2;
+}
+
+[data-identity="rules-2"] {
+  --rialto-identity-fill: #e5e5f0;
+  --rialto-identity-stroke: #5157b1;
+  --rialto-identity-glyph: #5157b1;
+  --rialto-identity-edge: #5157b1;
+}
+
+[data-theme="dark"] [data-identity="rules-2"] {
+  --rialto-identity-fill: #414150;
+  --rialto-identity-stroke: #9eaafd;
+  --rialto-identity-glyph: #9eaafd;
+  --rialto-identity-edge: #9eaafd;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="rules-2"] {
+  --rialto-identity-fill: #e5e5f0;
+  --rialto-identity-stroke: #5157b1;
+  --rialto-identity-glyph: #5157b1;
+  --rialto-identity-edge: #5157b1;
+}
+
+[data-identity="rules-3"] {
+  --rialto-identity-fill: #e6e4f0;
+  --rialto-identity-stroke: #5a54af;
+  --rialto-identity-glyph: #5a54af;
+  --rialto-identity-edge: #5a54af;
+}
+
+[data-theme="dark"] [data-identity="rules-3"] {
+  --rialto-identity-fill: #434150;
+  --rialto-identity-stroke: #a6a7fb;
+  --rialto-identity-glyph: #a6a7fb;
+  --rialto-identity-edge: #a6a7fb;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="rules-3"] {
+  --rialto-identity-fill: #e6e4f0;
+  --rialto-identity-stroke: #5a54af;
+  --rialto-identity-glyph: #5a54af;
+  --rialto-identity-edge: #5a54af;
+}
+
+[data-identity="guest-1"] {
+  --rialto-identity-fill: #daeaf0;
+  --rialto-identity-stroke: #007db4;
+  --rialto-identity-glyph: #007db4;
+  --rialto-identity-edge: #007db4;
+}
+
+[data-theme="dark"] [data-identity="guest-1"] {
+  --rialto-identity-fill: #364851;
+  --rialto-identity-stroke: #66ceff;
+  --rialto-identity-glyph: #66ceff;
+  --rialto-identity-edge: #66ceff;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="guest-1"] {
+  --rialto-identity-fill: #daeaf0;
+  --rialto-identity-stroke: #007db4;
+  --rialto-identity-glyph: #007db4;
+  --rialto-identity-edge: #007db4;
+}
+
+[data-identity="guest-2"] {
+  --rialto-identity-fill: #daeaf1;
+  --rialto-identity-stroke: #007ab9;
+  --rialto-identity-glyph: #007ab9;
+  --rialto-identity-edge: #007ab9;
+}
+
+[data-theme="dark"] [data-identity="guest-2"] {
+  --rialto-identity-fill: #384851;
+  --rialto-identity-stroke: #70ccff;
+  --rialto-identity-glyph: #70ccff;
+  --rialto-identity-edge: #70ccff;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="guest-2"] {
+  --rialto-identity-fill: #daeaf1;
+  --rialto-identity-stroke: #007ab9;
+  --rialto-identity-glyph: #007ab9;
+  --rialto-identity-edge: #007ab9;
+}
+
+[data-identity="guest-3"] {
+  --rialto-identity-fill: #dae9f1;
+  --rialto-identity-stroke: #0077bc;
+  --rialto-identity-glyph: #0077bc;
+  --rialto-identity-edge: #0077bc;
+}
+
+[data-theme="dark"] [data-identity="guest-3"] {
+  --rialto-identity-fill: #3a4751;
+  --rialto-identity-stroke: #79c9ff;
+  --rialto-identity-glyph: #79c9ff;
+  --rialto-identity-edge: #79c9ff;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="guest-3"] {
+  --rialto-identity-fill: #dae9f1;
+  --rialto-identity-stroke: #0077bc;
+  --rialto-identity-glyph: #0077bc;
+  --rialto-identity-edge: #0077bc;
+}
+
+[data-identity="queue-1"] {
+  --rialto-identity-fill: #dae8e6;
+  --rialto-identity-stroke: #006e6b;
+  --rialto-identity-glyph: #006e6b;
+  --rialto-identity-edge: #006e6b;
+}
+
+[data-theme="dark"] [data-identity="queue-1"] {
+  --rialto-identity-fill: #274542;
+  --rialto-identity-stroke: #1bbcb6;
+  --rialto-identity-glyph: #1bbcb6;
+  --rialto-identity-edge: #1bbcb6;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="queue-1"] {
+  --rialto-identity-fill: #dae8e6;
+  --rialto-identity-stroke: #006e6b;
+  --rialto-identity-glyph: #006e6b;
+  --rialto-identity-edge: #006e6b;
+}
+
+[data-identity="queue-2"] {
+  --rialto-identity-fill: #dae8e7;
+  --rialto-identity-stroke: #006d73;
+  --rialto-identity-glyph: #006d73;
+  --rialto-identity-edge: #006d73;
+}
+
+[data-theme="dark"] [data-identity="queue-2"] {
+  --rialto-identity-fill: #264544;
+  --rialto-identity-stroke: #15bbbe;
+  --rialto-identity-glyph: #15bbbe;
+  --rialto-identity-edge: #15bbbe;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="queue-2"] {
+  --rialto-identity-fill: #dae8e7;
+  --rialto-identity-stroke: #006d73;
+  --rialto-identity-glyph: #006d73;
+  --rialto-identity-edge: #006d73;
+}
+
+[data-identity="queue-3"] {
+  --rialto-identity-fill: #dae8e8;
+  --rialto-identity-stroke: #006c7a;
+  --rialto-identity-glyph: #006c7a;
+  --rialto-identity-edge: #006c7a;
+}
+
+[data-theme="dark"] [data-identity="queue-3"] {
+  --rialto-identity-fill: #264445;
+  --rialto-identity-stroke: #15bac6;
+  --rialto-identity-glyph: #15bac6;
+  --rialto-identity-edge: #15bac6;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="queue-3"] {
+  --rialto-identity-fill: #dae8e8;
+  --rialto-identity-stroke: #006c7a;
+  --rialto-identity-glyph: #006c7a;
+  --rialto-identity-edge: #006c7a;
+}
+
+[data-identity="offering-1"] {
+  --rialto-identity-fill: #daeadf;
+  --rialto-identity-stroke: #00793b;
+  --rialto-identity-glyph: #00793b;
+  --rialto-identity-edge: #00793b;
+}
+
+[data-theme="dark"] [data-identity="offering-1"] {
+  --rialto-identity-fill: #38473a;
+  --rialto-identity-stroke: #6fc78e;
+  --rialto-identity-glyph: #6fc78e;
+  --rialto-identity-edge: #6fc78e;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="offering-1"] {
+  --rialto-identity-fill: #daeadf;
+  --rialto-identity-stroke: #00793b;
+  --rialto-identity-glyph: #00793b;
+  --rialto-identity-edge: #00793b;
+}
+
+[data-identity="offering-2"] {
+  --rialto-identity-fill: #daeae1;
+  --rialto-identity-stroke: #007a46;
+  --rialto-identity-glyph: #007a46;
+  --rialto-identity-edge: #007a46;
+}
+
+[data-theme="dark"] [data-identity="offering-2"] {
+  --rialto-identity-fill: #36473c;
+  --rialto-identity-stroke: #64c897;
+  --rialto-identity-glyph: #64c897;
+  --rialto-identity-edge: #64c897;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="offering-2"] {
+  --rialto-identity-fill: #daeae1;
+  --rialto-identity-stroke: #007a46;
+  --rialto-identity-glyph: #007a46;
+  --rialto-identity-edge: #007a46;
+}
+
+[data-identity="offering-3"] {
+  --rialto-identity-fill: #daeae2;
+  --rialto-identity-stroke: #007b50;
+  --rialto-identity-glyph: #007b50;
+  --rialto-identity-edge: #007b50;
+}
+
+[data-theme="dark"] [data-identity="offering-3"] {
+  --rialto-identity-fill: #33473d;
+  --rialto-identity-stroke: #59c99f;
+  --rialto-identity-glyph: #59c99f;
+  --rialto-identity-edge: #59c99f;
+}
+
+[data-theme="dark"] [data-theme="light"] [data-identity="offering-3"] {
+  --rialto-identity-fill: #daeae2;
+  --rialto-identity-stroke: #007b50;
+  --rialto-identity-glyph: #007b50;
+  --rialto-identity-edge: #007b50;
+}
+
+@media (prefers-contrast: more) {
+  [data-identity="place-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #611b00;
+    --rialto-identity-glyph: #611b00;
+    --rialto-identity-edge: #611b00;
+  }
+
+  [data-theme="dark"] [data-identity="place-1"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #f1ac80;
+    --rialto-identity-glyph: #f1ac80;
+    --rialto-identity-edge: #f1ac80;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="place-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #611b00;
+    --rialto-identity-glyph: #611b00;
+    --rialto-identity-edge: #611b00;
+  }
+
+  [data-identity="place-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #5f1e00;
+    --rialto-identity-glyph: #5f1e00;
+    --rialto-identity-edge: #5f1e00;
+  }
+
+  [data-theme="dark"] [data-identity="place-2"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #eeae7b;
+    --rialto-identity-glyph: #eeae7b;
+    --rialto-identity-edge: #eeae7b;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="place-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #5f1e00;
+    --rialto-identity-glyph: #5f1e00;
+    --rialto-identity-edge: #5f1e00;
+  }
+
+  [data-identity="place-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #5c2200;
+    --rialto-identity-glyph: #5c2200;
+    --rialto-identity-edge: #5c2200;
+  }
+
+  [data-theme="dark"] [data-identity="place-3"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #eab177;
+    --rialto-identity-glyph: #eab177;
+    --rialto-identity-edge: #eab177;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="place-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #5c2200;
+    --rialto-identity-glyph: #5c2200;
+    --rialto-identity-edge: #5c2200;
+  }
+
+  [data-identity="seating-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #812258;
+    --rialto-identity-glyph: #812258;
+    --rialto-identity-edge: #812258;
+  }
+
+  [data-theme="dark"] [data-identity="seating-1"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #ffbae6;
+    --rialto-identity-glyph: #ffbae6;
+    --rialto-identity-edge: #ffbae6;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="seating-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #812258;
+    --rialto-identity-glyph: #812258;
+    --rialto-identity-edge: #812258;
+  }
+
+  [data-identity="seating-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #83204f;
+    --rialto-identity-glyph: #83204f;
+    --rialto-identity-edge: #83204f;
+  }
+
+  [data-theme="dark"] [data-identity="seating-2"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #ffb9dd;
+    --rialto-identity-glyph: #ffb9dd;
+    --rialto-identity-edge: #ffb9dd;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="seating-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #83204f;
+    --rialto-identity-glyph: #83204f;
+    --rialto-identity-edge: #83204f;
+  }
+
+  [data-identity="seating-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #851f47;
+    --rialto-identity-glyph: #851f47;
+    --rialto-identity-edge: #851f47;
+  }
+
+  [data-theme="dark"] [data-identity="seating-3"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #ffb9d4;
+    --rialto-identity-glyph: #ffb9d4;
+    --rialto-identity-edge: #ffb9d4;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="seating-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #851f47;
+    --rialto-identity-glyph: #851f47;
+    --rialto-identity-edge: #851f47;
+  }
+
+  [data-identity="hours-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #4f176b;
+    --rialto-identity-glyph: #4f176b;
+    --rialto-identity-edge: #4f176b;
+  }
+
+  [data-theme="dark"] [data-identity="hours-1"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #dbaaf9;
+    --rialto-identity-glyph: #dbaaf9;
+    --rialto-identity-edge: #dbaaf9;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="hours-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #4f176b;
+    --rialto-identity-glyph: #4f176b;
+    --rialto-identity-edge: #4f176b;
+  }
+
+  [data-identity="hours-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #541465;
+    --rialto-identity-glyph: #541465;
+    --rialto-identity-edge: #541465;
+  }
+
+  [data-theme="dark"] [data-identity="hours-2"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #e1a8f3;
+    --rialto-identity-glyph: #e1a8f3;
+    --rialto-identity-edge: #e1a8f3;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="hours-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #541465;
+    --rialto-identity-glyph: #541465;
+    --rialto-identity-edge: #541465;
+  }
+
+  [data-identity="hours-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #58115f;
+    --rialto-identity-glyph: #58115f;
+    --rialto-identity-edge: #58115f;
+  }
+
+  [data-theme="dark"] [data-identity="hours-3"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #e7a6ed;
+    --rialto-identity-glyph: #e7a6ed;
+    --rialto-identity-edge: #e7a6ed;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="hours-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #58115f;
+    --rialto-identity-glyph: #58115f;
+    --rialto-identity-edge: #58115f;
+  }
+
+  [data-identity="rules-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #29378b;
+    --rialto-identity-glyph: #29378b;
+    --rialto-identity-edge: #29378b;
+  }
+
+  [data-theme="dark"] [data-identity="rules-1"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #b1c9ff;
+    --rialto-identity-glyph: #b1c9ff;
+    --rialto-identity-edge: #b1c9ff;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="rules-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #29378b;
+    --rialto-identity-glyph: #29378b;
+    --rialto-identity-edge: #29378b;
+  }
+
+  [data-identity="rules-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #33348a;
+    --rialto-identity-glyph: #33348a;
+    --rialto-identity-edge: #33348a;
+  }
+
+  [data-theme="dark"] [data-identity="rules-2"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #bac6ff;
+    --rialto-identity-glyph: #bac6ff;
+    --rialto-identity-edge: #bac6ff;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="rules-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #33348a;
+    --rialto-identity-glyph: #33348a;
+    --rialto-identity-edge: #33348a;
+  }
+
+  [data-identity="rules-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #3c3189;
+    --rialto-identity-glyph: #3c3189;
+    --rialto-identity-edge: #3c3189;
+  }
+
+  [data-theme="dark"] [data-identity="rules-3"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #c3c4ff;
+    --rialto-identity-glyph: #c3c4ff;
+    --rialto-identity-edge: #c3c4ff;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="rules-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #3c3189;
+    --rialto-identity-glyph: #3c3189;
+    --rialto-identity-edge: #3c3189;
+  }
+
+  [data-identity="guest-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #00598e;
+    --rialto-identity-glyph: #00598e;
+    --rialto-identity-edge: #00598e;
+  }
+
+  [data-theme="dark"] [data-identity="guest-1"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #85ecff;
+    --rialto-identity-glyph: #85ecff;
+    --rialto-identity-edge: #85ecff;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="guest-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #00598e;
+    --rialto-identity-glyph: #00598e;
+    --rialto-identity-edge: #00598e;
+  }
+
+  [data-identity="guest-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #005692;
+    --rialto-identity-glyph: #005692;
+    --rialto-identity-edge: #005692;
+  }
+
+  [data-theme="dark"] [data-identity="guest-2"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #8deaff;
+    --rialto-identity-glyph: #8deaff;
+    --rialto-identity-edge: #8deaff;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="guest-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #005692;
+    --rialto-identity-glyph: #005692;
+    --rialto-identity-edge: #005692;
+  }
+
+  [data-identity="guest-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #005396;
+    --rialto-identity-glyph: #005396;
+    --rialto-identity-edge: #005396;
+  }
+
+  [data-theme="dark"] [data-identity="guest-3"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #96e7ff;
+    --rialto-identity-glyph: #96e7ff;
+    --rialto-identity-edge: #96e7ff;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="guest-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #005396;
+    --rialto-identity-glyph: #005396;
+    --rialto-identity-edge: #005396;
+  }
+
+  [data-identity="queue-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #004b49;
+    --rialto-identity-glyph: #004b49;
+    --rialto-identity-edge: #004b49;
+  }
+
+  [data-theme="dark"] [data-identity="queue-1"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #4bd9d3;
+    --rialto-identity-glyph: #4bd9d3;
+    --rialto-identity-edge: #4bd9d3;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="queue-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #004b49;
+    --rialto-identity-glyph: #004b49;
+    --rialto-identity-edge: #004b49;
+  }
+
+  [data-identity="queue-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #004a51;
+    --rialto-identity-glyph: #004a51;
+    --rialto-identity-edge: #004a51;
+  }
+
+  [data-theme="dark"] [data-identity="queue-2"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #48d9db;
+    --rialto-identity-glyph: #48d9db;
+    --rialto-identity-edge: #48d9db;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="queue-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #004a51;
+    --rialto-identity-glyph: #004a51;
+    --rialto-identity-edge: #004a51;
+  }
+
+  [data-identity="queue-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #004957;
+    --rialto-identity-glyph: #004957;
+    --rialto-identity-edge: #004957;
+  }
+
+  [data-theme="dark"] [data-identity="queue-3"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #48d7e3;
+    --rialto-identity-glyph: #48d7e3;
+    --rialto-identity-edge: #48d7e3;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="queue-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #004957;
+    --rialto-identity-glyph: #004957;
+    --rialto-identity-edge: #004957;
+  }
+
+  [data-identity="offering-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #00561a;
+    --rialto-identity-glyph: #00561a;
+    --rialto-identity-edge: #00561a;
+  }
+
+  [data-theme="dark"] [data-identity="offering-1"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #8ce5aa;
+    --rialto-identity-glyph: #8ce5aa;
+    --rialto-identity-edge: #8ce5aa;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="offering-1"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #00561a;
+    --rialto-identity-glyph: #00561a;
+    --rialto-identity-edge: #00561a;
+  }
+
+  [data-identity="offering-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #005726;
+    --rialto-identity-glyph: #005726;
+    --rialto-identity-edge: #005726;
+  }
+
+  [data-theme="dark"] [data-identity="offering-2"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #82e6b3;
+    --rialto-identity-glyph: #82e6b3;
+    --rialto-identity-edge: #82e6b3;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="offering-2"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #005726;
+    --rialto-identity-glyph: #005726;
+    --rialto-identity-edge: #005726;
+  }
+
+  [data-identity="offering-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #005730;
+    --rialto-identity-glyph: #005730;
+    --rialto-identity-edge: #005730;
+  }
+
+  [data-theme="dark"] [data-identity="offering-3"] {
+    --rialto-identity-fill: #2a2725;
+    --rialto-identity-stroke: #78e7bc;
+    --rialto-identity-glyph: #78e7bc;
+    --rialto-identity-edge: #78e7bc;
+  }
+
+  [data-theme="dark"] [data-theme="light"] [data-identity="offering-3"] {
+    --rialto-identity-fill: #fdfcfa;
+    --rialto-identity-stroke: #005730;
+    --rialto-identity-glyph: #005730;
+    --rialto-identity-edge: #005730;
+  }
+}
+
+[data-identity="none"] {
+  --rialto-identity-fill: initial;
+  --rialto-identity-stroke: initial;
+  --rialto-identity-glyph: initial;
+  --rialto-identity-edge: initial;
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { calculateCost } from "@mbe/agent-core/testing";
 
@@ -77,13 +77,20 @@ const mockParentSession = {
 describe("Orchestrate Routes", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  // Every mock below is static for the whole file (no per-test env or
+  // implementation swap that the app factory itself reads), so one app
+  // serves all 12 tests instead of paying buildApp()'s plugin-registration
+  // cost on each.
+  beforeAll(async () => {
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
+  });
+
+  afterEach(() => {
     vi.clearAllMocks();
   });
 

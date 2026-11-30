@@ -48,3 +48,74 @@ describe("getIconsByCategory", () => {
     expect(getIconsByCategory("nonexistent")).toEqual([]);
   });
 });
+
+/** The 21 glyph concepts of the spike (docs/features/resource-icons/spike.md (c)), named for the picture. */
+const IDENTITY_GLYPHS = [
+  "office-building",
+  "storefront",
+  "folded-map",
+  "panel-layout",
+  "crossed-cutlery",
+  "group-of-people",
+  "clock-face",
+  "sun",
+  "alarm-clock",
+  "calendar-heart",
+  "closed-door",
+  "scroll",
+  "person",
+  "ticket",
+  "footprints",
+  "hourglass",
+  "coins",
+  "armchair",
+  "concierge-bell",
+  "calendar-clock",
+  "app-window",
+] as const;
+
+/** Rialto knows no hospitality words (the registry names the picture, the app names the resource). */
+const HOSPITALITY_WORDS = [
+  "venue",
+  "floor",
+  "plan",
+  "section",
+  "table",
+  "service",
+  "booking",
+  "widget",
+  "hours",
+  "regular",
+  "seasonal",
+  "special",
+  "closure",
+  "guest",
+  "reservation",
+  "party",
+  "deposit",
+  "no-show",
+  "walk-in",
+  "waitlist",
+  "availability",
+];
+
+describe("identity icon category", () => {
+  it("holds exactly the 21 identity glyphs, each resolving to an icon", () => {
+    const concepts = getIconsByCategory("identity").map((e) => e.concept);
+    expect([...concepts].sort()).toEqual([...IDENTITY_GLYPHS].sort());
+    for (const concept of IDENTITY_GLYPHS) expect(getIcon(concept)).toBeDefined();
+  });
+
+  it("uses a distinct icon component per glyph", () => {
+    const icons = getIconsByCategory("identity").map((e) => e.icon);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
+
+  it("names no glyph for a hospitality term", () => {
+    for (const concept of IDENTITY_GLYPHS) {
+      for (const word of HOSPITALITY_WORDS) {
+        expect(concept, `${concept} contains "${word}"`).not.toContain(word);
+      }
+    }
+  });
+});

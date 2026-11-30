@@ -136,6 +136,103 @@ describe("public menu routes", () => {
     });
   });
 
+  describe("wire contract (#9657 pins)", () => {
+    it("answers the list as the exact { data } JSON, with no authorization header needed", async () => {
+      vi.mocked(menuService.listPublic).mockResolvedValueOnce(listed);
+
+      const response = await app.inject({ method: "GET", url: "/public/v1/venues/the-oak/menus" });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toContain("application/json");
+      expect(response.body).toBe(JSON.stringify({ data: listed }));
+    });
+
+    it("answers the detail as the exact { data } JSON with the currency appended", async () => {
+      vi.mocked(menuService.getPublicBySlug).mockResolvedValueOnce(detail);
+      vi.mocked(venueService.getPublicConfigBySlug).mockResolvedValueOnce({
+        currencyCode: "USD",
+      } as never);
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/public/v1/venues/the-oak/menus/dinner",
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toContain("application/json");
+      expect(response.json()).toEqual({ data: { ...detail, currencyCode: "USD" } });
+      expect(Object.keys(response.json<{ data: object }>().data)).toEqual([
+        "id",
+        "name",
+        "slug",
+        "description",
+        "displayOrder",
+        "currencyCode",
+        "sections",
+      ]);
+    });
+
+    it("never leaks an extra field on a menu list row", async () => {
+      vi.mocked(menuService.listPublic).mockResolvedValueOnce([
+        { ...listed[0]!, venueId: "venue-1", status: "ACTIVE" } as never,
+      ]);
+
+      const response = await app.inject({ method: "GET", url: "/public/v1/venues/the-oak/menus" });
+
+      expect(Object.keys(response.json<{ data: object[] }>().data[0]!).sort()).toEqual(
+        ["description", "displayOrder", "id", "name", "slug"].sort()
+      );
+    });
+
+    it("answers an unknown menu slug with the exact 404 problem body", async () => {
+      vi.mocked(menuService.getPublicBySlug).mockResolvedValueOnce(null);
+      vi.mocked(venueService.getPublicConfigBySlug).mockResolvedValueOnce({
+        currencyCode: "USD",
+      } as never);
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/public/v1/venues/the-oak/menus/nope",
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toEqual({
+        type: "about:blank",
+        title: "Not Found",
+        status: 404,
+        detail: "No menu found with slug 'nope'.",
+      });
+    });
+
+    it("answers an unknown venue slug with the same problem body on both routes", async () => {
+      vi.mocked(resolveVenueId).mockResolvedValueOnce(null);
+      const list = await app.inject({ method: "GET", url: "/public/v1/venues/nope/menus" });
+      vi.mocked(resolveVenueId).mockResolvedValueOnce(null);
+      const one = await app.inject({ method: "GET", url: "/public/v1/venues/nope/menus/dinner" });
+
+      expect(list.statusCode).toBe(404);
+      expect(one.statusCode).toBe(404);
+      expect(list.json()).toMatchObject({ type: "about:blank", title: "Not Found", status: 404 });
+      expect(one.json()).toEqual(list.json());
+    });
+
+    it("keeps the detail route on the service-wide rate limiter", async () => {
+      vi.mocked(menuService.getPublicBySlug).mockResolvedValueOnce(detail);
+      vi.mocked(venueService.getPublicConfigBySlug).mockResolvedValue({
+        currencyCode: "USD",
+      } as never);
+
+      const one = await app.inject({
+        method: "GET",
+        url: "/public/v1/venues/the-oak/menus/dinner",
+      });
+      const venue = await app.inject({ method: "GET", url: "/public/v1/venues/the-oak" });
+
+      expect(one.headers["x-ratelimit-limit"]).toBeDefined();
+      expect(one.headers["x-ratelimit-limit"]).toBe(venue.headers["x-ratelimit-limit"]);
+    });
+  });
+
   describe("GET /public/v1/venues/:slug/menus/:menuSlug", () => {
     it("returns one menu with sections, items and the venue currency", async () => {
       vi.mocked(menuService.getPublicBySlug).mockResolvedValueOnce(detail);

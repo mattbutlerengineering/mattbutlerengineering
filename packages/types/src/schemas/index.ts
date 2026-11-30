@@ -5,6 +5,7 @@ export * from "./floor-plan-section.js";
 export * from "./venue-team.js";
 export * from "./access-token.js";
 export * from "./menu.js";
+export * from "./briefing.js";
 export * from "./table-status.js";
 export * from "./api.js";
 export * from "./health-system.js";

@@ -122,7 +122,7 @@
         "nameTooShort": "Name must be at least 2 characters",
         "slugRequired": "Slug is required",
         "slugInvalid": "Slug must be URL-safe (lowercase letters, numbers, hyphens)",
-        "slugTaken": "A venue with this slug already exists"
+        "slugTaken": "A venue with this slug already exists. Try \"{{suggestion}}\" instead, or change the slug."
       }
     },
     "locationTime": {
@@ -237,7 +237,7 @@
       "created": "{{name}} created",
       "venueFailed": "Couldn't create the venue",
       "venueNotPermitted": "Your account can't add another venue: only an owner or manager of an existing venue can. Ask an owner or manager to create this venue.",
-      "venueCapReached": "Your account has reached the limit of 10 venues, so this one can't be created.",
+      "venueCapReached": "Your account has reached the limit of 10 venues, so this one can't be created. To raise the limit, email {{email}}.",
       "savingHours": "Saving your hours",
       "hoursSaved": "Hours saved",
       "hoursFailed": "Couldn't save your hours",
@@ -351,6 +351,7 @@
   },
   "nav": {
     "label": "Dashboard navigation",
+    "backToMain": "Main menu",
     "sections": {
       "account": "Account",
       "admin": "Admin",
@@ -508,6 +509,7 @@
       "capacityMin": "Capacity must be at least 1.",
       "minCovers": "Min Covers",
       "minCoversMin": "Min covers must be at least 1.",
+      "minCoversExceedsCapacity": "Min covers cannot exceed capacity.",
       "shape": "Shape",
       "shapes": {
         "rectangle": "Rectangle",
@@ -1140,6 +1142,7 @@
     "guestCleared": "Guest cleared.",
     "email": "Guest Email",
     "emailPlaceholder": "guest@example.com",
+    "emailInvalid": "Enter a valid guest email address.",
     "phone": "Guest Phone",
     "date": "Date",
     "dateRequired": "Date is required.",
@@ -1167,6 +1170,8 @@
         "party_size": "over the maximum party size"
       },
       "hardHeading": "Can't book: {{message}}",
+      "pickAnotherTime": "Pick another time",
+      "pickAnotherTable": "Pick another table",
       "reasonLabel": "Reason (required)",
       "reasonPlaceholder": "e.g. Regular, kitchen agreed",
       "bookWithOverride": "Book with override",
@@ -1277,6 +1282,7 @@
       "description": "Invite guests by email. Each member gets a personal booking link you can revoke any time.",
       "name": "Name",
       "email": "Email",
+      "invalidEmail": "Please enter a valid email address",
       "invite": "Send invitation",
       "sending": "Sending...",
       "sent": "Invitation sent to {{email}}",
@@ -1616,6 +1622,7 @@
       "confirm": "Confirm change",
       "confirming": "Changing…",
       "slotsFailed": "We couldn't load available times. Please try again.",
+      "callVenue": "Call {{phone}}",
       "errors": {
         "SLOT_UNAVAILABLE": "That time was just taken. Your original booking is unchanged — please pick another time.",
         "HOLD_EXPIRED": "Your hold expired. Your original booking is unchanged — please pick a time again.",
@@ -2646,13 +2653,13 @@
       "strandedTitle": "These bookings would lose their service",
       "strandedClose": "Close",
       "errors": {
-        "guests-notified": "This change told guests, so it can’t be undone.",
-        "already-reverted": "This change was already undone.",
-        "superseded": "A newer change exists. Only the latest change can be undone.",
-        "not-revertable": "This change can’t be undone.",
-        "version-conflict": "Availability has changed since then. Only the latest change can be undone.",
+        "guests-notified": "This change told guests, so it can’t be undone. To reverse it, make the opposite change.",
+        "already-reverted": "This change was already undone. Check your current hours to see the result.",
+        "superseded": "A newer change exists. Only the latest change can be undone. Open History to find it.",
+        "not-revertable": "This change can’t be undone. To reverse it, make the opposite change.",
+        "version-conflict": "Availability has changed since then. Only the latest change can be undone. Open History to find it.",
         "stranded-bookings": "Undoing this would leave existing bookings without service.",
-        "invalid-config": "This change can no longer be undone against your current hours."
+        "invalid-config": "This change can no longer be undone against your current hours. Edit your hours to make the change by hand."
       }
     },
     "conflict": {
@@ -3528,6 +3535,7 @@
     "resultHeading": "Result",
     "reasonCode": "Reason code",
     "noSetting": "No screen edits this rule yet.",
+    "managerOnly": "Only a Manager can change this setting.",
     "stepLabel": "{{name}}, {{status}}",
     "edit": {
       "closures": "Edit closures",
@@ -3556,35 +3564,35 @@
     "gate": {
       "venue_gate": {
         "name": "Venue",
-        "checked": "Booking and this channel are switched on."
+        "checked": "Whether booking and this channel are switched on."
       },
       "booking_window": {
         "name": "Booking window",
-        "checked": "The date is released, past the minimum notice and inside how far ahead guests can book."
+        "checked": "Whether the date is released, past the minimum notice and inside how far ahead guests can book."
       },
       "resolve_day": {
         "name": "The day's hours",
-        "checked": "The date's special hours or the weekly schedule give the day's services."
+        "checked": "Whether the date's special hours or the weekly schedule give the day any services."
       },
       "service_filter": {
         "name": "Service",
-        "checked": "A service takes this channel and the party fits its range."
+        "checked": "Whether a service takes this channel and the party fits its range."
       },
       "seating_times": {
         "name": "Seating times",
-        "checked": "The time is inside service hours and, for online guests, on the seating grid."
+        "checked": "Whether the time is inside service hours and, for online guests, on the seating grid."
       },
       "blocks": {
         "name": "Blocks",
-        "checked": "No closure covers this time."
+        "checked": "Whether a closure covers this time."
       },
       "guest_access": {
         "name": "Guest access",
-        "checked": "The guest is allowed in and is under the booking cap."
+        "checked": "Whether the guest is allowed in and is under the booking cap."
       },
       "capacity": {
         "name": "Capacity",
-        "checked": "A table is free for the whole turn and pacing allows the covers."
+        "checked": "Whether a table is free for the whole turn and pacing allows the covers."
       }
     },
     "code": {
@@ -3671,7 +3679,9 @@
       "closures": "Closures",
       "calendar": "Calendar",
       "bookingRules": "Booking rules",
-      "history": "History"
+      "history": "History",
+      "explain": "Explain this day",
+      "explainWalk": "Walk a request"
     },
     "rail": {
       "label": "Availability sections",
@@ -4407,9 +4417,6 @@
     "comingSoon": "Coming soon",
     "banner": "Preview only — the embeddable booking widget is not live yet. Everything on this page is a design preview of what is coming; it cannot be added to your website today.",
     "loadError": "Couldn't load venues.",
-    "selectVenue": "Select Venue",
-    "venue": "Venue",
-    "venuePlaceholder": "Choose a venue...",
     "noVenues": "No venues found. Create a venue in the onboarding flow first.",
     "device": {
       "desktop": "Desktop",
@@ -4420,7 +4427,6 @@
     "preview": {
       "title": "Widget Preview",
       "badge": "Preview",
-      "selectVenue": "Select a venue above to preview the widget.",
       "note": "This is how the widget looks and behaves for guests. Embedding it on your own site is coming soon."
     },
     "embed": {
@@ -4476,7 +4482,7 @@
       "slug": "URL slug",
       "slugHint": "Lowercase letters, numbers and hyphens, like dinner-menu.",
       "slugInvalid": "Use lowercase letters, numbers and hyphens only.",
-      "slugTaken": "Another menu already uses that slug.",
+      "slugTaken": "Another menu already uses that slug. Change the URL slug and save again, for example by adding a number like dinner-menu-2.",
       "create": "Create menu",
       "save": "Save changes",
       "cancel": "Cancel"
@@ -4532,7 +4538,8 @@
       "format": "Format",
       "size": "Size",
       "pixels": "{{size}} px",
-      "download": "Download QR"
+      "download": "Download QR",
+      "downloadFailed": "Couldn’t generate the QR code."
     }
   },
   "venueTheme": {

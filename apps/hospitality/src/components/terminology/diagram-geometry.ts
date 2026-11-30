@@ -1,9 +1,23 @@
 /** The relationship diagram's geometry, in SVG user units. A node is a box on a grid cell. */
 
-export const CELL_WIDTH = 112;
+export const CELL_WIDTH = 138;
 export const CELL_HEIGHT = 64;
-export const NODE_WIDTH = 94;
+export const NODE_WIDTH = 122;
 export const NODE_HEIGHT = 38;
+
+/** A node with a chip: the chip sits at the start edge and the label takes the room beside it. */
+export const CHIP_SIZE = 20;
+export const CHIP_INSET = 6;
+const LABEL_GAP = 6;
+const LABEL_END_PAD = 4;
+/** Room for a label beside the chip; a measured 6.5 user units per character at the label size. */
+export const CHIP_LABEL_ROOM = NODE_WIDTH - CHIP_INSET - CHIP_SIZE - LABEL_GAP - LABEL_END_PAD;
+export const LABEL_CHAR_WIDTH = 6.6;
+
+/** The x the label is centred on in a node with a chip, given the node's centre x. */
+export function chipLabelCenterX(centerX: number): number {
+  return centerX - NODE_WIDTH / 2 + CHIP_INSET + CHIP_SIZE + LABEL_GAP + CHIP_LABEL_ROOM / 2;
+}
 
 /** A label longer than this wraps onto two lines inside its box. */
 const ONE_LINE_LIMIT = 13;

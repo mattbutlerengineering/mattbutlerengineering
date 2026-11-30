@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router";
 import { axe } from "vitest-axe";
 import type { WalkResult } from "@mbe/types";
@@ -19,6 +19,11 @@ const walk = vi.hoisted(() => ({
   },
   params: vi.fn(),
 }));
+const scene = vi.hoisted(() => {
+  const setStep = vi.fn();
+  const dispose = vi.fn();
+  return { setStep, dispose, start: vi.fn(() => ({ setStep, dispose })) };
+});
 
 vi.mock("../hooks/useWalkRequest.js", () => ({
   useWalkRequest: (params: unknown) => {
@@ -30,6 +35,10 @@ vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({
     selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
   }),
+}));
+
+vi.mock("../components/availability/passage/passage-scene.js", () => ({
+  startPassageScene: scene.start,
 }));
 
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
@@ -76,11 +85,12 @@ function renderPage(entry = ENTRY, scope = scopeOf()) {
     ],
     { initialEntries: [entry] }
   );
-  return render(
+  const rendered = render(
     <main>
       <RouterProvider router={router} />
     </main>
   );
+  return { ...rendered, router };
 }
 
 const serve = (data: WalkResult) => {
@@ -173,7 +183,7 @@ describe("AvailabilityWalkPage", () => {
   it("explains a gate that did not run and a gate never reached", () => {
     serve(AVAILABLE_WALK);
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: /^Guest access/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Guest access/ }));
     expect(within(panel()).getByText("Skipped")).toBeVisible();
     expect(
       within(panel()).getByText("Not checked in this walk, because it depends on a guest.")
@@ -194,18 +204,57 @@ describe("AvailabilityWalkPage", () => {
     );
   });
 
-  it("works with no WebGL: the gates are a flat list and nothing needs a canvas", () => {
+  it("works with no WebGL: the gates stay a flat list and the canvas is decorative", () => {
     expect("WebGLRenderingContext" in window).toBe(false);
     renderPage();
-    expect(document.querySelector("canvas")).toBeNull();
+    expect(document.querySelector("canvas")?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.getAllByRole("listitem")).toHaveLength(8);
     expect(within(panel()).getByText(/Closure applies to/)).toBeVisible();
+  });
+
+  it("starts the Passage on the opening gate and follows the open gate", async () => {
+    renderPage();
+    await waitFor(() => expect(scene.start).toHaveBeenCalledTimes(1));
+    expect(scene.start).toHaveBeenCalledWith(
+      expect.any(HTMLCanvasElement),
+      expect.objectContaining({ step: { gate: 6, outcome: "refused", refusedAt: 6 } })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    await waitFor(() =>
+      expect(scene.setStep).toHaveBeenCalledWith({ gate: 7, outcome: "refused", refusedAt: 6 })
+    );
+  });
+
+  it("does not re-send the same gate to the Passage when the page re-renders", async () => {
+    const { router } = renderPage();
+    await waitFor(() => expect(scene.start).toHaveBeenCalledTimes(1));
+    scene.setStep.mockClear();
+    await router.navigate(`${ENTRY}&unrelated=1`);
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toContain("unrelated=1"));
+    expect(scene.setStep).not.toHaveBeenCalled();
   });
 
   it("gives a Host no link to a screen only a Manager can open", () => {
     serve(PACING_WALK);
     renderPage(undefined, scopeOf({ isManager: false }));
     expect(within(panel()).queryByRole("link", { name: "Edit booking rules" })).toBeNull();
+  });
+
+  it("marks only gates that passed as complete, never the stopped gate", () => {
+    renderPage();
+    const step = screen.getByRole("button", { name: /Blocks/ });
+    fireEvent.keyDown(step, { key: "End" });
+    const item = (name: RegExp) =>
+      screen.getByRole("button", { name }).closest("[role='listitem']");
+    expect(item(/Venue/)?.querySelector("svg")).not.toBeNull();
+    expect(item(/Blocks/)?.querySelector("svg")).toBeNull();
+    expect(item(/Capacity/)?.querySelector("svg")).toBeNull();
+  });
+
+  it("tells a Host a Manager-only setting needs a Manager", () => {
+    serve(PACING_WALK);
+    renderPage(undefined, scopeOf({ isManager: false }));
+    expect(within(panel()).getByText("Only a Manager can change this setting.")).toBeVisible();
   });
 
   it("says when the date has passed", () => {

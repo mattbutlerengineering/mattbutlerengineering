@@ -366,6 +366,7 @@ describe("ConfirmationView", () => {
     });
 
     it("'Download .ics' builds a blob client-side and triggers a real file download", () => {
+      vi.useFakeTimers();
       const createObjectURL = vi.fn().mockReturnValue("blob:mock-url");
       const revokeObjectURL = vi.fn();
       window.URL.createObjectURL = createObjectURL;
@@ -385,9 +386,15 @@ describe("ConfirmationView", () => {
       const blobArg = createObjectURL.mock.calls[0]?.[0];
       expect(blobArg).toBeInstanceOf(Blob);
       expect(clickSpy).toHaveBeenCalledTimes(1);
+      // The revoke is deferred past the click (#9996-style blob-URL race: the
+      // browser's download manager reads the blob a moment after `click()`
+      // returns, not before).
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.runAllTimers();
       expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock-url");
 
       clickSpy.mockRestore();
+      vi.useRealTimers();
     });
   });
 });

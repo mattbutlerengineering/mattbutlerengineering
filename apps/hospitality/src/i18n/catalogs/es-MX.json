@@ -123,7 +123,7 @@
         "nameTooShort": "El nombre debe tener al menos 2 caracteres",
         "slugRequired": "El identificador es obligatorio",
         "slugInvalid": "El identificador debe ser apto para URL (letras minúsculas, números y guiones)",
-        "slugTaken": "Ya existe un local con este identificador"
+        "slugTaken": "Ya existe un local con este identificador. Prueba con \"{{suggestion}}\" o cambia el identificador."
       }
     },
     "locationTime": {
@@ -244,7 +244,7 @@
       "created": "{{name}} creado",
       "venueFailed": "No se pudo crear el local",
       "venueNotPermitted": "Tu cuenta no puede agregar otro local: solo un propietario o gerente de un local existente puede hacerlo. Pide a un propietario o gerente que cree este local.",
-      "venueCapReached": "Tu cuenta alcanzó el límite de 10 locales, así que no se puede crear este.",
+      "venueCapReached": "Tu cuenta alcanzó el límite de 10 locales, así que no se puede crear este. Para ampliar el límite, escribe a {{email}}.",
       "savingHours": "Guardando tu horario",
       "hoursSaved": "Horario guardado",
       "hoursFailed": "No se pudo guardar tu horario",
@@ -359,6 +359,7 @@
   },
   "nav": {
     "label": "Navegación del panel",
+    "backToMain": "Menú principal",
     "sections": {
       "account": "Cuenta",
       "admin": "Administración",
@@ -517,6 +518,7 @@
       "capacityMin": "La capacidad debe ser de al menos 1.",
       "minCovers": "Mínimo de comensales",
       "minCoversMin": "El mínimo de comensales debe ser de al menos 1.",
+      "minCoversExceedsCapacity": "El mínimo de comensales no puede superar la capacidad.",
       "shape": "Forma",
       "shapes": {
         "rectangle": "Rectángulo",
@@ -1166,6 +1168,7 @@
     "guestCleared": "Cliente quitado.",
     "email": "Correo del cliente",
     "emailPlaceholder": "cliente@ejemplo.com",
+    "emailInvalid": "Ingresa un correo del cliente válido.",
     "phone": "Teléfono del cliente",
     "date": "Fecha",
     "dateRequired": "La fecha es obligatoria.",
@@ -1194,6 +1197,8 @@
         "party_size": "por encima del tamaño máximo del grupo"
       },
       "hardHeading": "No se puede reservar: {{message}}",
+      "pickAnotherTime": "Elegir otro horario",
+      "pickAnotherTable": "Elegir otra mesa",
       "reasonLabel": "Motivo (obligatorio)",
       "reasonPlaceholder": "p. ej., cliente frecuente, la cocina estuvo de acuerdo",
       "bookWithOverride": "Reservar con excepción",
@@ -1310,6 +1315,7 @@
       "description": "Invita a clientes por correo. Cada miembro recibe un enlace de reservación personal que puedes revocar en cualquier momento.",
       "name": "Nombre",
       "email": "Correo electrónico",
+      "invalidEmail": "Ingresa un correo electrónico válido",
       "invite": "Enviar invitación",
       "sending": "Enviando...",
       "sent": "Invitación enviada a {{email}}",
@@ -1654,6 +1660,7 @@
       "confirm": "Confirmar cambio",
       "confirming": "Cambiando…",
       "slotsFailed": "No pudimos cargar los horarios disponibles. Inténtalo de nuevo.",
+      "callVenue": "Llamar al {{phone}}",
       "errors": {
         "SLOT_UNAVAILABLE": "Ese horario acaba de ocuparse. Tu reservación original no cambió; elige otro horario.",
         "HOLD_EXPIRED": "Tu apartado expiró. Tu reservación original no cambió; elige un horario de nuevo.",
@@ -2709,13 +2716,13 @@
       "strandedTitle": "Estas reservaciones se quedarían sin servicio",
       "strandedClose": "Cerrar",
       "errors": {
-        "guests-notified": "Este cambio avisó a los comensales, así que no se puede deshacer.",
-        "already-reverted": "Este cambio ya se deshizo.",
-        "superseded": "Hay un cambio más reciente. Solo se puede deshacer el último cambio.",
-        "not-revertable": "Este cambio no se puede deshacer.",
-        "version-conflict": "La disponibilidad cambió desde entonces. Solo se puede deshacer el último cambio.",
+        "guests-notified": "Este cambio avisó a los comensales, así que no se puede deshacer. Para revertirlo, haz el cambio contrario.",
+        "already-reverted": "Este cambio ya se deshizo. Revisa tus horarios actuales para ver el resultado.",
+        "superseded": "Hay un cambio más reciente. Solo se puede deshacer el último cambio. Abre el Historial para encontrarlo.",
+        "not-revertable": "Este cambio no se puede deshacer. Para revertirlo, haz el cambio contrario.",
+        "version-conflict": "La disponibilidad cambió desde entonces. Solo se puede deshacer el último cambio. Abre el Historial para encontrarlo.",
         "stranded-bookings": "Al deshacerlo, quedarían reservaciones existentes sin servicio.",
-        "invalid-config": "Este cambio ya no se puede deshacer con tus horarios actuales."
+        "invalid-config": "Este cambio ya no se puede deshacer con tus horarios actuales. Edita tus horarios para hacer el cambio a mano."
       }
     },
     "conflict": {
@@ -3628,6 +3635,7 @@
     "resultHeading": "Resultado",
     "reasonCode": "Código de motivo",
     "noSetting": "Ninguna pantalla edita esta regla todavía.",
+    "managerOnly": "Solo un gerente puede cambiar este ajuste.",
     "stepLabel": "{{name}}, {{status}}",
     "edit": {
       "closures": "Editar cierres",
@@ -3656,35 +3664,35 @@
     "gate": {
       "venue_gate": {
         "name": "Local",
-        "checked": "Las reservaciones y este canal están activados."
+        "checked": "Si las reservaciones y este canal están activados."
       },
       "booking_window": {
         "name": "Ventana de reservación",
-        "checked": "La fecha está liberada, cumple el aviso mínimo y está dentro de cuánto se puede reservar con anticipación."
+        "checked": "Si la fecha está liberada, cumple el aviso mínimo y está dentro de cuánto se puede reservar con anticipación."
       },
       "resolve_day": {
         "name": "Horario del día",
-        "checked": "Los horarios especiales de la fecha o el horario semanal definen los servicios del día."
+        "checked": "Si los horarios especiales de la fecha o el horario semanal definen algún servicio del día."
       },
       "service_filter": {
         "name": "Servicio",
-        "checked": "Un servicio acepta este canal y el grupo cabe en su rango."
+        "checked": "Si un servicio acepta este canal y el grupo cabe en su rango."
       },
       "seating_times": {
         "name": "Horas de asiento",
-        "checked": "La hora está dentro del servicio y, para clientes en línea, en la cuadrícula de asientos."
+        "checked": "Si la hora está dentro del servicio y, para clientes en línea, en la cuadrícula de asientos."
       },
       "blocks": {
         "name": "Bloqueos",
-        "checked": "Ningún cierre cubre esta hora."
+        "checked": "Si algún cierre cubre esta hora."
       },
       "guest_access": {
         "name": "Acceso del cliente",
-        "checked": "El cliente tiene acceso y no supera el límite de reservaciones."
+        "checked": "Si el cliente tiene acceso y no supera el límite de reservaciones."
       },
       "capacity": {
         "name": "Capacidad",
-        "checked": "Hay una mesa libre durante todo el turno y el ritmo permite los cubiertos."
+        "checked": "Si hay una mesa libre durante todo el turno y el ritmo permite los cubiertos."
       }
     },
     "code": {
@@ -3771,7 +3779,9 @@
       "closures": "Cierres",
       "calendar": "Calendario",
       "bookingRules": "Reglas de reserva",
-      "history": "Historial"
+      "history": "Historial",
+      "explain": "Explicar este día",
+      "explainWalk": "Recorrer una solicitud"
     },
     "rail": {
       "label": "Secciones de disponibilidad",
@@ -4519,9 +4529,6 @@
     "comingSoon": "Próximamente",
     "banner": "Solo vista previa: el widget de reservas integrable aún no está disponible. Todo lo que ves en esta página es una vista previa de diseño de lo que viene; hoy no se puede agregar a tu sitio web.",
     "loadError": "No se pudieron cargar los locales.",
-    "selectVenue": "Seleccionar local",
-    "venue": "Local",
-    "venuePlaceholder": "Elige un local...",
     "noVenues": "No se encontraron locales. Primero crea un local en el flujo de configuración inicial.",
     "device": {
       "desktop": "Escritorio",
@@ -4532,7 +4539,6 @@
     "preview": {
       "title": "Vista previa del widget",
       "badge": "Vista previa",
-      "selectVenue": "Selecciona un local arriba para ver la vista previa del widget.",
       "note": "Así se ve y se comporta el widget para tus clientes. Podrás integrarlo en tu propio sitio muy pronto."
     },
     "embed": {
@@ -4588,7 +4594,7 @@
       "slug": "Identificador en la URL",
       "slugHint": "Minúsculas, números y guiones, como menu-cena.",
       "slugInvalid": "Usa solo minúsculas, números y guiones.",
-      "slugTaken": "Otro menú ya usa ese identificador.",
+      "slugTaken": "Otro menú ya usa ese identificador. Cambia el identificador de la URL y guarda de nuevo, por ejemplo agregando un número como menu-cena-2.",
       "create": "Crear menú",
       "save": "Guardar cambios",
       "cancel": "Cancelar"
@@ -4644,7 +4650,8 @@
       "format": "Formato",
       "size": "Tamaño",
       "pixels": "{{size}} px",
-      "download": "Descargar QR"
+      "download": "Descargar QR",
+      "downloadFailed": "No se pudo generar el código QR."
     }
   },
   "venueTheme": {

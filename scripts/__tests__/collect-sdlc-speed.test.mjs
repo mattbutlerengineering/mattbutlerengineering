@@ -4,6 +4,7 @@ import {
   percentile,
   summarizeSdlcSpeed,
   detectSdlcRegressions,
+  MIN_CLASS_P90_SAMPLE,
   dedupeProposals,
   normalizePull,
   mergedWithin,
@@ -217,7 +218,7 @@ describe("detectSdlcRegressions", () => {
   const mk = (depP90, ciP50) => ({
     prs: {
       byClass: {
-        dependabot: { count: 4, p90: depP90, slowest: [9, 8, 7] },
+        dependabot: { count: 12, p90: depP90, slowest: [9, 8, 7] },
         human: { count: 3, p90: 30, slowest: [] },
       },
     },
@@ -242,6 +243,25 @@ describe("detectSdlcRegressions", () => {
   it("ignores a missing or zero baseline", () => {
     expect(detectSdlcRegressions(mk(1500, 10), null)).toEqual([]);
     expect(detectSdlcRegressions(mk(1500, 10), mk(0, 0))).toEqual([]);
+  });
+
+  it("proposes nothing for a class with too few PRs to support a p90", () => {
+    // Measured 2026-11-30: the dependabot class held 4 merged PRs, so its p90
+    // IS its max. One grouped bump of 42 production deps (#9455, 175 min) took
+    // the p90 from 46.2 to 174.3 min (+277%) with no change in how work flowed.
+    const small = (p90) => ({
+      prs: { byClass: { dependabot: { count: 4, p90, slowest: [9455, 9450, 9451] } } },
+      ci: { runs: 10, p50: 10 },
+    });
+    expect(detectSdlcRegressions(small(174.3), small(46.2))).toEqual([]);
+  });
+
+  it("proposes nothing when only the baseline week is under the sample floor", () => {
+    const wk = (count, p90) => ({
+      prs: { byClass: { dependabot: { count, p90, slowest: [] } } },
+      ci: { runs: 10, p50: 10 },
+    });
+    expect(detectSdlcRegressions(wk(MIN_CLASS_P90_SAMPLE, 300), wk(4, 100))).toEqual([]);
   });
 });
 
