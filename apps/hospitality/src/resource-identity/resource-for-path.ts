@@ -1,0 +1,88 @@
+/**
+ * Which resource a dashboard address is about, so the page can take that resource's identity.
+ * Pure: it reads the address only (never the rendered rail), so the tint exists before the rail's
+ * data loads, and it ignores the viewer's role (a Host-hidden node still resolves).
+ *
+ * Deepest matching prefix wins, then the nearest ancestor, then `null` (neutral).
+ */
+import {
+  parseAvailabilityEntry,
+  readHoursService,
+} from "../components/availability/availability-address.js";
+import type { ResourceId } from "./registry.js";
+
+type Resolver = ResourceId | ((search: string) => ResourceId | null);
+
+/** Calendar is a view of Availability, except the old tab addresses that name a rule. */
+const calendarResource = (search: string): ResourceId => {
+  const { tab } = parseAvailabilityEntry(search);
+  if (tab === "schedules") return "regularHours";
+  if (tab === "special") return "specialDate";
+  return "availability";
+};
+
+const hoursResource = (search: string): ResourceId =>
+  readHoursService({ search }) ? "service" : "regularHours";
+
+/** Path prefix (lower-case, no trailing slash) to the resource a page under it is about. */
+const ROUTES: readonly (readonly [string, Resolver])[] = [
+  ["/reservations", "reservation"],
+  ["/waitlist", "waitlist"],
+  ["/guests", "guest"],
+  ["/booking-widget", "bookingWidget"],
+  ["/floor-plans", "floorPlan"],
+  ["/availability", "availability"],
+  ["/availability/hours", hoursResource],
+  ["/availability/seasonal", "seasonalHours"],
+  ["/availability/special-dates", "specialDate"],
+  ["/availability/closures", "closure"],
+  ["/availability/booking-rules", "bookingRules"],
+  ["/availability/floor-plans", "floorPlan"],
+  ["/availability/calendar", calendarResource],
+  ["/help/availability", "availability"],
+];
+
+/**
+ * Routes that deliberately name no resource: they show several resources or none, or are guest
+ * surfaces. `route coverage` in the test fails when a route is in neither this list nor the table.
+ */
+export const NEUTRAL_ROUTES: readonly string[] = [
+  "/briefing",
+  "/night",
+  "/timeline",
+  "/dashboard",
+  "/menus",
+  "/chat",
+  "/profile",
+  "/settings",
+  "/terminology",
+  "/admin",
+  "/setup",
+  "/callback",
+  "/onboarding",
+  "/book",
+  "/menu",
+  "/i",
+  // A guest page under /reservations must never inherit Reservation's tint.
+  "/reservations/manage",
+];
+
+const normalize = (pathname: string): string => pathname.replace(/\/+$/, "").toLowerCase();
+
+const holds = (prefix: string, path: string): boolean =>
+  path === prefix || path.startsWith(`${prefix}/`);
+
+export function resourceForPath(pathname: string, search: string): ResourceId | null {
+  const path = normalize(pathname);
+  if (
+    NEUTRAL_ROUTES.some((neutral) => neutral === "/reservations/manage" && holds(neutral, path))
+  ) {
+    return null;
+  }
+  const match = ROUTES.filter(([prefix]) => holds(prefix, path)).reduce<
+    readonly [string, Resolver] | null
+  >((best, route) => (best && best[0].length >= route[0].length ? best : route), null);
+  if (!match) return null;
+  const resolver = match[1];
+  return typeof resolver === "function" ? resolver(search) : resolver;
+}

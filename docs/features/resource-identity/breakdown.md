@@ -52,7 +52,7 @@ Demonstrable: the dev-only sheet shows all 21 chips in both themes, with uniquen
 
 Demonstrable: the Owner's demo. Click Floor Plan in the sidebar, then Services; the header, edge and cards change color and icon, with the sidebar showing chips.
 
-- [ ] **Route resolver** — `resource-identity/resource-for-path.ts`, pure `resourceForPath(pathname, search)` using an ordered route table and `parseAvailabilityEntry`, deepest match then nearest ancestor then `null`.
+- [x] **Route resolver** — `resource-identity/resource-for-path.ts`, pure `resourceForPath(pathname, search)` using an ordered route table and `parseAvailabilityEntry`, deepest match then nearest ancestor then `null`.
   - Accept: `resource-for-path.test.ts` (RED first) covers every address in ux.md's tint rules, including `hours?service=` (Service), bare hours (Regular hours), a schedule address (Seasonal hours), `/floor-plans`, `/floor-plans/:id` and `availability/floor-plans` (Floor Plan), Overview, Calendar, History, Explain and the guide (Availability), the no-node fallbacks (`/floor-plans`, `explain/walk`, `seasonal/new`, `/chat`, `/menus/:menuId`) and Host-hidden nodes; an unparseable address returns `null` without throwing; and a coverage check that every route in `main.tsx` is either mapped or in an explicit neutral list.
   - Blocked by: Identity registry and ResourceChip
 - [ ] **Sidebar and rail chips with utility icons** — `NavItem.resource` set inside `buildNavSections` and `RailNode.resource` set by `buildAvailabilityRail`, both by calling `resourceForPath`; `DashboardSidebar` draws a `ResourceChip` beside each label and a plain utility icon for Profile, Settings, Terminology, Users, Dashboard and Menus.
