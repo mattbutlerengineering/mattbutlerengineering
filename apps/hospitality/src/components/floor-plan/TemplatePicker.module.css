@@ -33,6 +33,10 @@
   border-radius: var(--rialto-radius-default);
   background: transparent;
   height: auto;
+  /* Button is nowrap; descriptions must wrap inside the card, not spill over
+     the next one (#10718). min-width lets a grid item shrink below its text. */
+  white-space: normal;
+  min-width: 0;
 }
 
 .cardSelected {
