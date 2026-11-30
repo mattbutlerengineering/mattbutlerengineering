@@ -60,6 +60,17 @@ function SubnavPanel() {
   return <div ref={subnav?.setSlot} className={styles.drillPanel} />;
 }
 
+/** The short status text after a label, e.g. the pre-launch progress count. */
+function NavBadge({ badge }: { badge: string | undefined }) {
+  if (badge === undefined) return null;
+  return (
+    <>
+      {" "}
+      <span className={styles.navBadge}>{badge}</span>
+    </>
+  );
+}
+
 /* ── Helpers ──────────────────────────────────── */
 
 function loadCollapsed(): Set<string> {
@@ -259,15 +270,35 @@ export function DashboardSidebar({
     setMainMenuAt(activePath);
   };
 
-  // The host item, pressed on its own page in the full nav, opens its panel and keeps the drawer.
+  // The host item, pressed while its own page is open (full nav shown by "Main menu"), only opens
+  // its panel: no route change, so the open page and any unsaved edit on it stay, and the drawer
+  // stays open.
   const handleHostClick = (item: NavItem) => {
-    if (mainMenuAt === null) {
+    if (mainMenuAt === null || !isItemActive(item)) {
       handleItemClick(item.action);
       return;
     }
     focusAfterSwitchRef.current = "back";
     setMainMenuAt(null);
-    onAction(item.action);
+  };
+
+  const renderNavItem = (item: NavItem) => {
+    const active = isItemActive(item);
+    const isHost = subnav !== null && item.id === subnavHost;
+    return (
+      <li key={item.id} className={styles.navItem}>
+        <button
+          className={`${styles.navLink} ${active ? styles.navLinkActive : ""}`}
+          onClick={() => (isHost ? handleHostClick(item) : handleItemClick(item.action))}
+          aria-current={currentFor(item, active)}
+          data-nav-host={isHost ? "" : undefined}
+          type="button"
+        >
+          {item.label}
+          <NavBadge badge={item.badge} />
+        </button>
+      </li>
+    );
   };
 
   const rootClassName = `${styles.root} ${isMobileOpen ? styles.mobileOpen : ""}`;
@@ -294,6 +325,7 @@ export function DashboardSidebar({
             </button>
             <Heading level={2} size={6} className={styles.drillTitle}>
               {hostItem.label}
+              <NavBadge badge={hostItem.badge} />
             </Heading>
             <SubnavPanel />
           </div>
@@ -307,34 +339,7 @@ export function DashboardSidebar({
               if (!section.label) {
                 return (
                   <div key={sectionKey} className={styles.section}>
-                    <ul className={styles.sectionItemsFlat}>
-                      {section.items.map((item) => {
-                        const active = isItemActive(item);
-                        return (
-                          <li key={item.id} className={styles.navItem}>
-                            <button
-                              className={`${styles.navLink} ${active ? styles.navLinkActive : ""}`}
-                              onClick={() =>
-                                subnav && item.id === subnavHost
-                                  ? handleHostClick(item)
-                                  : handleItemClick(item.action)
-                              }
-                              aria-current={currentFor(item, active)}
-                              data-nav-host={subnav && item.id === subnavHost ? "" : undefined}
-                              type="button"
-                            >
-                              {item.label}
-                              {item.badge !== undefined && (
-                                <>
-                                  {" "}
-                                  <span className={styles.navBadge}>{item.badge}</span>
-                                </>
-                              )}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                    <ul className={styles.sectionItemsFlat}>{section.items.map(renderNavItem)}</ul>
                   </div>
                 );
               }
@@ -359,34 +364,7 @@ export function DashboardSidebar({
                   </button>
 
                   {isExpanded && (
-                    <ul className={styles.sectionItems}>
-                      {section.items.map((item) => {
-                        const active = isItemActive(item);
-                        return (
-                          <li key={item.id} className={styles.navItem}>
-                            <button
-                              className={`${styles.navLink} ${active ? styles.navLinkActive : ""}`}
-                              onClick={() =>
-                                subnav && item.id === subnavHost
-                                  ? handleHostClick(item)
-                                  : handleItemClick(item.action)
-                              }
-                              aria-current={currentFor(item, active)}
-                              data-nav-host={subnav && item.id === subnavHost ? "" : undefined}
-                              type="button"
-                            >
-                              {item.label}
-                              {item.badge !== undefined && (
-                                <>
-                                  {" "}
-                                  <span className={styles.navBadge}>{item.badge}</span>
-                                </>
-                              )}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                    <ul className={styles.sectionItems}>{section.items.map(renderNavItem)}</ul>
                   )}
                 </div>
               );
