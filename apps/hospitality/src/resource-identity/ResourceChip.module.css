@@ -1,0 +1,19 @@
+/* Paint comes from the nearest [data-identity] scope (rialto identity tokens): the chip carries its own. */
+.chip {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+.frame {
+  fill: var(--rialto-identity-fill, transparent);
+  stroke: var(--rialto-identity-stroke, currentcolor);
+  stroke-width: var(--rialto-identity-stroke-width, 1.5);
+  stroke-linejoin: round;
+}
+
+.glyph {
+  color: var(--rialto-identity-glyph, currentcolor);
+  fill: none;
+  stroke: currentcolor;
+}
