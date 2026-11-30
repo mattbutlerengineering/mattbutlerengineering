@@ -391,15 +391,48 @@ describe("findings.mjs plan — closed not_planned issues never block", () => {
     expect(err).toContain("#777");
   });
 
-  it("a closed completed unknown issue still blocks unless its title adopts (today's behaviour, unchanged)", () => {
-    const { code, err } = plan(
+  // #10661: `ui-quality` landed on unrelated work issues (#10523-#10527, closed
+  // completed, `feat(rialto): restyle …`) and stalled the fire a 4th time.
+  it("the #10523-#10527 shape: closed completed issues with non-finding titles never block", () => {
+    const labelled = [10523, 10524, 10525, 10526, 10527].map((n) =>
+      labelledIssue(n, `feat(rialto): restyle component ${n}`, "closed", "completed")
+    );
+    const { code, plan: p, err } = plan([[DEAD]], {}, [], labelled);
+    expect(code).toBe(0);
+    expect(byAction(p, "create")).toHaveLength(1);
+    expect(err).toContain("#10523");
+    expect(err).toMatch(/ignored/);
+  });
+
+  it("a closed issue with an unknown state_reason and an unparseable title is ignored too", () => {
+    const { code } = plan([[DEAD]], {}, [], [labelledIssue(777, "unrelated", "closed")]);
+    expect(code).toBe(0);
+  });
+
+  it("an open unrelated issue still blocks and escalates beside closed non-finding ones", () => {
+    const { code } = plan(
       [[DEAD]],
       {},
       [],
-      [labelledIssue(777, "unrelated", "closed", "completed")]
+      [
+        labelledIssue(10523, "feat(rialto): restyle x", "closed", "completed"),
+        labelledIssue(777, "feat(rialto): restyle y", "open"),
+      ]
     );
     expect(code).toBe(2);
-    expect(err).toContain("#777");
+  });
+
+  it("a closed completed issue whose title is a finding key is still adopted", () => {
+    const { code, plan: p } = plan(
+      [[DEAD]],
+      {},
+      [],
+      [labelledIssue(777, titleFor(DEAD, 1), "closed", "completed")]
+    );
+    expect(code).toBe(0);
+    expect(p.actions).toEqual([
+      expect.objectContaining({ key: DEAD_KEY, action: "reopen", issue: 777 }),
+    ]);
   });
 
   it("a closed not_planned issue with a resolvable key is recorded declined, not blocked", () => {

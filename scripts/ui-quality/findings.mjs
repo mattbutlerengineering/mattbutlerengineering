@@ -189,9 +189,7 @@ function plan(ctx, argv) {
     ctx.stderr(`findings.mjs plan: declined #${d.issue} under ${d.key}\n`);
   }
   for (const n of reconciled.ignored) {
-    ctx.stderr(
-      `findings.mjs plan: #${n} is closed not_planned with no resolvable finding key — ignored\n`
-    );
+    ctx.stderr(`findings.mjs plan: #${n} is closed with no resolvable finding key — ignored\n`);
   }
   const adoptedLedger = Object.fromEntries(
     reconciled.adopted.map((a) => [
