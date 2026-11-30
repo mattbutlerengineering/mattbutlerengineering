@@ -25,6 +25,13 @@
   gap: var(--rialto-space-2xs);
 }
 
+/* The chip leads the term; non-resource terms have no chip and keep the plain label. */
+.termName {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+}
+
 .definition {
   margin: 0;
 }

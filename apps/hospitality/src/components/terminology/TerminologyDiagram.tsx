@@ -11,9 +11,16 @@ import {
   labelLines,
   nodeCenter,
 } from "./diagram-geometry.js";
+import { ResourceChip } from "../../resource-identity/ResourceChip.js";
+import { identityForTerm } from "../../resource-identity/registry.js";
+import nodeIdentity from "../../resource-identity/identity-node.module.css";
 import styles from "./TerminologyDiagram.module.css";
 
 const LINE_HEIGHT = 14;
+const CHIP_SIZE = 20;
+const CHIP_INSET = 6;
+/** Labels shift clear of the chip, so a node reads chip then text. */
+const LABEL_SHIFT = 12;
 const NODE_IDS = [...new Set(TERM_RELATIONS.flatMap(({ from, to }) => [from, to]))];
 const SIZE = diagramSize(NODE_IDS.map((id) => TERM_POSITIONS[id]!));
 
@@ -95,27 +102,35 @@ export function TerminologyDiagram() {
           })}
           {NODE_IDS.map((id) => {
             const center = nodeCenter(TERM_POSITIONS[id]!);
+            const labelX = center.x + (identityForTerm(id) ? LABEL_SHIFT : 0);
             const lines = labelLines(term(id));
             const firstBaseline = center.y - ((lines.length - 1) * LINE_HEIGHT) / 2;
             return (
-              <g key={id} data-testid="diagram-node">
+              <g key={id} data-testid="diagram-node" data-identity={identityForTerm(id)?.slot}>
                 <rect
                   x={center.x - NODE_WIDTH / 2}
                   y={center.y - NODE_HEIGHT / 2}
                   width={NODE_WIDTH}
                   height={NODE_HEIGHT}
                   rx={6}
-                  className={styles.node}
+                  className={`${styles.node} ${nodeIdentity.node}`}
                 />
+                {identityForTerm(id) ? (
+                  <g
+                    transform={`translate(${center.x - NODE_WIDTH / 2 + CHIP_INSET} ${center.y - CHIP_SIZE / 2})`}
+                  >
+                    <ResourceChip resource={id} size={CHIP_SIZE} />
+                  </g>
+                ) : null}
                 <text
-                  x={center.x}
+                  x={labelX}
                   y={firstBaseline}
                   textAnchor="middle"
                   dominantBaseline="central"
                   className={styles.label}
                 >
                   {lines.map((line, index) => (
-                    <tspan key={line} x={center.x} dy={index === 0 ? 0 : LINE_HEIGHT}>
+                    <tspan key={line} x={labelX} dy={index === 0 ? 0 : LINE_HEIGHT}>
                       {line}
                     </tspan>
                   ))}

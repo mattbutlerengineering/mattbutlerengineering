@@ -69,7 +69,7 @@ Demonstrable: the Owner's demo. Click Floor Plan in the sidebar, then Services; 
 
 Demonstrable: Terminology page, command palette, cards and tables show the same chip as the sidebar.
 
-- [ ] **Terminology page and diagram chips** — term list entries and diagram nodes draw `identityForTerm`; non-resource terms (actions, relations, `pause`) draw nothing; labels unchanged.
+- [x] **Terminology page and diagram chips** — term list entries and diagram nodes draw `identityForTerm`; non-resource terms (actions, relations, `pause`) draw nothing; labels unchanged.
   - Accept: Terminology page test (RED first) proves each of the 21 resource terms renders its chip from `identityForTerm`, every other term renders none, and the diagram nodes carry the same slot as the list; `pnpm check:i18n-catalogs` stays green and no `src/i18n/catalogs/*.json` file is in the diff.
   - Blocked by: Identity registry and ResourceChip
 - [ ] **Command palette identity** — nav command items use `item.resource` via `CommandItem.icon`; the three resource-creating actions declare their resource explicitly.
