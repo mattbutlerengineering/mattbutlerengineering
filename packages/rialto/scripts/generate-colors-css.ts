@@ -170,7 +170,7 @@ const IDENTITY_SELECTORS = {
   dark: (slot: string) => [`[data-theme="dark"] [data-identity="${slot}"]`],
 };
 
-/** Identity slots (feature resource-identity): per slot light, dark, nested light, then more-contrast variants. */
+/** Identity slots (feature resource-icons): per slot light, dark, nested light, then more-contrast variants. */
 function renderIdentityScopes(file: TokenGroup): string[] {
   assertIdentityScopeParity(file);
   const slots = file["identity-scope"] as TokenGroup;
@@ -262,7 +262,7 @@ function main(): void {
     ...renderSurfaceScopes(surfaces),
     "/* ── Identity scopes ───────────────────────────── */",
     ...wrapComment(
-      "Neutral resource-identity slots (feature resource-identity). An element carrying data-identity sets the --rialto-identity-* paint for its subtree; data-identity=none resets it. These rules follow the surface scopes and the more-contrast values sit in a media block after them."
+      "Neutral resource-identity slots (feature resource-icons). An element carrying data-identity sets the --rialto-identity-* paint for its subtree; data-identity=none resets it. These rules follow the surface scopes and the more-contrast values sit in a media block after them."
     ),
     ...renderIdentityScopes(identity),
   ];

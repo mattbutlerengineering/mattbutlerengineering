@@ -1,6 +1,6 @@
 ---
 stage: prd
-run: feature:resource-identity
+run: feature:resource-icons
 date: 2026-11-29
 ux: required
 assumptions:

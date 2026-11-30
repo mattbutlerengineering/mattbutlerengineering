@@ -1,6 +1,6 @@
 ---
 stage: ux
-run: feature:resource-identity
+run: feature:resource-icons
 date: 2026-11-29
 assumptions:
   - "Unattended run: no interview. The brief, idea.md and prd.md are the only source of answers; the scenario list below was not confirmed with the Owner (taken from the idea's demo, the PRD stories and its open questions)."

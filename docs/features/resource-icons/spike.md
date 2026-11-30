@@ -1,6 +1,6 @@
 ---
 stage: implement
-run: feature:resource-identity
+run: feature:resource-icons
 date: 2026-11-29
 ---
 
@@ -19,29 +19,29 @@ Code: throwaway branch `spike/resource-identity` (worktree `/Users/mbutler/githu
 
 ## Candidate palette (stroke colors, light / dark)
 
-| Slot       | Resource (shape, glyph)                                     | Light   | Dark    |
-| ---------- | ----------------------------------------------------------- | ------- | ------- |
-| place-1    | Venue group (circle, Building2)                             | #863e00 | #d29064 |
-| place-2    | Venue (square, Store)                                       | #844100 | #cf925f |
-| place-3    | Floor Plan (hexagon, Map)                                   | #804400 | #cc955b |
-| seating-1  | Section (circle, LayoutPanelTop)                            | #a8477a | #f89dc9 |
-| seating-2  | Table (square, UtensilsCrossed)                             | #ab4671 | #fb9cc0 |
-| seating-3  | Party size (hexagon, UsersRound)                            | #ad4568 | #fe9cb8 |
-| hours-1    | Regular hours (circle, Clock)                               | #723b8f | #be8edb |
-| hours-2    | Seasonal hours (square, Sun)                                | #77398a | #c48cd5 |
-| hours-3    | Special hours (hexagon, AlarmClock)                         | #7c3783 | #ca8acf |
-| rules-1    | Special date (circle, CalendarHeart)                        | #475bb2 | #95acfe |
-| rules-2    | Closure (square, DoorClosed)                                | #5157b1 | #9eaafd |
-| rules-3    | Booking rules (hexagon, ScrollText)                         | #5a54af | #a6a7fb |
-| guest-1    | Guest (circle, User)                                        | #007db4 | #66ceff |
-| guest-2    | Reservation (square, Ticket)                                | #007ab9 | #70ccff |
-| guest-3    | Walk-in (hexagon, Footprints)                               | #0077bc | #79c9ff |
-| queue-1    | Waitlist (circle, Hourglass)                                | #006e6b | #1bbcb6 |
-| queue-2    | Deposit (square, Coins)                                     | #006d73 | #15bbbe |
-| queue-3    | No-show (hexagon, Armchair)                                 | #006c7a | #15bac6 |
-| offering-1 | Service (circle, ConciergeBell)                             | #00793b | #6fc78e |
-| offering-2 | Availability (square, CalendarClock)                        | #007a46 | #64c897 |
-| offering-3 | Booking widget (hexagon, AppWindow) | #007b50 | #59c99f |
+| Slot       | Resource (shape, glyph)              | Light   | Dark    |
+| ---------- | ------------------------------------ | ------- | ------- |
+| place-1    | Venue group (circle, Building2)      | #863e00 | #d29064 |
+| place-2    | Venue (square, Store)                | #844100 | #cf925f |
+| place-3    | Floor Plan (hexagon, Map)            | #804400 | #cc955b |
+| seating-1  | Section (circle, LayoutPanelTop)     | #a8477a | #f89dc9 |
+| seating-2  | Table (square, UtensilsCrossed)      | #ab4671 | #fb9cc0 |
+| seating-3  | Party size (hexagon, UsersRound)     | #ad4568 | #fe9cb8 |
+| hours-1    | Regular hours (circle, Clock)        | #723b8f | #be8edb |
+| hours-2    | Seasonal hours (square, Sun)         | #77398a | #c48cd5 |
+| hours-3    | Special hours (hexagon, AlarmClock)  | #7c3783 | #ca8acf |
+| rules-1    | Special date (circle, CalendarHeart) | #475bb2 | #95acfe |
+| rules-2    | Closure (square, DoorClosed)         | #5157b1 | #9eaafd |
+| rules-3    | Booking rules (hexagon, ScrollText)  | #5a54af | #a6a7fb |
+| guest-1    | Guest (circle, User)                 | #007db4 | #66ceff |
+| guest-2    | Reservation (square, Ticket)         | #007ab9 | #70ccff |
+| guest-3    | Walk-in (hexagon, Footprints)        | #0077bc | #79c9ff |
+| queue-1    | Waitlist (circle, Hourglass)         | #006e6b | #1bbcb6 |
+| queue-2    | Deposit (square, Coins)              | #006d73 | #15bbbe |
+| queue-3    | No-show (hexagon, Armchair)          | #006c7a | #15bac6 |
+| offering-1 | Service (circle, ConciergeBell)      | #00793b | #6fc78e |
+| offering-2 | Availability (square, CalendarClock) | #007a46 | #64c897 |
+| offering-3 | Booking widget (hexagon, AppWindow)  | #007b50 | #59c99f |
 
 Glyph and edge equal the stroke in the base modes. Fill is the stroke at 14% (light) or 20% (dark) over `surface-elevated`. Under `prefers-contrast: more` the stroke is darker (light, -0.12 OKLCH L) or lighter (dark, +0.09), the fill drops to the surface, and the frame stroke is 2.25 instead of 1.5 (24-unit viewBox). Full values: `colors.identity.json`. Family anchors (OKLCH hue): terracotta 60, rose 356, plum 318, indigo 277, azure 238, teal 197, sea green 160. Terracotta was moved once (55 to 60, darker, less chroma) after the first run put Venue group 0.049 from error red.
 

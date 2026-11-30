@@ -1,6 +1,6 @@
 /**
  * Identity token test: contrast and pairwise distance for the 21 neutral
- * identity slots (feature resource-identity, docs/features/resource-identity).
+ * identity slots (feature resource-icons, docs/features/resource-icons).
  *
  * Reads the DTCG source (colors.identity.json); src/tokens/colors.css is
  * generated from it and drift-checked, so asserting on the JSON asserts on

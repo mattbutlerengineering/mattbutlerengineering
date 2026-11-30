@@ -1,6 +1,6 @@
 ---
 stage: architect
-run: feature:resource-identity
+run: feature:resource-icons
 date: 2026-11-29
 assumptions:
   - "Unattended run: no interview. Brief, idea.md, prd.md and ux.md are the only source of answers; the four trade-offs under Decisions were not confirmed with the Owner."
@@ -22,34 +22,42 @@ The alternative shape (tokens and glyph map keyed by resource name inside rialto
 ## Components
 
 ### Identity slots (rialto tokens)
+
 - Responsibility: the only place a hue exists. `src/tokens/colors.identity.json` (DTCG, per slot `light` and `dark`: fill, stroke, glyph, edge) generated into `colors.css` as `[data-identity="<slot>"]` scopes, with `[data-identity="none"]` resetting to unset. `contrast.css` thickens `--rialto-identity-stroke-width` and drops the muted fill under `prefers-contrast: more`.
 - Collaborators: `generate-colors-css.ts` and `lib/color-tokens.ts` (extended with an identity block and a parity assertion that every slot declares light and dark, as `assertSurfaceScopeParity` does for surfaces); `token-contrast.test.ts` neighbours.
 
 ### Identity registry (app, policy)
+
 - Responsibility: `apps/hospitality/src/resource-identity/registry.ts`. `RESOURCE_IDS` is an explicit list of the 21 ids (it is not derived from `TERM_POSITIONS`, so `pause` and every action or relation term are excluded by construction). `identityOf(id)` returns `{ family, shape, slot, glyph }`; `identityForTerm(termId)` returns the same or `null` for non-resources (the blank Terminology slot).
 - Collaborators: `i18n/terminology.ts` (term ids; read-only), rialto icon registry (glyph concepts).
 
 ### Route resolver (app, policy)
+
 - Responsibility: `resource-identity/resource-for-path.ts`, pure. `resourceForPath(pathname, search)` returns a `ResourceId` or `null`. It uses an ordered route table and `parseAvailabilityEntry` (existing) for Availability addresses, so a service address (`hours?service=`) is Service, bare hours is Regular hours, a schedule address is Seasonal hours, `/floor-plans` and `/floor-plans/:id` and `availability/floor-plans` are Floor Plan, and Overview, Calendar, History, Explain and the guide fall to Availability. No match walks up to the nearest ancestor path, then `null` (neutral). It never reads the rendered rail, so the tint exists before the rail's data loads.
 - Collaborators: `availability-address.ts`.
 
 ### Nav wiring
+
 - Responsibility: `NavItem` gains `resource?: ResourceId`, set inside `buildNavSections` by calling `resourceForPath` on the item's route, so nav never restates the mapping. `RailNode` gains the same field, set by `buildAvailabilityRail` the same way. Utility items stay `undefined`, and the sidebar draws a plain utility icon for them.
 - Collaborators: `nav-sections.ts`, `availability-rail.ts`, `DashboardSidebar`, `use-command-palette`.
 
 ### ResourceChip (app)
+
 - Responsibility: `resource-identity/ResourceChip.tsx`. Draws the frame (circle, rounded square, hexagon as SVG paths, so it survives forced colors) and the glyph, at the sizes in ux.md (20, 24, 32, 28 on a phone). `aria-hidden`. Renders nothing for an unknown id (never a placeholder hue). The pattern escalation is an extra fill inside this one SVG, added only if the test finds a confused pair; the registry type does not carry a pattern field until then.
 - Collaborators: registry, rialto icon registry, identity tokens.
 
 ### Page tint scope
+
 - Responsibility: `DashboardLayout` computes `resourceForPath(location.pathname, location.search)`, sets `data-identity` on the content wrapper around `<Outlet />`, and provides it in `PageResourceContext`. `PageHeader` reads the context: chip beside the title and a 4px inline-start edge in `--rialto-identity-edge`; context `null` renders no chip and no edge (so existing tests with no provider stay green). Guest routes (`book/:venueSlug`, `reservations/manage`) render outside `DashboardLayout`, so they never see a scope; the Booking Widget manager page wraps its embedded preview in `data-identity="none"`.
 - Collaborators: `DashboardLayout`, `PageHeader`, route resolver.
 
 ### Surfaces that name their own resource
+
 - Responsibility: sidebar and rail (`chip` beside the label), command palette (`CommandItem.icon` already exists; nav items use `item.resource`, and the three resource-creating actions declare theirs explicitly), Terminology term list and diagram nodes (`identityForTerm`), cards and table name cells (`ResourceChip` plus `data-identity` on the card). Rialto `Card` gains one optional prop, `identity?: IdentitySlot`, that sets `data-identity` on its element; its 4px inline-start edge reads `--rialto-identity-edge`, which a card with no prop inherits from the page scope (the tint rule), and which a card with its own prop overrides (the keep-own-chip rule).
 - Collaborators: registry, rialto `Card` and `CommandItem`.
 
 ### Hide-the-text sheet
+
 - Responsibility: `resource-identity/IdentitySheet.tsx`, 21 chips with no labels in shuffled order, light and dark. Registered in `main.tsx` only under `import.meta.env.DEV`, behind a lazy import, so a production build ships neither the route nor the chunk.
 - Collaborators: registry, `ResourceChip`.
 
@@ -65,26 +73,31 @@ No stored data, no migration, no API change, nothing in `packages/types`. The mo
 ## Interfaces & contracts
 
 ### `identityOf(id)` and `identityForTerm(termId)`
+
 - Input: a `ResourceId`, or any term id string.
 - Output: `ResourceIdentity`, or `null` for `identityForTerm` on a non-resource (action, relation, `pause`).
 - Failure modes: `identityOf` cannot be called with an unknown id (type error). Synchronous and side-effect free; no timeout or retry applies.
 
 ### `resourceForPath(pathname, search)`
+
 - Input: the router's location (basename already stripped, as `DashboardSidebar` already assumes for `activePath`).
 - Output: `ResourceId | null`. Deepest match wins; ancestor fallback; `null` means neutral.
 - Failure modes: an unparseable address or a query with no match falls to the ancestor, then `null`; it never throws and never returns a guess. A new route nobody added shows neutral, which is the safe failure (tested: every route in `main.tsx` is either mapped or listed in an explicit neutral list).
 
 ### `<ResourceChip resource | utility size />`
+
 - Input: a `ResourceId` and a size, or a utility glyph concept for the no-resource case.
 - Output: an `aria-hidden` SVG; nothing when the id is unknown.
 - Failure modes: missing registry entry renders nothing, and the registry test fails first.
 
 ### Identity token scope (CSS contract)
+
 - Input: any ancestor carrying `data-identity="<slot>"`.
 - Output: `--rialto-identity-fill | -stroke | -glyph | -edge | -stroke-width` resolved for the active theme (`data-theme`, and the nested light island).
 - Failure modes: a descendant with no scope above it gets the custom properties unset, so `var(--rialto-identity-edge, transparent)` falls back to no edge. Changing a slot's values never changes layout (paint only; the edge reuses the border width the element already has, a spike check).
 
 ### `Card identity` and `PageResourceContext`
+
 - Input: an `IdentitySlot` on `Card`; a `ResourceId | null` from the layout.
 - Output: `data-identity` on the card; chip and edge in `PageHeader`.
 - Failure modes: no provider means `null` means neutral.
@@ -122,22 +135,22 @@ All test-first, each is the first RED of its slice.
 
 ## Requirement trace
 
-| PRD | Where |
-| --- | --- |
-| Same icon and color everywhere (1) | Registry, `ResourceChip`, identity tokens |
-| Page takes its resource's tint (2, demo) | Route resolver, page tint scope, `PageHeader` |
-| Sidebar chips and utility icons (3, criterion 8) | Nav wiring, `DashboardSidebar` |
-| Palette results (4) | Nav wiring, `use-command-palette` explicit action resources |
-| Tables and cards (5) | `Card.identity`, name-cell chip |
-| Terminology page and diagram (6) | `identityForTerm`, `TerminologyDiagram` nodes |
-| Dark theme, contrast (7, criterion 5) | Identity tokens plus contrast test |
-| Multi-resource rule (8, criterion 11) | Route resolver plus nested card scope; Availability overview test |
-| One icon and color each; duplicate fails | `registry.test.ts` |
-| No hard-coded identity | `no-hardcoded-identity.test.ts` |
+| PRD                                                     | Where                                                                   |
+| ------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Same icon and color everywhere (1)                      | Registry, `ResourceChip`, identity tokens                               |
+| Page takes its resource's tint (2, demo)                | Route resolver, page tint scope, `PageHeader`                           |
+| Sidebar chips and utility icons (3, criterion 8)        | Nav wiring, `DashboardSidebar`                                          |
+| Palette results (4)                                     | Nav wiring, `use-command-palette` explicit action resources             |
+| Tables and cards (5)                                    | `Card.identity`, name-cell chip                                         |
+| Terminology page and diagram (6)                        | `identityForTerm`, `TerminologyDiagram` nodes                           |
+| Dark theme, contrast (7, criterion 5)                   | Identity tokens plus contrast test                                      |
+| Multi-resource rule (8, criterion 11)                   | Route resolver plus nested card scope; Availability overview test       |
+| One icon and color each; duplicate fails                | `registry.test.ts`                                                      |
+| No hard-coded identity                                  | `no-hardcoded-identity.test.ts`                                         |
 | Icon always with color; labels stay; catalogs unchanged | `ResourceChip` is decorative beside existing labels; catalog diff check |
-| Out of scope guest, marketing, email | Scope lives only under `DashboardLayout`; guest-surface test |
-| Baselines on Linux only | Visual item above |
-| Hide-the-text test | `IdentitySheet` |
+| Out of scope guest, marketing, email                    | Scope lives only under `DashboardLayout`; guest-surface test            |
+| Baselines on Linux only                                 | Visual item above                                                       |
+| Hide-the-text test                                      | `IdentitySheet`                                                         |
 
 ## Riskiest piece and spike
 

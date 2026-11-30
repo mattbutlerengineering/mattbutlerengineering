@@ -1,5 +1,5 @@
 {
-  "$description": "Neutral identity slots (feature resource-identity). 7 families of 3 (place, seating, hours, rules, guest, queue, offering); rialto knows no resource names, the hospitality app maps resources to slots. Each slot declares light, dark and the prefers-contrast: more values of both (light-more, dark-more). Each key names the --rialto-identity-<key> custom property it sets on a [data-identity] element. Shape and glyph carry identity inside a family; hue only separates families. Values come from the spike palette (docs/features/resource-identity/spike.md); the hide-the-text tester pass was NOT RUN.",
+  "$description": "Neutral identity slots (feature resource-icons). 7 families of 3 (place, seating, hours, rules, guest, queue, offering); rialto knows no resource names, the hospitality app maps resources to slots. Each slot declares light, dark and the prefers-contrast: more values of both (light-more, dark-more). Each key names the --rialto-identity-<key> custom property it sets on a [data-identity] element. Shape and glyph carry identity inside a family; hue only separates families. Values come from the spike palette (docs/features/resource-icons/spike.md); the hide-the-text tester pass was NOT RUN.",
   "identity-scope": {
     "place-1": {
       "light": {

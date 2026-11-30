@@ -49,7 +49,7 @@ describe("getIconsByCategory", () => {
   });
 });
 
-/** The 21 glyph concepts of the spike (docs/features/resource-identity/spike.md (c)), named for the picture. */
+/** The 21 glyph concepts of the spike (docs/features/resource-icons/spike.md (c)), named for the picture. */
 const IDENTITY_GLYPHS = [
   "office-building",
   "storefront",
