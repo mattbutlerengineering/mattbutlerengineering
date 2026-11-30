@@ -23,8 +23,8 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.107",
-    "@ai-sdk/google": "^4.0.123",
+    "@ai-sdk/anthropic": "^4.0.110",
+    "@ai-sdk/google": "^4.0.128",
     "@fastify/rate-limit": "^11.3.0",
     "@json-render/core": "^0.23.2",
     "@mbe/agent-core": "workspace:*",
@@ -36,11 +36,11 @@
     "@mbe/sentry": "workspace:*",
     "@mbe/service-bootstrap": "workspace:*",
     "@mbe/types": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.31.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@prisma/client-runtime-utils": "^7.10.1",
-    "ai": "^7.0.178",
+    "ai": "^7.0.183",
     "fastify": "catalog:",
     "pg": "^8.23.1",
     "zod": "catalog:"
