@@ -95,3 +95,7 @@ Verified on main at `f33c45035` (the squash of PR #10691). 7 criteria PASS, 1 PA
 - Tables name cells: no list surface; not built. Routes to a follow-up if tables ever get a list view.
 - Not a failure of this run, recorded for the reader: Visual Regression (hospitality) is red on a PR that changes every page, because PRs compare against main-derived baselines. Visual Regression and Functional (rialto-web) were already red on main.
 - Two scripts tests failed locally and were red-herrings: `rialto-component-count` (cause: an exported `CardIdentity` type, fixed in `b9113289e`) and `check-destructive-migrations` (not run to green locally; passed in CI).
+
+## Addendum 2026-11-30
+
+The FAIL above (tables) is closed: the Reservations table's table column and the reservation cards now lead the table name with the Table chip (this PR; `ReservationsPage.test.tsx` and `surfaces.test.tsx` were RED first, then GREEN; hospitality suite 579 files, 8149 tests passed). No real-browser render of those two surfaces was made, so the "icon always accompanies color" criterion stays PARTIAL. The two NOT RUN items (hide-the-text pass, #10697; full demo walk in a browser) are unchanged. Recount: 8 PASS, 1 PARTIAL, 2 NOT RUN, 0 FAIL.

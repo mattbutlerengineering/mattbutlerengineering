@@ -388,7 +388,9 @@ export function ReservationsPage() {
                         )}
                       </td>
                       <td className={styles.td}>{reservation.partySize}</td>
-                      <td className={styles.td}>{tableNameFor(reservation)}</td>
+                      <td className={styles.td}>
+                        <ChipBeside resource="table">{tableNameFor(reservation)}</ChipBeside>
+                      </td>
                       <td className={styles.td}>
                         <Badge variant={STATUS_BADGE_VARIANT[reservation.status]}>
                           {t(`reservations.status.${reservation.status}`)}

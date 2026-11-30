@@ -55,7 +55,7 @@ export function ReservationCardList({
                     {t("reservations.partyOf", { size: reservation.partySize })}
                   </Text>
                   <Text variant="body" color="secondary">
-                    {tableNameFor(reservation)}
+                    <ChipBeside resource="table">{tableNameFor(reservation)}</ChipBeside>
                   </Text>
                   <Badge variant={STATUS_BADGE_VARIANT[reservation.status]}>
                     {t(`reservations.status.${reservation.status}`)}
