@@ -151,6 +151,17 @@
   color: var(--rialto-text-primary);
 }
 
+/* Below 1200px the start and end times stack, so the table fits beside the sidebar. */
+.timeStamp {
+  white-space: nowrap;
+}
+
+@media (max-width: 1200px) {
+  .tdTime {
+    white-space: normal;
+  }
+}
+
 /* Long addresses wrap instead of widening the Guest column (and scrolling the table). */
 .guestEmail {
   white-space: normal;
