@@ -1,7 +1,7 @@
 /**
  * Tests for app.ts — CORS origin validation and middleware registration.
  */
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 vi.mock("./services/user.js", () => ({
@@ -37,25 +37,33 @@ describe("app.ts — health and API routes registration", () => {
     vi.clearAllMocks();
   });
 
-  it("registers health routes at /health", async () => {
-    const app = await buildApp({ logger: false });
-    await app.ready();
+  describe("shared app instance (health, readiness, rate-limit decoration)", () => {
+    let app: FastifyInstance;
 
-    const response = await app.inject({ method: "GET", url: "/health" });
-    // Should get a response (not 404)
-    expect(response.statusCode).not.toBe(404);
+    beforeAll(async () => {
+      app = await buildApp({ logger: false });
+      await app.ready();
+    });
 
-    await app.close();
-  });
+    afterAll(async () => {
+      await app.close();
+    });
 
-  it("registers readiness route at /ready", async () => {
-    const app = await buildApp({ logger: false });
-    await app.ready();
+    it("registers health routes at /health", async () => {
+      const response = await app.inject({ method: "GET", url: "/health" });
+      // Should get a response (not 404)
+      expect(response.statusCode).not.toBe(404);
+    });
 
-    const response = await app.inject({ method: "GET", url: "/ready" });
-    expect(response.statusCode).not.toBe(404);
+    it("registers readiness route at /ready", async () => {
+      const response = await app.inject({ method: "GET", url: "/ready" });
+      expect(response.statusCode).not.toBe(404);
+    });
 
-    await app.close();
+    it("decorates rate limit onExceeded handler", () => {
+      // rateLimitMonitor should be decorated
+      expect((app as unknown as Record<string, unknown>).rateLimitMonitor).toBeDefined();
+    });
   });
 
   it("registers user routes under /api/v1/users prefix", async () => {
@@ -94,15 +102,5 @@ describe("app.ts — health and API routes registration", () => {
     await app.close();
 
     expect(db.shutdown).toHaveBeenCalledTimes(1);
-  });
-
-  it("decorates rate limit onExceeded handler", async () => {
-    const app: FastifyInstance = await buildApp({ logger: false });
-    await app.ready();
-
-    // rateLimitMonitor should be decorated
-    expect((app as unknown as Record<string, unknown>).rateLimitMonitor).toBeDefined();
-
-    await app.close();
   });
 });

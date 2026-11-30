@@ -30,7 +30,7 @@
     "apps/hospitality/src/hooks/useGuests.ts": ["exports"],
   },
   // CLIs that are provided by the toolchain / invoked via pnpm exec, not declared per package.
-  "ignoreBinaries": ["eslint", "prettier", "vite", "prisma"],
+  "ignoreBinaries": ["eslint", "prettier", "prisma"],
   "workspaces": {
     ".": {
       "entry": [

@@ -32,4 +32,15 @@ describe("ci.yml knip gate", () => {
     const config = readFileSync(new URL("../../knip.jsonc", import.meta.url), "utf-8");
     expect(config).toContain('"src/main.tsx"');
   });
+
+  it("ignoreBinaries holds no entry knip itself flags as redundant", () => {
+    // `pnpm check:knip` reports a "Configuration hints" entry telling you to
+    // remove a binary from ignoreBinaries once knip can resolve it without
+    // help. `vite` is resolvable via workspace devDependencies, so listing it
+    // here is dead config that masks future real hints.
+    const config = readFileSync(new URL("../../knip.jsonc", import.meta.url), "utf-8");
+    const match = config.match(/"ignoreBinaries":\s*\[([^\]]*)\]/);
+    expect(match, "ignoreBinaries array not found in knip.jsonc").not.toBeNull();
+    expect(match[1]).not.toMatch(/"vite"/);
+  });
 });

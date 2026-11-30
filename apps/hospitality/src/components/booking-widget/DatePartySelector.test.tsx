@@ -281,6 +281,50 @@ describe("DatePartySelector", () => {
     });
   });
 
+  // A caller that knows there is genuinely no cap (e.g. the change-booking dialog, when the
+  // venue never configured a party-size-change limit) passes maxPartySize={null} to say so.
+  // Omitting the prop still means "unknown, use the fresh-booking default of 8" — the two must
+  // not collapse to the same behavior, or a guest's own already-confirmed party size reads as
+  // "too big" with no way to change it.
+  describe("maxPartySize={null} (explicitly uncapped)", () => {
+    it("does not treat a party above the default of 8 as overflow", () => {
+      render(<DatePartySelector {...defaultProps} maxPartySize={null} partySize={10} />);
+      expect(screen.queryByText(/contact the venue directly/i)).toBeNull();
+    });
+
+    it("enables 'Find Available Times' for a party above the default of 8", () => {
+      render(
+        <DatePartySelector
+          {...defaultProps}
+          maxPartySize={null}
+          partySize={10}
+          selectedDate="2026-05-20"
+          minDate="2020-01-01"
+        />
+      );
+      const btn = screen.getByText("Find Available Times");
+      expect(btn).toHaveProperty("disabled", false);
+    });
+
+    it("still renders a reachable overflow option at the 20-button render cap", () => {
+      const onPartySizeChange = vi.fn();
+      render(
+        <DatePartySelector
+          {...defaultProps}
+          maxPartySize={null}
+          onPartySizeChange={onPartySizeChange}
+        />
+      );
+      fireEvent.click(screen.getByText("20+"));
+      expect(onPartySizeChange).toHaveBeenCalledWith(21);
+    });
+
+    it("does not show the 'call the venue' note even past the render cap", () => {
+      render(<DatePartySelector {...defaultProps} maxPartySize={null} partySize={21} />);
+      expect(screen.queryByText(/contact the venue directly/i)).toBeNull();
+    });
+  });
+
   // #4981: "today" for the min-date bound must track the venue's clock, not
   // the guest's device or a UTC midnight boundary.
   describe("venueTimezone", () => {

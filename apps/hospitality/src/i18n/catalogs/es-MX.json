@@ -123,7 +123,7 @@
         "nameTooShort": "El nombre debe tener al menos 2 caracteres",
         "slugRequired": "El identificador es obligatorio",
         "slugInvalid": "El identificador debe ser apto para URL (letras minúsculas, números y guiones)",
-        "slugTaken": "Ya existe un local con este identificador"
+        "slugTaken": "Ya existe un local con este identificador. Prueba con \"{{suggestion}}\" o cambia el identificador."
       }
     },
     "locationTime": {
@@ -244,7 +244,7 @@
       "created": "{{name}} creado",
       "venueFailed": "No se pudo crear el local",
       "venueNotPermitted": "Tu cuenta no puede agregar otro local: solo un propietario o gerente de un local existente puede hacerlo. Pide a un propietario o gerente que cree este local.",
-      "venueCapReached": "Tu cuenta alcanzó el límite de 10 locales, así que no se puede crear este.",
+      "venueCapReached": "Tu cuenta alcanzó el límite de 10 locales, así que no se puede crear este. Para ampliar el límite, escribe a {{email}}.",
       "savingHours": "Guardando tu horario",
       "hoursSaved": "Horario guardado",
       "hoursFailed": "No se pudo guardar tu horario",
@@ -359,6 +359,7 @@
   },
   "nav": {
     "label": "Navegación del panel",
+    "backToMain": "Menú principal",
     "sections": {
       "account": "Cuenta",
       "admin": "Administración",
@@ -1195,6 +1196,8 @@
         "party_size": "por encima del tamaño máximo del grupo"
       },
       "hardHeading": "No se puede reservar: {{message}}",
+      "pickAnotherTime": "Elegir otro horario",
+      "pickAnotherTable": "Elegir otra mesa",
       "reasonLabel": "Motivo (obligatorio)",
       "reasonPlaceholder": "p. ej., cliente frecuente, la cocina estuvo de acuerdo",
       "bookWithOverride": "Reservar con excepción",
@@ -1311,6 +1314,7 @@
       "description": "Invita a clientes por correo. Cada miembro recibe un enlace de reservación personal que puedes revocar en cualquier momento.",
       "name": "Nombre",
       "email": "Correo electrónico",
+      "invalidEmail": "Ingresa un correo electrónico válido",
       "invite": "Enviar invitación",
       "sending": "Enviando...",
       "sent": "Invitación enviada a {{email}}",
@@ -1655,6 +1659,7 @@
       "confirm": "Confirmar cambio",
       "confirming": "Cambiando…",
       "slotsFailed": "No pudimos cargar los horarios disponibles. Inténtalo de nuevo.",
+      "callVenue": "Llamar al {{phone}}",
       "errors": {
         "SLOT_UNAVAILABLE": "Ese horario acaba de ocuparse. Tu reservación original no cambió; elige otro horario.",
         "HOLD_EXPIRED": "Tu apartado expiró. Tu reservación original no cambió; elige un horario de nuevo.",
@@ -2710,13 +2715,13 @@
       "strandedTitle": "Estas reservaciones se quedarían sin servicio",
       "strandedClose": "Cerrar",
       "errors": {
-        "guests-notified": "Este cambio avisó a los comensales, así que no se puede deshacer.",
-        "already-reverted": "Este cambio ya se deshizo.",
-        "superseded": "Hay un cambio más reciente. Solo se puede deshacer el último cambio.",
-        "not-revertable": "Este cambio no se puede deshacer.",
-        "version-conflict": "La disponibilidad cambió desde entonces. Solo se puede deshacer el último cambio.",
+        "guests-notified": "Este cambio avisó a los comensales, así que no se puede deshacer. Para revertirlo, haz el cambio contrario.",
+        "already-reverted": "Este cambio ya se deshizo. Revisa tus horarios actuales para ver el resultado.",
+        "superseded": "Hay un cambio más reciente. Solo se puede deshacer el último cambio. Abre el Historial para encontrarlo.",
+        "not-revertable": "Este cambio no se puede deshacer. Para revertirlo, haz el cambio contrario.",
+        "version-conflict": "La disponibilidad cambió desde entonces. Solo se puede deshacer el último cambio. Abre el Historial para encontrarlo.",
         "stranded-bookings": "Al deshacerlo, quedarían reservaciones existentes sin servicio.",
-        "invalid-config": "Este cambio ya no se puede deshacer con tus horarios actuales."
+        "invalid-config": "Este cambio ya no se puede deshacer con tus horarios actuales. Edita tus horarios para hacer el cambio a mano."
       }
     },
     "conflict": {
@@ -4588,7 +4593,7 @@
       "slug": "Identificador en la URL",
       "slugHint": "Minúsculas, números y guiones, como menu-cena.",
       "slugInvalid": "Usa solo minúsculas, números y guiones.",
-      "slugTaken": "Otro menú ya usa ese identificador.",
+      "slugTaken": "Otro menú ya usa ese identificador. Cambia el identificador de la URL y guarda de nuevo, por ejemplo agregando un número como menu-cena-2.",
       "create": "Crear menú",
       "save": "Guardar cambios",
       "cancel": "Cancelar"

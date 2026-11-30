@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { z } from "zod";
 import {
   Alert,
   Badge,
@@ -19,6 +20,17 @@ import styles from "./RegularsClubPanel.module.css";
 
 /** Statuses where the server's own `detail` says what happened (the invitation email was not sent). */
 const SERVER_REASON_STATUSES: ReadonlySet<number> = new Set([424]);
+
+// The same shape the reservations API applies to `InviteMemberBodySchema.email`
+// (packages/types/src/schemas/guest.ts). Checked here, with `noValidate` on the
+// form, so a malformed address gets the app's own localized hint instead of an
+// unlocalized native browser bubble (or an opaque 400) — the same pattern as
+// GuestDrawer, NewReservationDialog and the guest booking widget.
+const EMAIL_SHAPE = z.email();
+
+function isValidEmail(value: string): boolean {
+  return EMAIL_SHAPE.safeParse(value).success;
+}
 
 function failureMessage(error: unknown): string {
   const { statusCode, problemDetails } = (error ?? {}) as {
@@ -47,18 +59,29 @@ export function RegularsClubPanel() {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+
+  const trimmedEmail = email.trim();
+  const emailInvalid = trimmedEmail.length > 0 && !isValidEmail(trimmedEmail);
+  const emailError = submitAttempted && emailInvalid;
 
   const handleInvite = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedVenueId) return;
     setSentTo(null);
     setFailure(null);
-    const address = email.trim();
+    setSubmitAttempted(true);
+    if (emailInvalid) return;
     try {
-      await invite.mutateAsync({ venueId: selectedVenueId, email: address, name: name.trim() });
-      setSentTo(address);
+      await invite.mutateAsync({
+        venueId: selectedVenueId,
+        email: trimmedEmail,
+        name: name.trim(),
+      });
+      setSentTo(trimmedEmail);
       setName("");
       setEmail("");
+      setSubmitAttempted(false);
     } catch (err) {
       setFailure(failureMessage(err));
     }
@@ -74,7 +97,7 @@ export function RegularsClubPanel() {
     }
   };
 
-  const canInvite = name.trim().length > 0 && email.trim().length > 0 && !invite.isPending;
+  const canInvite = name.trim().length > 0 && trimmedEmail.length > 0 && !invite.isPending;
 
   return (
     <Card className={styles.panel} data-testid="regulars-club">
@@ -88,7 +111,7 @@ export function RegularsClubPanel() {
           </Text>
         </div>
 
-        <form onSubmit={handleInvite} className={styles.form}>
+        <form noValidate onSubmit={handleInvite} className={styles.form}>
           <Input
             label={t("guests.regulars.name")}
             type="text"
@@ -100,6 +123,8 @@ export function RegularsClubPanel() {
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            error={emailError}
+            hint={emailError ? t("guests.regulars.invalidEmail") : undefined}
           />
           <Button type="submit" variant="primary" disabled={!canInvite}>
             {invite.isPending ? t("guests.regulars.sending") : t("guests.regulars.invite")}

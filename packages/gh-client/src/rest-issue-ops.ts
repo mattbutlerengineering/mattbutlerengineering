@@ -84,13 +84,22 @@ export function issueList(ctx: RestContext, parsed: ParsedArgs): unknown[] {
  * used in this codebase (`scripts/process-metrics.mjs`); it narrows the
  * printed JSON to just the comments array, so we mirror that exactly rather
  * than implementing a general jq interpreter.
+ *
+ * Comments are fetched to exhaustion, like gh's GraphQL `--json comments`.
+ * A page cap here is not a cheaper approximation, it is a wrong answer: REST
+ * returns issue comments OLDEST first, so a cap silently serves the start of
+ * the issue's history and hides everything recent. Capped at 100, the
+ * heartbeat issue #6211 (1197 comments) returned 2026-10-13..10-19 only, and
+ * every heartbeat-signature routine read `dark` in `routine-liveness.mjs`
+ * from a Claude Code Remote session while the Actions run recorded all 13
+ * alive.
  */
 export function issueView(ctx: RestContext, number: number, parsed: ParsedArgs): unknown {
   const { json } = apiRequest(ctx, "GET", `${issuesPath(ctx)}/${number}`);
   const mapped = mapIssue(json as RawIssue);
   if (!wantsJsonField(parsed, "comments")) return mapped;
 
-  const comments = fetchAllPages(ctx, `${issuesPath(ctx)}/${number}/comments`, 100);
+  const comments = fetchAllPages(ctx, `${issuesPath(ctx)}/${number}/comments`, Infinity);
   if (flag(parsed, "jq") === ".comments") return comments;
   return { ...mapped, comments };
 }

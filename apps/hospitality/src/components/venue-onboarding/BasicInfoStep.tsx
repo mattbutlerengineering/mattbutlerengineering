@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Stack, Input } from "@mattbutlerengineering/rialto";
 import { localeRuntime } from "../../i18n/runtime.js";
-import { generateSlug } from "./generate-slug.js";
+import { generateSlug, suggestAlternativeSlug } from "./generate-slug.js";
 import styles from "./venue-onboarding.module.css";
 
 export interface BasicInfoData {
@@ -48,7 +48,9 @@ export function validateBasicInfo(
   } else if (!isValidSlug(slug)) {
     errors.slug = t("onboarding.basicInfo.errors.slugInvalid");
   } else if (slugStatus === "taken") {
-    errors.slug = t("onboarding.basicInfo.errors.slugTaken");
+    errors.slug = t("onboarding.basicInfo.errors.slugTaken", {
+      suggestion: suggestAlternativeSlug(slug),
+    });
   }
 
   return errors;

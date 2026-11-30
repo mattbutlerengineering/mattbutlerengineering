@@ -34,6 +34,16 @@ import { resolvePath } from "./metrics-store.mjs";
 export const SENSOR = "sdlcSpeed";
 export const AUTHOR_CLASSES = ["human", "agent", "dependabot", "github-actions"];
 export const CLASS_P90_REGRESSION = 1.5;
+
+/**
+ * Fewest merged PRs a class needs before its p90 can carry a regression
+ * proposal. Below 10 samples the 90th percentile IS the slowest PR, so one
+ * unusually large change reads as a week-over-week collapse in flow. Measured
+ * 2026-11-30: the dependabot class held 4 merged PRs and a single grouped bump
+ * of 42 production dependencies (#9455, 175 min) moved its p90 46.2 -> 174.3
+ * min (+277%), which the retro would have filed as a `ready` issue.
+ */
+export const MIN_CLASS_P90_SAMPLE = 10;
 export const CI_P50_REGRESSION = 1.3;
 /**
  * ADR-036: PR CI must reach `CI Gate` in at most this many minutes at p90, measured
@@ -257,6 +267,11 @@ export function detectSdlcRegressions(current, previous) {
   for (const cls of AUTHOR_CLASSES) {
     const now = current.prs?.byClass?.[cls]?.p90 ?? 0;
     const before = previous.prs?.byClass?.[cls]?.p90 ?? 0;
+    // Both weeks must clear the sample floor: a p90 drawn from a handful of
+    // PRs is that week's slowest PR, not a statistic about flow.
+    const nowCount = current.prs?.byClass?.[cls]?.count ?? 0;
+    const beforeCount = previous.prs?.byClass?.[cls]?.count ?? 0;
+    if (nowCount < MIN_CLASS_P90_SAMPLE || beforeCount < MIN_CLASS_P90_SAMPLE) continue;
     if (before > 0 && now >= before * CLASS_P90_REGRESSION) {
       const slowest = (current.prs.byClass[cls].slowest ?? []).map((n) => `#${n}`).join(", ");
       proposals.push({

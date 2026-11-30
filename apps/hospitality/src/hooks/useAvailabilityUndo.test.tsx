@@ -178,4 +178,22 @@ describe("revertErrorText", () => {
     expect(text).not.toMatch(/someone else/i);
     expect(text).toMatch(/only the latest change can be undone/i);
   });
+
+  it.each([
+    ["guests-notified", /make the opposite change/i],
+    ["not-revertable", /make the opposite change/i],
+    ["invalid-config", /edit your hours/i],
+    ["already-reverted", /current hours/i],
+    ["superseded", /history/i],
+    ["version-conflict", /history/i],
+  ])("%s names what the Manager can do next", (code, next) => {
+    const error = new ApiClientError({
+      type: "about:blank",
+      title: "Conflict",
+      status: 409,
+      detail: "x",
+      code,
+    });
+    expect(revertErrorText(error, defaultT)).toMatch(next);
+  });
 });

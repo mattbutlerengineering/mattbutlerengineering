@@ -123,7 +123,7 @@
         "nameTooShort": "Le nom doit comporter au moins 2 caractères",
         "slugRequired": "L’identifiant est obligatoire",
         "slugInvalid": "L’identifiant doit être compatible avec les URL (lettres minuscules, chiffres, traits d’union)",
-        "slugTaken": "Un établissement avec cet identifiant existe déjà"
+        "slugTaken": "Un établissement avec cet identifiant existe déjà. Essayez « {{suggestion}} » ou modifiez l'identifiant."
       }
     },
     "locationTime": {
@@ -244,7 +244,7 @@
       "created": "{{name}} créé",
       "venueFailed": "Impossible de créer l’établissement",
       "venueNotPermitted": "Votre compte ne peut pas ajouter un autre établissement : seul un propriétaire ou un gérant d'un établissement existant le peut. Demandez à un propriétaire ou à un gérant de créer cet établissement.",
-      "venueCapReached": "Votre compte a atteint la limite de 10 établissements; celui-ci ne peut pas être créé.",
+      "venueCapReached": "Votre compte a atteint la limite de 10 établissements; celui-ci ne peut pas être créé. Pour relever la limite, écrivez à {{email}}.",
       "savingHours": "Enregistrement de vos heures",
       "hoursSaved": "Heures enregistrées",
       "hoursFailed": "Impossible d’enregistrer vos heures",
@@ -359,6 +359,7 @@
   },
   "nav": {
     "label": "Navigation du tableau de bord",
+    "backToMain": "Menu principal",
     "sections": {
       "account": "Compte",
       "admin": "Administration",
@@ -1195,6 +1196,8 @@
         "party_size": "au-delà de la taille maximale du groupe"
       },
       "hardHeading": "Réservation impossible : {{message}}",
+      "pickAnotherTime": "Choisir une autre heure",
+      "pickAnotherTable": "Choisir une autre table",
       "reasonLabel": "Motif (obligatoire)",
       "reasonPlaceholder": "p. ex., client régulier, la cuisine est d’accord",
       "bookWithOverride": "Réserver avec dérogation",
@@ -1311,6 +1314,7 @@
       "description": "Invitez des clients par courriel. Chaque membre reçoit un lien de réservation personnel que vous pouvez révoquer en tout temps.",
       "name": "Nom",
       "email": "Courriel",
+      "invalidEmail": "Veuillez saisir une adresse courriel valide",
       "invite": "Envoyer l'invitation",
       "sending": "Envoi en cours...",
       "sent": "Invitation envoyée à {{email}}",
@@ -1655,6 +1659,7 @@
       "confirm": "Confirmer la modification",
       "confirming": "Modification…",
       "slotsFailed": "Impossible de charger les heures disponibles. Veuillez réessayer.",
+      "callVenue": "Appeler le {{phone}}",
       "errors": {
         "SLOT_UNAVAILABLE": "Cette heure vient d'être prise. Votre réservation initiale est inchangée; choisissez une autre heure.",
         "HOLD_EXPIRED": "Votre réservation temporaire a expiré. Votre réservation initiale est inchangée; choisissez à nouveau une heure.",
@@ -2710,13 +2715,13 @@
       "strandedTitle": "Ces réservations se retrouveraient sans service",
       "strandedClose": "Fermer",
       "errors": {
-        "guests-notified": "Cette modification a averti les clients; elle ne peut pas être annulée.",
-        "already-reverted": "Cette modification a déjà été annulée.",
-        "superseded": "Une modification plus récente existe. Seule la dernière peut être annulée.",
-        "not-revertable": "Cette modification ne peut pas être annulée.",
-        "version-conflict": "Les disponibilités ont changé depuis. Seule la dernière modification peut être annulée.",
+        "guests-notified": "Cette modification a averti les clients; elle ne peut pas être annulée. Pour l’inverser, faites la modification contraire.",
+        "already-reverted": "Cette modification a déjà été annulée. Vérifiez vos heures actuelles pour voir le résultat.",
+        "superseded": "Une modification plus récente existe. Seule la dernière peut être annulée. Ouvrez l’historique pour la trouver.",
+        "not-revertable": "Cette modification ne peut pas être annulée. Pour l’inverser, faites la modification contraire.",
+        "version-conflict": "Les disponibilités ont changé depuis. Seule la dernière modification peut être annulée. Ouvrez l’historique pour la trouver.",
         "stranded-bookings": "L’annuler laisserait des réservations existantes sans service.",
-        "invalid-config": "Cette modification ne peut plus être annulée avec vos heures actuelles."
+        "invalid-config": "Cette modification ne peut plus être annulée avec vos heures actuelles. Modifiez vos heures pour l’appliquer à la main."
       }
     },
     "conflict": {
@@ -4588,7 +4593,7 @@
       "slug": "Identifiant d’URL",
       "slugHint": "Minuscules, chiffres et traits d’union, comme menu-souper.",
       "slugInvalid": "Utilisez seulement des minuscules, des chiffres et des traits d’union.",
-      "slugTaken": "Un autre menu utilise déjà cet identifiant.",
+      "slugTaken": "Un autre menu utilise déjà cet identifiant. Modifiez l'identifiant de l'URL et enregistrez à nouveau, par exemple en ajoutant un numéro comme menu-souper-2.",
       "create": "Créer le menu",
       "save": "Enregistrer les modifications",
       "cancel": "Annuler"

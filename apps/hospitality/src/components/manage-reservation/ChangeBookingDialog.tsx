@@ -27,6 +27,13 @@ const KNOWN_ERRORS = [
 ] as const;
 type KnownError = (typeof KNOWN_ERRORS)[number];
 
+/** Refusals whose copy tells the guest to contact the venue: offer a tel: link (ADR-044). */
+const CONTACT_VENUE_ERRORS: readonly string[] = [
+  "PARTY_SIZE_DEPOSIT_HELD",
+  "MODIFICATION_CUTOFF",
+  "PARTY_SIZE_CHANGE_TOO_LARGE",
+];
+
 function isKnownError(code: string): code is KnownError {
   return (KNOWN_ERRORS as readonly string[]).includes(code);
 }
@@ -59,8 +66,11 @@ export function ChangeBookingDialog({
 
   const durationMs =
     new Date(reservation.endTime).getTime() - new Date(reservation.startTime).getTime();
+  // Unset means the venue imposes no limit on the change (slot-rules.ts
+  // checkGuestModificationPolicy); null tells DatePartySelector that explicitly, instead of
+  // undefined, which it would otherwise read as "unknown" and cap at its fresh-booking default.
   const maxPartySize =
-    venue.maxPartySizeChange != null ? reservation.partySize + venue.maxPartySizeChange : undefined;
+    venue.maxPartySizeChange != null ? reservation.partySize + venue.maxPartySizeChange : null;
 
   const close = () => {
     void abandon();
@@ -155,7 +165,17 @@ export function ChangeBookingDialog({
           )}
 
           {status === "error" && (
-            <Alert variant="error">{t(`manageReservation.change.errors.${errorKey}`)}</Alert>
+            <Alert variant="error">
+              {t(`manageReservation.change.errors.${errorKey}`)}
+              {venue.phone && CONTACT_VENUE_ERRORS.includes(errorKey) ? (
+                <>
+                  {" "}
+                  <a href={`tel:${venue.phone}`}>
+                    {t("manageReservation.change.callVenue", { phone: venue.phone })}
+                  </a>
+                </>
+              ) : null}
+            </Alert>
           )}
 
           <div className={styles.actions}>

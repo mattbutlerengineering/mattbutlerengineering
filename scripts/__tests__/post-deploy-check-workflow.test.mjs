@@ -58,3 +58,53 @@ describe("post-deploy-check.yml smoke checks", () => {
     expect(unknown).toEqual([]);
   });
 });
+
+/**
+ * The two blind `sleep 30` steps became a bounded readiness poll
+ * (scripts/wait-for-deploy-propagation.mjs). Two holes are possible and both
+ * are silent: polling a url WITHOUT the pattern the probe will apply (a 200
+ * with the wrong body then reads `healthy` here and `pattern-mismatch`
+ * there, so the wait ends before the endpoint the probe accepts is up), and
+ * a later edit dropping the wait so the probe runs with no cushion at all.
+ */
+describe("post-deploy-check.yml 'Wait for deploy propagation' step", () => {
+  const SMOKE_JOB = WORKFLOW.slice(
+    WORKFLOW.indexOf("  smoke-test:"),
+    WORKFLOW.indexOf("  api-surface-invariants:")
+  );
+
+  it("polls every endpoint the smoke job probes, with that endpoint's pattern", () => {
+    const probed = [...SMOKE_JOB.matchAll(/smoke_check\s+"[^"]*"\s+"([^"]+)"\s+"([^"]+)"/g)].map(
+      (m) => `${m[1]} ${m[2]}`
+    );
+    const polled = [...SMOKE_JOB.matchAll(/--url\s+"([^"]+)"\s+--expect\s+"([^"]+)"/g)].map(
+      (m) => `${m[1]} ${m[2]}`
+    );
+
+    expect(probed.length).toBeGreaterThan(0);
+    expect(probed.filter((entry) => !polled.includes(entry))).toEqual([]);
+  });
+
+  it("waits before probing, in both jobs that probe a single shot", () => {
+    for (const [job, probeStep] of [
+      [SMOKE_JOB, "- name: Smoke test deployed sites"],
+      [
+        WORKFLOW.slice(
+          WORKFLOW.indexOf("  api-surface-invariants:"),
+          WORKFLOW.indexOf("  playwright-smoke:")
+        ),
+        "- name: Probe deployed API surface",
+      ],
+    ]) {
+      const wait = job.indexOf("- name: Wait for deploy propagation");
+      expect(wait).toBeGreaterThan(-1);
+      expect(job).toContain("scripts/wait-for-deploy-propagation.mjs");
+      expect(wait).toBeLessThan(job.indexOf(probeStep));
+    }
+  });
+
+  it("keeps the 30s cushion the blind sleep provided", () => {
+    const budgets = [...WORKFLOW.matchAll(/--max-wait-secs\s+(\d+)/g)].map((m) => Number(m[1]));
+    expect(budgets).toEqual([30, 30]);
+  });
+});
