@@ -47,7 +47,7 @@ const holdBody = z.object({ data: ReservationHoldSchema });
  * booking UI reads, so the 422s that can carry them declare this body instead.
  * A 422 without a gate rejection (party does not fit, pacing) omits all four.
  */
-const gateProblemBody = z.object({
+export const gateProblemBody = z.object({
   type: z.string(),
   title: z.string(),
   status: z.number().int(),

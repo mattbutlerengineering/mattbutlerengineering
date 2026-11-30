@@ -1,20 +1,6 @@
 import type { FastifyBaseLogger, FastifyPluginAsync, FastifyRequest } from "fastify";
-import type {
-  Reservation,
-  CreateReservationRequest,
-  UpdateReservationRequest,
-  WalkInRequest,
-  ApiResponse,
-  ProblemDetails,
-} from "@mbe/types";
-import {
-  createProblemDetails,
-  titleForStatus,
-  reservationsEndpoints,
-  walkInBodyJsonSchema,
-  createReservationBodyJsonSchema,
-  updateReservationBodyJsonSchema,
-} from "@mbe/types";
+import type { Reservation } from "@mbe/types";
+import { createProblemDetails, titleForStatus, reservationsEndpoints } from "@mbe/types";
 import { requireAuth, requireVenueAccess, type VenueIdResolver } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 
@@ -193,54 +179,17 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Create walk-in reservation (must be before /:id)
-  fastify.post<{
-    Body: WalkInRequest;
-    Reply: ApiResponse<Reservation> | ProblemDetails;
-  }>(
-    "/walk-in",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Create a walk-in reservation",
-        operationId: "createWalkIn",
-        description:
-          "Create an immediate walk-in reservation. Sets the reservation to CONFIRMED status and marks the table as OCCUPIED. Requires authentication.",
-        tags: ["Reservations"],
-        security: [{ bearerAuth: [] }],
-        body: walkInBodyJsonSchema,
-        response: {
-          201: {
-            description: "Walk-in reservation created successfully",
-            type: "object",
-            properties: {
-              data: { $ref: "Reservation#" },
-            },
-          },
-          400: {
-            description: "Unknown guest for this venue",
-            $ref: "Error#",
-          },
-          401: {
-            description: "Authentication required",
-            $ref: "Error#",
-          },
-          403: {
-            description:
-              "Caller is not a member of the venue, or the table belongs to another venue",
-            $ref: "Error#",
-          },
-          409: {
-            description: "Table is not available",
-            $ref: "Error#",
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, reservationsEndpoints.walkIn, {
+    docs: {
+      summary: "Create a walk-in reservation",
+      operationId: "createWalkIn",
+      description:
+        "Create an immediate walk-in reservation. Sets the reservation to CONFIRMED status and marks the table as OCCUPIED. Requires authentication.",
+      tags: ["Reservations"],
+      security: [{ bearerAuth: [] }],
     },
-    venueScoped({ venue: "body" }, async (request, reply) => {
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: "body" }, async (request, reply) => {
       const userId = request.user?.id;
       // A picked guest must belong to this venue; unknown and foreign ids get
       // the same answer, before anything is written.
@@ -310,8 +259,8 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
       return reply.code(201).send({ data: result.reservation });
-    })
-  );
+    }),
+  });
 
   // Get reservation by ID
   registerEndpoint(fastify, reservationsEndpoints.get, {
@@ -328,62 +277,26 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Create reservation
-  fastify.post<{
-    Body: CreateReservationRequest;
-    Reply: ApiResponse<Reservation> | ProblemDetails;
-  }>(
-    "/",
-    {
-      // Staff-only: guests book through `/public/v1/venues/:slug/*`. The
-      // route-level limiter keeps the default `onRequest` hook, so it runs
-      // before requireAuth and the 401 surface stays bounded
-      // (gotchas § Fastify / rate limiting).
-      preHandler: [requireAuth, requireVenueAccess(fastify.venueMembershipLookup, bodyVenueId)],
-      config: {
-        rateLimit: {
-          max: 20,
-          timeWindow: "1 minute",
-        },
-      },
-      schema: {
-        summary: "Create a new reservation",
-        operationId: "createReservation",
-        description:
-          "Create a new reservation (staff). Requires authentication and membership of the body's venueId (platform admins are exempt). Guests book through the public booking routes instead.",
-        tags: ["Reservations"],
-        body: createReservationBodyJsonSchema,
-        response: {
-          201: {
-            description: "Reservation created successfully",
-            type: "object",
-            properties: {
-              data: { $ref: "Reservation#" },
-            },
-          },
-          400: {
-            description: "Invalid request body, unknown guest for this venue",
-            $ref: "Error#",
-          },
-          401: {
-            description: "Authentication required",
-            $ref: "Error#",
-          },
-          403: {
-            description: "Caller is not a member of the body's venueId (or no venueId was given)",
-            $ref: "Error#",
-          },
-          409: {
-            description: "Conflict with existing reservation or hold",
-            $ref: "Error#",
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
+  registerEndpoint(fastify, reservationsEndpoints.create, {
+    docs: {
+      summary: "Create a new reservation",
+      operationId: "createReservation",
+      description:
+        "Create a new reservation (staff). Requires authentication and membership of the body's venueId (platform admins are exempt). Guests book through the public booking routes instead.",
+      tags: ["Reservations"],
+    },
+    // Staff-only: guests book through `/public/v1/venues/:slug/*`. The
+    // route-level limiter keeps the default `onRequest` hook, so it runs
+    // before requireAuth and the 401 surface stays bounded
+    // (gotchas § Fastify / rate limiting).
+    preHandler: [requireAuth, requireVenueAccess(fastify.venueMembershipLookup, bodyVenueId)],
+    config: {
+      rateLimit: {
+        max: 20,
+        timeWindow: "1 minute",
       },
     },
-    async (request, reply) =>
+    handler: async (request, reply) =>
       inNamedVenueContext(request.body.venueId, async () => {
         const userId = request.user?.id;
 
@@ -458,106 +371,197 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         return reply.code(201).send({ data: result.reservation! });
-      })
-  );
+      }),
+  });
 
   // Update reservation
-  fastify.patch<{
-    Params: { id: string };
-    Body: UpdateReservationRequest;
-    Reply: ApiResponse<Reservation> | ProblemDetails;
-  }>(
-    "/:id",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Update a reservation",
-        operationId: "updateReservation",
-        description: "Update an existing reservation. Only provided fields will be updated.",
-        tags: ["Reservations"],
-        params: {
-          type: "object",
-          properties: {
-            id: {
-              type: "string",
-              description: "Unique reservation identifier",
-            },
-          },
-          required: ["id"],
-        },
-        body: updateReservationBodyJsonSchema,
-        response: {
-          200: {
-            description: "Reservation updated successfully",
-            type: "object",
-            properties: {
-              data: { $ref: "Reservation#" },
-              // Set on a NO_SHOW transition when something non-fatal needs
-              // staff attention (e.g. the deposit was still pending, or was
-              // written off as uncollectable) — the reservation still moved
-              // to NO_SHOW, but the fee wasn't collected as expected (#5719
-              // M2, item 1/5).
-              warning: { type: "string" },
-            },
-          },
-          400: {
-            description: "Invalid request",
-            $ref: "Error#",
-          },
-          403: {
-            description: "The requested table belongs to another venue",
-            $ref: "Error#",
-          },
-          404: {
-            description: "Reservation not found",
-            $ref: "Error#",
-          },
-          409: {
-            description: "Conflict with existing reservation or hold",
-            // allOf the shared Error# schema (RFC 7807 fields: type, title,
-            // status, detail, instance) plus the machine-readable `code`
-            // extension (e.g. PARTY_SIZE_DEPOSIT_HELD, #2998) that isn't
-            // present on Error#. A bare inline schema here would make
-            // fast-json-stringify strip the RFC 7807 fields from every 409
-            // this route sends, not just the deposit-guard one (#3017 review).
-            allOf: [
-              { $ref: "Error#" },
-              {
-                type: "object",
-                properties: {
-                  code: { type: "string" },
-                },
-              },
-            ],
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, reservationsEndpoints.update, {
+    docs: {
+      summary: "Update a reservation",
+      operationId: "updateReservation",
+      description: "Update an existing reservation. Only provided fields will be updated.",
+      tags: ["Reservations"],
     },
-    venueScoped(ownerScope, async (request, reply, { entity: reservation, isStaff: isAdmin }) => {
-      if (request.body.status === "CANCELLED") {
+    preHandler: requireAuth,
+    handler: venueScoped(
+      ownerScope,
+      async (request, reply, { entity: reservation, isStaff: isAdmin }) => {
+        if (request.body.status === "CANCELLED") {
+          try {
+            const result = await cancelReservationForRequest(
+              reservation,
+              request.log,
+              isAdmin,
+              "staff-patch",
+              {
+                cancellationReason: request.body.cancellationReason,
+                cancellationNote: request.body.cancellationNote,
+                actor: isAdmin ? requestActor(request) : undefined,
+              }
+            );
+
+            if (!result.success) {
+              return reply
+                .code(result.status)
+                .send(createProblemDetails(result.status, result.title, result.detail));
+            }
+
+            return { data: result.reservation };
+          } catch (err) {
+            if (err instanceof ReservationTransitionError) {
+              return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
+            }
+            throw err;
+          }
+        }
+
+        if (request.body.status === "NO_SHOW") {
+          try {
+            const result = await fastify.transitions.noShow(
+              reservation,
+              request.log,
+              isAdmin ? requestActor(request) : undefined
+            );
+
+            if (!result.success) {
+              return reply
+                .code(result.status)
+                .send(createProblemDetails(result.status, result.title, result.detail));
+            }
+
+            return {
+              data: result.reservation,
+              ...(result.depositWarning && { warning: result.depositWarning }),
+            };
+          } catch (err) {
+            if (err instanceof ReservationTransitionError) {
+              return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
+            }
+            throw err;
+          }
+        }
+
+        // #2998: staff PATCH accepts partySize but previously bypassed the
+        // per_person-deposit guard added for the public manage route in
+        // #2997/#2931 (decision: Block) — route through the same check here
+        // so a staff caller can't silently diverge a held/pending deposit
+        // either. Staff who need to override should capture/refund the
+        // deposit first, or cancel and rebook.
+        if (
+          request.body.partySize !== undefined &&
+          (await isPartySizeDepositBlocked(
+            reservation,
+            request.body.partySize,
+            fastify.services.depositService
+          ))
+        ) {
+          return reply
+            .code(409)
+            .send(
+              createProblemDetails(
+                409,
+                "Conflict",
+                "This venue charges a per-person deposit and a payment is already pending or " +
+                  "held for this reservation. Capture or refund the deposit before changing party " +
+                  "size, or cancel this reservation and rebook to get a correctly re-priced hold.",
+                "about:blank",
+                undefined,
+                { code: "PARTY_SIZE_DEPOSIT_HELD" }
+              )
+            );
+        }
+
+        try {
+          const result = await fastify.transitions.updateByStaff(
+            reservation,
+            request.body,
+            isAdmin ? requestActor(request) : undefined
+          );
+
+          if (!result.success) {
+            if (result.error === "Reservation not found") {
+              return reply
+                .code(404)
+                .send(createProblemDetails(404, "Not Found", "Reservation not found"));
+            }
+
+            if (result.tableNotInVenue) {
+              return reply
+                .code(403)
+                .send(createProblemDetails(403, titleForStatus(403), TABLE_NOT_IN_VENUE_DETAIL));
+            }
+
+            if (result.capacityExceeded) {
+              return reply
+                .code(422)
+                .send(
+                  createProblemDetails(
+                    422,
+                    titleForStatus(422),
+                    result.error ?? "Party does not fit this table"
+                  )
+                );
+            }
+
+            if (result.rejection) {
+              return reply.code(422).send(gateProblem(result.rejection));
+            }
+
+            if (result.conflict?.hasConflict) {
+              return reply
+                .code(409)
+                .send(
+                  createProblemDetails(409, "Conflict", result.error ?? "Time slot has a conflict")
+                );
+            }
+
+            return reply
+              .code(400)
+              .send(
+                createProblemDetails(
+                  400,
+                  "Bad Request",
+                  result.error ?? "Failed to update reservation"
+                )
+              );
+          }
+
+          return { data: result.reservation! };
+        } catch (err) {
+          if (err instanceof ReservationTransitionError) {
+            return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
+          }
+          throw err;
+        }
+      }
+    ),
+  });
+
+  // Cancel reservation (DELETE)
+  registerEndpoint(fastify, reservationsEndpoints.cancel, {
+    docs: {
+      summary: "Cancel a reservation",
+      operationId: "cancelReservation",
+      description: "Cancel a reservation. The reservation is marked as cancelled but not deleted.",
+      tags: ["Reservations"],
+    },
+    preHandler: requireAuth,
+    handler: venueScoped(
+      ownerScope,
+      async (request, reply, { entity: reservation, isStaff: isAdmin }) => {
         try {
           const result = await cancelReservationForRequest(
             reservation,
             request.log,
             isAdmin,
-            "staff-patch",
-            {
-              cancellationReason: request.body.cancellationReason,
-              cancellationNote: request.body.cancellationNote,
-              actor: isAdmin ? requestActor(request) : undefined,
-            }
+            "staff-delete",
+            { actor: isAdmin ? requestActor(request) : undefined }
           );
-
           if (!result.success) {
             return reply
               .code(result.status)
               .send(createProblemDetails(result.status, result.title, result.detail));
           }
-
           return { data: result.reservation };
         } catch (err) {
           if (err instanceof ReservationTransitionError) {
@@ -566,192 +570,6 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
           throw err;
         }
       }
-
-      if (request.body.status === "NO_SHOW") {
-        try {
-          const result = await fastify.transitions.noShow(
-            reservation,
-            request.log,
-            isAdmin ? requestActor(request) : undefined
-          );
-
-          if (!result.success) {
-            return reply
-              .code(result.status)
-              .send(createProblemDetails(result.status, result.title, result.detail));
-          }
-
-          return {
-            data: result.reservation,
-            ...(result.depositWarning && { warning: result.depositWarning }),
-          };
-        } catch (err) {
-          if (err instanceof ReservationTransitionError) {
-            return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
-          }
-          throw err;
-        }
-      }
-
-      // #2998: staff PATCH accepts partySize but previously bypassed the
-      // per_person-deposit guard added for the public manage route in
-      // #2997/#2931 (decision: Block) — route through the same check here
-      // so a staff caller can't silently diverge a held/pending deposit
-      // either. Staff who need to override should capture/refund the
-      // deposit first, or cancel and rebook.
-      if (
-        request.body.partySize !== undefined &&
-        (await isPartySizeDepositBlocked(
-          reservation,
-          request.body.partySize,
-          fastify.services.depositService
-        ))
-      ) {
-        return reply
-          .code(409)
-          .send(
-            createProblemDetails(
-              409,
-              "Conflict",
-              "This venue charges a per-person deposit and a payment is already pending or " +
-                "held for this reservation. Capture or refund the deposit before changing party " +
-                "size, or cancel this reservation and rebook to get a correctly re-priced hold.",
-              "about:blank",
-              undefined,
-              { code: "PARTY_SIZE_DEPOSIT_HELD" }
-            )
-          );
-      }
-
-      try {
-        const result = await fastify.transitions.updateByStaff(
-          reservation,
-          request.body,
-          isAdmin ? requestActor(request) : undefined
-        );
-
-        if (!result.success) {
-          if (result.error === "Reservation not found") {
-            return reply
-              .code(404)
-              .send(createProblemDetails(404, "Not Found", "Reservation not found"));
-          }
-
-          if (result.tableNotInVenue) {
-            return reply
-              .code(403)
-              .send(createProblemDetails(403, titleForStatus(403), TABLE_NOT_IN_VENUE_DETAIL));
-          }
-
-          if (result.capacityExceeded) {
-            return reply
-              .code(422)
-              .send(
-                createProblemDetails(
-                  422,
-                  titleForStatus(422),
-                  result.error ?? "Party does not fit this table"
-                )
-              );
-          }
-
-          if (result.rejection) {
-            return reply.code(422).send(gateProblem(result.rejection));
-          }
-
-          if (result.conflict?.hasConflict) {
-            return reply
-              .code(409)
-              .send(
-                createProblemDetails(409, "Conflict", result.error ?? "Time slot has a conflict")
-              );
-          }
-
-          return reply
-            .code(400)
-            .send(
-              createProblemDetails(
-                400,
-                "Bad Request",
-                result.error ?? "Failed to update reservation"
-              )
-            );
-        }
-
-        return { data: result.reservation! };
-      } catch (err) {
-        if (err instanceof ReservationTransitionError) {
-          return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
-        }
-        throw err;
-      }
-    })
-  );
-
-  // Cancel reservation (DELETE)
-  fastify.delete<{
-    Params: { id: string };
-    Reply: ApiResponse<Reservation> | ProblemDetails;
-  }>(
-    "/:id",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Cancel a reservation",
-        operationId: "cancelReservation",
-        description:
-          "Cancel a reservation. The reservation is marked as cancelled but not deleted.",
-        tags: ["Reservations"],
-        params: {
-          type: "object",
-          properties: {
-            id: {
-              type: "string",
-              description: "Unique reservation identifier",
-            },
-          },
-          required: ["id"],
-        },
-        response: {
-          200: {
-            description: "Reservation cancelled successfully",
-            type: "object",
-            properties: {
-              data: { $ref: "Reservation#" },
-            },
-          },
-          404: {
-            description: "Reservation not found",
-            $ref: "Error#",
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
-    },
-    venueScoped(ownerScope, async (request, reply, { entity: reservation, isStaff: isAdmin }) => {
-      try {
-        const result = await cancelReservationForRequest(
-          reservation,
-          request.log,
-          isAdmin,
-          "staff-delete",
-          { actor: isAdmin ? requestActor(request) : undefined }
-        );
-        if (!result.success) {
-          return reply
-            .code(result.status)
-            .send(createProblemDetails(result.status, result.title, result.detail));
-        }
-        return { data: result.reservation };
-      } catch (err) {
-        if (err instanceof ReservationTransitionError) {
-          return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
-        }
-        throw err;
-      }
-    })
-  );
+    ),
+  });
 };

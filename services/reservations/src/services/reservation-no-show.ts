@@ -17,7 +17,7 @@ import { transitionReservation, ReservationTransitionError } from "./reservation
 
 export type RecordNoShowResult =
   | { success: true; reservation: Reservation; depositWarning?: string }
-  | { success: false; status: number; title: string; detail: string };
+  | { success: false; status: 409 | 500; title: string; detail: string };
 
 const DEPOSIT_FAILURE_RESULT: RecordNoShowResult = {
   success: false,
