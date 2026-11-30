@@ -153,6 +153,27 @@ describe("DashboardSidebar", () => {
       expect(slotElement()?.closest("li")).toBeNull();
     });
 
+    it("titles the panel with the Availability chip beside the heading text", () => {
+      const sections: NavSection[] = [
+        {
+          label: "Manage",
+          items: [
+            {
+              id: "availability",
+              label: "Availability",
+              resource: "availability",
+              action: { type: "route", path: "/availability" },
+            },
+          ],
+        },
+      ];
+      renderAt(sections, "/availability");
+      const heading = screen.getByRole("heading", { name: "Availability" });
+      const chip = heading.querySelector('[data-resource="availability"][data-identity]');
+      expect(chip).not.toBeNull();
+      expect(heading.textContent).toBe("Availability");
+    });
+
     it("drills in on the pre-launch Availability item, the one with the launch badge", () => {
       renderAt(mockSections, "/availability");
       expect(backButton()).toBeInTheDocument();
