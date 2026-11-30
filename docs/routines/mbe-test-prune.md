@@ -1,5 +1,5 @@
 ---
-trigger_id: PENDING (created after this file merges, #10652)
+trigger_id: trig_01KmWCe6dQ1BZZxXHrBzD4ic
 environment_id: env_012GDG167Tpz55u8MEpDkL2y
 cron: "CRON_TZ=America/Los_Angeles 0 9 15 * *"
 model: claude-sonnet-5-5
@@ -9,9 +9,9 @@ cadence: 15th of month 9:00am PT
 # mbe-test-prune
 
 Authoritative prompt for the `mbe-test-prune` RemoteTrigger (#10652). The live
-trigger does not exist yet: create it from the prompt below only after this
-file merges, then `get_trigger` to verify it matches. If this file and the live
-trigger disagree, this file wins. See
+trigger was created 2026-11-30 from the prompt below, before this file merged,
+at the Owner's request. Verify it with `get_trigger` after merge. If this file
+and the live trigger disagree, this file wins. See
 [`docs/scheduled-tasks.md`](../scheduled-tasks.md#editing-a-routine).
 
 Why monthly, not daily: the one-off prune in #9336 found no safe candidate, and
