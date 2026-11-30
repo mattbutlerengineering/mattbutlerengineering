@@ -296,7 +296,7 @@ describe("tableService", () => {
         name: "AppError",
         statusCode: 400,
       });
-      expect(prisma.table.updateMany).not.toHaveBeenCalled();
+      expect(prisma.table.update).not.toHaveBeenCalled();
     });
 
     it("rejects lowering capacity below the existing minCovers", async () => {
@@ -308,7 +308,7 @@ describe("tableService", () => {
         name: "AppError",
         statusCode: 400,
       });
-      expect(prisma.table.updateMany).not.toHaveBeenCalled();
+      expect(prisma.table.update).not.toHaveBeenCalled();
     });
 
     it("rejects lowering maxCovers below the existing minCovers", async () => {
@@ -323,17 +323,54 @@ describe("tableService", () => {
 
     it("allows a cover update that stays consistent, writing guarded on updatedAt", async () => {
       const current = makePrismaTable({ capacity: 4, minCovers: 1, maxCovers: null });
-      vi.mocked(prisma.table.findUnique)
-        .mockResolvedValueOnce(current as never)
-        .mockResolvedValueOnce(makePrismaTable({ minCovers: 4 }) as never);
-      vi.mocked(prisma.table.updateMany).mockResolvedValueOnce({ count: 1 } as never);
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(current as never);
+      vi.mocked(prisma.table.update).mockResolvedValueOnce(
+        makePrismaTable({ minCovers: 4 }) as never
+      );
 
       const result = await tableService.update("table-1", { minCovers: 4 });
 
       expect(result).toMatchObject({ id: "table-1" });
-      expect(prisma.table.updateMany).toHaveBeenCalledWith({
+      expect(prisma.table.update).toHaveBeenCalledWith({
         where: { id: "table-1", updatedAt: NOW },
         data: { minCovers: 4 },
+      });
+      expect(prisma.table.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("passes floorPlan relation operations alongside a cover field", async () => {
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(makePrismaTable() as never);
+      vi.mocked(prisma.table.update).mockResolvedValueOnce(makePrismaTable() as never);
+
+      await tableService.update("table-1", { capacity: 6, floorPlanId: "fp-1" });
+
+      expect(prisma.table.update).toHaveBeenCalledWith({
+        where: { id: "table-1", updatedAt: NOW },
+        data: { capacity: 6, floorPlan: { connect: { id: "fp-1" } } },
+      });
+    });
+
+    it("disconnects the section alongside a cover field", async () => {
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(makePrismaTable() as never);
+      vi.mocked(prisma.table.update).mockResolvedValueOnce(makePrismaTable() as never);
+
+      await tableService.update("table-1", { minCovers: 2, sectionId: null });
+
+      expect(prisma.table.update).toHaveBeenCalledWith({
+        where: { id: "table-1", updatedAt: NOW },
+        data: { minCovers: 2, section: { disconnect: true } },
+      });
+    });
+
+    it("connects the section alongside a cover field", async () => {
+      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(makePrismaTable() as never);
+      vi.mocked(prisma.table.update).mockResolvedValueOnce(makePrismaTable() as never);
+
+      await tableService.update("table-1", { minCovers: 2, sectionId: "s-1" });
+
+      expect(prisma.table.update).toHaveBeenCalledWith({
+        where: { id: "table-1", updatedAt: NOW },
+        data: { minCovers: 2, section: { connect: { id: "s-1" } } },
       });
     });
 
@@ -345,7 +382,7 @@ describe("tableService", () => {
 
     it("rejects with 409 when the row changed between read and write", async () => {
       vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(makePrismaTable() as never);
-      vi.mocked(prisma.table.updateMany).mockResolvedValueOnce({ count: 0 } as never);
+      vi.mocked(prisma.table.update).mockRejectedValueOnce({ code: "P2025" } as never);
 
       await expect(tableService.update("table-1", { minCovers: 2 })).rejects.toMatchObject({
         name: "AppError",

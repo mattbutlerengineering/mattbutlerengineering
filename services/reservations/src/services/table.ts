@@ -59,19 +59,24 @@ async function updateCovers(
       );
     }
 
-    const { count } = await tx.table.updateMany({
-      where: { id, updatedAt: current.updatedAt },
-      data: updateData,
-    });
-    if (count === 0) {
-      throw new AppError(
-        "TABLE_CONCURRENT_UPDATE",
-        409,
-        `Table ${id} was changed by another request; reload and retry.`
-      );
+    try {
+      // `update` (not `updateMany`) so relation ops (floorPlan/section connect)
+      // are accepted; a stale `updatedAt` matches no row and raises P2025.
+      const table = await tx.table.update({
+        where: { id, updatedAt: current.updatedAt },
+        data: updateData,
+      });
+      return toTable(table);
+    } catch (err: unknown) {
+      if (isPrismaNotFound(err)) {
+        throw new AppError(
+          "TABLE_CONCURRENT_UPDATE",
+          409,
+          `Table ${id} was changed by another request; reload and retry.`
+        );
+      }
+      throw err;
     }
-    const table = await tx.table.findUnique({ where: { id } });
-    return table ? toTable(table) : null;
   });
 }
 
