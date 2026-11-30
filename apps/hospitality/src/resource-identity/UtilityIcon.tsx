@@ -16,6 +16,7 @@ const CONCEPT_BY_NAV_ID: Readonly<Record<string, string>> = {
   settings: "settings",
   terminology: "file-text",
   admin: "users",
+  "action-toggle-theme": "settings",
 };
 
 const FALLBACK_CONCEPT = "file";

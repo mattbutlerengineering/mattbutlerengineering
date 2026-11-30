@@ -72,7 +72,7 @@ Demonstrable: Terminology page, command palette, cards and tables show the same 
 - [x] **Terminology page and diagram chips** — term list entries and diagram nodes draw `identityForTerm`; non-resource terms (actions, relations, `pause`) draw nothing; labels unchanged.
   - Accept: Terminology page test (RED first) proves each of the 21 resource terms renders its chip from `identityForTerm`, every other term renders none, and the diagram nodes carry the same slot as the list; `pnpm check:i18n-catalogs` stays green and no `src/i18n/catalogs/*.json` file is in the diff.
   - Blocked by: Identity registry and ResourceChip
-- [ ] **Command palette identity** — nav command items use `item.resource` via `CommandItem.icon`; the three resource-creating actions declare their resource explicitly.
+- [x] **Command palette identity** — nav command items use `item.resource` via `CommandItem.icon`; the three resource-creating actions declare their resource explicitly.
   - Accept: `use-command-palette` test (RED first) proves a Floor Plan result and a Section result carry different chips, a utility item carries the plain utility icon, and each of the three creating actions carries its declared resource; result labels unchanged.
   - Blocked by: Sidebar and rail chips with utility icons
 - [ ] **Cards and table name cells** — resource cards pass `identity` to `Card`, and table name cells render a `ResourceChip` beside the name, across the surfaces that list a resource (floor plans, sections, tables, services, hours, closures, guests, reservations, waitlist).
