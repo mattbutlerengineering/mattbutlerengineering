@@ -1,30 +1,24 @@
 import type { FastifyBaseLogger, FastifyPluginAsync, FastifyRequest } from "fastify";
 import type {
   Reservation,
-  ReservationStatus,
   CreateReservationRequest,
   UpdateReservationRequest,
   WalkInRequest,
   ApiResponse,
   ProblemDetails,
-  PaginatedResponse,
 } from "@mbe/types";
 import {
   createProblemDetails,
   titleForStatus,
-  listReservationsQueryJsonSchema,
-  listMyReservationsQueryJsonSchema,
+  reservationsEndpoints,
   walkInBodyJsonSchema,
   createReservationBodyJsonSchema,
   updateReservationBodyJsonSchema,
 } from "@mbe/types";
 import { requireAuth, requireVenueAccess, type VenueIdResolver } from "@mbe/auth/fastify";
+import { registerEndpoint } from "@mbe/service-bootstrap";
 
-import {
-  parsePaginationQuery,
-  createListResponseSchema,
-  buildPaginatedResponse,
-} from "@mbe/database";
+import { parsePaginationQuery, buildPaginatedResponse } from "@mbe/database";
 import { ReservationTransitionError } from "../services/reservation.js";
 import { staffActor, type ReservationEventActor } from "../services/reservation-events.js";
 import type { DomainServices } from "../services/domain-services.js";
@@ -137,44 +131,19 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
   }
 
   // List reservations
-  fastify.get<{
-    Querystring: {
-      page?: string;
-      limit?: string;
-      date?: string;
-      status?: ReservationStatus;
-      tableId?: string;
-      venueId?: string;
-      guestId?: string;
-    };
-    Reply: PaginatedResponse<Reservation>;
-  }>(
-    "/",
-    {
-      preHandler: [
-        requireAuth,
-        requireVenueAccess(fastify.venueMembershipLookup, reservationsListVenueId),
-      ],
-      schema: {
-        summary: "List reservations",
-        operationId: "listReservations",
-        description:
-          "Retrieve a paginated list of reservations. Can filter by date, status, table, or venue.",
-        tags: ["Reservations"],
-        querystring: listReservationsQueryJsonSchema,
-        response: {
-          200: {
-            description: "Successful response with paginated reservation list",
-            ...createListResponseSchema("Reservation#"),
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, reservationsEndpoints.list, {
+    docs: {
+      summary: "List reservations",
+      operationId: "listReservations",
+      description:
+        "Retrieve a paginated list of reservations. Can filter by date, status, table, or venue.",
+      tags: ["Reservations"],
     },
-    async (request, _reply) => {
+    preHandler: [
+      requireAuth,
+      requireVenueAccess(fastify.venueMembershipLookup, reservationsListVenueId),
+    ],
+    handler: async (request, _reply) => {
       const { page, limit } = parsePaginationQuery(request.query);
       const { guestId } = request.query;
       // A guest-filtered list always runs in a venue's context (the named one,
@@ -197,41 +166,20 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
           guestId,
         })
       );
-    }
-  );
+    },
+  });
 
   // Get current user's reservations (must come before /:id)
-  fastify.get<{
-    Querystring: { page?: string; limit?: string };
-    Reply: PaginatedResponse<Reservation> | ProblemDetails;
-  }>(
-    "/me",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Get current user's reservations",
-        operationId: "getMyReservations",
-        description: "Retrieve reservations for the currently authenticated user.",
-        tags: ["Reservations"],
-        security: [{ bearerAuth: [] }],
-        querystring: listMyReservationsQueryJsonSchema,
-        response: {
-          200: {
-            description: "User's reservations",
-            ...createListResponseSchema("Reservation#"),
-          },
-          401: {
-            description: "Authentication required",
-            $ref: "Error#",
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, reservationsEndpoints.getMine, {
+    docs: {
+      summary: "Get current user's reservations",
+      operationId: "getMyReservations",
+      description: "Retrieve reservations for the currently authenticated user.",
+      tags: ["Reservations"],
+      security: [{ bearerAuth: [] }],
     },
-    async (request, reply) => {
+    preHandler: requireAuth,
+    handler: async (request, reply) => {
       const authUser = request.user;
       if (!authUser) {
         return reply
@@ -241,8 +189,8 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
 
       const { page, limit } = parsePaginationQuery(request.query);
       return reservationService.listByUserId(authUser.id, page, limit);
-    }
-  );
+    },
+  });
 
   // Create walk-in reservation (must be before /:id)
   fastify.post<{
@@ -366,51 +314,18 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   // Get reservation by ID
-  fastify.get<{
-    Params: { id: string };
-    Reply: ApiResponse<Reservation> | ProblemDetails;
-  }>(
-    "/:id",
-    {
-      preHandler: requireAuth,
-      schema: {
-        summary: "Get reservation by ID",
-        operationId: "getReservationById",
-        description: "Retrieve a single reservation by its unique identifier.",
-        tags: ["Reservations"],
-        params: {
-          type: "object",
-          properties: {
-            id: {
-              type: "string",
-              description: "Unique reservation identifier",
-            },
-          },
-          required: ["id"],
-        },
-        response: {
-          200: {
-            description: "Reservation found",
-            type: "object",
-            properties: {
-              data: { $ref: "Reservation#" },
-            },
-          },
-          404: {
-            description: "Reservation not found",
-            $ref: "Error#",
-          },
-          500: {
-            description: "Internal server error",
-            $ref: "Error#",
-          },
-        },
-      },
+  registerEndpoint(fastify, reservationsEndpoints.get, {
+    docs: {
+      summary: "Get reservation by ID",
+      operationId: "getReservationById",
+      description: "Retrieve a single reservation by its unique identifier.",
+      tags: ["Reservations"],
     },
-    venueScoped(ownerScope, async (_request, _reply, { entity: reservation }) => ({
+    preHandler: requireAuth,
+    handler: venueScoped(ownerScope, async (_request, _reply, { entity: reservation }) => ({
       data: reservation,
-    }))
-  );
+    })),
+  });
 
   // Create reservation
   fastify.post<{
