@@ -343,10 +343,16 @@ jobs:
         # local `.turbo/cache` dir turbo.json pins, #3786). #3388 landed real
         # remote caching via the "Cache for Turbo" step above; this step
         # stays as a cheap, whole-directory same-lockfile restore that can
-        # beat a per-task remote-cache round-trip. Keyed on the
-        # pnpm-lock.yaml hash so a lockfile-touching PR (a turbo
-        # globalDependencies entry) rotates the key instead of restoring a
-        # stale cache across the change that invalidates every task.
+        # beat a per-task remote-cache round-trip. The pnpm-lock.yaml hash in
+        # the key dates from when the lockfile was a turbo
+        # globalDependencies entry, i.e. the change that invalidated every
+        # task. It is NOT one any more (#10009): a lockfile commit now
+        # rotates only the packages whose resolutions moved, plus
+        # @mbe/scripts, which reads the lockfile as data. So this key is
+        # now more pessimistic than it needs to be — it discards a
+        # directory that is still largely valid. Narrowing it is a separate
+        # change and needs its own before/after measurement; it is tracked
+        # on the #10009 ledger rather than done here.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache

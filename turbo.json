@@ -4,7 +4,7 @@
   "remoteCache": {
     "enabled": true
   },
-  "globalDependencies": ["pnpm-lock.yaml", "eslint.config.js", "packages/config/**"],
+  "globalDependencies": ["eslint.config.js", "packages/config/**", "patches/**"],
   "globalPassThroughEnv": [
     "CI",
     "NODE_ENV",

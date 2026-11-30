@@ -264,10 +264,14 @@ describe("rialto build hash sees its generator scripts", () => {
     { timeout: 120_000 },
     () => {
       const file = join(ROOT, "packages/rialto/scripts/generate-all.ts");
-      const before = buildHash("@mattbutlerengineering/rialto");
+      // Locked like the baseline above: these two bare reads could land inside
+      // another worker's mutation window, and `turbo-lockfile-global-dependency`
+      // mutates pnpm-lock.yaml, whose resolved dependencies are a GLOBAL hash
+      // input, so its window moves THIS hash too.
+      const before = withTurboProbeLock(() => buildHash("@mattbutlerengineering/rialto"));
       const mutated = withAppendedProbe(file, () => buildHash("@mattbutlerengineering/rialto"));
       expect(mutated).not.toBe(before);
-      expect(buildHash("@mattbutlerengineering/rialto")).toBe(before);
+      expect(withTurboProbeLock(() => buildHash("@mattbutlerengineering/rialto"))).toBe(before);
     }
   );
 });
