@@ -11,6 +11,7 @@ import {
   pickerDay,
 } from "./helpers/scenario-fixtures.js";
 import { atLocal, localDay } from "./local-day.js";
+import { MID_MONTH_DAY, pinMidMonth } from "./mid-month-clock.js";
 
 /**
  * F-UW (docs/features/venue-availability/ux.md): changing the regular week must not open days the
@@ -322,11 +323,9 @@ function lastDayOfThisMonth(): string {
   return new Date(d.getFullYear(), d.getMonth() + 1, 0).toLocaleDateString("en-CA");
 }
 
-/** Local calendar date of `day` in the current month, as `YYYY-MM-DD`. */
+/** Date `day` of the month the pinned clock sits in (`MID_MONTH_DAY`), as `YYYY-MM-DD`. */
 function dayOfThisMonth(day: number): string {
-  const d = new Date();
-  d.setDate(day);
-  return d.toLocaleDateString("en-CA");
+  return `${MID_MONTH_DAY.slice(0, 8)}${String(day).padStart(2, "0")}`;
 }
 
 // #7981: Go to date (toolbar) and Use other hours (day drawer, #8691), at both widths and locales.
@@ -437,8 +436,10 @@ test.describe("navigation and day-drawer controls (#7981)", () => {
         (locale) => localStorage.setItem("mbe-hospitality-locale", locale),
         c.locale
       );
+      // On the month's last day the phone list holds only today, so the day after is never there.
+      await pinMidMonth(mockedPage);
       await mockedPage.goto("availability?tab=calendar");
-      const day = localDay(1);
+      const day = dayOfThisMonth(Number(MID_MONTH_DAY.slice(8)) + 1);
       // Phone and tablet list the days; the grid is desktop only. Either way the date is a button.
       await mockedPage.locator(`button[data-date="${day}"]`).click();
       const drawer = mockedPage.getByRole("dialog").first();
