@@ -74,7 +74,7 @@ export const NEUTRAL_ROUTES: readonly string[] = [
 ];
 
 /**
- * The pages that exist under `/availability` (the children of its route in `main.tsx`; the route
+ * The pages that exist under the Availability root (the children of its route in `main.tsx`; the route
  * coverage test keeps the two in step). Anything else there is the not-found page, which must not
  * inherit Availability's tint: `:id` stands for one segment.
  */
@@ -85,9 +85,11 @@ const AVAILABILITY_PAGES: readonly RegExp[] = [
   /^explain\/walk$/,
 ];
 
+const AVAILABILITY_ROOT = viewPath({ view: "hub" });
+
 const isUnknownAvailabilityPage = (path: string): boolean => {
-  if (!holds("/availability", path)) return false;
-  const rest = path.slice("/availability".length).replace(/^\//, "");
+  if (!holds(AVAILABILITY_ROOT, path)) return false;
+  const rest = path.slice(AVAILABILITY_ROOT.length).replace(/^\//, "");
   return !AVAILABILITY_PAGES.some((page) => page.test(rest));
 };
 
