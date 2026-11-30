@@ -45,7 +45,7 @@ The palette. The en-US catalog lists 31 terms under `terminology.terms`. Some ar
 
 ## Cheapest kill test
 
-Render the swatch-and-icon sheet with every label hidden. Ask a few people to name each resource. If many pairs get confused, color alone cannot carry identity and the idea must lean on icon shape or other styling.
+Render the swatch-and-icon sheet with every label hidden. Let each tester spend two minutes on the labelled version first, then ask them to name each hidden chip (learned recall, changed 2026-11-29 by the Owner: icon and color reinforce text through learning, so a cold test is informational only). If many pairs get confused, color alone cannot carry identity and the idea must lean on icon shape or other styling.
 
 ## Solution hunch
 

@@ -87,7 +87,11 @@ Finding for the next item: none of these 21 are in `packages/rialto/src/tokens/i
 
 ## (d) Hide-the-text pass
 
-NOT RUN — needs 5 human testers. No tester picks, scores or confused pairs exist; none are invented here. Per-resource pass (4 of 5) is unknown for all 21 resources, light and dark.
+Test redefined 2026-11-29 by the Owner: learned recall (two minutes on the labelled chips, then name each hidden chip). A cold attempt is informational only.
+
+Cold attempt, Owner alone, 2026-11-29 (anecdote, one person, not the 5-tester pass): the chips looked good but did not identify their resources without labels. This is the expected cold result and does not fail the run.
+
+Learned-recall pass: NOT RUN — needs 5 human testers. No tester picks, scores or confused pairs exist; none are invented here. Per-resource pass (4 of 5) is unknown for all 21 resources, light and dark.
 
 ## (e) Card edge reuses the existing border width
 
@@ -98,7 +102,7 @@ NOT RUN as a render check (no Card with identity exists in the spike). Source re
 1. `cd /Users/mbutler/github/mbe-wt-resource-identity-spike/spike/resource-identity`
 2. Optional regenerate: `node report.mjs` (contrast and distance, rewrites `colors.identity.json` and `report.txt`) then `node sheet.mjs`. Math tests: `node --test color.test.mjs`.
 3. Open `sheet.html` in a browser (`open sheet.html`). It shows 21 numbered chips, shuffled, in four panels (light, dark, light with `prefers-contrast: more` values, dark with them) and the alphabetical list of the 21 names. Screenshot: `sheet.png`. Reference screenshot with names (not for testers): `labelled.png`.
-4. Give each of 5 testers `sheet.html` only (not `key.html`, `labelled.html` or `labelled.png`), no training. Each writes one name per chip number per panel. Score against `key.html`.
+4. Give each of 5 testers `labelled.html` for two minutes, then take it away and give them `sheet.html` only (not `key.html`). Each writes one name per chip number per panel. Score against `key.html`.
 5. Pass: at least 4 of 5 name each resource correctly in light and in dark. Any pair confused by 2 or more testers gets the pattern escalation and a retest. Record results here under (d).
 6. If glyph shape cannot carry identity even with patterns, stop and take it to the Owner (exit rule); do not start Milestone 2.
 

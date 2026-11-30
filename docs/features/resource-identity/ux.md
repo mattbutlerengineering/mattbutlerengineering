@@ -7,7 +7,7 @@ assumptions:
   - "The PRD names the demo 'click Floor Plan in the sidebar', but the sidebar has no Floor Plan item; floor plans are a node in the Availability rail, which nests under the Availability sidebar item. Read 'sidebar item' as 'the deepest active node of the sidebar and its Availability rail'. A rail node that names a resource tints the page; one that names none (Overview, Calendar, History, Explain, guide) inherits the Availability tint."
   - "Resource families (7 families of 3) and their hue anchors are a proposal for the Owner to iterate; the PRD fixes the 21 resources, not their grouping. No skill default exists for grouping, so this is logged, not asserted."
   - "Frame shapes (circle, rounded square, hexagon) carry identity beyond hue; pattern is held in reserve as the escalation when the hide-the-text test finds a confused pair."
-  - "Hide-the-text test stimulus: the chip alone (icon, frame, hue), labels hidden, shown with the list of 21 names to pick from, no training beforehand; 5 testers, pass at 4 of 5 per resource (PRD), light and dark."
+  - "Hide-the-text test stimulus: the chip alone (icon, frame, hue), labels hidden, shown with the list of 21 names to pick from, after two minutes on the labelled chips (learned recall, Owner decision 2026-11-29; a cold attempt is informational only); 5 testers, pass at 4 of 5 per resource (PRD), light and dark."
   - "Icon glyphs are chosen at the spike from the rialto icon registry; this doc fixes each resource's metaphor, not a glyph name. No glyph name was verified against the registry."
   - "Tint fallbacks for routes with no nav node (nearest ancestor path; top-level /floor-plans declared as Floor Plan; chat and Menus neutral) and the utility mapping of Briefing, Night, Timeline are mine, not the Owner's; the PRD names only Menus and the six listed items."
 ---
@@ -43,7 +43,7 @@ assumptions:
 ### 5. The hide-the-text test
 
 - Actor and goal: the Owner runs the PRD's kill test.
-- Steps: open the test sheet (a dev-only route or story that ships to no user, not a Terminology page feature): 21 chips, labels hidden, order shuffled, light then dark. Five testers pick each chip's name from the list of 21. Record picks per chip.
+- Steps: open the test sheet (a dev-only route or story that ships to no user, not a Terminology page feature): 21 chips, labels hidden, order shuffled, light then dark. Each of five testers first spends two minutes on the labelled chips (the Terminology page once built, the labelled sheet during the spike), then picks each hidden chip's name from the list of 21. A cold attempt with no learning step is recorded for information and never fails the run. Record picks per chip.
 - Result: completes. Pass: at least 4 of 5 name each chip correctly. Any pair confused by 2 or more testers gets the reserve escalation (a fill pattern on one chip of the pair) and the pair is retested.
 
 ### 6. A page with no resource

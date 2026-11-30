@@ -7,6 +7,7 @@ assumptions:
   - "Actors are not named in the brief; taken from idea.md: signed-in venue staff (first-time and occasional users weighted most) and the Owner as product owner of the palette."
   - "Working resource set = the 20 non-action nodes of the Terminology diagram (TERM_POSITIONS minus pause). Availability, Booking and Calendar are glossary terms that sit outside that diagram; they are left out of the baseline and raised under Open questions (no skill default exists, so not guessed)."
   - "Nav items with no matching resource (Profile, Settings, Terminology, Users, Dashboard, Menus) get a plain utility icon and no resource color, per the idea's solution hunch."
+  - "Owner decision 2026-11-29: the hide-the-text test measures learned recall, not cold recognition. The Owner's own cold attempt on the spike sheet could not identify the chips, which exposed that no abstract glyph set passes a cold test for terms like Booking rules. Cold results are informational only."
   - "Success is checked with the hide-the-text test named in the brief; the number of testers and the pass bar are left open, not invented."
   - "Delegated by the Owner (do what you think is best, iterate later): Menus gets a plain utility icon; hide-the-text test uses 5 testers, pass at 4 of 5 correct, pairs confused by 2 or more testers gain extra styling."
 ---
@@ -46,7 +47,7 @@ A page that shows several resources (Availability is the known case) needs one r
 ## Success criteria
 
 - [ ] The demo runs as written: click Floor Plan in the sidebar and the header and cards turn its color and show its icon; Services shows a different color and icon. Before, the Floor Plan and Services pages look alike and the user reads the heading to tell them apart.
-- [ ] Hide-the-text test: with every label hidden, a person shown a resource's icon and color can name the resource. Pass bar and sample size are set at UX Design (see Open questions); the idea's kill test applies: if many pairs are confused, color alone cannot carry identity and the design leans on icon shape or other styling.
+- [ ] Hide-the-text test (learned recall, changed 2026-11-29 by the Owner): after two minutes on the labelled chips beside their terms, a person shown a chip with the label hidden can name the resource. A cold attempt with no learning step is recorded for information and never fails the run. Pass bar and sample size are set at UX Design (see Open questions); the idea's kill test applies: if many pairs are confused, color alone cannot carry identity and the design leans on icon shape or other styling.
 - [ ] Each resource in the working set has exactly one icon and one color; no two resources share a color token or an icon. A test fails on a duplicate or a missing entry.
 - [ ] The Terminology page, sidebar, page headers, tables, cards and command palette read identity from the one source; a test fails if a surface hard-codes a resource color or icon.
 - [ ] Every identity color meets the contrast requirement the rialto tokens apply to its use (text and non-text) in light and dark themes; a test or audit proves it.
@@ -70,6 +71,6 @@ A page that shows several resources (Availability is the known case) needs one r
 - Resolved 2026-11-29 by the Owner: Availability is a resource (21 total); Booking and Calendar are not. The Owner added: "do what you think is best, we can always iterate as needed."
 - Resolved 2026-11-29 by the Owner: a page takes the color of the one resource its sidebar item names. Resources inside the page keep their own icon and color on cards and rows.
 - Resolved by delegation (Owner: "do what you think is best, we can always iterate as needed"): Menus gets a plain utility icon and no color, as its sidebar item names no glossary term.
-- Resolved by delegation, logged as an assumption: hide-the-text test uses 5 testers and passes when each resource is named correctly by at least 4 of 5; any pair confused by 2 or more testers must gain extra styling (shape, pattern or border). Numbers are a starting point to iterate.
+- Resolved by delegation, logged as an assumption: hide-the-text test (learned recall, after a two-minute look at the labelled chips) uses 5 testers and passes when each resource is named correctly by at least 4 of 5; any pair confused by 2 or more testers must gain extra styling (shape, pattern or border). Numbers are a starting point to iterate.
 - Palette, icon set and how a tint reaches shared components are design questions — UX Design and Architect.
 - Evidence is the Owner's judgement alone; there is no user signal to size success against — Owner (operate is skipped for the same reason).
