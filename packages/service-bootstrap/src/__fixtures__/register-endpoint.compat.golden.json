@@ -1146,6 +1146,30 @@
     "requestSha256": "a4a89ce827b400216d16afe4601c0b6d3fbf29023185bc6afafee032345f5bff",
     "responseSha256": "1481add4d96a132879e6a7bf3fccddf32651bebd0960228b1a63822ab1e3a868"
   },
+  "availabilityEndpoints.slots": {
+    "method": "GET",
+    "url": "/api/v1/availability/:venueId",
+    "request": {
+      "params": ["venueId"],
+      "querystring": ["date", "duration", "partySize"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "5591f980ec043d372dfdcb9a58955cd6112701d715c96f41529ec2167ade4b61",
+    "responseSha256": "f82bdc5c2c78457ccb1d41f9c3a2983daedc21b48e7b967cfd6d4da9ad663c49"
+  },
+  "availabilityEndpoints.dates": {
+    "method": "GET",
+    "url": "/api/v1/availability/:venueId/dates",
+    "request": {
+      "params": ["venueId"],
+      "querystring": ["endDate", "partySize", "startDate"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "62193adc2d58f63b2bf08b391e80ccb60428994cd751be5b6256c225c553eddb",
+    "responseSha256": "09c61ebc52578c6cf312f7696f123eb239155fc5e758af561485218ef5c822f4"
+  },
   "holdEndpoints.create": {
     "method": "POST",
     "url": "/api/v1/holds",
