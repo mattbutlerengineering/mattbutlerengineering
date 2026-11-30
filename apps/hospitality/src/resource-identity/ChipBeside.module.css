@@ -1,0 +1,10 @@
+.beside {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  max-inline-size: 100%;
+}
+
+.name {
+  min-inline-size: 0;
+}

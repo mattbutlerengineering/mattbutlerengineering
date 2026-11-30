@@ -4,6 +4,8 @@ import type { TFunction } from "i18next";
 import { useVenueFormat, type VenueFormat } from "../../hooks/useVenueFormat.js";
 import { Badge, Button, Card, Tag, Text } from "@mattbutlerengineering/rialto";
 import type { Guest } from "@mbe/types";
+import { ChipBeside } from "../../resource-identity/ChipBeside.js";
+import { identityProps } from "../../resource-identity/identity-props.js";
 import styles from "../../pages/GuestsPage.module.css";
 
 /* ── Props ─────────────────────────────────── */
@@ -32,11 +34,18 @@ const MobileGuestCard = memo(function MobileGuestCard({
 }) {
   const { t } = useTranslation();
   return (
-    <Button type="button" className={styles.mobileCard} onClick={() => onRowClick(guest.id)}>
+    <Button
+      type="button"
+      className={styles.mobileCard}
+      onClick={() => onRowClick(guest.id)}
+      {...identityProps("guest")}
+    >
       <div className={styles.mobileCardHeader}>
-        <Text variant="body" color="primary" className={styles.guestName}>
-          {guest.name}
-        </Text>
+        <ChipBeside resource="guest">
+          <Text variant="body" color="primary" className={styles.guestName}>
+            {guest.name}
+          </Text>
+        </ChipBeside>
         <Badge variant="neutral" size="sm">
           {t("crm.visit", { count: guest.visitCount })}
         </Badge>
@@ -86,6 +95,7 @@ const GuestRow = memo(function GuestRow({
 
   return (
     <tr
+      {...identityProps("guest")}
       className={[styles.tableRow, isSelected ? styles.tableRowActive : ""]
         .filter(Boolean)
         .join(" ")}
@@ -99,9 +109,11 @@ const GuestRow = memo(function GuestRow({
           onKeyDown={handleRowKeyDown}
           aria-label={t("guests.table.viewDetails", { name: guest.name })}
         />
-        <Text variant="body" color="primary" className={styles.guestName}>
-          {guest.name}
-        </Text>
+        <ChipBeside resource="guest">
+          <Text variant="body" color="primary" className={styles.guestName}>
+            {guest.name}
+          </Text>
+        </ChipBeside>
         {guest.notes && (
           <Text variant="caption" color="secondary" className={styles.guestNotes}>
             {guest.notes}

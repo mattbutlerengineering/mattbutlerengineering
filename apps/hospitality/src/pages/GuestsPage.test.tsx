@@ -85,6 +85,8 @@ interface MockTextAreaProps {
 }
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  // ResourceChip resolves its glyph through getIcon; no glyph is fine for these assertions.
+  getIcon: () => undefined,
   Alert: ({ children }: { children: React.ReactNode }) => <div data-testid="alert">{children}</div>,
   Badge: ({ children }: { children: React.ReactNode }) => (
     <span data-testid="badge">{children}</span>

@@ -13,6 +13,8 @@ import type {
 const textRenders = vi.hoisted(() => ({ calls: [] as unknown[] }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  // ResourceChip resolves its glyph through getIcon; no glyph is fine for these assertions.
+  getIcon: () => undefined,
   Badge: ({ children }: BadgeProps) => <span data-testid="badge">{children}</span>,
   Button: ({ children, onClick, className }: ButtonProps) => (
     <button className={className} onClick={onClick}>

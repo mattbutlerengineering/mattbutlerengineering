@@ -5,6 +5,8 @@ import type { AvailabilityConfig, Seating, VenueService } from "@mbe/types";
 import { usualHours, type DraftService } from "./draft-changes.js";
 import { applyFieldsToService, serviceFieldsOf } from "./draft-service-fields.js";
 import { ServiceFields } from "./service-fields/ServiceFields.js";
+import { ChipBeside } from "../../resource-identity/ChipBeside.js";
+import { identityProps } from "../../resource-identity/identity-props.js";
 import styles from "./ServicesEditor.module.css";
 
 const NEW_SERVICE = "__new__";
@@ -41,8 +43,10 @@ function ServiceRow(props: {
   const name = service.name.trim() || t("availability.editor.newServiceName");
 
   return (
-    <fieldset className={styles.row}>
-      <legend className={styles.legend}>{name}</legend>
+    <fieldset className={styles.row} {...identityProps("service")}>
+      <legend className={styles.legend}>
+        <ChipBeside resource="service">{name}</ChipBeside>
+      </legend>
       {service.venueServiceId === null && (
         <Input
           label={t("availability.editor.serviceName")}
