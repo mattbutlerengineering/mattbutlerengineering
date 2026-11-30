@@ -150,3 +150,49 @@ export function assertSurfaceScopeParity(file: TokenGroup): void {
     }
   }
 }
+
+/** Modes every identity slot declares: base light and dark, plus their prefers-contrast: more values. */
+export const IDENTITY_SLOT_MODES = ["light", "dark", "light-more", "dark-more"] as const;
+
+/**
+ * The `identity-scope` group of colors.identity.json, checked: every slot
+ * declares each of IDENTITY_SLOT_MODES, with the same keys in every mode and
+ * the same keys as every other slot. A missing mode would leave a chip
+ * reading its parent's paint in one theme.
+ */
+export function assertIdentityScopeParity(file: TokenGroup): void {
+  const slots = file["identity-scope"];
+  if (slots === undefined || typeof slots === "string" || isToken(slots)) {
+    throw new Error(`colors.identity.json has no "identity-scope" group`);
+  }
+  let reference: { slot: string; keys: string } | undefined;
+  for (const [slot, modes] of Object.entries(slots)) {
+    if (slot.startsWith("$")) continue;
+    if (modes === undefined || typeof modes === "string" || isToken(modes)) {
+      throw new Error(`Identity slot "${slot}" is not a group of modes`);
+    }
+    const keySets = IDENTITY_SLOT_MODES.map((mode) => {
+      const group = modes[mode];
+      if (group === undefined || typeof group === "string" || isToken(group)) {
+        throw new Error(`Identity slot "${slot}" has no "${mode}" group`);
+      }
+      return new Set(walkTokens(group).map((entry) => entry.path.join(".")));
+    });
+    const [first, ...rest] = keySets as [Set<string>, ...Set<string>[]];
+    const firstKeys = [...first].sort().join(",");
+    rest.forEach((keys, i) => {
+      if ([...keys].sort().join(",") !== firstKeys) {
+        throw new Error(
+          `Identity slot "${slot}" modes diverge: "${IDENTITY_SLOT_MODES[i + 1]}" keys differ from "light".`
+        );
+      }
+    });
+    if (reference === undefined) {
+      reference = { slot, keys: firstKeys };
+    } else if (reference.keys !== firstKeys) {
+      throw new Error(
+        `Identity slot "${slot}" declares different keys from "${reference.slot}": ${firstKeys} vs ${reference.keys}`
+      );
+    }
+  }
+}

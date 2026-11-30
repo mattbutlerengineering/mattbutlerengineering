@@ -1,0 +1,1727 @@
+{
+  "$description": "Neutral identity slots (feature resource-identity). 7 families of 3 (place, seating, hours, rules, guest, queue, offering); rialto knows no resource names, the hospitality app maps resources to slots. Each slot declares light, dark and the prefers-contrast: more values of both (light-more, dark-more). Each key names the --rialto-identity-<key> custom property it sets on a [data-identity] element. Shape and glyph carry identity inside a family; hue only separates families. Values come from the spike palette (docs/features/resource-identity/spike.md); the hide-the-text tester pass was NOT RUN.",
+  "identity-scope": {
+    "place-1": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#ece1d7",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#863e00",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#863e00",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#863e00",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#4c3c32",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#d29064",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#d29064",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#d29064",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#611b00",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#611b00",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#611b00",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#f1ac80",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#f1ac80",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#f1ac80",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "place-2": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#ece2d7",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#844100",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#844100",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#844100",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#4b3c31",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#cf925f",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#cf925f",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#cf925f",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#5f1e00",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#5f1e00",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#5f1e00",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#eeae7b",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#eeae7b",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#eeae7b",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "place-3": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#ece2d7",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#804400",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#804400",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#804400",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#4a3d30",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#cc955b",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#cc955b",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#cc955b",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#5c2200",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#5c2200",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#5c2200",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#eab177",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#eab177",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#eab177",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "seating-1": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#f1e3e8",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#a8477a",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#a8477a",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#a8477a",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#533f46",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#f89dc9",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#f89dc9",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#f89dc9",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#812258",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#812258",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#812258",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#ffbae6",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#ffbae6",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#ffbae6",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "seating-2": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#f2e3e7",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#ab4671",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#ab4671",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#ab4671",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#543e44",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#fb9cc0",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#fb9cc0",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#fb9cc0",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#83204f",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#83204f",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#83204f",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#ffb9dd",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#ffb9dd",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#ffb9dd",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "seating-3": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#f2e2e6",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#ad4568",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#ad4568",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#ad4568",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#543e42",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#fe9cb8",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#fe9cb8",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#fe9cb8",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#851f47",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#851f47",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#851f47",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#ffb9d4",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#ffb9d4",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#ffb9d4",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "hours-1": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#eae1eb",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#723b8f",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#723b8f",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#723b8f",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#483c49",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#be8edb",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#be8edb",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#be8edb",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#4f176b",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#4f176b",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#4f176b",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#dbaaf9",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#dbaaf9",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#dbaaf9",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "hours-2": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#eae1ea",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#77398a",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#77398a",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#77398a",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#493b48",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#c48cd5",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#c48cd5",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#c48cd5",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#541465",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#541465",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#541465",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#e1a8f3",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#e1a8f3",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#e1a8f3",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "hours-3": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#ebe0e9",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#7c3783",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#7c3783",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#7c3783",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#4a3b47",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#ca8acf",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#ca8acf",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#ca8acf",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#58115f",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#58115f",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#58115f",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#e7a6ed",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#e7a6ed",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#e7a6ed",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "rules-1": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#e4e5f0",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#475bb2",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#475bb2",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#475bb2",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#3f4250",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#95acfe",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#95acfe",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#95acfe",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#29378b",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#29378b",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#29378b",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#b1c9ff",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#b1c9ff",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#b1c9ff",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "rules-2": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#e5e5f0",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#5157b1",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#5157b1",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#5157b1",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#414150",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#9eaafd",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#9eaafd",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#9eaafd",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#33348a",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#33348a",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#33348a",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#bac6ff",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#bac6ff",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#bac6ff",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "rules-3": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#e6e4f0",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#5a54af",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#5a54af",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#5a54af",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#434150",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#a6a7fb",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#a6a7fb",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#a6a7fb",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#3c3189",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#3c3189",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#3c3189",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#c3c4ff",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#c3c4ff",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#c3c4ff",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "guest-1": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#daeaf0",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#007db4",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#007db4",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#007db4",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#364851",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#66ceff",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#66ceff",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#66ceff",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#00598e",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#00598e",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#00598e",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#85ecff",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#85ecff",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#85ecff",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "guest-2": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#daeaf1",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#007ab9",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#007ab9",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#007ab9",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#384851",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#70ccff",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#70ccff",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#70ccff",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#005692",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#005692",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#005692",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#8deaff",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#8deaff",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#8deaff",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "guest-3": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#dae9f1",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#0077bc",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#0077bc",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#0077bc",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#3a4751",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#79c9ff",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#79c9ff",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#79c9ff",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#005396",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#005396",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#005396",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#96e7ff",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#96e7ff",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#96e7ff",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "queue-1": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#dae8e6",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#006e6b",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#006e6b",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#006e6b",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#274542",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#1bbcb6",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#1bbcb6",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#1bbcb6",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#004b49",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#004b49",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#004b49",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#4bd9d3",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#4bd9d3",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#4bd9d3",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "queue-2": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#dae8e7",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#006d73",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#006d73",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#006d73",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#264544",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#15bbbe",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#15bbbe",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#15bbbe",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#004a51",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#004a51",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#004a51",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#48d9db",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#48d9db",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#48d9db",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "queue-3": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#dae8e8",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#006c7a",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#006c7a",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#006c7a",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#264445",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#15bac6",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#15bac6",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#15bac6",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#004957",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#004957",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#004957",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#48d7e3",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#48d7e3",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#48d7e3",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "offering-1": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#daeadf",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#00793b",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#00793b",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#00793b",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#38473a",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#6fc78e",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#6fc78e",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#6fc78e",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#00561a",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#00561a",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#00561a",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#8ce5aa",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#8ce5aa",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#8ce5aa",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "offering-2": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#daeae1",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#007a46",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#007a46",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#007a46",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#36473c",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#64c897",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#64c897",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#64c897",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#005726",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#005726",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#005726",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#82e6b3",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#82e6b3",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#82e6b3",
+            "$type": "color"
+          }
+        }
+      }
+    },
+    "offering-3": {
+      "light": {
+        "identity": {
+          "fill": {
+            "$value": "#daeae2",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#007b50",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#007b50",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#007b50",
+            "$type": "color"
+          }
+        }
+      },
+      "dark": {
+        "identity": {
+          "fill": {
+            "$value": "#33473d",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#59c99f",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#59c99f",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#59c99f",
+            "$type": "color"
+          }
+        }
+      },
+      "light-more": {
+        "identity": {
+          "fill": {
+            "$value": "#fdfcfa",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#005730",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#005730",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#005730",
+            "$type": "color"
+          }
+        }
+      },
+      "dark-more": {
+        "identity": {
+          "fill": {
+            "$value": "#2a2725",
+            "$type": "color"
+          },
+          "stroke": {
+            "$value": "#78e7bc",
+            "$type": "color"
+          },
+          "glyph": {
+            "$value": "#78e7bc",
+            "$type": "color"
+          },
+          "edge": {
+            "$value": "#78e7bc",
+            "$type": "color"
+          }
+        }
+      }
+    }
+  }
+}

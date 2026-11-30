@@ -20,6 +20,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import {
+  assertIdentityScopeParity,
   assertSurfaceScopeParity,
   assertTokenParity,
   cssVarName,
@@ -160,6 +161,54 @@ function renderSurfaceScopes(file: TokenGroup): string[] {
     });
 }
 
+/** Selectors per identity mode: light and dark scopes, each nested-light island, then the more-contrast variants. */
+const IDENTITY_SELECTORS = {
+  light: (slot: string) => [
+    `[data-identity="${slot}"]`,
+    `[data-theme="dark"] [data-theme="light"] [data-identity="${slot}"]`,
+  ],
+  dark: (slot: string) => [`[data-theme="dark"] [data-identity="${slot}"]`],
+};
+
+/** Identity slots (feature resource-identity): per slot light, dark, nested light, then more-contrast variants. */
+function renderIdentityScopes(file: TokenGroup): string[] {
+  assertIdentityScopeParity(file);
+  const slots = file["identity-scope"] as TokenGroup;
+  const entries = Object.entries(slots).filter(([slot]) => !slot.startsWith("$"));
+  const base = entries.flatMap(([slot, modes]) => {
+    const byMode = modes as TokenGroup;
+    const [light, nestedLight] = IDENTITY_SELECTORS.light(slot) as [string, string];
+    const [dark] = IDENTITY_SELECTORS.dark(slot) as [string];
+    return [
+      renderScopeBlock(light, byMode["light"] as TokenGroup),
+      "",
+      renderScopeBlock(dark, byMode["dark"] as TokenGroup),
+      "",
+      renderScopeBlock(nestedLight, byMode["light"] as TokenGroup),
+      "",
+    ];
+  });
+  const more = entries.flatMap(([slot, modes]) => {
+    const byMode = modes as TokenGroup;
+    const [light, nestedLight] = IDENTITY_SELECTORS.light(slot) as [string, string];
+    const [dark] = IDENTITY_SELECTORS.dark(slot) as [string];
+    return [
+      renderScopeBlock(light, byMode["light-more"] as TokenGroup),
+      renderScopeBlock(dark, byMode["dark-more"] as TokenGroup),
+      renderScopeBlock(nestedLight, byMode["light-more"] as TokenGroup),
+    ].map((block) => block.replace(/^/gm, "  "));
+  });
+  return [
+    ...base,
+    "@media (prefers-contrast: more) {",
+    more.join("\n\n"),
+    "}",
+    "",
+    `[data-identity="none"] {\n  --rialto-identity-fill: initial;\n  --rialto-identity-stroke: initial;\n  --rialto-identity-glyph: initial;\n  --rialto-identity-edge: initial;\n}`,
+    "",
+  ];
+}
+
 function main(): void {
   const tokensDir = path.join(process.cwd(), "src/tokens");
   const light = JSON.parse(
@@ -171,6 +220,10 @@ function main(): void {
 
   const surfaces = JSON.parse(
     fs.readFileSync(path.join(tokensDir, "colors.surfaces.json"), "utf-8")
+  ) as TokenGroup;
+
+  const identity = JSON.parse(
+    fs.readFileSync(path.join(tokensDir, "colors.identity.json"), "utf-8")
   ) as TokenGroup;
 
   assertTokenParity(light, dark);
@@ -185,7 +238,7 @@ function main(): void {
     "/*",
     " * GENERATED FILE — DO NOT EDIT.",
     " * Authoring sources: src/tokens/colors.json (light), src/tokens/colors.dark.json (dark),",
-    " * src/tokens/colors.surfaces.json (data-surface scopes).",
+    " * src/tokens/colors.surfaces.json (data-surface scopes), src/tokens/colors.identity.json (data-identity scopes).",
     " * Regenerate: pnpm --filter @mattbutlerengineering/rialto generate:tokens",
     " * Drift-checked by `pnpm regen:check` (rialto-color-tokens family).",
     " */",
@@ -207,6 +260,11 @@ function main(): void {
       "Mid-tone bands (ADR-035). Content on a data-surface element reads these re-declared tokens. The element does not paint its own background: the consumer sets background: var(--rialto-surface-tinted) or -velvet. These rules follow the theme blocks so a scope beats the theme it sits in."
     ),
     ...renderSurfaceScopes(surfaces),
+    "/* ── Identity scopes ───────────────────────────── */",
+    ...wrapComment(
+      "Neutral resource-identity slots (feature resource-identity). An element carrying data-identity sets the --rialto-identity-* paint for its subtree; data-identity=none resets it. These rules follow the surface scopes and the more-contrast values sit in a media block after them."
+    ),
+    ...renderIdentityScopes(identity),
   ];
 
   const outPath = path.join(tokensDir, "colors.css");

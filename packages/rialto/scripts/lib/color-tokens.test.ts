@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { assertSurfaceScopeParity, type TokenGroup } from "./color-tokens.js";
+import {
+  assertIdentityScopeParity,
+  assertSurfaceScopeParity,
+  type TokenGroup,
+} from "./color-tokens.js";
 
 const token = (value: string) => ({ $value: value, $type: "color" });
 
@@ -63,5 +67,42 @@ describe("assertSurfaceScopeParity", () => {
       },
     };
     expect(() => assertSurfaceScopeParity(file)).not.toThrow();
+  });
+});
+
+describe("assertIdentityScopeParity", () => {
+  const paint = () => ({
+    identity: {
+      fill: token("#111111"),
+      stroke: token("#222222"),
+      glyph: token("#222222"),
+      edge: token("#222222"),
+    },
+  });
+  const slot = () => ({
+    light: paint(),
+    dark: paint(),
+    "light-more": paint(),
+    "dark-more": paint(),
+  });
+
+  it("accepts a slot declaring all four modes", () => {
+    expect(() =>
+      assertIdentityScopeParity({ "identity-scope": { "place-1": slot() } })
+    ).not.toThrow();
+  });
+
+  it("rejects a slot missing a theme", () => {
+    const { dark: _dark, ...noDark } = slot();
+    expect(() => assertIdentityScopeParity({ "identity-scope": { "place-1": noDark } })).toThrow(
+      /place-1.*no "dark" group/
+    );
+  });
+
+  it("rejects a slot whose modes declare different keys", () => {
+    const bad = { ...slot(), dark: { identity: { fill: token("#111111") } } };
+    expect(() => assertIdentityScopeParity({ "identity-scope": { "place-1": bad } })).toThrow(
+      /place-1.*diverge/
+    );
   });
 });
