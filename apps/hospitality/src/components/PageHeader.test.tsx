@@ -184,6 +184,18 @@ describe("vertical spend above content (#6367 WO-3)", () => {
       expect(container.firstElementChild?.hasAttribute("data-identity-edge")).toBe(false);
     });
 
+    it("shrinks the header chip from 32px to 28px at phone width (ux.md: 32 page header, 28 on a phone)", () => {
+      expect(css).toMatch(
+        /@media \(max-width: 767px\)\s*\{\s*\.titleRow > svg\s*\{[^}]*inline-size:\s*28px;[^}]*block-size:\s*28px;[^}]*\}/
+      );
+      const { container } = render(
+        <PageResourceContext.Provider value="waitlist">
+          <PageHeader title="Waitlist" />
+        </PageResourceContext.Provider>
+      );
+      expect(container.querySelector("svg")?.getAttribute("width")).toBe("32");
+    });
+
     it("renders the resource chip beside the title and marks the edge", () => {
       const { container } = render(
         <PageResourceContext.Provider value="floorPlan">
