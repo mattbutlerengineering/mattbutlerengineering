@@ -24,6 +24,7 @@ import type { DateRule, Guest, Table, WaitlistEntry } from "@mbe/types";
 import type { UseGuestLookupParams, UseGuestLookupResult } from "../hooks/useGuestLookup.js";
 import { pickAnnouncement } from "../components/crm/guest-lookup-rows.js";
 import React from "react";
+import type * as RialtoModule from "@mattbutlerengineering/rialto";
 
 const mockUseGuestLookup = vi.fn<(params: UseGuestLookupParams) => UseGuestLookupResult>();
 
@@ -111,6 +112,7 @@ function serverError(method: string, path: string): ApiClientError {
 
 vi.mock("@mattbutlerengineering/rialto", async () => {
   const { forwardRef } = await vi.importActual<typeof React>("react");
+  const ActualRialto = await vi.importActual<typeof RialtoModule>("@mattbutlerengineering/rialto");
 
   return {
     // ResourceChip resolves its glyph through getIcon; no glyph is fine here.
@@ -136,15 +138,10 @@ vi.mock("@mattbutlerengineering/rialto", async () => {
         {isLoading ? (loadingText ?? children) : children}
       </button>
     ),
-    // Forwards tabIndex / data-testid: entry cards are useFocusAfter targets.
-    Card: ({
-      children,
-      identity,
-      ...props
-    }: { children: React.ReactNode; identity?: string } & React.HTMLAttributes<HTMLDivElement>) => (
-      <div data-card="" data-identity={identity} {...props}>
-        {children}
-      </div>
+    // The real Card (so `identity` is rialto's, and the test fails if rialto drops it), tagged
+    // data-card for getRowCards. Forwards tabIndex / data-testid: entry cards are useFocusAfter targets.
+    Card: (props: React.ComponentProps<typeof ActualRialto.Card>) => (
+      <ActualRialto.Card data-card="" {...props} />
     ),
     EmptyState: ({
       heading,
