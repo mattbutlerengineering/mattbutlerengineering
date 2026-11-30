@@ -4650,7 +4650,8 @@
       "format": "Format",
       "size": "Taille",
       "pixels": "{{size}} px",
-      "download": "Télécharger le code QR"
+      "download": "Télécharger le code QR",
+      "downloadFailed": "Impossible de générer le code QR."
     }
   },
   "venueTheme": {
