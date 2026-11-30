@@ -111,7 +111,15 @@ function withMutatedLockfile(mutate, fn) {
     } finally {
       atomicWrite(LOCKFILE, original);
     }
-    expect(readFileSync(LOCKFILE).equals(original)).toBe(true);
+    if (!readFileSync(LOCKFILE).equals(original)) {
+      // Restore failure outranks any assertion error from `fn`: a dirty
+      // `pnpm-lock.yaml` poisons every later hash read in the checkout. The
+      // outranked error rides along as `cause` rather than being swallowed,
+      // exactly as `appendProbe` in `turbo-task-inputs.test.mjs` does.
+      throw new Error("failed to restore pnpm-lock.yaml byte-identically", {
+        cause: fnError,
+      });
+    }
     if (fnError) throw fnError;
     return result;
   });
@@ -133,33 +141,63 @@ function bumpImporterDependency(text, importer) {
   return text.slice(0, versionAt + 1) + bumped + text.slice(lineEnd);
 }
 
+/**
+ * `@mbe/scripts#test:coverage`'s hash, read on its own.
+ *
+ * Separate from `dryRun()` because this package is the exception to the rule
+ * above: four of its suites read `pnpm-lock.yaml` as DATA rather than as a
+ * dependency manifest, so for THIS package a lockfile-only change is a real
+ * input change and the hash must move.
+ */
+function scriptsHash() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "test:coverage", "--filter=@mbe/scripts", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  );
+  const task = JSON.parse(stdout).tasks.find((t) => t.task === "test:coverage");
+  if (!task) throw new Error("dry-run has no @mbe/scripts#test:coverage");
+  return task.hash;
+}
+
 describe("pnpm-lock.yaml is not a turbo globalDependencies entry", () => {
   it("is absent from the resolved global file inputs", () => {
     expect(withTurboProbeLock(dryRun).globalFiles).not.toContain("pnpm-lock.yaml");
   });
 
-  it("leaves every task hash untouched on a semantically inert lockfile edit", () => {
-    const before = withTurboProbeLock(dryRun);
-    const after = withMutatedLockfile(
-      (text) => `${text}\n# turbo lockfile probe\n`,
-      () => dryRun()
-    );
-    expect(after.probed).toBe(before.probed);
-    expect(after.unrelated).toBe(before.unrelated);
-  });
+  it(
+    "leaves every task hash untouched on a semantically inert lockfile edit",
+    { timeout: 120_000 },
+    () => {
+      const before = withTurboProbeLock(dryRun);
+      const after = withMutatedLockfile(
+        (text) => `${text}\n# turbo lockfile probe\n`,
+        () => dryRun()
+      );
+      expect(after.probed).toBe(before.probed);
+      expect(after.unrelated).toBe(before.unrelated);
+    }
+  );
 
-  it("still rotates every task hash on a root-importer dependency change", () => {
-    const before = withTurboProbeLock(dryRun);
-    const after = withMutatedLockfile(
-      (text) => bumpImporterDependency(text, "."),
-      () => dryRun()
-    );
-    expect(after.hashOfExternalDependencies).not.toBe(before.hashOfExternalDependencies);
-    expect(after.probed).not.toBe(before.probed);
-    expect(after.unrelated).not.toBe(before.unrelated);
-  });
+  it(
+    "still rotates every task hash on a root-importer dependency change",
+    { timeout: 120_000 },
+    () => {
+      const before = withTurboProbeLock(dryRun);
+      const after = withMutatedLockfile(
+        (text) => bumpImporterDependency(text, "."),
+        () => dryRun()
+      );
+      expect(after.hashOfExternalDependencies).not.toBe(before.hashOfExternalDependencies);
+      expect(after.probed).not.toBe(before.probed);
+      expect(after.unrelated).not.toBe(before.unrelated);
+    }
+  );
 
-  it("rotates only the package whose own dependency changed", () => {
+  it("rotates only the package whose own dependency changed", { timeout: 120_000 }, () => {
     const before = withTurboProbeLock(dryRun);
     const after = withMutatedLockfile(
       (text) => bumpImporterDependency(text, "packages/sentry"),
@@ -167,5 +205,76 @@ describe("pnpm-lock.yaml is not a turbo globalDependencies entry", () => {
     );
     expect(after.probed).not.toBe(before.probed);
     expect(after.unrelated).toBe(before.unrelated);
+  });
+});
+
+/**
+ * The exception that makes the change above safe, and the hole it opened
+ * before this suite caught it.
+ *
+ * `@mbe/scripts` holds four CVE-floor guards that read `pnpm-lock.yaml` as
+ * DATA: `fast-uri-override-floor.test.mjs`,
+ * `minimatch-glob-override-floor.test.mjs`,
+ * `http-cache-semantics-override.test.mjs` and
+ * `opentelemetry-api-override-pin.test.mjs`. Each greps the lockfile text for
+ * a resolution below its CVE floor. Removing the global entry took away the
+ * only input that hashed the lockfile into their task, and turbo's per-package
+ * `hashOfExternalDependencies` does NOT close the gap: it covers only that
+ * package's own dependency closure, and these guards assert about OTHER
+ * packages' resolutions.
+ *
+ * Demonstrated before the fix: inserting a lockfile-only `fast-uri@3.1.0:`
+ * entry under `packages:` (one new resolution, no importer line and no
+ * `package.json` change — what a re-resolution or an indirect security update
+ * writes) turns `fast-uri-override-floor.test.mjs` RED
+ * (`expected [ '3.1.0' ] to deeply equal []`) while
+ * `@mbe/scripts#test:coverage`'s hash stayed byte-identical at
+ * `08e9ffb845256c85`. The `test` job keys the turbogha remote cache on that
+ * task hash, so the previous commit's green would have replayed and the CVE
+ * floor would never have run against the vulnerable lockfile.
+ *
+ * `scripts/turbo.json` now lists `$TURBO_ROOT$/pnpm-lock.yaml` in `test` and
+ * `test:coverage` inputs, which restores the guard for the one package that
+ * needs it and leaves the other 27 `test:coverage` tasks cacheable.
+ */
+describe("the packages that read the lockfile as data still rehash on it", () => {
+  it(
+    "@mbe/scripts#test:coverage rotates on a lockfile-only resolution change",
+    { timeout: 120_000 },
+    () => {
+      const before = withTurboProbeLock(scriptsHash);
+      const after = withMutatedLockfile(
+        (text) => {
+          const at = text.indexOf("\npackages:\n") + "\npackages:\n".length;
+          if (at <= 0) throw new Error("lockfile has no packages: section");
+          return (
+            text.slice(0, at) +
+            "\n  fast-uri@3.1.0:\n    resolution: {integrity: sha512-probe==}\n" +
+            text.slice(at)
+          );
+        },
+        () => scriptsHash()
+      );
+      expect(after).not.toBe(before);
+    }
+  );
+});
+
+/**
+ * Patch CONTENT must be hashed by something.
+ *
+ * `pnpm` records a patch in the lockfile only as `patchedDependencies.<pkg>.hash`,
+ * and that field is not a turbo hash input — measured: changing it moved
+ * neither the global nor any per-task `hashOfExternalDependencies`. Root
+ * `package.json` names the patch's PATH, not its bytes. So before
+ * `patches/**` was added to `globalDependencies`, editing a patch and running
+ * `pnpm install` changed the installed dependency's CODE while every task
+ * replayed a cached green. The lockfile's bytes used to cover this
+ * incidentally; nothing else does.
+ */
+describe("patch content is a global hash input", () => {
+  it("resolves patches/** into the global file inputs", () => {
+    const files = withTurboProbeLock(dryRun).globalFiles;
+    expect(files.some((f) => f.startsWith("patches/"))).toBe(true);
   });
 });

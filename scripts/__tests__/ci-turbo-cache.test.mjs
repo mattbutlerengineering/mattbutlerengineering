@@ -14,11 +14,12 @@ const PARSED = loadWorkflow("ci.yml");
  *
  * `turbo.json` pins `cacheDir: ".turbo/cache"` (#3786); #4504 added an
  * `actions/cache` step that restores/saves that whole directory in each
- * turbo-orchestrated job, keyed on the `pnpm-lock.yaml` hash so a
- * lockfile-touching PR (a turbo `globalDependencies` entry) rotates the key
- * instead of restoring a stale cache across the change that invalidates
- * every task (see .claude/rules/gotchas.md § CI, the pnpm-lock.yaml cold-run
- * entry). That step stays as a cheap same-run bulk restore.
+ * turbo-orchestrated job, keyed on the `pnpm-lock.yaml` hash. That key dates
+ * from when the lockfile was a turbo `globalDependencies` entry, i.e. the
+ * change that invalidated every task; it is no longer one (#10009), so the
+ * key is now more pessimistic than it needs to be. Narrowing it needs its own
+ * measurement and is tracked on the #10009 ledger. That step stays as a cheap
+ * same-run bulk restore.
  *
  * #3388 activated real per-task remote caching (`turbo.json`'s
  * `remoteCache.enabled: true`) via `rharkor/caching-for-turbo` — a
