@@ -1226,6 +1226,39 @@
     "requestSha256": "1640bfe61c0a27a795d3f39cb91606d5bcbb6899ce7175a574e42fbe134bee7a",
     "responseSha256": "0d803ed07b49e7dd12dd72dbd49261bf709d92e153f81470976cd2f372191ce5"
   },
+  "reservationsEndpoints.list": {
+    "method": "GET",
+    "url": "/api/v1/reservations",
+    "request": {
+      "querystring": ["date", "guestId", "limit", "page", "status", "tableId", "venueId"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "13e5ea8b670a5fee6e621cf0a551274b54d9dcd9ab041b919f45d56c48521342",
+    "responseSha256": "3c15b956424dd8285f1876ce66075724e4c080e07ac2984b7826bcb56a021d40"
+  },
+  "reservationsEndpoints.getMine": {
+    "method": "GET",
+    "url": "/api/v1/reservations/me",
+    "request": {
+      "querystring": ["limit", "page"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "d70e76160aa256d5e762c803970e61a71849ba6576982e61cfd63a3c2ad8189f",
+    "responseSha256": "15e2a30b8f4a700268410d5d302dc50ef7aeddc89200662fa31a64760d764bf6"
+  },
+  "reservationsEndpoints.get": {
+    "method": "GET",
+    "url": "/api/v1/reservations/:id",
+    "request": {
+      "params": ["id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a6994ff5b638a3a8396a79170e0326cc00451a43d77fb4f5c66ff161f6adfeff",
+    "responseSha256": "dfc92b954ce920e5cf6929730850fc052153cdda340fc17a187571227de39d5e"
+  },
   "venueGroupEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/venues/groups",
