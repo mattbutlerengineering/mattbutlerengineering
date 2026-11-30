@@ -285,33 +285,19 @@ jobs:
   # Auto-close (#2958): when a later main CI run is green, close any open
   # watchdog issue whose culprit commit is now an ancestor of the green
   # run's head — main has recovered.
+  #
+  # The stale-revert sweep (#3691) shares this job rather than a second one
+  # (#10009): a revert PR asserts the repo is broken, so when main is fixed
+  # forward instead (the common case — 4 opened, 0 merged in the 2026-07-27 →
+  # 2026-08-02 window) nothing ever told the revert PR, and it sat open as a
+  # stale false signal (#3559 for 2.5 days). Both sweeps fire on the same
+  # green-main event and need the same checkout, workspace and CLI build —
+  # 50s of setup, measured, for two ~1.4s REST payloads — so they are one
+  # job. `workflow_dispatch` stays an escape hatch for the stale-revert
+  # sweep, so it can be run on demand rather than only after the next CI
+  # success; the recovery sweep is gated off it, because a manual dispatch
+  # asserts nothing about main being green.
   on-success:
-    runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
-        with:
-          fetch-depth: 0
-
-      - uses: ./.github/actions/setup-workspace
-
-      - name: Build CLI and its dependencies
-        run: pnpm build --filter @mbe/cli...
-
-      - name: Close recovered broken-main issues
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
-        run: node scripts/revert-watchdog.mjs close-recovered --sha "$SHA"
-
-  # Revert PR lifecycle (#3691): a revert PR asserts the repo is broken. When
-  # main is fixed forward instead (the common case — 4 opened, 0 merged in
-  # the 2026-07-27 → 2026-08-02 window), nothing ever told the revert PR. It
-  # sat open as a stale false signal (#3559 for 2.5 days). Runs on the same
-  # green-main event as on-success above, plus workflow_dispatch so it can be
-  # run on demand rather than only after the next CI success.
-  close-stale-reverts:
     runs-on: ubuntu-latest
     if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}
     steps:
@@ -325,7 +311,18 @@ jobs:
       - name: Build CLI and its dependencies
         run: pnpm build --filter @mbe/cli...
 
+      - name: Close recovered broken-main issues
+        if: ${{ github.event_name == 'workflow_run' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/revert-watchdog.mjs close-recovered --sha "$SHA"
+
+      # `!cancelled()` keeps the two sweeps independent, as the two jobs were:
+      # a failed recovery sweep must not suppress this one. It is not
+      # `continue-on-error` — either sweep failing still fails the job.
       - name: Close stale revert PRs
+        if: ${{ !cancelled() }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
