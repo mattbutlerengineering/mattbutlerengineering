@@ -27,7 +27,8 @@
    positioned inside the card's existing 1px border, so it takes no layout space. With no scope, or
    data-identity="none", the token is unset and the strip is transparent. */
 .card::before,
-.flat::before {
+.flat::before,
+.glass::before {
   content: "";
   position: absolute;
   inset-block: 0;
@@ -44,6 +45,8 @@
   composes: glass from "../../styles/surfaces.module.css";
   border-radius: var(--rialto-radius-soft);
   padding: var(--rialto-space-lg);
+  /* Anchors the identity edge strip (::before above), like .card and .flat. */
+  position: relative;
 }
 
 /* ── Subtle variant (minimal elevation) ──────── */
@@ -121,5 +124,16 @@
 @media (forced-colors: active) {
   .card {
     border: 1px solid CanvasText;
+  }
+
+  /* Forced colors repaints any non-transparent background as Canvas, which hides the identity edge.
+     Paint it CanvasText instead and let a mask built from the identity token keep it present only
+     when an identity is set (unset or "none": the mask is transparent, so nothing is drawn). The
+     chip keeps identity by frame shape and glyph. */
+  .card::before,
+  .flat::before,
+  .glass::before {
+    background: CanvasText;
+    mask: linear-gradient(var(--rialto-identity-edge, transparent) 0 0);
   }
 }

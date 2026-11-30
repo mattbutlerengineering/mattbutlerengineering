@@ -669,7 +669,7 @@
           "name": "identity",
           "type": "CardIdentity | undefined",
           "required": false,
-          "description": "The identity slot this card wears: sets `data-identity`, so the card's inline-start edge (and\nany chip inside) takes that slot's paint. Without it the card inherits the nearest\n`[data-identity]` scope above it; `\"none\"` draws no edge."
+          "description": "The identity slot this card wears: sets `data-identity`, so the card's inline-start edge (and\nany chip inside) takes that slot's paint. Without it the card inherits the nearest\n`[data-identity]` scope above it; `\"none\"` draws no edge. Works on every variant, including `glass`;\nunder forced colors the edge is drawn in `CanvasText`."
         }
       ],
       "slots": [
