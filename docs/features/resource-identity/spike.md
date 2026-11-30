@@ -91,7 +91,9 @@ Test redefined 2026-11-29 by the Owner: learned recall (two minutes on the label
 
 Cold attempt, Owner alone, 2026-11-29 (anecdote, one person, not the 5-tester pass): the chips looked good but did not identify their resources without labels. This is the expected cold result and does not fail the run.
 
-Learned-recall pass: NOT RUN — needs 5 human testers. No tester picks, scores or confused pairs exist; none are invented here. Per-resource pass (4 of 5) is unknown for all 21 resources, light and dark.
+Owner decision 2026-11-29: skip the tester pass ("Skip the tester") and start Milestone 2. The PRD's hide-the-text criterion therefore stays unproven and Verify must report it NOT RUN, never as a pass. A quiz page (`quiz.html`, spike branch only) exists if the pass is run later.
+
+Learned-recall pass: NOT RUN — skipped by the Owner; no tester picks, scores or confused pairs exist. No tester picks, scores or confused pairs exist; none are invented here. Per-resource pass (4 of 5) is unknown for all 21 resources, light and dark.
 
 ## (e) Card edge reuses the existing border width
 
