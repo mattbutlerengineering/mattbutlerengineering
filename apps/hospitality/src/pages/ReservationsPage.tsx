@@ -366,9 +366,13 @@ export function ReservationsPage() {
                 <tbody className={styles.tbody}>
                   {filteredReservations.map((reservation) => (
                     <tr key={reservation.id} {...identityProps("reservation")}>
-                      <td className={styles.td}>
-                        {formatReservationTime(reservation.startTime, fmt.locale, fmt.timeZone)} -{" "}
-                        {formatReservationTime(reservation.endTime, fmt.locale, fmt.timeZone)}
+                      <td className={`${styles.td} ${styles.tdTime}`}>
+                        <span className={styles.timeStamp}>
+                          {formatReservationTime(reservation.startTime, fmt.locale, fmt.timeZone)} -
+                        </span>{" "}
+                        <span className={styles.timeStamp}>
+                          {formatReservationTime(reservation.endTime, fmt.locale, fmt.timeZone)}
+                        </span>
                       </td>
                       <td className={styles.td}>
                         <ChipBeside resource="guest">
