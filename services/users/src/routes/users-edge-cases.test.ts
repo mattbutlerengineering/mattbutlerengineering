@@ -35,9 +35,11 @@ describe("User routes — edge cases", () => {
   let app: FastifyInstance;
 
   // buildApp() is a cold Fastify bootstrap (plugin registration, schema
-  // compile, route binding); no test here varies its options or env, and
-  // nothing in this suite accumulates per-request state (no rate limiter on
-  // these routes), so it's built once per suite instead of once per test.
+  // compile, route binding); no test here varies its options or env. The
+  // service's global rate limiter (packages/service-bootstrap) keys off
+  // request volume this 7-test suite never approaches, so sharing one app
+  // instance across tests can't change any outcome; built once per suite
+  // instead of once per test.
   beforeAll(async () => {
     process.env.AUTH_AUTHORITY = "https://test.auth0.com";
     process.env.AUTH_AUDIENCE = "https://api.test.com";
