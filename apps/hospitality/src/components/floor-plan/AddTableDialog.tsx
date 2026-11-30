@@ -197,6 +197,9 @@ export function AddTableDialog({
                 {...register("minCovers", {
                   valueAsNumber: true,
                   min: { value: 1, message: t("floorPlan.addTableDialog.minCoversMin") },
+                  validate: (value, values) =>
+                    value <= values.capacity ||
+                    t("floorPlan.addTableDialog.minCoversExceedsCapacity"),
                 })}
               />
             </div>

@@ -518,6 +518,7 @@
       "capacityMin": "La capacité doit être d'au moins 1.",
       "minCovers": "Convives minimum",
       "minCoversMin": "Le nombre minimum de convives doit être d'au moins 1.",
+      "minCoversExceedsCapacity": "Le nombre minimum de convives ne peut pas dépasser la capacité.",
       "shape": "Forme",
       "shapes": {
         "rectangle": "Rectangle",

@@ -509,6 +509,7 @@
       "capacityMin": "Capacity must be at least 1.",
       "minCovers": "Min Covers",
       "minCoversMin": "Min covers must be at least 1.",
+      "minCoversExceedsCapacity": "Min covers cannot exceed capacity.",
       "shape": "Shape",
       "shapes": {
         "rectangle": "Rectangle",
