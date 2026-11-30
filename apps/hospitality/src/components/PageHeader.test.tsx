@@ -196,6 +196,22 @@ describe("vertical spend above content (#6367 WO-3)", () => {
       expect(container.querySelector("svg")?.getAttribute("width")).toBe("32");
     });
 
+    it("keeps the header edge visible under forced colors in a system color", () => {
+      const edgeCss = readFileSync(
+        resolve(
+          dirname(fileURLToPath(import.meta.url)),
+          "../resource-identity/identity-edge.module.css"
+        ),
+        "utf-8"
+      );
+      const forced = /@media \(forced-colors: active\)\s*\{([\s\S]*?\n\})/.exec(edgeCss)?.[1] ?? "";
+      expect(forced).toContain(".edge::before");
+      expect(forced).toMatch(/background:\s*CanvasText/);
+      // .edge is only applied when the page names a resource, so the token is always set here and
+      // the mask needs no fallback (a fallback inside a gradient trips no-decorative-gradient).
+      expect(forced).toMatch(/mask:\s*linear-gradient\(var\(--rialto-identity-edge\)\s+0\s+0\)/);
+    });
+
     it("renders the resource chip beside the title and marks the edge", () => {
       const { container } = render(
         <PageResourceContext.Provider value="floorPlan">

@@ -17,3 +17,13 @@
   border-radius: 2px;
   background: var(--rialto-identity-edge, transparent);
 }
+
+/* Forced colors repaints a non-transparent background as Canvas, which hides the strip. Paint it
+   CanvasText and mask it by the edge token. .edge is applied only on a page that names a resource,
+   so the token is set here; the mask takes no fallback. The chip keeps identity by shape and glyph. */
+@media (forced-colors: active) {
+  .edge::before {
+    background: CanvasText;
+    mask: linear-gradient(var(--rialto-identity-edge) 0 0);
+  }
+}
