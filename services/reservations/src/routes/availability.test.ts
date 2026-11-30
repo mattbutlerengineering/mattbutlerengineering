@@ -254,6 +254,36 @@ describe("Availability Routes", () => {
       );
     });
 
+    it("pins the exact wire bodies of the slots 200 and 404", async () => {
+      vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
+      vi.mocked(availabilityService.generateTimeSlots).mockResolvedValueOnce([
+        { ...mockTimeSlots[0]!, service: { id: "vs-dinner", name: "Dinner" } },
+        mockTimeSlots[2]!,
+      ]);
+      const ok = await app.inject({
+        method: "GET",
+        url: "/api/v1/availability/venue-123?date=2024-02-15&partySize=4",
+        headers: { "x-auth-bypass": "true" },
+      });
+      expect(ok.statusCode).toBe(200);
+      // Exact body, no `service`: this route's response schema has never carried it.
+      expect(JSON.parse(ok.body)).toEqual({ data: [mockTimeSlots[0], mockTimeSlots[2]] });
+
+      vi.mocked(venueService.getById).mockResolvedValueOnce(null);
+      const missing = await app.inject({
+        method: "GET",
+        url: "/api/v1/availability/nope?date=2024-02-15&partySize=4",
+        headers: { "x-auth-bypass": "true" },
+      });
+      expect(missing.statusCode).toBe(404);
+      expect(JSON.parse(missing.body)).toEqual({
+        type: "about:blank",
+        title: "Not Found",
+        status: 404,
+        detail: "Venue not found",
+      });
+    });
+
     it("keeps a closed date's closure message in the response", async () => {
       vi.mocked(venueService.getById).mockResolvedValue(mockVenue);
       const closed = {

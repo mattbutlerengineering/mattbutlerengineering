@@ -69,8 +69,6 @@ import {
   WalkInBodySchema,
   CreateReservationBodySchema,
   UpdateReservationBodySchema,
-  AvailabilityQuerySchema,
-  AvailabilityDatesQuerySchema,
   BriefingQuerySchema,
   EventsStreamQuerySchema,
   TestEventBodySchema,
@@ -440,9 +438,6 @@ export const listMyReservationsQueryJsonSchema = toRequestJsonSchema(ListMyReser
 export const walkInBodyJsonSchema = toRequestJsonSchema(WalkInBodySchema);
 export const createReservationBodyJsonSchema = toRequestJsonSchema(CreateReservationBodySchema);
 export const updateReservationBodyJsonSchema = toRequestJsonSchema(UpdateReservationBodySchema);
-
-export const availabilityQueryJsonSchema = toRequestJsonSchema(AvailabilityQuerySchema);
-export const availabilityDatesQueryJsonSchema = toRequestJsonSchema(AvailabilityDatesQuerySchema);
 
 export const briefingQueryJsonSchema = toRequestJsonSchema(BriefingQuerySchema);
 
