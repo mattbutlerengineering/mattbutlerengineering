@@ -195,6 +195,29 @@ describe("tableService", () => {
       });
     });
 
+    it("rejects a minCovers above capacity when maxCovers is unset (#unseatable-table)", async () => {
+      await expect(
+        tableService.create({ name: "Too Small", capacity: 2, minCovers: 4 })
+      ).rejects.toMatchObject({ name: "AppError", statusCode: 400 });
+      expect(prisma.table.create).not.toHaveBeenCalled();
+    });
+
+    it("rejects a minCovers above an explicit maxCovers", async () => {
+      await expect(
+        tableService.create({ name: "Too Small", capacity: 6, minCovers: 4, maxCovers: 3 })
+      ).rejects.toMatchObject({ name: "AppError", statusCode: 400 });
+      expect(prisma.table.create).not.toHaveBeenCalled();
+    });
+
+    it("allows minCovers equal to the effective max", async () => {
+      const dbTable = makePrismaTable({ capacity: 2, minCovers: 2, maxCovers: null });
+      vi.mocked(prisma.table.create).mockResolvedValueOnce(dbTable as never);
+
+      await expect(
+        tableService.create({ name: "Two-top", capacity: 2, minCovers: 2 })
+      ).resolves.toMatchObject({ name: "Table 1" });
+    });
+
     it("uses defaults for optional fields", async () => {
       const dbTable = makePrismaTable({ minCovers: 1, maxCovers: null, location: null });
       vi.mocked(prisma.table.create).mockResolvedValueOnce(dbTable as never);
