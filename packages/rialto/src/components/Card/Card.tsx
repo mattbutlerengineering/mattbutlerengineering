@@ -6,7 +6,7 @@ import { cn } from "../../utils/class-composer";
 import styles from "./Card.module.css";
 
 /** The neutral identity slots (`data-identity` scopes in the identity tokens), or `none` to reset. */
-export type CardIdentity =
+type CardIdentity =
   | `${"place" | "seating" | "hours" | "rules" | "guest" | "queue" | "offering"}-${1 | 2 | 3}`
   | "none";
 

@@ -687,13 +687,6 @@
       ]
     },
     {
-      "name": "CardIdentity",
-      "description": "The neutral identity slots (`data-identity` scopes in the identity tokens), or `none` to reset.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": []
-    },
-    {
       "name": "Chalkboard",
       "description": "A stylized menu board rendered like a restaurant chalkboard. Composes with\n`ChalkboardSection` and `ChalkboardItem` subcomponents. Purely presentational\n— no interactivity, semantic HTML underneath the handwriting styling.",
       "importPath": "@mattbutlerengineering/rialto",

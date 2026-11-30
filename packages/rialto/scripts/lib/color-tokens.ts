@@ -152,7 +152,7 @@ export function assertSurfaceScopeParity(file: TokenGroup): void {
 }
 
 /** Modes every identity slot declares: base light and dark, plus their prefers-contrast: more values. */
-export const IDENTITY_SLOT_MODES = ["light", "dark", "light-more", "dark-more"] as const;
+const IDENTITY_SLOT_MODES = ["light", "dark", "light-more", "dark-more"] as const;
 
 /**
  * The `identity-scope` group of colors.identity.json, checked: every slot
