@@ -119,7 +119,7 @@ jobs:
       # Same pattern as e2e.yml (#10603) and apps-visual.yml (#10606); pinned
       # by scripts/__tests__/rialto-web-e2e-turbo-cache.test.mjs. Refs #10009.
       - name: Cache for Turbo
-        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
       - name: Restore turbo local cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -308,7 +308,7 @@ jobs:
       # rialto-web (13-21s). Same entry and rationale as the `visual` job
       # above; pinned by the same test. Refs #10009.
       - name: Cache for Turbo
-        uses: rharkor/caching-for-turbo@760158c05c47e7a764f78e9a22ca3b5a6ed8c52e # v2.5.2
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
       - name: Restore turbo local cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
