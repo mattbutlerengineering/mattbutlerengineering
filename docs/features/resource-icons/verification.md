@@ -130,3 +130,13 @@ Browser checks used Chromium via Playwright against the hospitality dev server (
 - **Glass docs:** `packages/rialto/docs/data-display.md` now says opaque, border and shine.
 - Still open: hide-the-text criterion NOT RUN (needs human testers, #10697); chip tooltip (#10684); card edges on plain elements (#10701 call 2, needs the Owner).
 - Repo checks on this branch: hospitality 579 files, 8163 tests; rialto 268 files, 4224 tests; rialto-catalog 19 files, 301 tests; typecheck clean in all three; `pnpm regen:check` and `pnpm check:knip` clean.
+
+## Addendum 2026-11-30 (browser walk of the merged result, 402451cd9)
+
+Chromium via Playwright, demo session plus `mockApi`, light and dark, 1280px and 375px; screenshots and measurements were kept outside the repo.
+
+- 404 under `/availability/`: PASS. Neutral header (no chip, no edge, `data-identity=none`); `/availability/closures` keeps its Closure chip and `rules-2` edge. Observation, not changed: the Availability sidebar panel on a 404 lists no sub-items.
+- Reservations rows and phone cards: PASS. The Guest chip leads the name in each desktop row; each phone card keeps the Guest chip, the Table chip and the Reservation scope; no clipping; no `main` overflow at 375px. On the phone card the Guest chip leads the whole title line (before the time), not directly the name; kept as designed.
+- Terminology in en-GB, fr-CA and en-US: PASS. 21 nodes, none outside its box or over its chip; smallest margin 9.1px (en-US, en-GB), 3.8px (fr-CA).
+- DEFECT FOUND AND FIXED: at 1280px the Reservations table scrolled 26px sideways (the two chips widened nowrap cells) and cut off the Actions header. Fix: table cell padding `space-lg` to `space-md`, long emails and notes wrap instead of widening the table. Measured `.tableWrapper` overflow before/after: 1280 demo data 26 to 0; 1280 long email and notes 409 to 0; 1100 demo data 206 to 6; 1100 long data 589 to 6. The 6px at 1100 remains (the nowrap Time column sets a 768px minimum). The phone cards were not re-measured; their component is untouched.
+- Unchanged: the hide-the-text pass is still NOT RUN (#10697); chip tooltips (#10684) and card edges on plain elements (#10701 call 2) are Owner calls.

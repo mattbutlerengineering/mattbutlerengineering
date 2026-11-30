@@ -377,7 +377,7 @@ export function ReservationsPage() {
                           </Text>
                         </ChipBeside>
                         {reservation.guestEmail && (
-                          <Text variant="caption" color="secondary">
+                          <Text variant="caption" color="secondary" className={styles.guestEmail}>
                             {reservation.guestEmail}
                           </Text>
                         )}
