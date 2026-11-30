@@ -1,5 +1,17 @@
 # @mattbutlerengineering/rialto
 
+## 3.2.0
+
+### Minor Changes
+
+- [#10691](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10691) [`f33c450`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/f33c450353635ed091f9e38f4881bbb5e9bd8a24) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add `Card` `identity` prop (a neutral identity slot or `none`) that sets `data-identity` on the card, and a 4px inline-start edge on `elevated` and `flat` cards painted from `--rialto-identity-edge` (transparent with no identity scope, so existing cards are unchanged and nothing shifts).
+
+- [#10691](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10691) [`f33c450`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/f33c450353635ed091f9e38f4881bbb5e9bd8a24) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add neutral identity slots: 21 `data-identity="<family>-<n>"` token scopes (place, seating, hours, rules, guest, queue, offering) setting `--rialto-identity-fill`, `-stroke`, `-glyph` and `-edge` for light, dark and `prefers-contrast: more`, plus `data-identity="none"` to reset. Add an `identity` icon category to the icon registry.
+
+### Patch Changes
+
+- [#10702](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10702) [`a3c6bf7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/a3c6bf7cc38ab2a759d68872cba0fb54994978a0) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `Card` `identity` now draws its 4px inline-start edge on the `glass` variant too (no layout shift), and under `forced-colors: active` the edge is painted in `CanvasText` instead of vanishing.
+
 ## 3.1.21
 
 ### Patch Changes
