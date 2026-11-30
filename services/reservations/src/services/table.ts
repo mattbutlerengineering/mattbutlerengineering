@@ -69,6 +69,11 @@ async function updateCovers(
       return toTable(table);
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) {
+        // P2025 is also raised for a nested connect to a missing floorPlan/section.
+        // Prisma raises both from its engine (no failed SQL), so the transaction is
+        // still usable: re-read to tell a lost race from a bad relation id.
+        const latest = await tx.table.findUnique({ where: { id } });
+        if (!latest || latest.updatedAt.getTime() === current.updatedAt.getTime()) return null;
         throw new AppError(
           "TABLE_CONCURRENT_UPDATE",
           409,

@@ -381,13 +381,37 @@ describe("tableService", () => {
     });
 
     it("rejects with 409 when the row changed between read and write", async () => {
-      vi.mocked(prisma.table.findUnique).mockResolvedValueOnce(makePrismaTable() as never);
+      vi.mocked(prisma.table.findUnique)
+        .mockResolvedValueOnce(makePrismaTable() as never)
+        .mockResolvedValueOnce(
+          makePrismaTable({ updatedAt: new Date("2026-05-01T12:00:05Z") }) as never
+        );
       vi.mocked(prisma.table.update).mockRejectedValueOnce({ code: "P2025" } as never);
 
       await expect(tableService.update("table-1", { minCovers: 2 })).rejects.toMatchObject({
         name: "AppError",
         statusCode: 409,
       });
+    });
+
+    it("returns null (not 409) when P2025 comes from a nonexistent floorPlan or section", async () => {
+      vi.mocked(prisma.table.findUnique)
+        .mockResolvedValueOnce(makePrismaTable() as never)
+        .mockResolvedValueOnce(makePrismaTable() as never);
+      vi.mocked(prisma.table.update).mockRejectedValueOnce({ code: "P2025" } as never);
+
+      await expect(
+        tableService.update("table-1", { capacity: 4, floorPlanId: "missing-plan" })
+      ).resolves.toBeNull();
+    });
+
+    it("returns null when the row is gone on the P2025 re-read", async () => {
+      vi.mocked(prisma.table.findUnique)
+        .mockResolvedValueOnce(makePrismaTable() as never)
+        .mockResolvedValueOnce(null as never);
+      vi.mocked(prisma.table.update).mockRejectedValueOnce({ code: "P2025" } as never);
+
+      await expect(tableService.update("table-1", { minCovers: 2 })).resolves.toBeNull();
     });
 
     it("returns null for P2025 (not found)", async () => {
