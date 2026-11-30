@@ -156,6 +156,28 @@ describe("NewReservationDialog live availability check", () => {
     expect(mockCheck).toHaveBeenLastCalledWith(expect.objectContaining({ selectedTableId: "t1" }));
   });
 
+  it("offers a way to pick another time after a closure refusal", () => {
+    mockCheck.mockReturnValue(CLOSED);
+    render(<NewReservationDialog {...props} />);
+    fill();
+    expect(screen.queryByRole("button", { name: /another table/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /another time/i }));
+    expect(screen.getByLabelText(/start time/i)).toHaveFocus();
+  });
+
+  it("offers a way to pick another table after a table refusal", () => {
+    mockCheck.mockReturnValue({
+      phase: "done",
+      verdict: { kind: "hard", reason: "conflict", message: "Table already booked." },
+    });
+    render(<NewReservationDialog {...props} />);
+    fill();
+    expect(screen.queryByRole("button", { name: /another time/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /another table/i }));
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).not.toBe(screen.getByRole("button", { name: /another table/i }));
+  });
+
   it("blocks booking when the selected table is blocked at that time", () => {
     mockCheck.mockReturnValue({
       phase: "done",

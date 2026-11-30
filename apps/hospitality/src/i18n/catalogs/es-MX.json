@@ -1195,6 +1195,8 @@
         "party_size": "por encima del tamaño máximo del grupo"
       },
       "hardHeading": "No se puede reservar: {{message}}",
+      "pickAnotherTime": "Elegir otro horario",
+      "pickAnotherTable": "Elegir otra mesa",
       "reasonLabel": "Motivo (obligatorio)",
       "reasonPlaceholder": "p. ej., cliente frecuente, la cocina estuvo de acuerdo",
       "bookWithOverride": "Reservar con excepción",
