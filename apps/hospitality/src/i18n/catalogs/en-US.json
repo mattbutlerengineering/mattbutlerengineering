@@ -351,6 +351,7 @@
   },
   "nav": {
     "label": "Dashboard navigation",
+    "backToMain": "Main menu",
     "sections": {
       "account": "Account",
       "admin": "Admin",

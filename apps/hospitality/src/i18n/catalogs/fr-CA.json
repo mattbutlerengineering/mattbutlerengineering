@@ -359,6 +359,7 @@
   },
   "nav": {
     "label": "Navigation du tableau de bord",
+    "backToMain": "Menu principal",
     "sections": {
       "account": "Compte",
       "admin": "Administration",

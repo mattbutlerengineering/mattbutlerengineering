@@ -3,8 +3,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./fixtures.js";
 
 /**
- * The Availability rail (#9944): every Availability screen as one tree, nested under the sidebar's
- * Availability item beside the open page, so a Manager sees how the rules and the floor plans
+ * The Availability rail (#9944): every Availability screen as one tree, in the sidebar's Availability panel
+ * beside the open page, so a Manager sees how the rules and the floor plans
  * relate while editing any of them, and reaches any screen in one click. The demo venue is `mockApi`'s.
  */
 
@@ -72,12 +72,39 @@ test.describe("Availability rail", () => {
     );
   });
 
-  test("sits under the sidebar's Availability item, so the tree reads as part of it", async ({
+  test("takes over the sidebar on Availability, and Main menu brings the full nav back", async ({
     mockedPage: page,
   }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto("availability");
-    const item = page.getByRole("listitem").filter({ has: rail(page) });
-    await expect(item.getByRole("button", { name: "Availability", exact: true })).toBeVisible();
+    const sidebar = page.getByRole("navigation", { name: "Dashboard navigation" });
+    const mainMenu = sidebar.getByRole("button", { name: "Main menu", exact: true });
+    const reservations = sidebar.getByRole("button", { name: "Reservations", exact: true });
+    const availability = sidebar.getByRole("button", { name: "Availability", exact: true });
+    await expect(mainMenu).toBeVisible();
+    await expect(rail(page)).toBeVisible();
+    await expect(reservations).toHaveCount(0);
+
+    await mainMenu.click();
+    await expect(reservations).toBeVisible();
+    await expect(rail(page)).toHaveCount(0);
+    await expect(availability).toHaveAttribute("aria-current", "true");
+    await expect(availability).toBeFocused();
+
+    await availability.click();
+    await expect(mainMenu).toBeVisible();
+    await expect(mainMenu).toBeFocused();
+    await expect(rail(page)).toBeVisible();
+  });
+
+  test("gives the full nav back on leaving Availability", async ({ mockedPage: page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("availability");
+    const sidebar = page.getByRole("navigation", { name: "Dashboard navigation" });
+    await sidebar.getByRole("button", { name: "Main menu", exact: true }).click();
+    await sidebar.getByRole("button", { name: "Menus", exact: true }).click();
+    await expect(page).toHaveURL(/\/menus$/);
+    await expect(sidebar.getByRole("button", { name: "Main menu", exact: true })).toHaveCount(0);
+    await expect(sidebar.getByRole("button", { name: "Reservations", exact: true })).toBeVisible();
   });
 });
