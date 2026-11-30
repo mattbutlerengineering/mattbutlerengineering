@@ -5,6 +5,7 @@ import type {
   UpdateTableRequest,
   PaginatedResponse,
 } from "@mbe/types";
+import { AppError } from "@mbe/types";
 import { paginate, toPaginationMeta, isPrismaNotFound } from "@mbe/database";
 import { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
@@ -76,6 +77,16 @@ export const tableService = {
   },
 
   async create(data: CreateTableRequest): Promise<Table> {
+    const minCovers = data.minCovers ?? 1;
+    const effectiveMax = data.maxCovers ?? data.capacity;
+    if (minCovers > effectiveMax) {
+      throw new AppError(
+        "TABLE_COVERS_INVALID",
+        400,
+        `minCovers (${minCovers}) cannot exceed the table's maximum covers (${effectiveMax}); the table would never fit any party.`
+      );
+    }
+
     const table = await prisma.table.create({
       data: {
         name: data.name,
