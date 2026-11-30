@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Heading } from "@mattbutlerengineering/rialto";
 import type { NavSection, NavItem } from "../nav-sections.js";
 import { useSubnavSlot } from "./availability/rail/subnav-slot.js";
 import type { NavAction } from "../nav-actions.js";
@@ -30,6 +31,33 @@ function ChevronIcon() {
       <polyline points="9 18 15 12 9 6" />
     </svg>
   );
+}
+
+function BackIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="15 18 9 12 15 6" />
+    </svg>
+  );
+}
+
+/**
+ * The element the Availability rail portals into. Its own component, so the slot's ref callback is
+ * the only thing here that touches the context, and `DashboardSidebar` can read it as a value.
+ */
+function SubnavPanel() {
+  const subnav = useSubnavSlot();
+  return <div ref={subnav?.setSlot} className={styles.drillPanel} />;
 }
 
 /* ── Helpers ──────────────────────────────────── */
@@ -75,7 +103,7 @@ export interface DashboardSidebarProps {
 
 /* ── Component ───────────────────────────────── */
 
-/** The item the Availability rail nests under, in both readiness states. */
+/** The item whose page the Availability rail replaces the sidebar with, in both readiness states. */
 const SUBNAV_HOSTS = ["availability"] as const;
 
 export function DashboardSidebar({
@@ -89,8 +117,13 @@ export function DashboardSidebar({
 }: DashboardSidebarProps) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState<Set<string>>(loadCollapsed);
-  // The Availability rail nests under the Availability item (#9944).
+  // On an Availability page the sidebar becomes the Availability rail's panel (#9944, #10645).
+  // `mainMenuAt` is the path where the user asked for the full nav instead; moving to any other
+  // path forgets it, so a new page drills back in.
   const subnav = useSubnavSlot();
+  const [mainMenuAt, setMainMenuAt] = useState<string | null>(null);
+  if (mainMenuAt !== null && mainMenuAt !== activePath) setMainMenuAt(null);
+  const focusAfterSwitchRef = useRef<"host" | "back" | null>(null);
   const itemIds = sections.flatMap((section) => section.items.map((item) => item.id));
   const subnavHost = SUBNAV_HOSTS.find((id) => itemIds.includes(id)) ?? null;
   // Under the host the rail's node is the page, so the host only holds it.
@@ -201,6 +234,42 @@ export function DashboardSidebar({
     [activeItemPath]
   );
 
+  const hostItem = sections
+    .flatMap((section) => section.items)
+    .find((item) => item.id === subnavHost);
+  const drilledIn =
+    subnav !== null && hostItem !== undefined && isItemActive(hostItem) && mainMenuAt === null;
+
+  // Move focus to the control that switches back, as the one just pressed is gone. A collapsed
+  // section hides the host item, so focus falls back to the sidebar's first control.
+  useEffect(() => {
+    const target = focusAfterSwitchRef.current;
+    const panel = sidebarRef.current;
+    if (!target || !panel) return;
+    focusAfterSwitchRef.current = null;
+    const selector = target === "host" ? "[data-nav-host]" : "[data-nav-back]";
+    (
+      panel.querySelector<HTMLElement>(selector) ??
+      panel.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+    )?.focus();
+  }, [drilledIn]);
+
+  const showMainMenu = () => {
+    focusAfterSwitchRef.current = "host";
+    setMainMenuAt(activePath);
+  };
+
+  // The host item, pressed on its own page in the full nav, opens its panel and keeps the drawer.
+  const handleHostClick = (item: NavItem) => {
+    if (mainMenuAt === null) {
+      handleItemClick(item.action);
+      return;
+    }
+    focusAfterSwitchRef.current = "back";
+    setMainMenuAt(null);
+    onAction(item.action);
+  };
+
   const rootClassName = `${styles.root} ${isMobileOpen ? styles.mobileOpen : ""}`;
 
   return (
@@ -212,94 +281,118 @@ export function DashboardSidebar({
 
       <nav ref={sidebarRef} className={rootClassName} aria-label={t("nav.label")}>
         {headerSlot}
-        <div className={styles.sections}>
-          {sections.map((section, sectionIndex) => {
-            // Collapse state is keyed by the locale-independent id, not the translated label.
-            const sectionKey = section.id ?? section.label ?? `section-${String(sectionIndex)}`;
+        {drilledIn && hostItem ? (
+          <div className={styles.sections}>
+            <button
+              className={styles.backButton}
+              onClick={showMainMenu}
+              data-nav-back=""
+              type="button"
+            >
+              <BackIcon />
+              {t("nav.backToMain")}
+            </button>
+            <Heading level={2} size={6} className={styles.drillTitle}>
+              {hostItem.label}
+            </Heading>
+            <SubnavPanel />
+          </div>
+        ) : (
+          <div className={styles.sections}>
+            {sections.map((section, sectionIndex) => {
+              // Collapse state is keyed by the locale-independent id, not the translated label.
+              const sectionKey = section.id ?? section.label ?? `section-${String(sectionIndex)}`;
 
-            // Unlabelled sections render flat (no collapsible header)
-            if (!section.label) {
+              // Unlabelled sections render flat (no collapsible header)
+              if (!section.label) {
+                return (
+                  <div key={sectionKey} className={styles.section}>
+                    <ul className={styles.sectionItemsFlat}>
+                      {section.items.map((item) => {
+                        const active = isItemActive(item);
+                        return (
+                          <li key={item.id} className={styles.navItem}>
+                            <button
+                              className={`${styles.navLink} ${active ? styles.navLinkActive : ""}`}
+                              onClick={() =>
+                                subnav && item.id === subnavHost
+                                  ? handleHostClick(item)
+                                  : handleItemClick(item.action)
+                              }
+                              aria-current={currentFor(item, active)}
+                              data-nav-host={subnav && item.id === subnavHost ? "" : undefined}
+                              type="button"
+                            >
+                              {item.label}
+                              {item.badge !== undefined && (
+                                <>
+                                  {" "}
+                                  <span className={styles.navBadge}>{item.badge}</span>
+                                </>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              }
+
+              // Named sections are collapsible
+              const isExpanded = !collapsed.has(sectionKey);
+
               return (
                 <div key={sectionKey} className={styles.section}>
-                  <ul className={styles.sectionItemsFlat}>
-                    {section.items.map((item) => {
-                      const active = isItemActive(item);
-                      return (
-                        <li key={item.id} className={styles.navItem}>
-                          <button
-                            className={`${styles.navLink} ${active ? styles.navLinkActive : ""}`}
-                            onClick={() => handleItemClick(item.action)}
-                            aria-current={currentFor(item, active)}
-                            type="button"
-                          >
-                            {item.label}
-                            {item.badge !== undefined && (
-                              <>
-                                {" "}
-                                <span className={styles.navBadge}>{item.badge}</span>
-                              </>
-                            )}
-                          </button>
-                          {subnav && item.id === subnavHost && (
-                            <div ref={subnav.setSlot} className={styles.subnav} />
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <button
+                    className={styles.sectionHeader}
+                    onClick={() => toggleSection(sectionKey)}
+                    aria-expanded={isExpanded}
+                    type="button"
+                  >
+                    <span
+                      className={`${styles.chevron} ${isExpanded ? styles.chevronExpanded : ""}`}
+                    >
+                      <ChevronIcon />
+                    </span>
+                    <span className={styles.sectionLabel}>{section.label}</span>
+                  </button>
+
+                  {isExpanded && (
+                    <ul className={styles.sectionItems}>
+                      {section.items.map((item) => {
+                        const active = isItemActive(item);
+                        return (
+                          <li key={item.id} className={styles.navItem}>
+                            <button
+                              className={`${styles.navLink} ${active ? styles.navLinkActive : ""}`}
+                              onClick={() =>
+                                subnav && item.id === subnavHost
+                                  ? handleHostClick(item)
+                                  : handleItemClick(item.action)
+                              }
+                              aria-current={currentFor(item, active)}
+                              data-nav-host={subnav && item.id === subnavHost ? "" : undefined}
+                              type="button"
+                            >
+                              {item.label}
+                              {item.badge !== undefined && (
+                                <>
+                                  {" "}
+                                  <span className={styles.navBadge}>{item.badge}</span>
+                                </>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </div>
               );
-            }
-
-            // Named sections are collapsible
-            const isExpanded = !collapsed.has(sectionKey);
-
-            return (
-              <div key={sectionKey} className={styles.section}>
-                <button
-                  className={styles.sectionHeader}
-                  onClick={() => toggleSection(sectionKey)}
-                  aria-expanded={isExpanded}
-                  type="button"
-                >
-                  <span className={`${styles.chevron} ${isExpanded ? styles.chevronExpanded : ""}`}>
-                    <ChevronIcon />
-                  </span>
-                  <span className={styles.sectionLabel}>{section.label}</span>
-                </button>
-
-                {isExpanded && (
-                  <ul className={styles.sectionItems}>
-                    {section.items.map((item) => {
-                      const active = isItemActive(item);
-                      return (
-                        <li key={item.id} className={styles.navItem}>
-                          <button
-                            className={`${styles.navLink} ${active ? styles.navLinkActive : ""}`}
-                            onClick={() => handleItemClick(item.action)}
-                            aria-current={currentFor(item, active)}
-                            type="button"
-                          >
-                            {item.label}
-                            {item.badge !== undefined && (
-                              <>
-                                {" "}
-                                <span className={styles.navBadge}>{item.badge}</span>
-                              </>
-                            )}
-                          </button>
-                          {subnav && item.id === subnavHost && (
-                            <div ref={subnav.setSlot} className={styles.subnav} />
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </div>
+            })}
+          </div>
+        )}
         {footerSlot && <div className={styles.footer}>{footerSlot}</div>}
       </nav>
     </>
