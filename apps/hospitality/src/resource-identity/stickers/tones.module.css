@@ -1,0 +1,100 @@
+/*
+ * The sticker palette. Ink and paper come from the chip (ResourceChip.module.css); "own" tones come from the chip's own
+ * identity slot; the rest are rialto's neon tokens. No colour is written here by value.
+ */
+.sticker {
+  fill: var(--sticker-paper);
+  stroke: var(--sticker-ink);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.own {
+  fill: color-mix(in oklab, var(--rialto-identity-stroke) 72%, var(--sticker-paper));
+}
+
+.deep {
+  fill: var(--rialto-identity-stroke);
+}
+
+.pale {
+  fill: color-mix(in oklab, var(--rialto-identity-stroke) 32%, var(--sticker-paper));
+}
+
+.ink {
+  fill: var(--sticker-ink);
+}
+
+.orange {
+  fill: var(--rialto-neon-orange);
+}
+
+.pink {
+  fill: var(--rialto-neon-pink);
+}
+
+.purple {
+  fill: var(--rialto-neon-purple);
+}
+
+.blue {
+  fill: var(--rialto-neon-blue);
+}
+
+.green {
+  fill: var(--rialto-neon-green);
+}
+
+.red {
+  fill: var(--rialto-neon-red);
+}
+
+/* An open line: outline only. */
+.line {
+  fill: none;
+}
+
+/* Inner detail, lighter than the outer outline. */
+.thin {
+  stroke-width: 1.1px;
+}
+
+/* A filled detail with no outline of its own. */
+.bare {
+  stroke: none;
+}
+
+/* A highlight stroke in paper. */
+.shine {
+  fill: none;
+  stroke: var(--sticker-paper);
+  stroke-width: 1.4px;
+}
+
+/* Strokes stay the same pixel width at every chip size, so a 20px sticker keeps a readable line. */
+.sticker * {
+  vector-effect: non-scaling-stroke;
+}
+
+/* The shadow copy: every drawn part in ink, open lines kept open. */
+.shadow {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.shadow :is(path, rect, circle, ellipse, polygon) {
+  vector-effect: non-scaling-stroke;
+}
+
+.shadow :is(path, rect, circle, ellipse, polygon):not(.line, .shine) {
+  fill: var(--sticker-ink);
+  stroke: var(--sticker-ink);
+}
+
+.shadow :is(path, rect, circle, ellipse, polygon):is(.line, .shine) {
+  fill: none;
+  stroke: var(--sticker-ink);
+}

@@ -6,44 +6,18 @@ import { fileURLToPath } from "node:url";
 const SRC = dirname(fileURLToPath(import.meta.url));
 
 /**
- * A resource's identity (slot, color, glyph) comes from one place: `resource-identity/`. Anywhere
+ * A resource's identity (slot, color, sticker) comes from one place: `resource-identity/`. Anywhere
  * else in the app, naming it by hand is how a resource ends up with two looks. The guard fails on
  *   - a literal `data-identity="..."` (a surface asks for a chip or `Card identity=`, it does not
  *     pick a slot). `data-identity="none"` is the neutral reset, not an identity, so it passes;
- *   - a read of a `--rialto-identity-*` custom property;
- *   - a registry glyph concept passed to `getIcon(...)` by name.
+ *   - a read of a `--rialto-identity-*` custom property.
  * `resource-identity/` itself and test files are exempt; rialto's `Card` lives in rialto, not here.
  */
 const IDENTITY_ATTRIBUTE = /data-identity\s*=\s*(?!["']?none["']?)/g;
 const IDENTITY_VARIABLE = /--rialto-identity/g;
-const GLYPH_CONCEPTS = [
-  "office-building",
-  "storefront",
-  "folded-map",
-  "panel-layout",
-  "crossed-cutlery",
-  "group-of-people",
-  "clock-face",
-  "sun",
-  "alarm-clock",
-  "calendar-heart",
-  "closed-door",
-  "scroll",
-  "person",
-  "ticket",
-  "footprints",
-  "hourglass",
-  "coins",
-  "armchair",
-  "concierge-bell",
-  "calendar-clock",
-  "app-window",
-];
-const GLYPH_LOOKUP = new RegExp(`getIcon\\(\\s*["'\`](?:${GLYPH_CONCEPTS.join("|")})["'\`]`, "g");
-
 /** What in `source` names an identity by hand. */
 function hardcodedIdentity(source: string): string[] {
-  return [IDENTITY_ATTRIBUTE, IDENTITY_VARIABLE, GLYPH_LOOKUP].flatMap((pattern) =>
+  return [IDENTITY_ATTRIBUTE, IDENTITY_VARIABLE].flatMap((pattern) =>
     [...source.matchAll(pattern)].map((match) => match[0])
   );
 }
@@ -74,12 +48,6 @@ describe("hardcodedIdentity", () => {
 
   it("fails a read of an identity custom property", () => {
     expect(hardcodedIdentity("a { color: var(--rialto-identity-stroke); }")).toHaveLength(1);
-  });
-
-  it("fails a registry glyph looked up by name, and passes other icons", () => {
-    expect(hardcodedIdentity(`getIcon("hourglass")`)).toHaveLength(1);
-    expect(hardcodedIdentity(`getIcon("save")`)).toEqual([]);
-    expect(hardcodedIdentity(`const sun = "sun"`)).toEqual([]);
   });
 });
 

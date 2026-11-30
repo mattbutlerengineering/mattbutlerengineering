@@ -75,7 +75,6 @@ describe("assertIdentityScopeParity", () => {
     identity: {
       fill: token("#111111"),
       stroke: token("#222222"),
-      glyph: token("#222222"),
       edge: token("#222222"),
     },
   });

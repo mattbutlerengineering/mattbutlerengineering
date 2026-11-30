@@ -7,7 +7,7 @@
  * the shipped values. Frame shape separation is the app registry's test
  * (rialto knows slots, not shapes).
  *
- *   - stroke and glyph vs chip fill and vs the surfaces behind: 3:1 (WCAG
+ *   - stroke vs chip fill and vs the surfaces behind: 3:1 (WCAG
  *     non-text), in light, dark and `prefers-contrast: more`.
  *   - different-family slots, and every slot vs error / warning / success /
  *     accent: OKLab distance above OKLAB_FLOOR. Same-family pairs are exempt
@@ -31,7 +31,6 @@ const MODES: readonly Mode[] = ["light", "dark", "light-more", "dark-more"];
 interface Paint {
   readonly fill: string;
   readonly stroke: string;
-  readonly glyph: string;
   readonly edge: string;
 }
 
@@ -47,7 +46,6 @@ function paint(slot: string, mode: Mode): Paint {
   return {
     fill: group["fill"]!.$value,
     stroke: group["stroke"]!.$value,
-    glyph: group["glyph"]!.$value,
     edge: group["edge"]!.$value,
   };
 }
@@ -124,7 +122,7 @@ describe("identity slots: structure", () => {
     }
   });
 
-  it("every slot declares fill, stroke, glyph and edge in all four modes", () => {
+  it("every slot declares fill, stroke and edge in all four modes", () => {
     for (const slot of slots) {
       for (const mode of MODES) {
         const p = paint(slot, mode);
@@ -138,13 +136,13 @@ describe.each(MODES)("identity slots: contrast (%s)", (mode) => {
   const theme = themeOf(mode);
   const surfaces = SURFACES[theme];
 
-  it.each(slots)("%s stroke and glyph reach 3:1 on the chip fill and the surfaces", (slot) => {
+  it.each(slots)("%s stroke reaches 3:1 on the chip fill and the surfaces", (slot) => {
     const p = paint(slot, mode);
     const mutedCard = mix(p.stroke, surfaces.elevated, 0.08);
     const backgrounds = [p.fill, surfaces.surface, surfaces.elevated, mutedCard].map((bg) =>
       resolveOn(bg, surfaces.surface)
     );
-    for (const fg of [p.stroke, p.glyph]) {
+    for (const fg of [p.stroke]) {
       for (const bg of backgrounds) {
         expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(NON_TEXT_MIN);
       }

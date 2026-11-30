@@ -314,6 +314,11 @@
       "name": "Showcase Landing (lazy chunk; the signed-out landing with the rialto Hero, SilkFlow and Letterboard chunks that only it uses; 5.74 kB measured)",
       "path": "dist/assets/ShowcaseLanding-*.js",
       "limit": "7 kB"
+    },
+    {
+      "name": "Resource Chip + stickers (shared lazy chunk)",
+      "path": "dist/assets/ResourceChip-*.js",
+      "limit": "2.7 kB"
     }
   ],
   "dependencies": {
