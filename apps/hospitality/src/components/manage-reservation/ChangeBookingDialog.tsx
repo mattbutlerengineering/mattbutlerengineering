@@ -27,6 +27,13 @@ const KNOWN_ERRORS = [
 ] as const;
 type KnownError = (typeof KNOWN_ERRORS)[number];
 
+/** Refusals whose copy tells the guest to contact the venue: offer a tel: link (ADR-044). */
+const CONTACT_VENUE_ERRORS: readonly string[] = [
+  "PARTY_SIZE_DEPOSIT_HELD",
+  "MODIFICATION_CUTOFF",
+  "PARTY_SIZE_CHANGE_TOO_LARGE",
+];
+
 function isKnownError(code: string): code is KnownError {
   return (KNOWN_ERRORS as readonly string[]).includes(code);
 }
@@ -155,7 +162,17 @@ export function ChangeBookingDialog({
           )}
 
           {status === "error" && (
-            <Alert variant="error">{t(`manageReservation.change.errors.${errorKey}`)}</Alert>
+            <Alert variant="error">
+              {t(`manageReservation.change.errors.${errorKey}`)}
+              {venue.phone && CONTACT_VENUE_ERRORS.includes(errorKey) ? (
+                <>
+                  {" "}
+                  <a href={`tel:${venue.phone}`}>
+                    {t("manageReservation.change.callVenue", { phone: venue.phone })}
+                  </a>
+                </>
+              ) : null}
+            </Alert>
           )}
 
           <div className={styles.actions}>
