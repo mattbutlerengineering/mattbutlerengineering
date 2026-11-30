@@ -92,6 +92,7 @@ export function NewReservationDialog({
   const { status, announce } = useStatusMessage();
 
   const panelRef = useRef<HTMLDivElement>(null);
+  const tableFieldRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -398,6 +399,14 @@ export function NewReservationDialog({
                 reason={overrideReason}
                 onReasonChange={setOverrideReason}
                 disabled={isLoading}
+                onPickAnotherTime={() =>
+                  panelRef.current?.querySelector<HTMLElement>('input[name="startTime"]')?.focus()
+                }
+                onPickAnotherTable={() =>
+                  tableFieldRef.current
+                    ?.querySelector<HTMLElement>("button, select, [tabindex], input")
+                    ?.focus()
+                }
               />
 
               <div>
@@ -428,13 +437,15 @@ export function NewReservationDialog({
               {availableTables.length === 0 ? (
                 <Text color="secondary">{t("newReservation.noTables", { size: partySize })}</Text>
               ) : (
-                <Select
-                  label={t("newReservation.table")}
-                  value={tableId}
-                  onChange={setTableId}
-                  disabled={isLoading}
-                  options={tableOptions}
-                />
+                <div ref={tableFieldRef}>
+                  <Select
+                    label={t("newReservation.table")}
+                    value={tableId}
+                    onChange={setTableId}
+                    disabled={isLoading}
+                    options={tableOptions}
+                  />
+                </div>
               )}
 
               <OccasionSeatingFields

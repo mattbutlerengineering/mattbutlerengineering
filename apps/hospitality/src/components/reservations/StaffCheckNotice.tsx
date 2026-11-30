@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Input, Text } from "@mattbutlerengineering/rialto";
+import { Button, Input, Text } from "@mattbutlerengineering/rialto";
 import type { StaffCheckResult } from "../../hooks/useStaffBookingCheck.js";
 import styles from "./NewReservationDialog.module.css";
 
@@ -8,7 +8,17 @@ interface StaffCheckNoticeProps {
   reason: string;
   onReasonChange: (reason: string) => void;
   disabled?: boolean;
+  /** Hard refusal about the time (closure, paused booking, outside service): move to the time field. */
+  onPickAnotherTime: () => void;
+  /** Hard refusal about the table (blocked, unavailable, clash): move to the table picker. */
+  onPickAnotherTable: () => void;
 }
+
+const TABLE_REASONS: ReadonlySet<string> = new Set([
+  "table_blocked",
+  "table_unavailable",
+  "conflict",
+]);
 
 /** What the live check says under the time field: progress, a soft-limit reason prompt, a hard block, or the fallback note. */
 export function StaffCheckNotice({
@@ -16,6 +26,8 @@ export function StaffCheckNotice({
   reason,
   onReasonChange,
   disabled,
+  onPickAnotherTime,
+  onPickAnotherTable,
 }: StaffCheckNoticeProps) {
   const { t } = useTranslation();
   const { phase, verdict } = check;
@@ -35,9 +47,23 @@ export function StaffCheckNotice({
     );
   }
   if (verdict?.kind === "hard") {
+    const isTableReason = TABLE_REASONS.has(verdict.reason);
     return (
       <div role="alert" className={styles.errorBanner}>
         {t("newReservation.check.hardHeading", { message: verdict.message })}
+        <div>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={disabled}
+            onClick={isTableReason ? onPickAnotherTable : onPickAnotherTime}
+          >
+            {isTableReason
+              ? t("newReservation.check.pickAnotherTable")
+              : t("newReservation.check.pickAnotherTime")}
+          </Button>
+        </div>
       </div>
     );
   }

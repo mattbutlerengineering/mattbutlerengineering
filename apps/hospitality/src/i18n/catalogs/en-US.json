@@ -1168,6 +1168,8 @@
         "party_size": "over the maximum party size"
       },
       "hardHeading": "Can't book: {{message}}",
+      "pickAnotherTime": "Pick another time",
+      "pickAnotherTable": "Pick another table",
       "reasonLabel": "Reason (required)",
       "reasonPlaceholder": "e.g. Regular, kitchen agreed",
       "bookWithOverride": "Book with override",

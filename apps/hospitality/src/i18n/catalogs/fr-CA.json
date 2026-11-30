@@ -1195,6 +1195,8 @@
         "party_size": "au-delà de la taille maximale du groupe"
       },
       "hardHeading": "Réservation impossible : {{message}}",
+      "pickAnotherTime": "Choisir une autre heure",
+      "pickAnotherTable": "Choisir une autre table",
       "reasonLabel": "Motif (obligatoire)",
       "reasonPlaceholder": "p. ex., client régulier, la cuisine est d’accord",
       "bookWithOverride": "Réserver avec dérogation",
