@@ -2713,13 +2713,13 @@
       "strandedTitle": "Estas reservaciones se quedarían sin servicio",
       "strandedClose": "Cerrar",
       "errors": {
-        "guests-notified": "Este cambio avisó a los comensales, así que no se puede deshacer.",
-        "already-reverted": "Este cambio ya se deshizo.",
-        "superseded": "Hay un cambio más reciente. Solo se puede deshacer el último cambio.",
-        "not-revertable": "Este cambio no se puede deshacer.",
-        "version-conflict": "La disponibilidad cambió desde entonces. Solo se puede deshacer el último cambio.",
+        "guests-notified": "Este cambio avisó a los comensales, así que no se puede deshacer. Para revertirlo, haz el cambio contrario.",
+        "already-reverted": "Este cambio ya se deshizo. Revisa tus horarios actuales para ver el resultado.",
+        "superseded": "Hay un cambio más reciente. Solo se puede deshacer el último cambio. Abre el Historial para encontrarlo.",
+        "not-revertable": "Este cambio no se puede deshacer. Para revertirlo, haz el cambio contrario.",
+        "version-conflict": "La disponibilidad cambió desde entonces. Solo se puede deshacer el último cambio. Abre el Historial para encontrarlo.",
         "stranded-bookings": "Al deshacerlo, quedarían reservaciones existentes sin servicio.",
-        "invalid-config": "Este cambio ya no se puede deshacer con tus horarios actuales."
+        "invalid-config": "Este cambio ya no se puede deshacer con tus horarios actuales. Edita tus horarios para hacer el cambio a mano."
       }
     },
     "conflict": {

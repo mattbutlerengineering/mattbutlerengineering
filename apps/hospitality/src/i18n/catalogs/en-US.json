@@ -2650,13 +2650,13 @@
       "strandedTitle": "These bookings would lose their service",
       "strandedClose": "Close",
       "errors": {
-        "guests-notified": "This change told guests, so it can’t be undone.",
-        "already-reverted": "This change was already undone.",
-        "superseded": "A newer change exists. Only the latest change can be undone.",
-        "not-revertable": "This change can’t be undone.",
-        "version-conflict": "Availability has changed since then. Only the latest change can be undone.",
+        "guests-notified": "This change told guests, so it can’t be undone. To reverse it, make the opposite change.",
+        "already-reverted": "This change was already undone. Check your current hours to see the result.",
+        "superseded": "A newer change exists. Only the latest change can be undone. Open History to find it.",
+        "not-revertable": "This change can’t be undone. To reverse it, make the opposite change.",
+        "version-conflict": "Availability has changed since then. Only the latest change can be undone. Open History to find it.",
         "stranded-bookings": "Undoing this would leave existing bookings without service.",
-        "invalid-config": "This change can no longer be undone against your current hours."
+        "invalid-config": "This change can no longer be undone against your current hours. Edit your hours to make the change by hand."
       }
     },
     "conflict": {
