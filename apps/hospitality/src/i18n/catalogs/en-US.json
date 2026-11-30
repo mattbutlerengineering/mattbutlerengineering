@@ -1619,6 +1619,7 @@
       "confirm": "Confirm change",
       "confirming": "Changing…",
       "slotsFailed": "We couldn't load available times. Please try again.",
+      "callVenue": "Call {{phone}}",
       "errors": {
         "SLOT_UNAVAILABLE": "That time was just taken. Your original booking is unchanged — please pick another time.",
         "HOLD_EXPIRED": "Your hold expired. Your original booking is unchanged — please pick a time again.",

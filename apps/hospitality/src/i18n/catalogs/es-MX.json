@@ -1657,6 +1657,7 @@
       "confirm": "Confirmar cambio",
       "confirming": "Cambiando…",
       "slotsFailed": "No pudimos cargar los horarios disponibles. Inténtalo de nuevo.",
+      "callVenue": "Llamar al {{phone}}",
       "errors": {
         "SLOT_UNAVAILABLE": "Ese horario acaba de ocuparse. Tu reservación original no cambió; elige otro horario.",
         "HOLD_EXPIRED": "Tu apartado expiró. Tu reservación original no cambió; elige un horario de nuevo.",

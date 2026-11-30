@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import type { ManagedReservation, ManagedReservationVenue } from "@mbe/api-client";
 import { ChangeBookingDialog } from "./ChangeBookingDialog.js";
@@ -154,5 +154,36 @@ describe("ChangeBookingDialog", () => {
     fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(pattern);
+  });
+
+  it.each(["PARTY_SIZE_DEPOSIT_HELD", "PARTY_SIZE_CHANGE_TOO_LARGE", "MODIFICATION_CUTOFF"])(
+    "offers a tel: link to the venue for %s when the venue has a phone",
+    async (code) => {
+      mockModifyManaged.mockRejectedValueOnce(problem(409, code));
+      setup({ venue: { ...venue, phone: "+1 555 0100" } });
+      await pickSlot();
+      fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+      const alert = await screen.findByRole("alert");
+      const link = within(alert).getByRole("link", { name: /\+1 555 0100/ });
+      expect(link.getAttribute("href")).toBe("tel:+1 555 0100");
+    }
+  );
+
+  it("shows no contact link when the venue has no phone", async () => {
+    mockModifyManaged.mockRejectedValueOnce(problem(409, "PARTY_SIZE_DEPOSIT_HELD"));
+    setup();
+    await pickSlot();
+    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).queryByRole("link")).toBeNull();
+  });
+
+  it("shows no contact link for errors that do not ask the guest to call", async () => {
+    mockModifyManaged.mockRejectedValueOnce(problem(409, "SLOT_UNAVAILABLE"));
+    setup({ venue: { ...venue, phone: "+1 555 0100" } });
+    await pickSlot();
+    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).queryByRole("link")).toBeNull();
   });
 });
