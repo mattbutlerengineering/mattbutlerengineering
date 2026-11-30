@@ -77,6 +77,18 @@ describe("RegularsClubPanel", () => {
     );
   });
 
+  it("rejects a malformed email before calling the API", async () => {
+    const user = userEvent.setup();
+    render(<RegularsClubPanel />);
+
+    await user.type(screen.getByLabelText("Name"), "Cara");
+    await user.type(screen.getByLabelText("Email"), "not-an-email");
+    await user.click(screen.getByRole("button", { name: "Send invitation" }));
+
+    expect(screen.getByText("Please enter a valid email address")).toBeInTheDocument();
+    expect(mockInvite).not.toHaveBeenCalled();
+  });
+
   it("shows the server's reason when the invitation email fails", async () => {
     mockInvite.mockRejectedValue(
       new ApiClientError(

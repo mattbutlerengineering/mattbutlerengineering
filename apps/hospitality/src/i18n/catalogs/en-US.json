@@ -1280,6 +1280,7 @@
       "description": "Invite guests by email. Each member gets a personal booking link you can revoke any time.",
       "name": "Name",
       "email": "Email",
+      "invalidEmail": "Please enter a valid email address",
       "invite": "Send invitation",
       "sending": "Sending...",
       "sent": "Invitation sent to {{email}}",
