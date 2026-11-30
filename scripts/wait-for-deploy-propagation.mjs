@@ -14,13 +14,20 @@
  *
  * It is a WAIT, never a GATE: it exits 0 whatever it sees, so the probe steps
  * that follow stay the only thing that can fail these jobs. A url that is
- * unreachable for the whole budget costs the same 30s it costs today and then
+ * unready for the whole budget costs the same 30s it costs today and then
  * runs the same probe.
  *
  * Usage:
  *   node scripts/wait-for-deploy-propagation.mjs \
- *     --url https://example.com/ [--url ...] \
+ *     --url https://example.com/ [--expect <substring>] [--url ...] \
  *     [--max-wait-secs 30] [--interval-secs 3]
+ *
+ * `--expect` attaches to the `--url` before it. Pass each url the SAME
+ * pattern the probe step will apply to it: without the pattern a 200 with the
+ * wrong body classifies `healthy` here and `pattern-mismatch` there, which
+ * would end the wait before the endpoint the probe accepts is actually up.
+ * `scripts/__tests__/post-deploy-check-workflow.test.mjs` pins that every
+ * endpoint the smoke job probes is polled here with its pattern.
  */
 
 import { fileURLToPath } from "node:url";
@@ -32,45 +39,51 @@ const DEFAULT_INTERVAL_MS = 3_000;
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * `healthy` is deliberately the only ready state, a stricter bar than the
- * smoke test's own `healthy || degraded` pass: anything else keeps waiting,
- * so no classification can make this wait shorter than today's sleep.
+ * `healthy` is the only ready state. Given the probe's own pattern (above),
+ * that makes this bar a strict subset of the smoke test's `healthy ||
+ * degraded` pass: every readiness answer the probe would reject keeps
+ * waiting, so no classification can end the wait earlier than the probe's own
+ * verdict would allow.
  */
 const isReady = (result) => result?.status === "healthy";
 
+/** A bare string is shorthand for a url with no expected pattern. */
+const asTarget = (target) => (typeof target === "string" ? { url: target } : target);
+
 /**
- * Probe every url until all of them are ready, or until `maxWaitMs` of
+ * Probe every target until all of them are ready, or until `maxWaitMs` of
  * waiting has been spent. Never throws: a probe that rejects counts as
  * not ready.
  *
- * @param {string[]} urls
+ * @param {Array<string | {url: string, pattern?: string}>} targets
  * @param {{
  *   maxWaitMs?: number,
  *   intervalMs?: number,
- *   checkFn?: (url: string) => Promise<{ status: string }>,
+ *   checkFn?: (target: {url: string, pattern?: string}) => Promise<{ status: string }>,
  *   sleepFn?: (ms: number) => Promise<void>,
  *   nowFn?: () => number,
  * }} [options]
  * @returns {Promise<{ ready: boolean, attempts: number, waitedMs: number, unready: string[] }>}
  */
-export async function waitForPropagation(urls, options = {}) {
+export async function waitForPropagation(targets, options = {}) {
   const {
     maxWaitMs = DEFAULT_MAX_WAIT_MS,
     intervalMs = DEFAULT_INTERVAL_MS,
-    checkFn = (url) => checkEndpoint("readiness", url),
+    checkFn = ({ url, pattern }) => checkEndpoint("readiness", url, { pattern }),
     sleepFn = defaultSleep,
     nowFn = () => Date.now(),
   } = options;
 
+  const list = targets.map(asTarget);
   const startedAt = nowFn();
   let attempts = 0;
 
   for (;;) {
     attempts += 1;
     const results = await Promise.all(
-      urls.map((url) => checkFn(url).catch(() => ({ status: "unreachable" })))
+      list.map((target) => checkFn(target).catch(() => ({ status: "unreachable" })))
     );
-    const unready = urls.filter((_url, i) => !isReady(results[i]));
+    const unready = list.filter((_target, i) => !isReady(results[i])).map((target) => target.url);
 
     if (unready.length === 0) {
       return { ready: true, attempts, waitedMs: nowFn() - startedAt, unready: [] };
@@ -84,35 +97,60 @@ export async function waitForPropagation(urls, options = {}) {
   }
 }
 
-function readFlags(args) {
-  const urls = [];
-  let maxWaitSecs = DEFAULT_MAX_WAIT_MS / 1000;
-  let intervalSecs = DEFAULT_INTERVAL_MS / 1000;
+/**
+ * Same contract as `numericFlag` in check-api-surface-invariants.mjs: a
+ * non-finite or negative value falls back rather than poisoning the budget.
+ * Without this, `--max-wait-secs abc` makes `maxWaitMs` NaN, `remainingMs`
+ * NaN, `NaN <= 0` false and `setTimeout(_, NaN)` ~1ms -- an unbounded probe
+ * loop in a script whose whole contract is that it is bounded.
+ *
+ * @param {string[]} args
+ * @param {string} flag
+ * @param {number} fallback
+ * @returns {number}
+ */
+export function numericFlag(args, flag, fallback) {
+  const raw = args.includes(flag) ? Number(args[args.indexOf(flag) + 1]) : NaN;
+  return Number.isFinite(raw) && raw >= 0 ? raw : fallback;
+}
 
+/**
+ * Pure: `--url <u>` starts a target, `--expect <p>` attaches a pattern to the
+ * target before it. An `--expect` with no preceding `--url` is ignored.
+ *
+ * @param {string[]} args
+ * @returns {Array<{url: string, pattern?: string}>}
+ */
+export function parseTargets(args) {
+  const targets = [];
   for (let i = 0; i < args.length; i += 1) {
-    if (args[i] === "--url" && args[i + 1]) urls.push(args[++i]);
-    else if (args[i] === "--max-wait-secs" && args[i + 1]) maxWaitSecs = Number(args[++i]);
-    else if (args[i] === "--interval-secs" && args[i + 1]) intervalSecs = Number(args[++i]);
+    if (args[i] === "--url" && args[i + 1]) targets.push({ url: args[++i] });
+    else if (args[i] === "--expect" && args[i + 1] && targets.length > 0) {
+      targets[targets.length - 1].pattern = args[++i];
+    }
   }
-  return { urls, maxWaitSecs, intervalSecs };
+  return targets;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { urls, maxWaitSecs, intervalSecs } = readFlags(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const targets = parseTargets(args);
 
-  if (urls.length === 0) {
+  if (targets.length === 0) {
     process.stdout.write("no --url given; nothing to wait for\n");
     process.exit(0);
   }
 
-  const result = await waitForPropagation(urls, {
-    maxWaitMs: maxWaitSecs * 1000,
-    intervalMs: intervalSecs * 1000,
+  const result = await waitForPropagation(targets, {
+    maxWaitMs: numericFlag(args, "--max-wait-secs", DEFAULT_MAX_WAIT_MS / 1000) * 1000,
+    intervalMs: numericFlag(args, "--interval-secs", DEFAULT_INTERVAL_MS / 1000) * 1000,
   });
   const probes = result.attempts === 1 ? "1 probe" : `${result.attempts} probes`;
 
   if (result.ready) {
-    process.stdout.write(`ready after ${probes} (${result.waitedMs}ms waited)\n`);
+    process.stdout.write(
+      `ready after ${probes} (${result.waitedMs}ms waited, ${targets.length} url(s))\n`
+    );
   } else {
     process.stdout.write(
       `not ready after ${probes} and ${result.waitedMs}ms: ${result.unready.join(", ")}\n` +

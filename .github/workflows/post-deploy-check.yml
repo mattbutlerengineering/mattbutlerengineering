@@ -44,15 +44,20 @@ jobs:
       # fires this workflow has already completed -- `workflow_run` is typed
       # `completed` -- so the wait is only a cushion for an edge still
       # mid-rollout. wait-for-deploy-propagation.mjs pays exactly that cushion
-      # and no more: it returns as soon as both origins answer healthy, keeps
+      # and no more: it returns as soon as every endpoint the probe below will
+      # check answers healthy under that endpoint's own expected pattern, keeps
       # retrying for the full 30s when one does not, and exits 0 either way,
       # so this step can no more fail the job than `sleep` could. The probes
       # below remain the only gate, on the same endpoints as before.
       - name: Wait for deploy propagation
         run: |
           node scripts/wait-for-deploy-propagation.mjs \
-            --url "https://mattbutlerengineering.com/" \
-            --url "https://api.mattbutlerengineering.com/health" \
+            --url "https://mattbutlerengineering.com" --expect "<html" \
+            --url "https://mattbutlerengineering.com/shipped" --expect "<html" \
+            --url "https://mattbutlerengineering.com/hospitality/" --expect "<html" \
+            --url "https://mattbutlerengineering.github.io/mattbutlerengineering/" --expect "<html" \
+            --url "https://api.mattbutlerengineering.com/api/v1/users/health" --expect "status" \
+            --url "https://api.mattbutlerengineering.com/health" --expect "ok" \
             --max-wait-secs 30 \
             --interval-secs 3
 
@@ -219,7 +224,7 @@ jobs:
       - name: Wait for deploy propagation
         run: |
           node scripts/wait-for-deploy-propagation.mjs \
-            --url "https://api.mattbutlerengineering.com/health" \
+            --url "https://api.mattbutlerengineering.com/health" --expect "ok" \
             --max-wait-secs 30 \
             --interval-secs 3
 
