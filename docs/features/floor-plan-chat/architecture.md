@@ -130,7 +130,7 @@ PNG, JPEG, WebP, at most 10 MB. The bytes live in the request buffer in the agen
 
 ### Daily budget
 
-Image import has its **own daily budget of $2 per UTC day**, read from a new env var in the import route (for example `GEN_IMPORT_DAILY_BUDGET_USD`, default `2`), tracked in its own spend window, and separate from the shared `GEN_DAILY_CEILING_USD` ($0.50 per day by default, `gen-spend-ceiling.ts`), which is unchanged. The per-import cap stays $0.10. Imports therefore cannot shut off the onboarding chat or the assistant, and chat traffic cannot use up the import budget. Implement picks the spend-window key (a distinct scope on the existing `gen_spend_windows` helper if it supports one, else a small sibling) and tests it first.
+Image import has its **own daily budget of $2 per UTC day**, read from a new env var in the import route (for example `GEN_IMPORT_DAILY_CEILING_USD`, default `2`), tracked in its own spend window, and separate from the shared `GEN_DAILY_CEILING_USD` ($0.50 per day by default, `gen-spend-ceiling.ts`), which is unchanged. The per-import cap stays $0.10. Imports therefore cannot shut off the onboarding chat or the assistant, and chat traffic cannot use up the import budget. Implement picks the spend-window key (a distinct scope on the existing `gen_spend_windows` helper if it supports one, else a small sibling) and tests it first.
 
 ## Stack & dependencies
 

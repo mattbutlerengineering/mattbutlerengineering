@@ -95,7 +95,7 @@ Nothing demonstrable ships here. The Owner settled partial apply, scope, the sea
 - [ ] **Cost plumbing changes** — extract `enforceSpendCeiling` into `services/gen-spend-guard.ts` (the factory imports it back); keep `logGenCost` and `genCostMicroUsd` on the configured model (no `modelId` or pricing argument). (tracker: #10620)
   - Accept: existing gen route tests pass unchanged; new tests show the import label logs `GEN_MODEL_ID` with the import cost label
   - Blocked by: —
-- [ ] **Own daily budget for image import** — a new env var read in the import route (for example `GEN_IMPORT_DAILY_BUDGET_USD`, default 2) with its own spend window, separate from `GEN_DAILY_CEILING_USD` ($0.50 per day), which stays unchanged; the per-import cap stays $0.10. (tracker: #10620)
+- [ ] **Own daily budget for image import** — a new env var read in the import route (for example `GEN_IMPORT_DAILY_CEILING_USD`, default 2) with its own spend window, separate from `GEN_DAILY_CEILING_USD` ($0.50 per day), which stays unchanged; the per-import cap stays $0.10. (tracker: #10620)
   - Accept: a test written first shows imports blocked with a 503 `gen-import-budget-reached` once $2 per day is spent, import spend does not count toward the shared ceiling, shared-ceiling spend does not count toward the import budget, and the shared ceiling default is untouched
   - Blocked by: **Cost plumbing changes**
 - [ ] **Add the 10 MB body limit and pre-model checks to `POST /api/gen/floor-plan-import`** — raw body parser for `image/png`, `image/jpeg`, `image/webp`, route-level `bodyLimit` of 10 MB, plan read with the caller's token, content-type allow-list, magic-byte check, size check. (tracker: #10620)
