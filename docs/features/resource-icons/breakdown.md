@@ -12,6 +12,8 @@ assumptions:
 
 # Breakdown: Resource identity (icon and color per resource)
 
+> **Superseded in part by [ADR-045](../../adr/ADR-045-resource-icons-are-hand-drawn-stickers-painted-from-tokens.md).** The chip is now a frameless, hand-drawn sticker. Frame shapes, lucide glyphs, the `identity` icon category and `--rialto-identity-stroke-width` / `--rialto-identity-glyph` described below no longer exist. Slots, page tint and the `Card` edge are unchanged.
+
 Progress lives in the checkboxes below. Implement checks items off as their
 acceptance criteria are met. Every item is test-first: the named failing test is
 written and seen RED before any implementation. Every item that touches code

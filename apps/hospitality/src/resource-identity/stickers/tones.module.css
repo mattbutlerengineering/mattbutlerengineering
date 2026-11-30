@@ -5,7 +5,7 @@
 .sticker {
   fill: var(--sticker-paper);
   stroke: var(--sticker-ink);
-  stroke-width: 2.2;
+  stroke-width: 1.5px;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
@@ -57,7 +57,7 @@
 
 /* Inner detail, lighter than the outer outline. */
 .thin {
-  stroke-width: 1.6;
+  stroke-width: 1.1px;
 }
 
 /* A filled detail with no outline of its own. */
@@ -69,5 +69,32 @@
 .shine {
   fill: none;
   stroke: var(--sticker-paper);
-  stroke-width: 2;
+  stroke-width: 1.4px;
+}
+
+/* Strokes stay the same pixel width at every chip size, so a 20px sticker keeps a readable line. */
+.sticker * {
+  vector-effect: non-scaling-stroke;
+}
+
+/* The shadow copy: every drawn part in ink, open lines kept open. */
+.shadow {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.shadow :is(path, rect, circle, ellipse, polygon) {
+  vector-effect: non-scaling-stroke;
+}
+
+.shadow :is(path, rect, circle, ellipse, polygon):not(.line, .shine) {
+  fill: var(--sticker-ink);
+  stroke: var(--sticker-ink);
+}
+
+.shadow :is(path, rect, circle, ellipse, polygon):is(.line, .shine) {
+  fill: none;
+  stroke: var(--sticker-ink);
 }

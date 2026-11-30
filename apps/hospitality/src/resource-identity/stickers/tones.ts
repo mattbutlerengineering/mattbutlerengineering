@@ -20,4 +20,5 @@ export type ToneName =
   | "line"
   | "thin"
   | "bare"
-  | "shine";
+  | "shine"
+  | "shadow";

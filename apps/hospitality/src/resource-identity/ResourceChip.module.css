@@ -8,9 +8,4 @@
   /* Read here, outside the sticker's forced palette, so ink and paper follow the page's theme. */
   --sticker-ink: var(--rialto-text-primary);
   --sticker-paper: var(--rialto-surface-elevated);
-
-  /* The sticker's hard offset shadow, in the ink colour, two grid units right and two and a half down. */
-  filter: drop-shadow(
-    calc(var(--sticker-unit) * 2) calc(var(--sticker-unit) * 2.5) 0 var(--sticker-ink)
-  );
 }

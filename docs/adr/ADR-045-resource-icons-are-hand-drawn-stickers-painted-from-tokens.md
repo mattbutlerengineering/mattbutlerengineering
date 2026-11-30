@@ -22,9 +22,9 @@ The set that was accepted (#10729) changed the idea, not the paths. The Owner ch
 **Drawing rules.**
 
 1. **Hand-drawn, one per resource.** Each resource has one drawing in `apps/hospitality/src/resource-identity/stickers/`, listed in `STICKERS: Record<ResourceId, …>` so a missing resource fails `tsc`. No icon library supplies a resource icon.
-2. **One grid and one line.** Stickers are drawn on a 48 unit grid. The outer outline is 2.2 units and inner detail is 1.6, both with round joins. Nothing in a drawing is thinner than 1.6 units.
+2. **One grid, constant pixel lines.** Stickers are drawn on a 48 unit grid. Strokes do not scale with the chip: the outer outline is 1.5px and inner detail is 1.1px at every chip size, with round joins (`vector-effect: non-scaling-stroke`). Nothing in a drawing is thinner than the inner detail.
 3. **No frame.** The object's own silhouette is the mark. A sticker never sits inside a circle, square, hexagon or badge.
-4. **Hard shadow from the chip.** `ResourceChip` adds the shadow, 2 units right and 2.5 down in the ink colour, scaled with the chip size. A drawing never draws its own shadow.
+4. **Hard shadow from the chip.** `ResourceChip` draws the shadow as the sticker again in ink, offset 2 units right and 2.5 down inside the svg. It scales with the rendered size at every breakpoint and needs no CSS filter. A drawing never draws its own shadow.
 5. **Colour only through tone classes.** A drawing names tones (`own`, `pale`, `deep`, `orange`, `blue`, and so on) through `tone()`. The tones resolve to the resource's own identity slot and to rialto's `--rialto-neon-*` tokens. A drawing holds no colour value and no `fill` or `stroke` attribute other than `none`.
 6. **Bright fills in both themes; ink and paper follow the page.** Fills always use the dark-theme palette, which is the bright one. The outline, the shadow and the paper areas take `--rialto-text-primary` and `--rialto-surface-elevated` from the page.
 7. **Decorative.** The chip is `aria-hidden` and stands beside the resource's name. A sticker never replaces a label.
@@ -40,7 +40,7 @@ The set that was accepted (#10729) changed the idea, not the paths. The Owner ch
 
 12. **Choose a direction from pictures.** Before a set is drawn or restyled, mock at least three different visual directions for four resources, enlarged and at true 32px and 20px, on light and dark. The Owner picks from the sheet. A text description of a style is not a choice.
 13. **A restyle changes the idea.** If the Owner rejects a set as looking the same, new paths in the same container and palette will be rejected again. Change the container, the colour model or the rendering.
-14. **Review the whole set at true size before the first push.** Render `/dev/identity-sheet` at 80px, 32px and 20px in both themes and show the Owner. Redraw what the Owner names, then push once.
+14. **Review the whole set at the chip sizes before the first push.** Render `/dev/identity-sheet` (chips at 32px), then set the chips' `width` and `height` to 24 and 20 in devtools and look again, in both themes. Show the Owner. Redraw what the Owner names, then push once.
 
 **The checks.**
 
@@ -53,10 +53,10 @@ Rules 8 to 14 have no automated check. A reviewer applies them from the identity
 ## Consequences
 
 - A new resource costs one hand-drawn sticker and one `STICKERS` entry. There is no library to fall back on.
-- Sticker fills depend on the dark-theme token values. A change to `--rialto-neon-*` or to the dark identity strokes repaints every sticker in both themes.
-- A light scope nested inside a dark scope outranks the sticker's forced palette, so stickers there fall back to the muted light values. Only the dev identity sheet nests themes this way today.
+- Sticker fills depend on the dark-theme token values. The neon token description now says stickers fill with them, but a change to `--rialto-neon-*` or to the dark identity strokes repaints every sticker in both themes.
+- A light scope nested inside a dark one (the dev sheet in a dark app, the nav sky, the showcase landing's sky) keeps the bright fills: rialto emits a dark-island identity rule, `[data-theme="dark"] [data-theme="light"] [data-theme="dark"] [data-identity]`, for that chain.
 - A resource's hue no longer fills its chip. The per-resource hue still drives the page tint and the `Card` edge, and tints the sticker's `own` tone.
-- Rialto no longer carries the `identity` icon category or the frame stroke-width token.
+- Rialto no longer carries the `identity` icon category, the frame stroke-width token or the glyph token.
 - Learned recall of the stickers without labels is still unmeasured (#10697).
 
 ## Alternatives Considered

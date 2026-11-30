@@ -188,7 +188,7 @@
         }
       },
       "neon": {
-        "$description": "NeonSign tube tones — lit tube text and strokes only, never fills",
+        "$description": "NeonSign tube tones — lit tube text and strokes. The hospitality resource stickers also fill shapes with them (ADR-045), so retune them with both in view",
         "red": {
           "$value": "#a82019",
           "$type": "color",

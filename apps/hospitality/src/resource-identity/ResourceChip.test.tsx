@@ -25,10 +25,16 @@ describe("ResourceChip", () => {
     expect(container.querySelector("[data-frame]")).toBeNull();
   });
 
-  it("scales the hard shadow with the chip", () => {
-    const { container } = render(<ResourceChip resource="guest" size={24} />);
-    const svg = container.querySelector<SVGElement>("svg[data-identity]");
-    expect(svg?.style.getPropertyValue("--sticker-unit")).toBe("0.5px");
+  it("draws the hard shadow as an offset copy of the sticker, with no filter", () => {
+    for (const id of RESOURCE_IDS) {
+      const { container, unmount } = render(<ResourceChip resource={id} size={24} />);
+      const shadow = container.querySelector("[data-sticker-shadow]");
+      const sticker = container.querySelector("[data-sticker]");
+      expect(shadow?.getAttribute("transform"), id).toBe("translate(2 2.5)");
+      expect(shadow?.innerHTML, id).toBe(sticker?.innerHTML);
+      expect(container.querySelector("svg")?.getAttribute("style"), id).toBeNull();
+      unmount();
+    }
   });
 
   it("sizes the svg", () => {

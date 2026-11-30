@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactElement } from "react";
+import type { ReactElement } from "react";
 import styles from "./ResourceChip.module.css";
 import { identityOf, isResourceId } from "./registry.js";
 import { STICKERS, STICKER_GRID, tone } from "./stickers/index.js";
@@ -12,10 +12,9 @@ export interface ResourceChipProps {
   readonly size?: ResourceChipSize;
 }
 
-/** One grid unit in px, so the hard shadow keeps its proportion at every chip size. */
-function unitStyle(size: number): CSSProperties {
-  return { "--sticker-unit": `${size / STICKER_GRID}px` } as CSSProperties;
-}
+/** The hard shadow's offset in grid units: right, then down. */
+const SHADOW_X = 2;
+const SHADOW_Y = 2.5;
 
 /** The one drawing of a resource's identity: a sticker with no frame, decorative beside its label. */
 export function ResourceChip({ resource, size = 24 }: ResourceChipProps): ReactElement | null {
@@ -25,7 +24,6 @@ export function ResourceChip({ resource, size = 24 }: ResourceChipProps): ReactE
   return (
     <svg
       className={styles["chip"]}
-      style={unitStyle(size)}
       data-identity={slot}
       data-resource={resource}
       width={size}
@@ -34,6 +32,15 @@ export function ResourceChip({ resource, size = 24 }: ResourceChipProps): ReactE
       aria-hidden="true"
       focusable="false"
     >
+      {/* The shadow is the sticker again in ink, offset inside the svg, so it scales with the
+          rendered size at every breakpoint and needs no CSS filter. */}
+      <g
+        className={tone("shadow")}
+        data-sticker-shadow={resource}
+        transform={`translate(${SHADOW_X} ${SHADOW_Y})`}
+      >
+        <Sticker />
+      </g>
       {/* Sticker fills always use the bright dark-theme palette; ink and paper follow the page. */}
       <g data-theme="dark">
         <g className={tone("sticker")} data-identity={slot} data-sticker={resource}>
