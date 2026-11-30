@@ -73,6 +73,24 @@ export const NEUTRAL_ROUTES: readonly string[] = [
   "/reservations/manage",
 ];
 
+/**
+ * The pages that exist under `/availability` (the children of its route in `main.tsx`; the route
+ * coverage test keeps the two in step). Anything else there is the not-found page, which must not
+ * inherit Availability's tint: `:id` stands for one segment.
+ */
+const AVAILABILITY_PAGES: readonly RegExp[] = [
+  /^$/,
+  /^(booking-rules|history|calendar|hours|seasonal|floor-plans|special-dates|closures|explain|map)$/,
+  /^(seasonal|floor-plans)\/[^/]+$/,
+  /^explain\/walk$/,
+];
+
+const isUnknownAvailabilityPage = (path: string): boolean => {
+  if (!holds("/availability", path)) return false;
+  const rest = path.slice("/availability".length).replace(/^\//, "");
+  return !AVAILABILITY_PAGES.some((page) => page.test(rest));
+};
+
 const normalize = (pathname: string): string => pathname.replace(/\/+$/, "").toLowerCase();
 
 const holds = (prefix: string, path: string): boolean =>
@@ -85,6 +103,7 @@ export function resourceForPath(pathname: string, search: string): ResourceId | 
   ) {
     return null;
   }
+  if (isUnknownAvailabilityPage(path)) return null;
   const match = ROUTES.filter(([prefix]) => holds(prefix, path)).reduce<
     readonly [string, Resolver] | null
   >((best, route) => (best && best[0].length >= route[0].length ? best : route), null);
