@@ -123,7 +123,7 @@
         "nameTooShort": "El nombre debe tener al menos 2 caracteres",
         "slugRequired": "El identificador es obligatorio",
         "slugInvalid": "El identificador debe ser apto para URL (letras minúsculas, números y guiones)",
-        "slugTaken": "Ya existe un local con este identificador"
+        "slugTaken": "Ya existe un local con este identificador. Prueba con \"{{suggestion}}\" o cambia el identificador."
       }
     },
     "locationTime": {
@@ -244,7 +244,7 @@
       "created": "{{name}} creado",
       "venueFailed": "No se pudo crear el local",
       "venueNotPermitted": "Tu cuenta no puede agregar otro local: solo un propietario o gerente de un local existente puede hacerlo. Pide a un propietario o gerente que cree este local.",
-      "venueCapReached": "Tu cuenta alcanzó el límite de 10 locales, así que no se puede crear este.",
+      "venueCapReached": "Tu cuenta alcanzó el límite de 10 locales, así que no se puede crear este. Para ampliar el límite, escribe a {{email}}.",
       "savingHours": "Guardando tu horario",
       "hoursSaved": "Horario guardado",
       "hoursFailed": "No se pudo guardar tu horario",
@@ -4588,7 +4588,7 @@
       "slug": "Identificador en la URL",
       "slugHint": "Minúsculas, números y guiones, como menu-cena.",
       "slugInvalid": "Usa solo minúsculas, números y guiones.",
-      "slugTaken": "Otro menú ya usa ese identificador.",
+      "slugTaken": "Otro menú ya usa ese identificador. Cambia el identificador de la URL y guarda de nuevo, por ejemplo agregando un número como menu-cena-2.",
       "create": "Crear menú",
       "save": "Guardar cambios",
       "cancel": "Cancelar"
