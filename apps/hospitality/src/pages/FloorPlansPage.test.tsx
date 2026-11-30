@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { identityOf } from "../resource-identity/registry.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent, act, within } from "@testing-library/react";
@@ -226,6 +229,26 @@ describe("FloorPlansPage", () => {
     const card = screen.getByText("Main Dining").closest("article")!;
     expect(card.getAttribute("data-identity")).toBe(identityOf("floorPlan").slot);
     expect(card.querySelector('[data-resource="floorPlan"]')).not.toBeNull();
+  });
+
+  it("each floor plan card draws the 4px identity edge in the Floor Plan hue (walk: it had a chip but no edge)", async () => {
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("Main Dining")).toBeDefined();
+    });
+    const card = screen.getByText("Main Dining").closest("article")!;
+    expect(card.classList.contains("cardEdge")).toBe(true);
+    const css = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../resource-identity/identity-edge.module.css"
+      ),
+      "utf-8"
+    );
+    const rule = /\.cardEdge::before\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toContain("var(--rialto-identity-edge, transparent)");
+    expect(rule).toContain("inline-size: 4px");
+    expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*\.cardEdge::before/);
   });
 
   it("each card shows name, table count, and updated date", async () => {
