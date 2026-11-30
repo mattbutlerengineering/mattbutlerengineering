@@ -1,0 +1,8 @@
+{
+  "name": "mbe-test-prune",
+  "triggerId": "trig_01KmWCe6dQ1BZZxXHrBzD4ic",
+  "periodDays": 31,
+  "activatedAt": "2026-11-30",
+  "unverifiable": true,
+  "unverifiableReason": "Catalogued by #10657 with no manifest entry, which turned routine-liveness.test.mjs's catalog-coverage assertion red on main (a docs-only commit skips the Test job, so #10657's own PR run never ran it). No signature is declared because none of the three types fits yet: the routine's only every-fire artifact is a heartbeat on #10652, and the `heartbeat` type reads HEARTBEAT_ISSUE_NUMBER (#6211); its PR (`test(<package>): prune redundant tests <date> (mbe-test-prune)`) is conditional, since docs/routines/mbe-test-prune.md makes zero changes a successful run, so a `pr-title` signature would read a healthy no-op fire as dark. Fails closed per this manifest's documented rule; first fire is 2026-12-15."
+}

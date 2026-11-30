@@ -208,6 +208,29 @@ describe("issueView", () => {
     const result = issueView(makeCtx(http), 5, parseArgs(["--json", "comments"]));
     expect(result).toMatchObject({ number: 5, comments: [{ body: "hi" }] });
   });
+
+  // #6211 carries 1197 comments. Capping the fetch at 100 returned GitHub's
+  // OLDEST page (2026-10-13..10-19, six weeks stale), so every
+  // heartbeat-signature routine read `dark` in routine-liveness.mjs from a
+  // Claude Code Remote session while the Actions run saw all 13 alive. gh's
+  // GraphQL `--json comments` returns every comment, so REST must too.
+  it("returns every comment past the first page, not just the oldest 100", () => {
+    const page = (from: number, n: number) =>
+      JSON.stringify(Array.from({ length: n }, (_, i) => ({ body: `c${from + i}` })));
+    const http = vi
+      .fn()
+      .mockReturnValueOnce({ status: 200, body: JSON.stringify({ number: 6211, title: "x" }) })
+      .mockReturnValueOnce({ status: 200, body: page(0, 100) })
+      .mockReturnValueOnce({ status: 200, body: page(100, 100) })
+      .mockReturnValueOnce({ status: 200, body: page(200, 50) });
+    const result = issueView(
+      makeCtx(http),
+      6211,
+      parseArgs(["--json", "comments", "--jq", ".comments"])
+    ) as Array<{ body: string }>;
+    expect(result).toHaveLength(250);
+    expect(result[249]).toEqual({ body: "c249" });
+  });
 });
 
 describe("issueCreate", () => {

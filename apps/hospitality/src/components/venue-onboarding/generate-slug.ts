@@ -10,3 +10,9 @@ export function generateSlug(name: string): string {
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
 }
+
+/** A nearby slug to offer when `slug` is taken: bumps a trailing `-N`, else appends `-2`. */
+export function suggestAlternativeSlug(slug: string): string {
+  const match = /^(.*)-(\d+)$/.exec(slug);
+  return match ? `${match[1]}-${Number(match[2]) + 1}` : `${slug}-2`;
+}

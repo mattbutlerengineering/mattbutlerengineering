@@ -39,8 +39,27 @@ jobs:
         with:
           node-version: 22
 
+      # Was a blind `sleep 30`, which was 30s of this 42s job (median over 11
+      # consecutive runs) while the probing below took ~1s. The deploy that
+      # fires this workflow has already completed -- `workflow_run` is typed
+      # `completed` -- so the wait is only a cushion for an edge still
+      # mid-rollout. wait-for-deploy-propagation.mjs pays exactly that cushion
+      # and no more: it returns as soon as every endpoint the probe below will
+      # check answers healthy under that endpoint's own expected pattern, keeps
+      # retrying for the full 30s when one does not, and exits 0 either way,
+      # so this step can no more fail the job than `sleep` could. The probes
+      # below remain the only gate, on the same endpoints as before.
       - name: Wait for deploy propagation
-        run: sleep 30
+        run: |
+          node scripts/wait-for-deploy-propagation.mjs \
+            --url "https://mattbutlerengineering.com" --expect "<html" \
+            --url "https://mattbutlerengineering.com/shipped" --expect "<html" \
+            --url "https://mattbutlerengineering.com/hospitality/" --expect "<html" \
+            --url "https://mattbutlerengineering.github.io/mattbutlerengineering/" --expect "<html" \
+            --url "https://api.mattbutlerengineering.com/api/v1/users/health" --expect "status" \
+            --url "https://api.mattbutlerengineering.com/health" --expect "ok" \
+            --max-wait-secs 30 \
+            --interval-secs 3
 
       - name: Smoke test deployed sites
         id: smoke
@@ -198,8 +217,16 @@ jobs:
         with:
           node-version: 22
 
+      # Same replacement as the smoke-test job above, and for the same reason:
+      # 30s of a 39s job spent sleeping before a ~1s probe. This job probes the
+      # API surface only, so the DO origin's liveness endpoint is the readiness
+      # signal. Exits 0 whatever it sees; the probe below is the gate.
       - name: Wait for deploy propagation
-        run: sleep 30
+        run: |
+          node scripts/wait-for-deploy-propagation.mjs \
+            --url "https://api.mattbutlerengineering.com/health" --expect "ok" \
+            --max-wait-secs 30 \
+            --interval-secs 3
 
       # No dependency install: the probe and file-issue-cli are Node builtins
       # all the way down.

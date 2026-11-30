@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import type { ManagedReservation, ManagedReservationVenue } from "@mbe/api-client";
 import { ChangeBookingDialog } from "./ChangeBookingDialog.js";
@@ -102,6 +102,21 @@ describe("ChangeBookingDialog", () => {
     expect(screen.getByRole("button", { name: "6" })).toBeDefined();
   });
 
+  // The server treats an unset maxPartySizeChange as "no limit" on the change
+  // (slot-rules.ts checkGuestModificationPolicy). The dialog must not invent a
+  // cap of its own for a reservation already above the fresh-booking default of 8.
+  it("does not block changing a reservation above 8 when the venue sets no party-size-change cap", () => {
+    setup({
+      venue: { ...venue, maxPartySizeChange: null },
+      reservation: { ...reservation, partySize: 10 },
+    });
+    expect(screen.getByRole("button", { name: /find available times/i })).not.toHaveProperty(
+      "disabled",
+      true
+    );
+    expect(screen.queryByText(/contact the venue directly/i)).toBeNull();
+  });
+
   it("holds the slot, then confirm calls modifyManaged and onChanged", async () => {
     const { onChanged } = setup();
     await pickSlot();
@@ -154,5 +169,36 @@ describe("ChangeBookingDialog", () => {
     fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(pattern);
+  });
+
+  it.each(["PARTY_SIZE_DEPOSIT_HELD", "PARTY_SIZE_CHANGE_TOO_LARGE", "MODIFICATION_CUTOFF"])(
+    "offers a tel: link to the venue for %s when the venue has a phone",
+    async (code) => {
+      mockModifyManaged.mockRejectedValueOnce(problem(409, code));
+      setup({ venue: { ...venue, phone: "+1 555 0100" } });
+      await pickSlot();
+      fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+      const alert = await screen.findByRole("alert");
+      const link = within(alert).getByRole("link", { name: /\+1 555 0100/ });
+      expect(link.getAttribute("href")).toBe("tel:+1 555 0100");
+    }
+  );
+
+  it("shows no contact link when the venue has no phone", async () => {
+    mockModifyManaged.mockRejectedValueOnce(problem(409, "PARTY_SIZE_DEPOSIT_HELD"));
+    setup();
+    await pickSlot();
+    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).queryByRole("link")).toBeNull();
+  });
+
+  it("shows no contact link for errors that do not ask the guest to call", async () => {
+    mockModifyManaged.mockRejectedValueOnce(problem(409, "SLOT_UNAVAILABLE"));
+    setup({ venue: { ...venue, phone: "+1 555 0100" } });
+    await pickSlot();
+    fireEvent.click(await screen.findByRole("button", { name: /confirm change/i }));
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).queryByRole("link")).toBeNull();
   });
 });

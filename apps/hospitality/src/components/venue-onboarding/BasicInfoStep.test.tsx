@@ -43,7 +43,17 @@ describe("validateBasicInfo", () => {
       { name: "Venue", slug: "taken-slug", venueGroupId: "" },
       "taken"
     );
-    expect(errors.slug).toBe("A venue with this slug already exists");
+    expect(errors.slug).toBe(
+      'A venue with this slug already exists. Try "taken-slug-2" instead, or change the slug.'
+    );
+  });
+
+  it("suggests the next number when the taken slug already ends in one", () => {
+    const errors = validateBasicInfo(
+      { name: "Venue", slug: "bistro-2", venueGroupId: "" },
+      "taken"
+    );
+    expect(errors.slug).toContain('Try "bistro-3"');
   });
 
   it("returns no errors for valid data with an available slug", () => {
