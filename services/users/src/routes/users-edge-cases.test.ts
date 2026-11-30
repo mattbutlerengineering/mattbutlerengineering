@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { makeUser, makePaginatedResponse, ADMIN_JWT_PAYLOAD } from "../test/fixtures.js";
 
@@ -34,15 +34,22 @@ import { buildApp } from "../app.js";
 describe("User routes — edge cases", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  // buildApp() is a cold Fastify bootstrap (plugin registration, schema
+  // compile, route binding); no test here varies its options or env, and
+  // nothing in this suite accumulates per-request state (no rate limiter on
+  // these routes), so it's built once per suite instead of once per test.
+  beforeAll(async () => {
     process.env.AUTH_AUTHORITY = "https://test.auth0.com";
     process.env.AUTH_AUDIENCE = "https://api.test.com";
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
+  });
+
+  afterEach(() => {
     vi.clearAllMocks();
   });
 
