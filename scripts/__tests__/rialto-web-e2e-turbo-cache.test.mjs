@@ -10,9 +10,11 @@
  *
  * Over the 30 newest runs `packages/rialto`'s build inputs changed on 15, so
  * about half these runs replay rialto from `ci.yml`'s entry instead of
- * recompiling. The restored cache also reaches the `@mbe/types` and
- * `@mbe/api-client` builds that `apps/rialto-web`'s own `build` script shells
- * out to through turbo.
+ * recompiling. That one step is the whole of the saving: this workflow has no
+ * closure step, and the `pnpm --filter @mbe/types build` / `pnpm --filter
+ * @mbe/api-client build` calls inside `apps/rialto-web`'s own `build` script
+ * are pnpm's workspace filter, not turbo's — both packages' `build` is a plain
+ * `tsc`, so they never read `.turbo/cache`.
  *
  * Nothing about what the suites assert changes. For the rialto build, turbo's
  * declared inputs cover the package's `src/**` and build config, so a change

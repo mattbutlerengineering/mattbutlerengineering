@@ -357,9 +357,13 @@ jobs:
         # replay main's dist/, and this suite — which exists for exactly that
         # violation class, the zero-web-fonts outage — would pass on output the
         # PR never built. Same shape as e2e.yml:598 and apps-visual.yml:148,
-        # which cache the closure and keep the app's own build uncached. The
-        # turbo cache above still reaches the `@mbe/types` and `@mbe/api-client`
-        # builds this script shells out to. Pinned by
+        # which cache the closure and keep the app's own build uncached — though
+        # unlike those two this workflow has no closure step, so the cache above
+        # reaches only the rialto build. Nothing in THIS step is cached: the
+        # `pnpm --filter @mbe/types build` and `pnpm --filter @mbe/api-client
+        # build` it shells out to are pnpm's workspace filter, not turbo's, and
+        # both packages' `build` is a plain `tsc`, so they never read
+        # `.turbo/cache`. Pinned by
         # scripts/__tests__/rialto-web-e2e-turbo-cache.test.mjs. Refs #10009.
         run: pnpm --dir apps/rialto-web build
       - name: Run CSP e2e tests (built output, real edge policy)
