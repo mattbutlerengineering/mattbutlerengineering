@@ -1,19 +1,19 @@
 {
   "schema": "acmm-report/v2",
-  "generatedAt": "2026-11-29T12:59:54.676Z",
+  "generatedAt": "2026-11-30T15:01:32.272Z",
   "repo": {
     "currentLevel": 5,
     "levelName": "Semi-Automated",
     "role": "Operator",
-    "lastRun": "2026-11-29T12:59:52.688Z",
+    "lastRun": "2026-11-30T15:01:28.702Z",
     "summary": {
       "detected": 73,
       "total": 83,
       "coverage": 0.8795180722891566
     },
     "behavioral": {
-      "ciFlakeRate": 0.018018018018018018,
-      "agentPrAcceptanceRate": 0.9841269841269841,
+      "ciFlakeRate": 0.01901901901901902,
+      "agentPrAcceptanceRate": 0.9780487804878049,
       "agentPrRevertRate": 0,
       "evalPassRate": 0.8,
       "evalsStale": false,
@@ -275,7 +275,7 @@
         "level": 3,
         "name": "ci-flake-rate",
         "passed": true,
-        "value": 0.018018018018018018,
+        "value": 0.01901901901901902,
         "threshold": 0.2,
         "unverifiable": false
       },
@@ -283,7 +283,7 @@
         "level": 4,
         "name": "agent-pr-acceptance",
         "passed": true,
-        "value": 0.9841269841269841,
+        "value": 0.9780487804878049,
         "threshold": 0.5,
         "unverifiable": false
       },
@@ -307,7 +307,7 @@
         "level": 6,
         "name": "human-touch-ratio",
         "passed": true,
-        "value": 0.013440860215053764,
+        "value": 0.012468827930174564,
         "threshold": 0.5,
         "unverifiable": false
       }

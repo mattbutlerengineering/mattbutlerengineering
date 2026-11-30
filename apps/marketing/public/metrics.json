@@ -1,6 +1,6 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-11-29T12:59:54.722Z",
+  "generatedAt": "2026-11-30T15:01:32.312Z",
   "level": 5,
   "levelName": "Semi-Automated",
   "role": "Operator",
@@ -14,8 +14,8 @@
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.018018018018018018,
-    "agentPrAcceptanceRate": 0.9841269841269841,
+    "ciFlakeRate": 0.01901901901901902,
+    "agentPrAcceptanceRate": 0.9780487804878049,
     "agentPrRevertRate": 0,
     "evalPassRate": 0.8,
     "evalsStale": false,
@@ -766,128 +766,134 @@
       "level": 5,
       "detected": 73,
       "total": 83
+    },
+    {
+      "date": "2026-11-30",
+      "level": 5,
+      "detected": 73,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
     {
-      "number": 10274,
-      "title": "fix(types): validate UpdateTablePositionsBody shapeMetadata as TableShapeMetadata (mbe-feature-drain #10269)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10274",
-      "mergedAt": "2026-11-28T12:33:30Z"
+      "number": 10688,
+      "title": "fix(hospitality): keep the open page when returning to the Availability panel",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10688",
+      "mergedAt": "2026-11-30T06:10:24Z"
     },
     {
-      "number": 10271,
-      "title": "perf(reservations): build the Fastify app once per describe in ten more route test files",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10271",
-      "mergedAt": "2026-11-28T12:18:46Z"
+      "number": 10682,
+      "title": "fix(reservations): reject table updates that leave minCovers above effective max covers",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10682",
+      "mergedAt": "2026-11-30T05:02:29Z"
     },
     {
-      "number": 10259,
-      "title": "fix(hospitality): rename remaining \"Regular week\" / \"Schedule\" copy to Regular hours / Seasonal hours (mbe-feature-drain #10111)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10259",
-      "mergedAt": "2026-11-28T11:31:47Z"
+      "number": 10677,
+      "title": "feat(hospitality): drill-in sidebar panel for Availability",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10677",
+      "mergedAt": "2026-11-30T03:42:48Z"
     },
     {
-      "number": 10254,
-      "title": "fix(service-bootstrap): only 5xx responses degrade the health status",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10254",
-      "mergedAt": "2026-11-28T11:12:16Z"
+      "number": 10675,
+      "title": "fix(hospitality): pin the clock in phone E2E specs that break on a month's last day",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10675",
+      "mergedAt": "2026-11-30T02:57:53Z"
     },
     {
-      "number": 10231,
-      "title": "test(reservations): reset mock queues so tests pass in any order",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10231",
-      "mergedAt": "2026-11-28T10:45:56Z"
+      "number": 10663,
+      "title": "fix(ui-quality): ignore closed non-finding issues carrying the reserved label",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10663",
+      "mergedAt": "2026-11-30T00:49:47Z"
     },
     {
-      "number": 10243,
-      "title": "fix(hospitality): Reservations search fills the row on phone; drop orphaned floor-plans baselines",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10243",
-      "mergedAt": "2026-11-28T10:17:05Z"
+      "number": 10653,
+      "title": "fix(hospitality): availability undo dead ends point to what can be done",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10653",
+      "mergedAt": "2026-11-30T00:26:22Z"
     },
     {
-      "number": 10237,
-      "title": "fix(hospitality): 375px defects and seasonal edit baseline fixture",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10237",
-      "mergedAt": "2026-11-28T09:42:06Z"
+      "number": 10654,
+      "title": "fix(hospitality): offer a tel: link on 'contact the venue' change-booking refusals",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10654",
+      "mergedAt": "2026-11-30T00:26:13Z"
     },
     {
-      "number": 10201,
-      "title": "feat(ratchet): add --list to check-ai-antipatterns",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10201",
-      "mergedAt": "2026-11-28T09:16:46Z"
+      "number": 10655,
+      "title": "fix(hospitality): hard booking refusal offers a next step (ADR-044)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10655",
+      "mergedAt": "2026-11-30T00:26:03Z"
     },
     {
-      "number": 10224,
-      "title": "fix(scripts): grade the fix-protocol hold list T3 in the tier classifier (mbe-feature-drain #10215)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10224",
-      "mergedAt": "2026-11-28T09:04:16Z"
+      "number": 10656,
+      "title": "fix(hospitality): onboarding slug-taken and venue-cap refusals offer a path",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10656",
+      "mergedAt": "2026-11-30T00:25:53Z"
     },
     {
-      "number": 10206,
-      "title": "fix(scripts): recognize throw-based helper assertions in the noop-test ratchet (mbe-daily-issue #10147)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10206",
-      "mergedAt": "2026-11-28T09:02:19Z"
+      "number": 10651,
+      "title": "docs(hospitality): ADR-044 refusal audit (mbe-feature-drain #10646)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10651",
+      "mergedAt": "2026-11-30T00:08:02Z"
     },
     {
-      "number": 10227,
-      "title": "ci: follow-ups from #10205 review and depcheck priming (#10211, #10226)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10227",
-      "mergedAt": "2026-11-28T09:02:11Z"
+      "number": 10644,
+      "title": "feat(types): make an undeclared response status fail tsc in registerEndpoint handlers",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10644",
+      "mergedAt": "2026-11-29T23:48:20Z"
     },
     {
-      "number": 10216,
-      "title": "ci: batch PRs — rules, PR budget hook, draft PRs skip CI (#10188)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10216",
-      "mergedAt": "2026-11-28T09:01:32Z"
+      "number": 10641,
+      "title": "test(types): pin record-valued settings and null Venue settings (audit of z.record response schemas)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10641",
+      "mergedAt": "2026-11-29T23:41:24Z"
     },
     {
-      "number": 10209,
-      "title": "feat(hospitality): link the Terminology page from the sidebar's Account section",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10209",
-      "mergedAt": "2026-11-28T08:02:51Z"
+      "number": 10635,
+      "title": "fix(hospitality): journey expects owner to create a second venue (mbe-feature-drain #10634)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10635",
+      "mergedAt": "2026-11-29T21:48:30Z"
     },
     {
-      "number": 10218,
-      "title": "perf(reservations): build the Fastify app once per file in the seven slowest route test files",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10218",
-      "mergedAt": "2026-11-28T07:57:49Z"
+      "number": 10624,
+      "title": "refactor(hospitality): delete RegularWeekPanel, port its form tests to the drawer (mbe-feature-drain #10619)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10624",
+      "mergedAt": "2026-11-29T18:22:12Z"
     },
     {
-      "number": 10213,
-      "title": "fix(scripts): since-before-sample, eval task streaks, T3 for agent-instruction files",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10213",
-      "mergedAt": "2026-11-28T07:53:38Z"
+      "number": 10622,
+      "title": "fix(availability): booking rules persist - venue responses keep settings keys",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10622",
+      "mergedAt": "2026-11-29T18:20:00Z"
     },
     {
-      "number": 10200,
-      "title": "fix(ci): pulumi-up self-path trigger and hospitality shards rialto build",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10200",
-      "mergedAt": "2026-11-28T07:53:29Z"
+      "number": 10621,
+      "title": "feat(hospitality): booking widget page follows the sidebar-selected venue",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10621",
+      "mergedAt": "2026-11-29T18:15:16Z"
     },
     {
-      "number": 10199,
-      "title": "fix(hospitality-e2e): mock availability/trace in visual spec; match {{n}} as digits in locale sweep",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10199",
-      "mergedAt": "2026-11-28T07:53:21Z"
+      "number": 10615,
+      "title": "refactor(reservations): migrate holds routes to typed endpoints and declare every status",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10615",
+      "mergedAt": "2026-11-29T18:01:37Z"
     },
     {
-      "number": 10205,
-      "title": "fix(ci): stop pending runs being discarded in reviewed-merge and main CI",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10205",
-      "mergedAt": "2026-11-28T07:52:34Z"
+      "number": 10613,
+      "title": "refactor(hospitality): delete SchedulesTab, re-home its Compare test onto the seasonal pages (S6b of #9944)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10613",
+      "mergedAt": "2026-11-29T17:58:17Z"
     },
     {
-      "number": 10203,
-      "title": "fix(knip): list dev-speed-report.mjs as a scripts entry root",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10203",
-      "mergedAt": "2026-11-28T07:26:52Z"
+      "number": 10612,
+      "title": "feat(availability): count shadow comparisons so a clean mismatch log is provable (mbe-feature-drain #10608)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10612",
+      "mergedAt": "2026-11-29T17:49:54Z"
     },
     {
-      "number": 10175,
-      "title": "perf(reservations): clamp the closed-dates range to the booking window so the widget need not wait for config",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10175",
-      "mergedAt": "2026-11-28T06:11:14Z"
+      "number": 10602,
+      "title": "test(hospitality): mock the availability walk in the locale sweep",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10602",
+      "mergedAt": "2026-11-29T13:36:13Z"
     }
   ],
   "detectedByLevel": {
@@ -902,14 +908,14 @@
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.018018018018018018,
+      "value": 0.01901901901901902,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9841269841269841,
+      "value": 0.9780487804878049,
       "threshold": 0.5
     },
     {
@@ -930,7 +936,7 @@
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.013440860215053764,
+      "value": 0.012468827930174564,
       "threshold": 0.5
     }
   ]
