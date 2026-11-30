@@ -63,7 +63,7 @@
     {
       "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",
       "path": "dist/assets/ScheduleFormParts-*.js",
-      "limit": "3 kB"
+      "limit": "2.7 kB"
     },
     {
       "name": "Close Dialog + Call list (shared by the availability page and the timeline's Tonight panel; rollup named the chunk for CallListDialog until #8538 and now names it for tonight-state; +0.7 kB for the holiday calendar behind 'Closed for Thanksgiving'; +2.5 kB for Close on several dates: a closure per date, the per-date impact and the date list; +1 kB at #8528 for the Tonight/Tomorrow/holiday chips and the opening-to-close Starting-at list, 14.19 kB measured; +0.5 kB at #8538 for tonight-state, which the header Today line now shares with this chunk, 14.73 kB measured; +0.4 kB at #8689 for the date-first Close dialog: the incomplete-label text, the What summary line, the end-date and holiday fields, the note disclosure and the post-save focus, 15.1 kB measured; 15.2 kB (15,196 B) measured once availability-hub C2.3, #8803, and E4.1, #8806, moved the chunk's imports, the conflict-problem parser splitting into its own chunk, without adding Close dialog code: the brotlied size moves by tens of bytes with chunk hashes, so the limit has 0.2 kB of room; the hub (H1.6, PR 8810) moved the Today line and holiday decisions into their own budgeted chunk, so rollup names this one for CallListDialog again, 13.83 kB measured; 13.86 kB (13,859 B) at availability-hub C2.5; at C2.4 the Availability layout loads the Close dialog with its own lazy import, so rollup names the chunk for CloseDialog and the Call list (1,000 B) goes to a chunk of its own below the coverage floor: 13.45 kB (13,447 B) measured, then 13.43 kB re-measured at #8761, limit unchanged)",
@@ -118,7 +118,7 @@
     {
       "name": "How availability works guide (lazy chunk: the page, its section lists and the worked-example data the page and its test share, #10034; 2.63 kB measured)",
       "path": "dist/assets/AvailabilityGuidePage-*.js",
-      "limit": "3 kB"
+      "limit": "2.7 kB"
     },
     {
       "name": "Terminology page (lazy chunk: the page, its relationship diagram and the glossary-built term list, #10031; 3.22 kB measured)",
@@ -213,12 +213,12 @@
     {
       "name": "Quick-setup validation (its own chunk since availability-hub H1.6 moved its neighbours into the chunks the hub shares; 2.59 kB measured)",
       "path": "dist/assets/quick-setup-validate-*.js",
-      "limit": "3 kB"
+      "limit": "2.7 kB"
     },
     {
       "name": "Close draft helpers (shared by the Close dialog, the availability page and the header pill)",
       "path": "dist/assets/close-draft-*.js",
-      "limit": "3 kB"
+      "limit": "2.7 kB"
     },
     {
       "name": "Service-day helpers (current-service-date, service-day-start and tonight-blocks, shared by the timeline's Tonight panel and the staff waitlist/booking form)",
@@ -233,7 +233,7 @@
     {
       "name": "React-query useMutation (hoisted into its own chunk once the public InvitePage began importing it directly; 1.9 kB gzip measured)",
       "path": "dist/assets/useMutation-*.js",
-      "limit": "3 kB"
+      "limit": "2.7 kB"
     },
     {
       "name": "Venue Onboarding (lazy chunk; 9.2 kB (9,198 B) measured at #9475 for the hours and floor plan chat patches and their validators; limit 9.5 kB)",
@@ -298,7 +298,7 @@
     {
       "name": "Availability refresh + problem parser (shared by the availability page and its closure dialogs, hoisted since #8508)",
       "path": "dist/assets/useRefreshAvailability-*.js",
-      "limit": "3 kB"
+      "limit": "2.7 kB"
     },
     {
       "name": "Discard-changes dialog + leave guard (shared by the availability page, schedule drawers and Venue Setup, hoisted; 3.54 kB gzip at #8528)",
@@ -314,6 +314,11 @@
       "name": "Showcase Landing (lazy chunk; the signed-out landing with the rialto Hero, SilkFlow and Letterboard chunks that only it uses; 5.74 kB measured)",
       "path": "dist/assets/ShowcaseLanding-*.js",
       "limit": "7 kB"
+    },
+    {
+      "name": "Resource Chip + stickers (shared lazy chunk)",
+      "path": "dist/assets/ResourceChip-*.js",
+      "limit": "2.7 kB"
     }
   ],
   "dependencies": {
