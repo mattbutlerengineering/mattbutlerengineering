@@ -50,6 +50,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-042](ADR-042-a-time-based-waitlist-opens-only-when-the-venue-is-full.md)     | A Time-Based Waitlist Opens Only on no_table or pacing and Re-Runs the Check                     | provisional                   | 2026-11-28 |
 | [ADR-043](ADR-043-the-gate-walkthrough-dom-first-three-js-isolated.md)            | The Gate Walkthrough Keeps the DOM as the Source of Truth and three.js in an Isolated Lazy Chunk | active                        | 2026-11-28 |
 | [ADR-044](ADR-044-every-user-facing-refusal-offers-a-path-to-fix-it.md)           | Every User-Facing Refusal Offers a Path to Fix It                                                | active                        | 2026-11-29 |
+| [ADR-045](ADR-045-resource-icons-are-hand-drawn-stickers-painted-from-tokens.md)  | Resource Icons Are Hand-Drawn Stickers Painted From Tokens                                       | active                        | 2026-11-30 |
 
 ## Format
 

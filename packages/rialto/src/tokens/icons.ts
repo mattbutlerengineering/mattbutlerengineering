@@ -66,27 +66,6 @@ import {
   DollarSign,
   Package,
   Tag,
-  // Identity
-  AlarmClock,
-  AppWindow,
-  Armchair,
-  Building2,
-  CalendarClock,
-  CalendarHeart,
-  Clock,
-  Coins,
-  ConciergeBell,
-  DoorClosed,
-  Footprints,
-  Hourglass,
-  LayoutPanelTop,
-  Map as FoldedMap,
-  ScrollText,
-  Store,
-  Sun,
-  Ticket,
-  UsersRound,
-  UtensilsCrossed,
 } from "lucide-react";
 
 /** Ordered icon category names. */
@@ -100,7 +79,6 @@ export const iconCategories = [
   "data",
   "media",
   "commerce",
-  "identity",
 ] as const;
 
 export type IconCategory = (typeof iconCategories)[number];
@@ -286,56 +264,6 @@ export const iconVocabulary: readonly IconEntry[] = [
   },
   { concept: "package", label: "Package", icon: Package, category: "commerce" },
   { concept: "tag", label: "Tag", icon: Tag, category: "commerce" },
-
-  // ── Identity ────────────────────────────────
-  // Glyphs for the neutral identity slots, named for the picture, never for
-  // a resource: the hospitality app decides which picture stands for what.
-  { concept: "office-building", label: "Office Building", icon: Building2, category: "identity" },
-  { concept: "storefront", label: "Storefront", icon: Store, category: "identity" },
-  { concept: "folded-map", label: "Folded Map", icon: FoldedMap, category: "identity" },
-  { concept: "panel-layout", label: "Panel Layout", icon: LayoutPanelTop, category: "identity" },
-  {
-    concept: "crossed-cutlery",
-    label: "Crossed Cutlery",
-    icon: UtensilsCrossed,
-    category: "identity",
-  },
-  {
-    concept: "group-of-people",
-    label: "Group of People",
-    icon: UsersRound,
-    category: "identity",
-  },
-  { concept: "clock-face", label: "Clock Face", icon: Clock, category: "identity" },
-  { concept: "sun", label: "Sun", icon: Sun, category: "identity" },
-  { concept: "alarm-clock", label: "Alarm Clock", icon: AlarmClock, category: "identity" },
-  {
-    concept: "calendar-heart",
-    label: "Calendar Heart",
-    icon: CalendarHeart,
-    category: "identity",
-  },
-  { concept: "closed-door", label: "Closed Door", icon: DoorClosed, category: "identity" },
-  { concept: "scroll", label: "Scroll", icon: ScrollText, category: "identity" },
-  { concept: "person", label: "Person", icon: User, category: "identity" },
-  { concept: "ticket", label: "Ticket", icon: Ticket, category: "identity" },
-  { concept: "footprints", label: "Footprints", icon: Footprints, category: "identity" },
-  { concept: "hourglass", label: "Hourglass", icon: Hourglass, category: "identity" },
-  { concept: "coins", label: "Coins", icon: Coins, category: "identity" },
-  { concept: "armchair", label: "Armchair", icon: Armchair, category: "identity" },
-  {
-    concept: "concierge-bell",
-    label: "Concierge Bell",
-    icon: ConciergeBell,
-    category: "identity",
-  },
-  {
-    concept: "calendar-clock",
-    label: "Calendar Clock",
-    icon: CalendarClock,
-    category: "identity",
-  },
-  { concept: "app-window", label: "App Window", icon: AppWindow, category: "identity" },
 ];
 
 const conceptMap = new Map<string, LucideIcon>(

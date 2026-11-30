@@ -6,9 +6,6 @@
 
 @media (prefers-contrast: more) {
   :root {
-    /* Identity chips: thicker frame stroke (24-unit viewBox; 1.5 by default).
-       The more-contrast fill and stroke colours come from colors.identity.json. */
-    --rialto-identity-stroke-width: 2.25;
     --rialto-text-secondary: var(--rialto-text-primary);
     --rialto-text-tertiary: var(--rialto-text-primary);
     --rialto-border: var(--rialto-border-strong);

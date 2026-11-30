@@ -1,0 +1,73 @@
+/*
+ * The sticker palette. Ink and paper come from the chip (ResourceChip.module.css); "own" tones come from the chip's own
+ * identity slot; the rest are rialto's neon tokens. No colour is written here by value.
+ */
+.sticker {
+  fill: var(--sticker-paper);
+  stroke: var(--sticker-ink);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.own {
+  fill: color-mix(in oklab, var(--rialto-identity-stroke) 72%, var(--sticker-paper));
+}
+
+.deep {
+  fill: var(--rialto-identity-stroke);
+}
+
+.pale {
+  fill: color-mix(in oklab, var(--rialto-identity-stroke) 32%, var(--sticker-paper));
+}
+
+.ink {
+  fill: var(--sticker-ink);
+}
+
+.orange {
+  fill: var(--rialto-neon-orange);
+}
+
+.pink {
+  fill: var(--rialto-neon-pink);
+}
+
+.purple {
+  fill: var(--rialto-neon-purple);
+}
+
+.blue {
+  fill: var(--rialto-neon-blue);
+}
+
+.green {
+  fill: var(--rialto-neon-green);
+}
+
+.red {
+  fill: var(--rialto-neon-red);
+}
+
+/* An open line: outline only. */
+.line {
+  fill: none;
+}
+
+/* Inner detail, lighter than the outer outline. */
+.thin {
+  stroke-width: 1.6;
+}
+
+/* A filled detail with no outline of its own. */
+.bare {
+  stroke: none;
+}
+
+/* A highlight stroke in paper. */
+.shine {
+  fill: none;
+  stroke: var(--sticker-paper);
+  stroke-width: 2;
+}

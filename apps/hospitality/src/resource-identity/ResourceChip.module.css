@@ -1,19 +1,16 @@
-/* Paint comes from the nearest [data-identity] scope (rialto identity tokens): the chip carries its own. */
+/* Paint comes from the chip's own [data-identity] scope and the sticker tones (stickers/tones.module.css). */
 .chip {
   display: inline-block;
   flex: none;
   vertical-align: middle;
-}
+  overflow: visible;
 
-.frame {
-  fill: var(--rialto-identity-fill, transparent);
-  stroke: var(--rialto-identity-stroke, currentcolor);
-  stroke-width: var(--rialto-identity-stroke-width, 1.5);
-  stroke-linejoin: round;
-}
+  /* Read here, outside the sticker's forced palette, so ink and paper follow the page's theme. */
+  --sticker-ink: var(--rialto-text-primary);
+  --sticker-paper: var(--rialto-surface-elevated);
 
-.glyph {
-  color: var(--rialto-identity-glyph, currentcolor);
-  fill: none;
-  stroke: currentcolor;
+  /* The sticker's hard offset shadow, in the ink colour, two grid units right and two and a half down. */
+  filter: drop-shadow(
+    calc(var(--sticker-unit) * 2) calc(var(--sticker-unit) * 2.5) 0 var(--sticker-ink)
+  );
 }
