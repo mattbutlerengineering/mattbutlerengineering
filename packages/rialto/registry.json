@@ -664,6 +664,12 @@
           "name": "subtitle",
           "type": "string | undefined",
           "required": false
+        },
+        {
+          "name": "identity",
+          "type": "CardIdentity | undefined",
+          "required": false,
+          "description": "The identity slot this card wears: sets `data-identity`, so the card's inline-start edge (and\nany chip inside) takes that slot's paint. Without it the card inherits the nearest\n`[data-identity]` scope above it; `\"none\"` draws no edge."
         }
       ],
       "slots": [
@@ -679,6 +685,13 @@
           "max": 60
         }
       ]
+    },
+    {
+      "name": "CardIdentity",
+      "description": "The neutral identity slots (`data-identity` scopes in the identity tokens), or `none` to reset.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
     },
     {
       "name": "Chalkboard",

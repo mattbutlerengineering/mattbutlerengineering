@@ -5,6 +5,11 @@ import { useTilt } from "../../hooks/useTilt";
 import { cn } from "../../utils/class-composer";
 import styles from "./Card.module.css";
 
+/** The neutral identity slots (`data-identity` scopes in the identity tokens), or `none` to reset. */
+export type CardIdentity =
+  | `${"place" | "seating" | "hours" | "rules" | "guest" | "queue" | "offering"}-${1 | 2 | 3}`
+  | "none";
+
 /**
  * A content container with elevated, glass, or flat surface treatments.
  * Use Card to group related content into a visually distinct panel.
@@ -29,6 +34,12 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   headingLevel?: HeadingLevel;
   subtitle?: string;
   children?: ReactNode;
+  /**
+   * The identity slot this card wears: sets `data-identity`, so the card's inline-start edge (and
+   * any chip inside) takes that slot's paint. Without it the card inherits the nearest
+   * `[data-identity]` scope above it; `"none"` draws no edge.
+   */
+  identity?: CardIdentity;
 }
 
 export const Card = forwardRef<HTMLDivElement, CardProps>(
@@ -39,6 +50,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
       title,
       headingLevel = 3,
       subtitle,
+      identity,
       className,
       children,
       ...props
@@ -74,6 +86,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
         onMouseMove={onMouseMove}
         onMouseLeave={onMouseLeave}
         data-tilt={tiltEnabled || undefined}
+        data-identity={identity}
         {...(props as HTMLMotionProps<"div">)}
       >
         {(title || subtitle) && (

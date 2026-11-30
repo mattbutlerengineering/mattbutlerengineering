@@ -48,6 +48,8 @@ import { availabilityPath } from "./availability/availability-address.js";
 import { OnlinePausedPill } from "./availability/OnlinePausedPill.js";
 import { SubnavSlotContext, type SubnavSlot } from "./availability/rail/subnav-slot.js";
 import { VenueSwitcher } from "./VenueSwitcher.js";
+import { PageIdentityScope } from "../resource-identity/PageIdentityScope.js";
+import { resourceForPath } from "../resource-identity/resource-for-path.js";
 import styles from "./DashboardLayout.module.css";
 
 /** Route segment -> catalog key for its breadcrumb / document-title label. */
@@ -468,7 +470,9 @@ function DashboardLayoutInner() {
                 </Stack>
               }
             >
-              <Outlet />
+              <PageIdentityScope resource={resourceForPath(location.pathname, location.search)}>
+                <Outlet />
+              </PageIdentityScope>
             </ErrorBoundary>
           </main>
         </div>

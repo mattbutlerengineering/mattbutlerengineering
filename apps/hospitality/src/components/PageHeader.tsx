@@ -1,5 +1,8 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { Text, Stack } from "@mattbutlerengineering/rialto";
+import { PageResourceContext } from "../resource-identity/PageResourceContext.js";
+import { ResourceChip } from "../resource-identity/ResourceChip.js";
+import edge from "../resource-identity/identity-edge.module.css";
 import styles from "./PageHeader.module.css";
 
 interface PageHeaderProps {
@@ -18,18 +21,25 @@ export function PageHeader({
   aside,
   asideBesideTitle = false,
 }: PageHeaderProps) {
-  const className = aside
-    ? [styles.header, styles.withAside, asideBesideTitle ? styles.asideBesideTitle : ""]
-        .filter(Boolean)
-        .join(" ")
-    : styles.header;
+  const resource = useContext(PageResourceContext);
+  const className = (
+    aside
+      ? [styles.header, styles.withAside, asideBesideTitle ? styles.asideBesideTitle : ""]
+      : [styles.header]
+  )
+    .concat(resource ? [edge["edge"] ?? ""] : [])
+    .filter(Boolean)
+    .join(" ");
   return (
-    <div className={className}>
+    <div className={className} data-identity-edge={resource ? "" : undefined}>
       <Stack gap="xs">
-        {/* tabIndex={-1}: useFocusAfter's pageHeading target lands here after a load or Retry. */}
-        <Text as="h1" variant="display" color="primary" tabIndex={-1}>
-          {title}
-        </Text>
+        <div className={styles.titleRow}>
+          {resource && <ResourceChip resource={resource} size={32} />}
+          {/* tabIndex={-1}: useFocusAfter's pageHeading target lands here after a load or Retry. */}
+          <Text as="h1" variant="display" color="primary" tabIndex={-1}>
+            {title}
+          </Text>
+        </div>
         {description &&
           (typeof description === "string" ? (
             <Text variant="caption" color="secondary">

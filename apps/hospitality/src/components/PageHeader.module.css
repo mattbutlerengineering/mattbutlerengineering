@@ -6,6 +6,14 @@
   margin-block-end: var(--rialto-space-md);
 }
 
+/* Chip beside the title; the row is a plain block when the page names no resource. */
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+  min-width: 0;
+}
+
 /* The title takes focus only from script (useFocusAfter, tabIndex -1) so a screen reader lands on
    the new page. It is not a control, so it gets no ring; :focus rather than :focus-visible because
    script focus after a keyboard action would still match :focus-visible (#10263). */

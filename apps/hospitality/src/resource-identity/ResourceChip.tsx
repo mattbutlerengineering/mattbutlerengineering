@@ -1,7 +1,7 @@
 import { createElement, type ReactElement } from "react";
 import { getIcon } from "@mattbutlerengineering/rialto";
 import styles from "./ResourceChip.module.css";
-import { RESOURCE_IDS, identityOf, isResourceId, type Shape } from "./registry.js";
+import { RESOURCE_IDS, identityOf, isResourceId, type ResourceId, type Shape } from "./registry.js";
 
 export type ResourceChipSize = 20 | 24 | 28 | 32;
 
@@ -12,8 +12,15 @@ export interface ResourceChipProps {
   readonly size?: ResourceChipSize;
 }
 
-/** Resolved once so a chip never creates a component while rendering. */
-const GLYPHS = new Map(RESOURCE_IDS.map((id) => [id, getIcon(identityOf(id).glyph)]));
+/**
+ * Resolved on first use, then cached, so a chip never creates a component while rendering. Not at
+ * import time: a test that mocks rialto without `getIcon` can still import a page that holds a chip.
+ */
+let glyphs: ReadonlyMap<ResourceId, ReturnType<typeof getIcon>> | undefined;
+function glyphOf(id: ResourceId): ReturnType<typeof getIcon> {
+  glyphs ??= new Map(RESOURCE_IDS.map((rid) => [rid, getIcon(identityOf(rid).glyph)]));
+  return glyphs.get(id);
+}
 
 const VIEWBOX = 24;
 const GLYPH_BOX = 12;
@@ -63,7 +70,7 @@ function glyphProps(glyph: string): Record<string, unknown> {
 export function ResourceChip({ resource, size = 24 }: ResourceChipProps): ReactElement | null {
   if (!isResourceId(resource)) return null;
   const { slot, shape, glyph } = identityOf(resource);
-  const icon = GLYPHS.get(resource);
+  const icon = glyphOf(resource);
   return (
     <svg
       className={styles["chip"]}

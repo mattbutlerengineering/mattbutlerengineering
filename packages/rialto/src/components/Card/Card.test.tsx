@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { Card } from "./Card";
 
@@ -132,6 +134,47 @@ describe("Card", () => {
       const { container } = render(<Card subtitle="Only subtitle" />);
       expect(container.querySelector('[class*="header"]')).toBeInTheDocument();
       expect(container.querySelector('[class*="subtitle"]')).toBeInTheDocument();
+    });
+  });
+
+  describe("resource identity", () => {
+    it("sets data-identity on its element when given an identity", () => {
+      render(<Card identity="place-3">Plan</Card>);
+      expect(screen.getByText("Plan")).toHaveAttribute("data-identity", "place-3");
+    });
+
+    it("sets no data-identity without the prop, so it inherits the page scope", () => {
+      render(<Card>Plain</Card>);
+      expect(screen.getByText("Plain")).not.toHaveAttribute("data-identity");
+    });
+
+    it("accepts none, the neutral reset", () => {
+      render(<Card identity="none">Preview</Card>);
+      expect(screen.getByText("Preview")).toHaveAttribute("data-identity", "none");
+    });
+  });
+
+  describe("identity edge", () => {
+    const css = readFileSync(join(__dirname, "Card.module.css"), "utf8");
+    const edge = (selector: string): string =>
+      new RegExp(`[^{}]*${selector.replace(/[.:]/g, "\\$&")}[^{}]*\\{([^}]*)\\}`).exec(css)?.[1] ??
+      "";
+
+    it("draws a 4px inline-start edge from the identity edge token on a pseudo-element", () => {
+      const rule = edge(".card::before");
+      expect(rule).toContain("var(--rialto-identity-edge");
+      expect(rule).toContain("inline-size: 4px");
+      expect(rule).toContain("inset-inline-start: 0");
+      expect(rule).toContain("position: absolute");
+    });
+
+    it("causes no layout shift: no border, padding or margin carries the edge (radius only)", () => {
+      for (const sel of [".card::before", ".flat::before"]) {
+        const rule = edge(sel);
+        expect(rule, sel).not.toMatch(
+          /(?:^|[\s;])(?:border(?!-[a-z-]*radius)|padding|margin)[a-z-]*:/
+        );
+      }
     });
   });
 });
