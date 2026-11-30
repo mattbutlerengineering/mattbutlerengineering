@@ -324,6 +324,8 @@ test.describe("375 px: nothing scrolls sideways", () => {
   });
 
   test("the selection bar wraps", async ({ mockedPage: page }) => {
+    // The phone list starts at today: on a month's last day it holds one row, so pin the clock.
+    await pinMidMonth(page);
     await mockAvailability(page);
     await open(page);
     await page
@@ -697,6 +699,8 @@ test.describe("axe and small print", () => {
   });
 
   test("fr-CA: what the server names in en-US reads in French", async ({ mockedPage: page }) => {
+    // Pinned: the phone list starts at today, so on a month's last day (a Monday) no Sunday is listed.
+    await pinMidMonth(page);
     await mockAvailability(page, { weekdays: [1, 2, 3, 4, 5, 6] });
     await setLocale(page, "fr-CA");
     await open(page);
