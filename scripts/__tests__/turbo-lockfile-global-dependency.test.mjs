@@ -194,6 +194,9 @@ describe("pnpm-lock.yaml is not a turbo globalDependencies entry", () => {
       expect(after.hashOfExternalDependencies).not.toBe(before.hashOfExternalDependencies);
       expect(after.probed).not.toBe(before.probed);
       expect(after.unrelated).not.toBe(before.unrelated);
+      // A/B/A, for the same reason as above: all three assertions here are
+      // one-sided inequalities, so ambient churn would satisfy them.
+      expect(withTurboProbeLock(dryRun).probed).toBe(before.probed);
     }
   );
 
@@ -245,8 +248,14 @@ describe("the packages that read the lockfile as data still rehash on it", () =>
       const before = withTurboProbeLock(scriptsHash);
       const after = withMutatedLockfile(
         (text) => {
-          const at = text.indexOf("\npackages:\n") + "\npackages:\n".length;
-          if (at <= 0) throw new Error("lockfile has no packages: section");
+          // Check the raw result BEFORE adding the needle's length: a missing
+          // needle gives -1, and -1 + 11 is 10, so an `at <= 0` guard never
+          // fires and the insertion lands inside the lockfileVersion header —
+          // corrupting the file while the test still passes, because any byte
+          // change moves the hash. Same shape as `bumpImporterDependency`.
+          const found = text.indexOf("\npackages:\n");
+          if (found === -1) throw new Error("lockfile has no packages: section");
+          const at = found + "\npackages:\n".length;
           return (
             text.slice(0, at) +
             "\n  fast-uri@3.1.0:\n    resolution: {integrity: sha512-probe==}\n" +
@@ -256,6 +265,13 @@ describe("the packages that read the lockfile as data still rehash on it", () =>
         () => scriptsHash()
       );
       expect(after).not.toBe(before);
+      // A/B/A: after the byte-checked restore the hash must return to the
+      // baseline, which proves the move came from the probe and not from
+      // ambient churn. `globalDependencies`' `packages/config/**` glob
+      // resolves 15 runtime-written files (coverage output, turbo logs,
+      // junit.xml), and `@mbe/config#test:coverage` writes them, so a
+      // one-sided `not.toBe` here could pass with no lockfile involvement.
+      expect(withTurboProbeLock(scriptsHash)).toBe(before);
     }
   );
 });
