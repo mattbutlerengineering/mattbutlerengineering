@@ -130,10 +130,10 @@ describe("AvailabilitySeasonalComparePage", () => {
     vi.clearAllMocks();
   });
 
-  it("heads the page One service across all hours, takes focus, and links back to the list", () => {
+  it("heads the page Edit one service across all hours, takes focus, and links back to the list", () => {
     renderPage("/availability/seasonal/compare");
     expect(
-      screen.getByRole("heading", { level: 1, name: "One service across all hours" })
+      screen.getByRole("heading", { level: 1, name: "Edit one service across all hours" })
     ).toHaveFocus();
     expect(screen.getByRole("link", { name: "Back to seasonal hours" })).toHaveAttribute(
       "href",

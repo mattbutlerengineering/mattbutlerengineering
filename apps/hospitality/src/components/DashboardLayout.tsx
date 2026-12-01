@@ -53,7 +53,7 @@ import { resourceForPath } from "../resource-identity/resource-for-path.js";
 import styles from "./DashboardLayout.module.css";
 
 /** Route segment -> catalog key for its breadcrumb / document-title label. */
-const ROUTE_LABEL_KEYS = {
+export const ROUTE_LABEL_KEYS = {
   "": "layout.routes.timeline",
   timeline: "layout.routes.timeline",
   reservations: "layout.routes.reservations",
@@ -73,17 +73,18 @@ const ROUTE_LABEL_KEYS = {
   dashboard: "layout.routes.dashboard",
   // `/setup` and `/setup/hours` only redirect to the Availability hub (#10032).
   setup: "layout.routes.availability",
-  hours: "availabilityHub.routes.regularHours",
   chat: "layout.routes.chat",
   // The children of `availability`. A key with a slash names a segment under that parent, where
   // the segment alone does not say what the page is; `*` stands for an id.
+  "availability/hours": "availabilityHub.routes.regularHours",
   seasonal: "availabilityHub.routes.seasonalHours",
   "seasonal/new": "availabilityHub.routes.seasonalNew",
   "seasonal/compare": "availabilityHub.routes.seasonalCompare",
   "seasonal/*": "availabilityHub.routes.seasonalEdit",
+  "availability/floor-plans": "availabilityHub.rail.groups.sit",
+  "floor-plans/*": "layout.routes.floorPlan",
   "special-dates": "availabilityHub.routes.specialDates",
-  "special-dates/new": "availabilityHub.routes.specialDatesNew",
-  closures: "availabilityHub.routes.closures",
+  closures: "availabilityHub.closuresPage.title",
   calendar: "availabilityHub.routes.calendar",
   "booking-rules": "availabilityHub.routes.bookingRules",
   history: "availabilityHub.routes.history",
@@ -104,6 +105,13 @@ function routeLabel(t: TFunction, segment: string, parent?: string): string {
   if (key) return t(key);
   // A top-level segment with no parent cannot be a record id, so it is a path no route matched.
   return parent === undefined ? t("layout.notFound") : t("layout.details");
+}
+
+/** The label of the whole page at `segments`: the Availability hub is its sidebar item, Overview. */
+function pageLabelFor(t: TFunction, segments: string[]): string {
+  if (segments.length === 1 && segments[0] === "availability")
+    return t("availabilityHub.rail.overview");
+  return routeLabel(t, segments.at(-1) ?? "", segments.at(-2));
 }
 
 /** The search-hint key cap; a key name, not translatable text. */
@@ -153,7 +161,7 @@ function DashboardLayoutInner() {
   // last-segment -> ROUTE_LABELS lookup as the breadcrumbs below, so the two
   // can't silently diverge.
   const pageSegments = path.replace(/^\//, "").split("/").filter(Boolean);
-  const pageLabel = routeLabel(t, pageSegments.at(-1) ?? "", pageSegments.at(-2));
+  const pageLabel = pageLabelFor(t, pageSegments);
   useDocumentTitle(
     t("layout.documentTitle", {
       page: pageLabel,
@@ -323,6 +331,13 @@ function DashboardLayoutInner() {
         const target = accumulated;
         items.push({ label, onClick: () => navigate(target) });
       }
+    }
+
+    // The hub is the section and, as its own page, Overview: one crumb per route level.
+    if (segments.length === 1 && segments[0] === "availability") {
+      const last = items.pop()!;
+      items.push({ label: last.label, onClick: () => navigate(availabilityPath({ view: "hub" })) });
+      items.push({ label: t("availabilityHub.rail.overview") });
     }
 
     return items;

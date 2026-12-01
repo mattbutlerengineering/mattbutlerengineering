@@ -63,7 +63,7 @@ describe("buildAvailabilityRail", () => {
     expect(hours.children?.every((c) => "text" in c.label && c.label.text.length > 0)).toBe(true);
   });
 
-  it("puts each visible seasonal schedule under Seasonal hours, and leaves out archived ones", () => {
+  it("lists no per-entry children under Seasonal hours (each opened the same list)", () => {
     const base = fixtureConfig();
     const config: AvailabilityConfig = {
       ...base,
@@ -76,25 +76,10 @@ describe("buildAvailabilityRail", () => {
           isRegular: false,
           kind: "alternate",
         },
-        {
-          ...base.schedules[0]!,
-          id: "s-old",
-          name: "Old",
-          isRegular: false,
-          kind: "alternate",
-          archivedAt: "2026-01-01T00:00:00Z",
-        },
       ],
     };
     const seasonal = find(all(rail({ config })), "seasonal")!;
-    expect(seasonal.children?.map((c) => [c.label, c.to])).toEqual([
-      [
-        { text: "Summer" },
-        // Until the seasonal editor has its own address (#9944 S2a), a schedule opens the list:
-        // today's edit address drops the schedule, so every one would share a single link.
-        availabilityPath({ view: "seasonal" }),
-      ],
-    ]);
+    expect(seasonal.children ?? []).toEqual([]);
   });
 
   it("lists each floor plan under Where guests sit", () => {
