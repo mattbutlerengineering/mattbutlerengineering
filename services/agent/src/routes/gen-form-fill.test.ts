@@ -187,6 +187,31 @@ describe("POST /api/gen/form-fill", () => {
     expect(prompt).not.toContain("guestPhone");
   });
 
+  it("keeps the guest drawer's email and phone out of the prompt", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
+    await app.inject({
+      method: "POST",
+      url: URL_,
+      payload: {
+        ...body,
+        form: "guest",
+        draft: {
+          name: "Ana Garcia",
+          email: "ana@example.com",
+          phone: "555 0142",
+          notes: "Window seat",
+        },
+      },
+    });
+    const call = vi.mocked(streamText).mock.calls[0]![0] as { instructions: unknown };
+    const prompt = JSON.stringify(call.instructions);
+    expect(prompt).toContain("name=Ana Garcia");
+    expect(prompt).toContain("notes=Window seat");
+    expect(prompt).not.toContain("ana@example.com");
+    expect(prompt).not.toContain("555 0142");
+    expect(prompt).not.toMatch(/\bemail=|\bphone=/);
+  });
+
   it("streams a validated patch as one form_patch line", async () => {
     const patch = { form: "newReservation", data: { partySize: "6" } };
     vi.mocked(streamText).mockReturnValueOnce({

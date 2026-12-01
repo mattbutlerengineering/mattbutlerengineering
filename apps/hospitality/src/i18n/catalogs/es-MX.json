@@ -66,6 +66,27 @@
       "noSlotNone": "No hay lugar abierto a las {{time}}. No hay horarios abiertos el {{day}}.",
       "slotLookupFailed": "No pude comprobar los horarios abiertos, así que dejé la hora vacía.",
       "guestLookupFailed": "No pude encontrar a ese invitado, así que lo dejé fuera."
+    },
+    "guest": {
+      "dietaryNotAnOption": "\"{{value}}\" no es una de las opciones alimentarias de este formulario.",
+      "tagInvalid": "Una etiqueta puede tener como máximo {{max}} caracteres.",
+      "notesTooLong": "Las notas pueden tener como máximo {{max}} caracteres.",
+      "wouldClear": "No voy a borrar el campo {{field}} del huésped. Edítalo a mano si debe quitarse.",
+      "discarded": "Se canceló la edición: se descartaron los cambios hechos desde el chat."
+    },
+    "walkIn": {
+      "partySize": "Los clientes sin reserva caben hasta {{max}}: el tamaño del grupo debe ser un número entero del 1 al {{max}}.",
+      "noTableFits": "Ninguna mesa admite un grupo de {{size}} ahora mismo, así que dejé la mesa vacía.",
+      "tableUnavailable": "Esa mesa no está libre para un grupo de {{size}}.",
+      "notAnOption": "Eso no es una opción en este formulario.",
+      "guestLookupFailed": "No pude encontrar a ese invitado, así que lo dejé fuera."
+    },
+    "editReservation": {
+      "time": "La hora debe estar en formato de 24 horas, como 19:00.",
+      "endNotAfterStart": "{{end}} no es posterior al inicio de las {{start}}; no se cambió nada.",
+      "tableUnavailable": "Esa mesa no admite un grupo de {{size}}; no se cambió nada.",
+      "notAnOption": "Eso no es una opción en este formulario.",
+      "notesTooLong": "Las notas pueden tener como máximo {{max}} caracteres."
     }
   },
   "onboarding": {

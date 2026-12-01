@@ -16,6 +16,11 @@ import React from "react";
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
 vi.mock("../hooks/useReservations.js", () => ({ useReservations: vi.fn() }));
+// The guest drawer's Fill with chat toggle is for signed-in staff; these suites render signed out
+// (the chat has its own suite, GuestDrawer.chat.test.tsx).
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ isAuthenticated: false, accessToken: null }),
+}));
 
 vi.mock("../components/PageHeader", () => ({
   PageHeader: ({ title, description }: { title: string; description?: string }) => (

@@ -26,6 +26,12 @@ import { describeApiError, type ApiErrorDescription } from "../../lib/describe-a
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { venueWallTimeToInstant, wallTimeInputValue } from "../../utils/venue-wall-time.js";
 import { serviceDayCalendarDate } from "../../utils/service-day-start.js";
+import { FilledField } from "../form-chat/FilledField.js";
+import { FormChatPanel } from "../form-chat/FormChatPanel.js";
+import { FormChatToggle } from "../form-chat/FormChatToggle.js";
+import { useFormChat } from "../form-chat/useFormChat.js";
+import { createEditReservationChatAdapter } from "./edit-reservation-chat-adapter.js";
+import { endTimeError, partySizeError } from "./edit-reservation-rules.js";
 import styles from "./EditReservationDrawer.module.css";
 
 interface EditReservationDrawerProps {
@@ -57,7 +63,7 @@ export function EditReservationDrawer({
   onSave,
   onClose,
 }: EditReservationDrawerProps) {
-  const { timeZone } = useVenueFormat();
+  const { timeZone, formatLocalTime } = useVenueFormat();
   const { t } = useTranslation();
   const [tableId, setTableId] = useState(reservation.tableId);
   const [occasion, setOccasion] = useState<Occasion>(reservation.occasion ?? "none");
@@ -74,6 +80,7 @@ export function EditReservationDrawer({
     handleSubmit,
     formState: { errors },
     watch,
+    setValue,
   } = useForm<EditReservationFormData>({
     defaultValues: {
       startTime: wallTimeInputValue(reservation.startTime, timeZone),
@@ -89,7 +96,37 @@ export function EditReservationDrawer({
     label: t("timeline.edit.tableOption", { name: table.name, capacity: table.capacity }),
   }));
 
-  const watchedStartTime = watch("startTime");
+  // Watched together so the chat's draft (and its marks) follow a hand edit to any of them.
+  const [watchedStartTime, watchedEndTime, watchedPartySize, watchedNotes] = watch([
+    "startTime",
+    "endTime",
+    "partySize",
+    "notes",
+  ]);
+
+  const chatAdapter = createEditReservationChatAdapter({
+    tables: activeTables,
+    draft: {
+      startTime: watchedStartTime,
+      endTime: watchedEndTime,
+      partySize: watchedPartySize,
+      tableId,
+      notes: watchedNotes,
+      occasion,
+      seatingPreference,
+    },
+    t,
+    formatLocalTime,
+    setFormValue: (name, value) => setValue(name, value, { shouldDirty: true }),
+    setTableId,
+    setOccasion,
+    setSeatingPreference,
+  });
+  // The reservation can carry no venue (older rows); its tables always do.
+  const venueId = reservation.venueId ?? tables[0]?.venueId;
+  const chat = useFormChat(chatAdapter, venueId);
+  const filled = chat.marks.isFilled;
+  const showChat = chat.open || chat.asideReason !== undefined;
 
   const onFormSubmit = async (data: EditReservationFormData) => {
     const parsedPartySize = parseInt(data.partySize, 10);
@@ -129,8 +166,31 @@ export function EditReservationDrawer({
   };
 
   return (
-    <Drawer open={true} onClose={dismiss} title={t("timeline.edit.title")} size="default">
+    <Drawer
+      open={true}
+      onClose={dismiss}
+      title={t("timeline.edit.title")}
+      size={chat.open ? "wide" : "default"}
+    >
       <div data-testid="edit-reservation-drawer">
+        {/* The chat sits outside the <form>: its Send button must not submit (save) the edit. */}
+        {chat.available && (
+          <div className={styles.chatBlock}>
+            <div className={styles.chatToggleRow}>
+              <FormChatToggle chat={chat} />
+            </div>
+            {showChat && (
+              <FormChatPanel
+                chat={chat}
+                adapter={chatAdapter}
+                venueId={venueId ?? ""}
+                tables={activeTables}
+                date={reservation.date.split("T")[0]}
+                timeZone={timeZone}
+              />
+            )}
+          </div>
+        )}
         <form noValidate onSubmit={handleSubmit(onFormSubmit)}>
           <Stack gap="lg" style={{ padding: "var(--rialto-space-md)" }}>
             {reservation.guestId && (
@@ -145,71 +205,75 @@ export function EditReservationDrawer({
             <Stack gap="md">
               <div className={styles.fieldRow}>
                 <div style={{ flex: 1 }}>
-                  <Input
-                    label={t("timeline.edit.startTime")}
-                    type="time"
-                    disabled={isLoading}
-                    {...register("startTime", {
-                      required: t("timeline.edit.timesRequired"),
-                    })}
-                  />
+                  <FilledField filled={filled("startTime")} label={t("timeline.edit.startTime")}>
+                    <Input
+                      label={t("timeline.edit.startTime")}
+                      type="time"
+                      disabled={isLoading}
+                      {...register("startTime", {
+                        required: t("timeline.edit.timesRequired"),
+                      })}
+                    />
+                  </FilledField>
                 </div>
                 <div style={{ flex: 1 }}>
-                  <Input
-                    label={t("timeline.edit.endTime")}
-                    type="time"
-                    disabled={isLoading}
-                    {...register("endTime", {
-                      required: t("timeline.edit.timesRequired"),
-                      validate: (value) => {
-                        if (!value) return t("timeline.edit.timesRequired");
-                        if (watchedStartTime >= value) return t("timeline.edit.endAfterStart");
-                        return true;
-                      },
-                    })}
-                  />
+                  <FilledField filled={filled("endTime")} label={t("timeline.edit.endTime")}>
+                    <Input
+                      label={t("timeline.edit.endTime")}
+                      type="time"
+                      disabled={isLoading}
+                      {...register("endTime", {
+                        required: t("timeline.edit.timesRequired"),
+                        validate: (value) => endTimeError(watchedStartTime, value, t),
+                      })}
+                    />
+                  </FilledField>
                 </div>
               </div>
 
-              <Input
-                label={t("timeline.edit.partySize")}
-                type="number"
-                min={1}
-                disabled={isLoading}
-                {...register("partySize", {
-                  validate: (value) => {
-                    // parseInt alone truncates trailing garbage ("4.5" -> 4, "4abc" -> 4)
-                    // instead of rejecting it; anchor to a bare positive integer first.
-                    if (!/^\d+$/.test(value)) return t("timeline.edit.partySizePositive");
-                    const parsed = parseInt(value, 10);
-                    if (isNaN(parsed) || parsed < 1) return t("timeline.edit.partySizePositive");
-                    return true;
-                  },
-                })}
-              />
+              <FilledField filled={filled("partySize")} label={t("timeline.edit.partySize")}>
+                <Input
+                  label={t("timeline.edit.partySize")}
+                  type="number"
+                  min={1}
+                  disabled={isLoading}
+                  {...register("partySize", {
+                    validate: (value) => partySizeError(value, t),
+                  })}
+                />
+              </FilledField>
 
-              <Select
-                label={t("timeline.edit.assignTable")}
-                value={tableId}
-                onChange={setTableId}
-                disabled={isLoading}
-                options={tableOptions}
-              />
+              <FilledField filled={filled("tableId")} label={t("timeline.edit.assignTable")}>
+                <Select
+                  label={t("timeline.edit.assignTable")}
+                  value={tableId}
+                  onChange={setTableId}
+                  disabled={isLoading}
+                  options={tableOptions}
+                />
+              </FilledField>
 
-              <OccasionSeatingFields
-                occasion={occasion}
-                seatingPreference={seatingPreference}
-                onOccasionChange={setOccasion}
-                onSeatingPreferenceChange={setSeatingPreference}
-                disabled={isLoading}
-              />
+              <FilledField
+                filled={filled("occasion") || filled("seatingPreference")}
+                label={t("reservations.occasion.label")}
+              >
+                <OccasionSeatingFields
+                  occasion={occasion}
+                  seatingPreference={seatingPreference}
+                  onOccasionChange={setOccasion}
+                  onSeatingPreferenceChange={setSeatingPreference}
+                  disabled={isLoading}
+                />
+              </FilledField>
 
-              <TextArea
-                label={t("timeline.edit.notes")}
-                rows={4}
-                disabled={isLoading}
-                {...register("notes")}
-              />
+              <FilledField filled={filled("notes")} label={t("timeline.edit.notes")}>
+                <TextArea
+                  label={t("timeline.edit.notes")}
+                  rows={4}
+                  disabled={isLoading}
+                  {...register("notes")}
+                />
+              </FilledField>
             </Stack>
 
             {failure && (

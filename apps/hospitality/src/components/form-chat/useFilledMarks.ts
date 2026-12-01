@@ -35,7 +35,8 @@ export function useFilledMarks(
   // run an effect that sets state after paint.
   let next = state;
   if (next.pending !== null) {
-    const changed = changedFields(next.pending, draft);
+    // A field a commit left empty (a table the form no longer offers) was not filled.
+    const changed = changedFields(next.pending, draft).filter((field) => draft[field] !== "");
     const set = Object.fromEntries(changed.map((field) => [field, draft[field] ?? ""]));
     next = { pending: null, chatSet: { ...next.chatSet, ...set } };
   }

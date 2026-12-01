@@ -66,6 +66,27 @@
       "noSlotNone": "Aucune plage libre à {{time}}. Aucune heure libre {{day}}.",
       "slotLookupFailed": "Je n'ai pas pu vérifier les heures libres, alors j'ai laissé l'heure vide.",
       "guestLookupFailed": "Je n'ai pas pu trouver ce client, alors je l'ai laissé de côté."
+    },
+    "guest": {
+      "dietaryNotAnOption": "« {{value}} » n'est pas l'une des options alimentaires de ce formulaire.",
+      "tagInvalid": "Une étiquette peut contenir au plus {{max}} caractères.",
+      "notesTooLong": "Les notes peuvent contenir au plus {{max}} caractères.",
+      "wouldClear": "Je n'effacerai pas le champ {{field}} du client. Modifiez-le à la main s'il doit disparaître.",
+      "discarded": "Modification annulée : les changements faits par le clavardage ont été abandonnés."
+    },
+    "walkIn": {
+      "partySize": "Les clients sans réservation sont limités à {{max}} : la taille du groupe doit être un nombre entier de 1 à {{max}}.",
+      "noTableFits": "Aucune table n'accueille un groupe de {{size}} en ce moment, alors j'ai laissé la table vide.",
+      "tableUnavailable": "Cette table n'est pas libre pour un groupe de {{size}}.",
+      "notAnOption": "Ce n'est pas une option dans ce formulaire.",
+      "guestLookupFailed": "Je n'ai pas pu trouver ce client, alors je l'ai laissé de côté."
+    },
+    "editReservation": {
+      "time": "L'heure doit être au format 24 heures, comme 19:00.",
+      "endNotAfterStart": "{{end}} n'est pas après le début à {{start}}; rien n'a été modifié.",
+      "tableUnavailable": "Cette table ne peut pas accueillir un groupe de {{size}}; rien n'a été modifié.",
+      "notAnOption": "Ce n'est pas une option dans ce formulaire.",
+      "notesTooLong": "Les notes peuvent contenir au plus {{max}} caractères."
     }
   },
   "onboarding": {

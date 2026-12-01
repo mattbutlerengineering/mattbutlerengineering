@@ -35,6 +35,8 @@ interface FormChatPanelProps {
   date?: string;
   /** The venue's IANA time zone, so "Friday at 7" is read on the venue's clock. */
   timeZone?: string;
+  /** A line from the form itself, shown in the chat (e.g. that its changes were discarded). */
+  notice?: string;
 }
 
 const FIELD_LABEL_KEYS = {
@@ -88,6 +90,7 @@ export function FormChatPanel({
   tables,
   date,
   timeZone,
+  notice,
 }: FormChatPanelProps) {
   const { t, i18n } = useTranslation();
   const { reduced } = useMotionPreset();
@@ -184,6 +187,11 @@ export function FormChatPanel({
           suggestions={suggestions}
         />
       </div>
+      {notice && (
+        <Text variant="caption" color="secondary" role="status">
+          {notice}
+        </Text>
+      )}
       {count > 0 && (
         // On a phone the form sits below the chat, so say what changed right here.
         <div className={styles.summary}>

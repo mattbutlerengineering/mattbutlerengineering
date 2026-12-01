@@ -65,6 +65,27 @@
       "noSlotNone": "No open slot at {{time}}. There are no open times {{day}}.",
       "slotLookupFailed": "Could not check open times, so I left the time empty.",
       "guestLookupFailed": "Could not find that guest, so I left them out."
+    },
+    "guest": {
+      "dietaryNotAnOption": "\"{{value}}\" is not one of the dietary options on this form.",
+      "tagInvalid": "A tag can be at most {{max}} characters.",
+      "notesTooLong": "Notes can be at most {{max}} characters.",
+      "wouldClear": "I will not clear the guest's {{field}}. Edit it by hand if it should go.",
+      "discarded": "Cancelled the edit: the changes made from chat were discarded."
+    },
+    "walkIn": {
+      "partySize": "Walk-ins hold at most {{max}}: the party size must be a whole number from 1 to {{max}}.",
+      "noTableFits": "No table seats a party of {{size}} right now, so I left the table empty.",
+      "tableUnavailable": "That table is not free for a party of {{size}}.",
+      "notAnOption": "That is not an option on this form.",
+      "guestLookupFailed": "Could not find that guest, so I left them out."
+    },
+    "editReservation": {
+      "time": "The time must be a 24-hour time like 19:00.",
+      "endNotAfterStart": "{{end}} is not after the {{start}} start; nothing was changed.",
+      "tableUnavailable": "That table does not seat a party of {{size}}; nothing was changed.",
+      "notAnOption": "That is not an option on this form.",
+      "notesTooLong": "Notes can be at most {{max}} characters."
     }
   },
   "onboarding": {

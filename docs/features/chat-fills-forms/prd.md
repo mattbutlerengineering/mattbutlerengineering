@@ -35,7 +35,7 @@ Each of four staff forms gets a chat panel beside it: the new-reservation dialog
 - [ ] The demo runs as written: typing "6 for the Garcias Friday at 7, window" in the new-reservation dialog fills party size, date, time, guest and table, and each filled field is highlighted.
 - [ ] For each of the four forms, at least 8 of 10 fixture phrasings produce the expected field values, checked by a fixture test per form.
 - [ ] When a guest name matches two or more records, the chat asks which one and fills no guest field until the user answers (test with two seeded guests named Garcia).
-- [ ] Every patch passes the form's existing validator before it lands. A rejected patch is shown to the user and not applied (test per form).
+- [ ] Every patch passes the form's existing validators before it lands; on the new-reservation form, which has no opening-hours validator, a time patch must also match an open slot for the patched date and party size. A rejected patch is shown to the user and not applied (test per form).
 - [ ] The chat never writes: no reservation, guest or walk-in is created or changed until the user presses the form's own save button (test asserts no write request from a chat turn).
 - [ ] A field edited by hand shows its new value in the chat's next turn (test on one form).
 - [ ] Each chat turn logs its cost through the existing `logGenCost` lines, so cost per filled form can be reported.
