@@ -7,7 +7,10 @@ import {
   Stack,
   Text,
 } from "@mattbutlerengineering/rialto";
+import type { ProgressProps } from "@mattbutlerengineering/rialto";
 import { useState } from "react";
+import { unionSelectOptions } from "../../hooks/union-literals.js";
+import { usePropsFromManifest } from "../../hooks/use-props-from-manifest.js";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
 import { PropsTable } from "../components/PropsTable";
 import styles from "../components/ComponentPageLayout.module.css";
@@ -16,9 +19,14 @@ import styles from "../components/ComponentPageLayout.module.css";
 // Playground
 // ---------------------------------------------------------------------------
 
-type ProgressSize = "sm" | "md";
+type ProgressSize = NonNullable<ProgressProps["size"]>;
 
 function ProgressPlayground() {
+  const progressProps = usePropsFromManifest("Progress");
+  // Same manifest string the props table renders, so the select cannot drop a size.
+  const sizeOptions = unionSelectOptions(
+    progressProps.find((prop) => prop.name === "size")?.type ?? ""
+  );
   const [value, setValue] = useState(72);
   const [size, setSize] = useState<ProgressSize>("md");
   const [showValue, setShowValue] = useState(true);
@@ -37,10 +45,7 @@ function ProgressPlayground() {
           label="Size"
           value={size}
           onChange={(v) => setSize(v as ProgressSize)}
-          options={[
-            { value: "md", label: "md" },
-            { value: "sm", label: "sm" },
-          ]}
+          options={sizeOptions}
         />
         <Checkbox label="Show value" checked={showValue} onCheckedChange={setShowValue} />
         <Checkbox
