@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
@@ -12,21 +13,29 @@ const config = vi.hoisted(() => ({ current: { data: null as unknown, error: null
 vi.mock("../hooks/useAvailability.js", () => ({
   useAvailabilityConfig: () => config.current,
 }));
-vi.mock("../components/availability/SpecialDatesTab.js", () => ({
-  SpecialDatesTab: (props: {
-    isManager: boolean;
-    reloadError?: string | null;
-    onStale: () => void;
-  }) => (
-    <div>
-      Special dates list {props.isManager ? "manager" : "host"}
-      <span data-testid="reload-error">{props.reloadError ?? "none"}</span>
-      <button type="button" onClick={props.onStale}>
-        Reload
-      </button>
-    </div>
-  ),
-}));
+const addOpened = vi.hoisted(() => vi.fn());
+vi.mock("../components/availability/SpecialDatesTab.js", async () => {
+  const { useImperativeHandle } = await import("react");
+  return {
+    SpecialDatesTab: (props: {
+      isManager: boolean;
+      reloadError?: string | null;
+      onStale: () => void;
+      ref?: Ref<{ openAdd: () => void }>;
+    }) => {
+      useImperativeHandle(props.ref, () => ({ openAdd: addOpened }), []);
+      return (
+        <div>
+          Special dates list {props.isManager ? "manager" : "host"}
+          <span data-testid="reload-error">{props.reloadError ?? "none"}</span>
+          <button type="button" onClick={props.onStale}>
+            Reload
+          </button>
+        </div>
+      );
+    },
+  };
+});
 
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { venue, TODAY } from "../components/availability/hub/hub-rows-test-helpers.js";
@@ -85,6 +94,17 @@ describe("AvailabilitySpecialDatesPage", () => {
     renderPage(scopeOf());
     expect(screen.getByRole("heading", { level: 1, name: "Special dates" })).toHaveFocus();
     expect(screen.queryByRole("link", { name: /^Back to/ })).not.toBeInTheDocument();
+  });
+
+  it("puts the one primary, Add special dates, in the header for a Manager, and it opens the sheet", () => {
+    renderPage(scopeOf());
+    fireEvent.click(screen.getByRole("button", { name: "Add special dates" }));
+    expect(addOpened).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers a Host no Add button", () => {
+    renderPage(scopeOf({ isManager: false }));
+    expect(screen.queryByRole("button", { name: "Add special dates" })).not.toBeInTheDocument();
   });
 
   it("hands the list the role, so a Host reads it without edit controls", () => {

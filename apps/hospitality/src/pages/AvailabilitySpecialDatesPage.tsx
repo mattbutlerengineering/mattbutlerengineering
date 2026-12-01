@@ -1,9 +1,12 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { Skeleton, Text } from "@mattbutlerengineering/rialto";
+import { Button, Skeleton, Text } from "@mattbutlerengineering/rialto";
 import { availabilityPath } from "../components/availability/availability-address.js";
-import { SpecialDatesTab } from "../components/availability/SpecialDatesTab.js";
+import {
+  SpecialDatesTab,
+  type SpecialDatesTabHandle,
+} from "../components/availability/SpecialDatesTab.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useAvailabilityConfig } from "../hooks/useAvailability.js";
@@ -24,10 +27,23 @@ export function AvailabilitySpecialDatesPage() {
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
 
+  const tab = useRef<SpecialDatesTabHandle>(null);
+  // The page's one primary (ADR-046), only once the list it opens the sheet on has mounted.
+  const canAdd = scope.isManager && scope.venueId !== null && scope.state !== null;
   return (
     <div className={styles.page}>
-      <PageHeader title={t("availabilityHub.routes.specialDates")} />
-      <SpecialDatesBody scope={scope} />
+      <PageHeader
+        title={t("availabilityHub.routes.specialDates")}
+        aside={
+          canAdd ? (
+            <Button variant="primary" onClick={() => tab.current?.openAdd()}>
+              {t("availabilitySpecial.add.open")}
+            </Button>
+          ) : undefined
+        }
+        asideBesideTitle
+      />
+      <SpecialDatesBody scope={scope} tabRef={tab} />
     </div>
   );
 }
@@ -35,7 +51,13 @@ export function AvailabilitySpecialDatesPage() {
 AvailabilitySpecialDatesPage.displayName = "AvailabilitySpecialDatesPage";
 
 /** Below the header: no venue, the load failure, loading, or the list. */
-function SpecialDatesBody({ scope }: { readonly scope: AvailabilityScope }) {
+function SpecialDatesBody({
+  scope,
+  tabRef,
+}: {
+  readonly scope: AvailabilityScope;
+  readonly tabRef: Ref<SpecialDatesTabHandle>;
+}) {
   const { t } = useTranslation();
   const { venueId, state, load, loadError, refresh } = scope;
   const sections = useVenueFloorPlanSections({ venueId: venueId ?? "" });
@@ -72,6 +94,7 @@ function SpecialDatesBody({ scope }: { readonly scope: AvailabilityScope }) {
   }
   return (
     <SpecialDatesTab
+      ref={tabRef}
       venueId={venueId}
       state={state}
       timezone={scope.timezone}

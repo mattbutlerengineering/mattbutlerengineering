@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -69,6 +69,13 @@ export interface SpecialDatesTabProps {
   readonly sectionNames?: ReadonlyMap<string, string>;
   /** Opens a date in the day drawer (Calendar): where a holiday decided by a rule this tab does not own is changed. */
   readonly onOpenDay?: (date: string) => void;
+  /** The page header's Add special dates button opens the sheet through this (ADR-046: one primary, in the header). */
+  readonly ref?: Ref<SpecialDatesTabHandle>;
+}
+
+export interface SpecialDatesTabHandle {
+  /** Opens Add special dates with one empty row. */
+  readonly openAdd: () => void;
 }
 
 const FILTERS: readonly SpecialDatesFilter[] = [
@@ -245,7 +252,7 @@ function SpecialDateItem(props: RowProps) {
  */
 export function SpecialDatesTab(props: SpecialDatesTabProps) {
   const { venueId, state, timezone, today, onStale, reloadError, isManager, onOpenDay } = props;
-  const { sectionNames } = props;
+  const { sectionNames, ref } = props;
   const rules = state.config.dateRules;
   const { t } = useTranslation();
   const format = useVenueFormat();
@@ -274,6 +281,10 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
     addRequestsRef.current += 1;
     setAdding({ ...sheet, id: addRequestsRef.current });
   };
+  useImperativeHandle(ref, () => ({
+    // A fresh id re-keys the sheet, as `openSheet` does.
+    openAdd: () => setAdding((prev) => ({ id: (prev?.id ?? 0) + 1, rows: [] })),
+  }));
   // What a holiday does once its closure is reopened (the reopen is one step of a chain).
   const [afterReopen, setAfterReopen] = useState<(() => void) | undefined>(undefined);
   const [retryingId, setRetryingId] = useState<string | null>(null);
@@ -393,11 +404,6 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
             onChange={(id) => setFilter(id as SpecialDatesFilter)}
           />
         </div>
-        {isManager && (
-          <Button variant="primary" onClick={() => openSheet({ rows: [] })}>
-            {t("availabilitySpecial.add.open")}
-          </Button>
-        )}
       </div>
       {rowSave.failure.length > 0 && (
         <Alert variant="error">

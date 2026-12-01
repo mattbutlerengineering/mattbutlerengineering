@@ -1,3 +1,4 @@
+import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
@@ -40,7 +41,7 @@ vi.mock("../../contexts/VenueContext.js", () => ({
 }));
 
 import { VenueContext, type VenueContextValue } from "../../contexts/venue-context-object.js";
-import { SpecialDatesTab } from "./SpecialDatesTab.js";
+import { SpecialDatesTab, type SpecialDatesTabHandle } from "./SpecialDatesTab.js";
 import { EARLY_DINNER, fixtureConfig } from "./resolved-day-fixtures.js";
 
 /**
@@ -55,12 +56,15 @@ const VENUE = {
 } as VenueContextValue;
 const STATE = { config: fixtureConfig(), version: 7, source: "rows" } as AvailabilityConfigState;
 
+const addHandle = createRef<SpecialDatesTabHandle>();
+
 function renderTab(state: AvailabilityConfigState = STATE) {
   return render(
     <VenueContext.Provider value={VENUE}>
       <ToastProvider>
         <main>
           <SpecialDatesTab
+            ref={addHandle}
             venueId="venue-1"
             state={state}
             timezone="America/Los_Angeles"
@@ -86,7 +90,7 @@ async function pickDate(iso: string) {
 }
 
 async function handOffChristmas() {
-  fireEvent.click(screen.getByRole("button", { name: "Add special dates" }));
+  act(() => addHandle.current?.openAdd());
   await pickDate("2026-12-25");
   fireEvent.click(screen.getByRole("radio", { name: "Special hours" }));
   fireEvent.click(screen.getByTestId("add-dates-primary"));

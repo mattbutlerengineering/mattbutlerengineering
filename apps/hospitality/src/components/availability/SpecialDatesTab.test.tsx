@@ -293,11 +293,8 @@ describe("SpecialDatesTab", () => {
     ).toBeTruthy();
   });
 
-  it("offers Add special dates to a Manager only", () => {
-    const { unmount } = renderTab(true);
-    expect(screen.getByRole("button", { name: "Add special dates" })).toBeTruthy();
-    unmount();
-    renderTab(false);
+  it("leaves Add special dates to the page header, so the list holds no second primary", () => {
+    renderTab(true);
     expect(screen.queryByRole("button", { name: "Add special dates" })).toBeNull();
   });
 
