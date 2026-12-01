@@ -57,6 +57,15 @@ describe("durableManifest()", () => {
   it("covers .github/auto-qa-tuning.json (verify-fixes.mjs threshold auto-tuner output)", () => {
     expect(durableManifest()).toContain(".github/auto-qa-tuning.json");
   });
+
+  // threshold-tuner.mjs's second write target (ADR-018 regression thresholds,
+  // REGRESSION_TUNABLES_PATH in sensors-registry.mjs) shared the same gap
+  // #4801 fixed for auto-qa-tuning.json: absent from METRICS/DURABLE_OUTSIDE/
+  // EXTERNAL, so persist-metrics.mjs never staged it and every tuned
+  // regression threshold was lost on the next ephemeral cloud checkout.
+  it("covers .github/regression-tunables.json (threshold-tuner.mjs regression-threshold output)", () => {
+    expect(durableManifest()).toContain(".github/regression-tunables.json");
+  });
 });
 
 // ---------------------------------------------------------------------------
