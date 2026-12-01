@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from "vitest";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { createVerifiedBodyPreHandler } from "./verified-webhook.js";
 
@@ -48,7 +48,11 @@ describe("verifiedWebhook plugin", () => {
 
   const secret = "test-secret";
 
-  beforeEach(async () => {
+  // Every mock below is static for the whole describe (no per-test env or
+  // implementation swap that the app factory itself reads), so one app
+  // serves all 6 tests instead of paying buildApp()'s plugin-registration
+  // cost on each.
+  beforeAll(async () => {
     process.env.GITHUB_WEBHOOK_SECRET = secret;
     process.env.GITHUB_TOKEN = "test-github-token";
     process.env.REMEDIATION_WEBHOOK_SECRET = secret;
@@ -56,7 +60,7 @@ describe("verifiedWebhook plugin", () => {
     await app.ready();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     delete process.env.GITHUB_WEBHOOK_SECRET;
     delete process.env.GITHUB_TOKEN;
     delete process.env.REMEDIATION_WEBHOOK_SECRET;
