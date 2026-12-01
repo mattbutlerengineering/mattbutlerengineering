@@ -167,11 +167,13 @@ describe("AccessTokensCard", () => {
   });
 
   it("explains a full token cap from the 409", async () => {
-    mint.mockRejectedValue(Object.assign(new Error("Too many"), { status: 409 }));
+    mint.mockRejectedValue(Object.assign(new Error("Too many"), { statusCode: 409 }));
     renderCard();
     await userEvent.type(screen.getByLabelText("Token name"), "Eleventh");
     await userEvent.click(screen.getByRole("button", { name: "Create token" }));
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You have reached the limit of active tokens. Revoke one to create another."
+    );
   });
 
   it("offers a retry when the list fails to load", () => {

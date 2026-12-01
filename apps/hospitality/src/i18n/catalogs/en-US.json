@@ -11,6 +11,83 @@
     "copyright": "© {{year}} {{brand}}",
     "dashboardDocumentTitle": "Dashboard - {{brand}}"
   },
+  "formChat": {
+    "couldNotCheck": "Could not check that, so I left the form as it was.",
+    "toggle": "Fill with chat",
+    "toggleUnavailable": "Fill with chat, unavailable: {{reason}}",
+    "region": "Fill with chat",
+    "heading": "Fill this form by chat",
+    "filledSummary_one": "Filled {{count}} field",
+    "filledSummary_other": "Filled {{count}} fields",
+    "review": "Review",
+    "reviewLabel": "Review the fields filled from chat",
+    "rejected": "That doesn't fit this form ({{errors}}), so I left it as it was.",
+    "reason": {
+      "ceiling": "chat is paused for today",
+      "error": "chat could not connect"
+    },
+    "stepAside": {
+      "ceiling": "Chat is paused for today. You can finish the form by hand.",
+      "error": "Chat could not connect. You can finish the form by hand."
+    },
+    "example": {
+      "newReservation": "6 for the Garcias Friday at 7, window",
+      "walkIn": "Party of 4, no name",
+      "editReservation": "Move it to 8 pm and note a nut allergy",
+      "guest": "Ana's phone is 555 0142, she's vegetarian"
+    },
+    "fields": {
+      "guestId": "Guest",
+      "guestName": "Guest name",
+      "guestEmail": "Email",
+      "guestPhone": "Phone",
+      "partySize": "Party size",
+      "date": "Date",
+      "startTime": "Time",
+      "endTime": "End time",
+      "tableId": "Table",
+      "occasion": "Occasion",
+      "seatingPreference": "Seating",
+      "notes": "Notes",
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "tags": "Tags",
+      "dietaryRestrictions": "Dietary restrictions"
+    },
+    "newReservation": {
+      "partySize": "Party size must be a whole number from 1 to 8.",
+      "date": "The date must look like 2026-12-04.",
+      "startTime": "The time must be a 24-hour time like 19:00.",
+      "tableUnavailable": "That table is not free for a party of {{size}}.",
+      "notAnOption": "That is not an option on this form.",
+      "noSlot": "No open slot at {{time}}. Open times {{day}}: {{times}}.",
+      "noSlotNone": "No open slot at {{time}}. There are no open times {{day}}.",
+      "slotLookupFailed": "Could not check open times, so I left the time empty.",
+      "guestLookupFailed": "Could not find that guest, so I left them out."
+    },
+    "guest": {
+      "dietaryNotAnOption": "\"{{value}}\" is not one of the dietary options on this form.",
+      "tagInvalid": "A tag can be at most {{max}} characters.",
+      "notesTooLong": "Notes can be at most {{max}} characters.",
+      "wouldClear": "I will not clear the guest's {{field}}. Edit it by hand if it should go.",
+      "discarded": "Cancelled the edit: the changes made from chat were discarded."
+    },
+    "walkIn": {
+      "partySize": "Walk-ins hold at most {{max}}: the party size must be a whole number from 1 to {{max}}.",
+      "noTableFits": "No table seats a party of {{size}} right now, so I left the table empty.",
+      "tableUnavailable": "That table is not free for a party of {{size}}.",
+      "notAnOption": "That is not an option on this form.",
+      "guestLookupFailed": "Could not find that guest, so I left them out."
+    },
+    "editReservation": {
+      "time": "The time must be a 24-hour time like 19:00.",
+      "endNotAfterStart": "{{end}} is not after the {{start}} start; nothing was changed.",
+      "tableUnavailable": "That table does not seat a party of {{size}}; nothing was changed.",
+      "notAnOption": "That is not an option on this form.",
+      "notesTooLong": "Notes can be at most {{max}} characters."
+    }
+  },
   "onboarding": {
     "chat": {
       "heading": "Tell us about your restaurant",
@@ -357,6 +434,8 @@
       "admin": "Admin",
       "getStarted": "Get Started",
       "manage": "Manage",
+      "tonight": "Tonight",
+      "guestsInsights": "Guests & insights",
       "tools": "Tools"
     },
     "items": {
@@ -4924,7 +5003,41 @@
       "label": "Relationship diagram of the terms on this page",
       "listLabel": "The same relationships as a list",
       "relation": "{{from}} {{label}} {{to}}",
-      "relationOptional": "{{from}} {{label}} {{to}} (only sometimes)"
+      "relationOptional": "{{from}} {{label}} {{to}} (only sometimes)",
+      "scenariosLabel": "Scenarios",
+      "termsLabel": "Terms",
+      "showAll": "Show everything",
+      "next": "Next",
+      "back": "Back",
+      "stepOf": "Step {{current}} of {{total}}",
+      "panelHint": "Pick a term to see what it means.",
+      "scenarios": {
+        "booksOnline": {
+          "title": "A guest books online",
+          "step1": "The guest opens the booking widget.",
+          "step2": "The widget creates a reservation.",
+          "step3": "The reservation is for one of your services.",
+          "step4": "The reservation is seated at a table."
+        },
+        "fullHouse": {
+          "title": "A guest walks in to a full house",
+          "step1": "The guest arrives as a walk-in.",
+          "step2": "The walk-in joins the waitlist.",
+          "step3": "The waitlist is seated at a table as one frees up."
+        },
+        "holiday": {
+          "title": "Closing for a holiday",
+          "step1": "A special date differs from your regular hours.",
+          "step2": "The special date runs its own special hours.",
+          "step3": "A closure closes a section for the day.",
+          "step4": "A pause stops the booking widget taking new bookings."
+        },
+        "noShow": {
+          "title": "A guest no-shows",
+          "step1": "The reservation may have required a deposit.",
+          "step2": "The reservation can end as a no-show."
+        }
+      }
     }
   }
 }

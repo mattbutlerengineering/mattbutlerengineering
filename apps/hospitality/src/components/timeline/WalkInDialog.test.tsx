@@ -12,6 +12,12 @@ import type { Guest, Table } from "@mbe/types";
 import type { UseGuestLookupParams, UseGuestLookupResult } from "../../hooks/useGuestLookup.js";
 import { pickAnnouncement } from "../crm/guest-lookup-rows.js";
 
+// These suites test the form itself; the Fill with chat toggle is for signed-in staff, so they
+// render signed out (the chat has its own suite, WalkInDialog.chat.test.tsx).
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ isAuthenticated: false, accessToken: null, signInSilent: vi.fn() }),
+}));
+
 const mockUseGuestLookup = vi.fn<(params: UseGuestLookupParams) => UseGuestLookupResult>();
 
 vi.mock("../../hooks/useGuestLookup.js", () => ({

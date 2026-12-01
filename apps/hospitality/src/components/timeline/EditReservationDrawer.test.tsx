@@ -22,6 +22,12 @@ function serverError(method: string, path: string): ApiClientError {
   );
 }
 
+// These suites test the form itself; the Fill with chat toggle is for signed-in staff, so they
+// render signed out (the chat has its own suite, EditReservationDrawer.chat.test.tsx).
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ isAuthenticated: false, accessToken: null }),
+}));
+
 // Mock scrollIntoView for JSDOM
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 

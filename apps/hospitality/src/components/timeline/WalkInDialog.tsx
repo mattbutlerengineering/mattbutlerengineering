@@ -14,6 +14,12 @@ import { useStatusMessage } from "../../hooks/useStatusMessage.js";
 import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
 import { tablesThatFit } from "../../utils/seating.js";
 import { OccasionSeatingFields } from "../reservations/OccasionSeatingFields.js";
+import { useApiClient } from "../../hooks/useApiClient.js";
+import { FilledField } from "../form-chat/FilledField.js";
+import { FormChatPanel } from "../form-chat/FormChatPanel.js";
+import { FormChatToggle } from "../form-chat/FormChatToggle.js";
+import { useFormChat } from "../form-chat/useFormChat.js";
+import { createWalkInChatAdapter } from "./walk-in-chat-adapter.js";
 import styles from "./WalkInDialog.module.css";
 
 interface WalkInDialogProps {
@@ -43,6 +49,9 @@ function findBestTable(tables: Table[], partySize: number): string {
  */
 export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDialogProps) {
   const { t } = useTranslation();
+  const api = useApiClient();
+  // Guests the chat's validation resolved, so its commit can hand the same one to `handlePick`.
+  const [chatGuestCache] = useState(() => new Map<string, Guest>());
   const [partySize, setPartySize] = useState(2);
   const [tableId, setTableId] = useState<string>(() => findBestTable(tables, 2));
   const [occasion, setOccasion] = useState<Occasion>("none");
@@ -109,6 +118,30 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
     [tables]
   );
 
+  const chatAdapter = createWalkInChatAdapter({
+    tables,
+    draft: {
+      guestId: pickedGuest?.id ?? "",
+      guestName,
+      partySize: String(partySize),
+      tableId,
+      occasion,
+      seatingPreference,
+    },
+    api,
+    guestCache: chatGuestCache,
+    t,
+    setGuestName: (name) => setValue("guestName", name, { shouldDirty: true }),
+    handlePartySizeChange,
+    setTableId,
+    setOccasion,
+    setSeatingPreference,
+    handlePick,
+  });
+  const chat = useFormChat(chatAdapter, venueId);
+  const filled = chat.marks.isFilled;
+  const showChat = chat.open || chat.asideReason !== undefined;
+
   const onFormSubmit = async (data: WalkInFormData) => {
     // Invariant: `tableId` is empty exactly when no table fits, and Seat now is disabled then.
     if (!tableId) return;
@@ -152,21 +185,35 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
     <div className={styles.overlay} onClick={handleOverlayClick}>
       <div
         ref={panelRef}
-        className={styles.dialog}
+        className={chat.open ? `${styles.dialog} ${styles.dialogWithChat}` : styles.dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="walkin-dialog-title"
       >
+        {showChat && (
+          <div className={styles.chatColumn}>
+            <FormChatPanel
+              chat={chat}
+              adapter={chatAdapter}
+              venueId={venueId}
+              tables={tables.filter((table) => table.isActive)}
+            />
+          </div>
+        )}
         {/* Bound at event time, not render time: onFormSubmit reads refs, which the React
             Compiler only allows from a handler (react-hooks/refs). */}
         <form noValidate onSubmit={(e) => handleSubmit(onFormSubmit)(e)}>
           <Stack gap="lg">
             <div className={styles.header}>
               <Heading id="walkin-dialog-title">{t("timeline.walkInDialog.title")}</Heading>
+              <FormChatToggle chat={chat} />
             </div>
 
             <Stack gap="md">
-              <div>
+              <FilledField
+                filled={filled("partySize")}
+                label={t("timeline.walkInDialog.partySize")}
+              >
                 <Text
                   variant="label"
                   color="secondary"
@@ -195,47 +242,59 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
                     </Button>
                   ))}
                 </div>
-              </div>
+              </FilledField>
 
               {noTableFits ? (
                 <Text variant="caption" color="secondary" id={noTableCaptionId}>
                   {t("timeline.walkInDialog.nothingFree", { size: partySize })}
                 </Text>
               ) : (
-                <Select
-                  ref={tableFieldRef}
-                  label={t("timeline.walkInDialog.table")}
-                  value={tableId}
-                  onChange={setTableId}
-                  disabled={isLoading}
-                  options={tableOptions}
-                />
+                <FilledField filled={filled("tableId")} label={t("timeline.walkInDialog.table")}>
+                  <Select
+                    ref={tableFieldRef}
+                    label={t("timeline.walkInDialog.table")}
+                    value={tableId}
+                    onChange={setTableId}
+                    disabled={isLoading}
+                    options={tableOptions}
+                  />
+                </FilledField>
               )}
 
-              <GuestLookup
-                venueId={venueId}
+              <FilledField
+                filled={filled("guestId") || filled("guestName")}
                 label={t("timeline.walkInDialog.guestLabel")}
-                hint={t("timeline.walkInDialog.guestHint")}
-                placeholder={t("timeline.walkInDialog.guestPlaceholder")}
-                query={guestName}
-                picked={pickedGuest}
-                onPick={handlePick}
-                onClear={handleClear}
-                announce={announce}
-                disabled={isLoading}
-                {...register("guestName")}
-              />
+              >
+                <GuestLookup
+                  venueId={venueId}
+                  label={t("timeline.walkInDialog.guestLabel")}
+                  hint={t("timeline.walkInDialog.guestHint")}
+                  placeholder={t("timeline.walkInDialog.guestPlaceholder")}
+                  query={guestName}
+                  picked={pickedGuest}
+                  onPick={handlePick}
+                  onClear={handleClear}
+                  announce={announce}
+                  disabled={isLoading}
+                  {...register("guestName")}
+                />
+              </FilledField>
               {pickedGuest && (
                 <GuestHistoryStrip guest={pickedGuest} mode="linked" onClear={handleClear} />
               )}
 
-              <OccasionSeatingFields
-                occasion={occasion}
-                seatingPreference={seatingPreference}
-                onOccasionChange={setOccasion}
-                onSeatingPreferenceChange={setSeatingPreference}
-                disabled={isLoading}
-              />
+              <FilledField
+                filled={filled("occasion") || filled("seatingPreference")}
+                label={t("reservations.occasion.label")}
+              >
+                <OccasionSeatingFields
+                  occasion={occasion}
+                  seatingPreference={seatingPreference}
+                  onOccasionChange={setOccasion}
+                  onSeatingPreferenceChange={setSeatingPreference}
+                  disabled={isLoading}
+                />
+              </FilledField>
             </Stack>
 
             {failure && (

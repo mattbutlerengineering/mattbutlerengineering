@@ -11,6 +11,84 @@
     "copyright": "© {{year}} {{brand}}",
     "dashboardDocumentTitle": "Tableau de bord - {{brand}}"
   },
+  "formChat": {
+    "couldNotCheck": "Je n'ai pas pu vérifier cela, alors j'ai laissé le formulaire tel quel.",
+    "toggle": "Remplir par clavardage",
+    "toggleUnavailable": "Remplir par clavardage, indisponible : {{reason}}",
+    "region": "Remplir par clavardage",
+    "heading": "Remplissez ce formulaire par clavardage",
+    "filledSummary_one": "{{count}} champ rempli",
+    "filledSummary_many": "{{count}} de champs remplis",
+    "filledSummary_other": "{{count}} champs remplis",
+    "review": "Vérifier",
+    "reviewLabel": "Vérifier les champs remplis par clavardage",
+    "rejected": "Cela ne convient pas à ce formulaire ({{errors}}), alors je l'ai laissé tel quel.",
+    "reason": {
+      "ceiling": "le clavardage est en pause pour aujourd'hui",
+      "error": "le clavardage n'a pas pu se connecter"
+    },
+    "stepAside": {
+      "ceiling": "Le clavardage est en pause pour aujourd'hui. Vous pouvez terminer le formulaire à la main.",
+      "error": "Le clavardage n'a pas pu se connecter. Vous pouvez terminer le formulaire à la main."
+    },
+    "example": {
+      "newReservation": "6 pour les Garcia vendredi à 19 h, près de la fenêtre",
+      "walkIn": "Groupe de 4, sans nom",
+      "editReservation": "Déplacez-la à 20 h et notez une allergie aux noix",
+      "guest": "Le téléphone d'Ana est le 555 0142, elle est végétarienne"
+    },
+    "fields": {
+      "guestId": "Client",
+      "guestName": "Nom du client",
+      "guestEmail": "Courriel",
+      "guestPhone": "Téléphone",
+      "partySize": "Taille du groupe",
+      "date": "Date",
+      "startTime": "Heure",
+      "endTime": "Heure de fin",
+      "tableId": "Table",
+      "occasion": "Occasion",
+      "seatingPreference": "Emplacement",
+      "notes": "Notes",
+      "name": "Nom",
+      "email": "Courriel",
+      "phone": "Téléphone",
+      "tags": "Étiquettes",
+      "dietaryRestrictions": "Restrictions alimentaires"
+    },
+    "newReservation": {
+      "partySize": "La taille du groupe doit être un nombre entier de 1 à 8.",
+      "date": "La date doit ressembler à 2026-12-04.",
+      "startTime": "L'heure doit être au format 24 heures, comme 19:00.",
+      "tableUnavailable": "Cette table n'est pas libre pour un groupe de {{size}}.",
+      "notAnOption": "Ce n'est pas une option dans ce formulaire.",
+      "noSlot": "Aucune plage libre à {{time}}. Heures libres {{day}} : {{times}}.",
+      "noSlotNone": "Aucune plage libre à {{time}}. Aucune heure libre {{day}}.",
+      "slotLookupFailed": "Je n'ai pas pu vérifier les heures libres, alors j'ai laissé l'heure vide.",
+      "guestLookupFailed": "Je n'ai pas pu trouver ce client, alors je l'ai laissé de côté."
+    },
+    "guest": {
+      "dietaryNotAnOption": "« {{value}} » n'est pas l'une des options alimentaires de ce formulaire.",
+      "tagInvalid": "Une étiquette peut contenir au plus {{max}} caractères.",
+      "notesTooLong": "Les notes peuvent contenir au plus {{max}} caractères.",
+      "wouldClear": "Je n'effacerai pas le champ {{field}} du client. Modifiez-le à la main s'il doit disparaître.",
+      "discarded": "Modification annulée : les changements faits par le clavardage ont été abandonnés."
+    },
+    "walkIn": {
+      "partySize": "Les clients sans réservation sont limités à {{max}} : la taille du groupe doit être un nombre entier de 1 à {{max}}.",
+      "noTableFits": "Aucune table n'accueille un groupe de {{size}} en ce moment, alors j'ai laissé la table vide.",
+      "tableUnavailable": "Cette table n'est pas libre pour un groupe de {{size}}.",
+      "notAnOption": "Ce n'est pas une option dans ce formulaire.",
+      "guestLookupFailed": "Je n'ai pas pu trouver ce client, alors je l'ai laissé de côté."
+    },
+    "editReservation": {
+      "time": "L'heure doit être au format 24 heures, comme 19:00.",
+      "endNotAfterStart": "{{end}} n'est pas après le début à {{start}}; rien n'a été modifié.",
+      "tableUnavailable": "Cette table ne peut pas accueillir un groupe de {{size}}; rien n'a été modifié.",
+      "notAnOption": "Ce n'est pas une option dans ce formulaire.",
+      "notesTooLong": "Les notes peuvent contenir au plus {{max}} caractères."
+    }
+  },
   "onboarding": {
     "chat": {
       "heading": "Parlez-nous de votre restaurant",
@@ -365,6 +443,8 @@
       "admin": "Administration",
       "getStarted": "Pour commencer",
       "manage": "Gérer",
+      "tonight": "Ce soir",
+      "guestsInsights": "Clients et analyses",
       "tools": "Outils"
     },
     "items": {
@@ -5036,7 +5116,41 @@
       "label": "Diagramme des relations entre les termes de cette page",
       "listLabel": "Les mêmes relations sous forme de liste",
       "relation": "{{from}} {{label}} {{to}}",
-      "relationOptional": "{{from}} {{label}} {{to}} (seulement parfois)"
+      "relationOptional": "{{from}} {{label}} {{to}} (seulement parfois)",
+      "scenariosLabel": "Scénarios",
+      "termsLabel": "Termes",
+      "showAll": "Tout afficher",
+      "next": "Suivant",
+      "back": "Précédent",
+      "stepOf": "Étape {{current}} sur {{total}}",
+      "panelHint": "Choisissez un terme pour voir ce qu'il signifie.",
+      "scenarios": {
+        "booksOnline": {
+          "title": "Un client réserve en ligne",
+          "step1": "Le client ouvre le widget de réservation.",
+          "step2": "Le widget crée une réservation.",
+          "step3": "La réservation vise l'un de vos services.",
+          "step4": "La réservation est assignée à une table."
+        },
+        "fullHouse": {
+          "title": "Un client arrive alors que c'est complet",
+          "step1": "Le client arrive sans réservation.",
+          "step2": "Le client sans réservation s'inscrit sur la liste d'attente.",
+          "step3": "La liste d'attente est assignée à une table dès qu'une se libère."
+        },
+        "holiday": {
+          "title": "Fermeture pour un jour férié",
+          "step1": "Une date spéciale diffère de vos heures habituelles.",
+          "step2": "La date spéciale a ses propres heures spéciales.",
+          "step3": "Une fermeture ferme une section ce jour-là.",
+          "step4": "Une pause arrête les nouvelles réservations du widget."
+        },
+        "noShow": {
+          "title": "Un client ne se présente pas",
+          "step1": "La réservation a pu exiger un dépôt.",
+          "step2": "La réservation peut se terminer en absence."
+        }
+      }
     }
   }
 }

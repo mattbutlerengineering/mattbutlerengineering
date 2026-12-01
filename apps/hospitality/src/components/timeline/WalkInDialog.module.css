@@ -24,6 +24,33 @@
   gap: var(--rialto-space-lg);
 }
 
+/* Only while the chat is on: chat beside the form. Off, the dialog is the single column above. */
+.dialogWithChat {
+  max-inline-size: 56rem;
+  display: grid;
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  align-items: start;
+}
+
+/* On a phone the chat sits above the form, not beside it. */
+@media (max-width: 640px) {
+  .dialogWithChat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The chat above the form makes the dialog taller than a phone. A centred flex item that is too
+     tall is clipped at both ends and cannot be scrolled to, so with the chat on the overlay starts
+     at the top and scrolls: Seat now and Cancel stay reachable. Chat off keeps today's layout. */
+  .overlay:has(> .dialogWithChat) {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+}
+
+.chatColumn {
+  min-width: 0;
+}
+
 .header {
   display: flex;
   align-items: center;

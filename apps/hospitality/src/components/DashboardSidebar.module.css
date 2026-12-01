@@ -20,6 +20,8 @@
   scrollbar-width: thin;
   scrollbar-color: var(--rialto-surface-matte) transparent;
   padding-block-end: var(--rialto-space-lg);
+  display: flex;
+  flex-direction: column;
 }
 
 /* ── Pinned footer slot ──────────────────────── */
@@ -35,11 +37,14 @@
 /* ── Section ─────────────────────────────────── */
 
 .section {
-  border-block-end: 1px solid var(--rialto-border);
+  padding-block-start: var(--rialto-space-xs);
 }
 
-.section:last-child {
-  border-block-end: none;
+/* Utility groups (Account, Admin) sit at the bottom when there is room, and scroll with the rest
+   when there is not. A rule marks where venue work ends. */
+.sectionEnd {
+  margin-block-start: auto;
+  border-block-start: 1px solid var(--rialto-border);
 }
 
 /* ── Section header (collapsible toggle) ─────── */
@@ -51,9 +56,11 @@
   width: 100%;
   padding: var(--rialto-space-sm) var(--rialto-space-sm);
   font-family: var(--rialto-font-sans);
-  font-size: var(--rialto-text-sm);
+  font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
-  color: var(--rialto-text-primary);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rialto-text-secondary);
   background: transparent;
   border: none;
   cursor: pointer;
@@ -202,6 +209,10 @@
     box-shadow: var(--rialto-shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.2));
     transform: translateX(-100%);
     transition: transform 0.25s ease;
+  }
+
+  .sectionHeader {
+    min-height: 44px;
   }
 
   .mobileOpen {

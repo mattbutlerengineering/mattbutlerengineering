@@ -1,0 +1,191 @@
+import { useMemo, useState } from "react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useEscapeKey } from "@mattbutlerengineering/rialto/hooks";
+import type { ChatStreamRequest } from "@mattbutlerengineering/rialto";
+import { FormChatPanel } from "./FormChatPanel.js";
+import { FormChatToggle } from "./FormChatToggle.js";
+import { useFormChat } from "./useFormChat.js";
+import type { FormChatAdapter } from "./form-chat-adapter.js";
+
+const auth = { isAuthenticated: true, accessToken: "tok" };
+vi.mock("@mbe/auth/react", () => ({ useAuth: () => auth }));
+vi.mock("@mbe/sentry/react", () => ({ reportHandledError: vi.fn() }));
+
+const streamNDJSON = vi.fn<(request: ChatStreamRequest) => AsyncIterable<unknown>>();
+vi.mock("@mbe/api-client/streaming", () => ({
+  streamNDJSON: (request: ChatStreamRequest) => streamNDJSON(request),
+}));
+
+window.HTMLElement.prototype.scrollIntoView = vi.fn();
+
+const TABLES = [{ id: "t1", name: "Window 1", capacity: 6 }];
+const onFormEscape = vi.fn();
+
+function linesOf(...lines: unknown[]): AsyncIterable<unknown> {
+  return (async function* () {
+    for (const line of lines) yield line;
+  })();
+}
+
+/** A form whose draft is flat state; the adapter accepts any patch and commits it into that state. */
+function Host({ venueId = "venue-1" }: { venueId?: string | null }) {
+  const [draft, setDraft] = useState<Record<string, string>>({
+    partySize: "2",
+    date: "2026-12-04",
+  });
+  const adapter = useMemo<FormChatAdapter>(
+    () => ({
+      form: "newReservation",
+      draftOf: () => draft,
+      validate: async (patch) => ({ kind: "applied", data: patch.data }),
+      commit: (data) => setDraft((d) => ({ ...d, ...data })),
+    }),
+    [draft]
+  );
+  const chat = useFormChat(adapter, venueId);
+  useEscapeKey(onFormEscape, true);
+  return (
+    <div>
+      <input
+        aria-label="Party"
+        value={draft.partySize}
+        onChange={(e) => setDraft((d) => ({ ...d, partySize: e.target.value }))}
+      />
+      <FormChatToggle chat={chat} />
+      <FormChatPanel chat={chat} adapter={adapter} venueId={venueId ?? ""} tables={TABLES} />
+    </div>
+  );
+}
+
+const toggle = () => screen.getByRole("button", { name: /fill with chat/i });
+const input = () => screen.getByRole("textbox", { name: "Chat input" });
+
+async function send(text: string) {
+  fireEvent.change(input(), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(streamNDJSON).toHaveBeenCalled());
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  auth.isAuthenticated = true;
+  streamNDJSON.mockImplementation(() => linesOf({ type: "text", content: "ok" }));
+});
+
+describe("Fill with chat toggle", () => {
+  it("is not rendered when signed out or with no venue", () => {
+    auth.isAuthenticated = false;
+    const { unmount } = render(<Host />);
+    expect(screen.queryByRole("button", { name: /fill with chat/i })).toBeNull();
+    unmount();
+    auth.isAuthenticated = true;
+    render(<Host venueId={null} />);
+    expect(screen.queryByRole("button", { name: /fill with chat/i })).toBeNull();
+  });
+
+  it("shows its on state, moves focus to the chat input on open and back to the button on close", () => {
+    render(<Host />);
+    expect(toggle()).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle());
+    expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    expect(input()).toHaveFocus();
+    fireEvent.click(toggle());
+    expect(screen.queryByRole("textbox", { name: "Chat input" })).toBeNull();
+    expect(toggle()).toHaveFocus();
+  });
+
+  it("closes only the chat on the first Escape in the input, and the form on the second", () => {
+    render(<Host />);
+    fireEvent.click(toggle());
+    fireEvent.keyDown(input(), { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Chat input" })).toBeNull();
+    expect(onFormEscape).not.toHaveBeenCalled();
+    expect(toggle()).toHaveFocus();
+    fireEvent.keyDown(toggle(), { key: "Escape" });
+    expect(onFormEscape).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("FormChatPanel", () => {
+  it("sends the form's draft as it is at send time, hand edits included", async () => {
+    render(<Host />);
+    fireEvent.click(toggle());
+    // A hand edit made after the chat mounted.
+    fireEvent.change(screen.getByLabelText("Party"), { target: { value: "7" } });
+    await send("make it 8 pm");
+    const body = streamNDJSON.mock.calls[0]![0].body as Record<string, unknown>;
+    expect(body.draft).toEqual({ partySize: "7", date: "2026-12-04" });
+    expect(body).toMatchObject({
+      form: "newReservation",
+      venueId: "venue-1",
+      date: "2026-12-04",
+      tables: TABLES,
+    });
+    expect(streamNDJSON.mock.calls[0]![0].headers).toEqual({ Authorization: "Bearer tok" });
+  });
+
+  it("offers one example line for the form", () => {
+    render(<Host />);
+    fireEvent.click(toggle());
+    expect(screen.getByRole("button", { name: /6 for the Garcias Friday at 7/ })).toBeVisible();
+  });
+
+  it("applies a patch to the form and summarises it with a working Review", async () => {
+    streamNDJSON.mockImplementation(() =>
+      linesOf({
+        type: "form_patch",
+        patch: { form: "newReservation", data: { partySize: "6", startTime: "19:00" } },
+      })
+    );
+    render(<Host />);
+    fireEvent.click(toggle());
+    await send("6 at 7");
+    expect(await screen.findByText("Filled 2 fields")).toBeVisible();
+    expect(screen.getByLabelText("Party")).toHaveValue("6");
+    expect(
+      screen.getByRole("button", { name: "Review the fields filled from chat" })
+    ).toBeVisible();
+  });
+
+  it("carries the stable test ids the e2e specs use: toggle, region and filled summary", async () => {
+    streamNDJSON.mockImplementation(() =>
+      linesOf({ type: "form_patch", patch: { form: "newReservation", data: { partySize: "6" } } })
+    );
+    render(<Host />);
+    expect(screen.queryByTestId("form-chat-region")).toBeNull();
+    expect(screen.getByTestId("form-chat-toggle")).toBe(toggle());
+    fireEvent.click(toggle());
+    expect(screen.getByTestId("form-chat-region")).toContainElement(input());
+    expect(screen.queryByTestId("form-chat-summary")).toBeNull();
+    await send("6 please");
+    expect(await screen.findByTestId("form-chat-summary")).toHaveTextContent("Filled 1 field");
+  });
+
+  it("closes the chat with one reason line when the stream fails, leaving the form editable", async () => {
+    streamNDJSON.mockImplementation(() =>
+      (async function* () {
+        yield* [];
+        throw new Error("503");
+      })()
+    );
+    render(<Host />);
+    fireEvent.click(toggle());
+    await send("hello");
+    expect(await screen.findByText(/Chat could not connect/)).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "Chat input" })).toBeNull();
+    expect(toggle()).toBeDisabled();
+    expect(toggle()).toHaveAccessibleName(/unavailable: chat could not connect/);
+    fireEvent.change(screen.getByLabelText("Party"), { target: { value: "4" } });
+    expect(screen.getByLabelText("Party")).toHaveValue("4");
+  });
+
+  it("steps aside for the day on a ceiling line", async () => {
+    streamNDJSON.mockImplementation(() => linesOf({ type: "form_ceiling", fallback: "form" }));
+    render(<Host />);
+    fireEvent.click(toggle());
+    await send("hello");
+    expect(await screen.findByText(/Chat is paused for today/)).toBeVisible();
+    expect(toggle()).toBeDisabled();
+  });
+});

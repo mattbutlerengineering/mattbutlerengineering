@@ -104,6 +104,10 @@ vi.mock("../hooks/useRegularsClub.js", () => ({
   useRevokeMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../hooks/useApiClient.js", () => ({ useApiClient: () => ({ reservations: {} }) }));
+// Signed out: the Fill with chat toggle is for signed-in staff and has its own suite.
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ isAuthenticated: false, accessToken: null }),
+}));
 vi.mock("../hooks/useStaffBookingCheck.js", () => ({
   useStaffBookingCheck: () => ({ phase: "idle", verdict: null }),
 }));

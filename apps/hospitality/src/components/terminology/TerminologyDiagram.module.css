@@ -64,3 +64,80 @@
   margin: 0;
   padding-inline-start: var(--rialto-space-lg);
 }
+
+/* Scenario picker, step walk and term panel (#10765). */
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-md);
+  min-inline-size: 0;
+}
+
+/* Wide screens: the panel sits beside the diagram. */
+@media (min-width: 62rem) {
+  .stage {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .scroller {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .aside {
+    flex: 0 0 18rem;
+  }
+}
+
+.aside,
+.walk,
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+}
+
+.walkButtons {
+  display: flex;
+  gap: var(--rialto-space-xs);
+}
+
+.normal,
+.active {
+  opacity: 1;
+}
+
+.dimmed {
+  opacity: 0.2;
+}
+
+.normal,
+.active,
+.dimmed {
+  transition: opacity 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .normal,
+  .active,
+  .dimmed {
+    transition: none;
+  }
+}
+
+.stepBadge {
+  fill: var(--rialto-text-primary);
+}
+
+.stepNumber {
+  fill: var(--rialto-surface-elevated);
+  font-size: var(--rialto-text-xs);
+  font-weight: 600;
+}

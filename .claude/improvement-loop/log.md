@@ -1,12 +1,3 @@
-## 2026-11-16 — mbe-learning-loop
-
-**Sensors:** 17/18 available (e2eStability skipped — stale main SHA not in local object store)
-**Regressions:** 1 detected, 1 issue created (lighthouse `/index.html:seo` 1 → 0.63, high severity; `/rialto/index.html:seo` unaffected, so scoped to the marketing root route — filed as #8980)
-**Verifications:** 5 checked (48h window), 0 verified, 0 failed, 5 skipped (no matching/automated verifier for their labels: #8962 audit/lighthouse-inventory, #8941/#8940/#8891–#8894 meta-improvement, #8931 ci-fix no CI runs, #8922 bug no completed CI runs)
-**AI issue feedback:** 7 categories collected, 0 unhealthy (>40% rejected); worst is acmm at 33% (1/3, tiny sample) and ci-fix at 14% (8/56); all budgets remain at 3
-**Skill proposals:** 0 (Monday — Friday-only)
-**Threshold notes:** 30d fix-effectiveness 75% (6/8 non-skip verifications) — healthy, no review needed; false-positive rate stayed under 30% for every category with a meaningful sample (acmm's 33% is 1 rejection out of 3 total, not treated as a signal); threshold-tuner auto-adjusted `acmm` 1.693 → 1.72 (headroom)
-
 ## 2026-11-17
 
 **queueEfficiency:** composite 0.912 (baseline n/a) — healthy
@@ -1289,3 +1280,54 @@ Phase 2/3/4: nothing to implement or gate; no merge train. Worktree reap: none p
 **AI issue feedback (Step 2b):** 7 categories; `sentry` is the only one over the 40%-rejected budget-halving line (1/1 rejected — n=1, not statistically meaningful); `ci-fix` 3% rejected (86 total), all others 0%. Budgets: ci-fix 3, feature 3, meta-improvement 3, audit 3, acmm 3, sentry 1, agent-failed 3.
 **Skill proposals:** 0 (not Friday — skill-extraction day)
 **Threshold notes:** `threshold-tuner` auto-applied 1 adjustment this fire: `ci.ci_pass_rate_drop` 5.5 → 6 (tagged `regression-false-positive`, consistent with today's verify-fixes false positives). 30-day verification log (146 entries): 18 verified / 10 failed / 118 abstained (skip). Fix-effectiveness rate over definite verdicts (verified / (verified + failed)) = 64.3% — above the 50% review line, no action. False-positive rate (rejected/wontfix share) stays under 30% in every category but the n=1 `sentry` outlier — no threshold loosening warranted.
+
+## 2026-12-01 — mbe-evening
+
+### Implement-queue iteration (Phase 0-4, batch of 1)
+
+Main green (preflight: 0 failing runs of last 5 on `main`). 3 open PRs, all foreign to this queue (chaos-agent's #10753, mbe-dev-speed's #10751, mbe-learning-loop's #10741 — none close an issue this queue's state labels track) — none gated or merged. Base fresh (0 commits behind `origin/main`); `strictMain: true`.
+
+Of 17 `ready` issues: 1 `blocked`, 2 `tracking`/ledger issues, 8 (`#10478`-`#10485`) self-contradicting (`ready` label, body says "needs the Owner's go"), 4 more `blocked`, 1 stateless (`#10676`) evaluated for promotion but not promoted — its own body says it needs an Owner decision on cost-tracking source first. Only `#9473` (hospitality onboarding chat kill-test spike, dependency `#9437` confirmed merged) was independent and claimable. Claimed, model tier `opus`, dispatched to one worker.
+
+**Worker outcome:** PR #10757 opened (base `main`, not draft), all gates green (`services/agent` lint/typecheck/test, `check-adr`, `check-deps`, `check:knip`, `detect-instruction-rot`, full `pnpm regen` clean). The worker investigated but could not reach the kill-test decision itself — no `ANTHROPIC_API_KEY`/`GEMINI_API_KEY` in this sandbox, so the live ten-phrasing run never executed; it verified the harness end-to-end with an invalid key (all ten requests reached the real route/API and failed as designed, no false "kill"). Labeled `#9473` `needs-review` (not `has-pr`) with evidence posted, since the acceptance criteria (phrasing table + recorded decision) aren't met — PR body says `Part of #9473`, not `Closes`, deliberately. PR #10757 itself is legitimate standalone code (scorer, tests, docs) and is still in the merge gate: CI was `pending` at iteration end (subscribed to the PR for the CI-green/review follow-up; not blocked on synchronously here). Telemetry row appended (`issue_number: 9473, pr_number: 10757, model_tier: opus, subagent_tokens: 117093, tool_uses: 61, duration_ms: 475922, reviewer_verdict: null` — gate unresolved) and pushed to `metrics-data`. Worktree retained (open PR); reaper found nothing else eligible.
+
+### Progress-tracker metrics (7d, audit+ci-fix)
+
+| Metric                 | Value                                                                                                                                                                          | Status                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| Created (7d)           | 124                                                                                                                                                                            | —                                                                     |
+| Closed (7d)            | 127                                                                                                                                                                            | —                                                                     |
+| Closure Rate           | 127/124 ≈ 102%                                                                                                                                                                 | 🟢 Green (>80%)                                                       |
+| Time-to-Close          | mean 26.3h (n=127)                                                                                                                                                             | 🟡 Yellow (24-72h)                                                    |
+| Agent Success          | has-pr/(has-pr+agent-failed), open snapshot = 0/(0+0)                                                                                                                          | n/a — clean snapshot, not a trend claim                               |
+| CI Pass                | 8/8 settled of last 20 main runs = 100% (12 skipped excluded)                                                                                                                  | 🟢 Green (>95%)                                                       |
+| Queue (ready)          | 16                                                                                                                                                                             | 🔴 Red (>10) — see Patterns: only 1 of 16 was actually drain-eligible |
+| Stale (ready>7d)       | 0                                                                                                                                                                              | 🟢 Green                                                              |
+| Blocked (agent-failed) | 0                                                                                                                                                                              | 🟢 Green                                                              |
+| Skipped (agent-skip)   | 0                                                                                                                                                                              | 🟢 Green                                                              |
+| Reverts (7d)           | 1                                                                                                                                                                              | 🟢 Green (<3/week)                                                    |
+| Daily/7d Spend         | agentCost sensor: $1.82 attributed (7d, 5 sessions), $0 attributed today — plus 4 queue-worker telemetry rows / 848,371 tokens (7d) with `cost_usd: null`, **unknown**, not $0 | n/a — see Patterns                                                    |
+| Cost/Issue             | not computable — 7d spend is partly unknown (queue-worker `cost_usd` gap, #5885/#10676)                                                                                        | n/a                                                                   |
+
+### Patterns
+
+- **Third consecutive day the raw Queue count is far larger than the Owner-actionable backlog** (2026-11-29: 4/6 not actionable; 2026-11-30: 17/17 not drain-eligible; today: 16/17 not actionable). Per the 2026-11-30 entry's own instruction ("file the meta-improvement issue now ... instead of re-observing it a fourth time"), filed **#10758** proposing the `compose`/promote hook mechanically recognize `tracking`/`deferred`/a stated-precondition body line before Phase 1, plus a separate label-hygiene ask to reconcile `#10478`-`#10485` (now 8 self-contradicting issues, not just the `#10478` singleton flagged yesterday — same 2026-11-28 batch, same deferral text).
+- Queue-worker cost attribution is still a real gap, not just a reporting nit: today's own worker (#9473, 117,093 tokens) adds to the 848,371-token, cost-unknown pool `#10676` already tracks and is itself stuck pending an Owner decision on the spend source.
+- `review_coverage_trend` regression (`#10536`, blocked) unchanged this cycle — carried forward to `/optimize-implement-queue` below, not re-triaged here.
+- Main stayed green over the measured window (8/8 settled runs, 1 revert) — no CI-stability pattern to report.
+
+### Recommendations
+
+- Owner: decide #9473's remaining step (a human with a model key runs the live kill-test harness and records the decision — see PR #10757) and the cost-tracking-source decision blocking `#10676`'s promotion.
+- Owner: reconcile the `ready`+`deferred` self-contradiction on `#10478`-`#10485` per `#10758`.
+- No circuit-breaker action needed this cycle (1 claim, 0 failures, 1 PR pending gate).
+
+### Skipped Issues
+
+0 (`agent-skip` label: empty). (15 of the remaining 16 `ready` issues were judgment- or rule-skipped this cycle, not `agent-skip` — see Implement-queue iteration, Phase 1, above.)
+
+## 2026-12-01
+
+**queueEfficiency:** composite 0.933 (baseline n/a) — healthy
+**Difficulty distribution:** size:m:53, size:xs:59, size:xl:14, size:s:93, size:l:22
+**Issues filed:** 0

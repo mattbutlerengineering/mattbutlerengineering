@@ -1,0 +1,28 @@
+import type { TFunction } from "i18next";
+import { z } from "zod";
+
+/** The guest drawer's field rules, shared with the form chat adapter. */
+export function createGuestFormSchema(t: TFunction) {
+  return z.object({
+    name: z.string().min(1, t("crm.drawer.nameRequired")),
+    email: z.string().email(t("crm.drawer.invalidEmail")).or(z.literal("")),
+    // Same pattern as AddGuestFormSchema (packages/types/src/schemas/guest-form.ts): at least
+    // one digit, so punctuation-only input like "-------" isn't accepted as a phone number.
+    phone: z
+      .string()
+      .regex(/^(?=.*\d)[+\d\s\-().]{7,}$/, t("crm.drawer.invalidPhone"))
+      .or(z.literal("")),
+    notes: z.string(),
+  });
+}
+
+export const DIETARY_RESTRICTION_OPTIONS = [
+  "vegetarian",
+  "vegan",
+  "gluten-free",
+  "dairy-free",
+  "nut-free",
+  "halal",
+  "kosher",
+  "shellfish-free",
+] as const;

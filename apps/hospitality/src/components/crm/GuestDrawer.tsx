@@ -1,7 +1,5 @@
-import { useReducer, useEffect, useCallback, useMemo, type ChangeEvent } from "react";
+import { useReducer, useEffect, useCallback, useMemo, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
-import { z } from "zod";
 import {
   Alert,
   Button,
@@ -17,36 +15,14 @@ import {
 } from "@mattbutlerengineering/rialto";
 import type { Guest, Reservation, UpdateGuestRequest } from "@mbe/types";
 import { useFormState } from "../../hooks/use-form-state.js";
+import { FilledField } from "../form-chat/FilledField.js";
+import drawerLayout from "../form-chat/FormChatDrawerLayout.module.css";
+import { FormChatPanel } from "../form-chat/FormChatPanel.js";
+import { FormChatToggle } from "../form-chat/FormChatToggle.js";
+import { useFormChat } from "../form-chat/useFormChat.js";
 import { GuestCard } from "./GuestCard.js";
-
-/* ── Schema ─────────────────────────────────── */
-
-function createGuestFormSchema(t: TFunction) {
-  return z.object({
-    name: z.string().min(1, t("crm.drawer.nameRequired")),
-    email: z.string().email(t("crm.drawer.invalidEmail")).or(z.literal("")),
-    // Same pattern as AddGuestFormSchema (packages/types/src/schemas/guest-form.ts): at least
-    // one digit, so punctuation-only input like "-------" isn't accepted as a phone number.
-    phone: z
-      .string()
-      .regex(/^(?=.*\d)[+\d\s\-().]{7,}$/, t("crm.drawer.invalidPhone"))
-      .or(z.literal("")),
-    notes: z.string(),
-  });
-}
-
-/* ── Constants ──────────────────────────────── */
-
-const DIETARY_RESTRICTION_OPTIONS = [
-  "vegetarian",
-  "vegan",
-  "gluten-free",
-  "dairy-free",
-  "nut-free",
-  "halal",
-  "kosher",
-  "shellfish-free",
-] as const;
+import { createGuestDrawerChatAdapter } from "./guest-drawer-chat-adapter.js";
+import { createGuestFormSchema, DIETARY_RESTRICTION_OPTIONS } from "./guest-form-schema.js";
 
 /* ── Reducer ────────────────────────────────── */
 
@@ -199,6 +175,35 @@ export function GuestDrawer({
     }
   }, []);
 
+  const chatAdapter = createGuestDrawerChatAdapter({
+    draft: {
+      name: fields.name,
+      email: fields.email,
+      phone: fields.phone,
+      notes: fields.notes,
+      tags: extras.tags.join(", "),
+      dietaryRestrictions: extras.dietaryRestrictions.join(", "),
+    },
+    t,
+    setField,
+    setExtras: (next) => dispatch({ type: "set_extras", extras: { ...extras, ...next } }),
+  });
+  const chat = useFormChat(chatAdapter, guest?.venueId);
+  const filled = chat.marks.isFilled;
+  const showChat = chat.open || chat.asideReason !== undefined;
+  // A line the drawer adds to the chat when Cancel edit throws the chat's fills away.
+  const [discardedNotice, setDiscardedNotice] = useState<string | undefined>(undefined);
+  const chatOpen = chat.open;
+  // Pressing the toggle in read-only mode enters edit mode first: the chat fills the edit form.
+  const chatToggle = {
+    ...chat,
+    toggle: () => {
+      if (!chatOpen) dispatch({ type: "set_editing", isEditing: true });
+      setDiscardedNotice(undefined);
+      chat.toggle();
+    },
+  };
+
   const handleCancelEdit = useCallback(() => {
     if (guest) {
       dispatch({
@@ -211,8 +216,11 @@ export function GuestDrawer({
       });
       resetForm();
     }
-    dispatch({ type: "set_editing", isEditing: false });
-  }, [guest, resetForm]);
+    // With the chat open the drawer stays in edit mode: the chat has no fields to fill in the
+    // read-only view. The form is reset either way, which clears every chat mark.
+    dispatch({ type: "set_editing", isEditing: chatOpen });
+    if (chatOpen) setDiscardedNotice(t("formChat.guest.discarded"));
+  }, [guest, resetForm, chatOpen, t]);
 
   if (!guest) return null;
 
@@ -228,7 +236,7 @@ export function GuestDrawer({
       onClose={onClose}
       title={isEditing ? t("crm.drawer.editTitle", { name: guest.name }) : guest.name}
       side="right"
-      size="default"
+      size={chatOpen ? "wide" : "default"}
       footer={
         isEditing ? (
           <Stack direction="row" gap="sm" justify="end">
@@ -254,133 +262,165 @@ export function GuestDrawer({
         )
       }
     >
-      {isEditing ? (
-        <Stack gap="md">
-          {error && <Alert variant="error">{error}</Alert>}
-          <Input
-            label={t("crm.drawer.name")}
-            type="text"
-            placeholder={t("crm.drawer.namePlaceholder")}
-            value={fields.name}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => setField("name", e.target.value)}
-          />
-          <Input
-            label={t("crm.drawer.email")}
-            type="email"
-            placeholder={t("crm.drawer.emailPlaceholder")}
-            value={fields.email}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => setField("email", e.target.value)}
-            error={!isEmailValid}
-            hint={!isEmailValid ? t("crm.drawer.invalidEmail") : undefined}
-          />
-          <Input
-            label={t("crm.drawer.phone")}
-            type="tel"
-            placeholder="+1 (555) 000-0000"
-            value={fields.phone}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => setField("phone", e.target.value)}
-            error={!isPhoneValid}
-            hint={!isPhoneValid ? t("crm.drawer.invalidPhone") : undefined}
-          />
-          <TextArea
-            label={t("crm.drawer.notes")}
-            placeholder={t("crm.drawer.notesPlaceholder")}
-            value={fields.notes}
-            onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setField("notes", e.target.value)}
-            rows={4}
-            autoResize
-          />
-
-          <Stack gap="xs">
-            <Text variant="label" color="secondary">
-              {t("crm.drawer.tags")}
-            </Text>
-            <Stack direction="row" gap="xs" wrap>
-              {extras.tags.map((tag) => (
-                <Button
-                  key={tag}
-                  variant="ghost"
-                  onClick={() => dispatch({ type: "remove_tag", tag })}
-                  aria-label={t("crm.drawer.removeTag", { tag })}
-                >
-                  {tag} ×
-                </Button>
-              ))}
+      <div className={chatOpen ? drawerLayout.twoColumn : undefined}>
+        {chat.available && (
+          <Stack gap="sm">
+            <Stack direction="row" justify="end">
+              <FormChatToggle chat={chatToggle} />
             </Stack>
-            <Input
-              label=""
-              type="text"
-              placeholder={t("crm.drawer.addTag")}
-              value={extras.tagInput}
-              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                dispatch({ type: "update_tag_input", value: e.target.value })
-              }
-              onKeyDown={handleTagInputKeyDown}
-            />
+            {showChat && (
+              <FormChatPanel
+                chat={chat}
+                adapter={chatAdapter}
+                venueId={guest.venueId}
+                tables={[]}
+                notice={discardedNotice}
+              />
+            )}
           </Stack>
+        )}
+        {isEditing ? (
+          <Stack gap="md">
+            {error && <Alert variant="error">{error}</Alert>}
+            <FilledField filled={filled("name")} label={t("crm.drawer.name")}>
+              <Input
+                label={t("crm.drawer.name")}
+                type="text"
+                placeholder={t("crm.drawer.namePlaceholder")}
+                value={fields.name}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setField("name", e.target.value)}
+              />
+            </FilledField>
+            <FilledField filled={filled("email")} label={t("crm.drawer.email")}>
+              <Input
+                label={t("crm.drawer.email")}
+                type="email"
+                placeholder={t("crm.drawer.emailPlaceholder")}
+                value={fields.email}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setField("email", e.target.value)}
+                error={!isEmailValid}
+                hint={!isEmailValid ? t("crm.drawer.invalidEmail") : undefined}
+              />
+            </FilledField>
+            <FilledField filled={filled("phone")} label={t("crm.drawer.phone")}>
+              <Input
+                label={t("crm.drawer.phone")}
+                type="tel"
+                placeholder="+1 (555) 000-0000"
+                value={fields.phone}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setField("phone", e.target.value)}
+                error={!isPhoneValid}
+                hint={!isPhoneValid ? t("crm.drawer.invalidPhone") : undefined}
+              />
+            </FilledField>
+            <FilledField filled={filled("notes")} label={t("crm.drawer.notes")}>
+              <TextArea
+                label={t("crm.drawer.notes")}
+                placeholder={t("crm.drawer.notesPlaceholder")}
+                value={fields.notes}
+                onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
+                  setField("notes", e.target.value)
+                }
+                rows={4}
+                autoResize
+              />
+            </FilledField>
 
-          <Stack gap="xs">
-            <Text variant="label" color="secondary">
-              {t("crm.card.dietary")}
-            </Text>
-            <Stack gap="xs">
-              {DIETARY_RESTRICTION_OPTIONS.map((restriction) => (
-                <Checkbox
-                  key={restriction}
-                  label={t(`crm.drawer.dietaryOption.${restriction}`)}
-                  checked={extras.dietaryRestrictions.includes(restriction)}
-                  onCheckedChange={() => dispatch({ type: "toggle_dietary", restriction })}
-                />
-              ))}
-            </Stack>
-          </Stack>
-        </Stack>
-      ) : (
-        <Stack gap="lg">
-          <GuestCard
-            guestId={guest.id}
-            onEditProfile={() => dispatch({ type: "set_editing", isEditing: true })}
-          />
-
-          {guest.tags && guest.tags.length > 0 && (
-            <>
-              <Divider />
+            <FilledField filled={filled("tags")} label={t("crm.drawer.tags")}>
               <Stack gap="xs">
                 <Text variant="label" color="secondary">
                   {t("crm.drawer.tags")}
                 </Text>
                 <Stack direction="row" gap="xs" wrap>
-                  {guest.tags.map((tag) => (
-                    <Tag key={tag}>{tag}</Tag>
+                  {extras.tags.map((tag) => (
+                    <Button
+                      key={tag}
+                      variant="ghost"
+                      onClick={() => dispatch({ type: "remove_tag", tag })}
+                      aria-label={t("crm.drawer.removeTag", { tag })}
+                    >
+                      {tag} ×
+                    </Button>
+                  ))}
+                </Stack>
+                <Input
+                  label=""
+                  type="text"
+                  placeholder={t("crm.drawer.addTag")}
+                  value={extras.tagInput}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                    dispatch({ type: "update_tag_input", value: e.target.value })
+                  }
+                  onKeyDown={handleTagInputKeyDown}
+                />
+              </Stack>
+            </FilledField>
+
+            <FilledField filled={filled("dietaryRestrictions")} label={t("crm.card.dietary")}>
+              <Stack gap="xs">
+                <Text variant="label" color="secondary">
+                  {t("crm.card.dietary")}
+                </Text>
+                <Stack gap="xs">
+                  {DIETARY_RESTRICTION_OPTIONS.map((restriction) => (
+                    <Checkbox
+                      key={restriction}
+                      label={t(`crm.drawer.dietaryOption.${restriction}`)}
+                      checked={extras.dietaryRestrictions.includes(restriction)}
+                      onCheckedChange={() => dispatch({ type: "toggle_dietary", restriction })}
+                    />
                   ))}
                 </Stack>
               </Stack>
-            </>
-          )}
+            </FilledField>
+          </Stack>
+        ) : (
+          <Stack gap="lg">
+            <GuestCard
+              guestId={guest.id}
+              onEditProfile={() => dispatch({ type: "set_editing", isEditing: true })}
+            />
 
-          {isLoadingHistory && (
-            <Text variant="caption" color="secondary">
-              {t("crm.drawer.loadingHistory")}
-            </Text>
-          )}
-
-          {!isLoadingHistory && guestReservations.length > 0 && (
-            <>
-              <Divider />
-              <Stack gap="xs">
-                <Text variant="label" color="secondary">
-                  {t("crm.drawer.recent")}
-                </Text>
-                {guestReservations.slice(0, 5).map((r: Reservation) => (
-                  <Text key={r.id} variant="caption" color="secondary">
-                    {r.date} &middot; {t("crm.drawer.partyGuests", { count: r.partySize })}
+            {guest.tags && guest.tags.length > 0 && (
+              <>
+                <Divider />
+                <Stack gap="xs">
+                  <Text variant="label" color="secondary">
+                    {t("crm.drawer.tags")}
                   </Text>
-                ))}
-              </Stack>
-            </>
-          )}
-        </Stack>
-      )}
+                  <Stack direction="row" gap="xs" wrap>
+                    {guest.tags.map((tag) => (
+                      <Tag key={tag}>{tag}</Tag>
+                    ))}
+                  </Stack>
+                </Stack>
+              </>
+            )}
+
+            {isLoadingHistory && (
+              <Text variant="caption" color="secondary">
+                {t("crm.drawer.loadingHistory")}
+              </Text>
+            )}
+
+            {!isLoadingHistory && guestReservations.length > 0 && (
+              <>
+                <Divider />
+                <Stack gap="xs">
+                  <Text variant="label" color="secondary">
+                    {t("crm.drawer.recent")}
+                  </Text>
+                  {guestReservations.slice(0, 5).map((r: Reservation) => (
+                    <Text key={r.id} variant="caption" color="secondary">
+                      {r.date} &middot; {t("crm.drawer.partyGuests", { count: r.partySize })}
+                    </Text>
+                  ))}
+                </Stack>
+              </>
+            )}
+          </Stack>
+        )}
+      </div>
     </Drawer>
   );
 }

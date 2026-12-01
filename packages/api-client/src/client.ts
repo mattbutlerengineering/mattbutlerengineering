@@ -95,7 +95,7 @@ export interface ClientConfig {
   refreshAccessToken?: () => Promise<string | null>;
   timeout?: number;
   maxRetries?: number;
-  onError?: (error: ApiClientError) => void;
+  onError?: (error: ApiClientError | ApiValidationError) => void;
   /** Headers sent on every call (e.g. the booking widget's `x-member-token`); per-call headers win. */
   defaultHeaders?: Record<string, string>;
 }
@@ -207,9 +207,7 @@ export class ApiClient {
       const result = schema.safeParse(data);
       if (!result.success) {
         const validationError = new ApiValidationError(result.error, method, path);
-        // Cast to ApiClientError so onError can observe validation errors too.
-        // Callers can narrow with `instanceof ApiValidationError`.
-        this.config.onError?.(validationError as unknown as ApiClientError);
+        this.config.onError?.(validationError);
         throw validationError;
       }
       return result.data;
@@ -495,6 +493,8 @@ export class ApiClientError extends Error {
 }
 
 export class ApiValidationError extends Error {
+  override readonly name = "ApiValidationError" as const;
+
   constructor(
     public error: z.ZodError,
     public method?: string,
@@ -502,7 +502,6 @@ export class ApiValidationError extends Error {
   ) {
     const prefix = method && path ? `${method} ${path} failed validation: ` : "";
     super(`${prefix}${error.message}`);
-    this.name = "ApiValidationError";
   }
 }
 

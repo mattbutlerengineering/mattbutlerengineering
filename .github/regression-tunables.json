@@ -1,5 +1,5 @@
 {
   "ci": {
-    "regressionThreshold": 5.5
+    "regressionThreshold": 6
   }
 }

@@ -793,6 +793,11 @@ export async function mockApi(page: Page): Promise<SseMock> {
       ? jsonOk(route, { version: 1, changeId: "chg_e2e_001" })
       : route.fallback()
   );
+  // The new-reservation form asks the booking gate about its table (`useStaffBookingCheck`,
+  // `AvailabilityCheckResult`): a read-only POST that always answers "ok" here.
+  await page.route(/\/api\/v1\/venues\/[^/?]+\/availability\/check$/, (route) =>
+    jsonOk(route, { kind: "ok" })
+  );
   // Availability page (#7514): the calendar lists `?from&to` as one open
   // "Regular" day each (two services, no closures), and the drawer reads a
   // constant one-schedule config. Deterministic so the page renders the same

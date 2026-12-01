@@ -4,6 +4,12 @@ import { NewReservationDialog } from "./NewReservationDialog.js";
 import type { Table, TimeSlot } from "@mbe/types";
 import type { StaffCheckParams, StaffCheckResult } from "../../hooks/useStaffBookingCheck.js";
 
+// These suites test the form itself; the Fill with chat toggle is for signed-in staff, so they
+// render signed out (the chat has its own suite, NewReservationDialog.chat.test.tsx).
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ isAuthenticated: false, accessToken: null, signInSilent: vi.fn() }),
+}));
+
 const mockCheck = vi.fn<(params: StaffCheckParams) => StaffCheckResult>();
 const mockOpenTimes = vi.fn();
 

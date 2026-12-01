@@ -1,4 +1,11 @@
-import type { ChatStreamFn, ChatStreamRequest } from "@mattbutlerengineering/rialto";
+import type { ChatStreamFn } from "@mattbutlerengineering/rialto";
+import {
+  changedFields,
+  isAbort,
+  isRecord,
+  withTrimmedHistory,
+  type FallbackReason,
+} from "../form-chat/form-chat-stream.js";
 import {
   applyOnboardingPatch,
   onboardingDraftOf,
@@ -22,16 +29,13 @@ import {
  * characters, starting on a user turn.
  */
 
-const MAX_HISTORY_MESSAGES = 6;
-const MAX_MESSAGE_CHARS = 600;
-
 type AppliedResult = Extract<OnboardingPatchResult, { kind: "applied" }>;
 type RejectedResult = Extract<OnboardingPatchResult, { kind: "rejected" }>;
 
 /** An applied patch, discriminated on `step`, with the field names whose value actually changed. */
 export type AppliedPatch = AppliedResult & { changed: string[] };
 
-export type FallbackReason = "ceiling" | "error";
+export type { FallbackReason };
 
 export interface OnboardingChatStreamDeps {
   base: ChatStreamFn;
@@ -42,47 +46,6 @@ export interface OnboardingChatStreamDeps {
   onFallback: (reason: FallbackReason) => void;
   onMalformed: () => void;
   describeRejection: (result: RejectedResult) => string;
-}
-
-interface WireMessage {
-  role: "user" | "assistant";
-  content: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isWireMessage(value: unknown): value is WireMessage {
-  return (
-    isRecord(value) &&
-    (value.role === "user" || value.role === "assistant") &&
-    typeof value.content === "string"
-  );
-}
-
-/** The request with its history cut to the server's per-turn limits. */
-function withTrimmedHistory(request: ChatStreamRequest): ChatStreamRequest {
-  if (!isRecord(request.body) || !Array.isArray(request.body.messages)) return request;
-  const recent = request.body.messages
-    .filter(isWireMessage)
-    .slice(-MAX_HISTORY_MESSAGES)
-    .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_MESSAGE_CHARS) }));
-  const firstUser = recent.findIndex((m) => m.role === "user");
-  const messages = firstUser === -1 ? [] : recent.slice(firstUser);
-  return { ...request, body: { ...request.body, messages } };
-}
-
-/** The keys of the flat step drafts whose value differs. */
-function changedFields(before: Record<string, string>, after: Record<string, string>): string[] {
-  return Object.entries(after)
-    .filter(([key, value]) => before[key] !== value)
-    .map(([key]) => key);
-}
-
-function isAbort(error: unknown): boolean {
-  // A DOMException is not always `instanceof Error` across realms, so read the name.
-  return isRecord(error) && error.name === "AbortError";
 }
 
 /** Per-response state: the data patches merge over, and whether text has been streamed yet. */

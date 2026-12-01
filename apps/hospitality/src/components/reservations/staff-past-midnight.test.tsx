@@ -8,6 +8,12 @@ import { NewReservationDialog } from "./NewReservationDialog.js";
 import { EditReservationDrawer } from "../timeline/EditReservationDrawer.js";
 import { DINNER_CONFIG } from "../../utils/dinner-config.fixture.js";
 
+// These suites test the forms themselves; the Fill with chat toggle is for signed-in staff, so they
+// render signed out (the chat has its own suite, NewReservationDialog.chat.test.tsx).
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ isAuthenticated: false, accessToken: null, signInSilent: vi.fn() }),
+}));
+
 vi.mock("../../contexts/venue-context-object.js", () => ({
   useOptionalVenue: () => ({
     selectedVenue: { ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
@@ -217,5 +223,33 @@ describe("EditReservationDrawer past-midnight seatings", () => {
     const payload = onSave.mock.calls[0]![1];
     expect(payload.startTime).toBe("2026-05-11T02:00:00.000Z");
     expect(payload.endTime).toBe("2026-05-11T04:00:00.000Z");
+  });
+
+  it("saves a seating that starts before midnight and ends after it, with no false order error", async () => {
+    const onSave = renderDrawer({
+      ...reservation(),
+      startTime: "2026-05-11T06:00:00.000Z", // 23:00 PDT May 10 — last seating, before midnight
+      endTime: "2026-05-11T07:30:00.000Z", // 00:30 PDT May 11 — after midnight
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(screen.queryByText("End time must be after start time.")).not.toBeInTheDocument();
+    const payload = onSave.mock.calls[0]![1];
+    expect(payload.startTime).toBe("2026-05-11T06:00:00.000Z");
+    expect(payload.endTime).toBe("2026-05-11T07:30:00.000Z");
+  });
+
+  it("saves a seating ending exactly at the venue's closing minute, with no false order error", async () => {
+    const onSave = renderDrawer({
+      ...reservation(),
+      startTime: "2026-05-11T02:00:00.000Z", // 19:00 PDT May 10 — before midnight
+      endTime: "2026-05-11T09:00:00.000Z", // 02:00 PDT May 11 — exactly DINNER_CONFIG's closesAt
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(screen.queryByText("End time must be after start time.")).not.toBeInTheDocument();
+    const payload = onSave.mock.calls[0]![1];
+    expect(payload.startTime).toBe("2026-05-11T02:00:00.000Z");
+    expect(payload.endTime).toBe("2026-05-11T09:00:00.000Z");
   });
 });

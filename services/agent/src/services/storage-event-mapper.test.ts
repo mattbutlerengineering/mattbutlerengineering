@@ -230,4 +230,20 @@ describe("projectEvent", () => {
     expect(result?.type).toBe("session:tool_use");
     expect(result?.data).toMatchObject({ toolName: "Read", toolInput: {} });
   });
+
+  it("recovers from a malformed session:assistant payload missing text, instead of throwing", () => {
+    // Same shape-drift class as the tool_use case above, but for the
+    // assistant branch, which truncates `event.text` unguarded.
+    const malformed = JSON.stringify({ type: "session:assistant" });
+    const event: SessionEvent = {
+      type: "session:message",
+      timestamp: new Date().toISOString(),
+      data: { message: malformed },
+    };
+
+    const result = projectEvent(event);
+
+    expect(result?.type).toBe("session:assistant");
+    expect(result?.data).toMatchObject({ textPreview: "" });
+  });
 });
