@@ -22,7 +22,15 @@ const numeral = (max: number) =>
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const clock = z.string().regex(CLOCK, "must be a 24-hour time like 19:00");
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date like 2026-12-04");
+/** A `YYYY-MM-DD` that exists on the calendar: 2026-02-31 has the shape but not the day. */
+const isRealDay = (v: string) => {
+  const parsed = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === v;
+};
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date like 2026-12-04")
+  .refine(isRealDay, "must be a real calendar date like 2026-12-04");
 const text = (max: number) => z.string().max(max);
 
 const OCCASIONS = ["birthday", "anniversary", "business", "date_night", "other", "none"] as const;

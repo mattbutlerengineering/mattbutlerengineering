@@ -55,6 +55,13 @@ export interface NewReservationBindings {
 
 type Errors = Record<string, string>;
 
+/** A `YYYY-MM-DD` that exists on the calendar: 2026-02-31 matches the shape but not the year. */
+function isRealDay(value: string): boolean {
+  if (!DAY.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 /** The form's own shape rules, applied to the patched fields only. */
 function shapeErrors(
   data: Record<string, string>,
@@ -67,7 +74,7 @@ function shapeErrors(
     const ok = Number.isInteger(size) && size >= PARTY_SIZES.min && size <= PARTY_SIZES.max;
     if (!ok) errors.partySize = b.t("formChat.newReservation.partySize");
   }
-  if (data.date !== undefined && !DAY.test(data.date)) {
+  if (data.date !== undefined && !isRealDay(data.date)) {
     errors.date = b.t("formChat.newReservation.date");
   }
   if (data.startTime !== undefined && !CLOCK.test(data.startTime)) {
@@ -144,9 +151,12 @@ export function createNewReservationChatAdapter(b: NewReservationBindings): Form
         const error = await guestError(data.guestId, b);
         if (error) errors.guestId = error;
       }
-      // The slot lookup needs a well-formed date, party and time.
+      // The slot lookup needs a well-formed date, party and time. A time already in the form is
+      // checked again when the patch moves the date or the party, since open slots depend on both.
       const lookupReady = !errors.date && !errors.partySize && !errors.startTime;
-      if (data.startTime !== undefined && lookupReady) {
+      const slotContextMoved = data.date !== undefined || data.partySize !== undefined;
+      const timeToCheck = data.startTime !== undefined || (slotContextMoved && !!merged.startTime);
+      if (timeToCheck && lookupReady) {
         const error = await slotError(merged, b);
         if (error) errors.startTime = error;
       }

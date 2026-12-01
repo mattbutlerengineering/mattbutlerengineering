@@ -163,6 +163,30 @@ describe("POST /api/gen/form-fill", () => {
     expect(prompt).not.toContain("INJECTED-TEXT");
   });
 
+  it("keeps a picked guest's email and phone out of the prompt", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
+    await app.inject({
+      method: "POST",
+      url: URL_,
+      payload: {
+        ...body,
+        draft: {
+          partySize: "7",
+          guestName: "Ana Garcia",
+          guestEmail: "ana@example.com",
+          guestPhone: "5550142",
+        },
+      },
+    });
+    const call = vi.mocked(streamText).mock.calls[0]![0] as { instructions: unknown };
+    const prompt = JSON.stringify(call.instructions);
+    expect(prompt).toContain("guestName=Ana Garcia");
+    expect(prompt).not.toContain("ana@example.com");
+    expect(prompt).not.toContain("5550142");
+    expect(prompt).not.toContain("guestEmail");
+    expect(prompt).not.toContain("guestPhone");
+  });
+
   it("streams a validated patch as one form_patch line", async () => {
     const patch = { form: "newReservation", data: { partySize: "6" } };
     vi.mocked(streamText).mockReturnValueOnce({
@@ -246,6 +270,16 @@ describe("proposeFormPatch", () => {
   it("returns ok:false for a field outside the form's list", () => {
     const out = proposeFormPatch({ form: "walkIn", data: { startTime: "19:00" } });
     expect(out.ok).toBe(false);
+  });
+
+  it("returns ok:false for a date that does not exist on the calendar", () => {
+    for (const date of ["2026-02-31", "2026-13-45", "2026-00-10"]) {
+      const out = proposeFormPatch({ form: "newReservation", data: { date } });
+      expect(out.ok).toBe(false);
+    }
+    expect(proposeFormPatch({ form: "newReservation", data: { date: "2026-12-04" } }).ok).toBe(
+      true
+    );
   });
 
   it("returns ok:false for an unknown form and for an empty patch", () => {

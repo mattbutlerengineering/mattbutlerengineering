@@ -71,12 +71,15 @@ const GenFormFillBodySchema = z.object({
 
 type GenFormFillBody = z.infer<typeof GenFormFillBodySchema>;
 
+/** A guest's stored contact data never goes to the model, even when it sits in the form. */
+const CONTACT_FIELDS: readonly string[] = ["guestEmail", "guestPhone", "email", "phone"];
+
 /** Short on purpose: it is paid for on every turn. */
 function formFillSystemPrompt(parsed: GenFormFillBody): string {
   // Only this form's own fields reach the prompt: the draft is client-supplied.
   const allowed = formFillFields(parsed.form);
   const draft = Object.entries(parsed.draft)
-    .filter(([k]) => allowed.includes(k))
+    .filter(([k]) => allowed.includes(k) && !CONTACT_FIELDS.includes(k))
     .map(([k, v]) => `${k}=${v === "" ? "(empty)" : v}`)
     .join(", ");
   const tables = parsed.tables.map((t) => `${t.id}=${t.name} (seats ${t.capacity})`).join("; ");

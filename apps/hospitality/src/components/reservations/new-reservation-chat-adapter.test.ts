@@ -136,6 +136,55 @@ describe("createNewReservationChatAdapter", () => {
     expect(bindings.api.availability.getTimeSlots).not.toHaveBeenCalled();
   });
 
+  it("rejects a date that does not exist on the calendar", async () => {
+    const { adapter } = setup();
+    for (const date of ["2026-02-31", "2026-13-45", "2026-00-10"]) {
+      const out = await adapter.validate(patch({ date }), { draft: DRAFT });
+      expect(out.kind).toBe("rejected");
+      if (out.kind === "rejected") expect(Object.keys(out.errors)).toEqual(["date"]);
+    }
+  });
+
+  it("re-checks a time already in the form when the patch changes only the party size", async () => {
+    const draft = { ...DRAFT, startTime: "19:30" };
+    const { adapter, bindings } = setup({
+      draft,
+      api: {
+        availability: {
+          getTimeSlots: vi.fn(async () => [{ time: "2026-12-07T03:00:00.000Z", available: true }]),
+        },
+        guests: { get: vi.fn(async () => ANA) },
+      } as unknown as NewReservationBindings["api"],
+    });
+    const out = await adapter.validate(patch({ partySize: "8" }), { draft });
+    expect(bindings.api.availability.getTimeSlots).toHaveBeenCalledWith({
+      venueId: "venue-1",
+      date: "2026-12-06",
+      partySize: 8,
+    });
+    expect(out.kind).toBe("rejected");
+    if (out.kind === "rejected") expect(Object.keys(out.errors)).toEqual(["startTime"]);
+  });
+
+  it("re-checks a time already in the form when the patch changes only the date", async () => {
+    const draft = { ...DRAFT, startTime: "19:30" };
+    const { adapter, bindings } = setup({ draft });
+    const out = await adapter.validate(patch({ date: "2026-12-08" }), { draft });
+    expect(bindings.api.availability.getTimeSlots).toHaveBeenCalledWith({
+      venueId: "venue-1",
+      date: "2026-12-08",
+      partySize: 2,
+    });
+    expect(out.kind).toBe("applied");
+  });
+
+  it("applies a party-size change when the time already in the form is still open", async () => {
+    const draft = { ...DRAFT, startTime: "19:30" };
+    const { adapter } = setup({ draft });
+    const out = await adapter.validate(patch({ partySize: "4" }), { draft });
+    expect(out.kind).toBe("applied");
+  });
+
   it("rejects a guest the API cannot return", async () => {
     const { adapter } = setup({
       api: {
