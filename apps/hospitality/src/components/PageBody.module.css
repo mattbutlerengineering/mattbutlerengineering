@@ -1,0 +1,19 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-lg);
+  min-inline-size: 0;
+}
+
+.body[data-width="reading"] {
+  max-inline-size: 48rem;
+}
+
+.body[data-width="form"] {
+  max-inline-size: 40rem;
+}
+
+.body[data-layout="fill"] {
+  flex: 1;
+  min-block-size: 0;
+}
