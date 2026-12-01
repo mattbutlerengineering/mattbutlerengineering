@@ -29,7 +29,12 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reportsDirectory: "scripts/coverage",
-      reporter: ["text", "json", "html"],
+      // ["text", "json"] under CI: nothing there reads the html site (one page per
+      // covered file). ci.yml's coverage artifact upload, its codecov upload and both
+      // of its coverage thresholds name coverage/coverage-final.json only, and this
+      // suite's html pass cost 8.7s of its 127s cold coverage run (#10009). Pinned by
+      // __tests__/scripts-vitest-coverage-reporter.test.mjs.
+      reporter: process.env.CI ? ["text", "json"] : ["text", "json", "html"],
       include: ["scripts/**/*.mjs", "scripts/**/*.js"],
       exclude: ["scripts/__tests__/**", "scripts/coverage/**"],
     },

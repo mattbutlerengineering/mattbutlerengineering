@@ -14,7 +14,7 @@ export interface VitestCoverageOptions {
   include: string[];
   exclude: string[];
   thresholds: CoverageThresholds;
-  /** Defaults to ["text", "json", "html"]. */
+  /** Defaults to ["text", "json", "html"], or ["text", "json"] when `CI` is set. */
   reporter?: CoverageConfig["reporter"];
 }
 

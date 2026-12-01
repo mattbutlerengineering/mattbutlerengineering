@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineVitestConfig } from "./node.js";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("defineVitestConfig (node preset)", () => {
   it("applies the given coverage thresholds", () => {
@@ -55,12 +59,46 @@ describe("defineVitestConfig (node preset)", () => {
     expect(config.test?.include).toEqual(["**/*.test.ts"]);
   });
 
-  it("defaults coverage provider to v8 and reporter to text/json/html", () => {
+  it("defaults coverage provider to v8 and reporter to text/json/html off CI", () => {
+    vi.stubEnv("CI", undefined);
+
     const config = defineVitestConfig({
       coverage: { include: ["src/**/*.ts"], exclude: [], thresholds: { lines: 80 } },
     });
 
     expect(config.test?.coverage?.provider).toBe("v8");
+    expect(config.test?.coverage?.reporter).toEqual(["text", "json", "html"]);
+  });
+
+  /**
+   * The html report is a browsable site of one page per covered source file. CI reads none
+   * of it: the coverage artifact upload, the codecov upload and both coverage gates in
+   * `ci.yml` name `coverage/coverage-final.json` only. Writing it anyway cost 14s of
+   * `apps/hospitality`'s coverage run alone (#10009).
+   */
+  it("drops the html coverage report under CI, where nothing reads it", () => {
+    vi.stubEnv("CI", "true");
+
+    const config = defineVitestConfig({
+      coverage: { include: ["src/**/*.ts"], exclude: [], thresholds: { lines: 80 } },
+    });
+
+    expect(config.test?.coverage?.provider).toBe("v8");
+    expect(config.test?.coverage?.reporter).toEqual(["text", "json"]);
+  });
+
+  it("keeps an explicit reporter under CI", () => {
+    vi.stubEnv("CI", "true");
+
+    const config = defineVitestConfig({
+      coverage: {
+        include: ["src/**/*.ts"],
+        exclude: [],
+        thresholds: { lines: 80 },
+        reporter: ["text", "json", "html"],
+      },
+    });
+
     expect(config.test?.coverage?.reporter).toEqual(["text", "json", "html"]);
   });
 
