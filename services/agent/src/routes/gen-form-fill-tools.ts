@@ -47,14 +47,44 @@ const SEATINGS = ["booth", "patio", "bar", "window", "quiet", "no_preference"] a
 const occasion = z.enum(OCCASIONS, { error: "must be one of the offered occasions" });
 const seating = z.enum(SEATINGS, { error: "must be one of the offered seating preferences" });
 
+/** A comma list whose every item is one of `allowed`, with at most `max` items. */
+const listOf = (allowed: readonly string[], max: number, message: string) =>
+  z.string().refine((v) => {
+    const items = v.split(",");
+    return items.length <= max && items.every((item) => allowed.includes(item));
+  }, message);
+
 /** A comma list of lowercase three-letter weekday names, as the hours forms name days. */
-const dayList = z
-  .string()
-  .regex(
-    /^(sun|mon|tue|wed|thu|fri|sat)(,(sun|mon|tue|wed|thu|fri|sat))*$/,
-    "must be day names like mon,tue,fri"
-  );
+const dayList = listOf(
+  ["sun", "mon", "tue", "wed", "thu", "fri", "sat"],
+  7,
+  "must be day names like mon,tue,fri"
+);
 const serviceName = z.string().max(40);
+/** One to 31 real calendar dates, comma separated: the Add special dates sheet's rows. */
+const dateList = z
+  .string()
+  .refine(
+    (v) =>
+      v.split(",").length <= 31 &&
+      v.split(",").every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && isRealDay(d)),
+    "must be real dates like 2026-12-24,2026-12-25"
+  );
+
+/** Availability > Close, Step 1. Step 2 (what happens to bookings) is never the chat's. */
+const closeFields = {
+  what: z.enum(["venue", "service", "booking"], { error: "must be venue, service or booking" }),
+  service: serviceName,
+  channels: listOf(["online", "phone", "waitlist"], 3, "must be online, phone, waitlist"),
+  when: z.enum(["tonight", "date", "range", "until-reopen"], {
+    error: "must be tonight, date, range or until-reopen",
+  }),
+  date: day,
+  from: day,
+  to: day,
+  staffNote: text(200),
+  guestMessage: text(200),
+};
 
 /** The patch fields both hours forms share. */
 const HOURS_FIELDS = {
@@ -113,6 +143,9 @@ const FORM_FIELDS = {
     pacingMinutes: optionalCount(5, 240),
   },
   // Availability > Regular hours and Seasonal editor. One service per patch, named by `service`.
+  // Availability > Special dates > Add: each date becomes a Closed row; the message is the guests'.
+  specialDates: { dates: dateList, message: text(200) },
+  closeVenue: closeFields,
   regularHours: HOURS_FIELDS,
   seasonalHours: { ...HOURS_FIELDS, name: text(60), startsOn: day, endsOn: day },
 } as const;
@@ -137,6 +170,10 @@ const FORM_FIELD_HELP: Record<FormName, string> = {
   editReservation:
     "startTime, endTime (HH:mm), partySize, tableId, notes, occasion, seatingPreference. occasion: birthday, anniversary, business, date_night, other, none. seatingPreference: booth, patio, bar, window, quiet, no_preference.",
   guest: "name, email, phone, notes, tags and dietaryRestrictions (comma lists).",
+  closeVenue:
+    "what (venue, service or booking), service (the service's name, with what=service), channels (online, phone, waitlist, comma list, with what=booking), when (tonight, date, range or until-reopen), date (with when=date), from and to (YYYY-MM-DD, with range; from alone with until-reopen), staffNote (internal), guestMessage (what guests are told, up to 200 characters).",
+  specialDates:
+    "dates (comma list of YYYY-MM-DD, each closed all day), message (what guests are told, up to 200 characters).",
   regularHours:
     "service (the service's name; a new name adds a service), opens, lastSeating, closes (24-hour HH:mm), days (comma list of mon,tue,wed,thu,fri,sat,sun).",
   seasonalHours:

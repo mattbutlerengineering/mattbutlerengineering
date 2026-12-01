@@ -11,6 +11,11 @@ const saveConfig = vi.hoisted(() => vi.fn());
 const revert = vi.hoisted(() => vi.fn());
 const noticePreview = vi.hoisted(() => vi.fn());
 
+// The sheet's chat reads the session; signed out, it renders no chat.
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ isAuthenticated: false, accessToken: null }),
+}));
+
 vi.mock("../../hooks/useClosures.js", () => ({
   useClosureNoticePreview: (params: unknown) => {
     noticePreview(params);

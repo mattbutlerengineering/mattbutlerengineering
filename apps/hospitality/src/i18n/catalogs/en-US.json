@@ -37,7 +37,9 @@
       "guest": "Ana's phone is 555 0142, she's vegetarian",
       "bookingRules": "No more than 14 days ahead, parties up to 10",
       "regularHours": "Dinner Tuesday to Saturday, 5 to 10:30",
-      "seasonalHours": "Summer hours June 1 to Aug 31, dinner until 11"
+      "seasonalHours": "Summer hours June 1 to Aug 31, dinner until 11",
+      "specialDates": "Close Dec 24 and 25, tell guests we're closed for the holiday",
+      "closeVenue": "Close tonight, tell guests we had a pipe burst"
     },
     "fields": {
       "guestId": "Guest",
@@ -69,7 +71,16 @@
       "days": "Days",
       "startsOn": "Starting",
       "endsOn": "Ending",
-      "services": "Services"
+      "services": "Services",
+      "dates": "Dates",
+      "message": "Guest message",
+      "what": "What to close",
+      "channels": "Booking channels",
+      "when": "When",
+      "from": "From",
+      "to": "Until",
+      "staffNote": "Staff note",
+      "guestMessage": "Guest message"
     },
     "newReservation": {
       "partySize": "Party size must be a whole number from 1 to 8.",
@@ -110,6 +121,24 @@
       "datesFixed": "The dates of an existing schedule can't be changed here.",
       "notADate": "\"{{value}}\" isn't a date like 2027-06-01.",
       "notOnThisForm": "That doesn't belong on this form."
+    },
+    "specialDates": {
+      "noDates": "Name at least one date.",
+      "dateUnusable": "{{date}} can't be closed: it is in the past, not a real date, or listed twice.",
+      "messageTooLong": "The guest message can be at most {{max}} characters.",
+      "hoursNeedsOne": "Special hours is for a single date.",
+      "tooMany": "At most {{max}} dates at a time."
+    },
+    "close": {
+      "whatNotOffered": "The chat can close the venue, one service, or booking channels. Use the form for a section.",
+      "whenNotOffered": "The chat can set tonight, one date, a date range, or until you reopen. Use the form for several dates or repeats.",
+      "serviceNeeded": "Say which service to close: {{names}}.",
+      "serviceUnknown": "No service by that name. Services: {{names}}.",
+      "channelsInvalid": "Booking channels are online, phone and waitlist.",
+      "notADate": "\"{{value}}\" isn't a date like 2026-12-24.",
+      "pastDate": "{{value}} is in the past.",
+      "endBeforeStart": "The end can't be before the start.",
+      "messageTooLong": "The guest message can be at most {{max}} characters."
     }
   },
   "onboarding": {

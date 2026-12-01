@@ -237,6 +237,55 @@ describe("POST /api/gen/form-fill", () => {
     expect(prompt).not.toContain("list_open_slots");
   });
 
+  it("prompts the special dates form as closures, with no guest or slot lookups", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
+    await app.inject({
+      method: "POST",
+      url: URL_,
+      payload: {
+        ...body,
+        form: "specialDates",
+        tables: [],
+        draft: { dates: "2026-12-24", message: "" },
+        messages: [{ role: "user", content: "close christmas eve and day" }],
+      },
+    });
+    const call = vi.mocked(streamText).mock.calls[0]![0] as {
+      tools: Record<string, unknown>;
+      instructions: unknown;
+    };
+    expect(Object.keys(call.tools)).toEqual(["propose_form_patch"]);
+    const prompt = JSON.stringify(call.instructions);
+    expect(prompt).toContain("special dates");
+    expect(prompt).toContain("dates=2026-12-24");
+    expect(prompt).not.toContain("search_guests");
+  });
+
+  it("prompts the close form as Step 1 only, with no guest or slot lookups", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
+    await app.inject({
+      method: "POST",
+      url: URL_,
+      payload: {
+        ...body,
+        form: "closeVenue",
+        tables: [],
+        draft: { what: "venue", service: "", when: "date", date: "" },
+        messages: [{ role: "user", content: "close tonight" }],
+      },
+    });
+    const call = vi.mocked(streamText).mock.calls[0]![0] as {
+      tools: Record<string, unknown>;
+      instructions: unknown;
+    };
+    expect(Object.keys(call.tools)).toEqual(["propose_form_patch"]);
+    const prompt = JSON.stringify(call.instructions);
+    expect(prompt).toContain("close");
+    expect(prompt).toContain("what=venue");
+    expect(prompt).toContain("Never confirm");
+    expect(prompt).not.toContain("search_guests");
+  });
+
   it.each(["regularHours", "seasonalHours"])(
     "prompts the %s form with the read-only services summary and its own rules",
     async (form) => {
@@ -436,5 +485,55 @@ describe("proposeFormPatch for the hours forms", () => {
     expect(proposeFormPatch({ form: "seasonalHours", data: { startsOn: "2027-02-31" } }).ok).toBe(
       false
     );
+  });
+});
+
+describe("proposeFormPatch for the special dates form", () => {
+  it("accepts a comma list of real dates and a guest message", () => {
+    expect(
+      proposeFormPatch({
+        form: "specialDates",
+        data: { dates: "2026-12-24,2026-12-25", message: "Closed for the holiday" },
+      }).ok
+    ).toBe(true);
+  });
+
+  it.each([
+    ["dates", ""],
+    ["dates", "2026-12-24,"],
+    ["dates", "Dec 24"],
+    ["dates", "2026-02-31"],
+    ["message", "x".repeat(201)],
+  ])("refuses %s = %s", (field, value) => {
+    expect(proposeFormPatch({ form: "specialDates", data: { [field]: value } }).ok).toBe(false);
+  });
+});
+
+describe("proposeFormPatch for the close form", () => {
+  it("accepts what, when, dates, channels and the two messages", () => {
+    expect(
+      proposeFormPatch({
+        form: "closeVenue",
+        data: {
+          what: "booking",
+          channels: "online,phone",
+          when: "range",
+          from: "2026-12-24",
+          to: "2026-12-26",
+          staffNote: "Pipe burst",
+          guestMessage: "We are closed for repairs",
+        },
+      }).ok
+    ).toBe(true);
+  });
+
+  it.each([
+    ["what", "section"],
+    ["when", "repeats"],
+    ["channels", "fax"],
+    ["date", "2026-02-31"],
+    ["guestMessage", "x".repeat(201)],
+  ])("refuses %s = %s", (field, value) => {
+    expect(proposeFormPatch({ form: "closeVenue", data: { [field]: value } }).ok).toBe(false);
   });
 });

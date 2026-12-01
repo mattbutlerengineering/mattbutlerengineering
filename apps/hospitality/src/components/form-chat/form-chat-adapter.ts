@@ -16,6 +16,8 @@ export const FORM_IDS = [
   "bookingRules",
   "regularHours",
   "seasonalHours",
+  "specialDates",
+  "closeVenue",
 ] as const;
 
 export type FormId = (typeof FORM_IDS)[number];
@@ -56,6 +58,18 @@ export const FORM_PATCH_FIELDS: Readonly<Record<FormId, readonly string[]>> = {
     "name",
     "startsOn",
     "endsOn",
+  ],
+  specialDates: ["dates", "message"],
+  closeVenue: [
+    "what",
+    "service",
+    "channels",
+    "when",
+    "date",
+    "from",
+    "to",
+    "staffNote",
+    "guestMessage",
   ],
 };
 

@@ -70,6 +70,15 @@ const FIELD_LABEL_KEYS = {
   days: "formChat.fields.days",
   startsOn: "formChat.fields.startsOn",
   endsOn: "formChat.fields.endsOn",
+  dates: "formChat.fields.dates",
+  message: "formChat.fields.message",
+  what: "formChat.fields.what",
+  channels: "formChat.fields.channels",
+  when: "formChat.fields.when",
+  from: "formChat.fields.from",
+  to: "formChat.fields.to",
+  staffNote: "formChat.fields.staffNote",
+  guestMessage: "formChat.fields.guestMessage",
 } as const;
 
 /** A stable getter for the newest `value`, safe to call from callbacks that outlive a render. */

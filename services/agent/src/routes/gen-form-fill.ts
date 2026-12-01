@@ -86,6 +86,29 @@ function formGuide(form: string): { intro: string; rules: string[] } {
       ],
     };
   }
+  if (form === "closeVenue") {
+    return {
+      intro:
+        "You help a restaurant manager fill in the first step of the Close form by chat. Be brief.",
+      rules: [
+        "- You set what is closed (venue, one service, or booking channels) and when (tonight, one date, a date range, or until they reopen). Dates are YYYY-MM-DD, today or later.",
+        "- You cannot set a start time, several dates, weekly repeats or a floor plan section; say so and point to the form's own options.",
+        "- Closing can cancel or move bookings, and the staff member decides that on the next step. Never confirm, press Next or Close, or say anything is closed; you only fill the first step.",
+        "- Fill `guestMessage` or `staffNote` only from wording the staff member gave.",
+      ],
+    };
+  }
+  if (form === "specialDates") {
+    return {
+      intro:
+        "You help a restaurant manager fill in the add special dates (closures) form by chat. Be brief.",
+      rules: [
+        "- Each date in `dates` is closed all day. Dates are YYYY-MM-DD, comma separated, today or later; setting `dates` replaces the list, so repeat the dates already in 'dates=' that should stay.",
+        "- `message` is what guests are told about the closure. Only fill it when the staff member gave wording or asked for one; keep it short and plain.",
+        "- You cannot set special hours, times of day, or close one service here; say so and point to the form's own options.",
+      ],
+    };
+  }
   if (form === "regularHours" || form === "seasonalHours") {
     const seasonal = form === "seasonalHours";
     return {
