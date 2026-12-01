@@ -70,7 +70,7 @@ export type {
 } from "./reservations.js";
 
 import { ApiClient } from "./client.js";
-import type { ApiClientError } from "./client.js";
+import type { ApiClientError, ApiValidationError } from "./client.js";
 import { UsersClient } from "./users.js";
 import { ReservationsClient } from "./reservations.js";
 import { VenuesClient, VenueGroupsClient } from "./venues.js";
@@ -97,7 +97,7 @@ export function createApiClient(config: {
   refreshAccessToken?: () => Promise<string | null>;
   timeout?: number;
   maxRetries?: number;
-  onError?: (error: ApiClientError) => void;
+  onError?: (error: ApiClientError | ApiValidationError) => void;
   defaultHeaders?: Record<string, string>;
 }) {
   const client = new ApiClient({
