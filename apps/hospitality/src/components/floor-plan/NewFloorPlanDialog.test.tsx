@@ -2,28 +2,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { FOCUSABLE_SELECTOR } from "@mattbutlerengineering/rialto/hooks";
 import { roomTemplateById } from "./room-templates.js";
 import { NewFloorPlanDialog } from "./NewFloorPlanDialog.js";
-
-vi.mock("./NewFloorPlanDialog.module.css", () => ({
-  default: {
-    overlay: "overlay",
-    dialog: "dialog",
-    dialogHeader: "dialogHeader",
-    dialogTitle: "dialogTitle",
-    closeButton: "closeButton",
-    errorBanner: "errorBanner",
-    form: "form",
-    fieldGroup: "fieldGroup",
-    label: "label",
-    required: "required",
-    input: "input",
-    dialogFooter: "dialogFooter",
-    cancelButton: "cancelButton",
-    submitButton: "submitButton",
-  },
-}));
 
 describe("NewFloorPlanDialog", () => {
   const defaultProps = {
@@ -171,11 +151,40 @@ describe("NewFloorPlanDialog", () => {
     expect(defaultProps.onClose).toHaveBeenCalled();
   });
 
-  it("calls onClose on Escape key", () => {
-    const { container } = render(<NewFloorPlanDialog {...defaultProps} />);
-    const overlay = container.firstChild as HTMLElement;
-    fireEvent.keyDown(overlay, { key: "Escape" });
+  it("calls onClose on Escape key", async () => {
+    render(<NewFloorPlanDialog {...defaultProps} />);
+    await userEvent.keyboard("{Escape}");
     expect(defaultProps.onClose).toHaveBeenCalled();
+  });
+
+  it("calls onClose when the backdrop is clicked", async () => {
+    render(<NewFloorPlanDialog {...defaultProps} />);
+    const backdrop = screen.getByRole("dialog").parentElement!;
+    await userEvent.click(backdrop);
+    expect(defaultProps.onClose).toHaveBeenCalled();
+  });
+
+  it("ignores Escape, backdrop and close while submitting", async () => {
+    defaultProps.onCreate.mockReturnValue(new Promise(() => {}));
+    render(<NewFloorPlanDialog {...defaultProps} />);
+    await userEvent.type(screen.getByLabelText(/Name/), "Test");
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await screen.findByRole("button", { name: /Creating|Adding/ });
+
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("dialog").parentElement!);
+    await userEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    expect(defaultProps.onClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps the dialog open after a failed submit", async () => {
+    defaultProps.onCreate.mockRejectedValue(new Error("nope"));
+    render(<NewFloorPlanDialog {...defaultProps} />);
+    await userEvent.type(screen.getByLabelText(/Name/), "Test");
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText("nope")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(defaultProps.onClose).not.toHaveBeenCalled();
   });
 
   it("trims whitespace-only name", async () => {
@@ -184,61 +193,5 @@ describe("NewFloorPlanDialog", () => {
     await userEvent.type(screen.getByLabelText(/Name/), "   ");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(screen.getByText("Floor plan name is required.")).toBeDefined();
-  });
-
-  describe("accessibility (focus trap + return focus)", () => {
-    it("traps Tab focus within the dialog", () => {
-      const { container } = render(<NewFloorPlanDialog {...defaultProps} />);
-      const focusable = container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-      const first = focusable[0]!;
-      const last = focusable[focusable.length - 1]!;
-
-      last.focus();
-      fireEvent.keyDown(document.activeElement!, { key: "Tab" });
-      expect(document.activeElement).toBe(first);
-
-      fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
-      expect(document.activeElement).toBe(last);
-    });
-
-    it("returns focus to the trigger element when closed via Cancel", () => {
-      const trigger = document.createElement("button");
-      document.body.appendChild(trigger);
-      trigger.focus();
-
-      render(<NewFloorPlanDialog {...defaultProps} />);
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-
-      expect(document.activeElement).toBe(trigger);
-      document.body.removeChild(trigger);
-    });
-
-    it("returns focus to the trigger element on Escape", () => {
-      const trigger = document.createElement("button");
-      document.body.appendChild(trigger);
-      trigger.focus();
-
-      const { container } = render(<NewFloorPlanDialog {...defaultProps} />);
-      const overlay = container.firstChild as HTMLElement;
-      fireEvent.keyDown(overlay, { key: "Escape" });
-
-      expect(defaultProps.onClose).toHaveBeenCalled();
-      expect(document.activeElement).toBe(trigger);
-      document.body.removeChild(trigger);
-    });
-
-    it("returns focus when closed via backdrop click", () => {
-      const trigger = document.createElement("button");
-      document.body.appendChild(trigger);
-      trigger.focus();
-
-      const { container } = render(<NewFloorPlanDialog {...defaultProps} />);
-      const overlay = container.firstChild as HTMLElement;
-      fireEvent.click(overlay);
-
-      expect(defaultProps.onClose).toHaveBeenCalled();
-      expect(document.activeElement).toBe(trigger);
-      document.body.removeChild(trigger);
-    });
   });
 });

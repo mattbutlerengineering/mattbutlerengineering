@@ -569,7 +569,6 @@
     },
     "newDialog": {
       "title": "New Floor Plan",
-      "close": "Close dialog",
       "name": "Name",
       "placeholder": "e.g. Main Dining Room",
       "nameRequired": "Floor plan name is required.",
@@ -580,7 +579,6 @@
     },
     "addTableDialog": {
       "title": "Add Table",
-      "close": "Close dialog",
       "name": "Table Name",
       "placeholder": "e.g. Table 1",
       "nameRequired": "Table name is required.",

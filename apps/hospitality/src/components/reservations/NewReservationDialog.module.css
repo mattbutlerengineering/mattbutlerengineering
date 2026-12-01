@@ -1,41 +1,7 @@
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-  padding: var(--rialto-space-md);
-}
-
-.dialog {
-  background: var(--rialto-surface);
-  border-radius: var(--rialto-radius-default);
-  box-shadow: var(--rialto-shadow-lg);
-  padding: var(--rialto-space-lg);
-  inline-size: 100%;
-  max-inline-size: 32rem;
+.body {
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-lg);
-  max-height: 90vh;
-  overflow-y: auto;
-}
-
-/* Only while the chat is on: chat beside the form. Off, the dialog is the single column above. */
-.dialogWithChat {
-  max-inline-size: 64rem;
-  display: grid;
-  grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
-  align-items: start;
-}
-
-/* On a phone the chat sits above the form, not beside it. */
-@media (max-width: 640px) {
-  .dialogWithChat {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .chatColumn {
@@ -45,7 +11,7 @@
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--rialto-space-sm);
 }
 
@@ -67,12 +33,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--rialto-space-xs);
-}
-
-.actions {
-  display: flex;
-  gap: var(--rialto-space-sm);
-  justify-content: flex-end;
 }
 
 .softNotice {

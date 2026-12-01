@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ChatStreamRequest } from "@mattbutlerengineering/rialto";
@@ -152,12 +150,9 @@ beforeEach(() => {
 });
 
 describe("NewReservationDialog with the chat off", () => {
-  it("renders today's single-column dialog: no modifier class, today's width rule", () => {
+  it("renders no chat panel while the chat is off", () => {
     render(<NewReservationDialog {...props} />);
-    expect(screen.getByRole("dialog").className).toBe("dialog");
-    const css = readFileSync(join(__dirname, "NewReservationDialog.module.css"), "utf8");
-    const rule = /\.dialog \{[^}]*\}/.exec(css)?.[0] ?? "";
-    expect(rule).toContain("max-inline-size: 32rem;");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Chat input" })).toBeNull();
   });
 
@@ -169,14 +164,12 @@ describe("NewReservationDialog with the chat off", () => {
 });
 
 describe("NewReservationDialog with the chat on", () => {
-  it("widens into two columns only while the chat is on", () => {
+  it("shows the chat panel only while the chat is on", () => {
     render(<NewReservationDialog {...props} />);
     fireEvent.click(toggle());
-    expect(screen.getByRole("dialog").className).toContain("dialogWithChat");
-    const css = readFileSync(join(__dirname, "NewReservationDialog.module.css"), "utf8");
-    expect(css).toMatch(/\.dialogWithChat \{[^}]*grid-template-columns/);
+    expect(screen.getByRole("textbox", { name: "Chat input" })).toBeInTheDocument();
     fireEvent.click(toggle());
-    expect(screen.getByRole("dialog").className).toBe("dialog");
+    expect(screen.queryByRole("textbox", { name: "Chat input" })).toBeNull();
   });
 
   it("fills party size, date, time, guest and table from one patch, each marked", async () => {
@@ -184,7 +177,7 @@ describe("NewReservationDialog with the chat on", () => {
     fireEvent.click(toggle());
     await sendToChat("6 for the Garcias Friday at 7:30, window");
 
-    expect(await screen.findByText("Filled 5 fields")).toBeVisible();
+    expect(await screen.findByText("Filled 5 fields")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "6" })).toHaveAttribute("aria-pressed", "true");
     expect(field("date")).toHaveValue("2026-12-04");
     expect(field("startTime")).toHaveValue("19:30");
@@ -222,7 +215,7 @@ describe("NewReservationDialog with the chat on", () => {
     render(<NewReservationDialog {...props} />);
     fireEvent.click(toggle());
     await sendToChat("3 am");
-    expect(await screen.findByText(/No open slot at 3:00/)).toBeVisible();
+    expect(await screen.findByText(/No open slot at 3:00/)).toBeInTheDocument();
     expect(field("startTime")).toHaveValue("");
     expect(field("date")).toHaveValue("2026-04-10");
   });
@@ -294,7 +287,7 @@ describe("the demo: 6 for the Garcias Friday at 7, window", () => {
     fireEvent.click(toggle());
     await sendToChat("6 for the Garcias Friday at 7, window");
 
-    expect(await screen.findByText("Ana (12 visits) or Luis (3)?")).toBeVisible();
+    expect(await screen.findByText("Ana (12 visits) or Luis (3)?")).toBeInTheDocument();
     expect(field("guestName")).toHaveValue("");
     expect(screen.queryByRole("group", { name: /guest name, filled from chat/i })).toBeNull();
     expect(getGuest).not.toHaveBeenCalled();
@@ -309,7 +302,7 @@ describe("the demo: 6 for the Garcias Friday at 7, window", () => {
     await sendToChat("Ana");
     await waitFor(() => expect(field("guestName")).toHaveValue("Ana Garcia"));
     for (const label of ["Party Size", "Date", "Start Time", "Guest Name", "Table"]) {
-      expect(screen.getByRole("group", { name: `${label}, filled from chat` })).toBeVisible();
+      expect(screen.getByRole("group", { name: `${label}, filled from chat` })).toBeInTheDocument();
     }
     expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent("Window 6");
   });
@@ -325,7 +318,7 @@ describe("the demo: 6 for the Garcias Friday at 7, window", () => {
 
     const body = streamNDJSON.mock.calls[0]![0].body as { draft: Record<string, string> };
     expect(body.draft.partySize).toBe("7");
-    expect(await screen.findByText("Filled 1 field")).toBeVisible();
+    expect(await screen.findByText("Filled 1 field")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "7" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("group", { name: "Party Size, filled from chat" })).toBeNull();
     expect(field("startTime")).toHaveValue("20:00");

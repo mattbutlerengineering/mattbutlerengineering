@@ -1,8 +1,7 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { useState, useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Select, Stack, Text, Heading } from "@mattbutlerengineering/rialto";
-import { useEscapeKey, useFocusTrap } from "@mattbutlerengineering/rialto/hooks";
+import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
 import type {
   CreateReservationRequest,
   Guest,
@@ -111,21 +110,14 @@ export function NewReservationDialog({
   const [overrideReason, setOverrideReason] = useState("");
   const { status, announce } = useStatusMessage();
 
-  const panelRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const tableFieldRef = useRef<HTMLDivElement>(null);
-  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const formId = useId();
 
-  useEffect(() => {
-    previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
-  }, []);
-
-  const handleClose = useCallback(() => {
-    previouslyFocusedRef.current?.focus();
-    onClose();
-  }, [onClose]);
-
-  useFocusTrap(panelRef, true);
-  useEscapeKey(handleClose, true);
+  // A save in flight can only be left when it ends: closing now would hide a failure.
+  const dismiss = () => {
+    if (!isLoading) onClose();
+  };
 
   const {
     register,
@@ -359,22 +351,42 @@ export function NewReservationDialog({
   const validationError =
     errors.guestName?.message ?? errors.date?.message ?? errors.startTime?.message ?? error;
 
-  const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) handleClose();
-  };
+  const cancelButton = (
+    <Button variant="secondary" type="button" onClick={dismiss} disabled={isLoading}>
+      {t("newReservation.cancel")}
+    </Button>
+  );
+  const submitButton = (
+    <Button
+      variant="primary"
+      type="submit"
+      form={formId}
+      isLoading={isLoading}
+      disabled={
+        availableTables.length === 0 ||
+        isHardBlocked ||
+        isTableBlocked ||
+        (needsOverride && !trimmedReason)
+      }
+      loadingText={t("newReservation.creating")}
+    >
+      {needsOverride ? t("newReservation.check.bookWithOverride") : t("newReservation.create")}
+    </Button>
+  );
 
   return (
-    // Escape is handled globally via useEscapeKey; this backdrop click is a
-    // pointer-only affordance equivalent to the Cancel button already in the dialog.
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
-    <div className={styles.overlay} onClick={handleOverlayClick}>
-      <div
-        ref={panelRef}
-        className={chat.open ? `${styles.dialog} ${styles.dialogWithChat}` : styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="new-reservation-dialog-title"
-      >
+    <Dialog
+      open
+      onClose={dismiss}
+      title={t("newReservation.title")}
+      footer={
+        <>
+          {cancelButton}
+          {submitButton}
+        </>
+      }
+    >
+      <div className={styles.body}>
         {showChat && (
           <div className={styles.chatColumn}>
             <FormChatPanel
@@ -386,10 +398,9 @@ export function NewReservationDialog({
             />
           </div>
         )}
-        <form noValidate onSubmit={handleSubmit(onFormSubmit)}>
+        <form id={formId} ref={formRef} noValidate onSubmit={handleSubmit(onFormSubmit)}>
           <Stack gap="lg">
             <div className={styles.header}>
-              <Heading id="new-reservation-dialog-title">{t("newReservation.title")}</Heading>
               <FormChatToggle chat={chat} />
             </div>
 
@@ -486,7 +497,7 @@ export function NewReservationDialog({
                 onReasonChange={setOverrideReason}
                 disabled={isLoading}
                 onPickAnotherTime={() =>
-                  panelRef.current?.querySelector<HTMLElement>('input[name="startTime"]')?.focus()
+                  formRef.current?.querySelector<HTMLElement>('input[name="startTime"]')?.focus()
                 }
                 onPickAnotherTable={() =>
                   tableFieldRef.current
@@ -549,32 +560,10 @@ export function NewReservationDialog({
                 />
               </FilledField>
             </Stack>
-
-            <div className={styles.actions}>
-              <Button variant="secondary" type="button" onClick={handleClose} disabled={isLoading}>
-                {t("newReservation.cancel")}
-              </Button>
-              <Button
-                variant="primary"
-                type="submit"
-                isLoading={isLoading}
-                disabled={
-                  availableTables.length === 0 ||
-                  isHardBlocked ||
-                  isTableBlocked ||
-                  (needsOverride && !trimmedReason)
-                }
-                loadingText={t("newReservation.creating")}
-              >
-                {needsOverride
-                  ? t("newReservation.check.bookWithOverride")
-                  : t("newReservation.create")}
-              </Button>
-            </div>
           </Stack>
         </form>
-        <LiveStatus status={status} />
       </div>
-    </div>
+      <LiveStatus status={status} />
+    </Dialog>
   );
 }

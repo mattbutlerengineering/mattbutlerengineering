@@ -579,7 +579,6 @@
     },
     "newDialog": {
       "title": "Nouveau plan de salle",
-      "close": "Fermer la boîte de dialogue",
       "name": "Nom",
       "placeholder": "p. ex., Salle à manger principale",
       "nameRequired": "Le nom du plan de salle est obligatoire.",
@@ -590,7 +589,6 @@
     },
     "addTableDialog": {
       "title": "Ajouter une table",
-      "close": "Fermer la boîte de dialogue",
       "name": "Nom de la table",
       "placeholder": "p. ex., Table 1",
       "nameRequired": "Le nom de la table est obligatoire.",

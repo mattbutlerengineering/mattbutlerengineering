@@ -1,8 +1,7 @@
 import { useState, useCallback, useEffect, useId, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Button, Select, Stack, Text, Heading } from "@mattbutlerengineering/rialto";
-import { useEscapeKey, useFocusTrap } from "@mattbutlerengineering/rialto/hooks";
+import { Button, Dialog, Select, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { Guest, Occasion, SeatingPreference, Table, WalkInRequest } from "@mbe/types";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { LiveStatus } from "../LiveStatus.js";
@@ -63,15 +62,14 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
   const [pickedGuest, setPickedGuest] = useState<Guest | null>(null);
   const { status, announce } = useStatusMessage();
 
-  const panelRef = useRef<HTMLDivElement>(null);
   const pressedRef = useRef<HTMLButtonElement>(null);
   const tableFieldRef = useRef<HTMLDivElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
   const noTableCaptionId = useId();
+  const formId = useId();
   const { focusAfter } = useFocusAfter();
 
-  useFocusTrap(panelRef, true);
-  // Declared after the trap so it runs after it: initial focus is the pressed party-size control,
+  // Declared after the Dialog (a child) so its effect runs after the trap: initial focus is the pressed party-size control,
   // not the trap's first focusable. StrictMode re-runs both effects in the same order.
   useEffect(() => {
     pressedRef.current?.focus();
@@ -80,7 +78,6 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
   const dismiss = () => {
     if (!isLoading) onClose();
   };
-  useEscapeKey(dismiss, true);
 
   const { register, handleSubmit, setValue, setFocus, watch } = useForm<WalkInFormData>({
     defaultValues: { guestName: "" },
@@ -174,22 +171,32 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
     }
   };
 
-  const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) dismiss();
-  };
-
   return (
-    // Escape is handled globally via useEscapeKey; this backdrop click is a
-    // pointer-only affordance equivalent to the Cancel button already in the dialog.
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
-    <div className={styles.overlay} onClick={handleOverlayClick}>
-      <div
-        ref={panelRef}
-        className={chat.open ? `${styles.dialog} ${styles.dialogWithChat}` : styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="walkin-dialog-title"
-      >
+    <Dialog
+      open
+      onClose={dismiss}
+      title={t("timeline.walkInDialog.title")}
+      footer={
+        <>
+          <Button variant="secondary" type="button" onClick={dismiss} disabled={isLoading}>
+            {t("timeline.walkInDialog.cancel")}
+          </Button>
+          <Button
+            ref={submitRef}
+            variant="primary"
+            type="submit"
+            form={formId}
+            isLoading={isLoading}
+            disabled={noTableFits}
+            aria-describedby={noTableFits ? noTableCaptionId : undefined}
+            loadingText={t("timeline.walkInDialog.seating")}
+          >
+            {t("timeline.walkInDialog.seatNow")}
+          </Button>
+        </>
+      }
+    >
+      <div className={styles.body}>
         {showChat && (
           <div className={styles.chatColumn}>
             <FormChatPanel
@@ -202,10 +209,9 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
         )}
         {/* Bound at event time, not render time: onFormSubmit reads refs, which the React
             Compiler only allows from a handler (react-hooks/refs). */}
-        <form noValidate onSubmit={(e) => handleSubmit(onFormSubmit)(e)}>
+        <form id={formId} noValidate onSubmit={(e) => handleSubmit(onFormSubmit)(e)}>
           <Stack gap="lg">
             <div className={styles.header}>
-              <Heading id="walkin-dialog-title">{t("timeline.walkInDialog.title")}</Heading>
               <FormChatToggle chat={chat} />
             </div>
 
@@ -304,27 +310,10 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
                 details={failure.raw}
               />
             )}
-
-            <div className={styles.actions}>
-              <Button variant="secondary" type="button" onClick={onClose} disabled={isLoading}>
-                {t("timeline.walkInDialog.cancel")}
-              </Button>
-              <Button
-                ref={submitRef}
-                variant="primary"
-                type="submit"
-                isLoading={isLoading}
-                disabled={noTableFits}
-                aria-describedby={noTableFits ? noTableCaptionId : undefined}
-                loadingText={t("timeline.walkInDialog.seating")}
-              >
-                {t("timeline.walkInDialog.seatNow")}
-              </Button>
-            </div>
           </Stack>
         </form>
-        <LiveStatus status={status} />
       </div>
-    </div>
+      <LiveStatus status={status} />
+    </Dialog>
   );
 }
