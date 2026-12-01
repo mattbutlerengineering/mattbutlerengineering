@@ -74,7 +74,13 @@ ls ~/.claude/skills/ 2>/dev/null   # user-level install?
 
 If it moved, the table entry needs to say so. If it is simply gone, the row should go.
 
-Apply the same both-directions diff to the GitHub label table (`gh label list`) and the `mbe` CLI command list (against `tools/cli/src/index.ts`).
+Apply the same both-directions diff to the GitHub label table and the `mbe` CLI command list (against `tools/cli/src/index.ts`). Read the live labels over REST — `gh label list` is GraphQL-backed and answers HTTP 403 in a cloud session:
+
+```bash
+gh api 'repos/mattbutlerengineering/mattbutlerengineering/labels?per_page=100&page=1' --jq '.[].name' | sort -u
+```
+
+Request `page=2` and onward while a page returns 100 rows; do not pass `--paginate`, which the cloud proxy answers with 403.
 
 ### Step 3: Mandates that cannot be followed
 

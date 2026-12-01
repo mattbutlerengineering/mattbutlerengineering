@@ -83,9 +83,12 @@ Mine committed history for recurring failures, then ask which are mechanically c
 grep -cE '^- \*\*' .claude/rules/gotchas.md
 grep -nE '^- \*\*' .claude/rules/gotchas.md | head -40
 
-# what actually broke recently
-gh pr list --state merged --limit 60 --json number,title \
-  --jq '.[] | select(.title | test("^(fix|revert)")) | "\(.number) \(.title)"'
+# what actually broke recently (REST: `gh pr list` is GraphQL-backed and
+# answers HTTP 403 in a cloud session)
+gh api -X GET search/issues \
+  -f q='repo:mattbutlerengineering/mattbutlerengineering is:pr is:merged' \
+  -f sort=updated -f per_page=60 \
+  --jq '.items[] | select(.title | test("^(fix|revert)")) | "\(.number) \(.title)"'
 ```
 
 A gotcha entry is a failure a human had to write down because it kept recurring — the highest-value candidates for automation. For each, classify:
