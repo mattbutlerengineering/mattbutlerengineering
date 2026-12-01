@@ -8,6 +8,7 @@ import {
   readAvailabilityAddress,
   readSeasonalCopy,
 } from "../components/availability/availability-address.js";
+import { useRecordCrumb } from "../components/availability/record-crumb.js";
 import { SeasonalHoursEditor } from "../components/availability/SeasonalHoursEditor.js";
 import type { ScheduleEditorMode } from "../components/availability/use-schedule-editor.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
@@ -79,6 +80,8 @@ export function AvailabilitySeasonalEditorPage() {
       : opening?.mode === "duplicate"
         ? t("availabilityHub.seasonalEditor.duplicateTitle")
         : t("availabilityHub.seasonalEditor.newTitle");
+
+  useRecordCrumb(opening?.mode === "edit" ? title : null);
 
   return (
     <div className={styles.page}>

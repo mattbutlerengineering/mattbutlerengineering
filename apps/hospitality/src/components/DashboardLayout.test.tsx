@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Link, MemoryRouter, Routes, Route } from "react-router";
+import { Link, MemoryRouter, Routes, Route, useParams } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuth, useAccessToken } from "@mbe/auth/react";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
@@ -13,6 +13,7 @@ import { getSessionLapseCopy } from "../constants/session-lapse-copy.js";
 import { localeRuntime } from "../i18n/runtime.js";
 
 const SESSION_LAPSE_COPY = getSessionLapseCopy(localeRuntime.i18n.t);
+import { useRecordCrumb } from "./availability/record-crumb.js";
 import { DashboardLayout, ROUTE_LABEL_KEYS } from "./DashboardLayout.js";
 import { PageHeader } from "./PageHeader.js";
 import { ChatPage } from "../pages/ChatPage.js";
@@ -137,6 +138,12 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   resolveTheme: vi.fn((t) => t),
 }));
 
+function RecordCrumbStub() {
+  const { id } = useParams();
+  useRecordCrumb(id === "named" ? "Edit Brunch" : null);
+  return <div>Seasonal editor</div>;
+}
+
 describe("DashboardLayout", () => {
   beforeEach(() => {
     vi.mocked(useAuth).mockReturnValue({
@@ -183,6 +190,7 @@ describe("DashboardLayout", () => {
               <Route path="availability" element={<div>Availability Hub Content</div>} />
               <Route path="setup/hours" element={<div>Setup Hours Content</div>} />
               <Route path="chat" element={<ChatPage />} />
+              <Route path="availability/seasonal/:id" element={<RecordCrumbStub />} />
               <Route
                 path="availability/*"
                 element={
@@ -524,6 +532,12 @@ describe("DashboardLayout", () => {
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
       expect(items).toHaveLength(2);
       expect(items[1]).toHaveTextContent("Chat");
+    });
+
+    it("names the record in the last crumb when the page supplies it", () => {
+      renderLayout("/availability/seasonal/named");
+      const items = screen.getAllByTestId(/^breadcrumb-item-/);
+      expect(items.at(-1)).toHaveTextContent("Edit Brunch");
     });
 
     it("shows Home > Floor Plan > Floor Plan for nested floor-plan route", () => {
