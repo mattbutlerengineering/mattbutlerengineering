@@ -34,6 +34,8 @@ export interface EditReservationBindings {
   draft: Record<string, string>;
   t: TFunction;
   formatLocalTime: (hhmm: string) => string;
+  /** True when `end` falls on the service's next calendar day relative to `start` (ADR-029). */
+  isEndNextDay: (start: string, end: string) => boolean;
   setFormValue: (name: EditFormValueField, value: string) => void;
   setTableId: (id: string) => void;
   setOccasion: (occasion: Occasion) => void;
@@ -59,7 +61,12 @@ function orderError(
   b: EditReservationBindings
 ): Errors {
   if (data.startTime === undefined && data.endTime === undefined) return {};
-  const verdict = endTimeError(merged.startTime ?? "", merged.endTime ?? "", b.t);
+  const verdict = endTimeError(
+    merged.startTime ?? "",
+    merged.endTime ?? "",
+    b.t,
+    b.isEndNextDay(merged.startTime ?? "", merged.endTime ?? "")
+  );
   if (verdict === true) return {};
   const detail = b.t("formChat.editReservation.endNotAfterStart", {
     end: b.formatLocalTime(merged.endTime ?? ""),

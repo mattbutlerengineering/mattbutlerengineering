@@ -6,10 +6,19 @@ import type { TFunction } from "i18next";
  * message as a hand edit. Each returns `true` when the value passes, else the message to show.
  */
 
-/** The end must be later than the start (`HH:mm` strings compare in clock order). */
-export function endTimeError(start: string, end: string, t: TFunction): string | true {
+/**
+ * The end must be later than the start. `HH:mm` strings compare in clock order, except when the
+ * end falls on the service's next calendar day (a past-midnight seating, ADR-029) — the caller
+ * says so via `endIsNextDay`, since this pure function has no venue config to work it out itself.
+ */
+export function endTimeError(
+  start: string,
+  end: string,
+  t: TFunction,
+  endIsNextDay = false
+): string | true {
   if (!end) return t("timeline.edit.timesRequired");
-  if (start >= end) return t("timeline.edit.endAfterStart");
+  if (!endIsNextDay && start >= end) return t("timeline.edit.endAfterStart");
   return true;
 }
 

@@ -224,4 +224,18 @@ describe("EditReservationDrawer past-midnight seatings", () => {
     expect(payload.startTime).toBe("2026-05-11T02:00:00.000Z");
     expect(payload.endTime).toBe("2026-05-11T04:00:00.000Z");
   });
+
+  it("saves a seating that starts before midnight and ends after it, with no false order error", async () => {
+    const onSave = renderDrawer({
+      ...reservation(),
+      startTime: "2026-05-11T06:00:00.000Z", // 23:00 PDT May 10 — last seating, before midnight
+      endTime: "2026-05-11T07:30:00.000Z", // 00:30 PDT May 11 — after midnight
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(screen.queryByText("End time must be after start time.")).not.toBeInTheDocument();
+    const payload = onSave.mock.calls[0]![1];
+    expect(payload.startTime).toBe("2026-05-11T06:00:00.000Z");
+    expect(payload.endTime).toBe("2026-05-11T07:30:00.000Z");
+  });
 });
