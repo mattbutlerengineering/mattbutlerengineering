@@ -494,3 +494,5 @@ top of file is proposed first. One line per seed.
 - Let each venue choose its own icon and color per resource, carried through every screen and guest-facing surface (from: feature:resource-icons)
 - Read a walkthrough video or scan of a venue to build the floor plan and keep it in sync as the room changes, then suggest layouts that fit more covers (from: feature:floor-plan-chat)
 - Let walls and sections be proposed by chat and by image import, after the tables-only release proves out (from: feature:floor-plan-chat)
+- Chat-first across the whole app: one chat that opens the right form on any page and fills multi-form flows, so any daily task starts as a conversation (from: feature:chat-fills-forms)
+- Chat fills the guest booking widget and waitlist join forms, with abuse and cost limits for anonymous users (from: feature:chat-fills-forms)
