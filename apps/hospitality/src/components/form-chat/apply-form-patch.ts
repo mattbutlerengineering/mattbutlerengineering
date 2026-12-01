@@ -3,7 +3,7 @@ import { FORM_PATCH_FIELDS, type FormChatAdapter, type FormPatch } from "./form-
 import { isRecord, type FormPatchOutcome } from "./form-chat-stream.js";
 
 /** Key of the one error a failed check reports, since it belongs to no single field. */
-export const CHECK_FAILED_KEY = "check";
+const CHECK_FAILED_KEY = "check";
 
 /** Shape-checks an untrusted patch: this adapter's form, only its fields, only string values. */
 function toFormPatch(adapter: FormChatAdapter, patch: unknown): FormPatch | null {

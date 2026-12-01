@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { focusFirstFilledField } from "../venue-onboarding/useOnboardingChatState.js";
+import { focusFirstFilledField } from "./focus-first-filled-field.js";
 import { changedFields } from "./form-chat-stream.js";
 
 /**
