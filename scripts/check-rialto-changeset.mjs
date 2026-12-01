@@ -279,7 +279,21 @@ if (isMain) {
   let changedFiles;
   let changesets;
   try {
-    changedFiles = git("diff", "--name-only", base, "HEAD").split("\n").filter(Boolean);
+    // `--no-renames`: this diff carries no pathspec, so with rename detection
+    // on, every addition and deletion in the whole diff becomes a similarity
+    // candidate whose blob must be read -- which refetches from the promisor
+    // remote in `ci.yml`'s blobless `build` job. It only ever WIDENS this list
+    // (a rename reports as an addition beside a deletion), and the gate turns
+    // the list into "does this diff touch rialto's published source", so a
+    // wider list can only require a changeset more often, never less.
+    // The `.changeset` diff below keeps rename detection deliberately: its
+    // pathspec bounds the candidates to that directory, and `--no-renames`
+    // there would turn a renamed changeset from `R` into `A`, making the gate
+    // pass on a diff it fails today. Pinned by
+    // `scripts/__tests__/blobless-checkout-git-usage.test.mjs`.
+    changedFiles = git("diff", "--name-only", "--no-renames", base, "HEAD")
+      .split("\n")
+      .filter(Boolean);
     changesets = git("diff", "--name-only", "--diff-filter=AM", base, "HEAD", "--", ".changeset")
       .split("\n")
       .filter((path) => path.endsWith(".md") && !path.endsWith("README.md"))
