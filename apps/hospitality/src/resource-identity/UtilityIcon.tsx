@@ -16,11 +16,19 @@ const CONCEPT_BY_NAV_ID: Readonly<Record<string, string>> = {
   settings: "settings",
   terminology: "file-text",
   admin: "users",
+  chat: "message",
+  signout: "logout",
   "action-toggle-theme": "settings",
 };
 
 const FALLBACK_CONCEPT = "file";
 const SIZE = 20;
+
+/** Whether a nav item has an icon of its own, so none ends up on the generic file fallback. */
+export function hasUtilityIcon(navId: string): boolean {
+  const concept = CONCEPT_BY_NAV_ID[navId];
+  return concept !== undefined && getIcon(concept) !== undefined;
+}
 
 export function UtilityIcon({ navId }: { readonly navId: string }): ReactElement | null {
   const icon = getIcon(CONCEPT_BY_NAV_ID[navId] ?? FALLBACK_CONCEPT);
