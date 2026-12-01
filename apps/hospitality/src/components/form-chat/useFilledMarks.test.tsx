@@ -67,6 +67,13 @@ describe("useFilledMarks", () => {
     expect(api().marks.count).toBe(0);
   });
 
+  it("does not mark a field the commit left empty, such as a table no longer offered", () => {
+    const { api } = mount();
+    act(() => api().commit({ partySize: "8" }, { tableId: "" }));
+    expect(api().marks.filledFields).toEqual(["partySize"]);
+    expect(api().marks.count).toBe(1);
+  });
+
   it("unmarks a field typed over by hand and leaves the others marked", () => {
     const { api } = mount();
     act(() => api().commit({ partySize: "6", startTime: "19:00" }));

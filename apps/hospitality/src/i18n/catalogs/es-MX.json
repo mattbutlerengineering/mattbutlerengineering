@@ -67,6 +67,13 @@
       "slotLookupFailed": "No pude comprobar los horarios abiertos, así que dejé la hora vacía.",
       "guestLookupFailed": "No pude encontrar a ese invitado, así que lo dejé fuera."
     },
+    "walkIn": {
+      "partySize": "Los clientes sin reserva caben hasta {{max}}: el tamaño del grupo debe ser un número entero del 1 al {{max}}.",
+      "noTableFits": "Ninguna mesa admite un grupo de {{size}} ahora mismo, así que dejé la mesa vacía.",
+      "tableUnavailable": "Esa mesa no está libre para un grupo de {{size}}.",
+      "notAnOption": "Eso no es una opción en este formulario.",
+      "guestLookupFailed": "No pude encontrar a ese invitado, así que lo dejé fuera."
+    },
     "editReservation": {
       "time": "La hora debe estar en formato de 24 horas, como 19:00.",
       "endNotAfterStart": "{{end}} no es posterior al inicio de las {{start}}; no se cambió nada.",

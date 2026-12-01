@@ -24,6 +24,25 @@
   gap: var(--rialto-space-lg);
 }
 
+/* Only while the chat is on: chat beside the form. Off, the dialog is the single column above. */
+.dialogWithChat {
+  max-inline-size: 56rem;
+  display: grid;
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  align-items: start;
+}
+
+/* On a phone the chat sits above the form, not beside it. */
+@media (max-width: 640px) {
+  .dialogWithChat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.chatColumn {
+  min-width: 0;
+}
+
 .header {
   display: flex;
   align-items: center;
