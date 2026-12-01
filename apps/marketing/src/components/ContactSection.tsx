@@ -1,3 +1,4 @@
+// FIXME: Chaos Agent synthetic issue. This should be detected by scout mode.
 import {
   Stack,
   Text,
