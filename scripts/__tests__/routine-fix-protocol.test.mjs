@@ -137,3 +137,28 @@ describe("fix protocol (#9947)", () => {
     expect(prompt).not.toMatch(/Never commit, push, or open PRs/);
   });
 });
+
+/**
+ * The labels table in docs/claude-reference.md is the loop's vocabulary. Every
+ * label the fix protocol tells an agent to set or skip on must have a row, so
+ * `reviewed` (the label that ships code) cannot go undocumented (#10816).
+ */
+describe("labels table covers the protocol's labels (#10816)", () => {
+  const protocol = read(PROTOCOL);
+  const reference = read("docs/claude-reference.md");
+  const protocolLabels = new Set([
+    ...[...protocol.matchAll(/`([a-z][a-z-]*)` label\b/g)].map((m) => m[1]),
+    ...[...protocol.matchAll(/labeled ((?:`[a-z-]+`(?:, | or )?)+)/g)].flatMap((m) =>
+      [...m[1].matchAll(/`([a-z-]+)`/g)].map((x) => x[1])
+    ),
+  ]);
+
+  it("finds the labels the protocol names", () => {
+    for (const l of ["reviewed", "vetoed", "deferred", "wontfix"])
+      expect(protocolLabels).toContain(l);
+  });
+
+  it.each([...protocolLabels])("documents `%s` in a labels table row", (label) => {
+    expect(reference).toMatch(new RegExp(`^\\| \`${label}\`\\s+\\|`, "m"));
+  });
+});
