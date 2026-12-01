@@ -39,21 +39,25 @@ const APPROVAL_MARKER = /--\s*DESTRUCTIVE:/i;
 
 const MIGRATION_PATHSPEC = "services/*/prisma/migrations/**/*.sql";
 
-/** @param {...string} args @returns {string} */
-function git(...args) {
-  return execFileSync("git", args, { encoding: "utf-8" }).trim();
-}
-
 /**
  * The commit to diff HEAD against. Throws when it does not resolve, which the
  * CLI turns into a failure rather than an empty file list.
+ *
+ * Each git call below spells its argument array inline at the call site
+ * rather than through a shared rest-parameter helper: the blobless-checkout
+ * guards (`scripts/__tests__/blobless-checkout-script-git-usage.test.mjs`
+ * and its `-git-usage` sibling) statically read the literal argument list
+ * at the call site, and a helper taking `...args` hides that list behind a
+ * variable neither guard can resolve (#10840).
  *
  * @param {string} ref
  * @returns {string}
  */
 function resolveBase(ref) {
   // `--end-of-options`: a ref beginning with "-" is a ref, never a merge-base flag (#10143).
-  return git("merge-base", "--end-of-options", "HEAD", ref);
+  return execFileSync("git", ["merge-base", "--end-of-options", "HEAD", ref], {
+    encoding: "utf-8",
+  }).trim();
 }
 
 /**
@@ -69,7 +73,12 @@ export const BLOCKED_EXIT_CODES = { "base-unresolvable": 10 };
  * @returns {string[]}
  */
 function getNewMigrationFiles(base) {
-  return git("diff", "--name-only", "--diff-filter=A", base, "HEAD", "--", MIGRATION_PATHSPEC)
+  return execFileSync(
+    "git",
+    ["diff", "--name-only", "--diff-filter=A", base, "HEAD", "--", MIGRATION_PATHSPEC],
+    { encoding: "utf-8" }
+  )
+    .trim()
     .split("\n")
     .filter(Boolean);
 }
