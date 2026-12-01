@@ -61,6 +61,11 @@
       "limit": "2.4 kB"
     },
     {
+      "name": "Form chat (shared by the new-reservation, walk-in, edit-reservation and guest forms; rollup names the chunk for useFormChat once more than one form imports it; 2.17 kB brotlied measured at chat-fills-forms M2, when the walk-in, edit and guest forms joined)",
+      "path": "dist/assets/useFormChat-*.js",
+      "limit": "2.6 kB"
+    },
+    {
       "name": "Schedule form parts (shared by the availability drawers, day editor and quick setup)",
       "path": "dist/assets/ScheduleFormParts-*.js",
       "limit": "3 kB"

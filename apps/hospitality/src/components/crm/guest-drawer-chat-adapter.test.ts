@@ -85,7 +85,11 @@ describe("createGuestDrawerChatAdapter", () => {
 
   it("rejects an empty dietary list and an over-long tag", async () => {
     const { adapter } = setup();
-    for (const data of [{ dietaryRestrictions: " , " }, { tags: "x".repeat(41) }]) {
+    const bad: Record<string, string>[] = [
+      { dietaryRestrictions: " , " },
+      { tags: "x".repeat(41) },
+    ];
+    for (const data of bad) {
       expect((await adapter.validate(patch(data), { draft: DRAFT })).kind).toBe("rejected");
     }
   });

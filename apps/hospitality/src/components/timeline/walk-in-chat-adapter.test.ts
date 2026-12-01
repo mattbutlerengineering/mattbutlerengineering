@@ -109,7 +109,8 @@ describe("createWalkInChatAdapter", () => {
 
   it("rejects values that are not options", async () => {
     const { adapter } = setup();
-    for (const data of [{ occasion: "wedding" }, { seatingPreference: "roof" }]) {
+    const bad: Record<string, string>[] = [{ occasion: "wedding" }, { seatingPreference: "roof" }];
+    for (const data of bad) {
       expect((await adapter.validate(patch(data), { draft: DRAFT })).kind).toBe("rejected");
     }
   });

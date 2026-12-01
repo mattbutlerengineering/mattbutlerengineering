@@ -121,14 +121,15 @@ describe("createEditReservationChatAdapter", () => {
 
   it("rejects an inactive table, an unknown table and values that are not options", async () => {
     const { adapter } = setup();
-    for (const data of [
+    const bad: Record<string, string>[] = [
       { tableId: "t4off" },
       { tableId: "nope" },
       { occasion: "wedding" },
       { seatingPreference: "roof" },
       { startTime: "7pm" },
       { notes: "x".repeat(501) },
-    ]) {
+    ];
+    for (const data of bad) {
       expect((await adapter.validate(patch(data), { draft: DRAFT })).kind).toBe("rejected");
     }
   });
