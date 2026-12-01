@@ -1708,6 +1708,8 @@
     "backToMenus": "Retour aux menus",
     "emptyHeading": "Aucun menu pour l’instant",
     "emptyDescription": "Cet établissement n’a pas encore publié de menu. Revenez bientôt.",
+    "emptyMenuHeading": "Aucun article pour l’instant",
+    "emptyMenuDescription": "Ce menu n’a pas encore d’articles. Revenez bientôt.",
     "loading": "Chargement du menu...",
     "soldOut": "Épuisé",
     "viewMenu": "Voir le menu",

@@ -1708,6 +1708,8 @@
     "backToMenus": "Volver a los menús",
     "emptyHeading": "Aún no hay menús",
     "emptyDescription": "Este restaurante todavía no ha publicado un menú. Vuelve pronto.",
+    "emptyMenuHeading": "Aún no hay platillos",
+    "emptyMenuDescription": "Este menú todavía no tiene platillos. Vuelve pronto.",
     "loading": "Cargando menú...",
     "soldOut": "Agotado",
     "viewMenu": "Ver menú",
