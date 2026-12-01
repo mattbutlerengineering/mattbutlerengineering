@@ -781,7 +781,9 @@ describe("TimelineGrid", () => {
     );
 
     it("raises the open row's sticky cell above the rows after it", () => {
-      expect(css).toMatch(/\.tableNameCell:has\(\[aria-expanded="true"\]\)\s*\{[^}]*z-index:\s*11/);
+      expect(css).toMatch(
+        /\.tableNameCell:has\(\[aria-expanded="true"\]\)\s*\{[^}]*z-index:\s*calc\(var\(--rialto-z-sticky\) \+ 1\)/
+      );
     });
 
     it("gives the scroller room for the last row's open menu", () => {

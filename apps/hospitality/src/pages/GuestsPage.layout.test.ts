@@ -33,7 +33,7 @@ describe("GuestsPage search field", () => {
   });
 
   it("drops the basis where the controls stack, because there it would size the height", () => {
-    const stacked = CSS.match(/@media \(max-width: 480px\) \{[\s\S]*?\.search \{([^}]*)\}/);
+    const stacked = CSS.match(/@media \(max-width: 639px\) \{[\s\S]*?\.search \{([^}]*)\}/);
     expect(stacked?.[1]).toMatch(/flex:\s*none/);
   });
 

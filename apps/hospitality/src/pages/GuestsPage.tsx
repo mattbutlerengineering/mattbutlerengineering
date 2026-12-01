@@ -36,7 +36,7 @@ const SEGMENT_ACCENT_COLORS = [
   "var(--rialto-warning)",
   "var(--rialto-text-secondary)",
   "var(--rialto-error)",
-  "var(--rialto-info, var(--rialto-accent))",
+  "var(--rialto-accent)",
 ] as const;
 
 /* ── Schema ─────────────────────────────────── */

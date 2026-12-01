@@ -16,7 +16,7 @@
 }
 
 /* Below a tablet the drawer is too narrow for two columns: the chat sits above the form. */
-@media (max-width: 800px) {
+@media (max-width: 767px) {
   .twoColumn {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--rialto-space-md);

@@ -36,7 +36,7 @@
 }
 
 /* Wide enough, covers take two columns of the same auto-fit track list beside the rest. */
-@media (min-width: 40rem) {
+@media (min-width: 640px) {
   .lead {
     grid-column: span 2;
   }

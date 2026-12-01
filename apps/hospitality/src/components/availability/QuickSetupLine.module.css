@@ -33,13 +33,13 @@
 }
 
 .name {
-  font-weight: 600;
+  font-weight: var(--rialto-weight-medium);
 }
 
 .chevron {
   flex-shrink: 0;
   color: var(--rialto-text-tertiary);
-  transition: transform 0.2s ease;
+  transition: transform var(--rialto-duration-slow) ease;
 }
 
 .chevronOpen {

@@ -27,7 +27,7 @@
 
 .triggerInteractive {
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--rialto-duration-standard) ease;
 }
 
 .triggerInteractive:hover {
@@ -53,7 +53,7 @@
 .chevron {
   flex-shrink: 0;
   color: var(--rialto-text-tertiary);
-  transition: transform 0.2s ease;
+  transition: transform var(--rialto-duration-slow) ease;
   margin-inline-start: var(--rialto-space-xs);
 }
 
@@ -68,11 +68,11 @@
   inset-inline-start: var(--rialto-space-sm);
   inset-inline-end: var(--rialto-space-sm);
   inset-block-start: calc(100% - var(--rialto-space-xs));
-  z-index: 100;
+  z-index: var(--rialto-z-dropdown);
   background: var(--rialto-surface-elevated);
   border: 1px solid var(--rialto-border);
   border-radius: var(--rialto-radius-default);
-  box-shadow: var(--rialto-shadow-md, 0 4px 12px rgba(0, 0, 0, 0.15));
+  box-shadow: var(--rialto-shadow-md);
   overflow: hidden;
 }
 
@@ -91,7 +91,7 @@
   font-size: var(--rialto-text-sm);
   text-align: start;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--rialto-duration-standard) ease;
 }
 
 .option:hover {
@@ -103,7 +103,7 @@
   outline: none;
   box-shadow: var(--rialto-shadow-focus);
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }
 
 .optionSelected {
@@ -140,8 +140,8 @@
   text-align: start;
   cursor: pointer;
   transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--rialto-duration-standard) ease,
+    color var(--rialto-duration-standard) ease;
 }
 
 .addVenue:hover {
@@ -153,5 +153,5 @@
   outline: none;
   box-shadow: var(--rialto-shadow-focus);
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }

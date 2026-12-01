@@ -27,7 +27,7 @@
 /* ── Listbox ─────────────────────────────────── */
 .listbox {
   position: fixed;
-  z-index: 10000;
+  z-index: var(--rialto-z-overlay);
   margin: 0;
   padding: var(--rialto-space-2xs);
   list-style: none;
@@ -65,12 +65,12 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) * 0.5);
   min-height: 44px;
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   cursor: pointer;
-  transition: background 0.1s var(--rialto-ease-precision);
+  transition: background var(--rialto-duration-fast) var(--rialto-ease-precision);
 }
 
 .option:hover,

@@ -13,7 +13,7 @@
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-tertiary);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--rialto-tracking-wide);
   padding-inline-start: var(--rialto-space-xs);
 }
 
@@ -29,8 +29,8 @@
   cursor: pointer;
   text-align: start;
   transition:
-    background var(--rialto-ease-precision) 120ms,
-    border-color var(--rialto-ease-precision) 120ms;
+    background var(--rialto-ease-precision) var(--rialto-duration-standard),
+    border-color var(--rialto-ease-precision) var(--rialto-duration-standard);
 }
 
 .card:hover {

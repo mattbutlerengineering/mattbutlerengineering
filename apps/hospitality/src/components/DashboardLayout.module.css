@@ -3,7 +3,7 @@
 .skipLink {
   position: absolute;
   inset-inline-start: -9999px;
-  z-index: 1000;
+  z-index: var(--rialto-z-overlay);
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   background: var(--rialto-surface);
   color: var(--rialto-text-primary);
@@ -49,8 +49,8 @@
   cursor: pointer;
   box-shadow: var(--rialto-shadow-sm);
   transition:
-    color 0.15s ease,
-    background-color 0.15s ease;
+    color var(--rialto-duration-standard) ease,
+    background-color var(--rialto-duration-standard) ease;
 }
 
 .mobileSidebarToggle:hover {
@@ -93,7 +93,7 @@
   color: var(--rialto-text-tertiary);
   cursor: pointer;
   font-size: var(--rialto-text-xs);
-  transition: color 0.15s var(--rialto-ease-precision);
+  transition: color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .commandHint:hover {
@@ -158,7 +158,7 @@
     position: sticky;
     /* A sticky offset counts from inside the scroller's padding, which the bar pulls out of. */
     inset-block-start: calc(-1 * var(--rialto-space-md));
-    z-index: 1;
+    z-index: var(--rialto-z-local);
     margin-inline: calc(-1 * var(--rialto-space-md));
     margin-block-start: calc(-1 * var(--rialto-space-md));
     padding-inline: var(--rialto-space-md);
