@@ -427,14 +427,14 @@ describe("what the preview says when it has nothing to show (#7982 review)", () 
 });
 
 describe("Compare's Save (#7982 review)", () => {
-  it("sits above the preview, so it does not move as the preview loads", async () => {
+  it("sits below the preview, as the last element of the form (#10781)", async () => {
     render(withClient(<CompareServices {...common} onStale={vi.fn()} state={twoSchedules()} />));
     fireEvent.click(screen.getByRole("combobox", { name: "Weeknight · Booking" }));
     fireEvent.click(screen.getByRole("option", { name: "Phone only" }));
     const saveButton = screen.getByRole("button", { name: "Save 1 seasonal hours" });
     const preview = await screen.findByText("Guest preview");
     expect(
-      saveButton.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING
+      preview.compareDocumentPosition(saveButton) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
 });
