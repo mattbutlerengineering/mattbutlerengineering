@@ -1,0 +1,119 @@
+/// <reference types="@fastify/rate-limit" />
+import { z } from "zod";
+import { createGenRoute } from "./gen-route-factory.js";
+import {
+  FORM_NAMES,
+  PROPOSE_FORM_PATCH_TOOL,
+  createFormFillTools,
+  formFillFields,
+} from "./gen-form-fill-tools.js";
+import { isTimeZone } from "./gen-onboarding-tools.js";
+
+/**
+ * Chat that fills the reservation-side staff forms (chat-fills-forms). Venue
+ * scoped, authenticated like the other gen routes; its patch tool writes nothing
+ * (the client re-validates the streamed patch and the form's own save stays the
+ * only write).
+ */
+
+const MAX_MESSAGES = 6;
+const MAX_MESSAGE_CHARS = 600;
+const MAX_DRAFT_FIELDS = 20;
+const MAX_TABLES = 100;
+
+const GenFormFillBodySchema = z.object({
+  /** Short history only: the current form's exchange. */
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().max(MAX_MESSAGE_CHARS),
+      })
+    )
+    .min(1)
+    .max(MAX_MESSAGES),
+  form: z.enum(FORM_NAMES),
+  /** The venue the staff member works in; the API checks membership with their token. */
+  venueId: z.string().min(1).max(64),
+  /** The form's current values, so hand edits reach the model. */
+  draft: z
+    .record(z.string().max(64), z.string().max(200))
+    .refine((d) => Object.keys(d).length <= MAX_DRAFT_FIELDS, {
+      message: "draft has too many fields",
+    })
+    .default({}),
+  /** Tables the client already holds, so the model can pick one without a lookup. */
+  tables: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        name: z.string().max(80),
+        capacity: z.number().int().min(0).max(1000),
+      })
+    )
+    .max(MAX_TABLES)
+    .default([]),
+  /** The service day shown on the form (YYYY-MM-DD), so "Friday" resolves. */
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  locale: z.string().max(16).optional(),
+  timeZone: z
+    .string()
+    .max(64)
+    .refine(isTimeZone, { message: "timeZone must be an IANA time zone" })
+    .optional(),
+});
+
+type GenFormFillBody = z.infer<typeof GenFormFillBodySchema>;
+
+/** Short on purpose: it is paid for on every turn. */
+function formFillSystemPrompt(parsed: GenFormFillBody): string {
+  // Only this form's own fields reach the prompt: the draft is client-supplied.
+  const allowed = formFillFields(parsed.form);
+  const draft = Object.entries(parsed.draft)
+    .filter(([k]) => allowed.includes(k))
+    .map(([k, v]) => `${k}=${v === "" ? "(empty)" : v}`)
+    .join(", ");
+  const tables = parsed.tables.map((t) => `${t.id}=${t.name} (seats ${t.capacity})`).join("; ");
+  return [
+    "You help restaurant staff fill in a reservation form by chat. Be brief.",
+    `Form: ${parsed.form}. Form now: ${draft || "(nothing yet)"}.`,
+    parsed.date ? `Service day on the form: ${parsed.date}.` : "",
+    parsed.timeZone ? `Venue time zone: ${parsed.timeZone}.` : "",
+    tables ? `Tables (id=name): ${tables}.` : "",
+    parsed.locale ? `Reply in the user's language (${parsed.locale}).` : "",
+    "Rules:",
+    `- Take values only from the staff member's own words, then call ${PROPOSE_FORM_PATCH_TOOL} for this form. Call it at most once per turn.`,
+    "- Never invent a value. If the words leave a field unclear or missing, ask ONE short question instead of guessing.",
+    "- Leave fields the staff member did not mention out of the patch; do not repeat values already in the form.",
+    "- You only fill the form. Staff review it and press the form's own save button; never say it is saved.",
+    "- After the tool call, confirm in one short sentence what you filled in.",
+  ]
+    .filter((line) => line !== "")
+    .join("\n");
+}
+
+/** Fields of the per-run info line, so cost per filled form can be queried by form. */
+export function formFillCostFields(userId: string | undefined, form: string, costMicroUsd: number) {
+  return { userId, form, costMicroUsd };
+}
+
+export const genFormFillRoutes = createGenRoute({
+  path: "/api/gen/form-fill",
+  // Distinct label: the log query for cost per filled form filters on it.
+  costLogLabel: "gen-form-fill cost log",
+  rateLimit: { max: 60, timeWindow: "1 hour" },
+  schema: GenFormFillBodySchema,
+  streamFormat: "ndjson",
+  // search, slots, propose, confirm.
+  maxSteps: 4,
+  getSystemPrompt: (parsed) => formFillSystemPrompt(parsed),
+  onRunCost: (request, costMicroUsd) => {
+    // The run only starts after the body parsed, so `form` is a known form id.
+    const { form } = request.body as { form: string };
+    request.log.info(formFillCostFields(request.user?.id, form, costMicroUsd), "gen-form-fill run");
+  },
+  getTools: () => createFormFillTools(),
+});
