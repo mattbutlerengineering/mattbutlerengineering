@@ -1250,6 +1250,7 @@
     "emailPlaceholder": "cliente@ejemplo.com",
     "emailInvalid": "Ingresa un correo del cliente válido.",
     "phone": "Teléfono del cliente",
+    "phoneInvalid": "Ingresa un teléfono válido con al menos 7 dígitos.",
     "date": "Fecha",
     "dateRequired": "La fecha es obligatoria.",
     "startTime": "Hora de inicio",

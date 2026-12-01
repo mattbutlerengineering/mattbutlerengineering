@@ -68,6 +68,17 @@ interface GuestLink {
 // walk-in route's server-side default (see reservationRoutes "/walk-in").
 const DEFAULT_DURATION_MINUTES = 90;
 
+/**
+ * Mirrors the booking widget's `isValidPhone` (GuestDetailsForm.tsx,
+ * WaitlistJoinView.tsx) and the server-side `validatePhone` in
+ * services/reservations/src/services/waitlist-notifier.ts — at least 7
+ * digits, ignoring formatting characters.
+ */
+function isValidPhone(value: string): boolean {
+  const digits = value.replace(/\D/g, "");
+  return digits.length >= 7;
+}
+
 const NO_BLOCKED: ReadonlySet<string> = new Set();
 
 function findBestTable(tables: Table[], partySize: number): string {
@@ -300,6 +311,12 @@ export function NewReservationDialog({
     // guest booking widget's isValidGuestEmail) — catch it here instead of a generic 400 (#9996).
     if (guestEmail && !isValidGuestEmail(guestEmail)) {
       setError(t("newReservation.emailInvalid"));
+      return;
+    }
+    // Same gap as the email check above, for phone (#9996-shaped: catch it here
+    // instead of a silently undeliverable confirmation/cancellation SMS).
+    if (guestPhone && !isValidPhone(guestPhone)) {
+      setError(t("newReservation.phoneInvalid"));
       return;
     }
 
