@@ -1,4 +1,4 @@
-# UI-quality rubric — v2
+# UI-quality rubric — v3
 
 The fixed bar every page in `apps/hospitality`, `apps/marketing` and
 `apps/rialto-web` is held to by the daily `mbe-ui-quality` routine. This file is
@@ -163,6 +163,56 @@ settings under "Overview". axe's `empty-heading` only catches the empty case.
 **A professional team instead:** makes every heading an accurate title for its
 section and keeps levels in outline order, so the heading list alone is a
 usable table of contents.
+
+## Consistency face — one pattern across the app (judged, P2)
+
+The hospitality dashboard has one page pattern, set by
+[ADR-046](../adr/ADR-046-every-page-has-one-primary-button-in-its-header.md),
+[ADR-049](../adr/ADR-049-hospitality-pages-share-one-body-state-and-overlay-pattern.md)
+and [ADR-050](../adr/ADR-050-hospitality-styles-use-tokens-for-every-scale.md).
+Judge these three tells on `product-dashboard` routes of `apps/hospitality`
+only; on any other app or category they do not apply. Compare the page with
+the pattern, not with the other captures. Token and breakpoint drift is not
+judged here: `src/style-scales.test.ts` and `src/rialto-token-references.test.ts`
+fail CI on it.
+
+### consistency/header-action-drift
+
+**Looks like:** the page's main action is a text link, or sits in a toolbar
+below the header, or a bare button floats beside the title with a wrapper of
+its own; the header carries a "Back to …" link; two filled primary buttons are
+visible at once.
+
+**A professional team instead:** shows exactly one filled primary Button at the
+inline end of the page header for the page's main action, other header actions
+as secondary or ghost Buttons, and leaves the way back to the breadcrumb
+([ADR-046](../adr/ADR-046-every-page-has-one-primary-button-in-its-header.md)).
+A page with no main action (a read-only view) shows no primary.
+
+### consistency/page-container-drift
+
+**Looks like:** the page's content is inset further than the title above it
+(padding applied twice), is capped to a narrow column that hugs the start edge,
+or does not line up with the left edge of the page header the way its sibling
+pages do.
+
+**A professional team instead:** lets the layout own page padding, so title and
+content share one left edge, and caps width only for prose (`reading`) or
+settings forms (`form`), centred or start-aligned the same way on every page
+([ADR-049](../adr/ADR-049-hospitality-pages-share-one-body-state-and-overlay-pattern.md)).
+
+### consistency/state-treatment-drift
+
+**Looks like:** a loading state drawn as a spinner on an otherwise blank page, a
+failure shown as plain text or an empty-state card where a dismissible error
+banner with Retry belongs, an empty list shown as bare text with no empty
+state, or "no venue chosen" shown as an alert or a blank page.
+
+**A professional team instead:** shows a skeleton shaped like the page under
+the real header while loading, an error banner with Retry for a failed load, a
+rialto empty state when there is nothing to list, and the one no-venue empty
+state when no venue is chosen
+([ADR-049](../adr/ADR-049-hospitality-pages-share-one-body-state-and-overlay-pattern.md)).
 
 ## Bugs face (mechanical)
 

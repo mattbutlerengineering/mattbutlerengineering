@@ -27,7 +27,7 @@ const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", ".."
 
 const RUBRIC_FILE = "docs/ui-quality/rubric.json";
 
-const FACES = ["bugs", "agent-built", "navigation", "accessibility"];
+const FACES = ["bugs", "agent-built", "navigation", "accessibility", "consistency"];
 const DETECTIONS = ["mechanical", "judged"];
 const SEVERITIES = ["P1", "P2"];
 export const CATEGORIES = [
