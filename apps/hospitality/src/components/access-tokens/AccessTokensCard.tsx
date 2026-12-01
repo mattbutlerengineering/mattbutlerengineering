@@ -30,8 +30,8 @@ type ExpiryChoice = (typeof EXPIRY_DAYS)[number];
 const CONFLICT_STATUS = 409;
 
 function statusOf(error: unknown): number | undefined {
-  return typeof error === "object" && error !== null && "status" in error
-    ? (error as { status?: number }).status
+  return typeof error === "object" && error !== null && "statusCode" in error
+    ? (error as { statusCode?: number }).statusCode
     : undefined;
 }
 
