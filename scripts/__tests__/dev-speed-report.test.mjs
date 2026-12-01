@@ -4,6 +4,7 @@ import {
   criticalChain,
   summarizeJobs,
   attributeWall,
+  wallHalves,
   backlogNow,
   summarizeDeploys,
   verdictRows,
@@ -113,6 +114,39 @@ describe("attributeWall", () => {
       queueShare: 0,
       queueShareSlowest: 0,
     });
+  });
+});
+
+// A run created `agoMin` before `now`, whose CI Gate closes `wallMin` after the push.
+const runAt = (id, agoMin, wallMin) => {
+  const push = -agoMin;
+  const gate = push + wallMin;
+  return {
+    run: { id, created_at: at(push) },
+    jobs: [job("Build", push, push, gate - 0.5), job("CI Gate", gate - 0.5, gate - 0.5, gate)],
+  };
+};
+
+describe("wallHalves", () => {
+  const NOW = Date.parse(at(0));
+  const DAYS = 7;
+  // Three slow runs in the older half and three fast ones in the newer half:
+  // the shape a job-count change leaves behind mid-window, where the whole
+  // window's p90 reports a tail that is no longer being produced.
+  const older = [runAt(1, 6000, 180), runAt(2, 5900, 170), runAt(3, 5800, 160)];
+  const newer = [runAt(4, 2000, 10), runAt(5, 1900, 9), runAt(6, 1800, 11)];
+
+  it("reports each half of the window, so a tail that stopped is visible", () => {
+    const halves = wallHalves([...older, ...newer], NOW, DAYS);
+    expect(halves.earlier.runs).toBe(3);
+    expect(halves.recent.runs).toBe(3);
+    expect(halves.earlier.p90).toBeGreaterThan(100);
+    expect(halves.recent.p90).toBeLessThan(15);
+  });
+
+  it("reads zeros, never NaN, for a half with no runs", () => {
+    expect(wallHalves(newer, NOW, DAYS).earlier).toMatchObject({ runs: 0, p50: 0, p90: 0 });
+    expect(wallHalves([], NOW, DAYS).recent).toMatchObject({ runs: 0, p50: 0, p90: 0 });
   });
 });
 
@@ -243,11 +277,15 @@ describe("renderMarkdown", () => {
     const md = renderMarkdown({
       days: 7,
       wall: attributeWall([runA]),
+      wallHalves: wallHalves([runA], Date.parse(at(0)), 7),
       jobs: summarizeJobs([runA]),
       backlog: { jobs: 0, medianQueueMin: 0 },
       deploys: null,
     });
     expect(md).toContain("window 7d · 1 PR runs · CI wall p50 15m p90 15m (queue 43% at p90)");
+    // The headline p90 covers the whole window; the newer half says whether that
+    // tail is still being produced.
+    expect(md).toContain("newer half p50 15m p90 15m over 1 runs");
     expect(md).toContain("| 1 | Test | 5 | 5 | 4 | 4 | 100% |");
     expect(md).toContain("merge→deploy: not measured");
   });
