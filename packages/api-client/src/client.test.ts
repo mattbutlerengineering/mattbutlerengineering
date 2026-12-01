@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from "vitest";
 import { z } from "zod";
 import { defineEndpoint, problem } from "@mbe/types";
 import { ApiClient, ApiClientError, ApiValidationError, buildQueryString } from "./client.js";
+import type { ClientConfig } from "./client.js";
 
 // Mock global fetch
 const mockFetch = vi.fn<typeof fetch>();
@@ -1048,7 +1049,7 @@ describe("ApiClient.call — execute an endpoint definition", () => {
     vi.useRealTimers();
   });
 
-  const client = (onError?: (e: ApiClientError) => void) =>
+  const client = (onError?: (e: ApiClientError | ApiValidationError) => void) =>
     new ApiClient({ baseUrl: "https://api.test.com", maxRetries: 3, ...(onError && { onError }) });
 
   it("interpolates :params — URL bytes for a cuid are identical to raw interpolation", async () => {
@@ -1131,6 +1132,16 @@ describe("ApiClient.call — execute an endpoint definition", () => {
     );
     expect(onError).toHaveBeenCalledOnce();
     expect(onError.mock.calls[0]![0]).toBeInstanceOf(ApiValidationError);
+  });
+
+  it("ClientConfig['onError'] is typed to cover ApiValidationError, which the test above shows it actually receives", () => {
+    // Pinned by tsc (vitest does not typecheck): `pnpm typecheck` fails this
+    // assertion if `onError`'s declared parameter type is narrowed back to
+    // `ApiClientError` alone, the way client.ts used to lie about it with an
+    // `as unknown as ApiClientError` cast.
+    expectTypeOf<ApiClientError | ApiValidationError>().toExtend<
+      Parameters<NonNullable<ClientConfig["onError"]>>[0]
+    >();
   });
 
   it("surfaces a non-2xx as ApiClientError carrying RFC 7807 ProblemDetails", async () => {
