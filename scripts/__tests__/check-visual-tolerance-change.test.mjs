@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { classifyVisualToleranceChange } from "../check-visual-tolerance-change.mjs";
@@ -151,5 +153,120 @@ describe("ci.yml wiring — visual-tolerance step of static-checks (#4711, #1001
     // static-checks, asserted above) to the fail-closed module.
     expect(gateCheckBlock).toMatch(/NEEDS_JSON:\s*\$\{\{\s*toJSON\(needs\)\s*\}\}/);
     expect(gateCheckBlock).toMatch(/node scripts\/ci-gate-required-results\.mjs/);
+  });
+});
+
+/**
+ * `static-checks` checks out with `filter: blob:none` (#10009), so the obvious
+ * next move on this script is to make its `git diff --name-only` blob-free.
+ * Both ways of doing that MOVE THIS GATE'S VERDICT, in the weakening direction,
+ * on the very input the gate exists for (#4496: tolerance tightened, baselines
+ * not regenerated). This block drives real git over that input so the next
+ * attempt is caught by a test rather than by a reviewer.
+ *
+ * The mechanism, for `git mv a/screenshots/x.png docs/x.png` plus a tolerance
+ * edit:
+ *
+ *   bare            M playwright.config.ts, R100 a/screenshots/x.png -> docs/x.png
+ *                   `--name-only` collapses the pair to the DESTINATION, which
+ *                   is not decision-relevant -> no baseline updated -> FAIL.
+ *   --no-renames    the pair becomes A docs/x.png + D a/screenshots/x.png, and
+ *                   the deleted SOURCE is a snapshot path -> baselinesUpdated
+ *                   -> PASS.
+ *   -- <pathspec>   a pathspec bounds rename candidates to its own adds and
+ *                   deletes, so the pair cannot form at all and the SOURCE is
+ *                   listed as a deletion -> PASS. Filtering the OUTPUT would be
+ *                   neutral; suppressing the PAIRING is not.
+ *
+ * So this script keeps rename detection and pays a bounded lazy refetch. See
+ * the comment on `gitDiffNames()` for the cost measurement.
+ */
+describe("the changed-file listing must keep rename detection (#10009)", () => {
+  const PATHSPEC = [
+    ":(glob)apps/rialto-web/playwright.config.*",
+    ":(glob)packages/rialto/playwright.visual.config.*",
+    "apps/rialto-web/e2e/",
+    "packages/rialto/src/test/visual/",
+    ":(glob)**/screenshots/**",
+    ":(glob)**/__screenshots__/**",
+    ":(glob)**/*-snapshots/**",
+  ];
+
+  /** A repo whose single PR commit tightens tolerance and moves a baseline out. */
+  function renameOutOfSnapshotDir() {
+    const repo = mkdtempSync(resolve(tmpdir(), "vis-tol-rename-"));
+    // Isolated config: this probe asserts GIT'S DEFAULT rename detection, and a
+    // developer (or a future runner image) with `diff.renames=false` in a global
+    // config would otherwise redden it for a reason unrelated to the code.
+    const git = (...args) =>
+      execFileSync("git", args, {
+        cwd: repo,
+        encoding: "utf8",
+        env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" },
+      });
+    git("init", "--quiet", "--initial-branch=main");
+    git("config", "user.email", "t@example.com");
+    git("config", "user.name", "t");
+    mkdirSync(resolve(repo, "a/screenshots"), { recursive: true });
+    mkdirSync(resolve(repo, "apps/rialto-web"), { recursive: true });
+    mkdirSync(resolve(repo, "docs"), { recursive: true });
+    writeFileSync(resolve(repo, "a/screenshots/x.png"), "a-baseline-payload\n".repeat(64));
+    writeFileSync(resolve(repo, "apps/rialto-web/playwright.config.ts"), "export default {};\n");
+    git("add", "-A");
+    git("commit", "--quiet", "-m", "base");
+    const base = git("rev-parse", "HEAD").trim();
+    git("mv", "a/screenshots/x.png", "docs/x.png");
+    writeFileSync(
+      resolve(repo, "apps/rialto-web/playwright.config.ts"),
+      "export default { expect: { toHaveScreenshot: { maxDiffPixels: 1 } } };\n"
+    );
+    git("add", "-A");
+    git("commit", "--quiet", "-m", "tighten tolerance and move the baseline out");
+    const names = (...extra) =>
+      git("diff", "--name-only", `${base}...HEAD`, ...extra)
+        .split("\n")
+        .filter(Boolean);
+    return { repo, names };
+  }
+
+  it("keeps the FAIL that --no-renames and a pathspec each turn into a PASS", () => {
+    const { repo, names } = renameOutOfSnapshotDir();
+    try {
+      // The shipped form: the rename collapses to its destination, which is not
+      // a snapshot path, so the tolerance change stands unaccompanied.
+      const shipped = names();
+      expect(shipped).toContain("docs/x.png");
+      expect(shipped).not.toContain("a/screenshots/x.png");
+      expect(classifyVisualToleranceChange(shipped).pass).toBe(false);
+
+      // --no-renames: the deleted source reappears and satisfies baselinesUpdated.
+      const noRenames = names("--no-renames");
+      expect(noRenames).toContain("a/screenshots/x.png");
+      expect(classifyVisualToleranceChange(noRenames).pass).toBe(true);
+
+      // A pathspec: the pair cannot form, so the source is listed as a deletion.
+      const pathspec = names("--", ...PATHSPEC);
+      expect(pathspec).toContain("a/screenshots/x.png");
+      expect(classifyVisualToleranceChange(pathspec).pass).toBe(true);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("runs the listing git actually runs, with no rename-suppressing flag", () => {
+    // Forcing function: the two flags above are what a speed change would reach
+    // for, and the test above is only load-bearing while this one holds. Read
+    // the function BODY, not the file: the comment above it names both flags in
+    // prose, and a scan of the whole file would be satisfied by that prose
+    // alone -- the mistake that would make this assertion vacuous.
+    const source = readFileSync(resolve(ROOT, "scripts/check-visual-tolerance-change.mjs"), "utf8");
+    const start = source.indexOf("function gitDiffNames() {");
+    expect(start).toBeGreaterThan(-1);
+    const body = source.slice(start, source.indexOf("\n}", start));
+    expect(body).toContain('["diff", "--name-only", "origin/main...HEAD"]');
+    expect(body).not.toContain("--no-renames");
+    expect(body).not.toContain(":(glob)");
+    // ...and the body really is the spawn, not an empty slice.
+    expect(body).toContain("execFileSync");
   });
 });
