@@ -85,7 +85,7 @@
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-secondary);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--rialto-tracking-wide);
 }
 
 .tbody tr {
@@ -94,7 +94,7 @@
 
 .tableRow {
   position: relative;
-  transition: background-color 150ms var(--rialto-ease-precision);
+  transition: background-color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .tableRow:hover {
@@ -180,8 +180,8 @@
   font: inherit;
   color: inherit;
   transition:
-    background-color 150ms var(--rialto-ease-precision),
-    box-shadow 150ms var(--rialto-ease-precision);
+    background-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .mobileCard:hover {
@@ -250,7 +250,7 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 639px) {
   .segmentsGrid {
     grid-template-columns: repeat(2, 1fr);
   }

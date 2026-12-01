@@ -13,7 +13,7 @@
 .liveIndicator {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: calc(var(--rialto-space-2xs) * 1.5);
 }
 
 .liveDot {
@@ -131,7 +131,7 @@
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-secondary);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--rialto-tracking-wide);
 }
 
 .tbody tr {
@@ -156,7 +156,7 @@
   white-space: nowrap;
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1024px) {
   .tdTime {
     white-space: normal;
   }
@@ -194,7 +194,7 @@
   border-width: 0;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .statsRow {
     grid-template-columns: repeat(2, 1fr);
   }

@@ -192,8 +192,8 @@
   text-decoration: none;
   white-space: nowrap;
   transition:
-    border-color 0.15s var(--rialto-ease-precision),
-    color 0.15s var(--rialto-ease-precision);
+    border-color var(--rialto-duration-standard) var(--rialto-ease-precision),
+    color var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .calendarLink:hover {

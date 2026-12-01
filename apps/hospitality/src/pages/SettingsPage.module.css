@@ -37,7 +37,7 @@
 }
 
 .toggleDescription {
-  padding-inline-start: 52px;
+  padding-inline-start: calc(var(--rialto-space-2xs) * 13);
 }
 
 /* ── Privacy rows ───────────────────────────── */

@@ -10,7 +10,7 @@
   inset-block-end: 0;
   inset-inline-start: var(--timeline-table-column-width, 120px);
   inset-inline-end: 0;
-  z-index: 20;
+  z-index: calc(var(--rialto-z-sticky) + 10);
   display: flex;
   align-items: center;
   justify-content: center;

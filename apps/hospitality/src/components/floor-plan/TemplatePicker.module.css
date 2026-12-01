@@ -25,7 +25,7 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--rialto-space-2xs, 0.25rem);
+  gap: var(--rialto-space-2xs, var(--rialto-space-2xs));
   align-items: stretch;
   text-align: start;
   padding: var(--rialto-space-sm);

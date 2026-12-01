@@ -34,7 +34,7 @@
 .editPanel {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.3s var(--rialto-ease-smooth);
+  transition: grid-template-rows var(--rialto-duration-slow) var(--rialto-ease-smooth);
 }
 
 .editPanel > * {
@@ -135,7 +135,7 @@
 
 /* ── Responsive: Mobile ─────────────────────── */
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .hero {
     flex-direction: column;
     text-align: center;

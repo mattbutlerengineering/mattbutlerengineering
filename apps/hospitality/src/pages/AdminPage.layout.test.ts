@@ -28,7 +28,7 @@ describe("AdminPage search field", () => {
   });
 
   it("drops the basis where the toolbar stacks, because there it would size the height", () => {
-    const stacked = CSS.match(/@media \(max-width: 640px\) \{[\s\S]*?\n {2}\.search \{([^}]*)\}/);
+    const stacked = CSS.match(/@media \(max-width: 639px\) \{[\s\S]*?\n {2}\.search \{([^}]*)\}/);
     expect(stacked?.[1]).toMatch(/flex:\s*none/);
   });
 
@@ -45,7 +45,7 @@ describe("AdminPage search field", () => {
   });
 
   it("trims the Card padding on a phone so 375px still fits the fr-CA placeholder", () => {
-    const card = CSS.match(/@media \(max-width: 640px\) \{[\s\S]*?\.card\.card \{([^}]*)\}/);
+    const card = CSS.match(/@media \(max-width: 639px\) \{[\s\S]*?\.card\.card \{([^}]*)\}/);
     expect(card?.[1]).toMatch(/padding:\s*var\(--rialto-space-md\)/);
     expect(TSX).toMatch(/<Card className=\{styles\.card\}>/);
   });
