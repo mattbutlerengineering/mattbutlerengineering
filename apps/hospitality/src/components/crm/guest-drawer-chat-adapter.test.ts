@@ -134,6 +134,19 @@ describe("createGuestDrawerChatAdapter", () => {
     expect(bindings.setField).toHaveBeenCalledWith("notes", "Nut allergy\nNo nut allergy reported");
   });
 
+  it("adds a note that only appears inside a held note, so a correction is never dropped", () => {
+    const cases: Array<[string, string]> = [
+      ["Not allergic to nuts", "allergic to nuts"],
+      ["peanut allergy", "nut"],
+      ["no nuts", "no"],
+    ];
+    for (const [heldNote, added] of cases) {
+      const { adapter, bindings } = setup({ ...DRAFT, notes: heldNote });
+      adapter.commit({ notes: added });
+      expect(bindings.setField).toHaveBeenCalledWith("notes", `${heldNote}\n${added}`);
+    }
+  });
+
   it("keeps the held note first when the new text extends it", () => {
     const held = { ...DRAFT, notes: "likes the window" };
     const { adapter, bindings } = setup(held);
@@ -170,11 +183,18 @@ describe("createGuestDrawerChatAdapter", () => {
     expect(bindings.setField).not.toHaveBeenCalledWith("notes", expect.anything());
   });
 
-  it("does not reject a note already contained in a held note that is over the limit", async () => {
-    const held = { ...DRAFT, notes: `Likes the window ${"a".repeat(500)}` };
+  it("does not reject a line the guest already has in a held note that is over the limit", async () => {
+    const held = { ...DRAFT, notes: `Likes the window\n${"a".repeat(500)}` };
     const { adapter } = setup(held);
     const out = await adapter.validate(patch({ notes: "likes the window" }), { draft: held });
     expect(out.kind).toBe("applied");
+  });
+
+  it("rejects new text that only appears inside a held note that is over the limit", async () => {
+    const held = { ...DRAFT, notes: `Likes the window ${"a".repeat(500)}` };
+    const { adapter } = setup(held);
+    const out = await adapter.validate(patch({ notes: "likes the window" }), { draft: held });
+    expect(out.kind).toBe("rejected");
   });
 
   it("counts the held note toward the length limit when a note is added", async () => {

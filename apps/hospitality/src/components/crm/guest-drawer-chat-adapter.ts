@@ -53,7 +53,11 @@ function notesAfter(held: string | undefined, added: string): string {
   const current = (held ?? "").trim();
   const next = added.trim();
   if (current === "") return next;
-  if (next === "" || normalised(current).includes(normalised(next))) return current;
+  // Already present means the same whole note or the same whole line, never a substring: "allergic
+  // to nuts" sits inside "Not allergic to nuts" and means the opposite.
+  const target = normalised(next);
+  const heldNotes = [normalised(current), ...current.split("\n").map(normalised)];
+  if (next === "" || heldNotes.includes(target)) return current;
   return `${current}\n${next}`;
 }
 
