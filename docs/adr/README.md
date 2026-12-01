@@ -52,7 +52,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-044](ADR-044-every-user-facing-refusal-offers-a-path-to-fix-it.md)           | Every User-Facing Refusal Offers a Path to Fix It                                                | active                        | 2026-11-29 |
 | [ADR-045](ADR-045-resource-icons-are-hand-drawn-stickers-painted-from-tokens.md)  | Resource Icons Are Hand-Drawn Stickers Painted From Tokens                                       | active                        | 2026-11-30 |
 | [ADR-046](ADR-046-every-page-has-one-primary-button-in-its-header.md)             | Every Page Has One Primary Button as Its Main Action, in the Page Header                         | active                        | 2026-11-30 |
-| [ADR-047](ADR-047-form-actions-sit-at-the-bottom-left-primary-first.md)           | Form Actions Sit at the Bottom Left, Primary First                                               | active                        | 2026-11-30 |
+| [ADR-047](ADR-047-form-actions-sit-at-the-bottom-right-primary-last.md)           | Form Actions Sit at the Bottom Right, Secondary Then Primary                                     | active                        | 2026-11-30 |
 | [ADR-048](ADR-048-breadcrumb-labels-match-sidebar-and-page-titles.md)             | Breadcrumb Labels Match the Sidebar and the Page Title                                           | active                        | 2026-11-30 |
 
 ## Format
