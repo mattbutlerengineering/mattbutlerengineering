@@ -61,7 +61,7 @@
   }
 }
 
-/* Phone: the reason first, full width; the buttons beneath it, from the start edge. */
+/* Phone: the reason first, full width; the buttons beneath it, still at the end edge. */
 @media (max-width: 640px) {
   .reason:not(:empty) {
     flex-basis: 100%;
@@ -69,7 +69,6 @@
 
   .actions {
     flex: 1 1 100%;
-    justify-content: flex-start;
-    margin-inline-start: 0;
+    justify-content: flex-end;
   }
 }
