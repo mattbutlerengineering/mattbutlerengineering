@@ -42,6 +42,7 @@
     "components/reservations/NewReservationDialog.module.css": "ADR debt, removed in PR3",
     "components/timeline/CancelReservationDialog.module.css": "ADR debt, removed in PR3",
     "components/timeline/MarkNoShowDialog.module.css": "ADR debt, removed in PR3",
-    "components/timeline/WalkInDialog.module.css": "ADR debt, removed in PR3"
+    "components/timeline/WalkInDialog.module.css": "ADR debt, removed in PR3",
+    "components/crm/GuestLookup.module.css": "portaled list must clear rialto Dialog (10000), which has no token"
   }
 }

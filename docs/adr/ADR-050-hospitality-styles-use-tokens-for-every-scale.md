@@ -24,7 +24,7 @@ Part of the 2026-12-01 hospitality design-consistency audit (see [ADR-049](ADR-0
 In `apps/hospitality/src/**/*.css`:
 
 1. **Tokens only** for spacing, font-size, font-weight, letter-spacing, font-family, border-radius, z-index, transition timing, and every color. `0`, `auto`, `inherit`, `50%` radius and `100%` radius are allowed. A fallback inside `var()` must not be a raw color.
-2. **z-index** uses the rialto tiers (`--rialto-z-local`, `-sticky`, `-popover`, `-dropdown`, `-toast`, `-modal`, `-overlay`). Stacking inside one component uses `isolation: isolate` with `calc(var(--rialto-z-local) + n)`.
+2. **z-index** uses the rialto tiers (`--rialto-z-local`, `-sticky`, `-popover`, `-dropdown`, `-toast`, `-modal`, `-overlay`). Stacking inside one component uses `isolation: isolate` with `calc(var(--rialto-z-local) + n)`. The one exception is a list portaled to `<body>` that must clear rialto's `Dialog` (10000) or `Drawer` (9998/9999): those are literals in rialto, above every tier, so `GuestLookup`'s list keeps `z-index: 10000` and a test pins it.
 3. **Breakpoints.** CSS cannot read a token in `@media`, so the set is fixed, in px:
 
    | Edge        | max-width | min-width |
