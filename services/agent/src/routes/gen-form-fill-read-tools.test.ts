@@ -207,3 +207,32 @@ describe("read-only requests", () => {
     expect(new Set(methods)).toEqual(new Set(["GET"]));
   });
 });
+
+describe("the demo: 6 for the Garcias Friday at 7, window", () => {
+  it("turn one: two Garcias are found and no guest field is accepted; turn two: Ana fills", async () => {
+    // First request: the model searches, sees two guests, and may only patch the other fields.
+    const first = setup();
+    const found = await first.search("Garcia");
+    expect(found.matches).toEqual([
+      { id: "g-ana", name: "Ana Garcia", visitCount: 12 },
+      { id: "g-luis", name: "Luis Garcia", visitCount: 3 },
+    ]);
+    expect((await first.propose("newReservation", { guestId: "g-ana" })).ok).toBe(false);
+    await first.slots("2026-12-03", 6);
+    const withoutGuest = await first.propose("newReservation", {
+      partySize: "6",
+      seatingPreference: "window",
+      startTime: "19:00",
+    });
+    expect(withoutGuest.ok).toBe(true);
+
+    // Second request, after the staff member answers "Ana": a fresh search narrows to her.
+    const second = setup();
+    await second.search("Ana Garcia");
+    const withGuest = await second.propose("newReservation", { guestId: "g-ana", tableId: "t1" });
+    expect(withGuest).toEqual({
+      ok: true,
+      patch: { form: "newReservation", data: { guestId: "g-ana", tableId: "t1" } },
+    });
+  });
+});

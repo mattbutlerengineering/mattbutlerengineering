@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ChatStreamRequest } from "@mattbutlerengineering/rialto";
 import type { Guest, Table } from "@mbe/types";
 import { NewReservationDialog } from "./NewReservationDialog.js";
+import { GARCIA_GUESTS } from "./new-reservation-chat.fixture.js";
 
 const ANA = {
   id: "g-ana",
@@ -41,6 +42,7 @@ const getGuest = vi.fn(async () => ANA);
 const getTimeSlots = vi.fn(async () => [
   { time: "2026-12-04T19:00:00.000Z", available: true },
   { time: "2026-12-04T19:30:00.000Z", available: true },
+  { time: "2026-12-04T20:00:00.000Z", available: true },
 ]);
 vi.mock("../../hooks/useApiClient.js", () => ({
   useApiClient: () => ({ guests: { get: getGuest }, availability: { getTimeSlots } }),
@@ -132,11 +134,12 @@ const field = (name: string) => document.querySelector<HTMLInputElement>(`input[
 const toggle = () => screen.getByRole("button", { name: /fill with chat/i });
 
 async function sendToChat(text: string) {
+  const before = streamNDJSON.mock.calls.length;
   fireEvent.change(screen.getByRole("textbox", { name: "Chat input" }), {
     target: { value: text },
   });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await waitFor(() => expect(streamNDJSON).toHaveBeenCalled());
+  await waitFor(() => expect(streamNDJSON.mock.calls.length).toBe(before + 1));
 }
 
 beforeEach(() => {
@@ -265,5 +268,66 @@ describe("NewReservationDialog with the chat on", () => {
     const clear = within(screen.getByRole("dialog")).getAllByRole("button", { name: /clear/i })[0];
     fireEvent.click(clear!);
     expect(field("guestEmail")).toHaveValue("");
+  });
+});
+
+describe("the demo: 6 for the Garcias Friday at 7, window", () => {
+  const QUESTION = `Ana (${GARCIA_GUESTS[0].visitCount} visits) or Luis (${GARCIA_GUESTS[1].visitCount})?`;
+
+  it("asks which Garcia first and fills no guest field, then fills the form after Ana", async () => {
+    streamNDJSON.mockImplementationOnce(async function* () {
+      yield {
+        type: "form_patch",
+        patch: {
+          form: "newReservation",
+          data: {
+            partySize: "6",
+            date: "2026-12-04",
+            startTime: "19:00",
+            seatingPreference: "window",
+          },
+        },
+      };
+      yield { type: "text", content: QUESTION };
+    });
+    render(<NewReservationDialog {...props} />);
+    fireEvent.click(toggle());
+    await sendToChat("6 for the Garcias Friday at 7, window");
+
+    expect(await screen.findByText("Ana (12 visits) or Luis (3)?")).toBeVisible();
+    expect(field("guestName")).toHaveValue("");
+    expect(screen.queryByRole("group", { name: /guest name, filled from chat/i })).toBeNull();
+    expect(getGuest).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "6" })).toHaveAttribute("aria-pressed", "true");
+
+    streamNDJSON.mockImplementationOnce(async function* () {
+      yield {
+        type: "form_patch",
+        patch: { form: "newReservation", data: { guestId: "g-ana", tableId: "table-4" } },
+      };
+    });
+    await sendToChat("Ana");
+    await waitFor(() => expect(field("guestName")).toHaveValue("Ana Garcia"));
+    for (const label of ["Party Size", "Date", "Start Time", "Guest Name", "Table"]) {
+      expect(screen.getByRole("group", { name: `${label}, filled from chat` })).toBeVisible();
+    }
+    expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent("Window 6");
+  });
+
+  it("sends a hand-typed party of 7 with 'make it 8 pm', and the reply leaves it alone", async () => {
+    streamNDJSON.mockImplementationOnce(async function* () {
+      yield { type: "form_patch", patch: { form: "newReservation", data: { startTime: "20:00" } } };
+    });
+    render(<NewReservationDialog {...props} />);
+    fireEvent.click(toggle());
+    fireEvent.click(screen.getByRole("button", { name: "7" }));
+    await sendToChat("make it 8 pm");
+
+    const body = streamNDJSON.mock.calls[0]![0].body as { draft: Record<string, string> };
+    expect(body.draft.partySize).toBe("7");
+    expect(await screen.findByText("Filled 1 field")).toBeVisible();
+    expect(screen.getByRole("button", { name: "7" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("group", { name: "Party Size, filled from chat" })).toBeNull();
+    expect(field("startTime")).toHaveValue("20:00");
   });
 });
