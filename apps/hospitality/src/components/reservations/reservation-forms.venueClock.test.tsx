@@ -8,6 +8,12 @@ import type { Reservation, Table } from "@mbe/types";
 import { NewReservationDialog } from "./NewReservationDialog.js";
 import { EditReservationDrawer } from "../timeline/EditReservationDrawer.js";
 
+// These suites test the forms themselves; the Fill with chat toggle is for signed-in staff, so they
+// render signed out (the chat has its own suite, NewReservationDialog.chat.test.tsx).
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ isAuthenticated: false, accessToken: null, signInSilent: vi.fn() }),
+}));
+
 vi.mock("../../contexts/venue-context-object.js", () => ({
   useOptionalVenue: () => ({
     selectedVenue: { ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },

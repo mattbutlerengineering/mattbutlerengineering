@@ -24,6 +24,12 @@ import { useStaffBookingCheck } from "../../hooks/useStaffBookingCheck.js";
 import { useOpenTimes } from "../../hooks/useOpenTimes.js";
 import { useStaffTonight } from "../../hooks/useStaffTonight.js";
 import { blockedTableIds, bookingMinuteOnServiceDay } from "../../utils/tonight-blocks.js";
+import { useApiClient } from "../../hooks/useApiClient.js";
+import { FilledField } from "../form-chat/FilledField.js";
+import { FormChatPanel } from "../form-chat/FormChatPanel.js";
+import { FormChatToggle } from "../form-chat/FormChatToggle.js";
+import { useFormChat } from "../form-chat/useFormChat.js";
+import { createNewReservationChatAdapter } from "./new-reservation-chat-adapter.js";
 import { OccasionSeatingFields } from "./OccasionSeatingFields.js";
 import { OpenTimesStrip } from "./OpenTimesStrip.js";
 import { StaffCheckNotice } from "./StaffCheckNotice.js";
@@ -81,6 +87,9 @@ export function NewReservationDialog({
 }: NewReservationDialogProps) {
   const { t } = useTranslation();
   const { timeZone, formatCalendarDate, formatLocalTime } = useVenueFormat();
+  const api = useApiClient();
+  // Guests the chat's validation resolved, so its commit can hand the same one to `handlePick`.
+  const [chatGuestCache] = useState(() => new Map<string, Guest>());
   const [partySize, setPartySize] = useState(2);
   const [tableId, setTableId] = useState<string>(() => findBestTable(tables, 2));
   const [occasion, setOccasion] = useState<Occasion>("none");
@@ -126,6 +135,9 @@ export function NewReservationDialog({
   });
 
   const guestName = watch("guestName");
+  // Watched so the chat's draft (and its marks) follow a hand edit to these two as well.
+  const guestEmailValue = watch("guestEmail");
+  const guestPhoneValue = watch("guestPhone");
   const date = watch("date");
   const startTime = watch("startTime");
 
@@ -240,6 +252,38 @@ export function NewReservationDialog({
     [tables]
   );
 
+  const chatAdapter = createNewReservationChatAdapter({
+    venueId,
+    timeZone,
+    tables,
+    draft: {
+      guestId: link?.guest.id ?? "",
+      guestName,
+      guestEmail: guestEmailValue,
+      guestPhone: guestPhoneValue,
+      partySize: String(partySize),
+      date,
+      startTime,
+      tableId,
+      occasion,
+      seatingPreference,
+    },
+    api,
+    guestCache: chatGuestCache,
+    t,
+    formatCalendarDate,
+    formatLocalTime,
+    setFormValue: (name, value) => setValue(name, value, { shouldDirty: true }),
+    handlePartySizeChange,
+    setTableId,
+    setOccasion,
+    setSeatingPreference,
+    handlePick,
+  });
+  const chat = useFormChat(chatAdapter, venueId);
+  const filled = chat.marks.isFilled;
+  const showChat = chat.open || chat.asideReason !== undefined;
+
   const onFormSubmit = async (data: NewReservationFormData) => {
     if (!tableId) {
       setError(t("newReservation.selectTable"));
@@ -309,15 +353,27 @@ export function NewReservationDialog({
     <div className={styles.overlay} onClick={handleOverlayClick}>
       <div
         ref={panelRef}
-        className={styles.dialog}
+        className={chat.open ? `${styles.dialog} ${styles.dialogWithChat}` : styles.dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-reservation-dialog-title"
       >
+        {showChat && (
+          <div className={styles.chatColumn}>
+            <FormChatPanel
+              chat={chat}
+              adapter={chatAdapter}
+              venueId={venueId}
+              tables={tables.filter((table) => table.isActive)}
+              timeZone={timeZone}
+            />
+          </div>
+        )}
         <form noValidate onSubmit={handleSubmit(onFormSubmit)}>
           <Stack gap="lg">
             <div className={styles.header}>
               <Heading id="new-reservation-dialog-title">{t("newReservation.title")}</Heading>
+              <FormChatToggle chat={chat} />
             </div>
 
             {validationError && (
@@ -327,19 +383,24 @@ export function NewReservationDialog({
             )}
 
             <Stack gap="md">
-              <GuestLookup
-                venueId={venueId}
+              <FilledField
+                filled={filled("guestId") || filled("guestName")}
                 label={t("newReservation.guestName")}
-                hint={t("newReservation.nameHint")}
-                placeholder={t("newReservation.namePlaceholder")}
-                query={guestName}
-                picked={link?.guest ?? null}
-                onPick={handlePick}
-                onClear={handleClear}
-                announce={announce}
-                disabled={isLoading}
-                {...register("guestName", { required: t("newReservation.nameRequired") })}
-              />
+              >
+                <GuestLookup
+                  venueId={venueId}
+                  label={t("newReservation.guestName")}
+                  hint={t("newReservation.nameHint")}
+                  placeholder={t("newReservation.namePlaceholder")}
+                  query={guestName}
+                  picked={link?.guest ?? null}
+                  onPick={handlePick}
+                  onClear={handleClear}
+                  announce={announce}
+                  disabled={isLoading}
+                  {...register("guestName", { required: t("newReservation.nameRequired") })}
+                />
+              </FilledField>
               {link && (
                 <GuestHistoryStrip
                   guest={link.guest}
@@ -350,35 +411,43 @@ export function NewReservationDialog({
               )}
 
               <div className={styles.fieldRow}>
-                <Input
-                  label={t("newReservation.email")}
-                  type="email"
-                  placeholder={t("newReservation.emailPlaceholder")}
-                  disabled={isLoading}
-                  {...register("guestEmail")}
-                />
-                <Input
-                  label={t("newReservation.phone")}
-                  type="tel"
-                  placeholder="(555) 123-4567"
-                  disabled={isLoading}
-                  {...register("guestPhone")}
-                />
+                <FilledField filled={filled("guestEmail")} label={t("newReservation.email")}>
+                  <Input
+                    label={t("newReservation.email")}
+                    type="email"
+                    placeholder={t("newReservation.emailPlaceholder")}
+                    disabled={isLoading}
+                    {...register("guestEmail")}
+                  />
+                </FilledField>
+                <FilledField filled={filled("guestPhone")} label={t("newReservation.phone")}>
+                  <Input
+                    label={t("newReservation.phone")}
+                    type="tel"
+                    placeholder="(555) 123-4567"
+                    disabled={isLoading}
+                    {...register("guestPhone")}
+                  />
+                </FilledField>
               </div>
 
               <div className={styles.fieldRow}>
-                <Input
-                  label={t("newReservation.date")}
-                  type="date"
-                  disabled={isLoading}
-                  {...register("date", { required: t("newReservation.dateRequired") })}
-                />
-                <Input
-                  label={t("newReservation.startTime")}
-                  type="time"
-                  disabled={isLoading}
-                  {...register("startTime", { required: t("newReservation.startTimeRequired") })}
-                />
+                <FilledField filled={filled("date")} label={t("newReservation.date")}>
+                  <Input
+                    label={t("newReservation.date")}
+                    type="date"
+                    disabled={isLoading}
+                    {...register("date", { required: t("newReservation.dateRequired") })}
+                  />
+                </FilledField>
+                <FilledField filled={filled("startTime")} label={t("newReservation.startTime")}>
+                  <Input
+                    label={t("newReservation.startTime")}
+                    type="time"
+                    disabled={isLoading}
+                    {...register("startTime", { required: t("newReservation.startTimeRequired") })}
+                  />
+                </FilledField>
               </div>
 
               {calendarHint && (
@@ -409,7 +478,7 @@ export function NewReservationDialog({
                 }
               />
 
-              <div>
+              <FilledField filled={filled("partySize")} label={t("newReservation.partySize")}>
                 <Text
                   variant="label"
                   color="secondary"
@@ -432,29 +501,36 @@ export function NewReservationDialog({
                     </Button>
                   ))}
                 </div>
-              </div>
+              </FilledField>
 
               {availableTables.length === 0 ? (
                 <Text color="secondary">{t("newReservation.noTables", { size: partySize })}</Text>
               ) : (
-                <div ref={tableFieldRef}>
-                  <Select
-                    label={t("newReservation.table")}
-                    value={tableId}
-                    onChange={setTableId}
-                    disabled={isLoading}
-                    options={tableOptions}
-                  />
-                </div>
+                <FilledField filled={filled("tableId")} label={t("newReservation.table")}>
+                  <div ref={tableFieldRef}>
+                    <Select
+                      label={t("newReservation.table")}
+                      value={tableId}
+                      onChange={setTableId}
+                      disabled={isLoading}
+                      options={tableOptions}
+                    />
+                  </div>
+                </FilledField>
               )}
 
-              <OccasionSeatingFields
-                occasion={occasion}
-                seatingPreference={seatingPreference}
-                onOccasionChange={setOccasion}
-                onSeatingPreferenceChange={setSeatingPreference}
-                disabled={isLoading}
-              />
+              <FilledField
+                filled={filled("occasion") || filled("seatingPreference")}
+                label={t("reservations.occasion.label")}
+              >
+                <OccasionSeatingFields
+                  occasion={occasion}
+                  seatingPreference={seatingPreference}
+                  onOccasionChange={setOccasion}
+                  onSeatingPreferenceChange={setSeatingPreference}
+                  disabled={isLoading}
+                />
+              </FilledField>
             </Stack>
 
             <div className={styles.actions}>

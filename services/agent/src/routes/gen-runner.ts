@@ -8,6 +8,12 @@ import { completeJsonElements } from "./gen-json-elements.js";
 import { catalog } from "@mbe/rialto-catalog/catalog";
 import { createComponentCallScrubber } from "./gen-text-scrub.js";
 
+/** No-write patch tools and the stream event each one's accepted result becomes. */
+const PATCH_TOOL_EVENTS: Readonly<Record<string, "onboarding_patch" | "form_patch">> = {
+  [PROPOSE_PATCH_TOOL]: "onboarding_patch",
+  propose_form_patch: "form_patch",
+};
+
 // ── Public types ──────────────────────────────────────────────────────
 
 export type GenStreamEvent =
@@ -27,6 +33,11 @@ export type GenStreamEvent =
   | {
       /** A validated, client-applied onboarding patch (no server write); `patch` is `{ step, data }`. */
       readonly type: "onboarding_patch";
+      readonly patch: unknown;
+    }
+  | {
+      /** A validated, client-applied form patch (no server write); `patch` is `{ form, data }`. */
+      readonly type: "form_patch";
       readonly patch: unknown;
     }
   | {
@@ -232,9 +243,10 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           await handleToolCall(event, onEvent, already);
           if (event.toolName === "render_component") trackingRender = false;
         } else if (event.type === "tool-result") {
-          if (event.toolName === PROPOSE_PATCH_TOOL) {
+          const patchType = PATCH_TOOL_EVENTS[event.toolName];
+          if (patchType !== undefined) {
             const out = event.output as { ok?: boolean; patch?: unknown } | undefined;
-            if (out?.ok === true) await onEvent({ type: "onboarding_patch", patch: out.patch });
+            if (out?.ok === true) await onEvent({ type: patchType, patch: out.patch });
           }
           await onEvent({
             type: "tool_status",

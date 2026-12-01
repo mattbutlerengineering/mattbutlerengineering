@@ -15,6 +15,9 @@ import {
   type OnboardingPatchTarget,
 } from "./onboarding-chat-patch.js";
 
+// Moved to the shared form-chat folder; kept here for the onboarding call sites.
+export { focusFirstFilledField } from "../form-chat/focus-first-filled-field.js";
+
 /** How long the "Filled from chat" marks (and the summary chip) stay if the owner does nothing. */
 const FILLED_MARK_MS = 12000;
 
@@ -190,14 +193,4 @@ export function useOnboardingChatState({
     retry,
     noteEdit,
   };
-}
-
-/** Moves focus to the first field marked as filled from chat, and brings it into view. */
-export function focusFirstFilledField(reducedMotion: boolean): void {
-  const mark = document.querySelector<HTMLElement>("[data-filled-from-chat]");
-  if (!mark) return;
-  // The wrapper takes focus, not the control: rialto's Autocomplete opens its list when focused
-  // with text in it, which would cover the form the owner came to review. The next Tab enters it.
-  mark.focus({ preventScroll: true });
-  mark.scrollIntoView?.({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
 }
