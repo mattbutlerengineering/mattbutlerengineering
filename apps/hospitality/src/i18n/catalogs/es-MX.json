@@ -11,6 +11,9 @@
     "copyright": "© {{year}} {{brand}}",
     "dashboardDocumentTitle": "Panel - {{brand}}"
   },
+  "formChat": {
+    "couldNotCheck": "No pude comprobarlo, así que dejé el formulario como estaba."
+  },
   "onboarding": {
     "chat": {
       "heading": "Cuéntanos sobre tu restaurante",

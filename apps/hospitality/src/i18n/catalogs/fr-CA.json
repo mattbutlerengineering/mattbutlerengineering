@@ -11,6 +11,9 @@
     "copyright": "© {{year}} {{brand}}",
     "dashboardDocumentTitle": "Tableau de bord - {{brand}}"
   },
+  "formChat": {
+    "couldNotCheck": "Je n'ai pas pu vérifier cela, alors j'ai laissé le formulaire tel quel."
+  },
   "onboarding": {
     "chat": {
       "heading": "Parlez-nous de votre restaurant",

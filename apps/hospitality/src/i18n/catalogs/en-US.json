@@ -11,6 +11,9 @@
     "copyright": "© {{year}} {{brand}}",
     "dashboardDocumentTitle": "Dashboard - {{brand}}"
   },
+  "formChat": {
+    "couldNotCheck": "Could not check that, so I left the form as it was."
+  },
   "onboarding": {
     "chat": {
       "heading": "Tell us about your restaurant",
