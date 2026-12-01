@@ -92,6 +92,12 @@ describe("e2e.yml hospitality shard weights", () => {
       ["exec", "playwright", "test", "--list", "--reporter=json", `--shard=${current}/${total}`],
       { cwd: HOSPITALITY, env, encoding: "utf8", maxBuffer: 1 << 28 }
     );
+    if (result.status !== 0) {
+      throw new Error(
+        `playwright --list --shard=${current}/${total} exited ${result.status}: ` +
+          `${result.error ?? ""}\n${result.stderr ?? ""}`
+      );
+    }
     const json = JSON.parse(result.stdout.slice(result.stdout.indexOf("{")));
     expect(json.errors).toEqual([]);
     const ids = [];

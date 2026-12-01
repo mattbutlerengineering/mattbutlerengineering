@@ -19,10 +19,19 @@ export const RIALTO_BUILD_ARGS = [
  * no-op when it is present, as in CI where the Build job runs first. Throws,
  * never skips, when the artifact still is not there afterwards.
  */
-export function ensureWorkspaceBuild({ root, exists = existsSync, run = spawnSync }) {
+export function ensureWorkspaceBuild({
+  root,
+  exists = existsSync,
+  run = spawnSync,
+  env = process.env,
+}) {
   const marker = join(root, RIALTO_DIST_MARKER);
   if (exists(marker)) return "present";
-  const result = run("pnpm", RIALTO_BUILD_ARGS, { cwd: root, stdio: "inherit" });
+  const result = run("pnpm", RIALTO_BUILD_ARGS, {
+    cwd: root,
+    stdio: "inherit",
+    env: { ...env, NODE_ENV: "production" },
+  });
   if (result.status !== 0 || !exists(marker)) {
     throw new Error(
       `packages/rialto/dist is missing and building it failed. ` +

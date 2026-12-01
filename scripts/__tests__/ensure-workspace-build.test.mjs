@@ -61,6 +61,19 @@ describe("ensureWorkspaceBuild", () => {
     expect(source).toMatch(/beforeAll\(\(\) => \{\s*ensureWorkspaceBuild\(/);
     // The listing must still assert no load errors, so it can never pass silently.
     expect(source).toContain("expect(json.errors).toEqual([]);");
+    // A failed spawn must report its stderr, not a JSON.parse error on empty stdout (#10815).
+    expect(source).toMatch(/result\.status[\s\S]*result\.stderr/);
+  });
+
+  // vitest sets NODE_ENV=test; a child build inheriting it bundles react's dev
+  // jsx runtime into rialto dist/, which Playwright then cannot load (#10815).
+  it("builds with NODE_ENV=production even when the caller runs under NODE_ENV=test", () => {
+    const run = vi.fn(() => ({ status: 0 }));
+    const exists = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+    ensureWorkspaceBuild({ root, exists, run, env: { PATH: "/bin", NODE_ENV: "test" } });
+    const opts = run.mock.calls[0][2];
+    expect(opts.env.NODE_ENV).toBe("production");
+    expect(opts.env.PATH).toBe("/bin");
   });
 
   it("throws when the build exits 0 but the marker is still absent", () => {
