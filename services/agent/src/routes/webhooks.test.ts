@@ -1,6 +1,16 @@
 import { createHmac } from "node:crypto";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import type { FastifyInstance } from "fastify";
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  onTestFinished,
+  beforeAll,
+  afterAll,
+  beforeEach,
+  afterEach,
+} from "vitest";
+import type { FastifyInstance, InjectOptions } from "fastify";
 
 // Mock @mbe/agent-core — keep routeModelWithReason / intentToRoutingContext mockable
 // so we can verify the routing wiring without exercising the real SDK import.
@@ -95,11 +105,27 @@ describe("Webhook Routes", () => {
   let app: FastifyInstance;
   const originalEnv = { ...process.env };
 
+  // One app per file. @fastify/rate-limit keeps its counter on the app instance,
+  // so every request gets its own client IP unless a test pins one (#10806).
+  let ipCounter = 0;
+  const inject = (opts: InjectOptions) =>
+    app.inject({
+      remoteAddress: `10.0.${Math.floor(++ipCounter / 250)}.${ipCounter % 250}`,
+      ...opts,
+    });
+
+  beforeAll(async () => {
+    app = await buildApp({ logger: false });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
   beforeEach(async () => {
     process.env.GITHUB_WEBHOOK_SECRET = WEBHOOK_SECRET;
     process.env.GITHUB_TOKEN = "test-github-token";
-    app = await buildApp({ logger: false });
-    await app.ready();
     vi.mocked(triggerSession).mockResolvedValue({
       session: mockSession,
       accepted: true,
@@ -108,13 +134,12 @@ describe("Webhook Routes", () => {
 
   afterEach(async () => {
     process.env = originalEnv;
-    await app.close();
     vi.clearAllMocks();
   });
 
   describe("POST /v1/webhooks/github", () => {
     it("returns 401 when signature is missing", async () => {
-      const response = await app.inject({
+      const response = await inject({
         method: "POST",
         url: "/v1/webhooks/github",
         payload: { action: "labeled" },
@@ -127,7 +152,7 @@ describe("Webhook Routes", () => {
     });
 
     it("returns 401 when signature is invalid", async () => {
-      const response = await app.inject({
+      const response = await inject({
         method: "POST",
         url: "/v1/webhooks/github",
         payload: { action: "labeled" },
@@ -143,7 +168,7 @@ describe("Webhook Routes", () => {
     it("returns 401 when secret is not configured", async () => {
       delete process.env.GITHUB_WEBHOOK_SECRET;
 
-      const response = await app.inject({
+      const response = await inject({
         method: "POST",
         url: "/v1/webhooks/github",
         payload: { action: "labeled" },
@@ -182,7 +207,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(issuePayload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        const response = await app.inject({
+        const response = await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload: issuePayload,
@@ -208,7 +233,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(payload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload,
@@ -226,7 +251,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(payload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload,
@@ -277,7 +302,7 @@ describe("Webhook Routes", () => {
           const payloadStr = JSON.stringify(featurePayload);
           const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-          await app.inject({
+          await inject({
             method: "POST",
             url: "/v1/webhooks/github",
             payload: featurePayload,
@@ -313,7 +338,7 @@ describe("Webhook Routes", () => {
           const payloadStr = JSON.stringify(issuePayload);
           const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-          await app.inject({
+          await inject({
             method: "POST",
             url: "/v1/webhooks/github",
             payload: issuePayload,
@@ -358,7 +383,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(payload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload,
@@ -378,7 +403,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(payload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload,
@@ -397,7 +422,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(payload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload,
@@ -416,7 +441,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(payload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload,
@@ -435,7 +460,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(payload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload,
@@ -459,7 +484,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(payload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload,
@@ -511,7 +536,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(commentPayload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        const response = await app.inject({
+        const response = await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload: commentPayload,
@@ -537,7 +562,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(payload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload,
@@ -558,7 +583,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(payload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload,
@@ -595,7 +620,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(checkRunPayload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        const response = await app.inject({
+        const response = await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload: checkRunPayload,
@@ -622,7 +647,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(checkRunPayload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload: checkRunPayload,
@@ -641,7 +666,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(checkRunPayload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload: checkRunPayload,
@@ -665,7 +690,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(payload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload: payload,
@@ -689,7 +714,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(payload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        await app.inject({
+        await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload: payload,
@@ -735,7 +760,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(issuePayload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        const response = await app.inject({
+        const response = await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload: issuePayload,
@@ -766,7 +791,7 @@ describe("Webhook Routes", () => {
         const payloadStr = JSON.stringify(issuePayload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        const response = await app.inject({
+        const response = await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload: issuePayload,
@@ -795,7 +820,7 @@ describe("Webhook Routes", () => {
           "x-github-delivery": "delivery-replayed",
         };
 
-        const first = await app.inject({
+        const first = await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload: issuePayload,
@@ -805,7 +830,7 @@ describe("Webhook Routes", () => {
         await vi.waitFor(() => expect(vi.mocked(triggerSession)).toHaveBeenCalledTimes(1));
 
         // Redelivery of the exact same x-github-delivery id.
-        const replay = await app.inject({
+        const replay = await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload: issuePayload,
@@ -825,11 +850,12 @@ describe("Webhook Routes", () => {
         } as Response);
         vi.mocked(triggerSession).mockRejectedValueOnce(new Error("triggerSession boom"));
         const logErrorSpy = vi.spyOn(app.log, "error");
+        onTestFinished(() => logErrorSpy.mockRestore());
 
         const payloadStr = JSON.stringify(issuePayload);
         const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-        const response = await app.inject({
+        const response = await inject({
           method: "POST",
           url: "/v1/webhooks/github",
           payload: issuePayload,
@@ -851,7 +877,7 @@ describe("Webhook Routes", () => {
       const payloadStr = JSON.stringify(payload);
       const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
-      const response = await app.inject({
+      const response = await inject({
         method: "POST",
         url: "/v1/webhooks/github",
         payload,
@@ -875,9 +901,10 @@ describe("Webhook Routes", () => {
       const signature = signPayload(payloadStr, WEBHOOK_SECRET);
 
       const post = () =>
-        app.inject({
+        inject({
           method: "POST",
           url: "/v1/webhooks/github",
+          remoteAddress: "10.99.99.99",
           payload,
           headers: {
             "x-github-event": "push",
