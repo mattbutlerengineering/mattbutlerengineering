@@ -32,7 +32,7 @@ export function useFormChat(
   const [open, setOpen] = useState(false);
   const [asideReason, setAsideReason] = useState<FallbackReason | undefined>(undefined);
   const toggleElementRef = useRef<HTMLButtonElement | null>(null);
-  const marks = useFilledMarks(adapter.draftOf());
+  const marks = useFilledMarks(adapter.draftOf(), adapter.fieldGroup);
 
   const toggleRef = useCallback((element: HTMLButtonElement | null) => {
     toggleElementRef.current = element;

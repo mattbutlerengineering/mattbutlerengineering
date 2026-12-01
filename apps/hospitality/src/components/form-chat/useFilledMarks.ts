@@ -25,7 +25,10 @@ interface MarksState {
 
 const NONE: MarksState = { pending: null, chatSet: {} };
 
-export function useFilledMarks(draft: Draft) {
+export function useFilledMarks(
+  draft: Draft,
+  groupOf: (field: string) => string = (field) => field
+) {
   const [state, setState] = useState<MarksState>(NONE);
 
   // Both adjustments below happen while rendering: they derive state from the draft rather than
@@ -51,7 +54,8 @@ export function useFilledMarks(draft: Draft) {
   const filledFields = Object.keys(next.chatSet);
   return {
     filledFields,
-    count: filledFields.length,
+    // Fields of one group (a guest and the contact fields picking them prefills) count once.
+    count: new Set(filledFields.map(groupOf)).size,
     isFilled: (field: string) => field in next.chatSet,
     noteCommit,
     /** Review: focus the first marked field. */

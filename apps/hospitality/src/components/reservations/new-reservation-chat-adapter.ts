@@ -134,6 +134,8 @@ export function createNewReservationChatAdapter(b: NewReservationBindings): Form
   return {
     form: "newReservation",
     draftOf: () => b.draft,
+    // Picking a guest prefills their name and contact fields; the summary counts that as one.
+    fieldGroup: (field) => (field.startsWith("guest") ? "guest" : field),
     async validate(patch: FormPatch, { draft }): Promise<FormPatchOutcome> {
       const { data } = patch;
       const merged = { ...draft, ...data };

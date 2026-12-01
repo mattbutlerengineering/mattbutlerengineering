@@ -15,11 +15,11 @@ interface Api {
 const ORIGINAL: Draft = { partySize: "2", tableId: "t1", startTime: "", guestName: "" };
 
 /** A form whose state is a flat draft; `commit` is what an adapter's commit does to it. */
-function mount(): { api: () => Api } {
+function mount(groupOf?: (field: string) => string): { api: () => Api } {
   let current!: Api;
   function Harness() {
     const [draft, setDraft] = useState<Draft>(ORIGINAL);
-    const marks = useFilledMarks(draft);
+    const marks = useFilledMarks(draft, groupOf);
     current = {
       marks,
       commit: (data, sideEffects = {}) => {
@@ -52,6 +52,13 @@ describe("useFilledMarks", () => {
     const { api } = mount();
     act(() => api().commit({ partySize: "6" }, { tableId: "t4" }));
     expect(api().marks.filledFields).toEqual(["partySize", "tableId"]);
+  });
+
+  it("counts the fields of one group once, though each stays marked", () => {
+    const { api } = mount((field) => (field.startsWith("guest") ? "guest" : field));
+    act(() => api().commit({ guestName: "Garcia", partySize: "6" }, { guestId: "g1" }));
+    expect(api().marks.filledFields).toEqual(["partySize", "guestName", "guestId"]);
+    expect(api().marks.count).toBe(2);
   });
 
   it("does not mark a field the commit left as it was", () => {

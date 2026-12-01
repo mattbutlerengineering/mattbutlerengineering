@@ -53,6 +53,8 @@ export interface FormChatAdapter {
    * on. Async because some checks call the API. Throwing is treated as a rejection.
    */
   validate(patch: FormPatch, ctx: { draft: Record<string, string> }): Promise<FormPatchOutcome>;
+  /** Maps a field to the group it is counted under in the summary; default: its own name. */
+  readonly fieldGroup?: (field: string) => string;
   /** Writes an accepted patch through the form's own setters, in the form's required order. */
   commit(data: Record<string, string>): void;
 }
