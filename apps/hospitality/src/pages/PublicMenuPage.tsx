@@ -104,47 +104,59 @@ function PublicMenuPageContent() {
       </header>
 
       <div className={styles.content}>
-        {sections.map((section) => (
-          <section key={section.id} className={styles.section} aria-labelledby={`s-${section.id}`}>
-            <Text variant="label" as="h2" color="primary" id={`s-${section.id}`}>
-              {section.name}
-            </Text>
-            <ul className={styles.itemList}>
-              {[...section.items]
-                .sort((a, b) => a.displayOrder - b.displayOrder)
-                .map((item) => (
-                  <li
-                    key={item.id}
-                    className={`${styles.item} ${item.status === "SOLD_OUT" ? styles.itemSoldOut : ""}`}
-                  >
-                    <div className={styles.itemText}>
-                      <Text variant="body" as="span" color="primary">
-                        {item.name}
+        {sections.length === 0 ? (
+          <EmptyState
+            variant="elevated"
+            heading={t("publicMenu.emptyMenuHeading")}
+            description={t("publicMenu.emptyMenuDescription")}
+          />
+        ) : (
+          sections.map((section) => (
+            <section
+              key={section.id}
+              className={styles.section}
+              aria-labelledby={`s-${section.id}`}
+            >
+              <Text variant="label" as="h2" color="primary" id={`s-${section.id}`}>
+                {section.name}
+              </Text>
+              <ul className={styles.itemList}>
+                {[...section.items]
+                  .sort((a, b) => a.displayOrder - b.displayOrder)
+                  .map((item) => (
+                    <li
+                      key={item.id}
+                      className={`${styles.item} ${item.status === "SOLD_OUT" ? styles.itemSoldOut : ""}`}
+                    >
+                      <div className={styles.itemText}>
+                        <Text variant="body" as="span" color="primary">
+                          {item.name}
+                        </Text>
+                        {item.description ? (
+                          <Text variant="caption" as="span" color="secondary">
+                            {item.description}
+                          </Text>
+                        ) : null}
+                        {item.status === "SOLD_OUT" ? (
+                          <Text
+                            variant="caption"
+                            as="span"
+                            color="on-accent"
+                            className={styles.soldOut}
+                          >
+                            {t("publicMenu.soldOut")}
+                          </Text>
+                        ) : null}
+                      </div>
+                      <Text variant="body" as="span" color="primary" className={styles.price}>
+                        {formatCurrencyFromCents(item.priceCents, menu.currencyCode, i18n.language)}
                       </Text>
-                      {item.description ? (
-                        <Text variant="caption" as="span" color="secondary">
-                          {item.description}
-                        </Text>
-                      ) : null}
-                      {item.status === "SOLD_OUT" ? (
-                        <Text
-                          variant="caption"
-                          as="span"
-                          color="on-accent"
-                          className={styles.soldOut}
-                        >
-                          {t("publicMenu.soldOut")}
-                        </Text>
-                      ) : null}
-                    </div>
-                    <Text variant="body" as="span" color="primary" className={styles.price}>
-                      {formatCurrencyFromCents(item.priceCents, menu.currencyCode, i18n.language)}
-                    </Text>
-                  </li>
-                ))}
-            </ul>
-          </section>
-        ))}
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          ))
+        )}
       </div>
 
       <footer className={styles.footer}>

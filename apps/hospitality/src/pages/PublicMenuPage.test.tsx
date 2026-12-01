@@ -124,6 +124,13 @@ describe("PublicMenuPage", () => {
     expect(screen.getAllByText("Sold out")).toHaveLength(1);
   });
 
+  it("shows an empty state when the menu has no sections yet", async () => {
+    mockGetPublic.mockResolvedValue({ ...menu("USD"), sections: [] });
+    renderPage();
+    expect(await screen.findByText("No items yet")).toBeTruthy();
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
   it("shows a not-found state, not a crash, for an unknown menu", async () => {
     mockGetPublic.mockRejectedValue(new Error("GET /public/v1/venues/grand/menus/x failed: 404"));
     renderPage("/menu/grand/x");
