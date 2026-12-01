@@ -1,20 +1,21 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BREAKPOINTS } from "./breakpoints.js";
 
 /**
  * File scanner behind `style-scales.test.ts` and `pages/page-anatomy.test.ts` (ADR-049, ADR-050).
  * It reads source text only; nothing here runs in the app.
  */
-export const SRC = dirname(fileURLToPath(import.meta.url));
+const SRC = dirname(fileURLToPath(import.meta.url));
 
 export type Offender = { readonly rule: string; readonly file: string; readonly line: number };
 
-/** Allowed `@media` widths in px (ADR-050). `max` values and `min` values are the two edges of one breakpoint. */
-export const ALLOWED_MAX_WIDTHS = [639, 767, 1024] as const;
-export const ALLOWED_MIN_WIDTHS = [640, 768, 1025] as const;
+/** Allowed `@media` widths in px (ADR-050), derived from `src/breakpoints.ts` so the lists cannot drift. */
+const ALLOWED_MAX_WIDTHS: readonly number[] = Object.values(BREAKPOINTS).map((b) => b.max);
+const ALLOWED_MIN_WIDTHS: readonly number[] = Object.values(BREAKPOINTS).map((b) => b.min);
 
-export function walk(dir: string, extensions: readonly string[]): string[] {
+function walk(dir: string, extensions: readonly string[]): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return name === "node_modules" ? [] : walk(path, extensions);
@@ -22,12 +23,12 @@ export function walk(dir: string, extensions: readonly string[]): string[] {
   });
 }
 
-export function rel(path: string): string {
+function rel(path: string): string {
   return relative(SRC, path).split("\\").join("/");
 }
 
 /** Blank out block comments but keep every newline so line numbers stay right. */
-export function stripComments(css: string): string {
+function stripComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
 }
 
@@ -89,8 +90,7 @@ function cssRules(file: string, css: string): Offender[] {
       add("raw-color", index + 1);
     for (const m of text.matchAll(/\(\s*(max|min)-width:\s*([\d.]+)(px|rem|em)\s*\)/g)) {
       const allowed = m[1] === "max" ? ALLOWED_MAX_WIDTHS : ALLOWED_MIN_WIDTHS;
-      if (m[3] !== "px" || !(allowed as readonly number[]).includes(Number(m[2])))
-        add("breakpoint", index + 1);
+      if (m[3] !== "px" || !allowed.includes(Number(m[2]))) add("breakpoint", index + 1);
     }
   });
   return found;
