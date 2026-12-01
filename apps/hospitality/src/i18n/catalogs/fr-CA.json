@@ -5036,7 +5036,41 @@
       "label": "Diagramme des relations entre les termes de cette page",
       "listLabel": "Les mêmes relations sous forme de liste",
       "relation": "{{from}} {{label}} {{to}}",
-      "relationOptional": "{{from}} {{label}} {{to}} (seulement parfois)"
+      "relationOptional": "{{from}} {{label}} {{to}} (seulement parfois)",
+      "scenariosLabel": "Scénarios",
+      "termsLabel": "Termes",
+      "showAll": "Tout afficher",
+      "next": "Suivant",
+      "back": "Précédent",
+      "stepOf": "Étape {{current}} sur {{total}}",
+      "panelHint": "Choisissez un terme pour voir ce qu'il signifie.",
+      "scenarios": {
+        "booksOnline": {
+          "title": "Un client réserve en ligne",
+          "step1": "Le client ouvre le widget de réservation.",
+          "step2": "Le widget crée une réservation.",
+          "step3": "La réservation vise l'un de vos services.",
+          "step4": "La réservation est assignée à une table."
+        },
+        "fullHouse": {
+          "title": "Un client arrive alors que c'est complet",
+          "step1": "Le client arrive sans réservation.",
+          "step2": "Le client sans réservation s'inscrit sur la liste d'attente.",
+          "step3": "La liste d'attente est assignée à une table dès qu'une se libère."
+        },
+        "holiday": {
+          "title": "Fermeture pour un jour férié",
+          "step1": "Une date spéciale diffère de vos heures habituelles.",
+          "step2": "La date spéciale a ses propres heures spéciales.",
+          "step3": "Une fermeture ferme une section ce jour-là.",
+          "step4": "Une pause arrête les nouvelles réservations du widget."
+        },
+        "noShow": {
+          "title": "Un client ne se présente pas",
+          "step1": "La réservation a pu exiger un dépôt.",
+          "step2": "La réservation peut se terminer en absence."
+        }
+      }
     }
   }
 }

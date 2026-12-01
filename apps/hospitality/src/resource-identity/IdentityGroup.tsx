@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, SVGProps } from "react";
 import { identityForTerm } from "./registry.js";
 
 /**
@@ -9,13 +9,16 @@ export function IdentityGroup({
   resource,
   children,
   testId,
+  groupProps,
 }: {
   readonly resource: string;
   readonly children: ReactNode;
   readonly testId?: string;
+  /** Extra attributes for the group, such as a state hook or pointer handlers. */
+  readonly groupProps?: SVGProps<SVGGElement> & Record<`data-${string}`, string>;
 }): ReactElement {
   return (
-    <g data-testid={testId} data-identity={identityForTerm(resource)?.slot}>
+    <g {...groupProps} data-testid={testId} data-identity={identityForTerm(resource)?.slot}>
       {children}
     </g>
   );

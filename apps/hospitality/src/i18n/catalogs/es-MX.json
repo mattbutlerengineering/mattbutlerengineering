@@ -5036,7 +5036,41 @@
       "label": "Diagrama de relaciones entre los términos de esta página",
       "listLabel": "Las mismas relaciones en una lista",
       "relation": "{{from}} {{label}} {{to}}",
-      "relationOptional": "{{from}} {{label}} {{to}} (solo a veces)"
+      "relationOptional": "{{from}} {{label}} {{to}} (solo a veces)",
+      "scenariosLabel": "Escenarios",
+      "termsLabel": "Términos",
+      "showAll": "Mostrar todo",
+      "next": "Siguiente",
+      "back": "Atrás",
+      "stepOf": "Paso {{current}} de {{total}}",
+      "panelHint": "Elige un término para ver qué significa.",
+      "scenarios": {
+        "booksOnline": {
+          "title": "Un cliente reserva en línea",
+          "step1": "El cliente abre el widget de reservas.",
+          "step2": "El widget crea una reservación.",
+          "step3": "La reservación es para uno de tus servicios.",
+          "step4": "La reservación se asigna a una mesa."
+        },
+        "fullHouse": {
+          "title": "Un cliente llega con el local lleno",
+          "step1": "El cliente llega sin reservación.",
+          "step2": "El cliente sin reservación entra a la lista de espera.",
+          "step3": "La lista de espera se asigna a una mesa cuando se libera."
+        },
+        "holiday": {
+          "title": "Cierre por un día festivo",
+          "step1": "Una fecha especial difiere de tu horario regular.",
+          "step2": "La fecha especial tiene su propio horario especial.",
+          "step3": "Un cierre cierra una sección ese día.",
+          "step4": "Una pausa detiene las nuevas reservaciones del widget."
+        },
+        "noShow": {
+          "title": "Un cliente no se presenta",
+          "step1": "La reservación pudo requerir un depósito.",
+          "step2": "La reservación puede terminar como no presentado."
+        }
+      }
     }
   }
 }
