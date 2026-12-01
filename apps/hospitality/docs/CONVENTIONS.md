@@ -35,17 +35,19 @@ const SEGMENT_ACCENT_COLORS = [
 
 function GuestsLoadingSkeleton() {
   return (
-    <div className={styles.container}>
+    <>
       <PageHeader title="Guests" description="Manage your guest directory" />
-      <SkeletonGroup>
-        <div className={styles.segmentsGrid}>
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} variant="card" width="100%" height={80} />
-          ))}
-        </div>
-        <Skeleton variant="card" width="100%" height={300} />
-      </SkeletonGroup>
-    </div>
+      <PageBody>
+        <SkeletonGroup>
+          <div className={styles.segmentsGrid}>
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} variant="card" width="100%" height={80} />
+            ))}
+          </div>
+          <Skeleton variant="card" width="100%" height={300} />
+        </SkeletonGroup>
+      </PageBody>
+    </>
   );
 }
 
@@ -59,7 +61,9 @@ export function GuestsPage() {
 **Constraints:**
 
 - Every page must have a `LoadingSkeleton` component that mirrors the page layout
-- Use `PageHeader` from `../components/PageHeader` for the title/description
+- Use `PageHeader` from `../components/PageHeader` for the title/description, with page actions in its `aside` (ADR-046) and no wrapper `.header` div
+- Wrap the body in `PageBody` from `../components/PageBody` ([ADR-049](../../../docs/adr/ADR-049-hospitality-pages-share-one-body-state-and-overlay-pattern.md)); pick `width="reading"` or `"form"` for prose and form pages, `layout="fill"` for editors and chat
+- The page root adds no padding: `DashboardLayout`'s `<main>` owns it
 - Section comments use `/* -- label --- */` format
 - Only the main page component is exported (named export, not default)
 
@@ -509,6 +513,7 @@ const updatePreference = useCallback(
 - Disable both Cancel and Submit while submitting
 - Validation is inline: `disabled={isSubmitting || name.trim().length === 0}`
 - Error display uses `<Alert variant="error">` inside the form
+- Form actions are end-aligned, Cancel first and the primary last (ADR-047)
 - Success messages auto-dismiss with `setTimeout(() => setSuccessMessage(null), 3000)`
 - localStorage-backed settings use helper functions with try/catch (see `readLocalStorage`/`writeLocalStorage` in SettingsPage)
 
@@ -523,15 +528,9 @@ Each page has a co-located `.module.css` file. All values use Rialto design toke
 **From `GuestsPage.module.css`:**
 
 ```css
-.container {
-  padding: var(--rialto-space-lg);
-}
-
-.header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-block-end: var(--rialto-space-lg);
+.segmentsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: var(--rialto-space-md);
 }
 
@@ -556,7 +555,7 @@ Each page has a co-located `.module.css` file. All values use Rialto design toke
 }
 
 /* Responsive: mobile cards replace desktop table */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .desktopTable {
     display: none;
   }
@@ -566,20 +565,16 @@ Each page has a co-located `.module.css` file. All values use Rialto design toke
     gap: var(--rialto-space-sm);
   }
 }
-
-@media (max-width: 480px) {
-  .container {
-    padding: var(--rialto-space-md);
-  }
-}
 ```
 
 **Constraints:**
 
-- Never hardcode colors -- use `var(--rialto-*)` tokens for colors, spacing, radii, shadows, typography, and easing
+- Never hardcode a value on any scale: `var(--rialto-*)` tokens for colors, spacing, font size, weight and tracking, radii, shadows, z-index, and transition timing and easing ([ADR-050](../../../docs/adr/ADR-050-hospitality-styles-use-tokens-for-every-scale.md)). `src/style-scales.test.ts` fails on a new raw value
 - Use logical properties: `margin-block-end` not `margin-bottom`, `padding-inline-start` not `padding-left`
-- Breakpoints: `768px` for tablet, `480px` for mobile
-- Mobile-first pattern: hide desktop table at 768px, show mobile cards
+- Breakpoints are a fixed set: `max-width` 639px, 767px or 1024px, and `min-width` 640px, 768px or 1025px. No other width, no `rem` widths
+- z-index uses the `--rialto-z-*` tiers; stack inside a component with `isolation: isolate`
+- Never add page padding or a `.container` wrapper: `PageBody` and `DashboardLayout` own it
+- Hide the desktop table at 767px and show mobile cards
 - Transitions use `var(--rialto-ease-precision)` easing
 - Focus styles use `var(--rialto-shadow-focus)` -- never use browser default outline without replacement
 - Screen-reader-only class `.srOnly` uses the standard clip-rect technique
@@ -656,6 +651,7 @@ if (active.length === 0) {
 
 **Constraints:**
 
+- States go in this order: Skeleton while loading, `ErrorRetryBanner` for a load failure, a dismissible `Alert` for an action failure, `EmptyState` when empty, and `NoVenueState` when no venue is chosen (ADR-049). Never a spinner
 - Loading skeletons must match the shape of the actual content (same widths, approximate heights)
 - Error alerts are dismissible with `onDismiss={() => setError(null)}`
 - Empty states differentiate between "no data" and "no results for search"
@@ -786,24 +782,25 @@ import styles from "./MyPage.module.css";
 
 The app targets three primary breakpoints:
 
-| Breakpoint | Width          | Target Devices                 |
-| ---------- | -------------- | ------------------------------ |
-| Desktop    | 1440px+        | Large monitors, admin stations |
-| Tablet     | 768px - 1439px | iPads, smaller laptops         |
-| Mobile     | < 768px        | Phones, small tablets          |
+| Breakpoint | Width          | Target Devices                    |
+| ---------- | -------------- | --------------------------------- |
+| Desktop    | 1025px+        | Laptops, monitors, admin stations |
+| Tablet     | 768px - 1024px | iPads, small laptops              |
+| Mobile     | up to 767px    | Phones                            |
 
-### CSS Breakpoint Tokens
+A phone narrower than 640px (`max-width: 639px`) may tighten further.
 
-Use these CSS custom properties defined in the design system:
+### Breakpoints
+
+CSS cannot read a token inside `@media`, so the widths are a fixed set (ADR-050). `src/breakpoints.ts` holds the same numbers for TypeScript.
 
 ```css
-/* From Rialto design tokens */
-@media (max-width: 1440px) {
-  /* Desktop-specific adjustments */
+@media (max-width: 1024px) {
+  /* Tablet and below */
 }
 
-@media (max-width: 768px) {
-  /* Tablet and below */
+@media (max-width: 767px) {
+  /* Phone */
   .desktopOnly {
     display: none;
   }
@@ -812,11 +809,8 @@ Use these CSS custom properties defined in the design system:
   }
 }
 
-@media (max-width: 480px) {
-  /* Mobile-specific adjustments */
-  .container {
-    padding: var(--rialto-space-md);
-  }
+@media (max-width: 639px) {
+  /* Small phone */
 }
 ```
 
@@ -847,18 +841,19 @@ import styles from "./FloorPlansPage.module.css";
 
 export function FloorPlansPage() {
   return (
-    <div className={styles.container}>
+    <>
       <PageHeader title="Floor Plans" description="Manage your restaurant layouts" />
+      <PageBody>
+        {/* Desktop: Side-by-side layout */}
+        <div className={styles.desktopLayout}>
+          <div className={styles.floorPlanPreview}>{/* Floor plan visualization */}</div>
+          <div className={styles.tableList}>{/* Table configuration */}</div>
+        </div>
 
-      {/* Desktop: Side-by-side layout */}
-      <div className={styles.desktopLayout}>
-        <div className={styles.floorPlanPreview}>{/* Floor plan visualization */}</div>
-        <div className={styles.tableList}>{/* Table configuration */}</div>
-      </div>
-
-      {/* Mobile: Stacked layout */}
-      <div className={styles.mobileLayout}>{/* ... */}</div>
-    </div>
+        {/* Mobile: Stacked layout */}
+        <div className={styles.mobileLayout}>{/* ... */}</div>
+      </PageBody>
+    </>
   );
 }
 ```
@@ -866,7 +861,7 @@ export function FloorPlansPage() {
 **Constraints:**
 
 - Use Rialto `Stack` and `Grid` components for responsive layouts
-- Test at 1440px, 768px, and 375px widths
+- Test at 1280px, 768px, and 375px widths
 - Never use `position: fixed` for primary content — use flexbox/grid
 - Mobile touch targets must be at least 44x44px
 - Use `gap` property instead of margins for spacing between items
