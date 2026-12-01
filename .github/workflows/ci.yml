@@ -623,6 +623,16 @@ jobs:
           # closed on an unresolvable base, so dropping this breaks the job
           # loudly rather than silently skipping the gate.
           fetch-depth: 0
+          # ...but not the blobs of every past revision. All this job asks of
+          # history is which paths changed and where the merge base is, and a
+          # blobless partial clone serves both from commits and trees alone.
+          # Measured on this repository: 10.0s/264 MB for a full clone against
+          # 3.3s/52 MB blobless, and `prepare`'s checkout reads a 5s median
+          # since it took this change (#10774) against 13s here, in the same
+          # runs. `blobless-checkout-git-usage.test.mjs` pins this job's git
+          # usage blob-free: the dry-run diff below from the `run:` text, and
+          # repo-audit's checks from `REPO_AUDIT_CHECKS` itself.
+          filter: blob:none
 
       - uses: ./.github/actions/setup-workspace
 
@@ -758,7 +768,12 @@ jobs:
         id: dry-run-changes
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
-          CHANGED=$(git diff --name-only origin/main...HEAD -- 'services/*/prisma/migrations/' | head -20)
+          # `--no-renames`: rename detection compares file CONTENTS, which on
+          # this job's blobless clone refetches blobs from the promisor remote.
+          # It also only ever WIDENS this list (a renamed migration reports as
+          # an addition beside a deletion), and a wider list runs the dry-run,
+          # which is the direction this gate already fails in.
+          CHANGED=$(git diff --name-only --no-renames origin/main...HEAD -- 'services/*/prisma/migrations/' | head -20)
           if [ -z "$CHANGED" ]; then
             echo "has_migrations=false" >> "$GITHUB_OUTPUT"
             echo "No migration changes detected"

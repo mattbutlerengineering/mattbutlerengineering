@@ -31,10 +31,15 @@
  * filter later is covered the moment it does, and `prepare` is asserted to
  * still carry it so the measured saving cannot be dropped silently.
  */
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
 import { getJob, jobRunText, loadWorkflow } from "../lib/workflow.mjs";
+import { REPO_AUDIT_CHECKS } from "../run-repo-audit.mjs";
 
 const CI = loadWorkflow("ci.yml");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 /**
  * Reduces a `run:` script to the text that is actually a command. A `run:`
@@ -120,15 +125,16 @@ function gitDiffInvocations(job) {
 }
 
 describe("blobless checkouts only read git history in blob-free ways", () => {
-  it("prepare still asks for a blobless clone with full history", () => {
-    // Forcing function: dropping either half silently restores a 12s checkout
-    // on the critical path of every CI run.
-    const checkout = getJob(CI, "prepare").steps.find(
+  // Forcing function: dropping either half of a job's pair silently restores a
+  // 12-13s checkout. `prepare` is on the critical path of every run; `build`
+  // pays the same checkout on every code PR for the same `merge-base` need.
+  it.each(["prepare", "build"])("%s still asks for a blobless clone with full history", (id) => {
+    const checkout = getJob(CI, id).steps.find(
       (step) => typeof step.uses === "string" && step.uses.includes("actions/checkout")
     );
     expect(checkout?.with?.filter).toBe("blob:none");
     expect(String(checkout?.with?.["fetch-depth"])).toBe("0");
-    expect(bloblessJobIds()).toContain("prepare");
+    expect(bloblessJobIds()).toContain(id);
   });
 
   it("every git diff in a blobless job disables rename detection", () => {
@@ -162,5 +168,188 @@ describe("blobless checkouts only read git history in blob-free ways", () => {
     expect(ids.length).toBeGreaterThan(0);
     const total = ids.reduce((sum, id) => sum + gitDiffInvocations(getJob(CI, id)).length, 0);
     expect(total).toBeGreaterThanOrEqual(5);
+  });
+});
+
+/**
+ * `pnpm repo-audit` runs inside the blobless `build` job, so the git usage of
+ * every check it runs is as load-bearing as the workflow's own -- and the
+ * scanners above read `run:` text, so they cannot see any of it. This is the
+ * same shape of hole that carried a false premise for two fires once before:
+ * a scan that covers one surface reads like a scan that covers the subject.
+ *
+ * What makes a diff blob-free here is one of two things:
+ *
+ *   --no-renames   the similarity check never runs, so no blob is read.
+ *   -- <pathspec>  rename detection only ever pairs an ADDITION with a
+ *                  DELETION, and a pathspec bounds the candidates to that
+ *                  pathspec's own adds and deletes. The common PR shapes
+ *                  under these pathspecs (a migration added, a changeset
+ *                  added, neither touched) produce no pair at all.
+ *
+ * A pathspec BOUNDS the refetch, it does not forbid it: a diff that both adds
+ * and deletes a similar file inside the pathspec -- a regenerated migration,
+ * a renamed changeset -- still fetches those few small blobs. That is the
+ * accepted trade, because both consumers fail CLOSED if the fetch errors
+ * (check-rialto-changeset exits BLOCKED, check-destructive-migrations throws)
+ * and never pass silently, whereas `--no-renames` there would move a gate's
+ * verdict. Verdict preservation outranks the last few KB.
+ *
+ * The unpathspec'd, rename-detecting form is the expensive one: every addition
+ * and deletion in the whole diff becomes a candidate whose blob must be read.
+ *
+ * Why the pathspec branch is not just laziness: `--no-renames` is not
+ * semantically free. `check-destructive-migrations.js` filters on `A`, and
+ * `check-rialto-changeset.mjs` filters on `AM` under `-- .changeset`; a rename
+ * reports as `R` today and as `A`+`D` without rename detection. Forcing
+ * `--no-renames` there would make the rialto changeset gate PASS on a diff
+ * that merely renames an existing changeset, which it fails today. A speed
+ * change may not move a gate's verdict, so those two keep their pathspec and
+ * their present behaviour.
+ */
+function repoAuditScriptFiles() {
+  const rootPkg = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf-8"));
+  const normalize = (token) => token.replace(/^\.\//, "");
+  // Tolerates a `./` prefix and a subdirectory: `scripts/ui-quality/x.mjs`
+  // and `./scripts/x.mjs` are both forms this repository already uses, and a
+  // regex that rejected them would drop a script from the scanned set
+  // silently -- which the identity assertions below exist to catch.
+  const isScript = (token) => /^(?:\.\/)?scripts\/[\w.\-/]+\.(?:mjs|js)$/.test(token);
+  const files = new Set();
+
+  for (const check of REPO_AUDIT_CHECKS) {
+    for (const arg of check.args) {
+      if (isScript(arg)) files.add(normalize(arg));
+      // `{ command: "pnpm", args: ["check:prettier"] }` hides its script
+      // behind a package.json script; resolve one level, not recursively.
+      else if (check.command === "pnpm") {
+        for (const token of String(rootPkg.scripts?.[arg] ?? "").split(/\s+/)) {
+          if (isScript(token)) files.add(normalize(token));
+        }
+      }
+    }
+  }
+  return [...files];
+}
+
+/**
+ * A call to a local git wrapper. `git(...)` is the idiom in these scripts, but
+ * a SECOND-level wrapper is just as common and was invisible to an earlier
+ * form of this scanner: `check-rialto-changeset.mjs` reaches git through both
+ * `git("merge-base", ...)` and `gitOutput("rev-parse", ...)`, and matching
+ * only the bare name read four of its six calls.
+ */
+const GIT_WRAPPER_CALL = /\bgit[A-Za-z]*\(/;
+
+/**
+ * Every place a source file hands work to git, counted without parsing the
+ * arguments. This is the denominator: `gitArgLists` below reads only
+ * double-quoted literals, which is how all of git's arguments are written in
+ * these scripts today, but `execFileSync("git", args)` with a built array is a
+ * form used elsewhere in `scripts/`. Counting the sites separately is what
+ * makes an unparsable call FAIL rather than silently leave the scanned set.
+ */
+function gitSpawnSites(source) {
+  const spawn = /(?:execFileSync|execFile|execSync|spawnSync|spawn|execFileAsync)\(\s*["'`]git\b/g;
+  const wrapper = new RegExp(GIT_WRAPPER_CALL.source + String.raw`\s*["'\`]`, "g");
+  // `function git(...args) { execFileSync("git", args) }` is the plumbing
+  // UNDER those wrapper calls, not a site of its own; counting it as well
+  // would make every script that defines the idiom fail by one.
+  const plumbing = [...source.matchAll(/function git\(\s*\.\.\./g)].length;
+  return [...source.matchAll(spawn), ...source.matchAll(wrapper)].length - plumbing;
+}
+
+/**
+ * Argument lists of every git invocation a source file makes, however it
+ * spawns git: the `git(...)` helper these scripts define, or node's own
+ * child_process entry points.
+ */
+function gitArgLists(source) {
+  const callForms = [
+    new RegExp(GIT_WRAPPER_CALL.source + String.raw`\s*([^)]*)\)`, "g"),
+    /(?:execFileSync|execFile|execSync|spawnSync|spawn|execFileAsync)\(\s*"git"\s*,\s*\[([^\]]*)\]/g,
+  ];
+  const lists = [];
+  for (const form of callForms) {
+    for (const match of source.matchAll(form)) {
+      lists.push([...match[1].matchAll(/"([^"]*)"/g)].map((arg) => arg[1]));
+    }
+  }
+  return lists;
+}
+
+describe("repo-audit checks read git history in blob-free ways", () => {
+  it("runs inside a blobless job, which is what makes this guard load-bearing", () => {
+    expect(bloblessJobIds()).toContain("build");
+    expect(jobRunText(getJob(CI, "build"))).toContain("pnpm repo-audit");
+  });
+
+  it("every git diff in a repo-audit check is rename-free or pathspec-bounded", () => {
+    const offenders = [];
+    for (const file of repoAuditScriptFiles()) {
+      const source = readFileSync(resolve(ROOT, file), "utf-8");
+      for (const args of gitArgLists(source)) {
+        if (!args.includes("diff")) continue;
+        if (args.includes("--no-renames") || args.includes("--")) continue;
+        offenders.push(`${file}: git ${args.join(" ")}`);
+      }
+    }
+    expect(offenders, `blob-reading diffs: ${offenders.join(" | ") || "none"}`).toEqual([]);
+  });
+
+  it("no repo-audit check runs a git command that reads file contents", () => {
+    // The same subcommand list the workflow scanner uses, applied to the
+    // sources. Without this, wiring a new check that shells
+    // `git show <base>:package.json` into REPO_AUDIT_CHECKS would refetch
+    // from the promisor remote with both scanners green.
+    const blobReading = new Set(
+      BLOB_READING_GIT.map(({ label }) => label.replace(/^git /, "").split(" ")[0])
+    );
+    const offenders = [];
+    for (const file of repoAuditScriptFiles()) {
+      for (const args of gitArgLists(readFileSync(resolve(ROOT, file), "utf-8"))) {
+        const subcommand = args.find((arg) => !arg.startsWith("-"));
+        if (subcommand && blobReading.has(subcommand)) {
+          offenders.push(`${file}: git ${subcommand}`);
+        }
+      }
+    }
+    expect(offenders, `blob-reading git: ${offenders.join(" | ") || "none"}`).toEqual([]);
+  });
+
+  it("parses every git call it finds, so an unreadable call form fails loudly", () => {
+    // Fail-closed completeness, not a floor: the two scanners above read
+    // double-quoted argument literals, so `execFileSync("git", args)` with a
+    // built array would leave the scanned set with no test going red. Counting
+    // spawn sites independently of parsing them is what catches that.
+    const unparsed = [];
+    for (const file of repoAuditScriptFiles()) {
+      const source = readFileSync(resolve(ROOT, file), "utf-8");
+      const sites = gitSpawnSites(source);
+      const parsed = gitArgLists(source).filter((args) => args.length > 0).length;
+      if (parsed < sites) unparsed.push(`${file}: ${parsed} parsed of ${sites} git calls`);
+    }
+    expect(unparsed, `unparsed git calls: ${unparsed.join(" | ") || "none"}`).toEqual([]);
+  });
+
+  it("scans the checks that actually use git, by name", () => {
+    // Identity, not a count (a slack floor let a moved or renamed script leave
+    // the set while 35 of 36 still cleared it). These two are the only
+    // repo-audit checks that diff against history; both resolve through
+    // REPO_AUDIT_CHECKS, so a check removed from the audit drops out here too
+    // -- which is correct, and visible.
+    const files = repoAuditScriptFiles();
+    expect(files).toContain("scripts/check-rialto-changeset.mjs");
+    expect(files).toContain("scripts/check-destructive-migrations.js");
+    // Resolved through a package.json script rather than a direct `node` arg,
+    // so this pins that indirection too.
+    expect(files).toContain("scripts/check-prettier.mjs");
+    for (const file of files) {
+      expect(() => readFileSync(resolve(ROOT, file), "utf-8"), file).not.toThrow();
+    }
+    const diffs = files
+      .flatMap((file) => gitArgLists(readFileSync(resolve(ROOT, file), "utf-8")))
+      .filter((args) => args.includes("diff"));
+    expect(diffs.length).toBeGreaterThanOrEqual(3);
   });
 });
