@@ -9,6 +9,17 @@ import { BREAKPOINTS } from "./breakpoints.js";
  */
 const SRC = dirname(fileURLToPath(import.meta.url));
 
+/**
+ * Page styles for routes rendered outside `DashboardLayout` (guest surfaces, the sign-out
+ * screen). With no `<main>` above them, these pages own their padding.
+ */
+const OUTSIDE_DASHBOARD_LAYOUT = new Set([
+  "pages/InvitePage.module.css",
+  "pages/PublicBookingPage.module.css",
+  "pages/PublicMenu.module.css",
+  "pages/SignOutPage.module.css",
+]);
+
 export type Offender = { readonly rule: string; readonly file: string; readonly line: number };
 
 /** Allowed `@media` widths in px (ADR-050), derived from `src/breakpoints.ts` so the lists cannot drift. */
@@ -110,10 +121,11 @@ export function scanAnatomy(): Offender[] {
     const source = readFileSync(path, "utf8");
     if (/role=["']dialog["']/.test(source))
       found.push({ rule: "hand-built-dialog", file, line: 1 });
+    // A `<div className={styles.header}>` whose first child is `PageHeader` wraps it to put
+    // an action beside it; ADR-046 puts actions in `aside`. A semantic `<header>` is fine.
     if (
       file.startsWith("pages/") &&
-      /<PageHeader\b/.test(source) &&
-      /className=\{styles\.header\}/.test(source)
+      /<div className=\{styles\.header\}>\s*<PageHeader\b/.test(source)
     ) {
       found.push({ rule: "wrapped-page-header", file, line: 1 });
     }
@@ -123,7 +135,11 @@ export function scanAnatomy(): Offender[] {
     const css = stripComments(readFileSync(path, "utf8"));
     if (/@keyframes\s+spin\b/.test(css) || /(?:^|\s)\.spinner\b/.test(css))
       found.push({ rule: "custom-spinner", file, line: 1 });
-    if (file.startsWith("pages/") && file.endsWith(".module.css")) {
+    if (
+      file.startsWith("pages/") &&
+      file.endsWith(".module.css") &&
+      !OUTSIDE_DASHBOARD_LAYOUT.has(file)
+    ) {
       for (const m of css.matchAll(/(?:^|\})\s*\.(container|page|root)\s*\{([^}]*)\}/g)) {
         if (/(?:^|[;\s])padding(?:-[a-z]+)*\s*:/.test(m[2] ?? "")) {
           found.push({

@@ -4695,7 +4695,6 @@
       "description": "Este platillo se quita del menú. No se puede deshacer."
     },
     "editor": {
-      "back": "Todos los menús",
       "details": "Detalles del menú",
       "sections": "Secciones",
       "addSection": "Agregar sección",

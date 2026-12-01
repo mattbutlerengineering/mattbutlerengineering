@@ -1,5 +1,4 @@
 .container {
-  padding: var(--rialto-space-lg);
   max-inline-size: 56rem;
   margin-inline: auto;
   display: flex;

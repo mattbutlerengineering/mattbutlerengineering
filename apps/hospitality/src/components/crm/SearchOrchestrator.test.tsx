@@ -61,7 +61,7 @@ describe("SearchOrchestrator", () => {
     expect(screen.getByLabelText("Search guests")).toBeDefined();
   });
 
-  it("renders Add Guest button", () => {
+  it("leaves the Add Guest primary to the page header (ADR-046)", () => {
     render(
       <SearchOrchestrator
         searchQuery=""
@@ -73,7 +73,7 @@ describe("SearchOrchestrator", () => {
         isEmpty={false}
       />
     );
-    expect(screen.getByText("Add Guest")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Add Guest" })).toBeNull();
   });
 
   it("calls onSearchChange when typing", async () => {
@@ -92,24 +92,6 @@ describe("SearchOrchestrator", () => {
     );
     await user.type(screen.getByPlaceholderText("Search guests..."), "J");
     expect(onSearchChange).toHaveBeenCalled();
-  });
-
-  it("calls onAddGuest when button clicked", async () => {
-    const onAddGuest = vi.fn();
-    const user = userEvent.setup();
-    render(
-      <SearchOrchestrator
-        searchQuery=""
-        onSearchChange={vi.fn()}
-        onAddGuest={onAddGuest}
-        guestCount={0}
-        totalCount={0}
-        isSearchActive={false}
-        isEmpty={false}
-      />
-    );
-    await user.click(screen.getByText("Add Guest"));
-    expect(onAddGuest).toHaveBeenCalled();
   });
 
   it("shows result count when guests present", () => {

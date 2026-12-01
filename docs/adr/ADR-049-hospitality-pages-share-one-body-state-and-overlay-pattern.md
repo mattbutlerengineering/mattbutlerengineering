@@ -28,7 +28,7 @@ A dashboard page is `PageHeader` plus a body, inside `DashboardLayout`'s `<main>
 3. **Body.** Wrap the body in `PageBody`. `width` is `full` (default), `reading` (48rem) or `form` (40rem). `layout="fill"` is for full-height editors and chat. `PageBody` also sets the gap between sections.
 4. **States, in this order.**
    - Loading: rialto `Skeleton` under the real `PageHeader`. No spinners.
-   - Load failure: `ErrorRetryBanner`.
+   - Load failure: `ErrorRetryBanner`, beside any content already loaded. The one exception is the Timeline, which has nothing to draw when its first load fails and shows a headed `EmptyState` with Retry (ux.md, pinned by its tests).
    - Action or save failure: a dismissible rialto `Alert variant="error"`.
    - Empty: rialto `EmptyState`.
    - No venue chosen: `NoVenueState`, given the page's own translated sentence.

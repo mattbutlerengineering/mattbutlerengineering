@@ -82,3 +82,15 @@
     min-inline-size: 44px;
   }
 }
+
+.fieldLabel {
+  margin-block-end: var(--rialto-space-xs);
+}
+
+.submit {
+  align-self: flex-start;
+}
+
+.section {
+  margin-block: var(--rialto-space-md);
+}

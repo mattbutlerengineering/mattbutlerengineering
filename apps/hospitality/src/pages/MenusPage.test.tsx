@@ -137,7 +137,8 @@ describe("MenusPage", () => {
     renderAt("/menus/m1");
 
     expect(await screen.findByLabelText("URL slug")).toHaveValue("dinner");
-    expect(screen.getByRole("link", { name: "All menus" })).toHaveAttribute("href", "/menus");
+    // The breadcrumb is the way back (ADR-046); the page header carries no Back link.
+    expect(screen.queryByRole("link", { name: "All menus" })).toBeNull();
     expect(api.getById).toHaveBeenCalledWith("v1", "m1");
   });
 
