@@ -46,9 +46,20 @@
   transform: rotate(180deg);
 }
 
-/* Open: the header and the controls under it read as one block. */
+/* Open: the header squares its bottom corners and the controls sit in a frame joined to it, so
+   one bordered block runs from the service's name to its last field, and the next service starts
+   at the gap below it. */
+.header[aria-expanded="true"] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
 .fields {
-  padding-block-start: var(--rialto-space-sm);
+  padding: var(--rialto-space-md);
+  border: 1px solid var(--rialto-border);
+  border-block-start: 0;
+  border-end-start-radius: var(--rialto-radius-default);
+  border-end-end-radius: var(--rialto-radius-default);
 }
 
 .visuallyHidden {
