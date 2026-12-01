@@ -89,6 +89,27 @@ describe("hours chat adapter", () => {
     expect((await validate({ endsOn: "2027-08-31" })).kind).toBe("rejected");
   });
 
+  it("refuses days on an existing schedule, whose days the editor fixes", async () => {
+    const { validate } = setup({
+      schedule: {
+        name: "Summer",
+        startsOn: null,
+        endsOn: null,
+        datesEditable: false,
+        setName: vi.fn(),
+        setStartsOn: vi.fn(),
+        setEndsOn: vi.fn(),
+      },
+    });
+    const out = await validate({ days: "mon" });
+    expect(out).toMatchObject({ kind: "rejected", errors: { days: expect.any(String) } });
+  });
+
+  it("still takes days on the regular hours form", async () => {
+    const { validate } = setup({ form: "regularHours", schedule: undefined });
+    expect((await validate({ days: "tue,wed" })).kind).toBe("applied");
+  });
+
   it("refuses hours the form would flag", async () => {
     expect((await setup().validate({ opens: "23:00", closes: "22:00" })).kind).toBe("rejected");
   });

@@ -64,6 +64,9 @@ function errorsFor(
   const t = b.t;
   const dates = data.dates === undefined ? undefined : parseDates(data.dates);
   if (dates?.length === 0) return { dates: t("formChat.specialDates.noDates") };
+  // A Special hours row is the day editor's: replacing the dates must not silently drop it.
+  const dropped = dates && b.form.rows.find((r) => r.kind === "hours" && !dates.includes(r.date));
+  if (dropped) return { dates: t("formChat.specialDates.hoursRowKept", { date: dropped.date }) };
   if (data.message !== undefined && data.message.trim().length > GUEST_MESSAGE_MAX_LENGTH) {
     return {
       message: t("formChat.specialDates.messageTooLong", { max: GUEST_MESSAGE_MAX_LENGTH }),

@@ -73,6 +73,19 @@ describe("applyHoursServicePatch", () => {
     expect(out.draft.services).toHaveLength(3);
   });
 
+  it("gives a NEW service its own days and leaves an existing one on the shared days", () => {
+    const out = applyHoursServicePatch(
+      ONE,
+      { service: "Brunch", opens: "09:00", closes: "12:00", days: "sun" },
+      ctx
+    );
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.draft.days).toEqual(WEEKDAYS);
+    expect(out.draft.services[0]!.days).toBeNull();
+    expect(out.draft.services[1]!.days).toEqual([0]);
+  });
+
   it("sets the shared days when the only service follows them", () => {
     const out = applyHoursServicePatch(ONE, { days: "tue,wed" }, ctx);
     expect(out.ok && out.draft.days).toEqual([2, 3]);

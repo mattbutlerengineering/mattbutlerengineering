@@ -121,14 +121,16 @@
       "nameTooLong": "Le nom d'un horaire peut contenir au plus {{max}} caractères.",
       "datesFixed": "Les dates d'un horaire existant ne peuvent pas être modifiées ici.",
       "notADate": "« {{value}} » n'est pas une date comme 2027-06-01.",
-      "notOnThisForm": "Cela n'appartient pas à ce formulaire."
+      "notOnThisForm": "Cela n'appartient pas à ce formulaire.",
+      "daysFixed": "Les jours d'un horaire existant ne peuvent pas être modifiés ici."
     },
     "specialDates": {
       "noDates": "Indiquez au moins une date.",
       "dateUnusable": "Impossible de fermer le {{date}} : la date est passée, n'existe pas ou est en double.",
       "messageTooLong": "Le message aux clients peut contenir au plus {{max}} caractères.",
       "hoursNeedsOne": "Les heures spéciales s'appliquent à une seule date.",
-      "tooMany": "Au plus {{max}} dates à la fois."
+      "tooMany": "Au plus {{max}} dates à la fois.",
+      "hoursRowKept": "Le {{date}} a des heures spéciales, que le clavardage ne peut pas modifier. Retirez cette ligne manuellement ou gardez sa date."
     },
     "close": {
       "whatNotOffered": "Le clavardage peut fermer l'établissement, un service ou des canaux de réservation. Utilisez le formulaire pour une section.",
@@ -139,7 +141,8 @@
       "notADate": "« {{value}} » n'est pas une date comme 2026-12-24.",
       "pastDate": "Le {{value}} est passé.",
       "endBeforeStart": "La fin ne peut pas précéder le début.",
-      "messageTooLong": "Le message aux clients peut contenir au plus {{max}} caractères."
+      "messageTooLong": "Le message aux clients peut contenir au plus {{max}} caractères.",
+      "busy": "Un enregistrement est en cours, j'ai donc laissé le formulaire tel quel."
     }
   },
   "onboarding": {

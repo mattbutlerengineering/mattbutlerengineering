@@ -87,6 +87,16 @@ describe("special dates chat adapter", () => {
     });
   });
 
+  it("refuses to drop a Special hours row by leaving its date out of the patch", async () => {
+    const hours = { ...emptyRow("h", "2026-12-24"), kind: "hours" as const };
+    const { validate } = setup({ rows: [hours], shareMessage: false, sharedMessage: "" });
+    const out = await validate({ dates: "2026-12-26" });
+    expect(out).toMatchObject({
+      kind: "rejected",
+      errors: { dates: expect.stringContaining("2026-12-24") },
+    });
+  });
+
   it("does not mutate the form it was given", () => {
     const before = structuredClone(BLANK);
     const { adapter } = setup(BLANK);

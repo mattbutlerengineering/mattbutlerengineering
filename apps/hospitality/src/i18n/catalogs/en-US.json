@@ -120,14 +120,16 @@
       "nameTooLong": "A schedule name can be at most {{max}} characters.",
       "datesFixed": "The dates of an existing schedule can't be changed here.",
       "notADate": "\"{{value}}\" isn't a date like 2027-06-01.",
-      "notOnThisForm": "That doesn't belong on this form."
+      "notOnThisForm": "That doesn't belong on this form.",
+      "daysFixed": "The days of an existing schedule can't be changed here."
     },
     "specialDates": {
       "noDates": "Name at least one date.",
       "dateUnusable": "{{date}} can't be closed: it is in the past, not a real date, or listed twice.",
       "messageTooLong": "The guest message can be at most {{max}} characters.",
       "hoursNeedsOne": "Special hours is for a single date.",
-      "tooMany": "At most {{max}} dates at a time."
+      "tooMany": "At most {{max}} dates at a time.",
+      "hoursRowKept": "{{date}} has Special hours, which the chat can't change. Remove that row by hand, or keep its date."
     },
     "close": {
       "whatNotOffered": "The chat can close the venue, one service, or booking channels. Use the form for a section.",
@@ -138,7 +140,8 @@
       "notADate": "\"{{value}}\" isn't a date like 2026-12-24.",
       "pastDate": "{{value}} is in the past.",
       "endBeforeStart": "The end can't be before the start.",
-      "messageTooLong": "The guest message can be at most {{max}} characters."
+      "messageTooLong": "The guest message can be at most {{max}} characters.",
+      "busy": "A save is in progress, so I left the form as it was."
     }
   },
   "onboarding": {

@@ -128,7 +128,8 @@ function targetOf(
 function withFields(
   current: QuickSetupDraft,
   service: ServiceDraft,
-  fields: Record<string, string>
+  fields: Record<string, string>,
+  isNew: boolean
 ): { service: ServiceDraft; shared: readonly number[] | null } {
   // Opens and closes first: a linked last seating follows them. An explicit one then wins.
   let next = service;
@@ -138,8 +139,10 @@ function withFields(
     next = setServiceTime(next, "lastSeating", fields.lastSeating);
   const days = fields.days === undefined ? null : [...new Set(parseDays(fields.days) ?? [])];
   if (days === null) return { service: next, shared: null };
-  // The only service follows the shared days; with others, a service keeps its own.
-  const alone = current.services.length <= 1 && next.days === null;
+  // The only service follows the shared days; with others (a new one added beside an existing
+  // service included), a service keeps its own, so the others' days do not move.
+  const alone =
+    (isNew ? current.services.length === 0 : current.services.length === 1) && next.days === null;
   return alone
     ? { service: next, shared: days }
     : { service: setServiceDays(next, days, current.days), shared: null };
@@ -159,7 +162,7 @@ export function applyHoursServicePatch(
     target.isNew && fields.service
       ? { ...target.service, name: fields.service.trim() }
       : target.service;
-  const { service, shared } = withFields(current, named, fields);
+  const { service, shared } = withFields(current, named, fields, target.isNew);
   const placed: QuickSetupDraft = target.isNew
     ? { ...current, services: [...current.services, service] }
     : replaceService(current, service);

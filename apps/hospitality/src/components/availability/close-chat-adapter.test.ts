@@ -16,9 +16,16 @@ const SERVICES = [
   { id: "svc-dinner", name: "Dinner" },
 ];
 
-function setup(form: CloseForm = FORM) {
+function setup(form: CloseForm = FORM, busy = false) {
   const onChange = vi.fn();
-  const bindings: CloseBindings = { form, today: TODAY, t: defaultT, services: SERVICES, onChange };
+  const bindings: CloseBindings = {
+    form,
+    today: TODAY,
+    t: defaultT,
+    services: SERVICES,
+    busy,
+    onChange,
+  };
   const adapter = createCloseChatAdapter(bindings);
   const validate = (data: Record<string, string>) =>
     adapter.validate({ form: "closeVenue", data }, { draft: adapter.draftOf() });
@@ -99,6 +106,11 @@ describe("close dialog chat adapter", () => {
     ["a kind of closure the chat does not set", { what: "section" }],
   ])("refuses %s", async (_name, data) => {
     expect((await setup().validate(data)).kind).toBe("rejected");
+  });
+
+  it("refuses any patch while a save is in flight", async () => {
+    const out = await setup(FORM, true).validate({ when: "tonight" });
+    expect(out.kind).toBe("rejected");
   });
 
   it("applies a complete request", async () => {

@@ -91,10 +91,16 @@ export function createHoursChatAdapter(b: HoursBindings): FormChatAdapter {
     }),
     async validate(patch: FormPatch): Promise<FormPatchOutcome> {
       const { hours, schedule } = split(patch.data);
+      // An existing schedule's days are tied to its assignment: the editor hides them.
+      const daysFixed: Record<string, string> =
+        b.schedule && !b.schedule.datesEditable && hours.days !== undefined
+          ? { days: b.t("formChat.hours.daysFixed") }
+          : {};
       const week =
         Object.keys(hours).length > 0 ? applyHoursServicePatch(b.draft, hours, ctx) : null;
       const errors = {
         ...(week && !week.ok ? week.errors : {}),
+        ...daysFixed,
         ...scheduleErrors(schedule, b),
       };
       return Object.keys(errors).length > 0

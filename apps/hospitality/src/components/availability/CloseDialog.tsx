@@ -356,6 +356,7 @@ export function CloseDialog(props: CloseDialogProps) {
     today,
     t,
     services: services.map(({ id, name }) => ({ id, name })),
+    busy: isPending,
     onChange: edit,
   });
   const chat = useFormChat(chatAdapter, venueId);

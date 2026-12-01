@@ -121,14 +121,16 @@
       "nameTooLong": "El nombre de un horario puede tener como máximo {{max}} caracteres.",
       "datesFixed": "Aquí no se pueden cambiar las fechas de un horario existente.",
       "notADate": "\"{{value}}\" no es una fecha como 2027-06-01.",
-      "notOnThisForm": "Eso no pertenece a este formulario."
+      "notOnThisForm": "Eso no pertenece a este formulario.",
+      "daysFixed": "Aquí no se pueden cambiar los días de un horario existente."
     },
     "specialDates": {
       "noDates": "Indique al menos una fecha.",
       "dateUnusable": "No se puede cerrar el {{date}}: ya pasó, no es una fecha real o está repetida.",
       "messageTooLong": "El mensaje para los invitados puede tener como máximo {{max}} caracteres.",
       "hoursNeedsOne": "El horario especial es para una sola fecha.",
-      "tooMany": "Como máximo {{max}} fechas a la vez."
+      "tooMany": "Como máximo {{max}} fechas a la vez.",
+      "hoursRowKept": "El {{date}} tiene horario especial, que el chat no puede cambiar. Quite esa fila a mano o conserve su fecha."
     },
     "close": {
       "whatNotOffered": "El chat puede cerrar el local, un servicio o canales de reserva. Use el formulario para una sección.",
@@ -139,7 +141,8 @@
       "notADate": "\"{{value}}\" no es una fecha como 2026-12-24.",
       "pastDate": "El {{value}} ya pasó.",
       "endBeforeStart": "El final no puede ser anterior al inicio.",
-      "messageTooLong": "El mensaje para los invitados puede tener como máximo {{max}} caracteres."
+      "messageTooLong": "El mensaje para los invitados puede tener como máximo {{max}} caracteres.",
+      "busy": "Se está guardando, así que dejé el formulario como estaba."
     }
   },
   "onboarding": {

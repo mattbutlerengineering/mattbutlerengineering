@@ -22,6 +22,8 @@ export interface CloseBindings {
   /** Today on the venue clock: nothing can be closed before it. */
   readonly today: string;
   readonly t: TFunction;
+  /** A save is in flight: it sends what was chosen, so nothing may change the form meanwhile. */
+  readonly busy: boolean;
   /** The venue's services the dialog offers (not archived). */
   readonly services: readonly CloseServiceOption[];
   /** The dialog's own edit handler: it voids decisions made for a different request. */
@@ -185,6 +187,7 @@ export function createCloseChatAdapter(b: CloseBindings): FormChatAdapter {
       guestMessage: form.guestMessage,
     }),
     async validate(patch: FormPatch): Promise<FormPatchOutcome> {
+      if (b.busy) return { kind: "rejected", errors: { when: b.t("formChat.close.busy") } };
       const errors = errorsFor(patch.data, closeFormWithPatch(b, patch.data), b);
       return Object.keys(errors).length > 0
         ? { kind: "rejected", errors }
