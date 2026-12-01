@@ -71,13 +71,18 @@ async function openHub(page: Page, viewport = DESKTOP): Promise<void> {
   await expect(rowsHeading(page)).toBeVisible();
 }
 
-/** How many viewports tall the hub is: the bottom of its last control over the viewport height. */
+/**
+ * How many viewports tall the hub is: the bottom of its last control over the viewport height.
+ * The bottom is rounded to a whole CSS pixel, as the browser's own scroll extent is: the row chips
+ * sit on the heading baseline, so the layout height carries fractions (800.16 px at 1280x800), and
+ * a sub-pixel overhang never scrolls the page or hides the control (#10773).
+ */
 async function screensTall(page: Page, viewport: { height: number }): Promise<number> {
   const main = page.locator("main#main-content");
   const scrolled = await main.evaluate((el) => el.scrollTop);
   const box = await page.getByTestId("hub-history").boundingBox();
   if (!box) throw new Error("the hub's History link has no box");
-  return (box.y + box.height + scrolled) / viewport.height;
+  return Math.round(box.y + box.height + scrolled) / viewport.height;
 }
 
 test.describe("Availability hub", () => {
