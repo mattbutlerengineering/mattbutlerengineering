@@ -5003,7 +5003,41 @@
       "label": "Relationship diagram of the terms on this page",
       "listLabel": "The same relationships as a list",
       "relation": "{{from}} {{label}} {{to}}",
-      "relationOptional": "{{from}} {{label}} {{to}} (only sometimes)"
+      "relationOptional": "{{from}} {{label}} {{to}} (only sometimes)",
+      "scenariosLabel": "Scenarios",
+      "termsLabel": "Terms",
+      "showAll": "Show everything",
+      "next": "Next",
+      "back": "Back",
+      "stepOf": "Step {{current}} of {{total}}",
+      "panelHint": "Pick a term to see what it means.",
+      "scenarios": {
+        "booksOnline": {
+          "title": "A guest books online",
+          "step1": "The guest opens the booking widget.",
+          "step2": "The widget creates a reservation.",
+          "step3": "The reservation is for one of your services.",
+          "step4": "The reservation is seated at a table."
+        },
+        "fullHouse": {
+          "title": "A guest walks in to a full house",
+          "step1": "The guest arrives as a walk-in.",
+          "step2": "The walk-in joins the waitlist.",
+          "step3": "The waitlist is seated at a table as one frees up."
+        },
+        "holiday": {
+          "title": "Closing for a holiday",
+          "step1": "A special date differs from your regular hours.",
+          "step2": "The special date runs its own special hours.",
+          "step3": "A closure closes a section for the day.",
+          "step4": "A pause stops the booking widget taking new bookings."
+        },
+        "noShow": {
+          "title": "A guest no-shows",
+          "step1": "The reservation may have required a deposit.",
+          "step2": "The reservation can end as a no-show."
+        }
+      }
     }
   }
 }
