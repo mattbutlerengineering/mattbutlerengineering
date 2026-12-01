@@ -431,6 +431,18 @@ export function CompareServices(props: CompareServicesProps) {
         id={blockedId}
         reason={changed.length === 0 ? t("availabilitySchedules.compare.blocked") : null}
       />
+      <DraftPreview
+        venueId={venueId}
+        changes={previewChanges}
+        scopeConflicts={dates.length > 1 ? mode : "replace"}
+        dates={reach}
+        scope={{ from: today }}
+        baseVersion={base?.version ?? state.version}
+        held={held}
+        idle={saver.conflicted ? "conflict" : "untouched"}
+        headingLevel={props.headingLevel}
+      />
+      {/* Last element of the form, as in the Seat walk-in dialog; the preview grows above it. */}
       <div className={styles.footer}>
         <Text variant="body" color="primary" role="status">
           {t("availabilitySchedules.compare.impact", {
@@ -448,18 +460,6 @@ export function CompareServices(props: CompareServicesProps) {
           {t("availabilitySchedules.compare.save", { count: scheduleCount })}
         </Button>
       </div>
-      {/* Below Save, so the button does not move as the preview loads and grows. */}
-      <DraftPreview
-        venueId={venueId}
-        changes={previewChanges}
-        scopeConflicts={dates.length > 1 ? mode : "replace"}
-        dates={reach}
-        scope={{ from: today }}
-        baseVersion={base?.version ?? state.version}
-        held={held}
-        idle={saver.conflicted ? "conflict" : "untouched"}
-        headingLevel={props.headingLevel}
-      />
     </Stack>
   );
 }
