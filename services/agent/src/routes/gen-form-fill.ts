@@ -8,6 +8,9 @@ import {
   formFillFields,
 } from "./gen-form-fill-tools.js";
 import { isTimeZone } from "./gen-onboarding-tools.js";
+import { agentApiOrigin } from "./gen-agent.js";
+// eslint-disable-next-line no-restricted-imports -- the lookups call the reservation API on behalf of the authenticated user
+import { createApiClient } from "@mbe/api-client";
 
 /**
  * Chat that fills the reservation-side staff forms (chat-fills-forms). Venue
@@ -88,6 +91,8 @@ function formFillSystemPrompt(parsed: GenFormFillBody): string {
     `- Take values only from the staff member's own words, then call ${PROPOSE_FORM_PATCH_TOOL} for this form. Call it at most once per turn.`,
     "- Never invent a value. If the words leave a field unclear or missing, ask ONE short question instead of guessing.",
     "- Leave fields the staff member did not mention out of the patch; do not repeat values already in the form.",
+    "- Never fill a guest field from memory: call search_guests first and use only an id it returned. If it finds more than one guest, ask which one (name and visit count) and fill no guest field yet.",
+    "- On the newReservation form, call list_open_slots before proposing a startTime and use only a time it listed.",
     "- You only fill the form. Staff review it and press the form's own save button; never say it is saved.",
     "- After the tool call, confirm in one short sentence what you filled in.",
   ]
@@ -115,5 +120,21 @@ export const genFormFillRoutes = createGenRoute({
     const { form } = request.body as { form: string };
     request.log.info(formFillCostFields(request.user?.id, form, costMicroUsd), "gen-form-fill run");
   },
-  getTools: () => createFormFillTools(),
+  getTools: (request, parsed) => {
+    const authHeader = request.headers.authorization;
+    const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+    // The caller's own token: the API enforces venue membership, the route adds no check.
+    const api = createApiClient({
+      baseUrl: agentApiOrigin(process.env.API_BASE_URL),
+      getAccessToken: () => token,
+    });
+    return createFormFillTools({
+      api,
+      venueId: parsed.venueId,
+      timeZone: parsed.timeZone,
+      draft: parsed.draft,
+      date: parsed.date,
+      log: request.log,
+    });
+  },
 });
