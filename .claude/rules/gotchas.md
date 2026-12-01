@@ -98,11 +98,11 @@ Project-specific traps that are **still live**. Read these before diving into pr
 
 - **`gh` exists in CCR sessions, but GraphQL-backed subcommands are blocked; `gh api` REST works** (corrected 2026-10-02, #5958). `gh auth status` reporting an invalid token is misleading.
 
-  | Symptom                                                               | Meaning                                                                               |
-  | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-  | `HTTP 403: GitHub GraphQL is not available from Claude Code sessions` | ANY `gh issue`/`pr`/`label`/`search`/`repo` subcommand, not a named few; use `gh api` |
-  | `HTTP 403: Resource not accessible by integration`                    | No `actions: write` — cannot dispatch workflows by any path                           |
-  | `401 Bad credentials` on `gh api`                                     | Different class: token scoped for git-over-HTTPS only (#3689/#3937)                   |
+  | Symptom                                                               | Meaning                                                                                  |
+  | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+  | `HTTP 403: GitHub GraphQL is not available from Claude Code sessions` | Any `gh issue`/`pr`/`label`/`search`/`repo` metadata call, not a named few; use `gh api` |
+  | `HTTP 403: Resource not accessible by integration`                    | No `actions: write` — cannot dispatch workflows by any path                              |
+  | `401 Bad credentials` on `gh api`                                     | Different class: token scoped for git-over-HTTPS only (#3689/#3937)                      |
 
   `mbe check-model --issue` and `mbe issue transition` fail here for the same reason. **`gh api` REST is the only path; `mcp__github__*` is retired bar `subscribe_pr_activity`** (2026-12-01). CCR environments change without a repo diff — re-measure if symptoms don't match.
 
