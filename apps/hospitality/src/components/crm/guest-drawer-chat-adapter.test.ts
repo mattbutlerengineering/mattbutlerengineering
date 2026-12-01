@@ -127,11 +127,34 @@ describe("createGuestDrawerChatAdapter", () => {
     expect(bindings.setField).toHaveBeenCalledWith("notes", held.notes);
   });
 
-  it("uses the longer text when the new note already contains the held one, ignoring case", () => {
+  it("keeps the held note word for word when the new text merely contains it", () => {
+    const held = { ...DRAFT, notes: "Nut allergy" };
+    const { adapter, bindings } = setup(held);
+    adapter.commit({ notes: "No nut allergy reported" });
+    expect(bindings.setField).toHaveBeenCalledWith("notes", "Nut allergy\nNo nut allergy reported");
+  });
+
+  it("keeps the held note first when the new text extends it", () => {
     const held = { ...DRAFT, notes: "likes the window" };
     const { adapter, bindings } = setup(held);
     adapter.commit({ notes: "Likes the window, and the patio" });
-    expect(bindings.setField).toHaveBeenCalledWith("notes", "Likes the window, and the patio");
+    expect(bindings.setField).toHaveBeenCalledWith(
+      "notes",
+      "likes the window\nLikes the window, and the patio"
+    );
+  });
+
+  it("does not repeat a held note that differs only in spacing or line breaks", () => {
+    const held = { ...DRAFT, notes: "Severe peanut allergy" };
+    for (const added of [
+      "severe  peanut allergy",
+      "Severe peanut\nallergy",
+      "  severe peanut allergy ",
+    ]) {
+      const { adapter, bindings } = setup(held);
+      adapter.commit({ notes: added });
+      expect(bindings.setField).toHaveBeenCalledWith("notes", "Severe peanut allergy");
+    }
   });
 
   it("does not repeat a held note that differs only in case", () => {

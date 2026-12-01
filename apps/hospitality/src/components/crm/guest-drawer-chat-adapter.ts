@@ -41,14 +41,19 @@ function withAdded(held: string[], added: string[]): string[] {
   return [...held, ...added.filter((item) => !held.includes(item))];
 }
 
-/** Notes the chat adds go after the ones the guest has (an allergy note must survive a chat turn). */
+/** Case and spacing do not make a note different: "Peanut  allergy" repeats "peanut allergy". */
+const normalised = (note: string) => note.toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * Notes the chat adds go after the ones the guest has. The held note is kept word for word and
+ * never replaced, even by longer text that contains it: "No nut allergy reported" contains
+ * "Nut allergy" and says the opposite.
+ */
 function notesAfter(held: string | undefined, added: string): string {
   const current = (held ?? "").trim();
   const next = added.trim();
   if (current === "") return next;
-  const [heldLower, nextLower] = [current.toLowerCase(), next.toLowerCase()];
-  if (next === "" || heldLower.includes(nextLower)) return current;
-  if (nextLower.includes(heldLower)) return next;
+  if (next === "" || normalised(current).includes(normalised(next))) return current;
   return `${current}\n${next}`;
 }
 
