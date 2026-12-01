@@ -5,7 +5,7 @@ date: 2026-11-30
 assumptions:
   - "Autorun: the cut was not reviewed live. Milestone boundaries are the recommended ones, taken as drafted from architecture.md."
   - "No tracker mirror (brief): no issues filed, no `(tracker: ...)` references. Tracking issue #10754 is cited here only as context."
-  - "Every item below names the gate item in its Blocked by line, so no later item can start before the onboarding kill test passes (brief Decided 2)."
+  - "Owner override 2026-11-30: the gate no longer blocks. The Owner said to build everything and test on prod, so the gate item runs on prod after Milestone 1 deploys and its decision is go or turn the chat off (see Notes). This replaces brief Decided 2."
   - "Acceptance criteria for the new-reservation time patch use the architect's proposed PRD criterion 4 wording (Decision 6). prd.md is not edited here; see Notes."
   - "Each item that adds strings adds them to en-US, es-MX and fr-CA in the same item so `pnpm check:i18n-catalogs` stays green; the i18n item is the final wording and en-GB audit."
   - "A closing item re-measures cost per filled form from this route's own log lines, because the gate's cost lines come from the onboarding route (the only route that exists before this run)."
@@ -36,8 +36,10 @@ that says go or stop.
     run, the cost per turn and a proposed dollar ceiling per filled form with the
     reasoning (this closes the PRD open question and architecture Decision 8).
     Test first: a failing check that the file contains no `pending` cell, run
-    before the result is written. If the decision is stop, no item below starts
-    and the run goes back to the Owner.
+    before the result is written. Owner override 2026-11-30: this item runs on
+    prod after Milestone 1 is deployed, not before the build. If the decision is
+    stop, the chat toggle is removed from prod (revert or flag off) and the run
+    goes back to the Owner.
   - Blocked by: —
 
 ## Milestone 1: The demo works on the new-reservation dialog
@@ -55,7 +57,7 @@ The shared seam (route, gate, marks, panel) exists and is reused by every later 
     `propose_onboarding_patch` case still emits `onboarding_patch`
     unchanged. A tool result with `ok:false` emits no patch line for either. The
     existing onboarding route tests pass untouched. Supports PRD SC 4.
-  - Blocked by: Gate: onboarding kill test live result
+  - Blocked by: —
 
 - [ ] **Form-fill route with propose_form_patch** — add
       `services/agent/src/routes/gen-form-fill.ts` and `gen-form-fill-tools.ts`
@@ -73,7 +75,7 @@ The shared seam (route, gate, marks, panel) exists and is reused by every later 
     with the `gen-form-fill cost log` label and the form id (PRD SC 7); daily
     ceiling reached returns 503; the 61st request in an hour returns 429 with
     `Retry-After`. The route is registered where the other gen routes are.
-  - Blocked by: Gate: onboarding kill test live result; Generalise gen-runner patch-tool map
+  - Blocked by: Generalise gen-runner patch-tool map
 
 - [ ] **Form-fill read tools and server refusals** — add `search_guests`
       (up to 5 matches of `{id, name, visitCount}`, no email or phone, via
@@ -88,7 +90,7 @@ The shared seam (route, gate, marks, panel) exists and is reused by every later 
     search results contain no email or phone; an API error returns a short
     "couldn't look that up" tool result and the turn does not throw; every
     request the tools make is a GET (PRD SC 5).
-  - Blocked by: Gate: onboarding kill test live result; Form-fill route with propose_form_patch
+  - Blocked by: Form-fill route with propose_form_patch
 
 - [ ] **Extract shared chat stream and move FilledField** — create
       `form-chat/form-chat-stream.ts` holding the history trim, `isRecord`, abort
@@ -103,7 +105,7 @@ The shared seam (route, gate, marks, panel) exists and is reused by every later 
     (PRD SC 4); history over 6 messages or 600 characters is trimmed. The
     existing `onboarding-chat-stream.test.ts` and the onboarding component tests
     pass unmodified, and `venue-onboarding/FilledField` still resolves.
-  - Blocked by: Gate: onboarding kill test live result; Generalise gen-runner patch-tool map
+  - Blocked by: Generalise gen-runner patch-tool map
 
 - [ ] **Patch gate and FormChatAdapter contract** — add
       `form-chat/apply-form-patch.ts` (shape-check an untrusted patch: known form id,
@@ -116,7 +118,7 @@ The shared seam (route, gate, marks, panel) exists and is reused by every later 
     called; an adapter whose `validate` throws is treated as `rejected` with the
     "could not check that" line and nothing is applied; an accepting adapter
     returns `applied`. Covers PRD SC 4.
-  - Blocked by: Gate: onboarding kill test live result; Extract shared chat stream and move FilledField
+  - Blocked by: Extract shared chat stream and move FilledField
 
 - [ ] **Filled-marks hook** — add `useFilledMarks`: marks a field when a
       commit changed it (diff of the adapter's `draftOf()` before and after), unmarks
@@ -128,7 +130,7 @@ The shared seam (route, gate, marks, panel) exists and is reused by every later 
     removes that mark and leaves others; marks persist with no timer (no 12 s
     clear); a draft reset to its original values clears all marks. Covers PRD
     SC 1 (marks) and US 6.
-  - Blocked by: Gate: onboarding kill test live result; Patch gate and FormChatAdapter contract
+  - Blocked by: Patch gate and FormChatAdapter contract
 
 - [ ] **FormChatPanel and toggle** — add `FormChatPanel` (heading, bounded
       `ChatPanel` 22rem and 60dvh, summary line with Review, step-aside note, one
@@ -146,7 +148,7 @@ The shared seam (route, gate, marks, panel) exists and is reused by every later 
     reason line, disables the button with that reason in its label and leaves the
     form editable; the toggle is not rendered when signed out or with no venue
     (PRD SC 9); `pnpm check:i18n-catalogs` passes.
-  - Blocked by: Gate: onboarding kill test live result; Extract shared chat stream and move FilledField; Patch gate and FormChatAdapter contract; Filled-marks hook; Form-fill route with propose_form_patch
+  - Blocked by: Extract shared chat stream and move FilledField; Patch gate and FormChatAdapter contract; Filled-marks hook; Form-fill route with propose_form_patch
 
 - [ ] **New-reservation adapter** — add
       `reservations/new-reservation-chat-adapter.ts`: `draftOf`, `validate` (the
@@ -163,7 +165,7 @@ The shared seam (route, gate, marks, panel) exists and is reused by every later 
     pick would and Clear still works. Wording follows architecture Decision 6: every
     patch passes the form's existing validators, and on this form a time patch
     must also match an open slot (PRD SC 4).
-  - Blocked by: Gate: onboarding kill test live result; Patch gate and FormChatAdapter contract
+  - Blocked by: Patch gate and FormChatAdapter contract
 
 - [ ] **Mount chat on NewReservationDialog** — add the toggle to the header,
       render `FormChatPanel`, and change `NewReservationDialog.module.css` so the
@@ -174,7 +176,7 @@ The shared seam (route, gate, marks, panel) exists and is reused by every later 
     date, time, guest and table and each carries the Filled from chat mark with a
     summary "Filled 5 fields" and a working Review (PRD SC 1); no request other
     than GET leaves the dialog until Save is pressed (PRD SC 5).
-  - Blocked by: Gate: onboarding kill test live result; FormChatPanel and toggle; New-reservation adapter
+  - Blocked by: FormChatPanel and toggle; New-reservation adapter
 
 - [ ] **New-reservation fixtures and demo test** — ten fixture phrasings with
       expected field values for the new-reservation form (style of
@@ -187,7 +189,7 @@ The shared seam (route, gate, marks, panel) exists and is reused by every later 
     time, guest and table, highlighted (PRD SC 1, SC 3, US 1, US 5); a hand-typed
     Party of 7 followed by "make it 8 pm" sends `draft.partySize === "7"` and the
     reply's patch carries no `partySize` (PRD SC 6, US 7). The demo runs as written.
-  - Blocked by: Gate: onboarding kill test live result; Mount chat on NewReservationDialog; Form-fill read tools and server refusals
+  - Blocked by: Mount chat on NewReservationDialog; Form-fill read tools and server refusals
 
 ## Milestone 2: The other three forms
 
@@ -203,7 +205,7 @@ fill from one sentence, reusing the milestone 1 seam.
     verdicts and messages as the inline rules for start 19:00 with end 18:00
     (`timeline.edit.endAfterStart`), end equal to start, party size 0, 2.5, empty
     and 6; the existing drawer tests pass unmodified.
-  - Blocked by: Gate: onboarding kill test live result
+  - Blocked by: —
 
 - [ ] **Edit-reservation adapter and mount** — add
       `timeline/edit-reservation-chat-adapter.ts` (validates the merged draft, patched
@@ -216,7 +218,7 @@ fill from one sentence, reusing the milestone 1 seam.
     unmarked, and the chat says "18:00 is not after the 19:00 start; nothing was
     changed" (PRD SC 4, US 3); a valid patch fills and marks the fields; chat off
     leaves the drawer at its default size; no non-GET request until Save (PRD SC 5).
-  - Blocked by: Gate: onboarding kill test live result; Export edit drawer rules; FormChatPanel and toggle
+  - Blocked by: Export edit drawer rules; FormChatPanel and toggle
 
 - [ ] **Walk-in adapter and mount** — add `timeline/walk-in-chat-adapter.ts`
       (`handlePick`, `handlePartySizeChange`, `setTableId`, `setValue("guestName")`;
@@ -229,7 +231,7 @@ fill from one sentence, reusing the milestone 1 seam.
     marked, and Seat now is enabled (UX scenario 3); "party of 12" fills nothing and
     the chat says walk-ins hold at most 8; a rejected patch is shown and not applied
     (PRD SC 4, US 2); no non-GET request until Seat now (PRD SC 5).
-  - Blocked by: Gate: onboarding kill test live result; FormChatPanel and toggle; New-reservation adapter
+  - Blocked by: FormChatPanel and toggle; New-reservation adapter
 
 - [ ] **Export createGuestFormSchema** — export `createGuestFormSchema` from
       `crm/GuestDrawer.tsx` (lines 22-37) so the adapter can validate with it. Moving
@@ -237,7 +239,7 @@ fill from one sentence, reusing the milestone 1 seam.
   - Accept: test first: importing `createGuestFormSchema` from outside the
     drawer module returns the schema, rejects an invalid email and an empty name,
     and accepts the drawer's current valid values; drawer tests pass unmodified.
-  - Blocked by: Gate: onboarding kill test live result
+  - Blocked by: —
 
 - [ ] **Guest-drawer adapter and mount** — add `crm/guest-drawer-chat-adapter.ts`
       (`name`, `email`, `phone`, `notes` through `setField`; `tags` and
@@ -253,7 +255,7 @@ fill from one sentence, reusing the milestone 1 seam.
     options is rejected; an invalid email is rejected and not applied (PRD SC 4);
     Cancel edit resets the form, clears marks, keeps the chat open and shows the
     discarded line; no non-GET request until Save (PRD SC 5).
-  - Blocked by: Gate: onboarding kill test live result; Export createGuestFormSchema; FormChatPanel and toggle
+  - Blocked by: Export createGuestFormSchema; FormChatPanel and toggle
 
 - [ ] **Fixtures for walk-in, edit and guest forms** — ten fixture phrasings and
       expected field values per form, with a unit test that every expected patch
@@ -262,7 +264,7 @@ fill from one sentence, reusing the milestone 1 seam.
     at least 8 of 10 fixtures produce the expected values (PRD SC 2); each expected
     patch passes its adapter's `validate`; a rejected-patch case per form shows
     the reason and applies nothing (PRD SC 4).
-  - Blocked by: Gate: onboarding kill test live result; Walk-in adapter and mount; Edit-reservation adapter and mount; Guest-drawer adapter and mount; Form-fill read tools and server refusals
+  - Blocked by: Walk-in adapter and mount; Edit-reservation adapter and mount; Guest-drawer adapter and mount; Form-fill read tools and server refusals
 
 ## Milestone 3: Ready to ship
 
@@ -278,7 +280,7 @@ proven read-only, and costed.
     literal in source (grep for the new components finds none); the shared
     `onboarding.chat.filledTag` and `onboarding.chat.filledGroup` keys are reused,
     not duplicated.
-  - Blocked by: Gate: onboarding kill test live result; Mount chat on NewReservationDialog; Walk-in adapter and mount; Edit-reservation adapter and mount; Guest-drawer adapter and mount
+  - Blocked by: Mount chat on NewReservationDialog; Walk-in adapter and mount; Edit-reservation adapter and mount; Guest-drawer adapter and mount
 
 - [ ] **Phone and desktop layout checks** — visual or e2e checks at phone and
       desktop widths for all four forms with the chat on and off, using
@@ -290,7 +292,7 @@ proven read-only, and costed.
     layout (PRD SC 8). New Playwright specs are picked up by the `rialto-web-e2e.yml`
     computed list; any new visual baselines are generated on the Linux runner, not
     committed from macOS.
-  - Blocked by: Gate: onboarding kill test live result; Mount chat on NewReservationDialog; Walk-in adapter and mount; Edit-reservation adapter and mount; Guest-drawer adapter and mount
+  - Blocked by: Mount chat on NewReservationDialog; Walk-in adapter and mount; Edit-reservation adapter and mount; Guest-drawer adapter and mount
 
 - [ ] **Cross-form safety tests** — one spec that, for each of the four forms,
       drives a chat turn and asserts the safety properties together.
@@ -299,7 +301,7 @@ proven read-only, and costed.
     a signed-out render has no Fill with chat button and a signed-out request to
     `/api/gen/form-fill` returns 401 (PRD SC 9); a rejected patch is shown and not
     applied (PRD SC 4).
-  - Blocked by: Gate: onboarding kill test live result; Walk-in adapter and mount; Edit-reservation adapter and mount; Guest-drawer adapter and mount; Mount chat on NewReservationDialog
+  - Blocked by: Walk-in adapter and mount; Edit-reservation adapter and mount; Guest-drawer adapter and mount; Mount chat on NewReservationDialog
 
 - [ ] **Cost per filled form report** — run the fixture phrasings through the
       live route and report cost per turn and per filled form from the
@@ -312,7 +314,7 @@ proven read-only, and costed.
     reproduces it (PRD SC 7); it states whether the gate's proposed ceiling holds
     and, if not, files the follow-up as a note here (no tracker issue). Test first: a
     check that the section has no `pending` cell.
-  - Blocked by: Gate: onboarding kill test live result; Fixtures for walk-in, edit and guest forms; New-reservation fixtures and demo test
+  - Blocked by: Fixtures for walk-in, edit and guest forms; New-reservation fixtures and demo test
 
 ## Requirement trace
 
@@ -353,6 +355,10 @@ per-filled-form dollar ceiling is an output of the gate item, not an input here.
   (Decision 6: on that form a time patch must also match an open slot for the date
   and party size). The Owner or Implement should apply that wording to `prd.md`
   before Verify; this stage did not edit the PRD.
+- 2026-11-30: Owner override: "Build everything and test on prod". The M0 gate no longer
+  blocks later items. The Owner authorized merging the four milestone PRs (M0 to M3)
+  once each has a green CI Gate and a passing reviewer verdict. M0's live test runs
+  against prod after Milestone 1 deploys.
 - 2026-11-30: `docs/features/chat-first-hospitality/kill-test.md` exists on this
   branch's base. The unmerged `chat-first-hospitality` run is not a dependency
   except for that file.

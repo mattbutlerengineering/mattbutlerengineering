@@ -1,7 +1,7 @@
 # Autorun brief: chat-fills-forms
 
 run: feature:chat-fills-forms
-stop-after: decompose
+stop-after: ship
 date: 2026-11-30
 
 ## What and why
@@ -15,7 +15,7 @@ Feature run, slug `chat-fills-forms`. Rung: Showstopper. Idea, PRD (`ux: require
 ## Decided (2026-11-30)
 
 1. Ownership: this run builds on the shipped onboarding chat (#9532) and extracts the shared parts itself (patch seam, filled-field mark, chat panel wiring). It does not wait on the unmerged `chat-first-hospitality` run.
-2. Implement is gated on the onboarding kill test (#9381). Decompose puts a first work item in the breakdown: run the kill test live and record the result in `docs/features/chat-first-hospitality/kill-test.md`. No later work item starts before it passes. Architect and Decompose run now.
+2. Superseded 2026-11-30 by the Owner: "Build everything and test on prod". The kill-test gate no longer blocks Implement. The gate item runs against prod after Milestone 1 is deployed, and its result goes in `docs/features/chat-first-hospitality/kill-test.md`. If the decision is stop, the chat toggle is removed from prod and the run returns to the Owner.
 3. The dollar ceiling per filled form is not set now. Architect names it as an open input and the first work item's cost lines decide it. The existing daily spend cap stays the only limit until then.
 4. The chat never saves. The form's own save button is the only write (PRD).
 5. The guest drawer's Fill with chat button enters edit mode (UX scenario 6).
@@ -44,7 +44,7 @@ No mirror. Tracking issue #10754 only. Breakdown items carry no tracker referenc
 
 ## Release authorization
 
-No. Prepare and stop. Not reached with `stop-after: decompose`.
+Yes, by the Owner's in-session answer on 2026-11-30, limited to merging the run's milestone PRs (docs, M1, M2, M3) through the repo's normal path: each only after `CI Gate` is `SUCCESS` on its head SHA and a reviewer verdict of pass (score 7 or more) is posted. `gh pr merge <N> --squash --subject "<subject> (#<N>)" --delete-branch`. No manual deploy: CI deploys from `main`. Never merge red, unreviewed or conflicting work, never admin-merge, and stop at the first failed deploy. Any critical review finding stops the run.
 
 ## operate
 
