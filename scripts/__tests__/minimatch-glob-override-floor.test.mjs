@@ -13,8 +13,8 @@ const lockedVersions = (name) =>
   ]);
 
 describe("minimatch / glob CVE override floors (#8122)", () => {
-  it("floors the minimatch 10.x line at 11.0.1 (GHSA-g3hv-75wg-m249)", () => {
-    expect(pkg.pnpm.overrides["minimatch@>=10.0.0 <11.0.1"]).toBe("^11.0.1");
+  it("floors the minimatch 10.x line at 11.0.7 (GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw)", () => {
+    expect(pkg.pnpm.overrides["minimatch@>=10.0.0 <11.0.1"]).toBe("^11.0.7");
     expect(pkg.pnpm.overrides["minimatch@>=10.0.0 <10.2.3"]).toBeUndefined();
   });
 
@@ -24,6 +24,10 @@ describe("minimatch / glob CVE override floors (#8122)", () => {
 
   it("resolves no minimatch 10.x and no glob 9-14.0.1 in the lockfile", () => {
     expect(lockedVersions("minimatch").filter(([maj]) => maj === 10)).toEqual([]);
+    const vulnerable = lockedVersions("minimatch").filter(
+      ([maj, min, pat]) => maj === 11 && min === 0 && pat < 7
+    );
+    expect(vulnerable).toEqual([]);
     const bad = lockedVersions("glob").filter(
       ([maj, min, pat]) => maj >= 9 && (maj < 14 || (maj === 14 && min === 0 && pat < 2))
     );
