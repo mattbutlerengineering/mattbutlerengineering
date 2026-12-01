@@ -17,10 +17,12 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import { READY_ISSUES_GH_ARGS, readyIssuesFromRestPages } from "./check-ready-label-exclusive.mjs";
+
 const NON_ACTIONABLE_LABELS = ["tracking", "deferred"];
 
-/** "Not started; needs the Owner's go ..." / "needs the Owner's go ..." */
-const PRECONDITION_RE = /not started[,;:]?\s*needs|needs the owner'?s go/i;
+/** "... needs the Owner's go ..." (e.g. "Not started; needs the Owner's go before it is labelled `ready`"). */
+const PRECONDITION_RE = /needs the owner'?s go/i;
 
 /** True if `issue` carries `labelName` (supports `["x"]` or `[{name:"x"}]`). */
 function hasLabel(issue, labelName) {
@@ -68,23 +70,8 @@ export function filterActionableReady(issues) {
 // ---------------------------------------------------------------------------
 
 function listReadyIssues() {
-  const raw = execFileSync(
-    "gh",
-    [
-      "api",
-      "repos/mattbutlerengineering/mattbutlerengineering/issues",
-      "-X",
-      "GET",
-      "-f",
-      "labels=ready",
-      "-f",
-      "state=open",
-      "-f",
-      "per_page=100",
-    ],
-    { encoding: "utf8" }
-  );
-  return JSON.parse(raw);
+  const raw = execFileSync("gh", READY_ISSUES_GH_ARGS, { encoding: "utf8" });
+  return readyIssuesFromRestPages(JSON.parse(raw));
 }
 
 function runCheck() {

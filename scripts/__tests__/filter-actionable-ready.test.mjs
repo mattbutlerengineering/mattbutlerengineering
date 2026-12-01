@@ -36,6 +36,11 @@ describe("nonActionableReason", () => {
     const body = "The venue owner asked for a dark-mode toggle.";
     expect(nonActionableReason(makeIssue({ body }))).toBeNull();
   });
+
+  it("does not flag a generic 'not started; needs X' body with no Owner-gating precondition", () => {
+    const body = "Not started; needs QA sign-off before we can ship.";
+    expect(nonActionableReason(makeIssue({ body }))).toBeNull();
+  });
 });
 
 describe("filterActionableReady", () => {
