@@ -1,68 +1,5 @@
 ## 2026-11-17
 
-**queueEfficiency:** composite 0.912 (baseline n/a) — healthy
-**Difficulty distribution:** size:xs:17, size:xl:10, size:s:25, size:m:14, size:l:10
-**Issues filed:** 0
-
-## 2026-11-17 — progress-tracker
-
-### Metrics
-
-| Metric                                         | Value                                                                                           |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Created (7d, audit+ci-fix)                     | 45 (audit 20, ci-fix 25)                                                                        |
-| Closed (7d, audit+ci-fix)                      | 40 (audit 18, ci-fix 22)                                                                        |
-| Closure Rate                                   | 88.9% — green                                                                                   |
-| Time-to-Close (mean)                           | ~73.9h — red (audit 132.2h, ci-fix 26.2h; priority order explains the split)                    |
-| Agent Success                                  | n/a (0 has-pr / 0 agent-failed open at snapshot time)                                           |
-| CI Pass (main, last 20 runs, skipped excluded) | 14/14 = 100% — green                                                                            |
-| Queue (ready)                                  | 1 (#8994, blocked on human merge of #8995) — green                                              |
-| Stale (ready>7d)                               | 0 — green                                                                                       |
-| Blocked (agent-failed)                         | 0 — green                                                                                       |
-| Skipped (agent-skip)                           | 0 — green                                                                                       |
-| Daily Spend (attributed)                       | $0 today; 3 queue-worker sessions dispatched this run, cost_usd not yet recorded                |
-| 7d Spend (attributed)                          | $2.44 + 1,705,947 tokens across 15 queue-worker sessions with unknown cost (#5885 gap persists) |
-| Cost/Issue                                     | ≥$0.06 (floor only — most queue-worker rows lack cost_usd)                                      |
-
-### Patterns
-
-- **Production incident today:** commit 1656784 (#8992) failed post-deploy smoke tests; auto-rollback opened PR #8995. Gated it through this run's review (universal 10/10 + both matched specialists, all pass) but the merge itself was denied by the auto-mode classifier (expected, #6125) — posted the verdict comment and left it "reviewed, green, awaiting human merge." Pushed a notification to the Owner.
-- ci-fix issues close far faster (26h) than audit issues (132h), which is priority-by-design (ci-fix > audit), not a new regression — pulls the combined mean into the red band. No 3-day-consistent pattern confirmed in this log yet, so no meta-improvement issue filed for it this run.
-- CI on `main` fully green (100%, 14/14 non-skipped) over the last 20 runs — stable.
-- Queue is healthy and empty of leaks: `reconcile-issue-states.mjs check` found 0 has-pr leaks, 4 stateless issues (#8988, #8846, #8781, #8691); #8988 was well-specified enough to promote into this run's batch, the two flaky-CI issues (#8846, #8781) were left stateless — both are open-ended flake investigations, a poor fit for a single 45-minute TDD worker without being decomposed first.
-- Cost-attribution gap (#5885) persists: 52/67 `metrics/queue-telemetry.jsonl` rows still lack `cost_usd`; `agentCost` sensor reports tokens but "cost unknown" for queue workers.
-
-### Recommendations
-
-- Owner: merge #8995 by hand to restore production (already pushed as a notification).
-- Consider filing a decompose-first task for the two flaky-workflow issues (#8846 E2E Screenshots 49% failures, #8781 Apps Visual Regression 51.5% failures) rather than leaving them stateless indefinitely — they're well past "new."
-
-### Skipped Issues
-
-None (`agent-skip` is empty).
-
-## 2026-11-17 — mbe-ui-quality
-
-- **State:** `state.mjs checkout` source `main` — `ui-quality/ledger` did not exist on `origin` and was recreated from `origin/main` @ 94c3cb2. No merge, no conflicts (`merged_main: null`, `resolved: []`).
-- **Builds:** all green — `@mbe/cli...`, `@mattbutlerengineering/rialto`, and all three apps (`@mbe/marketing`, `@mbe/rialto-web`, `@mbe/hospitality`). No `unreachable:build` rows.
-- **Routes:** 9 due / 9 captured / 9 audited (marketing 8, rialto-web 1; hospitality planned 0 — the capture run skipped with "no hospitality routes planned"). 25 rows `unreachable:auth`, never captured. **Unjudged: 0. Dropped tells: 0.**
-- **Browser:** resolved (`/opt/pw-browsers/chromium_headless_shell-1243/...`). No `blocker: no-browser`.
-- **Mechanical findings:** 1 — `bugs/failed-request` on marketing `status` (3 same-origin probes aborted: `/`, `/hospitality/`, `/rialto/`, all `net::ERR_ABORTED`). Same finding as 2026-11-16, already in the ledger, so the plan skipped it. Worth repeating: the page paints all six targets "Operational · Latency: 17ms" while those three probes never completed — the green state is not evidence the probe succeeded.
-- **Judged findings:** 2 raised, both `agent-built/gray-card-border` (marketing `ai-health`, marketing `metrics`). On `ai-health` the size:\*, PR-category and 18 Sensor-Status list rows are each their own 1px outlined box holding a second bordered pill; on `metrics` the five Behavioral-Gates cards each hold a bordered `Pass` pill and the ~20 Recent-AI-Changes entries are separately outlined boxes, while the History table below them uses no per-row border at all. Both **dropped by the plan** under the `stale` calibration stamp, as designed.
-- **Calibration stamp: `stale`.** `calibration-status --model-id claude-opus-5` exited 3; `rate.mjs pairs --calibration` exited 0 but wrote no plan — `docs/ui-quality/calibration.json` still has 0 labelled pairs (Verify-owned: Matt labels ≥ 10 pairs once). Logged, not retried. Re-queried after: still `stale`, so rating proceeded under the "exit 3 that calibration could not clear" branch. **Fourth consecutive fire blocked on this; every agent-built finding stays suppressed until the set is labelled.**
-- **Rating:** 8 pairs judged and recorded (`rate.mjs record`: marketing 0.42, rialto-web 5). The rialto-web hero fold beat both the Chakra and Mantine button-docs references; marketing `shipped` tied Mantine's home; marketing `metrics` and the 404 lost every pair against shadcn and Mantine.
-- **FILING RAN NORMALLY — the 2026-11-16 block is cleared.** `findings.mjs plan` exited 0: the six issues that triggered escalation #8959 (#8883–#8888) no longer carry the `ui-quality` label, and #8959 itself is closed. 40 `ui-quality`-labelled issues read (single page, `hasNextPage: false`); all 40 closed; the only three not in the findings ledger are the three closed escalation issues (#7477, #7908, #8959). 37/37 ledger issue states fetched, all `closed`.
-- **Issues:** 0 created, 0 reopened, 0 commented. Plan was 1 `skip`, 0 `create`, 0 `adopt`. No escalation file written.
-- **Seeds:** 0 appended to `docs/backlog.md`.
-- **Checkpoint:** `chore(ui-quality): checkpoint 2026-11-17` committed on `ui-quality/ledger` and pushed (new branch on `origin`).
-- **Fix PR:** none — no action carried `fix_pr_candidate: true` (the single planned action was a `skip`).
-- **P1 breaches escalated:** 0 — `label:ui-quality:p1 is:open` returned 0 issues; `p1-age.mjs` reported 0 of 0 older than 7 days.
-- **Coverage before this fire:** 100% (136/136 routes), not provisional.
-- **Pipeline bugs:** none.
-- **Observed but not filable (no rubric v1 tell covers it):** marketing `metrics` renders its full ~130-row history table inline at 8022px tall with no pagination or collapse — a usability problem, not a tell. The rialto-web component routes carrying the 375px overflow/overlap observations from 2026-11-15/16 were not due this fire, so none of those could be re-confirmed.
-
-## 2026-11-17
-
 **Sensors:** 17/18 available (status: Healthy — ACMM L5 73/84, CI 100% (23/23), mutationScore 99.07% PASS, queueEfficiency composite 0.918)
 **Sentry triage:** skipped — Sentry MCP auth expired (re-authorization required)
 **Regressions:** 0 detected, 0 issues created
@@ -1346,3 +1283,15 @@ Of 17 `ready` issues: 1 `blocked`, 2 `tracking`/ledger issues, 8 (`#10478`-`#104
 - **Coverage before this fire:** 100% (146/146).
 - **Seen outside the rubric (no tell fits it, so nothing was filed; a human should decide):** at 375px, the rialto-web demo cookie-consent banner squeezes its message to one word per line, and the banner overlaps form fields and buttons on `demos/login`, `signup`, `session-expired`, `auth-flow`, `drivers/*`, `teams/new`, `telemetry` and `layouts`. At 375px `components/navbar`, the navbar demo escapes its container and covers the page title.
 - No blockers, no stopped filing, no pipeline bugs.
+
+## 2026-12-01
+
+**Sensors:** 18/19 available (queueEfficiency: query failed — spawnSync ETIMEDOUT, transient; metric itself still fresh at 0.8d per metricsFreshness)
+**Regressions:** 0 detected by sensor-report, 0 issues created — but this fire's own output surfaced 2 root-causable bugs outside the sensor report, fixed per fix-protocol.md rather than ticketed
+**Fix PRs opened (mbe-learning-loop):** 1/2 — PR #10844 "fix(scripts): persist regression-tunables.json across ephemeral checkouts (mbe-learning-loop)". Root cause: `.github/regression-tunables.json` was absent from `DURABLE_OUTSIDE` in `scripts/metrics-store.mjs`, so `persist-metrics.mjs` silently dropped the threshold-tuner's own regression-threshold writes on every ephemeral checkout (same class as #4801's `auto-qa-tuning.json` fix) — found when this fire's own Step 5 tuner run left the file dirty and uncommitted. Reviewed (`reviewer` pass 9/10), handed to `reviewed-merge.yml` via the `reviewed` label; not merged by this routine.
+
+A second finding on the same branch — this PR's own `Build` job failing `pnpm audit --audit-level=high` on a freshly-published high-severity minimatch advisory (GHSA-cf2h-pxjq-68xw) reachable via `tools/mutation-testing`'s stryker-mutator deps — was root-caused and fixed (bumping the existing CVE-override's target `^11.0.1`→`^11.0.7` per gotchas-dependencies.md), but while in review `mbe-feature-drain` independently landed the byte-identical fix first (main@0c580074d, PR #10846). The fix-protocol's own "check again immediately before opening/pushing" step caught this: the duplicate commit was dropped from #10844 (fresh branch off current `main`, cherry-pick the surviving commit, merge `main` back in — no force-push, since the harness blocks that as destructive), re-reviewed, and #10844 now holds only the regression-tunables fix. Counts toward this fire's 2-fix-PR budget as 1 opened PR, not 2, since the duplicate commit never shipped as its own PR.
+**Verifications:** 5 checked, 1 verified (#10839 CI pass rate recovered to 100%), 0 failed/reopened, 4 skipped (insufficient run count or no matching verifier)
+**Sentry triage:** skipped — stored MCP access token expired, needs re-authorization (not a repo-fixable regression)
+**Skill proposals:** n/a (Tuesday; weekly session-log analysis runs Fridays)
+**Threshold notes:** auto-tuner applied 3 adjustments from the 48h verification pass — `ci-fix` threshold 1.322→1.297 (high-fp-rate), `bug` threshold 0.9→0.853 (high-fp-rate), `ci.ci_pass_rate_drop` 6→6.5 (regression-false-positive). No manual loosening needed beyond this.
