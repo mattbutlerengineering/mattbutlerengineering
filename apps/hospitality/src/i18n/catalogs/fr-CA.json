@@ -35,7 +35,8 @@
       "newReservation": "6 pour les Garcia vendredi à 19 h, près de la fenêtre",
       "walkIn": "Groupe de 4, sans nom",
       "editReservation": "Déplacez-la à 20 h et notez une allergie aux noix",
-      "guest": "Le téléphone d'Ana est le 555 0142, elle est végétarienne"
+      "guest": "Le téléphone d'Ana est le 555 0142, elle est végétarienne",
+      "bookingRules": "Pas plus de 14 jours à l'avance, groupes jusqu'à 10"
     },
     "fields": {
       "guestId": "Client",
@@ -54,7 +55,12 @@
       "email": "Courriel",
       "phone": "Téléphone",
       "tags": "Étiquettes",
-      "dietaryRestrictions": "Restrictions alimentaires"
+      "dietaryRestrictions": "Restrictions alimentaires",
+      "daysAhead": "Jours à l'avance",
+      "noticeHours": "Préavis minimal",
+      "largestParty": "Plus grand groupe en ligne",
+      "pacingCovers": "Plafond de cadence",
+      "pacingMinutes": "Fenêtre de cadence"
     },
     "newReservation": {
       "partySize": "La taille du groupe doit être un nombre entier de 1 à 8.",

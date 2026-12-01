@@ -55,6 +55,7 @@ function fakeApi(overrides: { search?: AnyFn; slots?: AnyFn } = {}): FormFillCon
 
 function setup(api: FormFillContext["api"] = fakeApi(), extra: Partial<FormFillContext> = {}) {
   const ctx: FormFillContext = {
+    form: "newReservation",
     api,
     venueId: "venue-1",
     timeZone: "America/Los_Angeles",
@@ -234,5 +235,18 @@ describe("the demo: 6 for the Garcias Friday at 7, window", () => {
       ok: true,
       patch: { form: "newReservation", data: { guestId: "g-ana", tableId: "t1" } },
     });
+  });
+});
+
+describe("tools for the availability forms", () => {
+  it("offers only propose_form_patch: no guest or slot lookups", () => {
+    const tools = createFormFillTools({
+      form: "bookingRules",
+      api: fakeApi(),
+      venueId: "venue-1",
+      draft: {},
+      log: { info: vi.fn(), error: vi.fn() } as unknown as FormFillContext["log"],
+    });
+    expect(Object.keys(tools)).toEqual(["propose_form_patch"]);
   });
 });

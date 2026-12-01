@@ -74,8 +74,29 @@ type GenFormFillBody = z.infer<typeof GenFormFillBodySchema>;
 /** A guest's stored contact data never goes to the model, even when it sits in the form. */
 const CONTACT_FIELDS: readonly string[] = ["guestEmail", "guestPhone", "email", "phone"];
 
-/** Short on purpose: it is paid for on every turn. */
+/** The role line and the rules that belong to one form. Short on purpose: paid for every turn. */
+function formGuide(form: string): { intro: string; rules: string[] } {
+  if (form === "bookingRules") {
+    return {
+      intro:
+        "You help a restaurant manager fill in the venue's booking rules form by chat. Be brief.",
+      rules: [
+        "- Days ahead and notice are whole numbers (days, hours). Party size is the largest party that can book online. Pacing is the most covers that may start in a window of pacingMinutes; a window needs a cover cap.",
+        '- To clear a rule ("no limit", "remove it"), set that field to an empty string.',
+      ],
+    };
+  }
+  return {
+    intro: "You help restaurant staff fill in a reservation form by chat. Be brief.",
+    rules: [
+      "- Never fill a guest field from memory: call search_guests first and use only an id it returned. If it finds more than one guest, ask which one (name and visit count) and fill no guest field yet.",
+      "- On the newReservation form, call list_open_slots before proposing a startTime and use only a time it listed.",
+    ],
+  };
+}
+
 function formFillSystemPrompt(parsed: GenFormFillBody): string {
+  const guide = formGuide(parsed.form);
   // Only this form's own fields reach the prompt: the draft is client-supplied.
   const allowed = formFillFields(parsed.form);
   const draft = Object.entries(parsed.draft)
@@ -84,7 +105,7 @@ function formFillSystemPrompt(parsed: GenFormFillBody): string {
     .join(", ");
   const tables = parsed.tables.map((t) => `${t.id}=${t.name} (seats ${t.capacity})`).join("; ");
   return [
-    "You help restaurant staff fill in a reservation form by chat. Be brief.",
+    guide.intro,
     `Form: ${parsed.form}. Form now: ${draft || "(nothing yet)"}.`,
     parsed.date ? `Service day on the form: ${parsed.date}.` : "",
     parsed.timeZone ? `Venue time zone: ${parsed.timeZone}.` : "",
@@ -94,8 +115,7 @@ function formFillSystemPrompt(parsed: GenFormFillBody): string {
     `- Take values only from the staff member's own words, then call ${PROPOSE_FORM_PATCH_TOOL} for this form. Call it at most once per turn.`,
     "- Never invent a value. If the words leave a field unclear or missing, ask ONE short question instead of guessing.",
     "- Leave fields the staff member did not mention out of the patch; do not repeat values already in the form.",
-    "- Never fill a guest field from memory: call search_guests first and use only an id it returned. If it finds more than one guest, ask which one (name and visit count) and fill no guest field yet.",
-    "- On the newReservation form, call list_open_slots before proposing a startTime and use only a time it listed.",
+    ...guide.rules,
     "- You only fill the form. Staff review it and press the form's own save button; never say it is saved.",
     "- After the tool call, confirm in one short sentence what you filled in.",
   ]
@@ -132,6 +152,7 @@ export const genFormFillRoutes = createGenRoute({
       getAccessToken: () => token,
     });
     return createFormFillTools({
+      form: parsed.form,
       api,
       venueId: parsed.venueId,
       timeZone: parsed.timeZone,

@@ -212,6 +212,31 @@ describe("POST /api/gen/form-fill", () => {
     expect(prompt).not.toMatch(/\bemail=|\bphone=/);
   });
 
+  it("prompts the booking rules form for a manager and offers no guest or slot tools", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
+    await app.inject({
+      method: "POST",
+      url: URL_,
+      payload: {
+        ...body,
+        form: "bookingRules",
+        draft: { daysAhead: "30", noticeHours: "" },
+        messages: [{ role: "user", content: "no more than 14 days ahead" }],
+      },
+    });
+    const call = vi.mocked(streamText).mock.calls[0]![0] as {
+      tools: Record<string, unknown>;
+      instructions: unknown;
+    };
+    expect(Object.keys(call.tools)).toEqual(["propose_form_patch"]);
+    const prompt = JSON.stringify(call.instructions);
+    expect(prompt).toContain("booking rules");
+    expect(prompt).toContain("daysAhead=30");
+    expect(prompt).not.toContain("reservation form");
+    expect(prompt).not.toContain("search_guests");
+    expect(prompt).not.toContain("list_open_slots");
+  });
+
   it("streams a validated patch as one form_patch line", async () => {
     const patch = { form: "newReservation", data: { partySize: "6" } };
     vi.mocked(streamText).mockReturnValueOnce({
@@ -319,5 +344,31 @@ describe("proposeFormPatch", () => {
       ok: true,
       patch: { form: "newReservation", data: { partySize: "6", startTime: "19:00" } },
     });
+  });
+});
+
+describe("proposeFormPatch for the booking rules form", () => {
+  it("accepts whole numbers in range and an empty string that clears a rule", () => {
+    expect(
+      proposeFormPatch({
+        form: "bookingRules",
+        data: { daysAhead: "30", noticeHours: "", largestParty: "12", pacingCovers: "20" },
+      }).ok
+    ).toBe(true);
+  });
+
+  it.each([
+    ["daysAhead", "731"],
+    ["daysAhead", "-1"],
+    ["noticeHours", "2.5"],
+    ["largestParty", "0"],
+    ["pacingCovers", "abc"],
+    ["pacingMinutes", "4"],
+  ])("refuses %s = %s", (field, value) => {
+    expect(proposeFormPatch({ form: "bookingRules", data: { [field]: value } }).ok).toBe(false);
+  });
+
+  it("refuses a field that belongs to another form", () => {
+    expect(proposeFormPatch({ form: "bookingRules", data: { partySize: "4" } }).ok).toBe(false);
   });
 });

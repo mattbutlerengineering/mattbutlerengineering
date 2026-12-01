@@ -57,6 +57,11 @@ const FIELD_LABEL_KEYS = {
   phone: "formChat.fields.phone",
   tags: "formChat.fields.tags",
   dietaryRestrictions: "formChat.fields.dietaryRestrictions",
+  daysAhead: "formChat.fields.daysAhead",
+  noticeHours: "formChat.fields.noticeHours",
+  largestParty: "formChat.fields.largestParty",
+  pacingCovers: "formChat.fields.pacingCovers",
+  pacingMinutes: "formChat.fields.pacingMinutes",
 } as const;
 
 /** A stable getter for the newest `value`, safe to call from callbacks that outlive a render. */

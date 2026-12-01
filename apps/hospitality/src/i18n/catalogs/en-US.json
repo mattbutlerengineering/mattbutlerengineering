@@ -34,7 +34,8 @@
       "newReservation": "6 for the Garcias Friday at 7, window",
       "walkIn": "Party of 4, no name",
       "editReservation": "Move it to 8 pm and note a nut allergy",
-      "guest": "Ana's phone is 555 0142, she's vegetarian"
+      "guest": "Ana's phone is 555 0142, she's vegetarian",
+      "bookingRules": "No more than 14 days ahead, parties up to 10"
     },
     "fields": {
       "guestId": "Guest",
@@ -53,7 +54,12 @@
       "email": "Email",
       "phone": "Phone",
       "tags": "Tags",
-      "dietaryRestrictions": "Dietary restrictions"
+      "dietaryRestrictions": "Dietary restrictions",
+      "daysAhead": "Days ahead",
+      "noticeHours": "Minimum notice",
+      "largestParty": "Largest party online",
+      "pacingCovers": "Pacing cap",
+      "pacingMinutes": "Pacing window"
     },
     "newReservation": {
       "partySize": "Party size must be a whole number from 1 to 8.",

@@ -32,6 +32,15 @@ const day = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date like 2026-12-04")
   .refine(isRealDay, "must be a real calendar date like 2026-12-04");
 const text = (max: number) => z.string().max(max);
+/** A whole number in range, or "" to clear the rule (the form's "not set"). */
+const optionalCount = (min: number, max: number) =>
+  z
+    .string()
+    .regex(/^\d*$/, "must be a whole number, or empty to clear it")
+    .refine(
+      (v) => v === "" || (Number(v) >= min && Number(v) <= max),
+      `must be between ${min} and ${max}`
+    );
 
 const OCCASIONS = ["birthday", "anniversary", "business", "date_night", "other", "none"] as const;
 const SEATINGS = ["booth", "patio", "bar", "window", "quiet", "no_preference"] as const;
@@ -77,7 +86,36 @@ const FORM_FIELDS = {
     tags: text(200),
     dietaryRestrictions: text(200),
   },
+  // Availability > Booking rules. Ranges mirror `LIMITS` in the client's `booking-rules.ts`.
+  bookingRules: {
+    daysAhead: optionalCount(0, 730),
+    noticeHours: optionalCount(0, 720),
+    largestParty: optionalCount(1, 100),
+    pacingCovers: optionalCount(1, 1000),
+    pacingMinutes: optionalCount(5, 240),
+  },
 } as const;
+
+/** What the model is told each form's fields mean. Only the current form's line is sent. */
+const FORM_FIELD_HELP: Record<FormName, string> = {
+  newReservation:
+    "guestId, guestName, guestEmail, guestPhone, partySize (1-8), date (YYYY-MM-DD), startTime (24-hour HH:mm), tableId, occasion, seatingPreference. occasion: birthday, anniversary, business, date_night, other, none. seatingPreference: booth, patio, bar, window, quiet, no_preference.",
+  walkIn:
+    "guestId, guestName, partySize (1-8), tableId, occasion, seatingPreference. occasion: birthday, anniversary, business, date_night, other, none. seatingPreference: booth, patio, bar, window, quiet, no_preference.",
+  editReservation:
+    "startTime, endTime (HH:mm), partySize, tableId, notes, occasion, seatingPreference. occasion: birthday, anniversary, business, date_night, other, none. seatingPreference: booth, patio, bar, window, quiet, no_preference.",
+  guest: "name, email, phone, notes, tags and dietaryRestrictions (comma lists).",
+  bookingRules:
+    "daysAhead (0-730 days a guest can book ahead), noticeHours (0-720 hours of notice), largestParty (1-100, the largest party that can book online), pacingCovers (1-1000, most covers that may start in one window), pacingMinutes (5-240, the pacing window; needs pacingCovers). An empty string clears a rule.",
+};
+
+/** The forms whose staff member is picking a guest and a time: they get the lookup tools. */
+const RESERVATION_FORMS: readonly FormName[] = [
+  "newReservation",
+  "walkIn",
+  "editReservation",
+  "guest",
+];
 
 export type FormName = keyof typeof FORM_FIELDS;
 
@@ -115,6 +153,8 @@ export const PROPOSE_FORM_PATCH_TOOL = "propose_form_patch";
 
 /** What the tools need from the request. Every API call is a GET with the caller's own token. */
 export interface FormFillContext {
+  /** The form being filled: it decides which lookups the model gets. */
+  readonly form: FormName;
   readonly api: ApiClient;
   readonly venueId: string;
   readonly timeZone?: string | undefined;
@@ -174,7 +214,7 @@ export function createFormFillTools(ctx: FormFillContext): ToolSet {
     latestMatchCount: undefined,
     slots: new Map(),
   };
-  return {
+  const lookups: ToolSet = {
     search_guests: tool({
       description:
         "Find guests by name. Returns up to 5 matches with id, name and visit count. Use it before filling any guest field; if more than one guest matches, ask the staff member which one.",
@@ -222,6 +262,9 @@ export function createFormFillTools(ctx: FormFillContext): ToolSet {
         }
       },
     }),
+  };
+  return {
+    ...(RESERVATION_FORMS.includes(ctx.form) ? lookups : {}),
     [PROPOSE_FORM_PATCH_TOOL]: tool({
       description:
         "Fill fields on the current form with values the staff member stated. Call at most once per turn, only with values they gave. Never guess.",
@@ -229,9 +272,7 @@ export function createFormFillTools(ctx: FormFillContext): ToolSet {
         form: z.enum(FORM_NAMES),
         data: z
           .record(z.string(), z.string())
-          .describe(
-            "Field name to value, all strings. newReservation: guestId, guestName, guestEmail, guestPhone, partySize (1-8), date (YYYY-MM-DD), startTime (24-hour HH:mm), tableId, occasion, seatingPreference. walkIn: guestId, guestName, partySize (1-8), tableId, occasion, seatingPreference. editReservation: startTime, endTime (HH:mm), partySize, tableId, notes, occasion, seatingPreference. guest: name, email, phone, notes, tags and dietaryRestrictions (comma lists). occasion: birthday, anniversary, business, date_night, other, none. seatingPreference: booth, patio, bar, window, quiet, no_preference."
-          ),
+          .describe(`Field name to value, all strings. ${FORM_FIELD_HELP[ctx.form]}`),
       }),
       execute: async (input) => {
         const proposal = proposeFormPatch(input);
