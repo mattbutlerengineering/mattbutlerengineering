@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation } from "react-router";
-import { Button, ConfirmDialog, Skeleton, Text } from "@mattbutlerengineering/rialto";
+import { Link, useLocation, useNavigate } from "react-router";
+import { Button, Card, ConfirmDialog, Skeleton, Text } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, Schedule } from "@mbe/types";
 import {
   availabilityPath,
@@ -38,6 +38,7 @@ export function AvailabilitySeasonalListPage() {
   const scope = useAvailabilityScope();
   const { from } = readAvailabilityAddress(useLocation());
   const address = (target: Target) => availabilityPath({ ...target, ...(from && { from }) });
+  const navigate = useNavigate();
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
 
@@ -46,16 +47,11 @@ export function AvailabilitySeasonalListPage() {
       <PageHeader
         title={t("availabilityHub.routes.seasonalHours")}
         aside={
-          <div className={styles.links}>
-            <Link to={address({ view: "hub" })} className={styles.link}>
-              {t("availabilityHub.seasonal.back")}
-            </Link>
-            {scope.isManager && (
-              <Link to={address({ view: "seasonal", screen: "new" })} className={styles.link}>
-                {t("availabilityHub.seasonal.add")}
-              </Link>
-            )}
-          </div>
+          scope.isManager && (
+            <Button onClick={() => navigate(address({ view: "seasonal", screen: "new" }))}>
+              {t("availabilityHub.seasonal.add")}
+            </Button>
+          )
         }
       />
       <SeasonalBody scope={scope} address={address} />
@@ -107,6 +103,7 @@ interface ListProps extends BodyProps {
 
 function SeasonalList({ venueId, state, scope, address }: ListProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { config } = state;
   const usage = useUsageText(config);
   const saver = useScheduleSave();
@@ -159,9 +156,14 @@ function SeasonalList({ venueId, state, scope, address }: ListProps) {
         </ul>
       )}
       {canCompare && scope.isManager && (
-        <Link to={address({ view: "seasonal", screen: "compare" })} className={styles.link}>
-          {t("availabilityHub.seasonal.compare")}
-        </Link>
+        <div>
+          <Button
+            variant="secondary"
+            onClick={() => navigate(address({ view: "seasonal", screen: "compare" }))}
+          >
+            {t("availabilityHub.seasonal.compare")}
+          </Button>
+        </div>
       )}
       <ConfirmDialog
         open={deleting !== null}
@@ -197,52 +199,46 @@ function SeasonalItem(props: ItemProps) {
   const reasonId = useId();
   const name = scheduleNameText(schedule.name, t);
   return (
-    <li className={styles.item}>
-      <div className={styles.name}>
-        <Text as="span" variant="body" color="primary">
-          {name}
-        </Text>
-        <Text as="span" variant="caption" color="secondary">
-          {where}
-        </Text>
-      </div>
-      {editable && (
-        <div className={styles.actions}>
-          <Link
-            to={address({ view: "seasonal", screen: "edit", scheduleId: schedule.id })}
-            className={styles.link}
-            aria-label={t("availabilitySchedules.editNamed", { name })}
-          >
-            {t("availabilitySchedules.edit")}
-          </Link>
-          <Link
-            to={address({ view: "seasonal", screen: "new", copy: schedule.id })}
-            className={styles.link}
-            aria-label={t("availabilitySchedules.duplicateNamed", { name })}
-          >
-            {t("availabilitySchedules.duplicate")}
-          </Link>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!unused}
-            aria-describedby={unused ? undefined : reasonId}
-            aria-label={t("availabilitySchedules.deleteNamed", { name })}
-            onClick={onDelete}
-          >
-            {t("availabilitySchedules.delete")}
-          </Button>
-        </div>
-      )}
-      {editable && !unused && (
-        <Text id={reasonId} as="p" variant="caption" color="secondary" className={styles.reason}>
-          {rulesOnly === null
-            ? t("availabilityHub.seasonal.cantDelete", { where })
-            : t("availabilityHub.seasonal.cantDeleteRules", {
-                where: t("availabilitySchedules.usedByRules", { count: rulesOnly }),
-              })}
-        </Text>
-      )}
+    <li>
+      <Card variant="flat" title={name} subtitle={where} className={styles.item}>
+        {editable && (
+          <div className={styles.actions}>
+            <Link
+              to={address({ view: "seasonal", screen: "edit", scheduleId: schedule.id })}
+              className={styles.link}
+              aria-label={t("availabilitySchedules.editNamed", { name })}
+            >
+              {t("availabilitySchedules.edit")}
+            </Link>
+            <Link
+              to={address({ view: "seasonal", screen: "new", copy: schedule.id })}
+              className={styles.link}
+              aria-label={t("availabilitySchedules.duplicateNamed", { name })}
+            >
+              {t("availabilitySchedules.duplicate")}
+            </Link>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!unused}
+              aria-describedby={unused ? undefined : reasonId}
+              aria-label={t("availabilitySchedules.deleteNamed", { name })}
+              onClick={onDelete}
+            >
+              {t("availabilitySchedules.delete")}
+            </Button>
+          </div>
+        )}
+        {editable && !unused && (
+          <Text id={reasonId} as="p" variant="caption" color="secondary" className={styles.reason}>
+            {rulesOnly === null
+              ? t("availabilityHub.seasonal.cantDelete", { where })
+              : t("availabilityHub.seasonal.cantDeleteRules", {
+                  where: t("availabilitySchedules.usedByRules", { count: rulesOnly }),
+                })}
+          </Text>
+        )}
+      </Card>
     </li>
   );
 }

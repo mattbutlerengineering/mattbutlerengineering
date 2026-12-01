@@ -76,18 +76,6 @@ function regularServices(config: AvailabilityConfig, serviceDate: string): RailN
     }));
 }
 
-function seasonalSchedules(config: AvailabilityConfig, serviceDate: string): RailNode[] {
-  return visibleSchedules(config, serviceDate)
-    .filter((s) => !s.isRegular)
-    .map((s) => ({
-      id: `schedule:${s.id}`,
-      label: { text: s.name },
-      // Until the seasonal editor has its own address (#9944 S2a) a schedule opens the list: the
-      // edit address today drops the schedule, so every schedule would share one link.
-      to: availabilityPath({ view: "seasonal" }),
-    }));
-}
-
 const withResource = (node: RailNode): RailNode => {
   const resource = resourceForAddress(node.to);
   const children = node.children?.map(withResource);
@@ -116,7 +104,6 @@ function railGroups(input: RailInput): RailGroup[] {
           id: "seasonal",
           label: { key: "availabilityHub.routes.seasonalHours" },
           to: availabilityPath({ view: "seasonal" }),
-          children: config ? seasonalSchedules(config, serviceDate) : [],
         },
       ]
     : [];

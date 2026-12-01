@@ -109,13 +109,16 @@ describe("AvailabilitySeasonalListPage", () => {
     vi.clearAllMocks();
   });
 
-  it("is headed Seasonal hours, takes focus there, and links back to Availability", () => {
+  it("is headed Seasonal hours and takes focus there, with no Back link (the breadcrumb is the way back)", () => {
     renderPage(scopeOf());
     expect(screen.getByRole("heading", { level: 1, name: "Seasonal hours" })).toHaveFocus();
-    expect(screen.getByRole("link", { name: "Back to Availability" })).toHaveAttribute(
-      "href",
-      "/availability"
-    );
+    expect(screen.queryByRole("link", { name: /Back to/ })).not.toBeInTheDocument();
+  });
+
+  it("shows each set of hours as a card headed by its name", () => {
+    renderPage(scopeOf());
+    expect(screen.getByRole("heading", { level: 3, name: "Weeknight" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Spare" })).toBeInTheDocument();
   });
 
   it("says where each set of hours is used, and lists no regular week", () => {
@@ -136,10 +139,17 @@ describe("AvailabilitySeasonalListPage", () => {
       "href",
       "/availability/seasonal/new?copy=wk"
     );
-    expect(screen.getByRole("link", { name: "Add seasonal hours" })).toHaveAttribute(
-      "href",
-      "/availability/seasonal/new"
-    );
+  });
+
+  it("adds a set from the primary Button in the header, for a Manager only", () => {
+    const router = renderPage(scopeOf());
+    fireEvent.click(screen.getByRole("button", { name: "Add seasonal hours" }));
+    expect(router.state.location.pathname).toBe("/availability/seasonal/new");
+  });
+
+  it("offers a Host no Add button", () => {
+    renderPage(scopeOf({ isManager: false }));
+    expect(screen.queryByRole("button", { name: "Add seasonal hours" })).not.toBeInTheDocument();
   });
 
   it("disables Delete for hours in use, with the reason as visible text tied to the button", () => {
@@ -195,12 +205,10 @@ describe("AvailabilitySeasonalListPage", () => {
     await waitFor(() => expect(offerUndo).toHaveBeenCalledTimes(1));
   });
 
-  it("shows the compare link when two sets of hours run one service", () => {
-    renderPage(scopeOf());
-    expect(screen.getByRole("link", { name: "Edit one service across all hours" })).toHaveAttribute(
-      "href",
-      "/availability/seasonal/compare"
-    );
+  it("shows the compare secondary Button when two sets of hours run one service", () => {
+    const router = renderPage(scopeOf());
+    fireEvent.click(screen.getByRole("button", { name: "Edit one service across all hours" }));
+    expect(router.state.location.pathname).toBe("/availability/seasonal/compare");
   });
 
   it("shows the empty sentence and no compare link with regular hours only", () => {
@@ -208,16 +216,8 @@ describe("AvailabilitySeasonalListPage", () => {
     expect(
       screen.getByText("No seasonal hours. Add hours for a season or a period, such as summer.")
     ).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /across all hours/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /across all hours/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
-  });
-
-  it("keeps the way back to the Availability map on a visit from it", () => {
-    renderPage(scopeOf(), "/availability/seasonal?from=setup");
-    expect(screen.getByRole("link", { name: "Back to Availability" })).toHaveAttribute(
-      "href",
-      "/availability?from=setup"
-    );
   });
 
   it("shows a retry when the hours did not load", () => {

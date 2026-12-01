@@ -13,7 +13,7 @@ import { getSessionLapseCopy } from "../constants/session-lapse-copy.js";
 import { localeRuntime } from "../i18n/runtime.js";
 
 const SESSION_LAPSE_COPY = getSessionLapseCopy(localeRuntime.i18n.t);
-import { DashboardLayout } from "./DashboardLayout.js";
+import { DashboardLayout, ROUTE_LABEL_KEYS } from "./DashboardLayout.js";
 import { PageHeader } from "./PageHeader.js";
 import { ChatPage } from "../pages/ChatPage.js";
 import React from "react";
@@ -526,13 +526,13 @@ describe("DashboardLayout", () => {
       expect(items[1]).toHaveTextContent("Chat");
     });
 
-    it("shows Home > Floor Plan > Details for nested floor-plan route", () => {
+    it("shows Home > Floor Plan > Floor Plan for nested floor-plan route", () => {
       renderLayout("/floor-plans/abc-123");
       const items = screen.getAllByTestId(/^breadcrumb-item-/);
       expect(items).toHaveLength(3);
       expect(items[0]).toHaveTextContent("Home");
       expect(items[1]).toHaveTextContent("Floor Plan");
-      expect(items[2]).toHaveTextContent("Details");
+      expect(items[2]).toHaveTextContent("Floor Plan");
       // Middle item is clickable, last is current page
       expect(items[1]!.querySelector("button")).not.toBeNull();
       expect(items[2]!.querySelector("[aria-current='page']")).not.toBeNull();
@@ -540,18 +540,18 @@ describe("DashboardLayout", () => {
 
     // Every address in the availability-hub route table (architecture.md "Address state").
     it.each([
-      ["/availability", ["Availability"]],
+      ["/availability", ["Availability", "Overview"]],
       ["/availability/hours", ["Availability", "Regular hours"]],
       ["/availability/seasonal", ["Availability", "Seasonal hours"]],
       ["/availability/seasonal/new", ["Availability", "Seasonal hours", "New seasonal hours"]],
       ["/availability/seasonal/sch-1", ["Availability", "Seasonal hours", "Edit seasonal hours"]],
       [
         "/availability/seasonal/compare",
-        ["Availability", "Seasonal hours", "One service across all hours"],
+        ["Availability", "Seasonal hours", "Edit one service across all hours"],
       ],
       ["/availability/special-dates", ["Availability", "Special dates"]],
-      ["/availability/special-dates/new", ["Availability", "Special dates", "Add special dates"]],
-      ["/availability/closures", ["Availability", "Closures"]],
+      ["/availability/closures", ["Availability", "Closures and pauses"]],
+      ["/availability/floor-plans/fp-1", ["Availability", "Where guests sit", "Floor Plan"]],
       ["/availability/calendar", ["Availability", "Calendar"]],
       ["/availability/booking-rules", ["Availability", "Booking rules"]],
       ["/availability/history", ["Availability", "History"]],
@@ -783,5 +783,43 @@ describe("DashboardLayout", () => {
     expect(screen.getByTestId("chat-panel")).toBeInTheDocument();
     const wrapper = screen.getByTestId("chat-panel").closest("[data-chat-wrapper]");
     expect(wrapper).toHaveStyle({ display: "none" });
+  });
+});
+
+describe("ROUTE_LABEL_KEYS covers the routes in main.tsx (ADR-048)", () => {
+  const source = readFileSync(resolve(__dirname, "../main.tsx"), "utf8");
+  const block = source.slice(
+    source.indexOf('path: "availability"'),
+    source.indexOf('path: "help/availability"')
+  );
+  // `map` only redirects to the hub, so it never shows a crumb.
+  const declared = [...block.matchAll(/path: "([^"]+)"/g)]
+    .map((m) => m[1]!)
+    .filter((p) => p !== "map");
+
+  it("labels every availability child route", () => {
+    expect(declared.length).toBeGreaterThan(8);
+    for (const path of declared) {
+      const key = path.replace(/:\w+/g, "*");
+      const known =
+        key in ROUTE_LABEL_KEYS ||
+        `availability/${key}` in ROUTE_LABEL_KEYS ||
+        // `floor-plans/:id` is a record under a section that names itself.
+        key.startsWith("floor-plans");
+      expect(known, `no label for availability/${path}`).toBe(true);
+    }
+  });
+
+  it("has no label for an availability route that does not exist", () => {
+    const children = Object.keys(ROUTE_LABEL_KEYS).filter((k) =>
+      ["seasonal/", "special-dates/"].some((p) => k.startsWith(p))
+    );
+    for (const key of children) {
+      const path = key.replace("*", ":");
+      expect(
+        declared.some((d) => d.replace(/:\w+/g, "*") === key) || path === key,
+        `label ${key} has no route`
+      ).toBe(true);
+    }
   });
 });

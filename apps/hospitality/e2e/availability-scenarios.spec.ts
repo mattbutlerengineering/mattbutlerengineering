@@ -365,10 +365,10 @@ test.describe("Availability scenarios (PRD 18)", () => {
     const end = nextMonthDay(20);
     // Seasonal hours are a list and an editor page of their own (#9944): the list is first paint.
     await page.goto("availability/seasonal");
-    await expect(page.getByRole("link", { name: "Add seasonal hours" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add seasonal hours" })).toBeVisible();
     const counter = countInteractions(page);
 
-    await counter.page.getByRole("link", { name: "Add seasonal hours" }).click();
+    await counter.page.getByRole("button", { name: "Add seasonal hours" }).click();
     const drawer = counter.page.getByTestId("seasonal-editor");
     await drawer.getByRole("textbox", { name: /Seasonal hours name/ }).fill("Summer hours");
     // The page's dates are typed: a date and Enter, two interactions each.

@@ -355,7 +355,7 @@ test("Seasonal hours offers no start date after the end date", async ({ mockedPa
  */
 async function saveSpareSeasonalHours(page: Page): Promise<void> {
   await page.goto("availability/seasonal");
-  await page.getByRole("link", { name: "Add seasonal hours" }).click();
+  await page.getByRole("button", { name: "Add seasonal hours" }).click();
   const editor = page.getByTestId("seasonal-editor");
   await editor.getByRole("textbox", { name: /Seasonal hours name/ }).fill("Spare");
   // The seeded service is named, so it offers no chips: rename it by hand.
