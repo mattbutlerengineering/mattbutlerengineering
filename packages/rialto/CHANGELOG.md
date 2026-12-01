@@ -1,5 +1,13 @@
 # @mattbutlerengineering/rialto
 
+## 3.2.1
+
+### Patch Changes
+
+- [#10737](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10737) [`50a62c9`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/50a62c935c1dc3ad0e1998249b047696bdd7675e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Remove the `identity` icon category (21 lucide concepts), the `--rialto-identity-stroke-width` token and the `--rialto-identity-glyph` token. The hospitality app now draws its own resource stickers and reads none of them. Add a `[data-theme="dark"] [data-theme="light"] [data-theme="dark"] [data-identity]` rule so a dark island inside a light island inside a dark page keeps its dark identity colours. Note in the neon token description that stickers fill shapes with them. The `[data-identity]` colour scopes and `Card`'s `identity` prop are unchanged.
+
+- [#10748](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10748) [`9a6c3ee`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/9a6c3ee092b8abdd438474bd3e0b70a3931a23c6) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - TapeChart: tentative bar meta text (the rate) now uses `--rialto-text-primary`, lifting it from 4.49:1 to above 4.5:1 on the warning-tinted bar.
+
 ## 3.2.0
 
 ### Minor Changes
