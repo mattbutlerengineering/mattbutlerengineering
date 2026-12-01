@@ -94,6 +94,47 @@ describe("createGuestDrawerChatAdapter", () => {
     }
   });
 
+  it("rejects an empty value that would clear an email, phone or notes the guest already has", async () => {
+    const held = { ...DRAFT, email: "ana@example.com", phone: "555 0142", notes: "Severe allergy" };
+    const { adapter } = setup(held);
+    for (const field of ["email", "phone", "notes"] as const) {
+      const out = await adapter.validate(patch({ [field]: "" }), { draft: held });
+      expect(out.kind).toBe("rejected");
+      if (out.kind === "rejected") expect(Object.keys(out.errors)).toEqual([field]);
+    }
+  });
+
+  it("still accepts an empty value for a field the guest does not have yet", async () => {
+    const { adapter } = setup();
+    const out = await adapter.validate(patch({ phone: "" }), { draft: DRAFT });
+    expect(out.kind).toBe("applied");
+  });
+
+  it("adds a note after the one the guest already has, never replacing it", () => {
+    const held = { ...DRAFT, notes: "Severe peanut allergy" };
+    const { adapter, bindings } = setup(held);
+    adapter.commit({ notes: "Likes the window" });
+    expect(bindings.setField).toHaveBeenCalledWith(
+      "notes",
+      "Severe peanut allergy\nLikes the window"
+    );
+  });
+
+  it("does not repeat a note the guest already has", () => {
+    const held = { ...DRAFT, notes: "Severe peanut allergy\nLikes the window" };
+    const { adapter, bindings } = setup(held);
+    adapter.commit({ notes: "Likes the window" });
+    expect(bindings.setField).toHaveBeenCalledWith("notes", held.notes);
+  });
+
+  it("counts the held note toward the length limit when a note is added", async () => {
+    const held = { ...DRAFT, notes: "a".repeat(480) };
+    const { adapter } = setup(held);
+    const out = await adapter.validate(patch({ notes: "b".repeat(50) }), { draft: held });
+    expect(out.kind).toBe("rejected");
+    if (out.kind === "rejected") expect(Object.keys(out.errors)).toEqual(["notes"]);
+  });
+
   it("commits scalar fields through setField and adds list values to what the form holds", () => {
     const { adapter, bindings } = setup();
     adapter.commit({

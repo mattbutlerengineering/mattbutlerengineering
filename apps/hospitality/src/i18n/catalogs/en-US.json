@@ -70,6 +70,7 @@
       "dietaryNotAnOption": "\"{{value}}\" is not one of the dietary options on this form.",
       "tagInvalid": "A tag can be at most {{max}} characters.",
       "notesTooLong": "Notes can be at most {{max}} characters.",
+      "wouldClear": "I will not clear the guest's {{field}}. Edit it by hand if it should go.",
       "discarded": "Cancelled the edit: the changes made from chat were discarded."
     },
     "walkIn": {

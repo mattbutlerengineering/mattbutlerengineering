@@ -41,16 +41,30 @@ function withAdded(held: string[], added: string[]): string[] {
   return [...held, ...added.filter((item) => !held.includes(item))];
 }
 
+/** Notes the chat adds go after the ones the guest has (an allergy note must survive a chat turn). */
+function notesAfter(held: string | undefined, added: string): string {
+  const current = (held ?? "").trim();
+  const next = added.trim();
+  if (current === "") return next;
+  if (next === "" || current.includes(next)) return current;
+  return `${current}\n${next}`;
+}
+
+/** A patch never clears an email, phone or notes the guest already has; staff do that by hand. */
+const KEEP_IF_HELD: readonly ScalarField[] = ["email", "phone", "notes"];
+
 function scalarErrors(
   data: Record<string, string>,
   merged: Record<string, string>,
+  draft: Record<string, string>,
   b: GuestDrawerBindings
 ): Errors {
+  const notes = data.notes === undefined ? merged.notes : notesAfter(draft.notes, data.notes);
   const parsed = createGuestFormSchema(b.t).safeParse({
     name: merged.name ?? "",
     email: merged.email ?? "",
     phone: merged.phone ?? "",
-    notes: merged.notes ?? "",
+    notes: notes ?? "",
   });
   const errors: Errors = {};
   if (!parsed.success) {
@@ -59,8 +73,13 @@ function scalarErrors(
       if (data[field] !== undefined && errors[field] === undefined) errors[field] = issue.message;
     }
   }
-  if (data.notes !== undefined && data.notes.length > MAX_NOTES_CHARS) {
+  if (data.notes !== undefined && notesAfter(draft.notes, data.notes).length > MAX_NOTES_CHARS) {
     errors.notes = b.t("formChat.guest.notesTooLong", { max: MAX_NOTES_CHARS });
+  }
+  for (const field of KEEP_IF_HELD) {
+    if (data[field] !== undefined && data[field].trim() === "" && (draft[field] ?? "") !== "") {
+      errors[field] = b.t("formChat.guest.wouldClear", { field: b.t(`crm.drawer.${field}`) });
+    }
   }
   return errors;
 }
@@ -96,7 +115,7 @@ export function createGuestDrawerChatAdapter(b: GuestDrawerBindings): FormChatAd
       const { data } = patch;
       const merged = { ...draft, ...data };
       const errors: Errors = {
-        ...scalarErrors(data, merged, b),
+        ...scalarErrors(data, merged, draft, b),
         ...dietaryErrors(data, b),
         ...tagErrors(data, b),
       };
@@ -107,7 +126,8 @@ export function createGuestDrawerChatAdapter(b: GuestDrawerBindings): FormChatAd
     commit(data) {
       for (const field of SCALAR_FIELDS) {
         const value = data[field];
-        if (value !== undefined) b.setField(field, value);
+        if (value === undefined) continue;
+        b.setField(field, field === "notes" ? notesAfter(b.draft.notes, value) : value);
       }
       const extras = {
         ...(data.dietaryRestrictions !== undefined

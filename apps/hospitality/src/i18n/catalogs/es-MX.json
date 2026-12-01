@@ -71,6 +71,7 @@
       "dietaryNotAnOption": "\"{{value}}\" no es una de las opciones alimentarias de este formulario.",
       "tagInvalid": "Una etiqueta puede tener como máximo {{max}} caracteres.",
       "notesTooLong": "Las notas pueden tener como máximo {{max}} caracteres.",
+      "wouldClear": "No voy a borrar el campo {{field}} del huésped. Edítalo a mano si debe quitarse.",
       "discarded": "Se canceló la edición: se descartaron los cambios hechos desde el chat."
     },
     "walkIn": {
