@@ -15,7 +15,7 @@ export const RIALTO_BUILD_ARGS = [
 ];
 
 /** Where rialto's shared chunks land; a development build adds a jsx-dev-runtime chunk. */
-export const RIALTO_CHUNKS_DIR = "packages/rialto/dist/lib/chunks";
+const RIALTO_CHUNKS_DIR = "packages/rialto/dist/lib/chunks";
 
 /**
  * True when rialto's dist/ was built in development mode (a cloud session's
