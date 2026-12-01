@@ -10,24 +10,15 @@
  * Artifact definitions live in regen-manifest.mjs — add new families there.
  */
 
-import { spawnSync } from "node:child_process";
+import { spawnSync, execFile } from "node:child_process";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { FAMILIES } from "./regen-manifest.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
-
-/** Run a command (as an argument array) from repo root. Returns the exit code. */
-function spawn(cmd, args) {
-  const result = spawnSync(cmd, args, {
-    cwd: ROOT,
-    stdio: "inherit",
-    env: { ...process.env, FORCE_COLOR: "0" },
-    shell: false,
-  });
-  return result.status ?? 1;
-}
+const execFileAsync = promisify(execFile);
 
 /** Returns true when all listed paths are unmodified vs. the index. */
 function isClean(paths) {
@@ -39,15 +30,31 @@ function isClean(paths) {
   return result.status === 0;
 }
 
-/** Regenerate a single family by running its generator command via pnpm. */
-function regenFamily(family) {
-  console.log(`\n[${family.id}] ${family.label}...`);
+/**
+ * Run one family's generator command. These write disjoint output files and
+ * none reads another's generated artifact, so they're safe to run
+ * concurrently (regenFamilies below) — but concurrent `stdio: "inherit"`
+ * would interleave their output, so this buffers stdout/stderr instead and
+ * returns them for the caller to print once the family is done.
+ */
+async function regenFamily(family) {
   // The command strings in the manifest are `pnpm ...` invocations.
-  // Split on whitespace so we can use spawnSync without a shell.
+  // Split on whitespace so we can use execFile without a shell.
   const [cmd, ...args] = family.command.split(/\s+/);
-  const code = spawn(cmd, args);
-  if (code !== 0) {
-    throw new Error(`[${family.id}] generator exited with code ${code}`);
+  try {
+    const { stdout, stderr } = await execFileAsync(cmd, args, {
+      cwd: ROOT,
+      env: { ...process.env, FORCE_COLOR: "0" },
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return { family, code: 0, stdout, stderr };
+  } catch (error) {
+    return {
+      family,
+      code: error?.code ?? 1,
+      stdout: error?.stdout ?? "",
+      stderr: error?.stderr ?? "",
+    };
   }
 }
 
@@ -76,10 +83,16 @@ function runCheck() {
   process.exit(1);
 }
 
-function runRegen() {
+async function runRegen() {
   console.log("Regenerating all generated artifacts...\n");
-  for (const family of FAMILIES) {
-    regenFamily(family);
+  const results = await Promise.all(FAMILIES.map(regenFamily));
+  for (const { family, code, stdout, stderr } of results) {
+    console.log(`\n[${family.id}] ${family.label}...`);
+    if (stdout) process.stdout.write(stdout);
+    if (stderr) process.stderr.write(stderr);
+    if (code !== 0) {
+      throw new Error(`[${family.id}] generator exited with code ${code}`);
+    }
   }
   console.log("\nDone. All artifacts regenerated.");
 }
@@ -89,7 +102,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     runCheck();
   } else {
     try {
-      runRegen();
+      await runRegen();
     } catch (err) {
       console.error(err.message);
       process.exit(1);
