@@ -47,6 +47,24 @@ const SEATINGS = ["booth", "patio", "bar", "window", "quiet", "no_preference"] a
 const occasion = z.enum(OCCASIONS, { error: "must be one of the offered occasions" });
 const seating = z.enum(SEATINGS, { error: "must be one of the offered seating preferences" });
 
+/** A comma list of lowercase three-letter weekday names, as the hours forms name days. */
+const dayList = z
+  .string()
+  .regex(
+    /^(sun|mon|tue|wed|thu|fri|sat)(,(sun|mon|tue|wed|thu|fri|sat))*$/,
+    "must be day names like mon,tue,fri"
+  );
+const serviceName = z.string().max(40);
+
+/** The patch fields both hours forms share. */
+const HOURS_FIELDS = {
+  service: serviceName,
+  opens: clock,
+  lastSeating: clock,
+  closes: clock,
+  days: dayList,
+};
+
 /** form -> the fields the model may set on it. The single extension point. */
 const FORM_FIELDS = {
   newReservation: {
@@ -94,7 +112,21 @@ const FORM_FIELDS = {
     pacingCovers: optionalCount(1, 1000),
     pacingMinutes: optionalCount(5, 240),
   },
+  // Availability > Regular hours and Seasonal editor. One service per patch, named by `service`.
+  regularHours: HOURS_FIELDS,
+  seasonalHours: { ...HOURS_FIELDS, name: text(60), startsOn: day, endsOn: day },
 } as const;
+
+/** Draft keys the model may read but never set (a summary the client builds for the prompt). */
+const READ_ONLY_DRAFT_KEYS: Partial<Record<FormName, readonly string[]>> = {
+  regularHours: ["services"],
+  seasonalHours: ["services"],
+};
+
+/** The draft keys that may reach the prompt: the form's own fields and its read-only summaries. */
+export function formFillDraftKeys(form: FormName): string[] {
+  return [...formFillFields(form), ...(READ_ONLY_DRAFT_KEYS[form] ?? [])];
+}
 
 /** What the model is told each form's fields mean. Only the current form's line is sent. */
 const FORM_FIELD_HELP: Record<FormName, string> = {
@@ -105,6 +137,10 @@ const FORM_FIELD_HELP: Record<FormName, string> = {
   editReservation:
     "startTime, endTime (HH:mm), partySize, tableId, notes, occasion, seatingPreference. occasion: birthday, anniversary, business, date_night, other, none. seatingPreference: booth, patio, bar, window, quiet, no_preference.",
   guest: "name, email, phone, notes, tags and dietaryRestrictions (comma lists).",
+  regularHours:
+    "service (the service's name; a new name adds a service), opens, lastSeating, closes (24-hour HH:mm), days (comma list of mon,tue,wed,thu,fri,sat,sun).",
+  seasonalHours:
+    "name (the schedule's name), startsOn, endsOn (YYYY-MM-DD), service (the service's name; a new name adds a service), opens, lastSeating, closes (24-hour HH:mm), days (comma list of mon,tue,wed,thu,fri,sat,sun).",
   bookingRules:
     "daysAhead (0-730 days a guest can book ahead), noticeHours (0-720 hours of notice), largestParty (1-100, the largest party that can book online), pacingCovers (1-1000, most covers that may start in one window), pacingMinutes (5-240, the pacing window; needs pacingCovers). An empty string clears a rule.",
 };

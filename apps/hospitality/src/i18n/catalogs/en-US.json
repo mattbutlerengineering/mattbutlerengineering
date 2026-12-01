@@ -35,7 +35,9 @@
       "walkIn": "Party of 4, no name",
       "editReservation": "Move it to 8 pm and note a nut allergy",
       "guest": "Ana's phone is 555 0142, she's vegetarian",
-      "bookingRules": "No more than 14 days ahead, parties up to 10"
+      "bookingRules": "No more than 14 days ahead, parties up to 10",
+      "regularHours": "Dinner Tuesday to Saturday, 5 to 10:30",
+      "seasonalHours": "Summer hours June 1 to Aug 31, dinner until 11"
     },
     "fields": {
       "guestId": "Guest",
@@ -59,7 +61,15 @@
       "noticeHours": "Minimum notice",
       "largestParty": "Largest party online",
       "pacingCovers": "Pacing cap",
-      "pacingMinutes": "Pacing window"
+      "pacingMinutes": "Pacing window",
+      "service": "Service",
+      "opens": "Opens",
+      "lastSeating": "Last seating",
+      "closes": "Closes",
+      "days": "Days",
+      "startsOn": "Starting",
+      "endsOn": "Ending",
+      "services": "Services"
     },
     "newReservation": {
       "partySize": "Party size must be a whole number from 1 to 8.",
@@ -92,6 +102,14 @@
       "tableUnavailable": "That table does not seat a party of {{size}}; nothing was changed.",
       "notAnOption": "That is not an option on this form.",
       "notesTooLong": "Notes can be at most {{max}} characters."
+    },
+    "hours": {
+      "serviceNeeded": "Say which service this is for: {{names}}.",
+      "serviceTooLong": "A service name can be at most {{max}} characters.",
+      "nameTooLong": "A schedule name can be at most {{max}} characters.",
+      "datesFixed": "The dates of an existing schedule can't be changed here.",
+      "notADate": "\"{{value}}\" isn't a date like 2027-06-01.",
+      "notOnThisForm": "That doesn't belong on this form."
     }
   },
   "onboarding": {

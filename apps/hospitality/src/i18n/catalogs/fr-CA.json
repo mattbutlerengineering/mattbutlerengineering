@@ -36,7 +36,9 @@
       "walkIn": "Groupe de 4, sans nom",
       "editReservation": "Déplacez-la à 20 h et notez une allergie aux noix",
       "guest": "Le téléphone d'Ana est le 555 0142, elle est végétarienne",
-      "bookingRules": "Pas plus de 14 jours à l'avance, groupes jusqu'à 10"
+      "bookingRules": "Pas plus de 14 jours à l'avance, groupes jusqu'à 10",
+      "regularHours": "Souper du mardi au samedi, de 17 h à 22 h 30",
+      "seasonalHours": "Horaire d'été du 1er juin au 31 août, souper jusqu'à 23 h"
     },
     "fields": {
       "guestId": "Client",
@@ -60,7 +62,15 @@
       "noticeHours": "Préavis minimal",
       "largestParty": "Plus grand groupe en ligne",
       "pacingCovers": "Plafond de cadence",
-      "pacingMinutes": "Fenêtre de cadence"
+      "pacingMinutes": "Fenêtre de cadence",
+      "service": "Service",
+      "opens": "Ouverture",
+      "lastSeating": "Dernière place",
+      "closes": "Fermeture",
+      "days": "Jours",
+      "startsOn": "Début",
+      "endsOn": "Fin",
+      "services": "Services"
     },
     "newReservation": {
       "partySize": "La taille du groupe doit être un nombre entier de 1 à 8.",
@@ -93,6 +103,14 @@
       "tableUnavailable": "Cette table ne peut pas accueillir un groupe de {{size}}; rien n'a été modifié.",
       "notAnOption": "Ce n'est pas une option dans ce formulaire.",
       "notesTooLong": "Les notes peuvent contenir au plus {{max}} caractères."
+    },
+    "hours": {
+      "serviceNeeded": "Précisez pour quel service : {{names}}.",
+      "serviceTooLong": "Le nom d'un service peut contenir au plus {{max}} caractères.",
+      "nameTooLong": "Le nom d'un horaire peut contenir au plus {{max}} caractères.",
+      "datesFixed": "Les dates d'un horaire existant ne peuvent pas être modifiées ici.",
+      "notADate": "« {{value}} » n'est pas une date comme 2027-06-01.",
+      "notOnThisForm": "Cela n'appartient pas à ce formulaire."
     }
   },
   "onboarding": {

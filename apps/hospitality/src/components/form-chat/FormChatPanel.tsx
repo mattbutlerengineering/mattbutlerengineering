@@ -62,6 +62,14 @@ const FIELD_LABEL_KEYS = {
   largestParty: "formChat.fields.largestParty",
   pacingCovers: "formChat.fields.pacingCovers",
   pacingMinutes: "formChat.fields.pacingMinutes",
+  service: "formChat.fields.service",
+  services: "formChat.fields.services",
+  opens: "formChat.fields.opens",
+  lastSeating: "formChat.fields.lastSeating",
+  closes: "formChat.fields.closes",
+  days: "formChat.fields.days",
+  startsOn: "formChat.fields.startsOn",
+  endsOn: "formChat.fields.endsOn",
 } as const;
 
 /** A stable getter for the newest `value`, safe to call from callbacks that outlive a render. */

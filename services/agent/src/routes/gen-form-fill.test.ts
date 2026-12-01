@@ -237,6 +237,34 @@ describe("POST /api/gen/form-fill", () => {
     expect(prompt).not.toContain("list_open_slots");
   });
 
+  it.each(["regularHours", "seasonalHours"])(
+    "prompts the %s form with the read-only services summary and its own rules",
+    async (form) => {
+      vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
+      await app.inject({
+        method: "POST",
+        url: URL_,
+        payload: {
+          ...body,
+          form,
+          tables: [],
+          draft: { services: "Dinner 17:00-22:00 last 21:30 tue,wed", IGNORE: "INJECTED-TEXT" },
+          messages: [{ role: "user", content: "dinner closes at 11" }],
+        },
+      });
+      const call = vi.mocked(streamText).mock.calls[0]![0] as {
+        tools: Record<string, unknown>;
+        instructions: unknown;
+      };
+      expect(Object.keys(call.tools)).toEqual(["propose_form_patch"]);
+      const prompt = JSON.stringify(call.instructions);
+      expect(prompt).toContain("services=Dinner 17:00-22:00 last 21:30 tue,wed");
+      expect(prompt).toContain("24-hour");
+      expect(prompt).not.toContain("INJECTED-TEXT");
+      expect(prompt).not.toContain("search_guests");
+    }
+  );
+
   it("streams a validated patch as one form_patch line", async () => {
     const patch = { form: "newReservation", data: { partySize: "6" } };
     vi.mocked(streamText).mockReturnValueOnce({
@@ -370,5 +398,43 @@ describe("proposeFormPatch for the booking rules form", () => {
 
   it("refuses a field that belongs to another form", () => {
     expect(proposeFormPatch({ form: "bookingRules", data: { partySize: "4" } }).ok).toBe(false);
+  });
+});
+
+describe("proposeFormPatch for the hours forms", () => {
+  it("accepts a service, clock times and a list of day names", () => {
+    expect(
+      proposeFormPatch({
+        form: "regularHours",
+        data: { service: "Dinner", opens: "17:00", closes: "22:30", days: "tue,wed,thu" },
+      }).ok
+    ).toBe(true);
+  });
+
+  it.each([
+    ["opens", "5pm"],
+    ["closes", "25:00"],
+    ["days", "weekdays"],
+    ["days", "mon,"],
+    ["days", "Mon,tue"],
+    ["service", "x".repeat(41)],
+  ])("refuses %s = %s", (field, value) => {
+    expect(proposeFormPatch({ form: "regularHours", data: { [field]: value } }).ok).toBe(false);
+  });
+
+  it("refuses to patch the read-only services summary", () => {
+    expect(proposeFormPatch({ form: "regularHours", data: { services: "Dinner" } }).ok).toBe(false);
+  });
+
+  it("takes a seasonal name and real calendar dates, and refuses a date that does not exist", () => {
+    expect(
+      proposeFormPatch({
+        form: "seasonalHours",
+        data: { name: "Summer", startsOn: "2027-06-01", endsOn: "2027-08-31" },
+      }).ok
+    ).toBe(true);
+    expect(proposeFormPatch({ form: "seasonalHours", data: { startsOn: "2027-02-31" } }).ok).toBe(
+      false
+    );
   });
 });

@@ -5,7 +5,7 @@ import {
   FORM_NAMES,
   PROPOSE_FORM_PATCH_TOOL,
   createFormFillTools,
-  formFillFields,
+  formFillDraftKeys,
 } from "./gen-form-fill-tools.js";
 import { isTimeZone } from "./gen-onboarding-tools.js";
 import { agentApiOrigin } from "./gen-agent.js";
@@ -86,6 +86,22 @@ function formGuide(form: string): { intro: string; rules: string[] } {
       ],
     };
   }
+  if (form === "regularHours" || form === "seasonalHours") {
+    const seasonal = form === "seasonalHours";
+    return {
+      intro: `You help a restaurant manager fill in the venue's ${seasonal ? "seasonal hours" : "regular hours"} form by chat. Be brief.`,
+      rules: [
+        "- Times are 24-hour HH:mm ('10 pm' is 22:00). Days are lowercase three-letter names, comma separated (mon,tue,fri). 'services=' shows each service now.",
+        "- Fill one service per turn and name it in `service`. A new name adds a service. If there are several services and the staff member did not say which, ask.",
+        "- Hours that differ on some days ('Fridays close at 11') cannot be set here; say so and ask them to use the form's different-hours option.",
+        ...(seasonal
+          ? [
+              "- Dates are YYYY-MM-DD. `startsOn` and `endsOn` are the first and last day the schedule applies.",
+            ]
+          : []),
+      ],
+    };
+  }
   return {
     intro: "You help restaurant staff fill in a reservation form by chat. Be brief.",
     rules: [
@@ -98,7 +114,7 @@ function formGuide(form: string): { intro: string; rules: string[] } {
 function formFillSystemPrompt(parsed: GenFormFillBody): string {
   const guide = formGuide(parsed.form);
   // Only this form's own fields reach the prompt: the draft is client-supplied.
-  const allowed = formFillFields(parsed.form);
+  const allowed = formFillDraftKeys(parsed.form);
   const draft = Object.entries(parsed.draft)
     .filter(([k]) => allowed.includes(k) && !CONTACT_FIELDS.includes(k))
     .map(([k, v]) => `${k}=${v === "" ? "(empty)" : v}`)
