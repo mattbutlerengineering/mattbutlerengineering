@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import type { FastifyInstance } from "fastify";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
+import type { FastifyInstance, InjectOptions } from "fastify";
 import { createHmac } from "node:crypto";
 
 // Mock all dependencies
@@ -34,14 +34,29 @@ describe("Remediation Webhook Routes", () => {
   let app: FastifyInstance;
   const secret = "test-secret";
 
-  beforeEach(async () => {
-    process.env.REMEDIATION_WEBHOOK_SECRET = secret;
+  // One app per file. @fastify/rate-limit keeps its counter on the app instance,
+  // so every request gets its own client IP unless a test pins one (#10806).
+  let ipCounter = 0;
+  const inject = (opts: InjectOptions) =>
+    app.inject({
+      remoteAddress: `10.0.${Math.floor(++ipCounter / 250)}.${ipCounter % 250}`,
+      ...opts,
+    });
+
+  beforeAll(async () => {
     app = await buildApp({ logger: false });
     await app.ready();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
+  });
+
+  beforeEach(() => {
+    process.env.REMEDIATION_WEBHOOK_SECRET = secret;
+  });
+
+  afterEach(() => {
     vi.clearAllMocks();
   });
 
@@ -57,7 +72,7 @@ describe("Remediation Webhook Routes", () => {
   it("returns 401 if REMEDIATION_WEBHOOK_SECRET is not configured", async () => {
     delete process.env.REMEDIATION_WEBHOOK_SECRET;
 
-    const response = await app.inject({
+    const response = await inject({
       method: "POST",
       url: "/v1/webhooks/remediation",
       headers: { "content-type": "application/json" },
@@ -70,7 +85,7 @@ describe("Remediation Webhook Routes", () => {
   });
 
   it("returns 401 for invalid signature", async () => {
-    const response = await app.inject({
+    const response = await inject({
       method: "POST",
       url: "/v1/webhooks/remediation",
       headers: {
@@ -90,7 +105,7 @@ describe("Remediation Webhook Routes", () => {
     const payloadStr = JSON.stringify(invalidPayload);
     const signature = createHmac("sha256", secret).update(payloadStr).digest("hex");
 
-    const response = await app.inject({
+    const response = await inject({
       method: "POST",
       url: "/v1/webhooks/remediation",
       headers: {
@@ -110,7 +125,7 @@ describe("Remediation Webhook Routes", () => {
     const payloadStr = JSON.stringify(infoPayload);
     const signature = createHmac("sha256", secret).update(payloadStr).digest("hex");
 
-    const response = await app.inject({
+    const response = await inject({
       method: "POST",
       url: "/v1/webhooks/remediation",
       headers: {
@@ -134,7 +149,7 @@ describe("Remediation Webhook Routes", () => {
     const payloadStr = JSON.stringify(validPayload);
     const signature = createHmac("sha256", secret).update(payloadStr).digest("hex");
 
-    const response = await app.inject({
+    const response = await inject({
       method: "POST",
       url: "/v1/webhooks/remediation",
       headers: {
@@ -159,7 +174,7 @@ describe("Remediation Webhook Routes", () => {
     const payloadStr = JSON.stringify(validPayload);
     const signature = createHmac("sha256", secret).update(payloadStr).digest("hex");
 
-    const response = await app.inject({
+    const response = await inject({
       method: "POST",
       url: "/v1/webhooks/remediation",
       headers: {
@@ -189,7 +204,7 @@ describe("Remediation Webhook Routes", () => {
     const payloadStr = JSON.stringify(validPayload);
     const signature = createHmac("sha256", secret).update(payloadStr).digest("hex");
 
-    const response = await app.inject({
+    const response = await inject({
       method: "POST",
       url: "/v1/webhooks/remediation",
       headers: {
@@ -212,9 +227,10 @@ describe("Remediation Webhook Routes", () => {
     const signature = createHmac("sha256", secret).update(payloadStr).digest("hex");
 
     const post = () =>
-      app.inject({
+      inject({
         method: "POST",
         url: "/v1/webhooks/remediation",
+        remoteAddress: "10.99.99.99",
         headers: {
           "x-remediation-signature": signature,
           "content-type": "application/json",
