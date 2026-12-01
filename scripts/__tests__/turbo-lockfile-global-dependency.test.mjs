@@ -100,23 +100,25 @@ const CONFIG_TASK_LOG = join(CONFIG_TURBO_DIR, `turbo-probe-${process.pid}.log`)
  *
  * This is what turbo itself does to the tree the moment `@mbe/config#lint`
  * runs, so the probe reproduces the mid-job state rather than simulating it.
- * The directory is removed again only when this probe created it, so a real
- * `.turbo` tree (CI jobs and local runs both have one) survives untouched.
+ *
+ * Teardown removes ONLY the planted file, never the directory, even when this
+ * probe created it. Removing the directory would delete a concurrently
+ * running task's own log: CI's `rest` leg runs
+ * `turbo test:coverage --concurrency=2` over both `@mbe/config` and
+ * `@mbe/scripts`, `packages/config/.turbo` does not exist on a fresh runner,
+ * and turbo streams `packages/config/.turbo/turbo-test:coverage.log` into it
+ * while this probe holds it -- a log that task's cache artifact archives, so
+ * the save would read a path this teardown had unlinked. That is the hazard
+ * #10752 fixed for `packages/config/coverage/`, one directory over. An
+ * orphaned empty `.turbo/` is gitignored and turbo reuses it.
  */
 function withConfigTaskLog(fn) {
-  let createdDir = false;
-  try {
-    mkdirSync(CONFIG_TURBO_DIR);
-    createdDir = true;
-  } catch (error) {
-    if (error.code !== "EEXIST") throw error;
-  }
+  mkdirSync(CONFIG_TURBO_DIR, { recursive: true });
   try {
     writeFileSync(CONFIG_TASK_LOG, `cache miss, executing ${Date.now()}\n`);
     return fn();
   } finally {
     rmSync(CONFIG_TASK_LOG, { force: true });
-    if (createdDir) rmSync(CONFIG_TURBO_DIR, { recursive: true, force: true });
   }
 }
 

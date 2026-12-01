@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
+import { discoverPrismaServices } from "../discover-prisma-services.mjs";
 
 /**
  * `@mbe/scripts`'s `test` / `test:coverage` turbo hashes must respond to the
@@ -217,17 +218,26 @@ function appendProbe(target, fn) {
  * gitignored-but-hashed inputs reddens, a fourth Prisma service reddens, and a
  * tree with no generated client passes.
  */
-const PRISMA_SERVICES = [
-  { pkg: "@mbe/agent-service", dir: "services/agent" },
-  { pkg: "@mbe/reservations-service", dir: "services/reservations" },
-  { pkg: "@mbe/users-service", dir: "services/users" },
-];
+/**
+ * The Prisma services, read from the tree rather than listed here, so a fourth
+ * service cannot redden this test for a reason unrelated to cache
+ * correctness. `discoverPrismaServices()` is the repo's single source of truth
+ * for the list (`check-destructive-migrations.js`, `.husky/pre-push` and
+ * `ci.yml` read the same helper); the package name comes from each service's
+ * own `package.json`, so a rename needs no edit here either.
+ */
+function prismaServices() {
+  return discoverPrismaServices().map((dir) => ({
+    dir: join("services", dir),
+    pkg: JSON.parse(readFileSync(join(ROOT, "services", dir, "package.json"), "utf8")).name,
+  }));
+}
 
 /** The task IDs that MUST carry Prisma-client inputs, given what is on disk. */
 function expectedPrismaClientInputTasks() {
-  return PRISMA_SERVICES.filter(({ dir }) =>
-    existsSync(join(ROOT, dir, "src/generated/prisma"))
-  ).flatMap(({ pkg }) => [`${pkg}#build`, `${pkg}#lint`, `${pkg}#typecheck`]);
+  return prismaServices()
+    .filter(({ dir }) => existsSync(join(ROOT, dir, "src/generated/prisma")))
+    .flatMap(({ pkg }) => [`${pkg}#build`, `${pkg}#lint`, `${pkg}#typecheck`]);
 }
 
 describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
@@ -259,7 +269,7 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
       // Fails closed in BOTH directions, which is the whole point: an extra
       // offender is a new glob hashing build output, and a MISSING one is the
       // Prisma client having stopped being hashed. See the comment on
-      // PRISMA_SERVICES for the three weaker forms this replaced.
+      // prismaServices() for the three weaker forms this replaced.
       const detail = offenders
         .map(({ taskId, paths }) => `${taskId}: ${paths.length} (e.g. ${paths[0]})`)
         .join("; ");
