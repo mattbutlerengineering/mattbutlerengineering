@@ -83,9 +83,12 @@ Mine committed history for recurring failures, then ask which are mechanically c
 grep -cE '^- \*\*' .claude/rules/gotchas.md
 grep -nE '^- \*\*' .claude/rules/gotchas.md | head -40
 
-# what actually broke recently
-gh pr list --state merged --limit 60 --json number,title \
-  --jq '.[] | select(.title | test("^(fix|revert)")) | "\(.number) \(.title)"'
+# what actually broke recently (REST: `gh pr list` is GraphQL-backed and
+# answers HTTP 403 in a cloud session)
+gh api -X GET search/issues \
+  -f q='repo:mattbutlerengineering/mattbutlerengineering is:pr is:merged' \
+  -f sort=updated -f per_page=60 \
+  --jq '.items[] | select(.title | test("^(fix|revert)")) | "\(.number) \(.title)"'
 ```
 
 A gotcha entry is a failure a human had to write down because it kept recurring — the highest-value candidates for automation. For each, classify:
@@ -126,10 +129,21 @@ Then apply the repo's standard contract:
 
 A hook is shell that runs on someone else's machine in a context you cannot easily reproduce. Exercise it directly, covering the skip path, the pass path, and each failure branch:
 
+Hook input arrives as **JSON on stdin**, never in an environment variable: `$CLAUDE_BASH_COMMAND`, `$CLAUDE_FILE_PATH` and `$CLAUDE_TOOL_INPUT` do not exist and never did (#3631; measured contract in `scripts/hook-input.mjs`). `CLAUDE_PROJECT_DIR` is the only variable Claude Code exports, and a hook that reads it under `set -u` dies without it. So export that and feed the hook the real envelope from a file:
+
 ```bash
-CLAUDE_BASH_COMMAND="pnpm test" bash .claude/hooks/<hook>.sh; echo "exit=$?"      # skip → 0, silent
-CLAUDE_BASH_COMMAND="git push -u origin <branch>" bash .claude/hooks/<hook>.sh; echo "exit=$?"
+cat > /tmp/hook-skip.json <<'JSON'
+{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"pnpm test"},"cwd":"/abs/repo"}
+JSON
+
+CLAUDE_PROJECT_DIR=/abs/repo bash .claude/hooks/<hook>.sh < /tmp/hook-skip.json; echo "exit=$?"
 ```
+
+Write the payload to a file rather than piping an inline `echo`: a payload whose `command` string contains a real-looking `git push` is itself matched by the repo's PostToolUse `verify-push-sha.sh`, which then reports a failed push that never happened.
+
+Repeat for the pass path and each failure branch, varying only `tool_input.command` — and test with the flags the repo actually uses. For a PostToolUse path hook send `"tool_name":"Write"` and `"tool_input":{"file_path":"/abs/path.ts"}` instead.
+
+A hook exercised through a fictional environment variable passes vacuously: the variable expands to the empty string, so you observe the empty-input branch and conclude the guard works. That is how `$CLAUDE_FILE_PATH` turned `prettier --write ""` into a repo-wide reformat.
 
 Include the observed exit codes and stderr in the PR. Two things that bite:
 
