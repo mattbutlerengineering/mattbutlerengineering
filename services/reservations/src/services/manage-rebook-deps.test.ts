@@ -1,22 +1,35 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Reservation } from "@mbe/types";
 
-const { getPolicyById, getById, findByEmail, findByPhone, assessGuestReliability } = vi.hoisted(
-  () => ({
-    getPolicyById: vi.fn(),
-    getById: vi.fn(),
-    findByEmail: vi.fn(),
-    findByPhone: vi.fn(),
-    assessGuestReliability: vi.fn(),
-  })
-);
+const {
+  getPolicyById,
+  getById,
+  findByEmail,
+  findByPhone,
+  assessGuestReliability,
+  closureOutcomeFindFirst,
+  reservationFindUnique,
+} = vi.hoisted(() => ({
+  getPolicyById: vi.fn(),
+  getById: vi.fn(),
+  findByEmail: vi.fn(),
+  findByPhone: vi.fn(),
+  assessGuestReliability: vi.fn(),
+  closureOutcomeFindFirst: vi.fn(),
+  reservationFindUnique: vi.fn(),
+}));
 
 vi.mock("./venue.js", () => ({ venueService: { getPolicyById, getById } }));
 vi.mock("./guest.js", () => ({ guestService: { findByEmail, findByPhone } }));
 vi.mock("./guest-reliability.js", () => ({ assessGuestReliability }));
-vi.mock("./database.js", () => ({ prisma: {} }));
+vi.mock("./database.js", () => ({
+  prisma: {
+    closureOutcome: { findFirst: closureOutcomeFindFirst },
+    reservation: { findUnique: reservationFindUnique },
+  },
+}));
 
-const { rebookRequiresDeposit } = await import("./manage-rebook-deps.js");
+const { rebookRequiresDeposit, defaultRebookDeps } = await import("./manage-rebook-deps.js");
 
 const reservation = {
   id: "res_1",
@@ -62,5 +75,79 @@ describe("rebookRequiresDeposit (the closure rebook's money rule)", () => {
     const noEmail = { ...reservation, guestEmail: null } as unknown as Reservation;
     await expect(rebookRequiresDeposit("v1", noEmail)).resolves.toBe(true);
     expect(findByPhone).toHaveBeenCalledWith("v1", "+15555550100");
+  });
+});
+
+describe("defaultRebookDeps.findCancelOutcome", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("flattens the outcome, taking the guest message from its date rule", async () => {
+    closureOutcomeFindFirst.mockResolvedValue({
+      id: "out-1",
+      refund: "pending",
+      rebookedReservationId: null,
+      dateRule: { guestMessage: "We're closed that night." },
+    });
+
+    await expect(defaultRebookDeps.findCancelOutcome("res-1", "v1")).resolves.toEqual({
+      id: "out-1",
+      refund: "pending",
+      rebookedReservationId: null,
+      guestMessage: "We're closed that night.",
+    });
+    expect(closureOutcomeFindFirst).toHaveBeenCalledWith({
+      where: { reservationId: "res-1", venueId: "v1", action: "cancel" },
+      select: {
+        id: true,
+        refund: true,
+        rebookedReservationId: true,
+        dateRule: { select: { guestMessage: true } },
+      },
+    });
+  });
+
+  it("resolves null when the reservation has no cancel outcome", async () => {
+    closureOutcomeFindFirst.mockResolvedValue(null);
+
+    await expect(defaultRebookDeps.findCancelOutcome("res-1", "v1")).resolves.toBeNull();
+  });
+});
+
+describe("defaultRebookDeps.findRebooked", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("reads the rebooked reservation's id and start time", async () => {
+    reservationFindUnique.mockResolvedValue({ id: "res-2", startTime: new Date("2026-12-05") });
+
+    await expect(defaultRebookDeps.findRebooked("res-2")).resolves.toEqual({
+      id: "res-2",
+      startTime: new Date("2026-12-05"),
+    });
+    expect(reservationFindUnique).toHaveBeenCalledWith({
+      where: { id: "res-2" },
+      select: { id: true, startTime: true },
+    });
+  });
+});
+
+describe("defaultRebookDeps.linkOutcome", () => {
+  const txWith = (count: number) => ({
+    closureOutcome: { updateMany: vi.fn().mockResolvedValue({ count }) },
+  });
+
+  it("links the outcome to the new reservation when it is still unclaimed", async () => {
+    const tx = txWith(1);
+
+    await expect(defaultRebookDeps.linkOutcome(tx as never, "out-1", "res-2")).resolves.toBe(true);
+    expect(tx.closureOutcome.updateMany).toHaveBeenCalledWith({
+      where: { id: "out-1", rebookedReservationId: null },
+      data: { rebookedReservationId: "res-2" },
+    });
+  });
+
+  it("reports false when a concurrent rebook already claimed the outcome", async () => {
+    await expect(defaultRebookDeps.linkOutcome(txWith(0) as never, "out-1", "res-2")).resolves.toBe(
+      false
+    );
   });
 });
