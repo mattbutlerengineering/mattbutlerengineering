@@ -12,7 +12,50 @@
     "dashboardDocumentTitle": "Panel - {{brand}}"
   },
   "formChat": {
-    "couldNotCheck": "No pude comprobarlo, así que dejé el formulario como estaba."
+    "couldNotCheck": "No pude comprobarlo, así que dejé el formulario como estaba.",
+    "toggle": "Llenar con el chat",
+    "toggleUnavailable": "Llenar con el chat, no disponible: {{reason}}",
+    "region": "Llenar con el chat",
+    "heading": "Llena este formulario por chat",
+    "filledSummary_one": "Se llenó {{count}} campo",
+    "filledSummary_many": "Se llenaron {{count}} de campos",
+    "filledSummary_other": "Se llenaron {{count}} campos",
+    "review": "Revisar",
+    "reviewLabel": "Revisar los campos llenados con el chat",
+    "rejected": "Eso no cabe en este formulario ({{errors}}), así que lo dejé como estaba.",
+    "reason": {
+      "ceiling": "el chat está en pausa por hoy",
+      "error": "el chat no pudo conectarse"
+    },
+    "stepAside": {
+      "ceiling": "El chat está en pausa por hoy. Puedes terminar el formulario a mano.",
+      "error": "El chat no pudo conectarse. Puedes terminar el formulario a mano."
+    },
+    "example": {
+      "newReservation": "6 personas, los García, el viernes a las 7, junto a la ventana",
+      "walkIn": "Grupo de 4, sin nombre",
+      "editReservation": "Pásala a las 8 pm y anota alergia a las nueces",
+      "guest": "El teléfono de Ana es 555 0142, es vegetariana"
+    },
+    "fields": {
+      "guestId": "Invitado",
+      "guestName": "Nombre del invitado",
+      "guestEmail": "Correo electrónico",
+      "guestPhone": "Teléfono",
+      "partySize": "Tamaño del grupo",
+      "date": "Fecha",
+      "startTime": "Hora",
+      "endTime": "Hora de fin",
+      "tableId": "Mesa",
+      "occasion": "Ocasión",
+      "seatingPreference": "Ubicación",
+      "notes": "Notas",
+      "name": "Nombre",
+      "email": "Correo electrónico",
+      "phone": "Teléfono",
+      "tags": "Etiquetas",
+      "dietaryRestrictions": "Restricciones alimentarias"
+    }
   },
   "onboarding": {
     "chat": {

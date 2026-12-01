@@ -12,7 +12,50 @@
     "dashboardDocumentTitle": "Tableau de bord - {{brand}}"
   },
   "formChat": {
-    "couldNotCheck": "Je n'ai pas pu vérifier cela, alors j'ai laissé le formulaire tel quel."
+    "couldNotCheck": "Je n'ai pas pu vérifier cela, alors j'ai laissé le formulaire tel quel.",
+    "toggle": "Remplir par clavardage",
+    "toggleUnavailable": "Remplir par clavardage, indisponible : {{reason}}",
+    "region": "Remplir par clavardage",
+    "heading": "Remplissez ce formulaire par clavardage",
+    "filledSummary_one": "{{count}} champ rempli",
+    "filledSummary_many": "{{count}} de champs remplis",
+    "filledSummary_other": "{{count}} champs remplis",
+    "review": "Vérifier",
+    "reviewLabel": "Vérifier les champs remplis par clavardage",
+    "rejected": "Cela ne convient pas à ce formulaire ({{errors}}), alors je l'ai laissé tel quel.",
+    "reason": {
+      "ceiling": "le clavardage est en pause pour aujourd'hui",
+      "error": "le clavardage n'a pas pu se connecter"
+    },
+    "stepAside": {
+      "ceiling": "Le clavardage est en pause pour aujourd'hui. Vous pouvez terminer le formulaire à la main.",
+      "error": "Le clavardage n'a pas pu se connecter. Vous pouvez terminer le formulaire à la main."
+    },
+    "example": {
+      "newReservation": "6 pour les Garcia vendredi à 19 h, près de la fenêtre",
+      "walkIn": "Groupe de 4, sans nom",
+      "editReservation": "Déplace-la à 20 h et note une allergie aux noix",
+      "guest": "Le téléphone d'Ana est le 555 0142, elle est végétarienne"
+    },
+    "fields": {
+      "guestId": "Client",
+      "guestName": "Nom du client",
+      "guestEmail": "Courriel",
+      "guestPhone": "Téléphone",
+      "partySize": "Taille du groupe",
+      "date": "Date",
+      "startTime": "Heure",
+      "endTime": "Heure de fin",
+      "tableId": "Table",
+      "occasion": "Occasion",
+      "seatingPreference": "Emplacement",
+      "notes": "Notes",
+      "name": "Nom",
+      "email": "Courriel",
+      "phone": "Téléphone",
+      "tags": "Étiquettes",
+      "dietaryRestrictions": "Restrictions alimentaires"
+    }
   },
   "onboarding": {
     "chat": {

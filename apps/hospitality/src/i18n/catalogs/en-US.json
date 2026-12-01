@@ -12,7 +12,49 @@
     "dashboardDocumentTitle": "Dashboard - {{brand}}"
   },
   "formChat": {
-    "couldNotCheck": "Could not check that, so I left the form as it was."
+    "couldNotCheck": "Could not check that, so I left the form as it was.",
+    "toggle": "Fill with chat",
+    "toggleUnavailable": "Fill with chat, unavailable: {{reason}}",
+    "region": "Fill with chat",
+    "heading": "Fill this form by chat",
+    "filledSummary_one": "Filled {{count}} field",
+    "filledSummary_other": "Filled {{count}} fields",
+    "review": "Review",
+    "reviewLabel": "Review the fields filled from chat",
+    "rejected": "That doesn't fit this form ({{errors}}), so I left it as it was.",
+    "reason": {
+      "ceiling": "chat is paused for today",
+      "error": "chat could not connect"
+    },
+    "stepAside": {
+      "ceiling": "Chat is paused for today. You can finish the form by hand.",
+      "error": "Chat could not connect. You can finish the form by hand."
+    },
+    "example": {
+      "newReservation": "6 for the Garcias Friday at 7, window",
+      "walkIn": "Party of 4, no name",
+      "editReservation": "Move it to 8 pm and note a nut allergy",
+      "guest": "Ana's phone is 555 0142, she's vegetarian"
+    },
+    "fields": {
+      "guestId": "Guest",
+      "guestName": "Guest name",
+      "guestEmail": "Email",
+      "guestPhone": "Phone",
+      "partySize": "Party size",
+      "date": "Date",
+      "startTime": "Time",
+      "endTime": "End time",
+      "tableId": "Table",
+      "occasion": "Occasion",
+      "seatingPreference": "Seating",
+      "notes": "Notes",
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "tags": "Tags",
+      "dietaryRestrictions": "Dietary restrictions"
+    }
   },
   "onboarding": {
     "chat": {
