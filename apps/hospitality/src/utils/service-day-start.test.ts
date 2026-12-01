@@ -31,4 +31,18 @@ describe("serviceDayCalendarDate", () => {
     const closed: AvailabilityConfig = { ...DINNER_CONFIG, dateRules: [WHOLE_DAY_CLOSURE] };
     expect(serviceDayCalendarDate(closed, DINNER_TZ, "2026-05-10", "00:30")).toBe("2026-05-11");
   });
+
+  it("keeps the exact closing minute on the service day by default (a new seating can't start there)", () => {
+    expect(serviceDayCalendarDate(DINNER_CONFIG, DINNER_TZ, "2026-05-10", "02:00")).toBe(
+      "2026-05-10"
+    );
+  });
+
+  it("moves the exact closing minute to the next date with inclusiveClose (an end may land there)", () => {
+    expect(
+      serviceDayCalendarDate(DINNER_CONFIG, DINNER_TZ, "2026-05-10", "02:00", {
+        inclusiveClose: true,
+      })
+    ).toBe("2026-05-11");
+  });
 });

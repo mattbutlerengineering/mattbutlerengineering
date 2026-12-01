@@ -20,6 +20,14 @@ describe("endTimeError", () => {
   it("asks for a time when the end is empty", () => {
     expect(endTimeError("19:00", "", t)).toBe("timeline.edit.timesRequired");
   });
+
+  it("accepts an end that reads earlier than the start when it wraps to the next day", () => {
+    expect(endTimeError("23:00", "00:30", t, true)).toBe(true);
+  });
+
+  it("still rejects an end before the start when it does not wrap", () => {
+    expect(endTimeError("19:00", "18:00", t, false)).toBe("timeline.edit.endAfterStart");
+  });
 });
 
 describe("partySizeError", () => {

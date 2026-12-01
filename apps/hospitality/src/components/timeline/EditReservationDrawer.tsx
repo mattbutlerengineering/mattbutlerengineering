@@ -65,6 +65,14 @@ export function EditReservationDrawer({
 }: EditReservationDrawerProps) {
   const { timeZone, formatLocalTime } = useVenueFormat();
   const { t } = useTranslation();
+  const serviceDate = reservation.date.split("T")[0]!;
+  // True when `end` only falls on the service's next calendar day (a past-midnight seating,
+  // ADR-029), so an end that reads earlier than the start on the clock is still after it. The
+  // end's own lookup is inclusive of the closing minute: a reservation may legitimately end
+  // exactly when the venue closes, unlike a new seating, which can't start exactly then.
+  const isEndNextDay = (start: string, end: string): boolean =>
+    serviceDayCalendarDate(config, timeZone, serviceDate, end, { inclusiveClose: true }) !==
+    serviceDayCalendarDate(config, timeZone, serviceDate, start);
   const [tableId, setTableId] = useState(reservation.tableId);
   const [occasion, setOccasion] = useState<Occasion>(reservation.occasion ?? "none");
   const [seatingPreference, setSeatingPreference] = useState<SeatingPreference>(
@@ -117,6 +125,7 @@ export function EditReservationDrawer({
     },
     t,
     formatLocalTime,
+    isEndNextDay,
     setFormValue: (name, value) => setValue(name, value, { shouldDirty: true }),
     setTableId,
     setOccasion,
@@ -131,12 +140,16 @@ export function EditReservationDrawer({
   const onFormSubmit = async (data: EditReservationFormData) => {
     const parsedPartySize = parseInt(data.partySize, 10);
 
-    const serviceDate = reservation.date.split("T")[0]!;
-    // A past-midnight seating's calendar date is the day after its service day (ADR-029).
-    const date = serviceDayCalendarDate(config, timeZone, serviceDate, data.startTime);
+    // A past-midnight seating's calendar date is the day after its service day (ADR-029); start
+    // and end can each land on a different one, so each gets its own lookup. The end's is
+    // inclusive of the closing minute (see `isEndNextDay` above).
+    const startDate = serviceDayCalendarDate(config, timeZone, serviceDate, data.startTime);
+    const endDate = serviceDayCalendarDate(config, timeZone, serviceDate, data.endTime, {
+      inclusiveClose: true,
+    });
     const payload: UpdateReservationRequest = {
-      startTime: venueWallTimeToInstant(date, data.startTime, timeZone).toISOString(),
-      endTime: venueWallTimeToInstant(date, data.endTime, timeZone).toISOString(),
+      startTime: venueWallTimeToInstant(startDate, data.startTime, timeZone).toISOString(),
+      endTime: venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString(),
       partySize: parsedPartySize,
       tableId,
       notes: data.notes.trim() || undefined,
@@ -224,7 +237,13 @@ export function EditReservationDrawer({
                       disabled={isLoading}
                       {...register("endTime", {
                         required: t("timeline.edit.timesRequired"),
-                        validate: (value) => endTimeError(watchedStartTime, value, t),
+                        validate: (value) =>
+                          endTimeError(
+                            watchedStartTime,
+                            value,
+                            t,
+                            isEndNextDay(watchedStartTime, value)
+                          ),
                       })}
                     />
                   </FilledField>

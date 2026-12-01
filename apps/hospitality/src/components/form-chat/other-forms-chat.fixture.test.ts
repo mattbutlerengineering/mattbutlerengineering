@@ -66,6 +66,7 @@ function edit() {
     draft: EDIT_DRAFT,
     t: defaultT,
     formatLocalTime: (hhmm) => hhmm,
+    isEndNextDay: () => false,
     ...setters,
   });
   return { adapter, setters };
