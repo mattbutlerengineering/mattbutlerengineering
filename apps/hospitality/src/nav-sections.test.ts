@@ -125,13 +125,22 @@ describe("buildNavSections", () => {
   });
 
   describe("operational readiness", () => {
-    it("returns primary items including briefing first", () => {
+    it("groups the operational nav: Dashboard alone, Tonight, Guests & insights, Manage", () => {
       const sections = buildNavSections(OPERATIONAL_READINESS, false);
-      // First section has no label (primary nav)
-      const primary = sections[0]!;
-      expect(primary.label).toBeUndefined();
-      expect(primary.items[0]!.id).toBe("briefing");
-      expect(primary.items.some((i) => i.id === "timeline")).toBe(true);
+      expect(sections.map((s) => [s.label, s.items.map((i) => i.id)])).toEqual([
+        [undefined, ["home"]],
+        ["Tonight", ["briefing", "timeline", "reservations", "waitlist"]],
+        ["Guests & insights", ["guests", "night"]],
+        ["Manage", ["availability", "menus", "booking-widget"]],
+        ["Account", ["profile", "settings", "terminology"]],
+      ]);
+    });
+
+    it("gives every labelled group a stable, locale-independent id", () => {
+      const ids = buildNavSections(OPERATIONAL_READINESS, true)
+        .filter((s) => s.label)
+        .map((s) => s.id);
+      expect(ids).toEqual(["Tonight", "Guests & insights", "Manage", "Account", "Admin"]);
     });
 
     it("includes a Manage section", () => {
@@ -173,6 +182,29 @@ describe("buildNavSections", () => {
       const sections = buildNavSections(NO_VENUE_READINESS, false);
       const manage = sections.find((s) => s.label === "Manage");
       expect(manage).toBeUndefined();
+    });
+  });
+
+  describe("utility groups sit at the end", () => {
+    it("marks Account and Admin placement 'end' in every readiness state, and nothing else", () => {
+      for (const readiness of [NO_VENUE_READINESS, SETUP_READINESS, OPERATIONAL_READINESS]) {
+        const sections = buildNavSections(readiness, true);
+        const ended = sections.filter((s) => s.placement === "end").map((s) => s.label);
+        expect(ended).toEqual(["Account", "Admin"]);
+      }
+    });
+
+    it("localizes the new group labels", async () => {
+      localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
+      await localeRuntime.i18n.changeLanguage("es-MX");
+      try {
+        const labels = buildNavSections(OPERATIONAL_READINESS, false).map((s) => s.label);
+        expect(labels).toContain(esMX.nav.sections.tonight);
+        expect(labels).toContain(esMX.nav.sections.guestsInsights);
+        expect(esMX.nav.sections.tonight).not.toBe("Tonight");
+      } finally {
+        await localeRuntime.i18n.changeLanguage("en-US");
+      }
     });
   });
 

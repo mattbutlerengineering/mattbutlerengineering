@@ -201,13 +201,6 @@ describe("DashboardSidebar", () => {
       expect(backButton()).toHaveFocus();
     });
 
-    it("Main menu keeps focus in the sidebar when the Availability item's section is collapsed", () => {
-      localStorage.setItem("hospitality-sidebar-collapsed", JSON.stringify(["Manage"]));
-      renderAt(withAvailability, "/availability");
-      fireEvent.click(backButton()!);
-      expect(screen.getByRole("button", { name: "Manage" })).toHaveFocus();
-    });
-
     it("clicking Availability in the full nav drills back in", () => {
       renderAt(withAvailability, "/availability");
       fireEvent.click(backButton()!);
@@ -272,6 +265,82 @@ describe("DashboardSidebar", () => {
       );
       expect(backButton()).not.toBeInTheDocument();
       expect(setSlot.mock.calls.some(([el]) => el)).toBe(false);
+    });
+  });
+
+  describe("group behaviour", () => {
+    const groups: NavSection[] = [
+      {
+        id: "Tonight",
+        label: "Tonight",
+        items: [
+          { id: "timeline", label: "Timeline", action: { type: "route", path: "/timeline" } },
+        ],
+      },
+      {
+        id: "Manage",
+        label: "Manage",
+        items: [{ id: "menus", label: "Menus", action: { type: "route", path: "/menus" } }],
+      },
+      {
+        id: "Account",
+        label: "Account",
+        placement: "end",
+        items: [{ id: "profile", label: "Profile", action: { type: "route", path: "/profile" } }],
+      },
+    ];
+    const renderGroups = (activePath: string) =>
+      render(
+        <BrowserRouter>
+          <DashboardSidebar sections={groups} activePath={activePath} onAction={vi.fn()} />
+        </BrowserRouter>
+      );
+    const header = (name: string) => screen.getByRole("button", { name });
+
+    it("opens the group holding the active page even when it was saved collapsed", () => {
+      localStorage.setItem("hospitality-sidebar-collapsed", JSON.stringify(["Manage", "Tonight"]));
+      renderGroups("/menus");
+      expect(header("Manage")).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("button", { name: "Menus" })).toBeInTheDocument();
+      expect(header("Tonight")).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("re-opens a collapsed group when navigation lands in it", () => {
+      const view = renderGroups("/timeline");
+      fireEvent.click(header("Manage"));
+      expect(header("Manage")).toHaveAttribute("aria-expanded", "false");
+      view.rerender(
+        <BrowserRouter>
+          <DashboardSidebar sections={groups} activePath="/menus" onAction={vi.fn()} />
+        </BrowserRouter>
+      );
+      expect(header("Manage")).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("lets the user collapse the active group again on the same page", () => {
+      renderGroups("/menus");
+      fireEvent.click(header("Manage"));
+      expect(header("Manage")).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("points each header's aria-controls at its list", () => {
+      renderGroups("/timeline");
+      const id = header("Tonight").getAttribute("aria-controls");
+      expect(id).toBeTruthy();
+      const list = document.getElementById(id!);
+      expect(list?.tagName).toBe("UL");
+      expect(list).toContainElement(screen.getByRole("button", { name: "Timeline" }));
+    });
+
+    it("renders end-placed groups after the others and marks them", () => {
+      renderGroups("/timeline");
+      const labels = screen.getAllByRole("button", { expanded: true }).map((b) => b.textContent);
+      expect(labels.indexOf("Account")).toBeGreaterThan(labels.indexOf("Manage"));
+      expect(header("Account").closest("[data-placement]")).toHaveAttribute(
+        "data-placement",
+        "end"
+      );
+      expect(header("Manage").closest("[data-placement]")).toBeNull();
     });
   });
 
