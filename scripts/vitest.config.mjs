@@ -16,6 +16,9 @@ export default defineConfig({
     // __tests__/scripts-coverage-exclusions.test.mjs): it adds no coverage and
     // timed out under it on main once #5931 doubled its baselines to 99.
     testTimeout: 60000,
+    // Independent static/repo-audit tests: per-file isolation is pure startup
+    // overhead (#10788). CI-side A/B decides; revert if flat or worse (ledger #10180).
+    isolate: false,
     // This config runs vitest directly, not through turbo's ^build, so fail
     // fast naming any unbuilt workspace dist instead of a bare resolver error
     // (#6840).
