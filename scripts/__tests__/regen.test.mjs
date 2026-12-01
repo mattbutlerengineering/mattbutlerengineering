@@ -1,13 +1,30 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { spawnSync } from "node:child_process";
+import { spawnSync, execFile } from "node:child_process";
 
-// regen.mjs's isClean() and generator runs shell out via spawnSync — mock it
-// so tests control staleness without touching the real git tree.
+// regen.mjs's isClean() shells out via spawnSync, and its generator runs via
+// execFile — mock both so tests control staleness/exit codes without
+// touching the real git tree or spawning real generators.
 vi.mock("node:child_process", () => ({
   spawnSync: vi.fn(),
+  execFile: vi.fn(),
 }));
 
 const mockSpawnSync = vi.mocked(spawnSync);
+const mockExecFile = vi.mocked(execFile);
+
+/** Resolves (via execFile's callback) after `ms`, recording its own overlap window in `live`. */
+function tracker(ms) {
+  const live = { now: 0, peak: 0 };
+  function impl(_cmd, _args, _options, callback) {
+    live.now += 1;
+    live.peak = Math.max(live.peak, live.now);
+    setTimeout(() => {
+      live.now -= 1;
+      callback(null, "", "");
+    }, ms);
+  }
+  return { live, impl };
+}
 
 describe("regen --check", () => {
   let logSpy;
@@ -73,24 +90,41 @@ describe("regen", () => {
     vi.restoreAllMocks();
     vi.resetModules();
     mockSpawnSync.mockReset();
+    mockExecFile.mockReset();
     vi.spyOn(console, "log").mockImplementation(() => {});
   });
 
   it("runs every manifest family's generator command once", async () => {
-    mockSpawnSync.mockReturnValue({ status: 0 });
+    mockExecFile.mockImplementation((_cmd, _args, _options, callback) => callback(null, "", ""));
     const { FAMILIES } = await import("../regen-manifest.mjs");
     const { runRegen } = await import("../regen.mjs");
 
-    runRegen();
+    await runRegen();
 
-    expect(mockSpawnSync).toHaveBeenCalledTimes(FAMILIES.length);
+    expect(mockExecFile).toHaveBeenCalledTimes(FAMILIES.length);
   });
 
   it("throws naming the family when a generator fails", async () => {
-    mockSpawnSync.mockReturnValue({ status: 2 });
+    mockExecFile.mockImplementation((_cmd, _args, _options, callback) =>
+      callback(Object.assign(new Error("boom"), { code: 2 }))
+    );
     const { FAMILIES } = await import("../regen-manifest.mjs");
     const { runRegen } = await import("../regen.mjs");
 
-    expect(() => runRegen()).toThrow(`[${FAMILIES[0].id}] generator exited with code 2`);
+    await expect(runRegen()).rejects.toThrow(`[${FAMILIES[0].id}] generator exited with code 2`);
+  });
+
+  it("runs every family's generator concurrently, not one at a time (#regen-speed)", async () => {
+    // The defect: 9 families' generators ran strictly sequentially via a
+    // `for` loop, summing to ~12s on every gated `git push`, even though
+    // none of them reads another's output.
+    const { live, impl } = tracker(5);
+    mockExecFile.mockImplementation(impl);
+    const { FAMILIES } = await import("../regen-manifest.mjs");
+    const { runRegen } = await import("../regen.mjs");
+
+    await runRegen();
+
+    expect(live.peak).toBe(FAMILIES.length);
   });
 });
