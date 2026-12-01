@@ -163,19 +163,13 @@ describe("AvailabilityHoursPage", () => {
     renderPage(scopeOf());
     const heading = screen.getByRole("heading", { level: 1, name: "Regular hours" });
     expect(heading).toHaveFocus();
-    expect(screen.getByRole("link", { name: "Back to Availability" })).toHaveAttribute(
-      "href",
-      "/availability"
-    );
+    expect(screen.queryByRole("link", { name: /^Back to/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Availability map" })).not.toBeInTheDocument();
   });
 
-  it("has one way back to the hub on a visit from setup, and no retired map link (#10032)", () => {
+  it("has no Back link on a visit from setup, and no retired map link (#10032)", () => {
     renderPage(scopeOf(), "/availability/hours?from=setup");
-    expect(screen.getByRole("link", { name: "Back to Availability" })).toHaveAttribute(
-      "href",
-      "/availability?from=setup"
-    );
+    expect(screen.queryByRole("link", { name: /^Back to/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Availability map" })).not.toBeInTheDocument();
   });
 
@@ -368,7 +362,7 @@ describe("AvailabilityHoursPage", () => {
   it("asks before leaving with unsaved changes", async () => {
     const { router } = renderPage(scopeOf());
     fireEvent.click(lunchMonday());
-    fireEvent.click(screen.getByRole("link", { name: "Back to Availability" }));
+    void router.navigate("/availability");
     const dialog = await screen.findByRole("alertdialog", { name: "Discard your changes?" });
     expect(router.state.location.pathname).toBe("/availability/hours");
     fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));

@@ -135,10 +135,7 @@ describe("AvailabilitySeasonalComparePage", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Edit one service across all hours" })
     ).toHaveFocus();
-    expect(screen.getByRole("link", { name: "Back to seasonal hours" })).toHaveAttribute(
-      "href",
-      "/availability/seasonal"
-    );
+    expect(screen.queryByRole("link", { name: /^Back to/ })).not.toBeInTheDocument();
     expect(
       screen.queryByText("Compare needs a service that two or more seasonal hours run.")
     ).not.toBeInTheDocument();

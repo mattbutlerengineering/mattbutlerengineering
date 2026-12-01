@@ -1,11 +1,8 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { Skeleton, Text } from "@mattbutlerengineering/rialto";
-import {
-  availabilityPath,
-  readAvailabilityAddress,
-} from "../components/availability/availability-address.js";
+import { availabilityPath } from "../components/availability/availability-address.js";
 import { SpecialDatesTab } from "../components/availability/SpecialDatesTab.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
@@ -24,23 +21,12 @@ import styles from "./AvailabilitySpecialDatesPage.module.css";
 export function AvailabilitySpecialDatesPage() {
   const { t } = useTranslation();
   const scope = useAvailabilityScope();
-  const { from } = readAvailabilityAddress(useLocation());
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        title={t("availabilityHub.routes.specialDates")}
-        aside={
-          <Link
-            to={availabilityPath({ view: "hub", ...(from && { from }) })}
-            className={styles.link}
-          >
-            {t("availabilityHub.seasonal.back")}
-          </Link>
-        }
-      />
+      <PageHeader title={t("availabilityHub.routes.specialDates")} />
       <SpecialDatesBody scope={scope} />
     </div>
   );

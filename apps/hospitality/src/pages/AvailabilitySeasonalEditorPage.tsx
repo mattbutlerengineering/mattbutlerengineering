@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { Skeleton, Text } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState } from "@mbe/types";
 import {
@@ -82,16 +82,7 @@ export function AvailabilitySeasonalEditorPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        title={title}
-        aside={
-          <div className={styles.links}>
-            <Link to={list} className={styles.link}>
-              {t("availabilityHub.seasonalEditor.back")}
-            </Link>
-          </div>
-        }
-      />
+      <PageHeader title={title} />
       <EditorBody
         scope={scope}
         opening={opening}
