@@ -9,6 +9,7 @@ import {
   EmptyState,
   Skeleton,
   SkeletonGroup,
+  VisuallyHidden,
   Text,
 } from "@mattbutlerengineering/rialto";
 import type { FloorPlan } from "@mbe/types";
@@ -35,7 +36,7 @@ import { availabilityPath } from "../components/availability/availability-addres
 function FloorPlansLoadingSkeleton() {
   const { t } = useTranslation();
   return (
-    <div className={styles.container}>
+    <>
       <PageHeader title={t("floorPlan.list.title")} description={t("floorPlan.list.description")} />
       <SkeletonGroup>
         <div className={styles.cardGrid}>
@@ -44,7 +45,7 @@ function FloorPlansLoadingSkeleton() {
           ))}
         </div>
       </SkeletonGroup>
-    </div>
+    </>
   );
 }
 
@@ -144,39 +145,25 @@ export function FloorPlansPage() {
   }
 
   return (
-    <div className={styles.container}>
+    <>
       {/* Live region for screen reader announcements */}
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        style={{
-          position: "absolute",
-          width: "1px",
-          height: "1px",
-          padding: 0,
-          overflow: "hidden",
-          clip: "rect(0,0,0,0)",
-          whiteSpace: "nowrap",
-          border: 0,
-        }}
-      >
+      <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
         {liveMessage}
-      </div>
+      </VisuallyHidden>
 
-      <div className={styles.header}>
-        <PageHeader
-          title={t("floorPlan.list.title")}
-          description={t("floorPlan.list.description")}
-        />
-        <Button
-          variant="primary"
-          onClick={() => setShowNewDialog(true)}
-          disabled={!selectedVenueId}
-        >
-          {t("floorPlan.list.newButton")}
-        </Button>
-      </div>
+      <PageHeader
+        title={t("floorPlan.list.title")}
+        description={t("floorPlan.list.description")}
+        aside={
+          <Button
+            variant="primary"
+            onClick={() => setShowNewDialog(true)}
+            disabled={!selectedVenueId}
+          >
+            {t("floorPlan.list.newButton")}
+          </Button>
+        }
+      />
 
       <div data-testid="primary-content">
         {showNewDialog && selectedVenueId && (
@@ -347,6 +334,6 @@ export function FloorPlansPage() {
           </div>
         )}
       </div>
-    </div>
+    </>
   );
 }

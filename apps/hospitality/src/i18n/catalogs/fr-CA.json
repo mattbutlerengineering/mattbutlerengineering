@@ -4695,7 +4695,6 @@
       "description": "Ce plat est retiré du menu. Cette action est irréversible."
     },
     "editor": {
-      "back": "Tous les menus",
       "details": "Détails du menu",
       "sections": "Sections",
       "addSection": "Ajouter une section",

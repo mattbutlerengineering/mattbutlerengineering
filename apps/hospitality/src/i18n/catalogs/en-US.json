@@ -4582,7 +4582,6 @@
       "description": "This dish is removed from the menu. This cannot be undone."
     },
     "editor": {
-      "back": "All menus",
       "details": "Menu details",
       "sections": "Sections",
       "addSection": "Add section",

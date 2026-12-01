@@ -2,15 +2,15 @@
   /* Padding provided by DashboardLayout .content — no extra wrapper padding needed */
 }
 
-.header {
+.toolbar {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   margin-block-end: var(--rialto-space-lg);
   gap: var(--rialto-space-md);
-  /* The title block, the controls (flex-shrink: 0) and the result-count caption do not always fit
-     one row: at 769 to 815px (fr-CA) and 769 to 829px (es-MX) the caption was squeezed to one word
-     and pushed past the header's edge, and <main> scrolled sideways (#10283). Wrapping moves it to
+  /* The search controls (flex-shrink: 0) and the result-count caption do not always fit one row:
+     at 769 to 815px (fr-CA) and 769 to 829px (es-MX) the caption was squeezed to one word and
+     pushed past the edge, and <main> scrolled sideways (#10283). Wrapping moves it to
      its own row only where it must, and needs no breakpoint per locale. */
   flex-wrap: wrap;
 }
@@ -38,12 +38,6 @@
 .search {
   flex: 1 1 13rem;
   min-inline-size: 13rem;
-}
-
-/* The search field's 13rem basis must come out of the field, not the button: measured, it took
-   14px from "Add Guest" (en-US 92px against a natural 106px) wherever the row had no slack (#10283). */
-.addGuest {
-  flex: none;
 }
 
 /* Segments grid */
@@ -227,8 +221,8 @@
 
 /* ── Responsive breakpoints ────────────────── */
 
-@media (max-width: 768px) {
-  .header {
+@media (max-width: 767px) {
+  .toolbar {
     flex-direction: column;
     align-items: stretch;
     /* Wrapping a column would make .headerControls 85px tall instead of 39px (#10283). */
@@ -239,10 +233,6 @@
   .headerControls,
   .resultCount {
     margin-inline-start: 0;
-  }
-
-  .headerControls {
-    flex-wrap: wrap;
   }
 
   .desktopTable {

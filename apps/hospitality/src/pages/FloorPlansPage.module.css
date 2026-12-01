@@ -1,22 +1,3 @@
-.container {
-  padding: var(--rialto-space-lg);
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--rialto-space-md);
-  margin-block-end: var(--rialto-space-lg);
-}
-
-/* Title block takes the row and wraps the action below it when it won't fit. */
-.header > :first-child {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
 /* Cards grid */
 .cardGrid {
   display: grid;

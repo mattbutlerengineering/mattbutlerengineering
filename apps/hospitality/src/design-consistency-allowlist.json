@@ -24,9 +24,6 @@
     "pages/TimelinePage.module.css": "ADR debt, removed in PR3",
     "pages/VenueOnboardingPage.module.css": "ADR debt, removed in PR3"
   },
-  "custom-spinner": {
-    "pages/FloorPlanEditorPage.module.css": "ADR debt, removed in PR2"
-  },
   "font-family": {
     "components/floor-plan/TableDetailsForm.module.css": "ADR debt, removed in PR3",
     "pages/BookingWidgetDemoPage.module.css": "ADR debt, removed in PR3",
@@ -94,7 +91,6 @@
     "components/venue-onboarding/venue-onboarding.module.css": "ADR debt, removed in PR3",
     "pages/AdminPage.module.css": "ADR debt, removed in PR3",
     "pages/BookingWidgetDemoPage.module.css": "ADR debt, removed in PR3",
-    "pages/FloorPlanEditorPage.module.css": "ADR debt, removed in PR3",
     "pages/FloorPlansPage.module.css": "ADR debt, removed in PR3",
     "pages/GuestsPage.module.css": "ADR debt, removed in PR3",
     "pages/HomePage.module.css": "ADR debt, removed in PR3",
@@ -104,20 +100,9 @@
     "pages/ReservationsPage.module.css": "ADR debt, removed in PR3",
     "pages/TimelinePage.module.css": "ADR debt, removed in PR3"
   },
-  "page-root-padding": {
-    "pages/BookingWidgetDemoPage.module.css": "ADR debt, removed in PR2",
-    "pages/FloorPlansPage.module.css": "ADR debt, removed in PR2",
-    "pages/InvitePage.module.css": "ADR debt, removed in PR2",
-    "pages/MenusPage.module.css": "ADR debt, removed in PR2",
-    "pages/NotFoundPage.module.css": "ADR debt, removed in PR2",
-    "pages/PublicBookingPage.module.css": "ADR debt, removed in PR2",
-    "pages/PublicMenu.module.css": "ADR debt, removed in PR2",
-    "pages/SignOutPage.module.css": "ADR debt, removed in PR2"
-  },
   "radius": {
     "components/TableStatusBadge.module.css": "ADR debt, removed in PR3",
     "components/availability/AvailabilityCalendar.module.css": "ADR debt, removed in PR3",
-    "pages/FloorPlanEditorPage.module.css": "ADR debt, removed in PR3",
     "resource-identity/identity-edge.module.css": "ADR debt, removed in PR3"
   },
   "raw-color": {
@@ -159,17 +144,6 @@
     "pages/ReservationsPage.module.css": "ADR debt, removed in PR3",
     "pages/SettingsPage.module.css": "ADR debt, removed in PR3",
     "pages/TimelinePage.module.css": "ADR debt, removed in PR3"
-  },
-  "wrapped-page-header": {
-    "pages/FloorPlanEditorPage.tsx": "ADR debt, removed in PR2",
-    "pages/FloorPlansPage.tsx": "ADR debt, removed in PR2",
-    "pages/GuestsPage.tsx": "ADR debt, removed in PR2",
-    "pages/MenusPage.tsx": "ADR debt, removed in PR2",
-    "pages/PublicBookingPage.tsx": "ADR debt, removed in PR2",
-    "pages/PublicMenuPage.tsx": "ADR debt, removed in PR2",
-    "pages/PublicMenusPage.tsx": "ADR debt, removed in PR2",
-    "pages/RehearsalTimelinePage.tsx": "ADR debt, removed in PR2",
-    "pages/TimelinePage.tsx": "ADR debt, removed in PR2"
   },
   "z-index": {
     "App.module.css": "ADR debt, removed in PR3",

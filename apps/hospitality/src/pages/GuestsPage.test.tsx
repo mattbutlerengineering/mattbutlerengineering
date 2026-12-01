@@ -23,10 +23,19 @@ vi.mock("@mbe/auth/react", () => ({
 }));
 
 vi.mock("../components/PageHeader", () => ({
-  PageHeader: ({ title, description }: { title: string; description?: string }) => (
+  PageHeader: ({
+    title,
+    description,
+    aside,
+  }: {
+    title: string;
+    description?: string;
+    aside?: React.ReactNode;
+  }) => (
     <div data-testid="page-header">
       <h1>{title}</h1>
       <span>{description}</span>
+      {aside}
     </div>
   ),
 }));

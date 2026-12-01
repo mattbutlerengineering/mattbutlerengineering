@@ -161,12 +161,6 @@
   gap: var(--rialto-space-xs);
 }
 
-/* ── Empty state ───────────────────────────── */
-.emptyState {
-  padding-block: var(--rialto-space-2xl);
-  text-align: center;
-}
-
 .srOnly {
   position: absolute;
   width: 1px;

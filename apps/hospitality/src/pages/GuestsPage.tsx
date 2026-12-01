@@ -18,6 +18,7 @@ import { describeApiError } from "../lib/describe-api-error.js";
 import { AddGuestFormSchema, type AddGuestFormValues, type GuestSegment } from "@mbe/types";
 import { useVenue } from "../contexts/VenueContext.js";
 import { PageHeader } from "../components/PageHeader";
+import { NoVenueState } from "../components/NoVenueState";
 import { useGuestDirectory, type UseGuestDirectoryResult } from "../hooks/useGuestDirectory.js";
 import { useReservations } from "../hooks/useReservations.js";
 import { useFormState } from "../hooks/use-form-state.js";
@@ -215,9 +216,7 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
     return (
       <div className={styles.container}>
         <PageHeader title={t("guests.title")} description={t("guests.description")} />
-        <div style={{ marginBlock: "var(--rialto-space-md)" }}>
-          <Alert variant="warning">{t("guests.selectVenue")}</Alert>
-        </div>
+        <NoVenueState message={t("guests.selectVenue")} />
       </div>
     );
   }
@@ -228,19 +227,25 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
 
   return (
     <div className={styles.container}>
-      <div className={styles.header}>
-        <PageHeader title={t("guests.title")} description={t("guests.description")} />
-        <SearchOrchestrator
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          onAddGuest={() => setAddDialogOpen(true)}
-          guestCount={guests.length}
-          totalCount={totalCount}
-          isSearchActive={isSearchActive}
-          isLoading={isLoading}
-          isEmpty={!error && guests.length === 0}
-        />
-      </div>
+      <PageHeader
+        title={t("guests.title")}
+        description={t("guests.description")}
+        aside={
+          <Button variant="primary" onClick={() => setAddDialogOpen(true)}>
+            {t("guests.addGuest")}
+          </Button>
+        }
+      />
+      <SearchOrchestrator
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        onAddGuest={() => setAddDialogOpen(true)}
+        guestCount={guests.length}
+        totalCount={totalCount}
+        isSearchActive={isSearchActive}
+        isLoading={isLoading}
+        isEmpty={!error && guests.length === 0}
+      />
 
       <div data-testid="primary-content">
         {/* Segments Overview */}
