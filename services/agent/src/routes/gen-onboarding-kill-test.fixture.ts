@@ -6,6 +6,8 @@
 export const KILL_TEST_PHRASINGS: ReadonlyArray<{
   readonly phrasing: string;
   readonly expected: { readonly ianaTimezone: string; readonly currencyCode?: string };
+  /** A follow-up question scores as correct only on a phrasing marked ambiguous. */
+  readonly ambiguous?: true;
 }> = [
   { phrasing: "We're in Lisbon", expected: { ianaTimezone: "Europe/Lisbon", currencyCode: "EUR" } },
   {
@@ -27,6 +29,7 @@ export const KILL_TEST_PHRASINGS: ReadonlyArray<{
   {
     phrasing: "Central time please",
     expected: { ianaTimezone: "America/Chicago", currencyCode: "USD" },
+    ambiguous: true,
   },
   {
     phrasing: "Sydney, Australia",
