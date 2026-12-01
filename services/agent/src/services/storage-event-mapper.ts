@@ -53,7 +53,7 @@ export function mapForStorage(event: MappedEvent): { type: string; data: Record<
     return {
       type: event.type,
       data: {
-        textPreview: truncate(event.text, 200),
+        textPreview: truncate(event.text ?? "", 200),
       },
     };
   }
