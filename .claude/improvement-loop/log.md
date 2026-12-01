@@ -1331,3 +1331,18 @@ Of 17 `ready` issues: 1 `blocked`, 2 `tracking`/ledger issues, 8 (`#10478`-`#104
 **queueEfficiency:** composite 0.933 (baseline n/a) — healthy
 **Difficulty distribution:** size:m:53, size:xs:59, size:xl:14, size:s:93, size:l:22
 **Issues filed:** 0
+
+## 2026-12-01 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `main` (ledger branch recreated from `origin/main`, nothing to merge, no conflicts).
+- **Routes:** 35 due / 34 captured / 34 audited (marketing 2, rialto-web 29, hospitality 3). Unreachable: 34 `unreachable:auth` (hospitality), 1 `unreachable:build` (`rialto-web *`, no fixture). All three app builds and capture runs exited 0.
+- **Judge:** 34 routes judged, 0 unjudged, 0 dropped tells. 3 judged findings (rialto-web `demos/auth-flow` and `demos/drivers/:id` gray-card-border, `demos/layouts` generic-hero-copy).
+- **Calibration stamp:** `failed` (claude-opus-5-5, rubric v2: agreement 0.3, 3 inversions vs pass mark 0.8 / 0). Rating pairs and record skipped. Calibration was not re-run. The plan dropped all 3 agent-built findings, as intended.
+- **Mechanical:** 0 findings (two `/gen/` links in marketing are out of inventory, so no finding).
+- **Rubric migration:** `migrate --from 1 --to 2`: nothing re-keyed, nothing retired (every r1 key already closed).
+- **Filing:** plan had 0 actions. Issues created 0 / reopened 0 / commented 0. Seeds 0. 42 ui-quality-labelled issues read, no drift.
+- **Fix PRs:** none (no `fix_pr_candidate`).
+- **P1 SLA:** 0 open P1 issues, 0 escalated.
+- **Coverage before this fire:** 100% (146/146).
+- **Seen outside the rubric (no tell fits it, so nothing was filed; a human should decide):** at 375px, the rialto-web demo cookie-consent banner squeezes its message to one word per line, and the banner overlaps form fields and buttons on `demos/login`, `signup`, `session-expired`, `auth-flow`, `drivers/*`, `teams/new`, `telemetry` and `layouts`. At 375px `components/navbar`, the navbar demo escapes its container and covers the page title.
+- No blockers, no stopped filing, no pipeline bugs.
