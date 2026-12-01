@@ -64,8 +64,10 @@ async function openEditDrawer(page: Page): Promise<Locator> {
 
 async function openGuestDrawerInEditMode(page: Page): Promise<Locator> {
   await page.goto("guests");
+  // By guest name, not by the table row's "View details for" label: at phone width the page shows
+  // cards whose button is named by its text, and the table (with its labelled row buttons) is hidden.
   await page
-    .getByRole("button", { name: /view details for/i })
+    .getByRole("button", { name: /alice johnson/i })
     .first()
     .click();
   const drawer = page.locator("[data-rialto-drawer]");

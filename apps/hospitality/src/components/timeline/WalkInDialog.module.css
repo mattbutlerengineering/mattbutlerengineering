@@ -37,6 +37,14 @@
   .dialogWithChat {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* The chat above the form makes the dialog taller than a phone. A centred flex item that is too
+     tall is clipped at both ends and cannot be scrolled to, so with the chat on the overlay starts
+     at the top and scrolls: Seat now and Cancel stay reachable. Chat off keeps today's layout. */
+  .overlay:has(> .dialogWithChat) {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
 }
 
 .chatColumn {
