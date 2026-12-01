@@ -17,6 +17,12 @@ import type {
 } from "@mattbutlerengineering/rialto";
 import type { GuestCardProps } from "./GuestCard.js";
 
+// These suites test the form itself; the Fill with chat toggle is for signed-in staff, so they
+// render signed out (the chat has its own suite, GuestDrawer.chat.test.tsx).
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ isAuthenticated: false, accessToken: null }),
+}));
+
 const mockToast = vi.fn();
 
 vi.mock("@mattbutlerengineering/rialto", () => ({

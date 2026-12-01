@@ -67,6 +67,12 @@
       "slotLookupFailed": "No pude comprobar los horarios abiertos, así que dejé la hora vacía.",
       "guestLookupFailed": "No pude encontrar a ese invitado, así que lo dejé fuera."
     },
+    "guest": {
+      "dietaryNotAnOption": "\"{{value}}\" no es una de las opciones alimentarias de este formulario.",
+      "tagInvalid": "Una etiqueta puede tener como máximo {{max}} caracteres.",
+      "notesTooLong": "Las notas pueden tener como máximo {{max}} caracteres.",
+      "discarded": "Se canceló la edición: se descartaron los cambios hechos desde el chat."
+    },
     "walkIn": {
       "partySize": "Los clientes sin reserva caben hasta {{max}}: el tamaño del grupo debe ser un número entero del 1 al {{max}}.",
       "noTableFits": "Ninguna mesa admite un grupo de {{size}} ahora mismo, así que dejé la mesa vacía.",
