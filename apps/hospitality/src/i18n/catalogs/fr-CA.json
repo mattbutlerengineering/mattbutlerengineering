@@ -55,6 +55,17 @@
       "phone": "Téléphone",
       "tags": "Étiquettes",
       "dietaryRestrictions": "Restrictions alimentaires"
+    },
+    "newReservation": {
+      "partySize": "La taille du groupe doit être un nombre entier de 1 à 8.",
+      "date": "La date doit ressembler à 2026-12-04.",
+      "startTime": "L'heure doit être au format 24 heures, comme 19:00.",
+      "tableUnavailable": "Cette table n'est pas libre pour un groupe de {{size}}.",
+      "notAnOption": "Ce n'est pas une option dans ce formulaire.",
+      "noSlot": "Aucune plage libre à {{time}}. Heures libres {{day}} : {{times}}.",
+      "noSlotNone": "Aucune plage libre à {{time}}. Aucune heure libre {{day}}.",
+      "slotLookupFailed": "Je n'ai pas pu vérifier les heures libres, alors j'ai laissé l'heure vide.",
+      "guestLookupFailed": "Je n'ai pas pu trouver ce client, alors je l'ai laissé de côté."
     }
   },
   "onboarding": {

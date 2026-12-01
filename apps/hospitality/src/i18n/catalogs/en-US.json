@@ -54,6 +54,17 @@
       "phone": "Phone",
       "tags": "Tags",
       "dietaryRestrictions": "Dietary restrictions"
+    },
+    "newReservation": {
+      "partySize": "Party size must be a whole number from 1 to 8.",
+      "date": "The date must look like 2026-12-04.",
+      "startTime": "The time must be a 24-hour time like 19:00.",
+      "tableUnavailable": "That table is not free for a party of {{size}}.",
+      "notAnOption": "That is not an option on this form.",
+      "noSlot": "No open slot at {{time}}. Open times {{day}}: {{times}}.",
+      "noSlotNone": "No open slot at {{time}}. There are no open times {{day}}.",
+      "slotLookupFailed": "Could not check open times, so I left the time empty.",
+      "guestLookupFailed": "Could not find that guest, so I left them out."
     }
   },
   "onboarding": {

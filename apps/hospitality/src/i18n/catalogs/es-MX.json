@@ -55,6 +55,17 @@
       "phone": "Teléfono",
       "tags": "Etiquetas",
       "dietaryRestrictions": "Restricciones alimentarias"
+    },
+    "newReservation": {
+      "partySize": "El tamaño del grupo debe ser un número entero del 1 al 8.",
+      "date": "La fecha debe verse así: 2026-12-04.",
+      "startTime": "La hora debe estar en formato de 24 horas, como 19:00.",
+      "tableUnavailable": "Esa mesa no está libre para un grupo de {{size}}.",
+      "notAnOption": "Eso no es una opción en este formulario.",
+      "noSlot": "No hay lugar abierto a las {{time}}. Horarios abiertos el {{day}}: {{times}}.",
+      "noSlotNone": "No hay lugar abierto a las {{time}}. No hay horarios abiertos el {{day}}.",
+      "slotLookupFailed": "No pude comprobar los horarios abiertos, así que dejé la hora vacía.",
+      "guestLookupFailed": "No pude encontrar a ese invitado, así que lo dejé fuera."
     }
   },
   "onboarding": {
