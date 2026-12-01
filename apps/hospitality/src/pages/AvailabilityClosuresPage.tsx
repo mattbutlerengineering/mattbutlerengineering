@@ -1,11 +1,6 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation } from "react-router";
 import { Skeleton, Text } from "@mattbutlerengineering/rialto";
-import {
-  availabilityPath,
-  readAvailabilityAddress,
-} from "../components/availability/availability-address.js";
 import { ClosuresPanel } from "../components/availability/ClosuresPanel.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
@@ -21,23 +16,12 @@ import styles from "./AvailabilityClosuresPage.module.css";
 export function AvailabilityClosuresPage() {
   const { t } = useTranslation();
   const scope = useAvailabilityScope();
-  const { from } = readAvailabilityAddress(useLocation());
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        title={t("availabilityHub.closuresPage.title")}
-        aside={
-          <Link
-            to={availabilityPath({ view: "hub", ...(from && { from }) })}
-            className={styles.link}
-          >
-            {t("availabilityHub.seasonal.back")}
-          </Link>
-        }
-      />
+      <PageHeader title={t("availabilityHub.closuresPage.title")} />
       <ClosuresBody scope={scope} />
     </div>
   );

@@ -163,10 +163,7 @@ describe("AvailabilityClosuresPage", () => {
   it("is headed Closures and pauses, takes focus there, and links back to Availability", () => {
     renderPage(scopeOf());
     expect(screen.getByRole("heading", { level: 1, name: "Closures and pauses" })).toHaveFocus();
-    expect(screen.getByRole("link", { name: "Back to Availability" })).toHaveAttribute(
-      "href",
-      "/availability"
-    );
+    expect(screen.queryByRole("link", { name: /^Back to/ })).not.toBeInTheDocument();
   });
 
   it("groups rows as Now, Upcoming, and Earlier with refunds still open", () => {

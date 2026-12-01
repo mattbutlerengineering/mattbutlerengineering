@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { Skeleton, Text } from "@mattbutlerengineering/rialto";
 import {
   availabilityPath,
@@ -39,16 +39,7 @@ export function AvailabilityHoursPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        title={t("availabilityHub.routes.regularHours")}
-        aside={
-          <div className={styles.links}>
-            <Link to={hub} className={styles.link}>
-              {t("availabilityHub.hours.back")}
-            </Link>
-          </div>
-        }
-      />
+      <PageHeader title={t("availabilityHub.routes.regularHours")} />
       <HoursBody
         scope={scope}
         service={readHoursService(location)}

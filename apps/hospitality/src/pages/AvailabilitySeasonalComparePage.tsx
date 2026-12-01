@@ -1,11 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { Skeleton, Text } from "@mattbutlerengineering/rialto";
-import {
-  availabilityPath,
-  readAvailabilityAddress,
-} from "../components/availability/availability-address.js";
+import { availabilityPath } from "../components/availability/availability-address.js";
 import { CompareServices } from "../components/availability/CompareServices.js";
 import { ScheduleDraftGuard } from "../components/availability/ScheduleFormParts.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
@@ -25,10 +22,7 @@ import styles from "./AvailabilitySeasonalListPage.module.css";
 export function AvailabilitySeasonalComparePage() {
   const { t } = useTranslation();
   const scope = useAvailabilityScope();
-  const location = useLocation();
   const navigate = useNavigate();
-  const { from } = readAvailabilityAddress(location);
-  const list = availabilityPath({ view: "seasonal", ...(from && { from }) });
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
   const config = useAvailabilityConfig({ venueId: scope.venueId });
@@ -82,16 +76,7 @@ export function AvailabilitySeasonalComparePage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        title={t("availabilityHub.routes.seasonalCompare")}
-        aside={
-          <div className={styles.links}>
-            <Link to={list} className={styles.link}>
-              {t("availabilityHub.seasonalEditor.back")}
-            </Link>
-          </div>
-        }
-      />
+      <PageHeader title={t("availabilityHub.routes.seasonalCompare")} />
       {body}
       <ScheduleDraftGuard
         dirty={dirty}

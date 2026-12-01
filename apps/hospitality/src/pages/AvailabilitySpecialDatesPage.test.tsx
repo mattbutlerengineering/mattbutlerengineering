@@ -84,10 +84,7 @@ describe("AvailabilitySpecialDatesPage", () => {
   it("is headed Special dates, takes focus there, and links back to Availability", () => {
     renderPage(scopeOf());
     expect(screen.getByRole("heading", { level: 1, name: "Special dates" })).toHaveFocus();
-    expect(screen.getByRole("link", { name: "Back to Availability" })).toHaveAttribute(
-      "href",
-      "/availability"
-    );
+    expect(screen.queryByRole("link", { name: /^Back to/ })).not.toBeInTheDocument();
   });
 
   it("hands the list the role, so a Host reads it without edit controls", () => {

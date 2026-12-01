@@ -122,10 +122,7 @@ describe("AvailabilitySeasonalEditorPage", () => {
     expect(screen.getByLabelText("Starting")).toBeInTheDocument();
     expect(screen.getByLabelText("Ending")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    expect(screen.getByRole("link", { name: "Back to seasonal hours" })).toHaveAttribute(
-      "href",
-      "/availability/seasonal"
-    );
+    expect(screen.queryByRole("link", { name: /^Back to/ })).not.toBeInTheDocument();
   });
 
   it("takes typed dates: the fields are not read-only, and Enter reads the date", () => {
@@ -158,10 +155,10 @@ describe("AvailabilitySeasonalEditorPage", () => {
     expect(screen.queryByLabelText("Starting")).not.toBeInTheDocument();
   });
 
-  it("says so when the set is not there, and offers the way back", () => {
+  it("says so when the set is not there, and leaves the way back to the breadcrumb", () => {
     renderPage("/availability/seasonal/nope");
     expect(screen.getByText(/no longer there/)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Back to seasonal hours" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: /^Back to/ })).not.toBeInTheDocument();
   });
 
   it("does not open the regular week as seasonal hours", () => {
@@ -198,9 +195,9 @@ describe("AvailabilitySeasonalEditorPage", () => {
   });
 
   it("keeps the draft and asks first when the Manager leaves with a change", async () => {
-    renderPage("/availability/seasonal/wk");
+    const router = renderPage("/availability/seasonal/wk");
     fireEvent.change(nameField(), { target: { value: "Weeknights" } });
-    fireEvent.click(screen.getByRole("link", { name: "Back to seasonal hours" }));
+    void router.navigate("/availability/seasonal");
     expect(
       await screen.findByRole("heading", { name: "Discard your changes?" })
     ).toBeInTheDocument();
@@ -208,8 +205,8 @@ describe("AvailabilitySeasonalEditorPage", () => {
   });
 
   it("leaves without asking when nothing changed", async () => {
-    renderPage("/availability/seasonal/wk");
-    fireEvent.click(screen.getByRole("link", { name: "Back to seasonal hours" }));
+    const router = renderPage("/availability/seasonal/wk");
+    void router.navigate("/availability/seasonal");
     await waitFor(() => expect(screen.getByText("Seasonal list")).toBeVisible());
   });
   it("stays open when the set is deleted mid-edit, and the conflict review says so", async () => {
