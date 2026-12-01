@@ -172,6 +172,7 @@ export function FormChatPanel({
       ref={sectionRef}
       className={styles.chat}
       aria-label={t("formChat.region")}
+      data-testid="form-chat-region"
       onKeyDown={handleKeyDown}
     >
       <Text variant="label">{t("formChat.heading")}</Text>
@@ -194,7 +195,7 @@ export function FormChatPanel({
       )}
       {count > 0 && (
         // On a phone the form sits below the chat, so say what changed right here.
-        <div className={styles.summary}>
+        <div className={styles.summary} data-testid="form-chat-summary">
           <Text variant="caption" color="secondary" role="status">
             {t("formChat.filledSummary", { count })}
           </Text>

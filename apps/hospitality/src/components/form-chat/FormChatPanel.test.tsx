@@ -148,6 +148,20 @@ describe("FormChatPanel", () => {
     ).toBeVisible();
   });
 
+  it("carries the stable test ids the e2e specs use: toggle, region and filled summary", async () => {
+    streamNDJSON.mockImplementation(() =>
+      linesOf({ type: "form_patch", patch: { form: "newReservation", data: { partySize: "6" } } })
+    );
+    render(<Host />);
+    expect(screen.queryByTestId("form-chat-region")).toBeNull();
+    expect(screen.getByTestId("form-chat-toggle")).toBe(toggle());
+    fireEvent.click(toggle());
+    expect(screen.getByTestId("form-chat-region")).toContainElement(input());
+    expect(screen.queryByTestId("form-chat-summary")).toBeNull();
+    await send("6 please");
+    expect(await screen.findByTestId("form-chat-summary")).toHaveTextContent("Filled 1 field");
+  });
+
   it("closes the chat with one reason line when the stream fails, leaving the form editable", async () => {
     streamNDJSON.mockImplementation(() =>
       (async function* () {

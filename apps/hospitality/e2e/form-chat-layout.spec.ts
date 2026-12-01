@@ -5,7 +5,9 @@ import { FORMS, chatRegion, chatToggle } from "./form-chat-forms.js";
 /**
  * chat-fills-forms M3: where the chat sits next to each of the four staff forms. Geometry only
  * (bounding boxes, visibility, scroll size), never screenshots, so nothing here depends on the
- * machine's font rendering. No model is called: the chat is opened and left idle.
+ * machine's font rendering. No model is called: the chat is opened and left idle. Reduced motion
+ * is emulated so the Drawer's spring slide-in (rialto's `useMotionPreset` drops springs under
+ * `prefers-reduced-motion`) is a single frame and boxes can be read as soon as they are visible.
  */
 
 const DESKTOP = { width: 1280, height: 800 };
@@ -22,6 +24,10 @@ async function noHorizontalOverflow(page: Page) {
 
 for (const form of FORMS) {
   test.describe(`Chat layout: ${form.name}`, () => {
+    test.beforeEach(async ({ mockedPage: page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+    });
+
     test("chat off: no chat region and the form is as it is today", async ({
       mockedPage: page,
     }) => {
@@ -51,8 +57,10 @@ for (const form of FORMS) {
       expect(chat.x + chat.width).toBeLessThanOrEqual(field.x + 1);
       expect(chat.y).toBeLessThan(field.y + field.height);
 
-      const widthOn = (await surface.boundingBox())!.width;
-      expect(widthOn).toBeGreaterThan(widthOff);
+      // Polled: the surface widens when the chat opens, in the same frame or the next.
+      await expect
+        .poll(async () => (await surface.boundingBox())?.width ?? 0)
+        .toBeGreaterThan(widthOff);
       await noHorizontalOverflow(page);
     });
 
