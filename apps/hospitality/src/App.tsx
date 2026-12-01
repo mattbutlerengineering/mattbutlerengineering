@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState } from "react";
+import { lazy, useState } from "react";
 import type { ReactNode } from "react";
 import { Outlet, Navigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -139,12 +139,11 @@ export function App() {
   // Only the public showcase landing is indexable; everything else behind App is not.
   useRobotsMeta(gate.phase !== "ready" && showsShowcaseLanding(gate, pathname));
 
-  useEffect(() => {
-    const main = document.getElementById("main-content");
-    if (main && !window.location.hash) {
-      main.focus({ preventScroll: true });
-    }
-  }, []);
+  // Leave the initial document at its starting point so the first Tab reaches
+  // the skip link, then the header. Focusing #main-content on mount (issue
+  // #123, for cross-app loads) makes <main tabIndex={-1}> the sequential-focus
+  // starting point: the next Tab enters the page, and Shift+Tab from there
+  // lands on the theme toggle, so the skip link and nav only come after the footer.
   const { resolvedTheme: resolved, setTheme } = useTheme();
 
   const handleThemeToggle = () => {
