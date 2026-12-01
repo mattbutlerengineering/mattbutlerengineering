@@ -126,6 +126,16 @@ describe("EditReservationDrawer with the chat on", () => {
     );
   });
 
+  it("puts the chat beside the form in two columns only while the chat is on", () => {
+    render(<EditReservationDrawer {...props} />);
+    const body = screen.getByTestId("edit-reservation-drawer");
+    expect(body.className).not.toContain("twoColumn");
+    fireEvent.click(toggle());
+    expect(body.className).toContain("twoColumn");
+    fireEvent.click(toggle());
+    expect(body.className).not.toContain("twoColumn");
+  });
+
   it("fills and marks a valid patch", async () => {
     streamPatch({ startTime: "20:00", endTime: "21:30", notes: "Nut allergy" });
     render(<EditReservationDrawer {...props} />);

@@ -27,6 +27,7 @@ import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { venueWallTimeToInstant, wallTimeInputValue } from "../../utils/venue-wall-time.js";
 import { serviceDayCalendarDate } from "../../utils/service-day-start.js";
 import { FilledField } from "../form-chat/FilledField.js";
+import drawerLayout from "../form-chat/FormChatDrawerLayout.module.css";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
 import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
@@ -172,7 +173,10 @@ export function EditReservationDrawer({
       title={t("timeline.edit.title")}
       size={chat.open ? "wide" : "default"}
     >
-      <div data-testid="edit-reservation-drawer">
+      <div
+        data-testid="edit-reservation-drawer"
+        className={chat.open ? drawerLayout.twoColumn : undefined}
+      >
         {/* The chat sits outside the <form>: its Send button must not submit (save) the edit. */}
         {chat.available && (
           <div className={styles.chatBlock}>

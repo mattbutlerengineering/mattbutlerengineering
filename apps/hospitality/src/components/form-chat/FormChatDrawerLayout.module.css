@@ -1,0 +1,24 @@
+/*
+ * Chat beside the form inside a rialto Drawer. Drawer has no size wide enough for two columns, so
+ * the app widens the open panel from here instead of changing the design system: the panel carries
+ * `data-rialto-drawer="right-wide"` and `:has()` finds the one that holds this layout. The extra
+ * attribute selector keeps this rule ahead of Drawer's own `.wide.right` width.
+ */
+.twoColumn {
+  display: grid;
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  gap: var(--rialto-space-lg);
+  align-items: start;
+}
+
+:global([data-rialto-drawer="right-wide"][role="dialog"]):has(.twoColumn) {
+  width: min(64rem, calc(100vw - 3rem));
+}
+
+/* Below a tablet the drawer is too narrow for two columns: the chat sits above the form. */
+@media (max-width: 800px) {
+  .twoColumn {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--rialto-space-md);
+  }
+}

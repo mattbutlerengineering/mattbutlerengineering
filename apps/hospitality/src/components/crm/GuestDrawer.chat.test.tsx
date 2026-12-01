@@ -100,6 +100,18 @@ describe("GuestDrawer with the chat on", () => {
     );
   });
 
+  it("puts the chat beside the form in two columns only while the chat is on", () => {
+    render(<GuestDrawer {...props} />);
+    expect(document.querySelector(".twoColumn")).toBeNull();
+    fireEvent.click(toggle());
+    expect(document.querySelector(".twoColumn")).not.toBeNull();
+    expect(document.querySelector(".twoColumn")?.contains(screen.getByLabelText("Name"))).toBe(
+      true
+    );
+    fireEvent.click(toggle());
+    expect(document.querySelector(".twoColumn")).toBeNull();
+  });
+
   it("fills the phone and ticks Vegetarian, both marked", async () => {
     streamPatch({ phone: "555 0142", dietaryRestrictions: "vegetarian" });
     render(<GuestDrawer {...props} />);
