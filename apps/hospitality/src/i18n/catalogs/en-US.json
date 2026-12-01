@@ -1223,6 +1223,7 @@
     "emailPlaceholder": "guest@example.com",
     "emailInvalid": "Enter a valid guest email address.",
     "phone": "Guest Phone",
+    "phoneInvalid": "Enter a valid phone number with at least 7 digits.",
     "date": "Date",
     "dateRequired": "Date is required.",
     "startTime": "Start Time",
