@@ -1,0 +1,140 @@
+import type { Locator, Page, Request } from "@playwright/test";
+import { expect } from "./fixtures.js";
+
+/**
+ * The four staff forms that carry the Fill with chat button (chat-fills-forms), and how to open
+ * each one against the mocked API. Shared by the layout and safety specs; not a spec itself.
+ */
+
+export interface FormUnderTest {
+  name: string;
+  /** The `form` id the form-fill route and its patches use. */
+  id: "newReservation" | "walkIn" | "editReservation" | "guest";
+  open: (page: Page) => Promise<Locator>;
+  /** The first field the form shows, to compare its position with the chat's. */
+  firstField: (form: Locator) => Locator;
+  /** The form's own cancel and save buttons, save last. */
+  actions: (form: Locator) => Locator[];
+  /** The one button that writes. */
+  save: (form: Locator) => Locator;
+  /** The form's own save request, or null when this spec cannot submit the form. */
+  saveRequest: ((request: Request) => boolean) | null;
+  /** The field a refused patch must leave untouched, with its value before any chat. */
+  guarded: (form: Locator) => { locator: Locator; check: (locator: Locator) => Promise<void> };
+}
+
+const EDITED_RESERVATION_ID = "res_e2e_001";
+const EDITED_PARTY_SIZE = "4"; // the fixture's party size for res_e2e_001
+const GUEST_EMAIL = "alice@example.com"; // the first guest in guests-list.json
+
+const isWrite = (method: string, tail: RegExp) => (request: Request) =>
+  request.method() === method && tail.test(new URL(request.url()).pathname);
+
+/** The party-size button the form starts on (aria-pressed), shared by the two button forms. */
+const defaultPartySize = (form: Locator) => ({
+  locator: form.getByRole("button", { name: "2", exact: true }),
+  check: (locator: Locator) => expect(locator).toHaveAttribute("aria-pressed", "true"),
+});
+
+async function openNewReservation(page: Page): Promise<Locator> {
+  await page.goto("reservations");
+  await page.getByRole("button", { name: "New reservation" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New Reservation" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function openWalkIn(page: Page): Promise<Locator> {
+  await page.goto("timeline");
+  await page.getByRole("button", { name: "Walk-in", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Seat walk-in" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function openEditDrawer(page: Page): Promise<Locator> {
+  await page.goto("timeline");
+  // res_e2e_001 is confirmed and on the timeline; res_e2e_004 is cancelled.
+  await page.getByTestId(`reservation-block-${EDITED_RESERVATION_ID}`).click();
+  await page.getByTestId("reservation-edit").click();
+  const drawer = page.getByRole("dialog", { name: "Edit Reservation" });
+  await expect(drawer).toBeVisible();
+  return drawer;
+}
+
+async function openGuestDrawerInEditMode(page: Page): Promise<Locator> {
+  await page.goto("guests");
+  // By guest name, not by the table row's "View details for" label: at phone width the page shows
+  // cards whose button is named by its text, and the table (with its labelled row buttons) is hidden.
+  await page
+    .getByRole("button", { name: /alice johnson/i })
+    .first()
+    .click();
+  const drawer = page.locator("[data-rialto-drawer]");
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("button", { name: /edit guest/i }).click();
+  return drawer;
+}
+
+export const FORMS: FormUnderTest[] = [
+  {
+    name: "new reservation",
+    id: "newReservation",
+    open: openNewReservation,
+    firstField: (form) => form.getByLabel(/guest name/i).first(),
+    actions: (form) => [
+      form.getByRole("button", { name: "Cancel" }),
+      form.getByRole("button", { name: "Create Reservation" }),
+    ],
+    save: (form) => form.getByRole("button", { name: "Create Reservation" }),
+    // Needs a guest and contact details to submit; NewReservationDialog.chat.test.tsx covers it.
+    saveRequest: null,
+    guarded: defaultPartySize,
+  },
+  {
+    name: "walk-in",
+    id: "walkIn",
+    open: openWalkIn,
+    firstField: (form) => form.getByLabel(/guest name/i).first(),
+    actions: (form) => [
+      form.getByRole("button", { name: "Cancel" }),
+      form.getByRole("button", { name: "Seat now" }),
+    ],
+    save: (form) => form.getByRole("button", { name: "Seat now" }),
+    saveRequest: isWrite("POST", /\/api\/v1\/reservations\/walk-in$/),
+    guarded: defaultPartySize,
+  },
+  {
+    name: "edit reservation",
+    id: "editReservation",
+    open: openEditDrawer,
+    firstField: (form) => form.getByLabel(/party size/i),
+    actions: (form) => [form.getByRole("button", { name: /save/i })],
+    save: (form) => form.getByRole("button", { name: /save/i }),
+    saveRequest: isWrite("PATCH", new RegExp(`/api/v1/reservations/${EDITED_RESERVATION_ID}$`)),
+    guarded: (form) => ({
+      locator: form.getByLabel(/party size/i),
+      check: (locator) => expect(locator).toHaveValue(EDITED_PARTY_SIZE),
+    }),
+  },
+  {
+    name: "guest",
+    id: "guest",
+    open: openGuestDrawerInEditMode,
+    firstField: (form) => form.getByPlaceholder("Full name"),
+    actions: (form) => [
+      form.getByRole("button", { name: "Cancel" }),
+      form.getByRole("button", { name: "Save" }),
+    ],
+    save: (form) => form.getByRole("button", { name: "Save" }),
+    saveRequest: isWrite("PATCH", /\/api\/v1\/guests\/[^/]+$/),
+    guarded: (form) => ({
+      locator: form.getByPlaceholder("guest@example.com"),
+      check: (locator) => expect(locator).toHaveValue(GUEST_EMAIL),
+    }),
+  },
+];
+
+export const chatRegion = (page: Page) => page.getByTestId("form-chat-region");
+export const chatToggle = (page: Page) => page.getByTestId("form-chat-toggle");
+export const chatSummary = (page: Page) => page.getByTestId("form-chat-summary");

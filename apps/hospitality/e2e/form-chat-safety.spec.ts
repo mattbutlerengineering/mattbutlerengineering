@@ -1,0 +1,129 @@
+import type { Page, Request } from "@playwright/test";
+import { test, expect } from "./fixtures.js";
+import {
+  FORMS,
+  chatRegion,
+  chatSummary,
+  chatToggle,
+  type FormUnderTest,
+} from "./form-chat-forms.js";
+
+/**
+ * chat-fills-forms M3, cross-form safety. For each of the four forms one mocked chat turn proves
+ * what the PRD promises: the chat never writes (the only non-GET request is the single
+ * `POST /api/gen/form-fill`), a rejected patch is shown and not applied, and the form's own save
+ * is the only other write. `POST /api/gen/form-fill` is mocked with the server's NDJSON
+ * contract, so no model is called. The signed-out 401 is a server test (`gen-form-fill.test.ts`)
+ * and the signed-out toggle a unit test.
+ */
+
+const FORM_FILL = "**/api/gen/form-fill";
+const FORM_FILL_WRITE = "POST /api/gen/form-fill";
+const SETTLE_MS = 1000;
+
+/** A patch the form accepts, and one its own rules refuse. */
+const PATCHES: Record<
+  FormUnderTest["id"],
+  { good: Record<string, string>; bad: Record<string, string> }
+> = {
+  newReservation: { good: { partySize: "5" }, bad: { partySize: "12" } },
+  walkIn: { good: { partySize: "6" }, bad: { partySize: "12" } },
+  editReservation: { good: { notes: "Nut allergy" }, bad: { partySize: "0" } },
+  guest: { good: { phone: "555 0142" }, bad: { email: "not-an-email" } },
+};
+
+function ndjson(...lines: unknown[]): string {
+  return lines.map((line) => JSON.stringify(line)).join("\n") + "\n";
+}
+
+async function mockFormFill(page: Page, form: FormUnderTest["id"], data: Record<string, string>) {
+  await page.route(FORM_FILL, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/x-ndjson",
+      body: ndjson(
+        { type: "text", content: "Done." },
+        { type: "form_patch", patch: { form, data } }
+      ),
+    })
+  );
+}
+
+/** The new-reservation form's read-only booking-gate check: a POST that writes nothing. */
+const isBookingCheck = (request: Request) =>
+  request.method() === "POST" &&
+  /^\/api\/v1\/venues\/[^/]+\/availability\/check$/.test(new URL(request.url()).pathname);
+
+const describeWrite = (request: Request) =>
+  `${request.method()} ${new URL(request.url()).pathname}`;
+
+/**
+ * Every request that is not a GET, on any URL, from now on, as "METHOD /path". Recorded on the
+ * context so nothing outside `/api/` escapes. The read-only booking check is left out.
+ */
+function recordWrites(page: Page): string[] {
+  const writes: string[] = [];
+  page.context().on("request", (request) => {
+    if (request.method() === "GET" || isBookingCheck(request)) return;
+    writes.push(describeWrite(request));
+  });
+  return writes;
+}
+
+async function tellTheChat(page: Page, text: string) {
+  await chatRegion(page)
+    .getByRole("textbox", { name: /message|chat/i })
+    .fill(text);
+  await chatRegion(page).getByRole("button", { name: "Send" }).click();
+}
+
+for (const form of FORMS) {
+  test.describe(`Chat safety: ${form.name}`, () => {
+    test(
+      form.saveRequest
+        ? "a turn makes one form-fill POST and no write; the form's own save is then the only other write"
+        : "a turn makes one form-fill POST and no other write",
+      async ({ mockedPage: page }) => {
+        await mockFormFill(page, form.id, PATCHES[form.id].good);
+        const surface = await form.open(page);
+        const writes = recordWrites(page);
+
+        await chatToggle(page).click();
+        await tellTheChat(page, "fill it in");
+        await expect(chatSummary(page)).toBeVisible();
+
+        // Settled: the form-fill POST is the only write, and nothing else follows it.
+        await expect.poll(() => writes.length, { timeout: SETTLE_MS }).toBe(1);
+        expect(writes).toEqual([FORM_FILL_WRITE]);
+
+        // The new-reservation form needs a guest and contact details before it will submit; its
+        // save-only-on-Save property is the component test NewReservationDialog.chat.test.tsx.
+        if (!form.saveRequest) return;
+        const saved = page.waitForRequest(form.saveRequest);
+        await form.save(surface).click();
+        const saveWrite = describeWrite(await saved);
+        await expect.poll(() => writes.length, { timeout: SETTLE_MS }).toBe(2);
+        expect(writes).toEqual([FORM_FILL_WRITE, saveWrite]);
+      }
+    );
+
+    test("a patch the form refuses is shown, not applied, and writes nothing", async ({
+      mockedPage: page,
+    }) => {
+      await mockFormFill(page, form.id, PATCHES[form.id].bad);
+      const surface = await form.open(page);
+      const writes = recordWrites(page);
+      const guarded = form.guarded(surface);
+
+      await chatToggle(page).click();
+      await tellTheChat(page, "something the form refuses");
+
+      await expect(chatRegion(page).getByText(/so I left it as it was/)).toBeVisible();
+      await expect(chatSummary(page)).toHaveCount(0);
+      // Nothing the chat could have filled moved: the guarded field is still as it was.
+      await guarded.check(guarded.locator);
+      await expect.poll(() => writes.length, { timeout: SETTLE_MS }).toBe(1);
+      expect(writes).toEqual([FORM_FILL_WRITE]);
+    });
+  });
+}

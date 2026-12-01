@@ -14,6 +14,7 @@ export function FormChatToggle({ chat }: { chat: FormChat }) {
       variant="secondary"
       size="sm"
       aria-pressed={open}
+      data-testid="form-chat-toggle"
       disabled={asideReason !== undefined}
       aria-label={
         asideReason === undefined

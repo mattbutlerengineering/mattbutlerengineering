@@ -34,7 +34,7 @@
     "example": {
       "newReservation": "6 pour les Garcia vendredi à 19 h, près de la fenêtre",
       "walkIn": "Groupe de 4, sans nom",
-      "editReservation": "Déplace-la à 20 h et note une allergie aux noix",
+      "editReservation": "Déplacez-la à 20 h et notez une allergie aux noix",
       "guest": "Le téléphone d'Ana est le 555 0142, elle est végétarienne"
     },
     "fields": {

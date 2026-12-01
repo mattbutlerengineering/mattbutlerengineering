@@ -41,13 +41,30 @@ function withAdded(held: string[], added: string[]): string[] {
   return [...held, ...added.filter((item) => !held.includes(item))];
 }
 
-/** Notes the chat adds go after the ones the guest has (an allergy note must survive a chat turn). */
+/** Case and spacing do not make a note different: "Peanut  allergy" repeats "peanut allergy". */
+const normalised = (note: string) => note.toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * Notes the chat adds go after the ones the guest has. The held note is kept word for word and
+ * never replaced, even by longer text that contains it: "No nut allergy reported" contains
+ * "Nut allergy" and says the opposite.
+ */
 function notesAfter(held: string | undefined, added: string): string {
   const current = (held ?? "").trim();
   const next = added.trim();
   if (current === "") return next;
-  if (next === "" || current.includes(next)) return current;
+  // Already present means the same whole note or the same whole line, never a substring: "allergic
+  // to nuts" sits inside "Not allergic to nuts" and means the opposite.
+  const target = normalised(next);
+  const heldNotes = [normalised(current), ...current.split("\n").map(normalised)];
+  if (next === "" || heldNotes.includes(target)) return current;
   return `${current}\n${next}`;
+}
+
+/** Over the limit only when the patch grows the note; one already contained in a long note is no-op. */
+function notesOverLimit(held: string | undefined, added: string): boolean {
+  const result = notesAfter(held, added);
+  return result.length > MAX_NOTES_CHARS && result !== (held ?? "").trim();
 }
 
 /** A patch never clears an email, phone or notes the guest already has; staff do that by hand. */
@@ -73,7 +90,7 @@ function scalarErrors(
       if (data[field] !== undefined && errors[field] === undefined) errors[field] = issue.message;
     }
   }
-  if (data.notes !== undefined && notesAfter(draft.notes, data.notes).length > MAX_NOTES_CHARS) {
+  if (data.notes !== undefined && notesOverLimit(draft.notes, data.notes)) {
     errors.notes = b.t("formChat.guest.notesTooLong", { max: MAX_NOTES_CHARS });
   }
   for (const field of KEEP_IF_HELD) {
@@ -127,6 +144,8 @@ export function createGuestDrawerChatAdapter(b: GuestDrawerBindings): FormChatAd
       for (const field of SCALAR_FIELDS) {
         const value = data[field];
         if (value === undefined) continue;
+        // A hand edit between validate and commit must not push a note over its limit.
+        if (field === "notes" && notesOverLimit(b.draft.notes, value)) continue;
         b.setField(field, field === "notes" ? notesAfter(b.draft.notes, value) : value);
       }
       const extras = {

@@ -127,6 +127,76 @@ describe("createGuestDrawerChatAdapter", () => {
     expect(bindings.setField).toHaveBeenCalledWith("notes", held.notes);
   });
 
+  it("keeps the held note word for word when the new text merely contains it", () => {
+    const held = { ...DRAFT, notes: "Nut allergy" };
+    const { adapter, bindings } = setup(held);
+    adapter.commit({ notes: "No nut allergy reported" });
+    expect(bindings.setField).toHaveBeenCalledWith("notes", "Nut allergy\nNo nut allergy reported");
+  });
+
+  it("adds a note that only appears inside a held note, so a correction is never dropped", () => {
+    const cases: Array<[string, string]> = [
+      ["Not allergic to nuts", "allergic to nuts"],
+      ["peanut allergy", "nut"],
+      ["no nuts", "no"],
+    ];
+    for (const [heldNote, added] of cases) {
+      const { adapter, bindings } = setup({ ...DRAFT, notes: heldNote });
+      adapter.commit({ notes: added });
+      expect(bindings.setField).toHaveBeenCalledWith("notes", `${heldNote}\n${added}`);
+    }
+  });
+
+  it("keeps the held note first when the new text extends it", () => {
+    const held = { ...DRAFT, notes: "likes the window" };
+    const { adapter, bindings } = setup(held);
+    adapter.commit({ notes: "Likes the window, and the patio" });
+    expect(bindings.setField).toHaveBeenCalledWith(
+      "notes",
+      "likes the window\nLikes the window, and the patio"
+    );
+  });
+
+  it("does not repeat a held note that differs only in spacing or line breaks", () => {
+    const held = { ...DRAFT, notes: "Severe peanut allergy" };
+    for (const added of [
+      "severe  peanut allergy",
+      "Severe peanut\nallergy",
+      "  severe peanut allergy ",
+    ]) {
+      const { adapter, bindings } = setup(held);
+      adapter.commit({ notes: added });
+      expect(bindings.setField).toHaveBeenCalledWith("notes", "Severe peanut allergy");
+    }
+  });
+
+  it("does not repeat a held note that differs only in case", () => {
+    const held = { ...DRAFT, notes: "Severe peanut allergy\nLikes the window" };
+    const { adapter, bindings } = setup(held);
+    adapter.commit({ notes: "likes the WINDOW" });
+    expect(bindings.setField).toHaveBeenCalledWith("notes", held.notes);
+  });
+
+  it("leaves notes unchanged at commit when a hand edit made the note overflow", () => {
+    const { adapter, bindings } = setup({ ...DRAFT, notes: "a".repeat(480) });
+    adapter.commit({ notes: "b".repeat(50) });
+    expect(bindings.setField).not.toHaveBeenCalledWith("notes", expect.anything());
+  });
+
+  it("does not reject a line the guest already has in a held note that is over the limit", async () => {
+    const held = { ...DRAFT, notes: `Likes the window\n${"a".repeat(500)}` };
+    const { adapter } = setup(held);
+    const out = await adapter.validate(patch({ notes: "likes the window" }), { draft: held });
+    expect(out.kind).toBe("applied");
+  });
+
+  it("rejects new text that only appears inside a held note that is over the limit", async () => {
+    const held = { ...DRAFT, notes: `Likes the window ${"a".repeat(500)}` };
+    const { adapter } = setup(held);
+    const out = await adapter.validate(patch({ notes: "likes the window" }), { draft: held });
+    expect(out.kind).toBe("rejected");
+  });
+
   it("counts the held note toward the length limit when a note is added", async () => {
     const held = { ...DRAFT, notes: "a".repeat(480) };
     const { adapter } = setup(held);
