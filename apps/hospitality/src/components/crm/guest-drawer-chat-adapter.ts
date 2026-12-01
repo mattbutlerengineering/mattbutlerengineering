@@ -46,8 +46,16 @@ function notesAfter(held: string | undefined, added: string): string {
   const current = (held ?? "").trim();
   const next = added.trim();
   if (current === "") return next;
-  if (next === "" || current.includes(next)) return current;
+  const [heldLower, nextLower] = [current.toLowerCase(), next.toLowerCase()];
+  if (next === "" || heldLower.includes(nextLower)) return current;
+  if (nextLower.includes(heldLower)) return next;
   return `${current}\n${next}`;
+}
+
+/** Over the limit only when the patch grows the note; one already contained in a long note is no-op. */
+function notesOverLimit(held: string | undefined, added: string): boolean {
+  const result = notesAfter(held, added);
+  return result.length > MAX_NOTES_CHARS && result !== (held ?? "").trim();
 }
 
 /** A patch never clears an email, phone or notes the guest already has; staff do that by hand. */
@@ -73,7 +81,7 @@ function scalarErrors(
       if (data[field] !== undefined && errors[field] === undefined) errors[field] = issue.message;
     }
   }
-  if (data.notes !== undefined && notesAfter(draft.notes, data.notes).length > MAX_NOTES_CHARS) {
+  if (data.notes !== undefined && notesOverLimit(draft.notes, data.notes)) {
     errors.notes = b.t("formChat.guest.notesTooLong", { max: MAX_NOTES_CHARS });
   }
   for (const field of KEEP_IF_HELD) {
@@ -127,6 +135,8 @@ export function createGuestDrawerChatAdapter(b: GuestDrawerBindings): FormChatAd
       for (const field of SCALAR_FIELDS) {
         const value = data[field];
         if (value === undefined) continue;
+        // A hand edit between validate and commit must not push a note over its limit.
+        if (field === "notes" && notesOverLimit(b.draft.notes, value)) continue;
         b.setField(field, field === "notes" ? notesAfter(b.draft.notes, value) : value);
       }
       const extras = {

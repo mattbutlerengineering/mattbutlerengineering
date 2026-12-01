@@ -127,6 +127,33 @@ describe("createGuestDrawerChatAdapter", () => {
     expect(bindings.setField).toHaveBeenCalledWith("notes", held.notes);
   });
 
+  it("uses the longer text when the new note already contains the held one, ignoring case", () => {
+    const held = { ...DRAFT, notes: "likes the window" };
+    const { adapter, bindings } = setup(held);
+    adapter.commit({ notes: "Likes the window, and the patio" });
+    expect(bindings.setField).toHaveBeenCalledWith("notes", "Likes the window, and the patio");
+  });
+
+  it("does not repeat a held note that differs only in case", () => {
+    const held = { ...DRAFT, notes: "Severe peanut allergy\nLikes the window" };
+    const { adapter, bindings } = setup(held);
+    adapter.commit({ notes: "likes the WINDOW" });
+    expect(bindings.setField).toHaveBeenCalledWith("notes", held.notes);
+  });
+
+  it("leaves notes unchanged at commit when a hand edit made the note overflow", () => {
+    const { adapter, bindings } = setup({ ...DRAFT, notes: "a".repeat(480) });
+    adapter.commit({ notes: "b".repeat(50) });
+    expect(bindings.setField).not.toHaveBeenCalledWith("notes", expect.anything());
+  });
+
+  it("does not reject a note already contained in a held note that is over the limit", async () => {
+    const held = { ...DRAFT, notes: `Likes the window ${"a".repeat(500)}` };
+    const { adapter } = setup(held);
+    const out = await adapter.validate(patch({ notes: "likes the window" }), { draft: held });
+    expect(out.kind).toBe("applied");
+  });
+
   it("counts the held note toward the length limit when a note is added", async () => {
     const held = { ...DRAFT, notes: "a".repeat(480) };
     const { adapter } = setup(held);
