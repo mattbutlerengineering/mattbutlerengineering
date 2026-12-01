@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { withTurboProbeLock } from "../lib/turbo-probe-lock.mjs";
+import { discoverPrismaServices } from "../discover-prisma-services.mjs";
 
 /**
  * `@mbe/scripts`'s `test` / `test:coverage` turbo hashes must respond to the
@@ -57,6 +58,32 @@ const PACKAGE_TSCONFIG = join(ROOT, "packages/cancellation-policy/tsconfig.test.
  */
 const RUNTIME_WRITTEN_PATH =
   /(^|\/)(\.turbo|node_modules|coverage|test-results|dist|playwright-report|storybook-static)\/|src\/generated\//;
+
+/**
+ * Every task in the workspace, with its resolved input paths.
+ *
+ * `testTaskInputPaths()` below reads ONE task (`@mbe/scripts#test`), which is
+ * how `@mbe/scripts#lint` kept 1,621 runtime-written inputs for as long as
+ * this guard has existed: `scripts/turbo.json` gave `test` and `test:coverage`
+ * the negation set in #4644 and left `lint`'s recursive JS glob bare,
+ * so it resolved every workspace dependency's built JS under
+ * `scripts/node_modules` into the lint hash. A per-task guard cannot report a
+ * sibling task it never looks at (the #10679 lesson), so this one is derived
+ * from the dry-run itself and covers whatever tasks exist.
+ */
+function allTaskInputPaths() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "build", "lint", "typecheck", "test", "test:coverage", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 256 * 1024 * 1024 }
+  );
+  const { tasks } = JSON.parse(stdout);
+  if (tasks.length === 0) throw new Error("dry-run resolved no tasks");
+  return tasks.map((t) => ({ taskId: t.taskId, inputs: Object.keys(t.inputs ?? {}) }));
+}
 
 /** One dry-run returns both task hashes; nothing executes and nothing caches. */
 function taskHashes() {
@@ -150,6 +177,69 @@ function appendProbe(target, fn) {
   return result;
 }
 
+/**
+ * The one runtime-written input set this guard does NOT yet forbid: each Prisma
+ * service's own `src/generated/prisma` tree, hashed into its `build`, `lint`
+ * and `typecheck` because root `turbo.json` gives all three a bare `src/**`
+ * input and the Prisma client is generated INTO `src/`.
+ *
+ * It is NOT asserted to be harmless. Whether these may be excluded turns on
+ * whether turbo folds the in-graph `db:generate` task hash (which hashes
+ * `prisma/schema.prisma`) into its dependents, and `lint`/`typecheck` do not
+ * list the schema themselves. Until that is measured, excluding them could let
+ * a schema change replay a stale typecheck, so they must STAY hashed. Tracked
+ * as a bottleneck row by the `mbe-dev-speed` routine (#10180), refs #10009.
+ *
+ * That "must stay hashed" is the reason the expectation below is derived from
+ * the filesystem instead of being a literal list, and the reason it is an
+ * equality rather than a subset check. Three forms were wrong before this one:
+ *
+ *   - Formatted strings embedding the NUMBER of files Prisma emits ("21") and
+ *     an example path. Reddens on a `prisma`/`@prisma/client` bump that emits a
+ *     different file set (the WASM-era files here did not exist in the
+ *     `.so.node` era), on exactly the dependency-bump pull requests this repo
+ *     merges several times a day.
+ *   - The same, as bare task IDs. Still reddens wherever the gitignored,
+ *     postinstall-generated client is absent — a fresh clone before install,
+ *     `pnpm install --ignore-scripts` — because zero offenders then face a
+ *     nine-entry expectation.
+ *   - A subset check ("nothing OUTSIDE the list"). Immune to both of those, but
+ *     it drops the forcing function: appending `"!**` + `/src/generated/**"` to
+ *     root `turbo.json`'s `build`/`lint`/`typecheck` inputs would take 63 files
+ *     out of nine task hashes and stay GREEN, and nothing else in the repo pins
+ *     that the generated client is hashed into a service's typecheck. That edit
+ *     is a cache-correctness regression, not list staleness, and it is
+ *     plausibly the next change this routine reaches for.
+ *
+ * Deriving the expectation from `existsSync` separates the two cases the other
+ * forms conflated: a service whose client is on disk MUST appear as an
+ * offender, and one whose client is absent must not. So an exclusion that
+ * un-hashes the client reddens, a turbo release that stopped reporting
+ * gitignored-but-hashed inputs reddens, a fourth Prisma service reddens, and a
+ * tree with no generated client passes.
+ */
+/**
+ * The Prisma services, read from the tree rather than listed here, so a fourth
+ * service cannot redden this test for a reason unrelated to cache
+ * correctness. `discoverPrismaServices()` is the repo's single source of truth
+ * for the list (`check-destructive-migrations.js`, `.husky/pre-push` and
+ * `ci.yml` read the same helper); the package name comes from each service's
+ * own `package.json`, so a rename needs no edit here either.
+ */
+function prismaServices() {
+  return discoverPrismaServices().map((dir) => ({
+    dir: join("services", dir),
+    pkg: JSON.parse(readFileSync(join(ROOT, "services", dir, "package.json"), "utf8")).name,
+  }));
+}
+
+/** The task IDs that MUST carry Prisma-client inputs, given what is on disk. */
+function expectedPrismaClientInputTasks() {
+  return prismaServices()
+    .filter(({ dir }) => existsSync(join(ROOT, dir, "src/generated/prisma")))
+    .flatMap(({ pkg }) => [`${pkg}#build`, `${pkg}#lint`, `${pkg}#typecheck`]);
+}
+
 describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
   // Locked like the probes: a bare read here can still land inside another
   // worker's mutation window, and every later comparison is against it.
@@ -162,6 +252,33 @@ describe("@mbe/scripts turbo task hashes see the suite's real inputs", () => {
     const offenders = testTaskInputPaths().filter((p) => RUNTIME_WRITTEN_PATH.test(p));
     expect(offenders).toEqual([]);
   });
+
+  it(
+    "resolves no runtime-written paths into ANY task in the workspace",
+    { timeout: 180_000 },
+    () => {
+      // Same property as above, derived from the dry-run's own task list
+      // instead of one hardcoded taskId, so a new package or task is covered
+      // the day it is added and cannot be silently skipped.
+      const offenders = allTaskInputPaths()
+        .map(({ taskId, inputs }) => ({
+          taskId,
+          paths: inputs.filter((p) => RUNTIME_WRITTEN_PATH.test(p)),
+        }))
+        .filter(({ paths }) => paths.length > 0);
+      // Fails closed in BOTH directions, which is the whole point: an extra
+      // offender is a new glob hashing build output, and a MISSING one is the
+      // Prisma client having stopped being hashed. See the comment on
+      // prismaServices() for the three weaker forms this replaced.
+      const detail = offenders
+        .map(({ taskId, paths }) => `${taskId}: ${paths.length} (e.g. ${paths[0]})`)
+        .join("; ");
+      expect(
+        offenders.map(({ taskId }) => taskId).sort(),
+        `runtime-written task inputs: ${detail || "none"}`
+      ).toEqual(expectedPrismaClientInputTasks().sort());
+    }
+  );
 
   it(
     "test:coverage and test respond to apps/rialto-web/playwright.config.ts",
