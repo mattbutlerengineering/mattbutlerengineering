@@ -13,6 +13,8 @@ assumptions:
 
 # Architecture: Resource identity (icon and color per resource)
 
+> **Superseded in part by [ADR-045](../../adr/ADR-045-resource-icons-are-hand-drawn-stickers-painted-from-tokens.md).** The chip is now a frameless, hand-drawn sticker. Frame shapes, lucide glyphs, the `identity` icon category and `--rialto-identity-stroke-width` / `--rialto-identity-glyph` described below no longer exist. Slots, page tint and the `Card` edge are unchanged.
+
 ## Approach
 
 One pure registry in the hospitality app says what each of the 21 resources looks like (family, frame shape, glyph). Rialto, which stays free of hospitality words, supplies the paint: 21 neutral identity slots (`place-1` ... `offering-3`), each a token scope that sets a handful of `--rialto-identity-*` custom properties for light and dark, switched on by a `data-identity` attribute, the way `data-surface` scopes work (ADR-035). A resource reaches a component two ways. A page's tint comes from the URL: a pure function maps the current address to a resource, the layout puts that resource's slot on the page's content wrapper and exposes it through context, and `PageHeader` reads the context, so none of its 40 call sites change. A card, row, palette item or Terminology term names its own resource and gets its own slot. Everything draws from one `ResourceChip` (SVG frame plus glyph), so chips look the same on every surface. Catalogs are untouched: the chip is decorative and the label beside it is always the existing text.

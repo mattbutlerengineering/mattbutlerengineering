@@ -36,7 +36,7 @@
 
 /* Forced colors repaints a non-transparent background as Canvas, which hides the strip. Paint it
    CanvasText and mask it by the edge token. .edge is applied only on a page that names a resource,
-   so the token is set here; the mask takes no fallback. The chip keeps identity by shape and glyph. */
+   so the token is set here; the mask takes no fallback. The chip is decorative: the label beside it carries the name. */
 @media (forced-colors: active) {
   .edge::before {
     background: CanvasText;

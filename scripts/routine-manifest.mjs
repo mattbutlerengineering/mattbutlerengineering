@@ -62,9 +62,11 @@ const DEFAULT_ROUTINES_DIR = join(dirname(fileURLToPath(import.meta.url)), "rout
  */
 /** @typedef {{type: "issue-label", label: string}} IssueLabelSignature */
 /**
- * @typedef {{type: "heartbeat"}} HeartbeatSignature
+ * @typedef {{type: "heartbeat", issueNumber?: number}} HeartbeatSignature
  * The routine posts `heartbeat: <name> <YYYY-MM-DD> <ok|noop|throttled|error> [note]`
  * as a comment on the closed issue `HEARTBEAT_ISSUE_NUMBER` on every fire (#6190).
+ * `issueNumber` (opt-in) reads that comment from a routine's own tracking issue
+ * instead (mbe-test-prune, #10745).
  */
 /** @typedef {PrTitleSignature | IssueLabelSignature | HeartbeatSignature} RoutineSignature */
 

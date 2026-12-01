@@ -1,7 +1,7 @@
-import { createElement, type ReactElement } from "react";
-import { getIcon } from "@mattbutlerengineering/rialto";
+import type { ReactElement } from "react";
 import styles from "./ResourceChip.module.css";
-import { RESOURCE_IDS, identityOf, isResourceId, type ResourceId, type Shape } from "./registry.js";
+import { identityOf, isResourceId } from "./registry.js";
+import { STICKERS, STICKER_GRID, tone } from "./stickers/index.js";
 
 export type ResourceChipSize = 20 | 24 | 28 | 32;
 
@@ -12,65 +12,15 @@ export interface ResourceChipProps {
   readonly size?: ResourceChipSize;
 }
 
-/**
- * Resolved on first use, then cached, so a chip never creates a component while rendering. Not at
- * import time: a test that mocks rialto without `getIcon` can still import a page that holds a chip.
- */
-let glyphs: ReadonlyMap<ResourceId, ReturnType<typeof getIcon>> | undefined;
-function glyphOf(id: ResourceId): ReturnType<typeof getIcon> {
-  glyphs ??= new Map(RESOURCE_IDS.map((rid) => [rid, getIcon(identityOf(rid).glyph)]));
-  return glyphs.get(id);
-}
+/** The hard shadow's offset in grid units: right, then down. */
+const SHADOW_X = 2;
+const SHADOW_Y = 2.5;
 
-const VIEWBOX = 24;
-const GLYPH_BOX = 12;
-const GLYPH_OFFSET = (VIEWBOX - GLYPH_BOX) / 2;
-
-function Frame({ shape }: { readonly shape: Shape }): ReactElement {
-  switch (shape) {
-    case "circle":
-      return <circle className={styles["frame"]} data-frame="circle" cx="12" cy="12" r="10.5" />;
-    case "square":
-      return (
-        <rect
-          className={styles["frame"]}
-          data-frame="square"
-          x="2"
-          y="2"
-          width="20"
-          height="20"
-          rx="5"
-        />
-      );
-    case "hexagon":
-      return (
-        <polygon
-          className={styles["frame"]}
-          data-frame="hexagon"
-          points="12,1.5 21,6.75 21,17.25 12,22.5 3,17.25 3,6.75"
-        />
-      );
-  }
-}
-
-/** Props for the nested glyph svg; typed loosely so the data attribute is accepted. */
-function glyphProps(glyph: string): Record<string, unknown> {
-  return {
-    className: styles["glyph"],
-    "data-glyph": glyph,
-    x: GLYPH_OFFSET,
-    y: GLYPH_OFFSET,
-    width: GLYPH_BOX,
-    height: GLYPH_BOX,
-    strokeWidth: 2,
-  };
-}
-
-/** The one drawing of a resource's identity: a frame plus a glyph, decorative beside its label. */
+/** The one drawing of a resource's identity: a sticker with no frame, decorative beside its label. */
 export function ResourceChip({ resource, size = 24 }: ResourceChipProps): ReactElement | null {
   if (!isResourceId(resource)) return null;
-  const { slot, shape, glyph } = identityOf(resource);
-  const icon = glyphOf(resource);
+  const Sticker = STICKERS[resource];
+  const { slot } = identityOf(resource);
   return (
     <svg
       className={styles["chip"]}
@@ -78,12 +28,25 @@ export function ResourceChip({ resource, size = 24 }: ResourceChipProps): ReactE
       data-resource={resource}
       width={size}
       height={size}
-      viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`}
+      viewBox={`0 0 ${STICKER_GRID} ${STICKER_GRID}`}
       aria-hidden="true"
       focusable="false"
     >
-      <Frame shape={shape} />
-      {icon === undefined ? null : createElement(icon, glyphProps(glyph))}
+      {/* The shadow is the sticker again in ink, offset inside the svg, so it scales with the
+          rendered size at every breakpoint and needs no CSS filter. */}
+      <g
+        className={tone("shadow")}
+        data-sticker-shadow={resource}
+        transform={`translate(${SHADOW_X} ${SHADOW_Y})`}
+      >
+        <Sticker />
+      </g>
+      {/* Sticker fills always use the bright dark-theme palette; ink and paper follow the page. */}
+      <g data-theme="dark">
+        <g className={tone("sticker")} data-identity={slot} data-sticker={resource}>
+          <Sticker />
+        </g>
+      </g>
     </svg>
   );
 }

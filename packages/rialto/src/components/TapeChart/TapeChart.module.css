@@ -361,7 +361,9 @@
   flex-shrink: 0;
 }
 
-/* Secondary text on the success-tinted bar is 4.33:1 — below WCAG AA. */
+/* Secondary text on the success-tinted bar is 4.33:1 and on the warning-tinted
+   bar 4.49:1 (#10746) — both below WCAG AA. */
+.bar[data-status="tentative"] .barMeta,
 .bar[data-status="checkedIn"] .barMeta {
   color: var(--rialto-text-primary);
 }

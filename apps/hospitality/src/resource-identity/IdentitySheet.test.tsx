@@ -11,7 +11,7 @@ import { RESOURCE_IDS } from "./registry.js";
 describe("IdentitySheet", () => {
   it("draws the 21 chips twice, once per theme, with no resource name on the page", () => {
     const { container } = render(<IdentitySheet />);
-    const panels = container.querySelectorAll("[data-theme]");
+    const panels = container.querySelectorAll("section[data-theme]");
     expect([...panels].map((p) => p.getAttribute("data-theme"))).toEqual(["light", "dark"]);
     for (const panel of panels) {
       expect(panel.querySelectorAll("svg[data-resource]")).toHaveLength(21);

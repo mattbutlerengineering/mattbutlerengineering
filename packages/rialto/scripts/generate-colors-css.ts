@@ -161,13 +161,18 @@ function renderSurfaceScopes(file: TokenGroup): string[] {
     });
 }
 
-/** Selectors per identity mode: light and dark scopes, each nested-light island, then the more-contrast variants. */
+/** Selectors per identity mode: light and dark scopes, each nested-light island and its dark island, then the more-contrast variants. */
 const IDENTITY_SELECTORS = {
   light: (slot: string) => [
     `[data-identity="${slot}"]`,
     `[data-theme="dark"] [data-theme="light"] [data-identity="${slot}"]`,
   ],
-  dark: (slot: string) => [`[data-theme="dark"] [data-identity="${slot}"]`],
+  dark: (slot: string) => [
+    `[data-theme="dark"] [data-identity="${slot}"]`,
+    // A dark island inside a light island inside a dark page: the hospitality sticker forces
+    // data-theme="dark" on itself, and without this rule the nested-light rule above wins.
+    `[data-theme="dark"] [data-theme="light"] [data-theme="dark"] [data-identity="${slot}"]`,
+  ],
 };
 
 /** Identity slots (feature resource-icons): per slot light, dark, nested light, then more-contrast variants. */
@@ -178,7 +183,7 @@ function renderIdentityScopes(file: TokenGroup): string[] {
   const base = entries.flatMap(([slot, modes]) => {
     const byMode = modes as TokenGroup;
     const [light, nestedLight] = IDENTITY_SELECTORS.light(slot) as [string, string];
-    const [dark] = IDENTITY_SELECTORS.dark(slot) as [string];
+    const [dark, nestedDark] = IDENTITY_SELECTORS.dark(slot) as [string, string];
     return [
       renderScopeBlock(light, byMode["light"] as TokenGroup),
       "",
@@ -186,16 +191,19 @@ function renderIdentityScopes(file: TokenGroup): string[] {
       "",
       renderScopeBlock(nestedLight, byMode["light"] as TokenGroup),
       "",
+      renderScopeBlock(nestedDark, byMode["dark"] as TokenGroup),
+      "",
     ];
   });
   const more = entries.flatMap(([slot, modes]) => {
     const byMode = modes as TokenGroup;
     const [light, nestedLight] = IDENTITY_SELECTORS.light(slot) as [string, string];
-    const [dark] = IDENTITY_SELECTORS.dark(slot) as [string];
+    const [dark, nestedDark] = IDENTITY_SELECTORS.dark(slot) as [string, string];
     return [
       renderScopeBlock(light, byMode["light-more"] as TokenGroup),
       renderScopeBlock(dark, byMode["dark-more"] as TokenGroup),
       renderScopeBlock(nestedLight, byMode["light-more"] as TokenGroup),
+      renderScopeBlock(nestedDark, byMode["dark-more"] as TokenGroup),
     ].map((block) => block.replace(/^/gm, "  "));
   });
   return [
@@ -204,7 +212,7 @@ function renderIdentityScopes(file: TokenGroup): string[] {
     more.join("\n\n"),
     "}",
     "",
-    `[data-identity="none"] {\n  --rialto-identity-fill: initial;\n  --rialto-identity-stroke: initial;\n  --rialto-identity-glyph: initial;\n  --rialto-identity-edge: initial;\n}`,
+    `[data-identity="none"] {\n  --rialto-identity-fill: initial;\n  --rialto-identity-stroke: initial;\n  --rialto-identity-edge: initial;\n}`,
     "",
   ];
 }

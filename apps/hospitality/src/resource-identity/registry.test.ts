@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { getIcon } from "@mattbutlerengineering/rialto";
 import { TERM_GROUPS, TERM_POSITIONS } from "../i18n/terminology.js";
 import { RESOURCE_IDS, identityForTerm, identityOf } from "./registry.js";
 
@@ -21,32 +20,26 @@ describe("resource identity registry", () => {
     for (const id of RESOURCE_IDS) expect(identityOf(id), id).toBeDefined();
   });
 
-  it("gives every resource its own slot, glyph and (family, shape)", () => {
+  it("gives every resource its own slot", () => {
     expect(new Set(entries.map((e) => e.slot)).size).toBe(21);
-    expect(new Set(entries.map((e) => e.glyph)).size).toBe(21);
-    expect(new Set(entries.map((e) => `${e.family}/${e.shape}`)).size).toBe(21);
   });
 
-  it("names slots as family-n and keeps three different shapes per family", () => {
+  it("names slots as family-n, three per family", () => {
     for (const e of entries) expect(e.slot).toMatch(new RegExp(`^${e.family}-[123]$`));
     const families = [...new Set(entries.map((e) => e.family))];
     expect(families).toHaveLength(7);
     for (const family of families) {
-      const shapes = entries.filter((e) => e.family === family).map((e) => e.shape);
-      expect(shapes.sort()).toEqual(["circle", "hexagon", "square"]);
+      expect(entries.filter((e) => e.family === family)).toHaveLength(3);
     }
   });
 
-  it("only uses slots the rialto tokens declare, and glyphs the icon registry resolves", () => {
+  it("only uses slots the rialto tokens declare", () => {
     const declared = Object.keys(
       (JSON.parse(readFileSync(IDENTITY_TOKENS, "utf-8")) as { "identity-scope": object })[
         "identity-scope"
       ]
     );
-    for (const e of entries) {
-      expect(declared, e.slot).toContain(e.slot);
-      expect(getIcon(e.glyph), e.glyph).toBeDefined();
-    }
+    for (const e of entries) expect(declared, e.slot).toContain(e.slot);
   });
 
   it("equals the Terminology diagram's terms minus pause plus availability", () => {

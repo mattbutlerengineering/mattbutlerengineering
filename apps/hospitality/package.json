@@ -314,6 +314,11 @@
       "name": "Showcase Landing (lazy chunk; the signed-out landing with the rialto Hero, SilkFlow and Letterboard chunks that only it uses; 5.74 kB measured)",
       "path": "dist/assets/ShowcaseLanding-*.js",
       "limit": "7 kB"
+    },
+    {
+      "name": "Resource Chip + stickers (shared lazy chunk)",
+      "path": "dist/assets/ResourceChip-*.js",
+      "limit": "2.7 kB"
     }
   ],
   "dependencies": {
@@ -329,11 +334,11 @@
     "@mbe/types": "workspace:*",
     "@microsoft/fetch-event-source": "^2.0.1",
     "@stripe/react-stripe-js": "^7.1.0",
-    "@stripe/stripe-js": "^10.3.0",
-    "@tanstack/react-query": "^5.108.2",
-    "i18next": "27.2.2",
+    "@stripe/stripe-js": "^10.4.0",
+    "@tanstack/react-query": "^5.108.4",
+    "i18next": "27.2.10",
     "idb": "^8.0.4",
-    "konva": "^10.10.0",
+    "konva": "^10.11.0",
     "qrcode": "^1.5.4",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -344,11 +349,11 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@mbe/config": "workspace:*",
     "@mbe/ui-quality-capture": "workspace:*",
     "@playwright/test": "^1.65.1",
-    "@sentry/vite-plugin": "^11.16.0",
+    "@sentry/vite-plugin": "^11.20.0",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "^14.6.13",

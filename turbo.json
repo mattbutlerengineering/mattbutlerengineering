@@ -7,12 +7,9 @@
   "globalDependencies": [
     "eslint.config.js",
     "packages/config/**",
-    "!packages/config/**/.turbo/**",
-    "!packages/config/**/coverage/**",
-    "!packages/config/**/test-results/**",
-    "!packages/config/**/dist/**",
-    "!packages/config/**/playwright-report/**",
-    "!packages/config/**/storybook-static/**",
+    "!packages/config/coverage/**",
+    "!packages/config/.turbo/**",
+    "!packages/config/test-results/**",
     "patches/**"
   ],
   "globalPassThroughEnv": [

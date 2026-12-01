@@ -2117,3 +2117,66 @@ describe("runRoutineLivenessCheck — persistence and correlated lateness (#8941
     expect(created).toHaveLength(0);
   });
 });
+
+describe("mbe-test-prune heartbeat on its own tracking issue (#10745)", () => {
+  const entry = ROUTINE_MANIFEST.find((e) => e.name === "mbe-test-prune");
+
+  it("declares a heartbeat signature on #10652, not unverifiable", () => {
+    expect(entry.signature).toEqual({ type: "heartbeat", issueNumber: 10652 });
+    expect(entry.unverifiable).toBeFalsy();
+  });
+
+  it("reads heartbeats from the signature's issue, not HEARTBEAT_ISSUE_NUMBER", () => {
+    const calls = [];
+    const ghClient = {
+      issue: {
+        view: (number) => {
+          calls.push(number);
+          return {
+            comments: [
+              {
+                body: "heartbeat: mbe-test-prune 2026-12-15 noop nothing passed the bar",
+                createdAt: "2026-12-15T09:00:00Z",
+              },
+            ],
+          };
+        },
+      },
+    };
+    const out = fetchObservedArtifactsViaGhClient(ghClient, entry);
+    expect(calls).toEqual([10652]);
+    expect(out).toHaveLength(1);
+    expect(out[0].state).toBe("noop");
+  });
+
+  it("is pending (not dark) before the first fire", () => {
+    const results = runRoutineLivenessCheck({
+      manifest: [entry],
+      fetchObservedArtifacts: () => [],
+      now: "2026-12-10T12:00:00Z",
+      createIssue: () => {
+        throw new Error("must not file");
+      },
+    });
+    expect(results).toEqual([{ routine: "mbe-test-prune", status: "pending" }]);
+  });
+
+  it("reads a no-op heartbeat as alive", () => {
+    const results = runRoutineLivenessCheck({
+      manifest: [entry],
+      fetchObservedArtifacts: () => [
+        { type: "heartbeat", state: "noop", observedAt: "2026-12-15T09:00:00Z" },
+      ],
+      now: "2026-12-16T12:00:00Z",
+      createIssue: () => {
+        throw new Error("must not file");
+      },
+    });
+    expect(results).toEqual([{ routine: "mbe-test-prune", status: "alive" }]);
+  });
+
+  it("prompt documents the exact heartbeat first line", () => {
+    const prompt = readFileSync(resolve(ROOT, "docs", "routines", "mbe-test-prune.md"), "utf-8");
+    expect(prompt).toContain("heartbeat: mbe-test-prune <YYYY-MM-DD> <ok|noop|error> [note]");
+  });
+});

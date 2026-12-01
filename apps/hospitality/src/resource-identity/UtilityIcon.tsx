@@ -25,7 +25,7 @@ const SIZE = 20;
 export function UtilityIcon({ navId }: { readonly navId: string }): ReactElement | null {
   const icon = getIcon(CONCEPT_BY_NAV_ID[navId] ?? FALLBACK_CONCEPT);
   if (icon === undefined) return null;
-  // Typed loosely so the data attribute is accepted, as ResourceChip does for its glyph.
+  // Typed loosely so the data attribute is accepted.
   const props: Record<string, unknown> = {
     className: styles["icon"],
     "data-utility-icon": navId,
