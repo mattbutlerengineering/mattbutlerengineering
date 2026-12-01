@@ -104,10 +104,14 @@ section 4.
    opens ready, not as a draft. A batched PR opens as a draft (`--draft`;
    drafts skip CI) while you add commits, and is marked ready once, before the
    review in section 3, only after its draft-stage `ci.yml` run exists
-   (`gh run list --branch <branch> --event pull_request`); never run
-   `gh pr ready` in the same second the draft opens, because the `CI Gate`
-   can then read `BLOCKED` with a green real run (#10282). Recovery:
-   `gh pr update-branch <N>`. After that, push once per review round. Never
+   (`gh run list --branch <branch> --event pull_request`). Mark it ready with
+   `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/pulls/<N>/ccr/ready_for_review`;
+   a GraphQL-backed pull-request subcommand answers HTTP 403 in a cloud
+   routine session, so none of them is a route here. Never send that call in
+   the same second the draft opens, because the `CI Gate` can then read
+   `BLOCKED` with a green real run (#10282). Recovery:
+   `gh api -X PUT repos/mattbutlerengineering/mattbutlerengineering/pulls/<N>/update-branch`.
+   After that, push once per review round. Never
    push to a pull request whose CI is queued or running, because each push
    cancels that run. A non-draft PR opened while the CI queue is saturated is
    blocked by `scripts/pr-budget.mjs`.

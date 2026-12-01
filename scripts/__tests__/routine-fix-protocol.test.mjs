@@ -123,8 +123,18 @@ describe("fix protocol (#9947)", () => {
     expect(review[1]).toMatch(/after 10 seconds/);
   });
 
+  // Every `gh pr`/`gh issue` subcommand is GraphQL-backed and answers
+  // "HTTP 403: GitHub GraphQL is not available from Claude Code sessions" in
+  // every cloud routine session (measured 2026-12-01 on `gh pr ready`,
+  // `gh pr update-branch`, `gh pr list`, `gh issue list`, `gh label list`).
+  // Matching only `list`/`view` let `gh pr ready` and `gh pr update-branch`
+  // ship into step 9, so match the whole family instead of an allowlist of
+  // subcommand names.
   it("gives routines no GraphQL-backed gh call, which answers 403 in cloud sessions", () => {
-    expect(protocol).not.toMatch(/gh (pr|issue) (list|view)/);
+    const blocked = [
+      ...protocol.matchAll(/gh (?:pr|issue|label|search|release|repo) [a-z-]+/g),
+    ].map((m) => m[0]);
+    expect(blocked).toEqual([]);
   });
 
   it.each(FIXING_ROUTINES)("%s's prompt points at the protocol", (name) => {
