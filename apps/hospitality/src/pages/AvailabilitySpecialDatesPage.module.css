@@ -3,7 +3,3 @@
   composes: page from "./AvailabilityClosuresPage.module.css";
   composes: phoneTargets from "../components/availability/phone-targets.module.css";
 }
-
-.link {
-  composes: link from "./AvailabilityClosuresPage.module.css";
-}
