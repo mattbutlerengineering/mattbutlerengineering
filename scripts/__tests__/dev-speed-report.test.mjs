@@ -4,7 +4,7 @@ import {
   criticalChain,
   summarizeJobs,
   attributeWall,
-  wallHalves,
+  wallByRecency,
   backlogNow,
   summarizeDeploys,
   verdictRows,
@@ -127,7 +127,7 @@ const runAt = (id, agoMin, wallMin) => {
   };
 };
 
-describe("wallHalves", () => {
+describe("wallByRecency", () => {
   const NOW = Date.parse(at(0));
   const DAYS = 7;
   // Three slow runs in the older half and three fast ones in the newer half:
@@ -136,17 +136,28 @@ describe("wallHalves", () => {
   const older = [runAt(1, 6000, 180), runAt(2, 5900, 170), runAt(3, 5800, 160)];
   const newer = [runAt(4, 2000, 10), runAt(5, 1900, 9), runAt(6, 1800, 11)];
 
-  it("reports each half of the window, so a tail that stopped is visible", () => {
-    const halves = wallHalves([...older, ...newer], NOW, DAYS);
-    expect(halves.earlier.runs).toBe(3);
-    expect(halves.recent.runs).toBe(3);
-    expect(halves.earlier.p90).toBeGreaterThan(100);
-    expect(halves.recent.p90).toBeLessThan(15);
+  it("reports each side of the cut, so a tail that stopped is visible", () => {
+    const split = wallByRecency([...older, ...newer], NOW, DAYS);
+    expect(split.cutoffDays).toBe(3.5);
+    expect(split.earlier.runs).toBe(3);
+    expect(split.recent.runs).toBe(3);
+    expect(split.earlier.p90).toBeGreaterThan(100);
+    expect(split.recent.p90).toBeLessThan(15);
   });
 
-  it("reads zeros, never NaN, for a half with no runs", () => {
-    expect(wallHalves(newer, NOW, DAYS).earlier).toMatchObject({ runs: 0, p50: 0, p90: 0 });
-    expect(wallHalves([], NOW, DAYS).recent).toMatchObject({ runs: 0, p50: 0, p90: 0 });
+  it("reads zeros, never NaN, for a side with no runs", () => {
+    expect(wallByRecency(newer, NOW, DAYS).earlier).toMatchObject({ runs: 0, p50: 0, p90: 0 });
+    expect(wallByRecency([], NOW, DAYS).recent).toMatchObject({ runs: 0, p50: 0, p90: 0 });
+  });
+
+  // A run the headline already drops must not reappear on either side, or the
+  // two sides would stop adding up to the figure they are read against.
+  it("counts the same runs the whole-window figure does", () => {
+    const undated = { run: { id: 7 }, jobs: runAt(8, 100, 10).jobs };
+    const sample = [...older, ...newer, undated];
+    const split = wallByRecency(sample, NOW, DAYS);
+    expect(split.recent.runs + split.earlier.runs).toBe(attributeWall(sample).runs);
+    expect(split.recent.runs + split.earlier.runs).toBe(6);
   });
 });
 
@@ -277,7 +288,7 @@ describe("renderMarkdown", () => {
     const md = renderMarkdown({
       days: 7,
       wall: attributeWall([runA]),
-      wallHalves: wallHalves([runA], Date.parse(at(0)), 7),
+      wallByRecency: wallByRecency([runA], Date.parse(at(0)), 7),
       jobs: summarizeJobs([runA]),
       backlog: { jobs: 0, medianQueueMin: 0 },
       deploys: null,
@@ -285,7 +296,7 @@ describe("renderMarkdown", () => {
     expect(md).toContain("window 7d · 1 PR runs · CI wall p50 15m p90 15m (queue 43% at p90)");
     // The headline p90 covers the whole window; the newer half says whether that
     // tail is still being produced.
-    expect(md).toContain("newer half p50 15m p90 15m over 1 runs");
+    expect(md).toContain("newest 3.5d p50 15m p90 15m over 1 runs");
     expect(md).toContain("| 1 | Test | 5 | 5 | 4 | 4 | 100% |");
     expect(md).toContain("merge→deploy: not measured");
   });

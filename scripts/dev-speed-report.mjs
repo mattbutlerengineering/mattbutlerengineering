@@ -13,8 +13,9 @@
  *
  * Report mode prints the ledger tables (markdown, or JSON with --json):
  *   wall     push -> CI Gate p50/p90 and the share spent waiting, not working
- *   wallHalves  the same, per half of the window, so a tail that has stopped
- *               being produced is visible instead of smeared across the window
+ *   wallByRecency  the same for the newest days/2 of the sample and for
+ *               everything older, so a tail that has stopped being produced is
+ *               visible instead of smeared across the window
  *   jobs     per job: median and p90 run time and queue wait, critical-path share
  *   backlog  median queue wait of jobs created in the last hour
  *   deploys  merge -> deployed lead time and failures, from the deploy JOB
@@ -136,26 +137,35 @@ export function attributeWall(runs) {
 }
 
 /**
- * The same wall statistics for each half of the window, split at its midpoint.
+ * The same wall statistics for the newest `days / 2` of the sample and for
+ * everything older in it.
  *
  * A whole-window p90 cannot say whether its tail is still being produced. A
  * change that removes jobs from `ci.yml` leaves the pre-change runs dominating
  * the headline p90 for the rest of the window: measured 2026-12-01, the 7-day
  * p90 read 71.2 min while the newest 48 hours read 10.3 min over 196 runs,
  * every one of the 18 slowest runs dated 2026-11-27 and carrying 23-25 jobs
- * against today's 11. Reading the halves separately shows the break instead of
- * smearing it, so a fire does not spend itself on a tail that is already gone.
+ * against today's 11. Reading the two sides separately shows the break instead
+ * of smearing it, so a fire does not spend itself on a tail already gone.
+ *
+ * Deliberately NOT called halves: `main()` lists runs with `created=>=<day>`,
+ * a date, so the sample can start up to 24 h before `now - days` and the older
+ * side then spans longer than the newer one (for `--days 7`, 4.48 d against
+ * 3.50 d). The cut is a fixed `now - days / 2` either way, which is what the
+ * labels state; nothing here infers the sample's true start.
  *
  * @param {{ run: { created_at?: string }, jobs: object[] }[]} runs
  * @param {number} now epoch ms the window ends at
- * @param {number} days window length, the same one the sample was drawn over
- * @returns {{ recent: ReturnType<typeof attributeWall>,
+ * @param {number} days the `--days` the sample was requested over
+ * @returns {{ cutoffDays: number, recent: ReturnType<typeof attributeWall>,
  *   earlier: ReturnType<typeof attributeWall> }}
  */
-export function wallHalves(runs, now, days) {
-  const midpoint = now - (days / 2) * 86_400_000;
-  const isRecent = ({ run }) => ms(run?.created_at) >= midpoint;
+export function wallByRecency(runs, now, days) {
+  const cutoffDays = days / 2;
+  const cutoff = now - cutoffDays * 86_400_000;
+  const isRecent = ({ run }) => ms(run?.created_at) >= cutoff;
   return {
+    cutoffDays: round1(cutoffDays),
     recent: attributeWall(runs.filter(isRecent)),
     earlier: attributeWall(runs.filter((r) => !isRecent(r))),
   };
@@ -252,12 +262,12 @@ export function verdictSample(listed, { since, sample }) {
 
 const pct = (share) => `${Math.round(share * 100)}%`;
 
-export function renderMarkdown({ days, wall, wallHalves: halves, jobs, backlog, deploys }) {
+export function renderMarkdown({ days, wall, wallByRecency: byRecency, jobs, backlog, deploys }) {
   const deployLine = deploys
     ? `merge→deploy p50 ${deploys.leadP50}m p90 ${deploys.leadP90}m · ${deploys.deployed}/${deploys.runs} deployed · ${deploys.undeployed} undeployed (oldest ${deploys.oldestUndeployedMin}m)`
     : "merge→deploy: not measured";
   const head = [
-    `window ${days}d · ${wall.runs} PR runs · CI wall p50 ${wall.p50}m p90 ${wall.p90}m (queue ${pct(wall.queueShareSlowest)} at p90) · newer half p50 ${halves.recent.p50}m p90 ${halves.recent.p90}m over ${halves.recent.runs} runs, older half p50 ${halves.earlier.p50}m p90 ${halves.earlier.p90}m over ${halves.earlier.runs} runs`,
+    `window ${days}d · ${wall.runs} PR runs · CI wall p50 ${wall.p50}m p90 ${wall.p90}m (queue ${pct(wall.queueShareSlowest)} at p90) · newest ${byRecency.cutoffDays}d p50 ${byRecency.recent.p50}m p90 ${byRecency.recent.p90}m over ${byRecency.recent.runs} runs, older p50 ${byRecency.earlier.p50}m p90 ${byRecency.earlier.p90}m over ${byRecency.earlier.runs} runs`,
     `backlog now: median queue ${backlog.medianQueueMin}m over ${backlog.jobs} jobs`,
     deployLine,
   ];
@@ -330,7 +340,7 @@ function main(argv) {
     days,
     listedRuns: listed.length,
     wall: attributeWall(sampled),
-    wallHalves: wallHalves(sampled, now.getTime(), days),
+    wallByRecency: wallByRecency(sampled, now.getTime(), days),
     jobs: summarizeJobs(sampled),
     backlog: backlogNow(liveJobs, now),
     deploys: summarizeDeploys(deployRuns, now),
