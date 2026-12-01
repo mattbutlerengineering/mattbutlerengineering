@@ -4,6 +4,7 @@ import {
   ensureWorkspaceBuild,
   RIALTO_DIST_MARKER,
   RIALTO_BUILD_ARGS,
+  isDevModeDist,
 } from "../lib/ensure-workspace-build.mjs";
 
 /**
@@ -81,5 +82,49 @@ describe("ensureWorkspaceBuild", () => {
     expect(() => ensureWorkspaceBuild({ root, exists: () => false, run })).toThrow(
       /packages\/rialto\/dist/
     );
+  });
+
+  // A cloud session's postinstall leaves a development-mode dist behind, so the
+  // marker is present yet Playwright cannot load it (#10837). Presence is not
+  // the property; mode is.
+  describe("a development-mode dist", () => {
+    const devChunks = () => ["jsx-dev-runtime-DHIiRoDG.js", "Checkbox-BKvFUtWy.js"];
+    const prodChunks = () => ["Checkbox-BKvFUtWy.js", "DataTable-GIJvJ4hb.js"];
+
+    it("is detected by its jsx-dev-runtime chunk", () => {
+      expect(isDevModeDist({ root, list: devChunks })).toBe(true);
+      expect(isDevModeDist({ root, list: prodChunks })).toBe(false);
+      expect(
+        isDevModeDist({
+          root,
+          list: () => {
+            throw new Error("ENOENT");
+          },
+        })
+      ).toBe(false);
+    });
+
+    it("is rebuilt even though the marker is present", () => {
+      const run = vi.fn(() => ({ status: 0 }));
+      const list = vi.fn().mockReturnValueOnce(devChunks()).mockReturnValue(prodChunks());
+      const result = ensureWorkspaceBuild({ root, exists: () => true, run, list });
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(run.mock.calls[0][2].env.NODE_ENV).toBe("production");
+      expect(result).toBe("built");
+    });
+
+    it("throws when the rebuild leaves a development-mode dist behind", () => {
+      const run = () => ({ status: 0 });
+      expect(() =>
+        ensureWorkspaceBuild({ root, exists: () => true, run, list: devChunks })
+      ).toThrow(/development-mode/);
+    });
+
+    it("leaves a production dist alone, so CI pays no build", () => {
+      const run = vi.fn();
+      const result = ensureWorkspaceBuild({ root, exists: () => true, run, list: prodChunks });
+      expect(run).not.toHaveBeenCalled();
+      expect(result).toBe("present");
+    });
   });
 });
