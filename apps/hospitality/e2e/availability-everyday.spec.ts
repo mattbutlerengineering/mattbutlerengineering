@@ -66,7 +66,7 @@ const savePanel = (page: Page) =>
 /** The Seasonal hours list (`availability/seasonal`), painted: its Add link is a Manager's. */
 async function seasonalPaint(page: Page): Promise<void> {
   await page.goto("availability/seasonal");
-  await expect(page.getByRole("link", { name: "Add seasonal hours" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add seasonal hours" })).toBeVisible();
 }
 
 /** The seasonal hours editor's Save, whatever it reaches ("Save", "Save for 12 dates"). */
@@ -223,7 +223,7 @@ test.describe("Availability, the everyday edits (R1-R11)", () => {
     await seasonalPaint(page);
     const counter = countInteractions(page);
 
-    await counter.page.getByRole("link", { name: "Add seasonal hours" }).click();
+    await counter.page.getByRole("button", { name: "Add seasonal hours" }).click();
     const drawer = counter.page.getByTestId("seasonal-editor");
     await drawer.getByRole("textbox", { name: /Seasonal hours name/ }).fill("Weeknights");
     await drawer.getByRole("button", { name: "Weekdays", exact: true }).click();

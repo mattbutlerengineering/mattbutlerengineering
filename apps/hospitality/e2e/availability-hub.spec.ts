@@ -769,7 +769,7 @@ test.describe("Availability hub: Seasonal hours list (E4.5)", () => {
     await expect(del).toHaveAccessibleDescription(/Can’t delete: used Mon–Thu/);
     await expect(page.getByText(/Can’t delete: used Mon–Thu/)).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Edit one service across all hours" })
+      page.getByRole("button", { name: "Edit one service across all hours" })
     ).toBeVisible();
   });
 
@@ -785,6 +785,6 @@ test.describe("Availability hub: Seasonal hours list (E4.5)", () => {
     await expect(
       page.getByText("No seasonal hours. Add hours for a season or a period, such as summer.")
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: /across all hours/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /across all hours/ })).toHaveCount(0);
   });
 });

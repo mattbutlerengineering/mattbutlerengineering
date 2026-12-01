@@ -429,7 +429,7 @@ test.describe("Setup hierarchy: the layered Availability page", () => {
     await page.getByRole("menuitem", { name: "Compare services" }).click();
     await expect(page).toHaveURL(/\/availability\/seasonal\/compare$/);
     await expect(
-      page.getByRole("heading", { level: 1, name: "One service across all hours" })
+      page.getByRole("heading", { level: 1, name: "Edit one service across all hours" })
     ).toBeVisible();
 
     // Change regular week: edit in place and save (today's date), no drawer.
@@ -617,7 +617,7 @@ test.describe("The demo runs as written (PRD 23)", () => {
     await rail(schedules.page).getByRole("link", { name: "Seasonal hours" }).click();
     expect(schedules.count()).toBe(1);
     await expect(page.getByRole("heading", { level: 1, name: "Seasonal hours" })).toBeVisible();
-    await page.getByRole("link", { name: "Add seasonal hours" }).click();
+    await page.getByRole("button", { name: "Add seasonal hours" }).click();
     await expect(page.getByRole("textbox", { name: /Seasonal hours name/ })).toBeVisible();
     await rail(page).getByRole("link", { name: "Regular hours" }).click();
     // The first service's line is open on arrival.

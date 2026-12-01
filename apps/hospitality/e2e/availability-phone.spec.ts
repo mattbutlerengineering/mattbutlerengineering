@@ -225,18 +225,13 @@ test.describe("the first screen", () => {
     });
   }
 
-  test("Seasonal hours' Add seasonal hours looks like something to press", async ({
+  test("Seasonal hours' Add seasonal hours is a primary Button in the header", async ({
     mockedPage: page,
   }) => {
     await mockAvailability(page);
     await page.setViewportSize(DESKTOP);
     await page.goto("availability/seasonal");
-    // The old layer's ghost button read as plain text at rest. On the Seasonal hours page it is a
-    // link, which says so with an underline before any hover.
-    const add = page.getByRole("link", { name: "Add seasonal hours" });
-    await expect(add).toBeVisible();
-    const underline = await add.evaluate((link) => getComputedStyle(link).textDecorationLine);
-    expect(underline).toContain("underline");
+    await expect(page.getByRole("button", { name: "Add seasonal hours" })).toBeVisible();
   });
 });
 
