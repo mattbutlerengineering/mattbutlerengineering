@@ -63,7 +63,7 @@ describe("e2e.yml hospitality shard weights", () => {
     .PWTEST_SHARD_WEIGHTS;
 
   // The specs import rialto's dist/, absent in a fresh cloud session (#10179).
-  // Builds only when missing, so CI (which builds first) pays nothing; throws,
+  // Builds only when missing or dev-mode, so CI (which builds first) pays nothing; throws,
   // never skips, if the artifact is still absent.
   beforeAll(() => {
     ensureWorkspaceBuild({ root: REPO_ROOT });
