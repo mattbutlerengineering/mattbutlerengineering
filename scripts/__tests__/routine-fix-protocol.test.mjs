@@ -137,6 +137,30 @@ describe("fix protocol (#9947)", () => {
     expect(blocked).toEqual([]);
   });
 
+  // Banning the porcelain is only half the pin: step 9 must still name a
+  // working replacement, or a future edit could drop the draft-to-ready step
+  // entirely and this file would stay green. Both routes were probed in a
+  // cloud routine session (2026-12-01):
+  //
+  //   POST .../pulls/10810/ccr/ready_for_review   -> 200 {"draft":false}
+  //   POST .../pulls/10810/ccr/zzz_not_a_route    -> 404 "No such CCR
+  //        pull-request route. The routes are: ... ccr/ready_for_review ..."
+  //   PUT  .../pulls/10810/update-branch          -> 422 "expected head sha
+  //        didn't match current head ref." (route exists; no update ran)
+  //
+  // ready_for_review is a Claude Code Remote proxy route, so it is absent
+  // from the public GitHub REST docs; the 404 control above is what proves
+  // it is real. update-branch is documented GitHub REST.
+  it("names a ready-for-review call that works in a cloud session", () => {
+    const step9 = /^9\. ([\s\S]*?)(?=\n\nNever bundle)/m.exec(protocol);
+    expect(step9, "step 9").not.toBeNull();
+    expect(step9[1]).toContain("/ccr/ready_for_review");
+    expect(step9[1]).toContain("/update-branch");
+    // Both must be `gh api` calls, not a bare path in prose.
+    expect(step9[1]).toMatch(/gh api -X POST [^\s]*\/ccr\/ready_for_review/);
+    expect(step9[1]).toMatch(/gh api -X PUT [^\s]*\/update-branch/);
+  });
+
   it.each(FIXING_ROUTINES)("%s's prompt points at the protocol", (name) => {
     expect(promptOf(name)).toContain(PROTOCOL);
   });

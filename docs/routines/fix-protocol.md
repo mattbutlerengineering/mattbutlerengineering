@@ -107,7 +107,10 @@ section 4.
    (`gh run list --branch <branch> --event pull_request`). Mark it ready with
    `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/pulls/<N>/ccr/ready_for_review`;
    a GraphQL-backed pull-request subcommand answers HTTP 403 in a cloud
-   routine session, so none of them is a route here. Never send that call in
+   routine session, so none of them is a route here. `ready_for_review` is a
+   Claude Code Remote proxy route, not public GitHub REST, so you will not
+   find it in GitHub's docs; posting to a bogus `.../ccr/<name>` returns a
+   404 that enumerates the real ones. Never send that call in
    the same second the draft opens, because the `CI Gate` can then read
    `BLOCKED` with a green real run (#10282). Recovery:
    `gh api -X PUT repos/mattbutlerengineering/mattbutlerengineering/pulls/<N>/update-branch`.
