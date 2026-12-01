@@ -1287,8 +1287,8 @@ Of 17 `ready` issues: 1 `blocked`, 2 `tracking`/ledger issues, 8 (`#10478`-`#104
 ## 2026-12-01
 
 **Sensors:** 18/19 available (queueEfficiency: query failed — spawnSync ETIMEDOUT, transient; metric itself still fresh at 0.8d per metricsFreshness)
-**Regressions:** 0 detected, 0 issues created
-**Fix PRs opened (mbe-learning-loop):** 0 — no regressions to root-cause this fire
+**Regressions:** 0 detected by sensor-report, 0 issues created — but this fire's own output surfaced 2 root-causable bugs outside the sensor report, fixed per fix-protocol.md rather than ticketed
+**Fix PRs opened (mbe-learning-loop):** 2/2 (budget cap reached) — PR #10844 "fix(scripts): persist regression-tunables.json across ephemeral checkouts (mbe-learning-loop)", two commits: (1) `.github/regression-tunables.json` was absent from `DURABLE_OUTSIDE` in `scripts/metrics-store.mjs`, so `persist-metrics.mjs` silently dropped the threshold-tuner's own regression-threshold writes on every ephemeral checkout (same class as #4801's `auto-qa-tuning.json` fix) — found when this fire's own Step 5 tuner run left the file dirty and uncommitted; (2) PR's `Build` job then failed `pnpm audit --audit-level=high` on a freshly-published high-severity minimatch advisory (GHSA-cf2h-pxjq-68xw) reachable via `tools/mutation-testing`'s stryker-mutator deps — reproduced as pre-existing on `main`, fixed by bumping the existing CVE-override's target (`^11.0.1`→`^11.0.7`) per gotchas-dependencies.md. Both reviewed (`reviewer` pass 9/10 + `dependency-update-reviewer` SAFE) and handed to `reviewed-merge.yml` via the `reviewed` label; not merged by this routine.
 **Verifications:** 5 checked, 1 verified (#10839 CI pass rate recovered to 100%), 0 failed/reopened, 4 skipped (insufficient run count or no matching verifier)
 **Sentry triage:** skipped — stored MCP access token expired, needs re-authorization (not a repo-fixable regression)
 **Skill proposals:** n/a (Tuesday; weekly session-log analysis runs Fridays)
