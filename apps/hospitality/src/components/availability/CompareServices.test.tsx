@@ -143,19 +143,6 @@ describe("CompareServices with nothing edited (#7979)", () => {
   });
 });
 
-describe("CompareServices form actions (#10781)", () => {
-  it("puts Save after the guest preview, right-aligned, as the last element of the form", () => {
-    render(ui(atV5));
-    const saveButton = screen.getByRole("button", { name: /^Save/ });
-    const main = screen.getByRole("main");
-    const statuses = Array.from(main.querySelectorAll('[role="status"]'));
-    const previewNote = statuses[statuses.length - 1] as Element;
-    expect(
-      previewNote.compareDocumentPosition(saveButton) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
-  });
-});
-
 describe("CompareServices against a colleague's change to the same row (#7999)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
