@@ -34,10 +34,14 @@ export interface NavSection {
   id?: string;
   label?: string;
   items: NavItem[];
+  /** "end" sits the group at the bottom of the sidebar: utility groups, not venue work. */
+  placement?: "end";
 }
 
 /** Section ids — the en-US labels, which is what collapse state was first persisted under. */
 export const ACCOUNT_SECTION_ID = "Account";
+const TONIGHT_SECTION_ID = "Tonight";
+const INSIGHTS_SECTION_ID = "Guests & insights";
 
 /**
  * One Availability item in both readiness states: same id, destination and label, so the rail
@@ -54,6 +58,7 @@ function buildAccount(t: TFunction): NavSection {
   return {
     id: ACCOUNT_SECTION_ID,
     label: t("nav.sections.account"),
+    placement: "end",
     items: [
       { id: "profile", label: t("nav.items.profile"), action: { type: "route", path: "/profile" } },
       {
@@ -76,6 +81,7 @@ function buildAdmin(t: TFunction): NavSection {
   return {
     id: "Admin",
     label: t("nav.sections.admin"),
+    placement: "end",
     items: [
       { id: "admin", label: t("nav.items.users"), action: { type: "route", path: "/admin" } },
     ],
@@ -118,15 +124,27 @@ function buildOperationalSections(isAdmin: boolean, t: TFunction): readonly NavS
     action: { type: "route", path },
   });
 
-  const PRIMARY: NavSection = {
+  const HOME: NavSection = {
+    items: [route("home", t("nav.items.dashboard"), "/dashboard")],
+  };
+
+  const TONIGHT: NavSection = {
+    id: TONIGHT_SECTION_ID,
+    label: t("nav.sections.tonight"),
     items: [
       route("briefing", t("nav.items.tonightsService"), "/briefing"),
-      route("night", t("nav.items.night"), "/night"),
       route("timeline", t("nav.items.timeline"), "/timeline"),
       route("reservations", t("nav.items.reservations"), "/reservations"),
       route("waitlist", t("nav.items.waitlist"), "/waitlist"),
+    ],
+  };
+
+  const INSIGHTS: NavSection = {
+    id: INSIGHTS_SECTION_ID,
+    label: t("nav.sections.guestsInsights"),
+    items: [
       route("guests", t("nav.items.guests"), "/guests"),
-      route("home", t("nav.items.dashboard"), "/dashboard"),
+      route("night", t("nav.items.night"), "/night"),
     ],
   };
 
@@ -141,7 +159,9 @@ function buildOperationalSections(isAdmin: boolean, t: TFunction): readonly NavS
   };
 
   const account = buildAccount(t);
-  return isAdmin ? [PRIMARY, MANAGE, account, buildAdmin(t)] : [PRIMARY, MANAGE, account];
+  return isAdmin
+    ? [HOME, TONIGHT, INSIGHTS, MANAGE, account, buildAdmin(t)]
+    : [HOME, TONIGHT, INSIGHTS, MANAGE, account];
 }
 
 /* ── Public API ─────────────────────────────── */

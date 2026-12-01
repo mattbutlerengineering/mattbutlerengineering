@@ -107,6 +107,19 @@ function saveCollapsed(collapsed: Set<string>): void {
   }
 }
 
+/** Collapse state is keyed by the locale-independent id, not the translated label. */
+function sectionKeyOf(section: NavSection, index: number): string {
+  return section.id ?? section.label ?? `section-${String(index)}`;
+}
+
+/** Utility groups (Account, Admin) sit after venue work; order is otherwise as built. */
+function orderSections(sections: readonly NavSection[]): readonly NavSection[] {
+  return [
+    ...sections.filter((section) => section.placement !== "end"),
+    ...sections.filter((section) => section.placement === "end"),
+  ];
+}
+
 /* ── Props ───────────────────────────────────── */
 
 export interface DashboardSidebarProps {
@@ -256,6 +269,20 @@ export function DashboardSidebar({
     [activeItemPath]
   );
 
+  // A group holding the open page is never hidden when the page changes (or on first render,
+  // whatever was saved). Derived during render, as the other path guard above: no effect.
+  // Collapsing it again on the same page is still allowed.
+  const [seenPath, setSeenPath] = useState<string | null>(null);
+  if (seenPath !== activePath) {
+    setSeenPath(activePath);
+    const activeKey = sections
+      .map((section, index) => ({ section, key: sectionKeyOf(section, index) }))
+      .find(({ section }) => section.items.some(isItemActive))?.key;
+    if (activeKey !== undefined && collapsed.has(activeKey)) {
+      setCollapsed((prev) => new Set([...prev].filter((key) => key !== activeKey)));
+    }
+  }
+
   const hostItem = sections
     .flatMap((section) => section.items)
     .find((item) => item.id === subnavHost);
@@ -346,14 +373,23 @@ export function DashboardSidebar({
           </div>
         ) : (
           <div className={styles.sections}>
-            {sections.map((section, sectionIndex) => {
-              // Collapse state is keyed by the locale-independent id, not the translated label.
-              const sectionKey = section.id ?? section.label ?? `section-${String(sectionIndex)}`;
+            {orderSections(sections).map((section, orderedIndex, ordered) => {
+              const sectionKey = sectionKeyOf(section, sections.indexOf(section));
+              const isEnd = section.placement === "end";
+              // Only the first end-placed group takes the free space above it.
+              const placementProps = isEnd
+                ? {
+                    "data-placement": "end",
+                    className: `${styles.section} ${
+                      ordered[orderedIndex - 1]?.placement !== "end" ? styles.sectionEnd : ""
+                    }`,
+                  }
+                : { className: styles.section };
 
               // Unlabelled sections render flat (no collapsible header)
               if (!section.label) {
                 return (
-                  <div key={sectionKey} className={styles.section}>
+                  <div key={sectionKey} {...placementProps}>
                     <ul className={styles.sectionItemsFlat}>{section.items.map(renderNavItem)}</ul>
                   </div>
                 );
@@ -361,13 +397,15 @@ export function DashboardSidebar({
 
               // Named sections are collapsible
               const isExpanded = !collapsed.has(sectionKey);
+              const listId = `nav-section-${sectionKey.replace(/\W+/g, "-")}`;
 
               return (
-                <div key={sectionKey} className={styles.section}>
+                <div key={sectionKey} {...placementProps}>
                   <button
                     className={styles.sectionHeader}
                     onClick={() => toggleSection(sectionKey)}
                     aria-expanded={isExpanded}
+                    aria-controls={isExpanded ? listId : undefined}
                     type="button"
                   >
                     <span
@@ -379,7 +417,9 @@ export function DashboardSidebar({
                   </button>
 
                   {isExpanded && (
-                    <ul className={styles.sectionItems}>{section.items.map(renderNavItem)}</ul>
+                    <ul id={listId} className={styles.sectionItems}>
+                      {section.items.map(renderNavItem)}
+                    </ul>
                   )}
                 </div>
               );
