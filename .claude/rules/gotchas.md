@@ -98,13 +98,13 @@ Project-specific traps that are **still live**. Read these before diving into pr
 
 - **`gh` exists in CCR sessions, but GraphQL-backed subcommands are blocked; `gh api` REST works** (corrected 2026-10-02, #5958). `gh auth status` reporting an invalid token is misleading.
 
-  | Symptom                                                               | Meaning                                                                                              |
-  | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-  | `HTTP 403: GitHub GraphQL is not available from Claude Code sessions` | A GraphQL-backed `gh` subcommand (`issue/pr list/view/edit/merge`); use `gh api` or `mcp__github__*` |
-  | `HTTP 403: Resource not accessible by integration`                    | No `actions: write` — cannot dispatch workflows by any path                                          |
-  | `401 Bad credentials` on `gh api`                                     | Different class: token scoped for git-over-HTTPS only (#3689/#3937)                                  |
+  | Symptom                                                               | Meaning                                                                               |
+  | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+  | `HTTP 403: GitHub GraphQL is not available from Claude Code sessions` | ANY `gh issue`/`pr`/`label`/`search`/`repo` subcommand, not a named few; use `gh api` |
+  | `HTTP 403: Resource not accessible by integration`                    | No `actions: write` — cannot dispatch workflows by any path                           |
+  | `401 Bad credentials` on `gh api`                                     | Different class: token scoped for git-over-HTTPS only (#3689/#3937)                   |
 
-  `mbe check-model --issue` and `mbe issue transition` fail here for the same reason. Discover `mcp__github__*` tools with a `ToolSearch` keyword query. CCR environments change without a repo diff — re-measure if symptoms don't match.
+  `mbe check-model --issue` and `mbe issue transition` fail here for the same reason. **`gh api` REST is the only path; `mcp__github__*` is retired bar `subscribe_pr_activity`** (2026-12-01). CCR environments change without a repo diff — re-measure if symptoms don't match.
 
   - **Large MCP results land on disk, not in context.** An over-cap tool result is written to a file and the tool returns its path — read it with `jq` rather than re-running the query.
   - **Pin error-shape detectors to a string captured verbatim from a real log, never a plausible one** (#6312: the GraphQL fallback shipped dead). Also: `--search "label:a label:b"` ANDs labels (comma form ORs); REST `state_reason` is lowercase.
