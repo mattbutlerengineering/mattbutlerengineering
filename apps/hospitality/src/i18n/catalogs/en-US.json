@@ -3960,7 +3960,6 @@
     "seasonalEditor": {
       "newTitle": "New seasonal hours",
       "duplicateTitle": "Duplicate seasonal hours",
-      "back": "Back to seasonal hours",
       "loading": "Loading seasonal hours",
       "notFound": "These seasonal hours are no longer there. Go back to the list to see what is left."
     },

@@ -4067,7 +4067,6 @@
     "seasonalEditor": {
       "newTitle": "Nouveaux horaires saisonniers",
       "duplicateTitle": "Dupliquer les horaires saisonniers",
-      "back": "Retour aux horaires saisonniers",
       "loading": "Chargement des horaires saisonniers",
       "notFound": "Ces horaires saisonniers n’existent plus. Retournez à la liste pour voir ce qu’il reste."
     },

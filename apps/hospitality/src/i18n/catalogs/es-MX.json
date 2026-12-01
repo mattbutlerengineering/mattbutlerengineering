@@ -4067,7 +4067,6 @@
     "seasonalEditor": {
       "newTitle": "Nuevo horario de temporada",
       "duplicateTitle": "Duplicar horario de temporada",
-      "back": "Volver a los horarios de temporada",
       "loading": "Cargando horarios de temporada",
       "notFound": "Este horario de temporada ya no existe. Vuelve a la lista para ver lo que queda."
     },

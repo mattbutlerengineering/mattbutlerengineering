@@ -6,7 +6,6 @@
   gap: var(--rialto-space-md);
 }
 
-.links,
 .actions {
   display: flex;
   flex-wrap: wrap;
