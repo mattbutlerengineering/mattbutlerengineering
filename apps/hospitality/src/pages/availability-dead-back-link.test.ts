@@ -25,4 +25,8 @@ describe("availability pages: no leftovers of the removed Back links", () => {
       expect(css, `${selector} in ${page}`).not.toMatch(declared);
     }
   });
+
+  it("the seasonal list keeps its .actions row", () => {
+    expect(read("./AvailabilitySeasonalListPage.module.css")).toMatch(/^\.actions \{/m);
+  });
 });
