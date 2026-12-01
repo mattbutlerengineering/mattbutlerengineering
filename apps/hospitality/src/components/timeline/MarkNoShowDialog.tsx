@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { Button, Stack, Text, Heading } from "@mattbutlerengineering/rialto";
-import { useEscapeKey, useFocusTrap } from "@mattbutlerengineering/rialto/hooks";
+import { Button, Dialog, Stack, Text } from "@mattbutlerengineering/rialto";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
 import { describeApiError, type ApiErrorDescription } from "../../lib/describe-api-error.js";
@@ -40,7 +39,6 @@ export function MarkNoShowDialog({ guestName, onConfirm, onClose }: MarkNoShowDi
   const [isLoading, setIsLoading] = useState(false);
   const [failure, setFailure] = useState<ApiErrorDescription | null>(null);
 
-  const panelRef = useRef<HTMLDivElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const { focusAfter } = useFocusAfter();
 
@@ -48,9 +46,6 @@ export function MarkNoShowDialog({ guestName, onConfirm, onClose }: MarkNoShowDi
   const dismiss = () => {
     if (!isLoading) onClose();
   };
-
-  useFocusTrap(panelRef, true);
-  useEscapeKey(dismiss, true);
 
   const displayName = guestName ?? t("timeline.guest");
 
@@ -68,57 +63,44 @@ export function MarkNoShowDialog({ guestName, onConfirm, onClose }: MarkNoShowDi
     }
   };
 
-  const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) dismiss();
-  };
-
   return (
-    // Escape is handled globally via useEscapeKey; this backdrop click is a
-    // pointer-only affordance equivalent to the Keep Reservation button already in the dialog.
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
-    <div className={styles.overlay} onClick={handleOverlayClick}>
-      <div
-        ref={panelRef}
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="mark-no-show-dialog-title"
-      >
-        <Stack gap="lg">
-          <div className={styles.header}>
-            <Heading id="mark-no-show-dialog-title">{t("timeline.noShowDialog.title")}</Heading>
-            <Text variant="body" color="secondary">
-              <Trans
-                i18nKey="timeline.noShowDialog.body"
-                components={{ guest: <strong>{displayName}</strong> }}
-              />
-            </Text>
-          </div>
+    <Dialog
+      open
+      onClose={dismiss}
+      title={t("timeline.noShowDialog.title")}
+      footer={
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={onClose} disabled={isLoading}>
+            {t("timeline.noShowDialog.keep")}
+          </Button>
+          <Button
+            ref={confirmRef}
+            variant="primary"
+            onClick={() => void handleConfirm()}
+            isLoading={isLoading}
+            loadingText={t("timeline.noShowDialog.marking")}
+          >
+            {t("timeline.noShowDialog.confirm")}
+          </Button>
+        </div>
+      }
+    >
+      <Stack gap="lg">
+        <Text variant="body" color="secondary">
+          <Trans
+            i18nKey="timeline.noShowDialog.body"
+            components={{ guest: <strong>{displayName}</strong> }}
+          />
+        </Text>
 
-          {failure && (
-            <ErrorRetryBanner
-              title={t("timeline.noShowDialog.failed")}
-              error={failure.detail}
-              details={failure.raw}
-            />
-          )}
-
-          <div className={styles.actions}>
-            <Button variant="secondary" onClick={onClose} disabled={isLoading}>
-              {t("timeline.noShowDialog.keep")}
-            </Button>
-            <Button
-              ref={confirmRef}
-              variant="primary"
-              onClick={() => void handleConfirm()}
-              isLoading={isLoading}
-              loadingText={t("timeline.noShowDialog.marking")}
-            >
-              {t("timeline.noShowDialog.confirm")}
-            </Button>
-          </div>
-        </Stack>
-      </div>
-    </div>
+        {failure && (
+          <ErrorRetryBanner
+            title={t("timeline.noShowDialog.failed")}
+            error={failure.detail}
+            details={failure.raw}
+          />
+        )}
+      </Stack>
+    </Dialog>
   );
 }

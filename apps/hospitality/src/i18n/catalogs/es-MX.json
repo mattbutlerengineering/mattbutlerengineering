@@ -579,7 +579,6 @@
     },
     "newDialog": {
       "title": "Nuevo plano de sala",
-      "close": "Cerrar diálogo",
       "name": "Nombre",
       "placeholder": "p. ej., Comedor principal",
       "nameRequired": "El nombre del plano de sala es obligatorio.",
@@ -590,7 +589,6 @@
     },
     "addTableDialog": {
       "title": "Agregar mesa",
-      "close": "Cerrar diálogo",
       "name": "Nombre de la mesa",
       "placeholder": "p. ej., Mesa 1",
       "nameRequired": "El nombre de la mesa es obligatorio.",

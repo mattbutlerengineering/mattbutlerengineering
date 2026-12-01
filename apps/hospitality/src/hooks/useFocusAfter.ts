@@ -24,9 +24,16 @@ export interface FocusOptions {
    * dialog closing with the request does not count.
    */
   readonly unlessCovered?: boolean;
+  /**
+   * Re-focus the target one frame later if the Host has not acted since. For a request made as a
+   * Rialto Dialog closes: the Dialog restores focus to its opener in a frame scheduled in the commit's
+   * layout phase, and this one is scheduled in the passive phase after it, so the target gets focus back.
+   */
+  readonly settleAfterRestore?: boolean;
 }
 
 export const UNLESS_COVERED: FocusOptions = { unlessCovered: true };
+export const SETTLE_AFTER_RESTORE: FocusOptions = { settleAfterRestore: true };
 
 export interface FocusAfterApi {
   readonly focusAfter: (target: FocusTarget, options?: FocusOptions) => void;
@@ -93,10 +100,14 @@ export function useFocusAfter(): FocusAfterApi {
     requestRender();
   }, []);
 
+  // A settle frame still waiting for its turn; the Host acting cancels it with the request.
+  const settleRef = useRef<HTMLElement | null>(null);
+
   // Capture, on window: a handler that stops propagation must not hide the action from this.
   useEffect(() => {
     const cancel = () => {
       pendingRef.current = null;
+      settleRef.current = null;
     };
     HOST_ACTIONS.forEach((type) => window.addEventListener(type, cancel, true));
     return () => HOST_ACTIONS.forEach((type) => window.removeEventListener(type, cancel, true));
@@ -116,6 +127,14 @@ export function useFocusAfter(): FocusAfterApi {
     pendingRef.current = null;
     if (pending.options?.unlessCovered && isCoveredByDialog(element)) return;
     element.focus();
+    if (pending.options?.settleAfterRestore) {
+      settleRef.current = element;
+      requestAnimationFrame(() => {
+        const settled = settleRef.current;
+        settleRef.current = null;
+        if (settled?.isConnected && document.activeElement !== settled) settled.focus();
+      });
+    }
   });
 
   return { focusAfter };

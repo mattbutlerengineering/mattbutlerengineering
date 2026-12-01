@@ -1,8 +1,7 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Button, Heading, Input, Text } from "@mattbutlerengineering/rialto";
-import { useFocusTrap } from "@mattbutlerengineering/rialto/hooks";
+import { Button, Dialog, Input, Text } from "@mattbutlerengineering/rialto";
 import type { CreateTableRequest } from "@mbe/types";
 import {
   SHAPE_DEFAULTS,
@@ -12,6 +11,8 @@ import {
   type PlacedRect,
 } from "./floor-plan-geometry.js";
 import styles from "./AddTableDialog.module.css";
+
+const FORM_ID = "add-table-form";
 
 type TableShape = "rectangle" | "square" | "circle";
 
@@ -45,20 +46,6 @@ export function AddTableDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const panelRef = useRef<HTMLDivElement>(null);
-  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
-  }, []);
-
-  const handleClose = useCallback(() => {
-    previouslyFocusedRef.current?.focus();
-    onClose();
-  }, [onClose]);
-
-  useFocusTrap(panelRef, true);
-
   const {
     register,
     handleSubmit,
@@ -66,18 +53,6 @@ export function AddTableDialog({
   } = useForm<AddTableFormData>({
     defaultValues: { name: "", capacity: 4, minCovers: 1 },
   });
-
-  const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) {
-      handleClose();
-    }
-  };
-
-  const handleOverlayKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") {
-      handleClose();
-    }
-  };
 
   const onFormSubmit = async (data: AddTableFormData) => {
     const dims = SHAPE_DEFAULTS[shape];
@@ -112,142 +87,114 @@ export function AddTableDialog({
   const validationError =
     errors.name?.message ?? errors.capacity?.message ?? errors.minCovers?.message ?? error;
 
+  // Escape, backdrop and the close affordance must not abandon an in-flight create.
+  const handleClose = () => {
+    if (!isSubmitting) onClose();
+  };
+
   return (
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div className={styles.overlay} onClick={handleOverlayClick} onKeyDown={handleOverlayKeyDown}>
-      <div
-        ref={panelRef}
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="add-table-dialog-title"
-      >
-        <div className={styles.dialogHeader}>
-          <Heading id="add-table-dialog-title" className={styles.dialogTitle}>
-            {t("floorPlan.addTableDialog.title")}
-          </Heading>
-          <Button
-            className={styles.closeButton}
-            onClick={handleClose}
-            aria-label={t("floorPlan.addTableDialog.close")}
-          >
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
+    <Dialog
+      open
+      onClose={handleClose}
+      title={t("floorPlan.addTableDialog.title")}
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={handleClose} disabled={isSubmitting}>
+            {t("floorPlan.addTableDialog.cancel")}
           </Button>
+          <Button type="submit" form={FORM_ID} variant="primary" disabled={isSubmitting}>
+            {isSubmitting
+              ? t("floorPlan.addTableDialog.adding")
+              : t("floorPlan.addTableDialog.submit")}
+          </Button>
+        </>
+      }
+    >
+      {validationError && (
+        <div role="alert" aria-live="assertive" className={styles.errorBanner}>
+          {validationError}
+        </div>
+      )}
+
+      <form id={FORM_ID} noValidate onSubmit={handleSubmit(onFormSubmit)} className={styles.form}>
+        <div className={styles.fieldGroup}>
+          <label htmlFor="table-name" className={styles.label}>
+            {t("floorPlan.addTableDialog.name")} <Text className={styles.required}>*</Text>
+          </label>
+          <Input
+            id="table-name"
+            type="text"
+            placeholder={t("floorPlan.addTableDialog.placeholder")}
+            disabled={isSubmitting}
+            {...register("name", {
+              validate: (value) =>
+                value.trim().length > 0 || t("floorPlan.addTableDialog.nameRequired"),
+            })}
+          />
         </div>
 
-        {validationError && (
-          <div role="alert" aria-live="assertive" className={styles.errorBanner}>
-            {validationError}
-          </div>
-        )}
-
-        <form noValidate onSubmit={handleSubmit(onFormSubmit)} className={styles.form}>
+        <div className={styles.row}>
           <div className={styles.fieldGroup}>
-            <label htmlFor="table-name" className={styles.label}>
-              {t("floorPlan.addTableDialog.name")} <Text className={styles.required}>*</Text>
+            <label htmlFor="table-capacity" className={styles.label}>
+              {t("floorPlan.addTableDialog.capacity")}
             </label>
             <Input
-              id="table-name"
-              type="text"
-              className={styles.input}
-              placeholder={t("floorPlan.addTableDialog.placeholder")}
+              id="table-capacity"
+              type="number"
+              min={1}
               disabled={isSubmitting}
-              {...register("name", {
-                validate: (value) =>
-                  value.trim().length > 0 || t("floorPlan.addTableDialog.nameRequired"),
+              {...register("capacity", {
+                valueAsNumber: true,
+                min: { value: 1, message: t("floorPlan.addTableDialog.capacityMin") },
               })}
             />
           </div>
 
-          <div className={styles.row}>
-            <div className={styles.fieldGroup}>
-              <label htmlFor="table-capacity" className={styles.label}>
-                {t("floorPlan.addTableDialog.capacity")}
-              </label>
-              <Input
-                id="table-capacity"
-                type="number"
-                className={styles.input}
-                min={1}
-                disabled={isSubmitting}
-                {...register("capacity", {
-                  valueAsNumber: true,
-                  min: { value: 1, message: t("floorPlan.addTableDialog.capacityMin") },
-                })}
-              />
-            </div>
-
-            <div className={styles.fieldGroup}>
-              <label htmlFor="table-min-covers" className={styles.label}>
-                {t("floorPlan.addTableDialog.minCovers")}
-              </label>
-              <Input
-                id="table-min-covers"
-                type="number"
-                className={styles.input}
-                min={1}
-                disabled={isSubmitting}
-                {...register("minCovers", {
-                  valueAsNumber: true,
-                  min: { value: 1, message: t("floorPlan.addTableDialog.minCoversMin") },
-                  validate: (value, values) =>
-                    value <= values.capacity ||
-                    t("floorPlan.addTableDialog.minCoversExceedsCapacity"),
-                })}
-              />
-            </div>
-          </div>
-
           <div className={styles.fieldGroup}>
-            <Text className={styles.label}>{t("floorPlan.addTableDialog.shape")}</Text>
-            <div className={styles.shapeSelector}>
-              {(["rectangle", "square", "circle"] as TableShape[]).map((s) => (
-                <Button
-                  key={s}
-                  type="button"
-                  className={`${styles.shapeButton} ${shape === s ? styles.shapeButtonActive : ""}`}
-                  onClick={() => setShape(s)}
-                  disabled={isSubmitting}
-                  aria-pressed={shape === s}
-                >
-                  <Text className={styles.shapeIcon} aria-hidden="true">
-                    {s === "rectangle" && <RectangleIcon />}
-                    {s === "square" && <SquareIcon />}
-                    {s === "circle" && <CircleIcon />}
-                  </Text>
-                  <Text className={styles.shapeLabel}>
-                    {t(`floorPlan.addTableDialog.shapes.${s}`)}
-                  </Text>
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          <div className={styles.dialogFooter}>
-            <Button
-              type="button"
-              className={styles.cancelButton}
-              onClick={handleClose}
+            <label htmlFor="table-min-covers" className={styles.label}>
+              {t("floorPlan.addTableDialog.minCovers")}
+            </label>
+            <Input
+              id="table-min-covers"
+              type="number"
+              min={1}
               disabled={isSubmitting}
-            >
-              {t("floorPlan.addTableDialog.cancel")}
-            </Button>
-            <Button type="submit" className={styles.submitButton} disabled={isSubmitting}>
-              {isSubmitting
-                ? t("floorPlan.addTableDialog.adding")
-                : t("floorPlan.addTableDialog.submit")}
-            </Button>
+              {...register("minCovers", {
+                valueAsNumber: true,
+                min: { value: 1, message: t("floorPlan.addTableDialog.minCoversMin") },
+                validate: (value, values) =>
+                  value <= values.capacity ||
+                  t("floorPlan.addTableDialog.minCoversExceedsCapacity"),
+              })}
+            />
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+
+        <div className={styles.fieldGroup}>
+          <Text className={styles.label}>{t("floorPlan.addTableDialog.shape")}</Text>
+          <div className={styles.shapeSelector}>
+            {(["rectangle", "square", "circle"] as TableShape[]).map((s) => (
+              <Button
+                key={s}
+                type="button"
+                variant={shape === s ? "primary" : "secondary"}
+                className={styles.shapeButton}
+                onClick={() => setShape(s)}
+                disabled={isSubmitting}
+                aria-pressed={shape === s}
+              >
+                <Text aria-hidden="true">
+                  {s === "rectangle" && <RectangleIcon />}
+                  {s === "square" && <SquareIcon />}
+                  {s === "circle" && <CircleIcon />}
+                </Text>
+                <Text>{t(`floorPlan.addTableDialog.shapes.${s}`)}</Text>
+              </Button>
+            ))}
+          </div>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

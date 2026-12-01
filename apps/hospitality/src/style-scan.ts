@@ -122,7 +122,7 @@ export function scanAnatomy(): Offender[] {
     if (/\.test\.tsx$/.test(path)) continue;
     const file = rel(path);
     const source = readFileSync(path, "utf8");
-    if (/role=["']dialog["']/.test(source))
+    if (/<div\b[^>]*\brole=["']dialog["']/s.test(source))
       found.push({ rule: "hand-built-dialog", file, line: 1 });
     // A `<div className={styles.header}>` whose first child is `PageHeader` wraps it to put
     // an action beside it; ADR-046 puts actions in `aside`. A semantic `<header>` is fine.

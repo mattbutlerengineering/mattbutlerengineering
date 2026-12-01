@@ -1,7 +1,6 @@
 import { useState, useRef } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { Button, Select, TextArea, Stack, Text, Heading } from "@mattbutlerengineering/rialto";
-import { useEscapeKey, useFocusTrap } from "@mattbutlerengineering/rialto/hooks";
+import { Button, Dialog, Select, TextArea, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { CancellationQuote } from "../../hooks/useCancellationQuote.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { UNLESS_COVERED, useFocusAfter } from "../../hooks/useFocusAfter.js";
@@ -44,7 +43,6 @@ export function CancelReservationDialog({
   const [isLoading, setIsLoading] = useState(false);
   const [failure, setFailure] = useState<ApiErrorDescription | null>(null);
 
-  const panelRef = useRef<HTMLDivElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const { focusAfter } = useFocusAfter();
 
@@ -52,9 +50,6 @@ export function CancelReservationDialog({
   const dismiss = () => {
     if (!isLoading) onClose();
   };
-
-  useFocusTrap(panelRef, true);
-  useEscapeKey(dismiss, true);
 
   const displayName = guestName ?? t("timeline.guest");
   const reasonOptions = CANCELLATION_REASONS.map(({ value, labelKey }) => ({
@@ -76,85 +71,72 @@ export function CancelReservationDialog({
     }
   };
 
-  const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) dismiss();
-  };
-
   return (
-    // Escape is handled globally via useEscapeKey; this backdrop click is a
-    // pointer-only affordance equivalent to the Keep Reservation button already in the dialog.
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
-    <div className={styles.overlay} onClick={handleOverlayClick}>
-      <div
-        ref={panelRef}
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cancel-dialog-title"
-      >
-        <Stack gap="lg">
-          <div className={styles.header}>
-            <Heading id="cancel-dialog-title">{t("timeline.cancel.title")}</Heading>
-            <Text variant="body" color="secondary">
-              <Trans
-                i18nKey="timeline.cancel.intro"
-                components={{ guest: <strong>{displayName}</strong> }}
-              />
-            </Text>
+    <Dialog
+      open
+      onClose={dismiss}
+      title={t("timeline.cancel.title")}
+      footer={
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={onClose} disabled={isLoading}>
+            {t("timeline.cancel.keep")}
+          </Button>
+          <Button
+            ref={confirmRef}
+            variant="primary"
+            onClick={handleConfirm}
+            isLoading={isLoading}
+            loadingText={t("timeline.cancel.cancelling")}
+          >
+            {t("timeline.cancel.confirm")}
+          </Button>
+        </div>
+      }
+    >
+      <Stack gap="lg">
+        <Text variant="body" color="secondary">
+          <Trans
+            i18nKey="timeline.cancel.intro"
+            components={{ guest: <strong>{displayName}</strong> }}
+          />
+        </Text>
+
+        {quote && (
+          <div
+            className={`${styles.feeBanner} ${quote.fee.feeType !== "none" ? styles.feeBannerWarning : ""}`}
+            data-testid="cancellation-fee-banner"
+          >
+            <Text variant="caption">{quote.label}</Text>
           </div>
+        )}
 
-          {quote && (
-            <div
-              className={`${styles.feeBanner} ${quote.fee.feeType !== "none" ? styles.feeBannerWarning : ""}`}
-              data-testid="cancellation-fee-banner"
-            >
-              <Text variant="caption">{quote.label}</Text>
-            </div>
-          )}
+        <Stack gap="md">
+          <Select
+            label={t("timeline.cancel.reasonLabel")}
+            value={reason}
+            onChange={setReason}
+            options={reasonOptions}
+            disabled={isLoading}
+          />
 
-          <Stack gap="md">
-            <Select
-              label={t("timeline.cancel.reasonLabel")}
-              value={reason}
-              onChange={setReason}
-              options={reasonOptions}
-              disabled={isLoading}
-            />
-
-            <TextArea
-              label={t("timeline.cancel.noteLabel")}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={3}
-              placeholder={t("timeline.cancel.notePlaceholder")}
-              disabled={isLoading}
-            />
-          </Stack>
-
-          {failure && (
-            <ErrorRetryBanner
-              title={t("timeline.cancel.failed")}
-              error={failure.detail}
-              details={failure.raw}
-            />
-          )}
-
-          <div className={styles.actions}>
-            <Button variant="secondary" onClick={onClose} disabled={isLoading}>
-              {t("timeline.cancel.keep")}
-            </Button>
-            <Button
-              ref={confirmRef}
-              variant="primary"
-              onClick={handleConfirm}
-              isLoading={isLoading}
-              loadingText={t("timeline.cancel.cancelling")}
-            >
-              {t("timeline.cancel.confirm")}
-            </Button>
-          </div>
+          <TextArea
+            label={t("timeline.cancel.noteLabel")}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={3}
+            placeholder={t("timeline.cancel.notePlaceholder")}
+            disabled={isLoading}
+          />
         </Stack>
-      </div>
-    </div>
+
+        {failure && (
+          <ErrorRetryBanner
+            title={t("timeline.cancel.failed")}
+            error={failure.detail}
+            details={failure.raw}
+          />
+        )}
+      </Stack>
+    </Dialog>
   );
 }

@@ -1,48 +1,5 @@
 {
-  "breakpoint": {
-    "components/reservations/NewReservationDialog.module.css": "ADR debt, removed in PR3",
-    "components/timeline/WalkInDialog.module.css": "ADR debt, removed in PR3"
-  },
-  "font-weight": {
-    "components/timeline/CancelReservationDialog.module.css": "ADR debt, removed in PR3",
-    "components/timeline/WalkInDialog.module.css": "ADR debt, removed in PR3"
-  },
-  "hand-built-dialog": {
-    "components/availability/CloseDialog.tsx": "ADR debt, removed in PR4",
-    "components/floor-plan/AddTableDialog.tsx": "ADR debt, removed in PR4",
-    "components/floor-plan/NewFloorPlanDialog.tsx": "ADR debt, removed in PR4",
-    "components/manage-reservation/ChangeBookingDialog.tsx": "ADR debt, removed in PR4",
-    "components/reservations/NewReservationDialog.tsx": "ADR debt, removed in PR4",
-    "components/timeline/CancelReservationDialog.tsx": "ADR debt, removed in PR4",
-    "components/timeline/MarkNoShowDialog.tsx": "ADR debt, removed in PR4",
-    "components/timeline/WalkInDialog.tsx": "ADR debt, removed in PR4"
-  },
-  "motion-timing": {
-    "components/floor-plan/AddTableDialog.module.css": "ADR debt, removed in PR3",
-    "components/timeline/CancelReservationDialog.module.css": "ADR debt, removed in PR3",
-    "components/timeline/WalkInDialog.module.css": "ADR debt, removed in PR3"
-  },
-  "raw-color": {
-    "components/floor-plan/AddTableDialog.module.css": "ADR debt, removed in PR3",
-    "components/floor-plan/NewFloorPlanDialog.module.css": "ADR debt, removed in PR3",
-    "components/manage-reservation/ChangeBookingDialog.module.css": "ADR debt, removed in PR3",
-    "components/reservations/NewReservationDialog.module.css": "ADR debt, removed in PR3",
-    "components/timeline/CancelReservationDialog.module.css": "ADR debt, removed in PR3",
-    "components/timeline/MarkNoShowDialog.module.css": "ADR debt, removed in PR3",
-    "components/timeline/WalkInDialog.module.css": "ADR debt, removed in PR3"
-  },
-  "spacing": {
-    "components/floor-plan/AddTableDialog.module.css": "ADR debt, removed in PR3",
-    "components/floor-plan/NewFloorPlanDialog.module.css": "ADR debt, removed in PR3"
-  },
   "z-index": {
-    "components/floor-plan/AddTableDialog.module.css": "ADR debt, removed in PR3",
-    "components/floor-plan/NewFloorPlanDialog.module.css": "ADR debt, removed in PR3",
-    "components/manage-reservation/ChangeBookingDialog.module.css": "ADR debt, removed in PR3",
-    "components/reservations/NewReservationDialog.module.css": "ADR debt, removed in PR3",
-    "components/timeline/CancelReservationDialog.module.css": "ADR debt, removed in PR3",
-    "components/timeline/MarkNoShowDialog.module.css": "ADR debt, removed in PR3",
-    "components/timeline/WalkInDialog.module.css": "ADR debt, removed in PR3",
     "components/crm/GuestLookup.module.css": "portaled list must clear rialto Dialog (10000), which has no token"
   }
 }

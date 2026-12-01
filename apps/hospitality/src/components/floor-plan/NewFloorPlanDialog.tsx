@@ -1,8 +1,7 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Button, Heading, Input, Text } from "@mattbutlerengineering/rialto";
-import { useFocusTrap } from "@mattbutlerengineering/rialto/hooks";
+import { Button, Dialog, Input, Text } from "@mattbutlerengineering/rialto";
 import type { FloorPlan } from "@mbe/types";
 import { TemplatePicker, type TemplateSelection } from "./TemplatePicker.js";
 import { roomSizeById, roomTemplateById, type RoomLayout } from "./room-templates.js";
@@ -13,6 +12,8 @@ import styles from "./NewFloorPlanDialog.module.css";
  * submits without touching the picker gets exactly the plan this dialog has
  * always created (#7256).
  */
+const FORM_ID = "new-floor-plan-form";
+
 const DEFAULT_SELECTION: TemplateSelection = { templateId: "blank", sizeId: "cozy" };
 
 interface NewFloorPlanFormData {
@@ -44,20 +45,6 @@ export function NewFloorPlanDialog({
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<TemplateSelection>(DEFAULT_SELECTION);
 
-  const panelRef = useRef<HTMLDivElement>(null);
-  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
-  }, []);
-
-  const handleClose = useCallback(() => {
-    previouslyFocusedRef.current?.focus();
-    onClose();
-  }, [onClose]);
-
-  useFocusTrap(panelRef, true);
-
   const {
     register,
     handleSubmit,
@@ -65,18 +52,6 @@ export function NewFloorPlanDialog({
   } = useForm<NewFloorPlanFormData>({
     defaultValues: { name: "" },
   });
-
-  const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) {
-      handleClose();
-    }
-  };
-
-  const handleOverlayKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") {
-      handleClose();
-    }
-  };
 
   const onSubmit = async (data: NewFloorPlanFormData) => {
     setIsSubmitting(true);
@@ -99,88 +74,62 @@ export function NewFloorPlanDialog({
 
   const validationError = errors.name?.message ?? error;
 
+  // Escape, backdrop and the close affordance must not abandon an in-flight create.
+  const handleClose = () => {
+    if (!isSubmitting) onClose();
+  };
+
   return (
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div className={styles.overlay} onClick={handleOverlayClick} onKeyDown={handleOverlayKeyDown}>
-      <div
-        ref={panelRef}
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="new-floor-plan-dialog-title"
-      >
-        <div className={styles.dialogHeader}>
-          <Heading id="new-floor-plan-dialog-title" className={styles.dialogTitle}>
-            {t("floorPlan.newDialog.title")}
-          </Heading>
-          <Button
-            className={styles.closeButton}
-            onClick={handleClose}
-            aria-label={t("floorPlan.newDialog.close")}
-          >
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
+    <Dialog
+      open
+      onClose={handleClose}
+      title={t("floorPlan.newDialog.title")}
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={handleClose} disabled={isSubmitting}>
+            {t("floorPlan.newDialog.cancel")}
           </Button>
+          <Button type="submit" form={FORM_ID} variant="primary" disabled={isSubmitting}>
+            {isSubmitting ? t("floorPlan.newDialog.creating") : t("floorPlan.newDialog.create")}
+          </Button>
+        </>
+      }
+    >
+      {validationError && (
+        <div role="alert" aria-live="assertive" className={styles.errorBanner}>
+          {validationError}
+        </div>
+      )}
+
+      <form id={FORM_ID} noValidate onSubmit={handleSubmit(onSubmit)} className={styles.form}>
+        <div className={styles.fieldGroup}>
+          <label htmlFor="floor-plan-name" className={styles.label}>
+            {t("floorPlan.newDialog.name")} <Text className={styles.required}>*</Text>
+          </label>
+          <Input
+            id="floor-plan-name"
+            type="text"
+            placeholder={t("floorPlan.newDialog.placeholder")}
+            disabled={isSubmitting}
+            {...register("name", {
+              validate: (value) => value.trim().length > 0 || t("floorPlan.newDialog.nameRequired"),
+            })}
+          />
         </div>
 
-        {validationError && (
-          <div role="alert" aria-live="assertive" className={styles.errorBanner}>
-            {validationError}
-          </div>
-        )}
-
-        <form noValidate onSubmit={handleSubmit(onSubmit)} className={styles.form}>
-          <div className={styles.fieldGroup}>
-            <label htmlFor="floor-plan-name" className={styles.label}>
-              {t("floorPlan.newDialog.name")} <Text className={styles.required}>*</Text>
-            </label>
-            <Input
-              id="floor-plan-name"
-              type="text"
-              className={styles.input}
-              placeholder={t("floorPlan.newDialog.placeholder")}
-              disabled={isSubmitting}
-              {...register("name", {
-                validate: (value) =>
-                  value.trim().length > 0 || t("floorPlan.newDialog.nameRequired"),
-              })}
-            />
-          </div>
-
-          <div className={styles.fieldGroup}>
-            <Text className={styles.label}>{t("floorPlan.templates.pickerTitle")}</Text>
-            <Text variant="caption" color="secondary">
-              {t("floorPlan.templates.pickerDescription")}
-            </Text>
-            <TemplatePicker
-              templateId={selection.templateId}
-              sizeId={selection.sizeId}
-              onChange={setSelection}
-              disabled={isSubmitting}
-            />
-          </div>
-
-          <div className={styles.dialogFooter}>
-            <Button
-              type="button"
-              className={styles.cancelButton}
-              onClick={handleClose}
-              disabled={isSubmitting}
-            >
-              {t("floorPlan.newDialog.cancel")}
-            </Button>
-            <Button type="submit" className={styles.submitButton} disabled={isSubmitting}>
-              {isSubmitting ? t("floorPlan.newDialog.creating") : t("floorPlan.newDialog.create")}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className={styles.fieldGroup}>
+          <Text className={styles.label}>{t("floorPlan.templates.pickerTitle")}</Text>
+          <Text variant="caption" color="secondary">
+            {t("floorPlan.templates.pickerDescription")}
+          </Text>
+          <TemplatePicker
+            templateId={selection.templateId}
+            sizeId={selection.sizeId}
+            onChange={setSelection}
+            disabled={isSubmitting}
+          />
+        </div>
+      </form>
+    </Dialog>
   );
 }

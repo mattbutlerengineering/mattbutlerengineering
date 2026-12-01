@@ -1,9 +1,8 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TimeSlot } from "@mbe/types";
 import type { ManagedReservation, ManagedReservationVenue } from "@mbe/api-client";
-import { Alert, Button, Stack, Heading } from "@mattbutlerengineering/rialto";
-import { useEscapeKey, useFocusTrap } from "@mattbutlerengineering/rialto/hooks";
+import { Alert, Button, Dialog, Stack } from "@mattbutlerengineering/rialto";
 import { DatePartySelector, TimeSlotPicker } from "../booking-widget/index.js";
 import { useChangeBooking } from "../../hooks/useChangeBooking.js";
 import { venueDate } from "../../utils/service-day.js";
@@ -62,7 +61,6 @@ export function ChangeBookingDialog({
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [selected, setSelected] = useState<TimeSlot | null>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
 
   const durationMs =
     new Date(reservation.endTime).getTime() - new Date(reservation.startTime).getTime();
@@ -76,9 +74,6 @@ export function ChangeBookingDialog({
     void abandon();
     onClose();
   };
-
-  useFocusTrap(panelRef, true);
-  useEscapeKey(close, true);
 
   const findTimes = async () => {
     setSlotsLoading(true);
@@ -117,83 +112,71 @@ export function ChangeBookingDialog({
   const busy = status === "holding" || status === "confirming";
 
   return (
-    // Escape is handled via useEscapeKey; backdrop click mirrors the Cancel button.
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
-    <div
-      className={styles.overlay}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
+    <Dialog
+      open
+      onClose={close}
+      title={t("manageReservation.change.title")}
+      footer={
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={close} disabled={status === "confirming"}>
+            {t("manageReservation.change.cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            onClick={handleConfirm}
+            disabled={status !== "held" && status !== "confirming"}
+            isLoading={busy && status === "confirming"}
+            loadingText={t("manageReservation.change.confirming")}
+          >
+            {t("manageReservation.change.confirm")}
+          </Button>
+        </div>
+      }
     >
-      <div
-        ref={panelRef}
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="change-booking-title"
-      >
-        <Stack gap="lg">
-          <Heading id="change-booking-title">{t("manageReservation.change.title")}</Heading>
+      <Stack gap="lg">
+        {step === "pick" ? (
+          <DatePartySelector
+            selectedDate={date}
+            partySize={partySize}
+            onDateChange={setDate}
+            onPartySizeChange={setPartySize}
+            onNext={findTimes}
+            maxPartySize={maxPartySize}
+            venueTimezone={venue.ianaTimezone}
+            phone={venue.phone}
+          />
+        ) : (
+          <TimeSlotPicker
+            slots={slots}
+            selectedSlot={selected}
+            isLoading={slotsLoading}
+            error={slotsError}
+            onSelectSlot={pick}
+            onBack={() => {
+              void abandon();
+              setSelected(null);
+              setStep("pick");
+            }}
+            date={date}
+            partySize={partySize}
+            venueTimezone={venue.ianaTimezone}
+          />
+        )}
 
-          {step === "pick" ? (
-            <DatePartySelector
-              selectedDate={date}
-              partySize={partySize}
-              onDateChange={setDate}
-              onPartySizeChange={setPartySize}
-              onNext={findTimes}
-              maxPartySize={maxPartySize}
-              venueTimezone={venue.ianaTimezone}
-              phone={venue.phone}
-            />
-          ) : (
-            <TimeSlotPicker
-              slots={slots}
-              selectedSlot={selected}
-              isLoading={slotsLoading}
-              error={slotsError}
-              onSelectSlot={pick}
-              onBack={() => {
-                void abandon();
-                setSelected(null);
-                setStep("pick");
-              }}
-              date={date}
-              partySize={partySize}
-              venueTimezone={venue.ianaTimezone}
-            />
-          )}
-
-          {status === "error" && (
-            <Alert variant="error">
-              {t(`manageReservation.change.errors.${errorKey}`)}
-              {venue.phone && CONTACT_VENUE_ERRORS.includes(errorKey) ? (
-                <>
-                  {" "}
-                  <a href={`tel:${venue.phone}`}>
-                    {t("manageReservation.change.callVenue", { phone: venue.phone })}
-                  </a>
-                </>
-              ) : null}
-            </Alert>
-          )}
-
-          <div className={styles.actions}>
-            <Button variant="secondary" onClick={close} disabled={status === "confirming"}>
-              {t("manageReservation.change.cancel")}
-            </Button>
-            <Button
-              variant="primary"
-              onClick={handleConfirm}
-              disabled={status !== "held" && status !== "confirming"}
-              isLoading={busy && status === "confirming"}
-              loadingText={t("manageReservation.change.confirming")}
-            >
-              {t("manageReservation.change.confirm")}
-            </Button>
-          </div>
-        </Stack>
-      </div>
-    </div>
+        {status === "error" && (
+          <Alert variant="error">
+            {t(`manageReservation.change.errors.${errorKey}`)}
+            {venue.phone && CONTACT_VENUE_ERRORS.includes(errorKey) ? (
+              <>
+                {" "}
+                <a href={`tel:${venue.phone}`}>
+                  {t("manageReservation.change.callVenue", { phone: venue.phone })}
+                </a>
+              </>
+            ) : null}
+          </Alert>
+        )}
+      </Stack>
+    </Dialog>
   );
 }
