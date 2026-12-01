@@ -26,6 +26,7 @@ import { describeApiError, type ApiErrorDescription } from "../../lib/describe-a
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { venueWallTimeToInstant, wallTimeInputValue } from "../../utils/venue-wall-time.js";
 import { serviceDayCalendarDate } from "../../utils/service-day-start.js";
+import { endTimeError, partySizeError } from "./edit-reservation-rules.js";
 import styles from "./EditReservationDrawer.module.css";
 
 interface EditReservationDrawerProps {
@@ -161,11 +162,7 @@ export function EditReservationDrawer({
                     disabled={isLoading}
                     {...register("endTime", {
                       required: t("timeline.edit.timesRequired"),
-                      validate: (value) => {
-                        if (!value) return t("timeline.edit.timesRequired");
-                        if (watchedStartTime >= value) return t("timeline.edit.endAfterStart");
-                        return true;
-                      },
+                      validate: (value) => endTimeError(watchedStartTime, value, t),
                     })}
                   />
                 </div>
@@ -177,14 +174,7 @@ export function EditReservationDrawer({
                 min={1}
                 disabled={isLoading}
                 {...register("partySize", {
-                  validate: (value) => {
-                    // parseInt alone truncates trailing garbage ("4.5" -> 4, "4abc" -> 4)
-                    // instead of rejecting it; anchor to a bare positive integer first.
-                    if (!/^\d+$/.test(value)) return t("timeline.edit.partySizePositive");
-                    const parsed = parseInt(value, 10);
-                    if (isNaN(parsed) || parsed < 1) return t("timeline.edit.partySizePositive");
-                    return true;
-                  },
+                  validate: (value) => partySizeError(value, t),
                 })}
               />
 
