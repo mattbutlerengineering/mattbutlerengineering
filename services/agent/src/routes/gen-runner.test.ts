@@ -850,4 +850,43 @@ describe("createGenRunner", () => {
       expect(events).toEqual([{ type: "text", content: "hello" }]);
     });
   });
+
+  describe("patch tool event map", () => {
+    const patch = { form: "newReservation", data: { partySize: "6" } };
+
+    async function runWith(toolName: string, output: unknown): Promise<GenStreamEvent[]> {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          { type: "tool-result", toolCallId: "c1", toolName, output },
+        ]),
+        usage: Promise.resolve({ inputTokens: 1, outputTokens: 1 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "x" }], {}, async (event) => {
+        events.push(event);
+      });
+      return events;
+    }
+
+    it("emits a form_patch line for propose_form_patch", async () => {
+      const events = await runWith("propose_form_patch", { ok: true, patch });
+      expect(events).toContainEqual({ type: "form_patch", patch });
+    });
+
+    it("still emits onboarding_patch for propose_onboarding_patch", async () => {
+      const events = await runWith("propose_onboarding_patch", { ok: true, patch });
+      expect(events).toContainEqual({ type: "onboarding_patch", patch });
+    });
+
+    it.each(["propose_form_patch", "propose_onboarding_patch"])(
+      "emits no patch line when %s returns ok:false",
+      async (toolName) => {
+        const events = await runWith(toolName, { ok: false, error: "nope" });
+        expect(events.some((e) => e.type === "form_patch" || e.type === "onboarding_patch")).toBe(
+          false
+        );
+      }
+    );
+  });
 });
