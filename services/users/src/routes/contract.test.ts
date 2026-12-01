@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { UserSchema } from "@mbe/types";
 
@@ -59,7 +59,22 @@ describe("User Service API Contract", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // Every mock below is static for the whole describe (no per-test env or
+  // implementation swap that the app factory itself reads), so one app
+  // serves all 6 tests instead of paying buildApp()'s plugin-registration
+  // cost on each.
+  beforeAll(async () => {
+    process.env = {
+      ...originalEnv,
+      AUTH0_DOMAIN: "test.auth0.com",
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+    };
+    app = await buildApp({ logger: false });
+    await app.ready();
+  });
+
+  beforeEach(() => {
     process.env = {
       ...originalEnv,
       AUTH0_DOMAIN: "test.auth0.com",
@@ -70,14 +85,15 @@ describe("User Service API Contract", () => {
       payload: mockUserPayload,
       protectedHeader: { alg: "RS256" },
     } as never);
-    app = await buildApp({ logger: false });
-    await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.clearAllMocks();
     process.env = originalEnv;
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   describe("GET /api/v1/users/:id", () => {
