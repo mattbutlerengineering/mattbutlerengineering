@@ -90,7 +90,7 @@
   border-radius: var(--rialto-radius-default);
   background: var(--rialto-accent);
   color: var(--rialto-text-on-accent);
-  font-size: 0.75rem;
+  font-size: var(--rialto-text-xs);
 }
 
 .footer {

@@ -109,7 +109,7 @@
   border-radius: var(--rialto-radius-round);
   background: var(--rialto-accent);
   flex-shrink: 0;
-  margin-block-start: 6px;
+  margin-block-start: calc(var(--rialto-space-2xs) * 1.5);
 }
 
 .activityContent {
@@ -179,7 +179,7 @@
 
 /* ── Responsive ────────────────────────────── */
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .skeletonStats {
     grid-template-columns: repeat(2, 1fr);
   }

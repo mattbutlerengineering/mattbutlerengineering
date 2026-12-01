@@ -16,7 +16,7 @@
   gap: var(--rialto-space-md);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .fieldRow {
     grid-template-columns: 1fr;
   }
@@ -82,8 +82,8 @@
   font-weight: var(--rialto-weight-medium);
   flex-shrink: 0;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--rialto-duration-standard) ease,
+    color var(--rialto-duration-standard) ease;
 }
 
 .stepDotActive {
@@ -200,8 +200,8 @@ button.railTrigger:focus-visible {
   font-size: var(--rialto-text-sm);
   font-weight: var(--rialto-weight-medium);
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--rialto-duration-standard) ease,
+    color var(--rialto-duration-standard) ease;
 }
 
 .railBody {

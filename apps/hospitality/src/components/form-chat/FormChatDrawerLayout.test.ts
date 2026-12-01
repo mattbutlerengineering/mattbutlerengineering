@@ -15,7 +15,7 @@ describe("form chat drawer layout", () => {
       "grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);"
     );
     expect(css).toMatch(
-      /@media \(max-width: 800px\) \{\s*\.twoColumn \{[^}]*grid-template-columns: minmax\(0, 1fr\)/
+      /@media \(max-width: 767px\) \{\s*\.twoColumn \{[^}]*grid-template-columns: minmax\(0, 1fr\)/
     );
   });
 

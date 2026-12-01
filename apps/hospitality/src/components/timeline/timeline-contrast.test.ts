@@ -10,6 +10,22 @@ import { fileURLToPath } from "node:url";
  */
 const HERE = dirname(fileURLToPath(import.meta.url));
 
+const Z_TIERS: Readonly<Record<string, number>> = {
+  local: 1,
+  sticky: 10,
+  popover: 50,
+  dropdown: 100,
+};
+
+/** A z-index as a number: a plain integer, `var(--rialto-z-x)`, or `calc(var(--rialto-z-x) ± n)`. */
+function zIndex(value: string | undefined): number {
+  const match = /^(?:calc\()?var\(--rialto-z-(\w+)\)(?:\s*([+-])\s*(\d+)\))?$/.exec(value ?? "");
+  if (!match) return Number(value);
+  const base = Z_TIERS[match[1] ?? ""] ?? Number.NaN;
+  const offset = Number(match[3] ?? 0) * (match[2] === "-" ? -1 : 1);
+  return base + offset;
+}
+
 function parseRules(file: string): ReadonlyMap<string, ReadonlyMap<string, string>> {
   const css = readFileSync(resolve(HERE, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const rules = new Map<string, Map<string, string>>();
@@ -99,8 +115,8 @@ describe("now label placement and contrast (#10036)", () => {
   });
 
   it("is layered above the sticky header, so it covers an hour heading instead of mixing with it", () => {
-    const indicator = Number(rule(rules, ".currentTimeIndicator").get("z-index"));
-    const header = Number(rule(rules, ".headerRow").get("z-index"));
+    const indicator = zIndex(rule(rules, ".currentTimeIndicator").get("z-index"));
+    const header = zIndex(rule(rules, ".headerRow").get("z-index"));
     expect(indicator).toBeGreaterThan(header);
   });
 

@@ -26,7 +26,7 @@
   font-size: var(--rialto-text-sm);
   font-weight: var(--rialto-weight-medium);
   color: var(--rialto-text-primary);
-  z-index: 10;
+  z-index: var(--rialto-z-sticky);
   /* The canvas can be narrower than the name plus a longer-locale "(Active)": wrap, never clip. */
   max-inline-size: calc(100% - 2 * var(--rialto-space-xs));
   overflow-wrap: anywhere;
@@ -50,7 +50,7 @@
   border-radius: var(--rialto-radius-default);
   font-size: var(--rialto-text-xs);
   color: var(--rialto-text-secondary);
-  z-index: 10;
+  z-index: var(--rialto-z-sticky);
 }
 
 /* Staleness indicator (bottom-center) — SSE connection dropped */
@@ -69,7 +69,7 @@
   border-radius: var(--rialto-radius-default);
   border: 1px solid var(--rialto-warning);
   font-size: var(--rialto-text-xs);
-  z-index: 10;
+  z-index: var(--rialto-z-sticky);
 }
 
 .staleDot {

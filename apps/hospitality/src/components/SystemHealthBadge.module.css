@@ -1,7 +1,7 @@
 .trigger {
   display: flex;
   align-items: center;
-  padding: 0.25rem;
+  padding: var(--rialto-space-2xs);
   background: none;
   border: none;
   cursor: pointer;
@@ -20,7 +20,7 @@
 }
 
 .panel {
-  padding: 0.75rem;
+  padding: var(--rialto-space-sm);
   min-width: 14rem;
 }
 
@@ -28,33 +28,33 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--rialto-space-xs);
 }
 
 .title {
-  font-weight: 600;
-  font-size: 0.8125rem;
+  font-weight: var(--rialto-weight-medium);
+  font-size: var(--rialto-text-sm);
 }
 
 .section {
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--rialto-space-xs);
 }
 
 .sectionLabel {
   display: block;
-  font-size: 0.6875rem;
+  font-size: var(--rialto-text-xs);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--rialto-tracking-wide);
   color: var(--rialto-text-tertiary);
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--rialto-space-2xs);
 }
 
 .row {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 0.125rem 0;
-  font-size: 0.8125rem;
+  gap: calc(var(--rialto-space-2xs) * 1.5);
+  padding: calc(var(--rialto-space-2xs) * 0.5) 0;
+  font-size: var(--rialto-text-sm);
 }
 
 .name {
@@ -62,12 +62,12 @@
 }
 
 .meta {
-  font-size: 0.75rem;
+  font-size: var(--rialto-text-xs);
   color: var(--rialto-text-tertiary);
 }
 
 .footer {
-  margin-top: 0.5rem;
-  padding-top: 0.375rem;
+  margin-top: var(--rialto-space-xs);
+  padding-top: calc(var(--rialto-space-2xs) * 1.5);
   border-top: 1px solid var(--rialto-border);
 }

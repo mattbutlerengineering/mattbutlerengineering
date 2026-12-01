@@ -80,7 +80,7 @@
 }
 
 /* Wide screens: the panel sits beside the diagram. */
-@media (min-width: 62rem) {
+@media (min-width: 1025px) {
   .stage {
     flex-direction: row;
     align-items: flex-start;
@@ -121,7 +121,7 @@
 .normal,
 .active,
 .dimmed {
-  transition: opacity 150ms ease;
+  transition: opacity var(--rialto-duration-standard) ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -139,5 +139,5 @@
 .stepNumber {
   fill: var(--rialto-surface-elevated);
   font-size: var(--rialto-text-xs);
-  font-weight: 600;
+  font-weight: var(--rialto-weight-medium);
 }
