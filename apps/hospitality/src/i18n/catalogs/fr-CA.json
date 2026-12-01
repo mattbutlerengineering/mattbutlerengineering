@@ -66,6 +66,13 @@
       "noSlotNone": "Aucune plage libre à {{time}}. Aucune heure libre {{day}}.",
       "slotLookupFailed": "Je n'ai pas pu vérifier les heures libres, alors j'ai laissé l'heure vide.",
       "guestLookupFailed": "Je n'ai pas pu trouver ce client, alors je l'ai laissé de côté."
+    },
+    "editReservation": {
+      "time": "L'heure doit être au format 24 heures, comme 19:00.",
+      "endNotAfterStart": "{{end}} n'est pas après le début à {{start}}; rien n'a été modifié.",
+      "tableUnavailable": "Cette table ne peut pas accueillir un groupe de {{size}}; rien n'a été modifié.",
+      "notAnOption": "Ce n'est pas une option dans ce formulaire.",
+      "notesTooLong": "Les notes peuvent contenir au plus {{max}} caractères."
     }
   },
   "onboarding": {

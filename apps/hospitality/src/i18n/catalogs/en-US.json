@@ -65,6 +65,13 @@
       "noSlotNone": "No open slot at {{time}}. There are no open times {{day}}.",
       "slotLookupFailed": "Could not check open times, so I left the time empty.",
       "guestLookupFailed": "Could not find that guest, so I left them out."
+    },
+    "editReservation": {
+      "time": "The time must be a 24-hour time like 19:00.",
+      "endNotAfterStart": "{{end}} is not after the {{start}} start; nothing was changed.",
+      "tableUnavailable": "That table does not seat a party of {{size}}; nothing was changed.",
+      "notAnOption": "That is not an option on this form.",
+      "notesTooLong": "Notes can be at most {{max}} characters."
     }
   },
   "onboarding": {
