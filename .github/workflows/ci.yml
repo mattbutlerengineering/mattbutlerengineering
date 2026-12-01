@@ -72,6 +72,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
           fetch-depth: 0
+          # Full commit and tree history, without the blobs of every past
+          # revision: this job's only use of history is the `--name-only
+          # --no-renames` diffs below, which read tree entries and never a
+          # blob's contents. Measured on this repository: 12.8s/263 MB for a
+          # full clone against 4.6s/52 MB blobless (#10009). `--no-renames`
+          # is what keeps it blobless -- rename detection compares file
+          # CONTENTS, so a bare `--name-only` lazily refetches blobs here.
+          filter: blob:none
 
       - name: Check for code changes
         id: filter
@@ -93,7 +101,7 @@ jobs:
           # only the Dockerfiles. Also run when what the images copy at the
           # root (lockfile, workspace manifests, patches), .dockerignore, the
           # hadolint config or this workflow changed.
-          CONTAINER_CHANGES=$(git diff --name-only "origin/$BASE_REF"...HEAD -- ':(glob)**/Dockerfile*' ':(glob)**/.dockerignore' pnpm-lock.yaml pnpm-workspace.yaml package.json patches/ .hadolint.yaml .github/workflows/ci.yml | wc -l | tr -d ' ')
+          CONTAINER_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- ':(glob)**/Dockerfile*' ':(glob)**/.dockerignore' pnpm-lock.yaml pnpm-workspace.yaml package.json patches/ .hadolint.yaml .github/workflows/ci.yml | wc -l | tr -d ' ')
           if [ "$CONTAINER_CHANGES" -gt 0 ]; then
             echo "has_container_changes=true" >> "$GITHUB_OUTPUT"
           else
@@ -101,7 +109,7 @@ jobs:
           fi
           # Files that define the rialto Storybook browser-test suite
           # (storybook-tests job, #8117). Only the storybook-tests job reads this.
-          RIALTO_CHANGES=$(git diff --name-only "origin/$BASE_REF"...HEAD -- packages/rialto/ scripts/storybook-test-gate.mjs scripts/lib/storybook-gate-reporter.mjs pnpm-lock.yaml .github/workflows/ci.yml | wc -l | tr -d ' ')
+          RIALTO_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- packages/rialto/ scripts/storybook-test-gate.mjs scripts/lib/storybook-gate-reporter.mjs pnpm-lock.yaml .github/workflows/ci.yml | wc -l | tr -d ' ')
           if [ "$RIALTO_CHANGES" -gt 0 ]; then
             echo "has_rialto=true" >> "$GITHUB_OUTPUT"
           else
@@ -115,13 +123,13 @@ jobs:
           # excluded, so every path the block reads still triggers it, and the
           # non-pull_request path above sets this true unconditionally: the
           # block still runs on every push to main.
-          BACKEND_CHANGES=$(git diff --name-only "origin/$BASE_REF"...HEAD -- . ':!apps/' ':!*.md' ':!docs/' ':!*.png' | wc -l | tr -d ' ')
+          BACKEND_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- . ':!apps/' ':!*.md' ':!docs/' ':!*.png' | wc -l | tr -d ' ')
           if [ "$BACKEND_CHANGES" -gt 0 ]; then
             echo "has_backend=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_backend=false" >> "$GITHUB_OUTPUT"
           fi
-          CODE_CHANGES=$(git diff --name-only "origin/$BASE_REF"...HEAD -- . ':!*.md' ':!docs/' ':!*.png' ':!.gitignore' ':!LICENSE' | wc -l | tr -d ' ')
+          CODE_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- . ':!*.md' ':!docs/' ':!*.png' ':!.gitignore' ':!LICENSE' | wc -l | tr -d ' ')
           if [ "$CODE_CHANGES" -gt 0 ]; then
             echo "has_code=true" >> "$GITHUB_OUTPUT"
           else
@@ -160,7 +168,7 @@ jobs:
           # non-ASCII byte (`"apps/a/src/caf\303\251.tsx"`), which the mapper
           # cannot turn into a package label. It widens on such a path rather
           # than skipping it, but this keeps it from arriving quoted at all.
-          if ! git -c core.quotePath=false diff --name-only "origin/$BASE_REF"...HEAD > /tmp/dep-sync-changed.txt; then
+          if ! git -c core.quotePath=false diff --name-only --no-renames "origin/$BASE_REF"...HEAD > /tmp/dep-sync-changed.txt; then
             echo "scope=all" >> "$GITHUB_OUTPUT"
             echo "dependency-sync scope: all (git diff failed)"
             exit 0
