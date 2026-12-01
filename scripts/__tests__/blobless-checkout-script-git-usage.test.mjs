@@ -83,6 +83,21 @@ const EXPECTED_GIT_USAGE = [
     reason: "Reads the index. No blob, no history.",
   },
   {
+    file: "scripts/check-destructive-migrations.js",
+    args: ["merge-base", "--end-of-options", "HEAD"],
+    reason:
+      "Resolves a commit, not a blob: merge-base walks commit parentage only. The ref argument " +
+      "(a variable) contributes nothing to this literal list, which is why it ends at HEAD.",
+  },
+  {
+    file: "scripts/check-destructive-migrations.js",
+    args: ["diff", "--name-only", "--diff-filter=A", "HEAD", "--"],
+    reason:
+      "Name-only diff reads tree entries, not blob content, and --diff-filter=A plus the " +
+      "migrations-only pathspec (a variable, excluded from this literal list) bounds it to new " +
+      "migration SQL files. No rename detection to disable; fails closed on an unresolvable base.",
+  },
+  {
     file: "scripts/check-visual-tolerance-change.mjs",
     args: ["diff", "--name-only", "origin/main...HEAD"],
     reason:
@@ -214,6 +229,7 @@ const MIN_SPAWN_SITES = {
   "scripts/check-dep-sync.mjs": 2,
   "scripts/check-ai-antipatterns.mjs": 1,
   "scripts/check-visual-tolerance-change.mjs": 2,
+  "scripts/check-destructive-migrations.js": 2,
 };
 
 /**
@@ -296,8 +312,11 @@ describe("git usage of the scripts a blobless job runs", () => {
    * cannot see that.
    */
   const SCANNED_SURFACE = [
+    "scripts/assert-vitest-ran.mjs",
+    "scripts/audit-transient-error.mjs",
     "scripts/check-ai-antipatterns.mjs",
     "scripts/check-dep-sync.mjs",
+    "scripts/check-destructive-migrations.js",
     "scripts/check-doc-freshness.mjs",
     "scripts/check-skill-references.mjs",
     "scripts/check-visual-tolerance-change.mjs",
