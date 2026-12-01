@@ -1,5 +1,8 @@
 import { Badge, Checkbox, DataList, Select, Stack, Text } from "@mattbutlerengineering/rialto";
+import type { BadgeProps } from "@mattbutlerengineering/rialto";
 import { useState } from "react";
+import { unionSelectOptions } from "../../hooks/union-literals.js";
+import { usePropsFromManifest } from "../../hooks/use-props-from-manifest.js";
 import { ComponentPageLayout, Section } from "../components/ComponentPageLayout";
 import { PropsTable } from "../components/PropsTable";
 import styles from "../components/ComponentPageLayout.module.css";
@@ -8,10 +11,15 @@ import styles from "../components/ComponentPageLayout.module.css";
 // Playground
 // ---------------------------------------------------------------------------
 
-type BadgeVariant = "neutral" | "accent" | "success" | "error";
+type BadgeVariant = NonNullable<BadgeProps["variant"]>;
 type BadgeSize = "sm" | "md";
 
 function BadgePlayground() {
+  const badgeProps = usePropsFromManifest("Badge");
+  // Same manifest string the props table renders, so the select cannot drop a variant.
+  const variantOptions = unionSelectOptions(
+    badgeProps.find((prop) => prop.name === "variant")?.type ?? ""
+  );
   const [variant, setVariant] = useState<BadgeVariant>("neutral");
   const [size, setSize] = useState<BadgeSize>("md");
   const [dot, setDot] = useState(false);
@@ -28,12 +36,7 @@ function BadgePlayground() {
           label="Variant"
           value={variant}
           onChange={(v) => setVariant(v as BadgeVariant)}
-          options={[
-            { value: "neutral", label: "neutral" },
-            { value: "accent", label: "accent" },
-            { value: "success", label: "success" },
-            { value: "error", label: "error" },
-          ]}
+          options={variantOptions}
         />
         <Select
           label="Size"
@@ -66,6 +69,7 @@ export function BadgePage() {
           <Badge variant="neutral">Neutral</Badge>
           <Badge variant="accent">Active</Badge>
           <Badge variant="success">Ready</Badge>
+          <Badge variant="warning">Caution</Badge>
           <Badge variant="error">Alert</Badge>
         </div>
       </Section>
