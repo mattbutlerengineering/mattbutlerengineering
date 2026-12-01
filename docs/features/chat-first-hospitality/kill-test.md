@@ -4,13 +4,25 @@ Source: #9381 (plan), #9473 (spike), #9476 (cost). Route: `POST /api/gen/onboard
 
 ## Rule
 
-Ten location and timezone phrasings run through the route on the `locationTime` step with the cheap model (`gen-provider.ts` default). A phrasing is **wrong** if the proposed `ianaTimezone` is not the expected zone (or a zone with identical rules), or the tool call is rejected by the tool's validation or by `applyOnboardingPatch`. **More than 2 wrong or rejected in 10 kills the idea** at the cheap model's price. A turn that asks one short follow-up instead of guessing counts as correct only for the "Central time please" and "Montreal" style phrasings that are genuinely ambiguous (marked below), never for a plain city.
+Ten location and timezone phrasings run through the route on the `locationTime` step with the cheap model (`gen-provider.ts` default). A phrasing is **wrong** if the proposed `ianaTimezone` is not the expected zone (or a zone with identical rules), or the tool call is rejected by the tool's validation or by `applyOnboardingPatch`. **More than 2 wrong or rejected in 10 kills the idea** at the cheap model's price. A turn that asks one short follow-up instead of guessing counts as correct only for a phrasing that names no place ("Central time please", marked `ambiguous` in the fixture and below), never for a plain city.
 
-The phrasings and expected patches live in `services/agent/src/routes/gen-onboarding-kill-test.fixture.ts`; a unit test pins that every expected patch passes the tool's validation.
+#9381 names the test but not the phrasings, so these ten were written for this spike. They and their expected patches live in `services/agent/src/routes/gen-onboarding-kill-test.fixture.ts`; a unit test pins that every expected patch passes the tool's validation.
 
-## Live result: pending
+## Harness
 
-The live-model run needs a model key and could not run in the implementing sandbox. To run it: start the agent service with `ANTHROPIC_API_KEY`, POST each phrasing with `{ "messages": [{ "role": "user", "content": "<phrasing>" }], "step": "locationTime", "draft": { "ianaTimezone": "", "currencyCode": "" } }`, read the `onboarding_patch` line from the ndjson, and fill the table.
+- Scoring: `services/agent/src/routes/gen-onboarding-kill-test.ts` grades one turn's ndjson lines. The last `onboarding_patch` line decides: its `ianaTimezone` matching the expected zone, or a zone with the same UTC offset on every sampled day of 2026, is **correct**; anything else is **wrong**. A `propose_onboarding_patch` call with no patch line (the tool refused it) is **rejected**. No tool call at all is **correct** on an ambiguous phrasing (the model asked) and **wrong** otherwise. `killTestDecision` refuses fewer or more than ten turns and kills at three failures. Pinned by `gen-onboarding-kill-test.test.ts`.
+- Live run: `gen-onboarding-kill-test.live.test.ts` posts each phrasing through the real route, real tool and real cheap model, with auth, the database and the spend ledger stubbed. Nothing is written anywhere. It is skipped unless `RUN_ONBOARDING_KILL_TEST=1`, so CI never pays for it. A turn that fails to generate (bad key, network) fails the run instead of counting as a rejection, so an outage cannot produce a false "kill".
+- Checked end to end with an invalid key: all ten requests went through the route to the Anthropic API and came back `invalid x-api-key`, and the run failed as designed without reaching a decision.
+
+## Live result: pending (needs a model key)
+
+No model key was available in the implementing sandbox, so the cheap model has not answered yet. To run it, from `services/agent`:
+
+```bash
+RUN_ONBOARDING_KILL_TEST=1 ANTHROPIC_API_KEY=<key> pnpm exec vitest run src/routes/gen-onboarding-kill-test.live.test.ts
+```
+
+It prints the filled table and the `Wrong or rejected: N of 10. Decision: pass|kill.` line. Paste both below. Set `GEN_PROVIDER=google` and `GEMINI_API_KEY` to grade the Google model instead. One run is about ten cheap-model turns, a few cents at most.
 
 | #   | Phrasing                             | Expected `ianaTimezone` | Expected `currencyCode` | Proposed patch | Outcome |
 | --- | ------------------------------------ | ----------------------- | ----------------------- | -------------- | ------- |
