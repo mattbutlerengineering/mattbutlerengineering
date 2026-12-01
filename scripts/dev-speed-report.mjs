@@ -150,9 +150,12 @@ export function attributeWall(runs) {
  *
  * Deliberately NOT called halves: `main()` lists runs with `created=>=<day>`,
  * a date, so the sample can start up to 24 h before `now - days` and the older
- * side then spans longer than the newer one (for `--days 7`, 4.48 d against
- * 3.50 d). The cut is a fixed `now - days / 2` either way, which is what the
- * labels state; nothing here infers the sample's true start.
+ * side then spans longer than the newer one. For `--days 7` the newer side is
+ * always 3.50 d and the older one is `3.5 + h / 24` days, where `h` is the UTC
+ * hour the report runs: a true half at 00:00Z, 4.00 d at midday, approaching
+ * 4.50 d late in the day. The cut is a fixed `now - days / 2` whatever the
+ * hour, which is what the label states; nothing here infers the sample's true
+ * start.
  *
  * @param {{ run: { created_at?: string }, jobs: object[] }[]} runs
  * @param {number} now epoch ms the window ends at
@@ -161,11 +164,14 @@ export function attributeWall(runs) {
  *   earlier: ReturnType<typeof attributeWall> }}
  */
 export function wallByRecency(runs, now, days) {
+  // Returned unrounded, and rounded only where it is rendered: a rounded field
+  // would let the header state a cut the filter did not apply for a fractional
+  // `--days` (0.5 would label a 0.25 d boundary as 0.3 d).
   const cutoffDays = days / 2;
   const cutoff = now - cutoffDays * 86_400_000;
   const isRecent = ({ run }) => ms(run?.created_at) >= cutoff;
   return {
-    cutoffDays: round1(cutoffDays),
+    cutoffDays,
     recent: attributeWall(runs.filter(isRecent)),
     earlier: attributeWall(runs.filter((r) => !isRecent(r))),
   };
@@ -267,7 +273,7 @@ export function renderMarkdown({ days, wall, wallByRecency: byRecency, jobs, bac
     ? `merge→deploy p50 ${deploys.leadP50}m p90 ${deploys.leadP90}m · ${deploys.deployed}/${deploys.runs} deployed · ${deploys.undeployed} undeployed (oldest ${deploys.oldestUndeployedMin}m)`
     : "merge→deploy: not measured";
   const head = [
-    `window ${days}d · ${wall.runs} PR runs · CI wall p50 ${wall.p50}m p90 ${wall.p90}m (queue ${pct(wall.queueShareSlowest)} at p90) · newest ${byRecency.cutoffDays}d p50 ${byRecency.recent.p50}m p90 ${byRecency.recent.p90}m over ${byRecency.recent.runs} runs, older p50 ${byRecency.earlier.p50}m p90 ${byRecency.earlier.p90}m over ${byRecency.earlier.runs} runs`,
+    `window ${days}d · ${wall.runs} PR runs · CI wall p50 ${wall.p50}m p90 ${wall.p90}m (queue ${pct(wall.queueShareSlowest)} at p90) · newest ${round1(byRecency.cutoffDays)}d p50 ${byRecency.recent.p50}m p90 ${byRecency.recent.p90}m over ${byRecency.recent.runs} runs, older p50 ${byRecency.earlier.p50}m p90 ${byRecency.earlier.p90}m over ${byRecency.earlier.runs} runs`,
     `backlog now: median queue ${backlog.medianQueueMin}m over ${backlog.jobs} jobs`,
     deployLine,
   ];

@@ -130,7 +130,7 @@ const runAt = (id, agoMin, wallMin) => {
 describe("wallByRecency", () => {
   const NOW = Date.parse(at(0));
   const DAYS = 7;
-  // Three slow runs in the older half and three fast ones in the newer half:
+  // Three slow runs older than the cut and three fast ones newer than it:
   // the shape a job-count change leaves behind mid-window, where the whole
   // window's p90 reports a tail that is no longer being produced.
   const older = [runAt(1, 6000, 180), runAt(2, 5900, 170), runAt(3, 5800, 160)];
@@ -294,8 +294,8 @@ describe("renderMarkdown", () => {
       deploys: null,
     });
     expect(md).toContain("window 7d · 1 PR runs · CI wall p50 15m p90 15m (queue 43% at p90)");
-    // The headline p90 covers the whole window; the newer half says whether that
-    // tail is still being produced.
+    // The headline p90 covers the whole window; the newest side says whether
+    // that tail is still being produced.
     expect(md).toContain("newest 3.5d p50 15m p90 15m over 1 runs");
     expect(md).toContain("| 1 | Test | 5 | 5 | 4 | 4 | 100% |");
     expect(md).toContain("merge→deploy: not measured");
