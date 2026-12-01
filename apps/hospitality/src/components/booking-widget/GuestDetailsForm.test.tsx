@@ -440,6 +440,49 @@ describe("GuestDetailsForm", () => {
     });
   });
 
+  describe("phone format", () => {
+    it("flags a too-short phone number on blur with a described field error", () => {
+      render(<GuestDetailsForm {...defaultProps} />);
+      const phoneInput = screen.getByTestId("phone");
+      fireEvent.change(phoneInput, { target: { value: "12345" } });
+      fireEvent.blur(phoneInput);
+      expect(phoneInput.getAttribute("aria-invalid")).toBe("true");
+      const error = screen.getByText(enUS.bookingWidget.details.phoneInvalid);
+      expect(phoneInput.getAttribute("aria-describedby")).toBe(error.id);
+      // The email field is not part of this error.
+      expect(screen.getByTestId("email").getAttribute("aria-invalid")).toBeNull();
+    });
+
+    it("does not flag a short phone while the guest is still typing", () => {
+      render(<GuestDetailsForm {...defaultProps} />);
+      const phoneInput = screen.getByTestId("phone");
+      fireEvent.change(phoneInput, { target: { value: "12345" } });
+      expect(phoneInput.getAttribute("aria-invalid")).toBeNull();
+      expect(screen.queryByText(enUS.bookingWidget.details.phoneInvalid)).toBeNull();
+    });
+
+    it("clears the phone error once the number is fixed", () => {
+      render(<GuestDetailsForm {...defaultProps} />);
+      const phoneInput = screen.getByTestId("phone");
+      fireEvent.change(phoneInput, { target: { value: "12345" } });
+      fireEvent.blur(phoneInput);
+      fireEvent.change(phoneInput, { target: { value: "555-123-4567" } });
+      expect(phoneInput.getAttribute("aria-invalid")).toBeNull();
+      expect(screen.queryByText(enUS.bookingWidget.details.phoneInvalid)).toBeNull();
+    });
+
+    it("blocks submit on a too-short phone, even with a name, and focuses Phone", () => {
+      render(<GuestDetailsForm {...defaultProps} />);
+      fireEvent.change(screen.getByTestId("name"), { target: { value: "John" } });
+      fireEvent.change(screen.getByTestId("phone"), { target: { value: "12345" } });
+      fireEvent.click(screen.getByTestId("submit-button"));
+      expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+      expect(screen.getByTestId("phone").getAttribute("aria-invalid")).toBe("true");
+      expect(screen.getByText(enUS.bookingWidget.details.phoneInvalid)).toBeDefined();
+      expect(document.activeElement).toBe(screen.getByTestId("phone"));
+    });
+  });
+
   describe("hold countdown announcements", () => {
     const holdExpiringIn = (ms: number): ReservationHold => ({
       ...mockHold,

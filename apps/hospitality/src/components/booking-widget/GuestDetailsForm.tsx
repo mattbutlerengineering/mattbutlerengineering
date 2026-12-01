@@ -69,6 +69,17 @@ function computeHoldThreshold(hold: ReservationHold): "warning" | "expired" | nu
   return null;
 }
 
+/**
+ * Mirrors the server-side check in
+ * services/reservations/src/services/waitlist-notifier.ts's `validatePhone` —
+ * at least 7 digits, ignoring formatting characters — so a valid short number
+ * the server accepts isn't blocked on the client first.
+ */
+function isValidPhone(value: string): boolean {
+  const digits = value.replace(/\D/g, "");
+  return digits.length >= 7;
+}
+
 export function GuestDetailsForm({
   slot,
   hold,
@@ -91,9 +102,11 @@ export function GuestDetailsForm({
   const [nameEdited, setNameEdited] = useState(Boolean(initialDetails?.name));
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [emailBlurred, setEmailBlurred] = useState(false);
+  const [phoneBlurred, setPhoneBlurred] = useState(false);
   const emailId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
   // Force re-render every second so the hold countdown stays current
   const [, forceRender] = useReducer((c: number) => c + 1, 0);
 
@@ -148,7 +161,8 @@ export function GuestDetailsForm({
   // The address is validated and sent trimmed: the API rejects surrounding
   // whitespace, and a whitespace-only email means no email.
   const trimmedEmail = email.trim();
-  const contactError = submitAttempted && trimmedEmail.length === 0 && phone.trim().length === 0;
+  const trimmedPhone = phone.trim();
+  const contactError = submitAttempted && trimmedEmail.length === 0 && trimmedPhone.length === 0;
   // A malformed address is flagged once the guest leaves the field (or
   // submits), never mid-keystroke, and clears as soon as it is fixed.
   const emailMalformed = trimmedEmail.length > 0 && !isValidGuestEmail(trimmedEmail);
@@ -158,6 +172,9 @@ export function GuestDetailsForm({
     : emailFormatError
       ? t("bookingWidget.details.emailInvalid")
       : undefined;
+  // Same timing as the email check above.
+  const phoneMalformed = trimmedPhone.length > 0 && !isValidPhone(trimmedPhone);
+  const phoneFormatError = (phoneBlurred || submitAttempted) && phoneMalformed;
 
   const handleSubmit = useCallback(
     (e: React.FormEvent) => {
@@ -167,13 +184,17 @@ export function GuestDetailsForm({
         nameRef.current?.focus();
         return;
       }
-      if ((trimmedEmail.length === 0 && phone.trim().length === 0) || emailMalformed) {
+      if ((trimmedEmail.length === 0 && trimmedPhone.length === 0) || emailMalformed) {
         emailRef.current?.focus();
+        return;
+      }
+      if (phoneMalformed) {
+        phoneRef.current?.focus();
         return;
       }
       onSubmit({ name, email: trimmedEmail, phone, notes });
     },
-    [name, trimmedEmail, phone, notes, emailMalformed, onSubmit]
+    [name, trimmedEmail, trimmedPhone, phone, notes, emailMalformed, phoneMalformed, onSubmit]
   );
 
   const handleEmailBlur = useCallback(
@@ -272,9 +293,16 @@ export function GuestDetailsForm({
         />
 
         <Input
+          ref={phoneRef}
           label={t("bookingWidget.details.phone")}
-          error={contactError}
-          hint={contactError ? undefined : t("bookingWidget.details.contactHint")}
+          error={contactError || phoneFormatError}
+          hint={
+            contactError
+              ? undefined
+              : phoneFormatError
+                ? t("bookingWidget.details.phoneInvalid")
+                : t("bookingWidget.details.contactHint")
+          }
           // fieldHintId is the id rialto's useField gives the hint region. Spread only
           // in the error state: rialto applies rest props after its own
           // wiring, so even an undefined value would drop Phone's own hint.
@@ -286,6 +314,7 @@ export function GuestDetailsForm({
             setPhoneInput(e.target.value);
             notifyDetailsChange({ phone: e.target.value });
           }}
+          onBlur={() => setPhoneBlurred(true)}
           placeholder="(555) 123-4567"
         />
 
