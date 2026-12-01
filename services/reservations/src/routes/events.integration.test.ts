@@ -192,11 +192,12 @@ describe("SSE Event Stream Integration", () => {
 
   describe("table-status:changed derived event", () => {
     // The test-only auto-close (see events.ts) closes the connection on a
-    // FIXED 50ms timer regardless of the `testClose` query value — the
-    // triggering event must be emitted well inside that window, and the
-    // response awaited directly afterward (no extra waiting) rather than
-    // racing a second setTimeout against the same 50ms deadline.
-    const EMIT_DELAY_MS = 5;
+    // FIXED 50ms timer regardless of the `testClose` query value, so the
+    // triggering event must be emitted before that fires. Wait for the
+    // actual subscription via getConnectionCount(), not a guessed delay —
+    // same fix as the sibling tests above (#10188-class flake): a blind
+    // setTimeout races the preHandler chain's completion on wall-clock time
+    // and can drop the event under CI load.
     const STREAM_URL = "/api/v1/events/stream?venueId=venue-1&testClose=1";
 
     it("fires a table-status:changed delta when a reservation transitions to CANCELLED", async () => {
@@ -206,7 +207,7 @@ describe("SSE Event Stream Integration", () => {
         headers: { "x-auth-bypass": "true" },
       });
 
-      await new Promise((resolve) => setTimeout(resolve, EMIT_DELAY_MS));
+      await vi.waitFor(() => expect(app.reservationEvents.getConnectionCount()).toBe(1));
 
       app.reservationEvents.emitChange({
         type: "reservation:cancelled",
@@ -246,7 +247,7 @@ describe("SSE Event Stream Integration", () => {
         headers: { "x-auth-bypass": "true" },
       });
 
-      await new Promise((resolve) => setTimeout(resolve, EMIT_DELAY_MS));
+      await vi.waitFor(() => expect(app.reservationEvents.getConnectionCount()).toBe(1));
 
       app.reservationEvents.emitChange({
         type: "guest:lapsing",
