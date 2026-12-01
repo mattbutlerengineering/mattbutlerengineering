@@ -1,6 +1,62 @@
 {
-  "generatedAt": "2026-11-28T05:02:54.000Z",
+  "generatedAt": "2026-11-30T19:33:10.000Z",
   "features": [
+    {
+      "slug": "typed-endpoint-reservations-core-10717",
+      "title": "typed-endpoint-reservations-core",
+      "trackingIssue": 10717,
+      "proposalIssue": 9657,
+      "proposalEvidence": "- `packages/types/src/endpoints/*` is the typed endpoint-definition machinery piloted for one domain and hardened by #6716 (merged #6879: per-call headers, 207 handling, compile-time status/schema checks) — but adoption is still just **6 endpoint-definition files** (`autopilot.ts`, `availability-config.ts`, `end-of-service.ts`, `guests.ts`, `holiday-decisions.ts`, `lost-demand.ts`), all reservations-domain, versus **125** route files under `services/reservations/src/routes` and **82** under `services/agent/src/routes` — the overwhelming majority of both services' endpoints still have no compile-time contract between the Fastify route and `ApiClient.call`.\n- This is exactly the same shape as this batch's own #9333/#9599 (widen the mutation-testing pilot from services/users to services/reservations: \"the Stryker config for it already shipped; this wires collection... and kills survivors\") — a hardened pilot whose adoption never widened past its first domain.\n- PRODUCT.md services theme (1) \"reliability of the booking/deposit state machines\" is exactly where an un-typed route/client boundary risks drifting silently (a response-shape change `ApiClient` can't catch at compile time).",
+      "proposedAt": "2026-11-25T17:12:50.000Z",
+      "firstMergedAt": "2026-11-30T18:10:02.000Z",
+      "lastMergedAt": "2026-11-30T19:33:10.000Z",
+      "wallClockHours": 122.3,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 10714,
+          "title": "[Feature] typed-endpoint-reservations-core [1/3]: reservation read routes (list, /me, get-by-id) onto typed endpoints",
+          "prs": [
+            {
+              "number": 10725,
+              "title": "refactor(reservations): move the three reservation read routes onto typed endpoints",
+              "mergedAt": "2026-11-30T18:46:29.000Z",
+              "mergeCommit": "5b53d7494a53b49bb28a5151131abd4916f0e206",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10715,
+          "title": "[Feature] typed-endpoint-reservations-core [2/3]: migrate reservation create/update/cancel to typed endpoints",
+          "prs": [
+            {
+              "number": 10731,
+              "title": "refactor(reservations): move reservation walk-in, create, update and cancel onto typed endpoints",
+              "mergedAt": "2026-11-30T19:33:10.000Z",
+              "mergeCommit": "f761a4383bf87eee6944f9ed51e3667088f70ca0",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10716,
+          "title": "[Feature] typed-endpoint-reservations-core [3/3]: migrate availability routes to typed endpoints",
+          "prs": [
+            {
+              "number": 10724,
+              "title": "refactor(reservations): move availability slots and dates onto typed endpoints",
+              "mergedAt": "2026-11-30T18:10:02.000Z",
+              "mergeCommit": "7d6c1084dbde192307bd7ee303f50219010d91d5",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "availability-root-cause-for-any-day-guide-slot-trace-explain-this-day-tracking-10045",
       "title": "Availability root cause for any day: guide, slot trace, Explain this day (tracking)",
