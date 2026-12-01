@@ -22,7 +22,7 @@ describe("minimatch / glob CVE override floors (#8122)", () => {
     expect(pkg.pnpm.overrides["glob@>=9.0.0 <14.0.2"]).toBe("^14.0.2");
   });
 
-  it("resolves no minimatch 10.x and no glob 9-14.0.1 in the lockfile", () => {
+  it("resolves no minimatch 10.x, no minimatch 11.0.0-11.0.6, and no glob 9-14.0.1 in the lockfile", () => {
     expect(lockedVersions("minimatch").filter(([maj]) => maj === 10)).toEqual([]);
     const vulnerable = lockedVersions("minimatch").filter(
       ([maj, min, pat]) => maj === 11 && min === 0 && pat < 7

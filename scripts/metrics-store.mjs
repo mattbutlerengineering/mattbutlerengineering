@@ -149,6 +149,8 @@ export const DURABLE_OUTSIDE = {
     "public AI-health page trend series, written by scripts/generate-health-trends.mjs",
   ".github/auto-qa-tuning.json":
     "sensor threshold adjustments, written by verify-fixes.mjs's auto-tuner",
+  ".github/regression-tunables.json":
+    "ADR-018 per-sensor regression thresholds, written by scripts/threshold-tuner.mjs",
 };
 
 /**
