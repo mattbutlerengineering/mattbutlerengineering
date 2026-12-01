@@ -156,20 +156,71 @@ describe("createResendAdapter", () => {
 });
 
 describe("createNotificationPort", () => {
+  const originalEnv = { ...process.env };
+
   beforeEach(() => {
     vi.resetModules();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    Object.keys(process.env).forEach((key) => {
+      if (!(key in originalEnv)) {
+        delete process.env[key];
+      }
+    });
+    Object.assign(process.env, originalEnv);
   });
 
-  it("returns a NotificationDispatcher", async () => {
+  it("wires the email adapter and manage base URL into the dispatcher, with smsAdapter null when Twilio env vars are unset", async () => {
+    delete process.env.TWILIO_ACCOUNT_SID;
+    delete process.env.TWILIO_AUTH_TOKEN;
+    delete process.env.TWILIO_FROM_NUMBER;
+    process.env.MANAGE_BASE_URL = "https://web.example.com";
+
     const { createNotificationPort } = await importNotifications();
     const dispatcher = createNotificationPort();
 
     const { NotificationDispatcher } = await import("./notifications/index.js");
-    expect(NotificationDispatcher).toHaveBeenCalled();
+    expect(NotificationDispatcher).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailAdapter: expect.anything(),
+        smsAdapter: null,
+        smsManageBaseUrl: "https://web.example.com",
+      })
+    );
     expect(dispatcher).toBeDefined();
+  });
+
+  it("wires a TwilioSmsAdapter when all three TWILIO_* env vars are set", async () => {
+    process.env.TWILIO_ACCOUNT_SID = "AC_test_sid";
+    process.env.TWILIO_AUTH_TOKEN = "test_auth_token";
+    process.env.TWILIO_FROM_NUMBER = "+15555550100";
+
+    const { createNotificationPort } = await importNotifications();
+    createNotificationPort();
+
+    const { NotificationDispatcher } = await import("./notifications/index.js");
+    expect(NotificationDispatcher).toHaveBeenCalledWith(
+      expect.objectContaining({
+        smsAdapter: expect.anything(),
+      })
+    );
+  });
+
+  it("leaves smsAdapter null when only some TWILIO_* env vars are set", async () => {
+    process.env.TWILIO_ACCOUNT_SID = "AC_test_sid";
+    delete process.env.TWILIO_AUTH_TOKEN;
+    process.env.TWILIO_FROM_NUMBER = "+15555550100";
+
+    const { createNotificationPort } = await importNotifications();
+    createNotificationPort();
+
+    const { NotificationDispatcher } = await import("./notifications/index.js");
+    expect(NotificationDispatcher).toHaveBeenCalledWith(
+      expect.objectContaining({
+        smsAdapter: null,
+      })
+    );
   });
 });
