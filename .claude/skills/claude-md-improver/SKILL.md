@@ -80,7 +80,7 @@ Apply the same both-directions diff to the GitHub label table and the `mbe` CLI 
 gh api 'repos/mattbutlerengineering/mattbutlerengineering/labels?per_page=100&page=1' --jq '.[].name' | sort -u
 ```
 
-Request `page=2` and onward while a page returns 100 rows; do not pass `--paginate`, which the cloud proxy answers with 403.
+Request `page=2` and onward while a page returns 100 rows. Page explicitly rather than reaching for `--paginate`: it follows the `Link` header, whose next-page URL GitHub sometimes returns in the numeric `repositories/{id}/...` form that the Claude Code Remote proxy answers with 403 (see `ghPaged()` in `scripts/collect-sdlc-speed.mjs`). On this endpoint `--paginate` happens to work, because the `Link` header carries the named form — so do not treat its success here as evidence it is safe elsewhere.
 
 ### Step 3: Mandates that cannot be followed
 
