@@ -4,36 +4,6 @@
   gap: var(--rialto-space-lg);
 }
 
-.pickerGroup {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: var(--rialto-space-sm);
-}
-
-.pickerCard {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--rialto-space-2xs);
-  height: auto;
-  padding: var(--rialto-space-sm);
-  border: 1px solid var(--rialto-border);
-  border-radius: var(--rialto-radius-default);
-  background: var(--rialto-surface-elevated);
-  text-align: start;
-}
-
-.pickerCardSelected {
-  border-color: var(--rialto-accent);
-  box-shadow: 0 0 0 1px var(--rialto-accent);
-}
-
-.pickerPreview {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--rialto-radius-default);
-}
-
 .lockedBanner {
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   background: var(--rialto-surface-recessed);
