@@ -320,6 +320,34 @@ jobs:
           # Full history for the visual-tolerance check below, which diffs
           # against the base branch (carried over from the old repo-checks job).
           fetch-depth: 0
+          # ...but not, up front, the blobs of every past revision. Measured on
+          # this repository: 11.4s and 265 MB of `.git` for a full clone against
+          # 1.6s and 16 MB blobless, and this step reads a 12s median (n=31)
+          # against the 5s `prepare`'s checkout reads in the same runs since it
+          # took this change (#10774). Refs #10009.
+          #
+          # The git usage of every script this job runs was audited for it, and
+          # is pinned by blobless-checkout-script-git-usage.test.mjs — which
+          # scans the SCRIPTS this job runs, not just its `run:` text, because
+          # unlike `prepare` this job has no git in its `run:` text at all:
+          #
+          #   check-ai-antipatterns.mjs       `git ls-files -z`, the index only.
+          #   check-visual-tolerance-change   two diffs of `origin/main...HEAD`,
+          #                                   which DO lazily refetch a bounded
+          #                                   set of blobs, deliberately: both
+          #                                   `--no-renames` and a pathspec were
+          #                                   measured to move that gate's
+          #                                   verdict, so the listing keeps
+          #                                   rename detection and pays a
+          #                                   measured 0.003-0.324s over a PR's
+          #                                   own range. It fails closed.
+          #   check-dep-sync / -doc-freshness / detect-instruction-rot
+          #                                   no git at all (nor in their libs).
+          #   `check-adr`                     git only behind `--staged`, which
+          #                                   pre-commit passes and CI does not.
+          #   turbo (lint/typecheck/build)    hashes from the index; blobless in
+          #                                   `prepare` since #10774.
+          filter: blob:none
 
       - uses: ./.github/actions/setup-workspace
 
