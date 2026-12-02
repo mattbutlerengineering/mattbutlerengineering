@@ -14,6 +14,15 @@ const PATCH_TOOL_EVENTS: Readonly<Record<string, "onboarding_patch" | "form_patc
   propose_form_patch: "form_patch",
 };
 
+/** A tool result shaped `{ error: string }`: the tool caught a failure and handed it to the model. */
+function resultReportsFailure(output: unknown): boolean {
+  return (
+    typeof output === "object" &&
+    output !== null &&
+    typeof (output as { error?: unknown }).error === "string"
+  );
+}
+
 // ── Public types ──────────────────────────────────────────────────────
 
 export type GenStreamEvent =
@@ -29,6 +38,8 @@ export type GenStreamEvent =
       readonly type: "tool_status";
       readonly tool: string;
       readonly status: "running" | "complete";
+      /** Set on `complete` when the tool's own result reports a failure (`{ error }`), so a client does not treat the write as done. */
+      readonly failed?: true;
     }
   | {
       /** A validated, client-applied onboarding patch (no server write); `patch` is `{ step, data }`. */
@@ -252,6 +263,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             type: "tool_status",
             tool: event.toolName,
             status: "complete",
+            ...(resultReportsFailure(event.output) ? { failed: true as const } : {}),
           });
         } else if (
           (event.type === "finish-step" || event.type === "finish") &&
