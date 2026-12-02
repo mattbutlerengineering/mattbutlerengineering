@@ -18,18 +18,22 @@ function compareCells(a: unknown, b: unknown): number {
   return String(a).localeCompare(String(b));
 }
 
-/** Search, team, and status filters. `"all"` leaves that dimension open. */
+/**
+ * Search, team, and status filters. `"all"` leaves that dimension open.
+ * The search is trimmed first, so a whitespace-only query matches every driver.
+ */
 export function filterDrivers(
   drivers: readonly Driver[],
   search: string,
   teamFilter: string,
   statusFilter: string
 ): Driver[] {
+  const query = search.trim();
   return drivers.filter((d) => {
     const matchesSearch =
-      !search ||
-      d.name.toLowerCase().includes(search.toLowerCase()) ||
-      String(d.number).includes(search);
+      query.length === 0 ||
+      d.name.toLowerCase().includes(query.toLowerCase()) ||
+      String(d.number).includes(query);
     const matchesTeam = teamFilter === "all" || d.team === teamFilter;
     const matchesStatus = statusFilter === "all" || d.status === statusFilter;
     return matchesSearch && matchesTeam && matchesStatus;
