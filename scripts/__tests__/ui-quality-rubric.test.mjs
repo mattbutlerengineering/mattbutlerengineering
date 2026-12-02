@@ -18,11 +18,11 @@ const md = readFileSync(join(REPO, "docs/ui-quality/rubric.md"), "utf8");
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
-describe("committed rubric v2", () => {
-  it("is version 2 and validates clean", () => {
-    expect(json.rubric_version).toBe(2);
+describe("committed rubric v3", () => {
+  it("is version 3 and validates clean", () => {
+    expect(json.rubric_version).toBe(3);
     expect(validateRubric(json)).toEqual([]);
-    expect(loadRubric(REPO).rubric_version).toBe(2);
+    expect(loadRubric(REPO).rubric_version).toBe(3);
   });
 
   it("has one `### <tell-id>` heading in rubric.md per tell in rubric.json, and no others", () => {
@@ -43,7 +43,7 @@ describe("committed rubric v2", () => {
     expect(hashTells(json.tells)).toBe(expected);
   });
 
-  it("carries the seven community tells, the three CHI EA '26 faults, the four bug tells and the four axe impacts", () => {
+  it("carries the seven community tells, the three CHI EA '26 faults, the four bug tells, the four axe impacts and the three consistency tells", () => {
     const ids = json.tells.map((t) => t.id);
     expect(ids).toEqual(
       expect.arrayContaining([
@@ -65,9 +65,12 @@ describe("committed rubric v2", () => {
         "accessibility/axe-serious",
         "accessibility/axe-moderate",
         "accessibility/axe-minor",
+        "consistency/header-action-drift",
+        "consistency/page-container-drift",
+        "consistency/state-treatment-drift",
       ])
     );
-    expect(ids).toHaveLength(18);
+    expect(ids).toHaveLength(21);
   });
 
   it("makes P1 mechanical only (architecture: a judged P1 would put a 7-day SLA on a guess)", () => {

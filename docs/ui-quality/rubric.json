@@ -1,6 +1,6 @@
 {
-  "rubric_version": 2,
-  "tells_hash": "274549b11b68eb8797872ce39ce76d59e04c2bf9574a55399f0a8419b32616f1",
+  "rubric_version": 3,
+  "tells_hash": "0b7ae2bb18e9b913ae0ad0763be7be6a396d726b19045bcecb647c3d464e15f6",
   "tells": [
     {
       "id": "agent-built/unrequested-dark-theme",
@@ -64,6 +64,24 @@
       "detection": "judged",
       "default_severity": "P2",
       "axe_rules": ["empty-heading"]
+    },
+    {
+      "id": "consistency/header-action-drift",
+      "face": "consistency",
+      "detection": "judged",
+      "default_severity": "P2"
+    },
+    {
+      "id": "consistency/page-container-drift",
+      "face": "consistency",
+      "detection": "judged",
+      "default_severity": "P2"
+    },
+    {
+      "id": "consistency/state-treatment-drift",
+      "face": "consistency",
+      "detection": "judged",
+      "default_severity": "P2"
     },
     {
       "id": "bugs/blank-render",
