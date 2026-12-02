@@ -140,6 +140,7 @@
       "channelsInvalid": "Les canaux de réservation sont en ligne, téléphone et liste d'attente.",
       "notADate": "« {{value}} » n'est pas une date comme 2026-12-24.",
       "pastDate": "Le {{value}} est passé.",
+      "whenIncomplete": "Précisez quand cela ferme : une date, ou une date de début et une date de fin.",
       "endBeforeStart": "La fin ne peut pas précéder le début.",
       "messageTooLong": "Le message aux clients peut contenir au plus {{max}} caractères.",
       "busy": "Un enregistrement est en cours, j'ai donc laissé le formulaire tel quel."
