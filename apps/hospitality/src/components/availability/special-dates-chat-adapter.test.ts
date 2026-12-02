@@ -97,6 +97,23 @@ describe("special dates chat adapter", () => {
     });
   });
 
+  it("drops shareMessage when a patch sets the message on a sheet left with one row", () => {
+    // Simulates: a sheet had 2+ rows sharing a message, a row was removed down to 1 (shareMessage
+    // stays true by design), then the chat sets a new message for that single remaining row.
+    const stale = {
+      ...emptyRow("only", "2026-12-24"),
+      message: "Closed for the holiday",
+    };
+    const { adapter, committed } = setup({
+      rows: [stale],
+      shareMessage: true,
+      sharedMessage: "Closed for the holiday",
+    });
+    adapter.commit({ message: "Back on the 27th" });
+    expect(committed().shareMessage).toBe(false);
+    expect(committed().rows[0]!.message).toBe("Back on the 27th");
+  });
+
   it("does not mutate the form it was given", () => {
     const before = structuredClone(BLANK);
     const { adapter } = setup(BLANK);

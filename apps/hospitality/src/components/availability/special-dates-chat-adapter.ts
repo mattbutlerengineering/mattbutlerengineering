@@ -50,10 +50,11 @@ function withPatch(
         };
   if (data.message === undefined) return dated;
   const message = data.message;
-  // "Every date" means nothing with one date: its message is the row's own.
+  // "Every date" means nothing with one date: its message is the row's own, and shareMessage
+  // must turn off too, or a stale sharedMessage keeps showing (and saving) over it (#10862).
   return dated.rows.length > 1
     ? { ...dated, shareMessage: true, sharedMessage: message }
-    : { ...dated, rows: dated.rows.map((row) => ({ ...row, message })) };
+    : { ...dated, shareMessage: false, rows: dated.rows.map((row) => ({ ...row, message })) };
 }
 
 function errorsFor(

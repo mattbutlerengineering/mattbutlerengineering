@@ -139,6 +139,7 @@
       "channelsInvalid": "Booking channels are online, phone and waitlist.",
       "notADate": "\"{{value}}\" isn't a date like 2026-12-24.",
       "pastDate": "{{value}} is in the past.",
+      "whenIncomplete": "Say when this closes: a date, or a start and an end date.",
       "endBeforeStart": "The end can't be before the start.",
       "messageTooLong": "The guest message can be at most {{max}} characters.",
       "busy": "A save is in progress, so I left the form as it was."
