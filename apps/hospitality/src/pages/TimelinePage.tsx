@@ -28,6 +28,7 @@ import {
   TimelineSkeleton,
 } from "../components/timeline";
 import { AutopilotPanel } from "../components/timeline/AutopilotPanel.js";
+import { TimelineClosureNotice } from "../components/timeline/TimelineClosureNotice.js";
 import { CancelReservationDialog } from "../components/timeline/CancelReservationDialog";
 import { MarkNoShowDialog } from "../components/timeline/MarkNoShowDialog.js";
 import { EditReservationDrawer } from "../components/timeline/EditReservationDrawer";
@@ -716,6 +717,7 @@ function LiveTimelinePage() {
             onDismissMove={handleDismissAutopilotMove}
             onDismissNight={handleDismissAutopilotNight}
           />
+          <TimelineClosureNotice venueId={selectedVenueId ?? null} date={selectedDate} />
           {renderGridArea()}
         </div>
 
