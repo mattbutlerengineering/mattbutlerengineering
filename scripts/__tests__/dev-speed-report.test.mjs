@@ -336,7 +336,7 @@ describe("renderMarkdown", () => {
     expect(md).toContain("newest 3.5d p50 15m p90 15m over 1 runs");
     // Each p90 is followed by the same p90 over the newest side, then the two
     // observation counts, so a row cannot be read as live without them.
-    expect(md).toContain("| 1 | Test | 5 | 5 | 5 | 4 | 4 | 4 | 100% | 1 | 1 |");
+    expect(md).toContain("| 1 | Test | 5 | 5 | 5 | 5 | 4 | 4 | 4 | 4 | 100% | 1 | 1 |");
     expect(md).toContain("merge→deploy: not measured");
   });
 
@@ -349,6 +349,42 @@ describe("renderMarkdown", () => {
       backlog: { jobs: 0, medianQueueMin: 0 },
       deploys: null,
     });
-    expect(md).toContain("| 1 | Test | 5 | 5 | - | 4 | 4 | - | 100% | 1 | - |");
+    expect(md).toContain("| 1 | Test | 5 | - | 5 | - | 4 | - | 4 | - | 100% | 1 | - |");
+  });
+
+  /**
+   * STEP 1e of the routine prompt keys its `ci-run` rank on the MEDIAN run time
+   * and its `ci-queue` rule on the MEDIAN queue wait, so a table that prints only
+   * the newest p90s cannot answer either question. Three of these four runs are
+   * older than the cut and each queued 20 min and ran 20, while the one live run
+   * queued 1 and ran 1: every pooled median sits in the retired regime at 20 and
+   * every live one at 1, so the row ranks first on a cost nothing is paying.
+   */
+  it("prints each median beside the same median over the newest side of the window", () => {
+    const stale = (id, start) => ({
+      run: { id, created_at: at(start) },
+      jobs: [
+        job("Test", start, start + 20, start + 40),
+        job("CI Gate", start + 40, start + 40, start + 40.5),
+      ],
+    });
+    const live = {
+      run: { id: 9, created_at: at(10_000) },
+      jobs: [job("Test", 10_000, 10_001, 10_002), job("CI Gate", 10_002, 10_002, 10_002.5)],
+    };
+    const runs = [stale(2, 0), stale(3, 100), stale(4, 200), live];
+    const md = renderMarkdown({
+      days: 7,
+      wall: attributeWall(runs),
+      wallByRecency: wallByRecency(runs, Date.parse(at(10_000)), 7),
+      jobs: summarizeJobs(runs, { now: Date.parse(at(10_000)), days: 7 }),
+      backlog: { jobs: 0, medianQueueMin: 0 },
+      deploys: null,
+    });
+    expect(md).toContain(
+      "| Rank | Job | Median run (m) | Median run newest (m) | p90 run (m) | p90 run newest (m) | Median queue (m) | Median queue newest (m) | p90 queue (m) | p90 queue newest (m) | Critical path | n | n newest |"
+    );
+    // Every pooled statistic reads 20; every newest one reads 1.
+    expect(md).toContain("| 1 | Test | 20 | 1 | 20 | 1 | 20 | 1 | 20 | 1 |");
   });
 });

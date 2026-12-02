@@ -314,12 +314,15 @@ export function renderMarkdown({ days, wall, wallByRecency: byRecency, jobs, bac
     `backlog now: median queue ${backlog.medianQueueMin}m over ${backlog.jobs} jobs`,
     deployLine,
   ];
-  // Each p90 sits next to the same p90 over the newest side of the window, so a
-  // tail that has stopped being produced cannot be read as a live cost.
+  // Each statistic sits next to the same statistic over the newest side of the
+  // window, so a cost that has stopped being produced cannot be read as a live
+  // one. The medians are there because STEP 1e of the routine prompt ranks on
+  // the median run time and screens queue waits on the median queue wait, so
+  // the newest p90s alone cannot answer either question.
   const newest = (j, key) => (j.recent ? j.recent[key] : "-");
   const rows = jobs.map(
     (j, i) =>
-      `| ${i + 1} | ${j.name} | ${j.runP50} | ${j.runP90} | ${newest(j, "runP90")} | ${j.queueP50} | ${j.queueP90} | ${newest(j, "queueP90")} | ${pct(j.criticalShare)} | ${j.n} | ${newest(j, "n")} |`
+      `| ${i + 1} | ${j.name} | ${j.runP50} | ${newest(j, "runP50")} | ${j.runP90} | ${newest(j, "runP90")} | ${j.queueP50} | ${newest(j, "queueP50")} | ${j.queueP90} | ${newest(j, "queueP90")} | ${pct(j.criticalShare)} | ${j.n} | ${newest(j, "n")} |`
   );
   const failures = Object.entries(deploys?.failuresByStep ?? {}).map(
     ([step, n]) => `- deploy failure: ${step} ×${n}`
@@ -327,8 +330,8 @@ export function renderMarkdown({ days, wall, wallByRecency: byRecency, jobs, bac
   return [
     ...head,
     "",
-    "| Rank | Job | Median run (m) | p90 run (m) | p90 run newest (m) | Median queue (m) | p90 queue (m) | p90 queue newest (m) | Critical path | n | n newest |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Rank | Job | Median run (m) | Median run newest (m) | p90 run (m) | p90 run newest (m) | Median queue (m) | Median queue newest (m) | p90 queue (m) | p90 queue newest (m) | Critical path | n | n newest |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...rows,
     ...(failures.length ? ["", ...failures] : []),
     "",
