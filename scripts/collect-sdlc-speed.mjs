@@ -369,8 +369,53 @@ export function upsertSensorRow(jsonlText, entry) {
 
 // ── I/O (CLI only) ───────────────────────────────────────────────────────
 
-export function gh(args) {
-  return execFileSync("gh", args, { encoding: "utf-8", maxBuffer: 256 * 1024 * 1024 });
+/**
+ * A report costs ~60 paid `gh` calls, and one transient 5xx anywhere in them used to
+ * throw straight out of the collector and lose the whole run (#10009). These delays
+ * ride out that class of failure; three attempts at most, so a hard outage still fails
+ * rather than hanging a routine.
+ */
+const GH_RETRY_DELAYS_MS = [1000, 3000, 9000];
+
+/**
+ * Whether a failed `gh` invocation is worth retrying, read off its output.
+ *
+ * `gh` prints the response body and then its own `gh: <reason> (HTTP <code>)` line, so
+ * the LAST status in the text is the real one. A 4xx is deterministic — retrying a 403
+ * or 404 only spends three paid calls to fail identically — while a 5xx is transient.
+ * A transport failure (`Get "https://…": Bad Gateway`, a reset, a proxy refusal) carries
+ * no `(HTTP nnn)` token at all, so no status means retry.
+ */
+export function isTransientGhFailure(output) {
+  const statuses = String(output ?? "").match(/\(HTTP (\d{3})\)/g);
+  if (!statuses) return true;
+  const last = statuses[statuses.length - 1].match(/(\d{3})/)[1];
+  return Number(last) >= 500;
+}
+
+const sleepSync = (ms) => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+};
+
+const runGh = (args) =>
+  execFileSync("gh", args, { encoding: "utf-8", maxBuffer: 256 * 1024 * 1024 });
+
+/**
+ * `gh` with a bounded retry on transient failures. `run`, `sleep` and `delays` exist so
+ * the retry policy is testable without shelling out or waiting.
+ */
+export function gh(args, { run = runGh, sleep = sleepSync, delays = GH_RETRY_DELAYS_MS } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return run(args);
+    } catch (error) {
+      // stdio is piped, so stderr holds the `(HTTP nnn)` line; fall back to the message,
+      // which execFileSync builds from the command plus that same stderr.
+      const output = `${error?.stderr ?? ""}\n${error?.message ?? ""}`;
+      if (attempt >= delays.length || !isTransientGhFailure(output)) throw error;
+      sleep(delays[attempt]);
+    }
+  }
 }
 
 /**
