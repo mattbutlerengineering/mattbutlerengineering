@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
-import type { ChangeEvent, ElementType, ReactNode } from "react";
+import userEvent from "@testing-library/user-event";
+import type { ChangeEvent, ElementType, ReactNode, Ref } from "react";
 import { GuestCheckinExamplePage } from "./GuestCheckinExamplePage.js";
 import { AVAILABLE_ROOMS, RESERVATION } from "./GuestCheckinExamplePage.js";
 
@@ -15,9 +16,25 @@ import { AVAILABLE_ROOMS, RESERVATION } from "./GuestCheckinExamplePage.js";
 // ---------------------------------------------------------------------------
 
 vi.mock("@mattbutlerengineering/rialto", () => {
-  const Text = ({ as, children }: { as?: ElementType; children?: ReactNode }) => {
+  const Text = ({
+    as,
+    id,
+    tabIndex,
+    ref,
+    children,
+  }: {
+    as?: ElementType;
+    id?: string;
+    tabIndex?: number;
+    ref?: Ref<HTMLElement>;
+    children?: ReactNode;
+  }) => {
     const Tag = as ?? "p";
-    return <Tag>{children}</Tag>;
+    return (
+      <Tag ref={ref} id={id} tabIndex={tabIndex}>
+        {children}
+      </Tag>
+    );
   };
   const Stack = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   const Divider = () => <hr />;
@@ -269,5 +286,93 @@ describe("GuestCheckinExamplePage", () => {
     expect(screen.getByTestId("badge")).toHaveAttribute("data-variant", "success");
     expect(screen.getByText(RESERVATION.guestName)).toBeInTheDocument();
     expect(screen.getByText(AVAILABLE_ROOMS[0]!.roomNumber)).toBeInTheDocument();
+  });
+});
+
+/* ── Focus ───────────────────────────────────── */
+
+function stepHeading(name: string) {
+  return screen.getByRole("heading", { level: 2, name });
+}
+
+async function activate(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+  const button = screen.getByRole("button", { name });
+  button.focus();
+  await user.keyboard("{Enter}");
+}
+
+describe("GuestCheckinExamplePage — step-change focus", () => {
+  it("does not steal focus on first mount", () => {
+    render(<GuestCheckinExamplePage />);
+    expect(document.body).toHaveFocus();
+  });
+
+  it("keeps focus on Continue when validation blocks the step", async () => {
+    const user = userEvent.setup();
+    render(<GuestCheckinExamplePage />);
+    const continueButton = screen.getByRole("button", { name: /continue/i });
+    continueButton.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByTestId("steps")).toHaveAttribute("data-current", "0");
+    expect(continueButton).toHaveFocus();
+  });
+
+  it("moves focus to the new step heading when continuing, without scrolling", async () => {
+    const user = userEvent.setup();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    render(<GuestCheckinExamplePage />);
+    fireEvent.click(screen.getByLabelText(/confirm the guest has arrived/i));
+    await activate(user, /continue/i);
+    expect(stepHeading("Check the photo ID")).toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
+  it("moves focus to each following step heading, including key handoff", async () => {
+    const user = userEvent.setup();
+    render(<GuestCheckinExamplePage />);
+    confirmArrival();
+
+    fireEvent.change(screen.getByLabelText("ID type"), { target: { value: "passport" } });
+    fireEvent.change(screen.getByLabelText("ID number"), { target: { value: "X1234567" } });
+    fireEvent.click(screen.getByLabelText(/photo matches the guest/i));
+    await activate(user, /continue/i);
+    expect(stepHeading("Choose a room")).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: /room 301/i }));
+    await activate(user, /continue/i);
+    expect(screen.getByTestId("steps")).toHaveAttribute("data-current", "3");
+    expect(stepHeading("Welcome, Priya")).toHaveFocus();
+  });
+
+  it("moves focus to the previous step heading when going back", async () => {
+    const user = userEvent.setup();
+    render(<GuestCheckinExamplePage />);
+    confirmArrival();
+    completeIdentity();
+    await activate(user, /back/i);
+    expect(stepHeading("Check the photo ID")).toHaveFocus();
+    expect(screen.getByRole("button", { name: /back/i })).toBeInTheDocument();
+  });
+
+  it("moves focus to the arrival heading when Back unmounts on the first step", async () => {
+    const user = userEvent.setup();
+    render(<GuestCheckinExamplePage />);
+    confirmArrival();
+    await activate(user, /back/i);
+    expect(screen.queryByRole("button", { name: /back/i })).not.toBeInTheDocument();
+    expect(stepHeading("Confirm the arrival")).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it("moves focus to the arrival heading when Start over resets the flow", async () => {
+    const user = userEvent.setup();
+    render(<GuestCheckinExamplePage />);
+    completeToKeyHandoff();
+    await activate(user, /start over/i);
+    expect(screen.getByTestId("steps")).toHaveAttribute("data-current", "0");
+    expect(screen.queryByRole("button", { name: /start over/i })).not.toBeInTheDocument();
+    expect(stepHeading("Confirm the arrival")).toHaveFocus();
+    expect(screen.getByLabelText(/confirm the guest has arrived/i)).not.toBeChecked();
   });
 });

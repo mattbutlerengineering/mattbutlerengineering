@@ -37,6 +37,13 @@
   max-inline-size: 100%;
 }
 
+/* Programmatically focused when the unread list is cleared. */
+.emptyTarget:focus-visible {
+  outline: none;
+  border-radius: var(--rialto-radius-soft);
+  box-shadow: var(--rialto-shadow-focus);
+}
+
 .item {
   display: flex;
   flex-direction: column;
