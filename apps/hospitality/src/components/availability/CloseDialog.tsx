@@ -521,7 +521,11 @@ export function CloseDialog(props: CloseDialogProps) {
         )}
         {!savedEarlier && step === 1 && chatEnabled && (
           <>
-            <FormChatToggle chat={chat} />
+            {chat.available && (
+              <div>
+                <FormChatToggle chat={chat} />
+              </div>
+            )}
             <FormChatPanel
               chat={chat}
               adapter={chatAdapter}

@@ -305,7 +305,11 @@ export function AddSpecialDatesSheet(props: AddSpecialDatesSheetProps) {
           <Text variant="caption" color="secondary">
             {t("availability.close.step", { step })}
           </Text>
-          {step === 1 && <FormChatToggle chat={chat} />}
+          {step === 1 && chat.available && (
+            <div>
+              <FormChatToggle chat={chat} />
+            </div>
+          )}
           {failure.length > 0 && (
             <Alert variant="error" title={t("availability.close.saveError")}>
               {failure.map((message) => (

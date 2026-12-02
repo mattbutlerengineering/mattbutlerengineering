@@ -154,7 +154,11 @@ function EditorBody(props: BodyProps) {
           an edit fits 1.5 screens (PRD 7); the form's column is the same width before and after. */}
       <div className={styles.layout}>
         <Stack gap="md">
-          <FormChatToggle chat={chat} />
+          {chat.available && (
+            <div>
+              <FormChatToggle chat={chat} />
+            </div>
+          )}
           <FormChatPanel
             chat={chat}
             adapter={chatAdapter}

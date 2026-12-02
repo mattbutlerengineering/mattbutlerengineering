@@ -142,7 +142,11 @@ export function SeasonalHoursEditor(props: SeasonalHoursEditorProps) {
     <div className={styles.editor} data-testid="seasonal-editor">
       <div className={styles.layout}>
         <Stack gap="md">
-          <FormChatToggle chat={chat} />
+          {chat.available && (
+            <div>
+              <FormChatToggle chat={chat} />
+            </div>
+          )}
           <FormChatPanel
             chat={chat}
             adapter={chatAdapter}
