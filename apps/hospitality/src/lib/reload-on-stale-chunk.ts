@@ -10,7 +10,7 @@
  */
 
 export const RELOAD_GUARD_KEY = "mbe-hospitality-stale-chunk-reload";
-export const RELOAD_GUARD_WINDOW_MS = 30_000;
+const RELOAD_GUARD_WINDOW_MS = 30_000;
 
 export interface StaleChunkReloadOptions {
   target?: Pick<Window, "addEventListener" | "removeEventListener">;
