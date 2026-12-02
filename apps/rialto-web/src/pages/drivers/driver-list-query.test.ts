@@ -34,6 +34,32 @@ const DRIVERS: Driver[] = [
 
 const PAGE_SIZE = 5;
 
+describe("filterDrivers search", () => {
+  it("treats a whitespace-only search as an empty query", () => {
+    expect(filterDrivers(DRIVERS, "   ", "all", "all")).toEqual(DRIVERS);
+    expect(filterDrivers(DRIVERS, " \t\n ", "McLaren", "all").map((d) => d.name)).toEqual([
+      "Lando Norris",
+      "Oscar Piastri",
+    ]);
+  });
+
+  it("trims surrounding whitespace before matching a name or number", () => {
+    expect(filterDrivers(DRIVERS, "  leclerc ", "all", "all").map((d) => d.name)).toEqual([
+      "Charles Leclerc",
+    ]);
+    expect(filterDrivers(DRIVERS, " 16 ", "all", "all").map((d) => d.name)).toEqual([
+      "Charles Leclerc",
+    ]);
+  });
+
+  it("still drops drivers that do not match a real query", () => {
+    expect(filterDrivers(DRIVERS, "verstappen", "all", "all").map((d) => d.name)).toEqual([
+      "Max Verstappen",
+    ]);
+    expect(filterDrivers(DRIVERS, "no-such-driver", "all", "all")).toEqual([]);
+  });
+});
+
 describe("sortDrivers + paginateDrivers", () => {
   it("orders every driver by points before taking a page", () => {
     const sorted = sortDrivers(DRIVERS, { key: "points", direction: "asc" });
