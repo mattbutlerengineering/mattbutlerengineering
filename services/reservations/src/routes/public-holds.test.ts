@@ -269,6 +269,18 @@ describe("POST /public/v1/venues/:slug/holds", () => {
     expect(holdService.create).not.toHaveBeenCalled();
   });
 
+  it("rejects an impossible calendar date (2026-02-31) with 400 before touching availability", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/holds",
+      payload: { date: "2026-02-31", startTime: "19:00", partySize: 2 },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ type: expect.any(String), status: 400 });
+    expect(holdService.create).not.toHaveBeenCalled();
+  });
+
   it("rejects a payload missing partySize with 400", async () => {
     const response = await app.inject({
       method: "POST",
