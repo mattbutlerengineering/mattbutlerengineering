@@ -72,7 +72,7 @@ export function NewFloorPlanDialog({
     }
   };
 
-  const validationError = errors.name?.message ?? error;
+  const submitError = error;
 
   // Escape, backdrop and the close affordance must not abandon an in-flight create.
   const handleClose = () => {
@@ -95,9 +95,9 @@ export function NewFloorPlanDialog({
         </>
       }
     >
-      {validationError && (
+      {submitError && (
         <div role="alert" aria-live="assertive" className={styles.errorBanner}>
-          {validationError}
+          {submitError}
         </div>
       )}
 
@@ -111,6 +111,8 @@ export function NewFloorPlanDialog({
             type="text"
             placeholder={t("floorPlan.newDialog.placeholder")}
             disabled={isSubmitting}
+            error={!!errors.name}
+            hint={errors.name?.message}
             {...register("name", {
               validate: (value) => value.trim().length > 0 || t("floorPlan.newDialog.nameRequired"),
             })}
