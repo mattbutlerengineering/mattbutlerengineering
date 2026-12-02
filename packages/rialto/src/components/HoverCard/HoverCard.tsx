@@ -3,6 +3,7 @@ import {
   useState,
   useRef,
   useCallback,
+  useLayoutEffect,
   cloneElement,
   isValidElement,
   Fragment,
@@ -12,6 +13,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
+import { shiftIntoViewport } from "../../hooks/floating-position";
 import { cn } from "../../utils/class-composer";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import styles from "./HoverCard.module.css";
@@ -90,6 +92,38 @@ export const HoverCard = forwardRef<HTMLDivElement, HoverCardProps>(
     const closeTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
     const motionPreset = useMotionPreset();
     const shouldReduceMotion = motionPreset.reduced;
+    const panelRef = useRef<HTMLDivElement>(null);
+
+    // The panel is centred on its trigger (`translate: -50%`). On a 375px
+    // screen a short trigger near the left edge opens the card at a negative
+    // x and the viewport clips the text. Nudge it by the same physical
+    // margin Tooltip uses. A card that already fits keeps its stylesheet
+    // position, so desktop previews do not move. `offsetWidth` ignores the
+    // opening scale, so the shift is the position the card lands on.
+    useLayoutEffect(() => {
+      const panel = panelRef.current;
+      if (!open || !panel) return;
+
+      const fit = () => {
+        panel.style.marginLeft = "";
+        const width = panel.offsetWidth;
+        if (width === 0) return;
+        const box = panel.getBoundingClientRect();
+        const shift = shiftIntoViewport(
+          box.left + box.width / 2 - width / 2,
+          width,
+          document.documentElement.clientWidth
+        );
+        if (shift !== 0) panel.style.marginLeft = `${shift}px`;
+      };
+
+      fit();
+      window.addEventListener("resize", fit);
+      return () => {
+        window.removeEventListener("resize", fit);
+        panel.style.marginLeft = "";
+      };
+    }, [open]);
 
     const scheduleOpen = useCallback(() => {
       clearTimeout(closeTimeoutRef.current);
@@ -128,6 +162,7 @@ export const HoverCard = forwardRef<HTMLDivElement, HoverCardProps>(
         <AnimatePresence>
           {open && (
             <motion.div
+              ref={panelRef}
               className={cn(styles.panel, styles[placement])}
               role="dialog"
               aria-label={messages.preview}
