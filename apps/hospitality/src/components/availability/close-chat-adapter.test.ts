@@ -117,4 +117,13 @@ describe("close dialog chat adapter", () => {
     const data = { what: "venue", when: "range", from: "2026-12-24", to: "2026-12-26" };
     expect(await setup().validate(data)).toEqual({ kind: "applied", data });
   });
+
+  it.each([
+    ["a date with no date given", { when: "date" }],
+    ["a range with no from or to", { when: "range" }],
+  ])("refuses %s as incomplete, rather than applying it silently", async (_name, data) => {
+    const out = await setup().validate(data);
+    expect(out.kind).toBe("rejected");
+    expect(out).toMatchObject({ errors: { when: expect.any(String) } });
+  });
 });

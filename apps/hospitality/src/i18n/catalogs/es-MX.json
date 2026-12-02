@@ -140,6 +140,7 @@
       "channelsInvalid": "Los canales de reserva son en línea, teléfono y lista de espera.",
       "notADate": "\"{{value}}\" no es una fecha como 2026-12-24.",
       "pastDate": "El {{value}} ya pasó.",
+      "whenIncomplete": "Indique cuándo cierra: una fecha, o una fecha de inicio y una de fin.",
       "endBeforeStart": "El final no puede ser anterior al inicio.",
       "messageTooLong": "El mensaje para los invitados puede tener como máximo {{max}} caracteres.",
       "busy": "Se está guardando, así que dejé el formulario como estaba."

@@ -106,7 +106,8 @@ function whatIsComplete(what: CloseWhat): boolean {
   return true;
 }
 
-function whenIsComplete(when: CloseWhen, today: string): boolean {
+/** Whether `when` has enough to save: the same rule `validateClose` gates Next with. */
+export function whenIsComplete(when: CloseWhen, today: string): boolean {
   if (when.kind === "dates") return when.dates.length <= MAX_CLOSURE_BATCH && when.dates.length > 0;
   const span = spanOf(when, today);
   if (span.startsOn === "") return false;

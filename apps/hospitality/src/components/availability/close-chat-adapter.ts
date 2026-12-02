@@ -2,7 +2,13 @@ import type { TFunction } from "i18next";
 import { GUEST_MESSAGE_MAX_LENGTH } from "@mbe/types";
 import type { FormChatAdapter, FormPatch } from "../form-chat/form-chat-adapter.js";
 import type { FormPatchOutcome } from "../form-chat/form-chat-stream.js";
-import type { BookingChannel, CloseForm, CloseWhat, CloseWhen } from "./close-draft.js";
+import {
+  whenIsComplete,
+  type BookingChannel,
+  type CloseForm,
+  type CloseWhat,
+  type CloseWhen,
+} from "./close-draft.js";
 
 /**
  * The Close dialog's side of the form chat, Step 1 only. Policy only: the dialog hands in its form
@@ -166,6 +172,16 @@ function errorsFor(data: Data, next: CloseForm, b: CloseBindings): Record<string
     data.guestMessage.trim().length > GUEST_MESSAGE_MAX_LENGTH
   ) {
     errors.guestMessage = t("formChat.close.messageTooLong", { max: GUEST_MESSAGE_MAX_LENGTH });
+  }
+  // The form's own Next gate (validateClose, via whenIsComplete) would flag an incomplete when;
+  // mirror that here so the chat refuses it too, instead of silently applying it (#10862).
+  const whenTouched =
+    data.when !== undefined ||
+    data.date !== undefined ||
+    data.from !== undefined ||
+    data.to !== undefined;
+  if (whenTouched && Object.keys(errors).length === 0 && !whenIsComplete(when, b.today)) {
+    errors.when = t("formChat.close.whenIncomplete");
   }
   return errors;
 }
