@@ -192,7 +192,7 @@ export function GuestDetailsForm({
         phoneRef.current?.focus();
         return;
       }
-      onSubmit({ name, email: trimmedEmail, phone, notes });
+      onSubmit({ name, email: trimmedEmail, phone: trimmedPhone, notes });
     },
     [name, trimmedEmail, trimmedPhone, phone, notes, emailMalformed, phoneMalformed, onSubmit]
   );
