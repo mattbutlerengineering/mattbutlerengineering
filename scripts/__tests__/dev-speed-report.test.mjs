@@ -5,6 +5,7 @@ import {
   summarizeJobs,
   attributeWall,
   wallByRecency,
+  sampleCoveredDays,
   backlogNow,
   summarizeDeploys,
   verdictRows,
@@ -386,5 +387,78 @@ describe("renderMarkdown", () => {
     );
     // Every pooled statistic reads 20; every newest one reads 1.
     expect(md).toContain("| 1 | Test | 20 | 1 | 20 | 1 | 20 | 1 | 20 | 1 |");
+  });
+});
+
+// GitHub's `actions/runs` listing stops at 1000 results however many runs
+// exist, so `--days 7` can return a sample that starts well under 7 days back
+// (measured 2026-12-02: exactly 1000 runs, oldest 4.61 d old against a
+// 2026-11-25 `created=>=` floor). A fire that reads `window 7d` then reasons
+// about runs the listing never returned, and takes the two recency sides for
+// halves when the older one spanned 1.11 d against the newer one's 3.50 d.
+describe("sampleCoveredDays", () => {
+  const NOW = Date.parse(at(0));
+  const DAYS = 7;
+
+  it("reports the days the sample holds, not the days requested", () => {
+    const truncated = [runAt(1, 4.61 * 1440, 10), runAt(2, 100, 10)];
+    expect(sampleCoveredDays(truncated, NOW, DAYS)).toBeCloseTo(4.61, 2);
+  });
+
+  it("never claims more history than was requested", () => {
+    expect(sampleCoveredDays([runAt(1, 20 * 1440, 10)], NOW, DAYS)).toBe(DAYS);
+  });
+
+  it("falls back to the requested days for an empty or undated sample", () => {
+    expect(sampleCoveredDays([], NOW, DAYS)).toBe(DAYS);
+    expect(sampleCoveredDays([{ run: {}, jobs: [] }], NOW, DAYS)).toBe(DAYS);
+  });
+});
+
+describe("renderMarkdown window disclosure", () => {
+  const report = (window) => ({
+    days: 7,
+    wall: attributeWall([runA]),
+    wallByRecency: wallByRecency([runA], Date.parse(at(0)), 7),
+    jobs: summarizeJobs([runA]),
+    backlog: { jobs: 0, medianQueueMin: 0 },
+    deploys: null,
+    window,
+  });
+
+  // The older side's duration is stated, not left to be inferred as half of
+  // `--days`: that inference is what the listing ceiling breaks.
+  it("states the covered span, the ceiling and the older side's duration", () => {
+    const md = renderMarkdown(
+      report({
+        requestedDays: 7,
+        coveredDays: 4.6,
+        oldestRun: at(-4.6 * 1440),
+        listingCeilingHit: true,
+      })
+    );
+    expect(md).toContain("sample covers 4.6d of 7d requested (listing ceiling hit)");
+    expect(md).toContain("older side 1.1d");
+  });
+
+  it("says nothing about a ceiling it did not hit", () => {
+    const md = renderMarkdown(
+      report({ requestedDays: 7, coveredDays: 6.9, oldestRun: at(0), listingCeilingHit: false })
+    );
+    expect(md).toContain("sample covers 6.9d of 7d requested,");
+    expect(md).not.toContain("listing ceiling hit");
+  });
+
+  // The ledger quotes the report's three header lines verbatim, so the
+  // disclosure rides on the first line instead of adding a fourth.
+  it("keeps the header at three lines", () => {
+    const md = renderMarkdown(
+      report({ requestedDays: 7, coveredDays: 4.6, oldestRun: at(0), listingCeilingHit: true })
+    );
+    expect(md.split("\n\n")[0].split("\n")).toHaveLength(3);
+  });
+
+  it("renders without a window block, for a caller that has none", () => {
+    expect(renderMarkdown(report(undefined))).toContain("window 7d ·");
   });
 });

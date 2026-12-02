@@ -42,6 +42,11 @@ const BACKLOG_WINDOW_MIN = 60;
 const BACKLOG_RUNS = 10;
 /** Deploy runs read per report; one `jobs` call each. */
 const MAX_DEPLOY_RUNS = 30;
+/**
+ * Results GitHub's `actions/runs` listing returns at most, however many runs
+ * exist. Hitting it means the sample starts later than `--days` asked for.
+ */
+const LISTING_CEILING = 1000;
 const MS_PER_MIN = 60_000;
 
 const ms = (iso) => Date.parse(iso ?? "");
@@ -81,6 +86,28 @@ export function criticalChain(jobs) {
     current = earlier.sort((a, b) => ms(b.completed_at) - ms(a.completed_at))[0];
   }
   return chain;
+}
+
+/**
+ * The days of history the sample actually holds, capped at the days requested.
+ *
+ * `main()` asks for `--days` of runs, but GitHub's `actions/runs` listing stops
+ * at 1000 results however many runs exist, so a busy repo silently gets less
+ * history than it asked for: measured 2026-12-02, `--days 7` listed exactly
+ * 1000 runs whose oldest was 4.61 d old, against a `created=>=` floor of
+ * 2026-11-25. Every statistic in the report comes from the sample, so this is
+ * the window the report can honestly claim.
+ *
+ * @param {{ run: { created_at?: string } }[]} runs the sampled runs
+ * @param {number} now epoch ms the window ends at
+ * @param {number} days the `--days` the sample was requested over
+ * @returns {number} `days` for an empty or undated sample, which claims no
+ *   history the sample cannot show
+ */
+export function sampleCoveredDays(runs, now, days) {
+  const starts = runs.map(({ run }) => ms(run?.created_at)).filter(Number.isFinite);
+  if (!starts.length) return days;
+  return Math.min(days, (now - Math.min(...starts)) / 86_400_000);
 }
 
 /**
@@ -189,14 +216,15 @@ export function attributeWall(runs) {
  * against today's 11. Reading the two sides separately shows the break instead
  * of smearing it, so a fire does not spend itself on a tail already gone.
  *
- * Deliberately NOT called halves: `main()` lists runs with `created=>=<day>`,
- * a date, so the sample can start up to 24 h before `now - days` and the older
- * side then spans longer than the newer one. For `--days 7` the newer side is
- * always 3.50 d and the older one is `3.5 + h / 24` days, where `h` is the UTC
- * hour the report runs: a true half at 00:00Z, 4.00 d at midday, approaching
- * 4.50 d late in the day. The cut is a fixed `now - days / 2` whatever the
- * hour, which is what the label states; nothing here infers the sample's true
- * start.
+ * Deliberately NOT called halves, and the older side can be either the longer
+ * or by far the SHORTER of the two. The cut is a fixed `now - days / 2`, but
+ * the sample's own start is not `now - days`: `main()` lists with
+ * `created=>=<day>`, a date, which can reach 24 h further back, while the
+ * 1000-result listing ceiling can stop it far short of that. Measured
+ * 2026-12-02 on `--days 7`: the sample began 4.61 d back, so the newer side
+ * spanned its stated 3.50 d and the older side only 1.11 d. Read either side's
+ * duration from `window.coveredDays` and `cutoffDays`, never as half of
+ * `--days`.
  *
  * @param {{ run: { created_at?: string }, jobs: object[] }[]} runs
  * @param {number} now epoch ms the window ends at
@@ -305,12 +333,27 @@ export function verdictSample(listed, { since, sample }) {
 
 const pct = (share) => `${Math.round(share * 100)}%`;
 
-export function renderMarkdown({ days, wall, wallByRecency: byRecency, jobs, backlog, deploys }) {
+export function renderMarkdown({
+  days,
+  wall,
+  wallByRecency: byRecency,
+  jobs,
+  backlog,
+  deploys,
+  window: w,
+}) {
   const deployLine = deploys
     ? `merge→deploy p50 ${deploys.leadP50}m p90 ${deploys.leadP90}m · ${deploys.deployed}/${deploys.runs} deployed · ${deploys.undeployed} undeployed (oldest ${deploys.oldestUndeployedMin}m)`
     : "merge→deploy: not measured";
+  // `window` states the history the sample really holds. Without it a fire
+  // reads `window 7d` and reasons about runs the listing ceiling never
+  // returned, and takes the two recency sides for halves when the older one can
+  // be a sliver of the newer (#10009).
+  const covered = w
+    ? ` · sample covers ${round1(w.coveredDays)}d of ${w.requestedDays}d requested${w.listingCeilingHit ? " (listing ceiling hit)" : ""}, older side ${round1(Math.max(0, w.coveredDays - byRecency.cutoffDays))}d`
+    : "";
   const head = [
-    `window ${days}d · ${wall.runs} PR runs · CI wall p50 ${wall.p50}m p90 ${wall.p90}m (queue ${pct(wall.queueShareSlowest)} at p90) · newest ${round1(byRecency.cutoffDays)}d p50 ${byRecency.recent.p50}m p90 ${byRecency.recent.p90}m over ${byRecency.recent.runs} runs, older p50 ${byRecency.earlier.p50}m p90 ${byRecency.earlier.p90}m over ${byRecency.earlier.runs} runs`,
+    `window ${days}d · ${wall.runs} PR runs · CI wall p50 ${wall.p50}m p90 ${wall.p90}m (queue ${pct(wall.queueShareSlowest)} at p90) · newest ${round1(byRecency.cutoffDays)}d p50 ${byRecency.recent.p50}m p90 ${byRecency.recent.p90}m over ${byRecency.recent.runs} runs, older p50 ${byRecency.earlier.p50}m p90 ${byRecency.earlier.p90}m over ${byRecency.earlier.runs} runs${covered}`,
     `backlog now: median queue ${backlog.medianQueueMin}m over ${backlog.jobs} jobs`,
     deployLine,
   ];
@@ -388,6 +431,16 @@ function main(argv) {
     date: now.toISOString(),
     days,
     listedRuns: listed.length,
+    window: {
+      requestedDays: days,
+      coveredDays: round1(sampleCoveredDays(sampled, now.getTime(), days)),
+      oldestRun:
+        sampled
+          .map(({ run }) => run?.created_at)
+          .filter(Boolean)
+          .sort()[0] ?? null,
+      listingCeilingHit: listed.length >= LISTING_CEILING,
+    },
     wall: attributeWall(sampled),
     wallByRecency: wallByRecency(sampled, now.getTime(), days),
     jobs: summarizeJobs(sampled, { now: now.getTime(), days }),
