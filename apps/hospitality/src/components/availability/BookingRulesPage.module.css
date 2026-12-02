@@ -5,3 +5,9 @@
   gap: var(--rialto-space-md);
   max-inline-size: 40rem;
 }
+
+/* With the chat open the page widens to hold both columns. Same file as .page, after it, so it
+   wins the cascade; a rule in another stylesheet can load earlier in the built bundle. */
+.pageWide {
+  max-inline-size: 64rem;
+}

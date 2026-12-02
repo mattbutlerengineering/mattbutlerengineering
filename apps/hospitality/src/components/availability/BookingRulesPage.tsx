@@ -108,7 +108,7 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
   return (
     <>
       <div
-        className={showChat ? `${pageStyles.page} ${layoutStyles.wide}` : pageStyles.page}
+        className={showChat ? `${pageStyles.page} ${pageStyles.pageWide}` : pageStyles.page}
         data-testid="booking-rules-page"
       >
         <PageHeader

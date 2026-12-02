@@ -1,6 +1,6 @@
 /*
- * Chat beside the form on a page (the availability editors). The page widens when the chat opens
- * so the two columns fit; below a tablet the chat sits above the form instead, as it does in a
+ * Chat beside the form on a page (the availability editors). The page widens itself when the chat
+ * opens (in its own stylesheet, see BookingRulesPage.module.css); below a tablet the chat sits above the form instead, as it does in a
  * drawer (`FormChatDrawerLayout`).
  */
 .twoColumn {
@@ -8,10 +8,6 @@
   grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
   gap: var(--rialto-space-lg);
   align-items: start;
-}
-
-.wide {
-  max-inline-size: 64rem;
 }
 
 @media (max-width: 767px) {

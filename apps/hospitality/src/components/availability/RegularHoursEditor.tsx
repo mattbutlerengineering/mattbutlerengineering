@@ -154,11 +154,6 @@ function EditorBody(props: BodyProps) {
           an edit fits 1.5 screens (PRD 7); the form's column is the same width before and after. */}
       <div className={styles.layout}>
         <Stack gap="md">
-          {chat.available && (
-            <div>
-              <FormChatToggle chat={chat} />
-            </div>
-          )}
           <FormChatPanel
             chat={chat}
             adapter={chatAdapter}
@@ -166,7 +161,15 @@ function EditorBody(props: BodyProps) {
             tables={[]}
             date={today}
           />
-          <StartingField today={today} startsOn={draft.startsOn} onChange={draft.setStartsOn} />
+          {/* The toggle sits in the empty end of the Starting label row, so it adds no height. */}
+          <div className={styles.startingRow}>
+            <StartingField today={today} startsOn={draft.startsOn} onChange={draft.setStartsOn} />
+            {chat.available && (
+              <div className={styles.chatToggle}>
+                <FormChatToggle chat={chat} />
+              </div>
+            )}
+          </div>
           {!reviewing && (
             <SaveFailure messages={draft.saver.failure} stranded={draft.saver.stranded} />
           )}

@@ -45,3 +45,13 @@
   gap: var(--rialto-space-xs);
   max-inline-size: 22rem;
 }
+
+.startingRow {
+  position: relative;
+}
+
+.chatToggle {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
