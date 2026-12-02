@@ -212,23 +212,28 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           </div>
         ))}
         {awaitingReply && (
-          <div className={styles.loading} aria-label={t.loading}>
-            ...
+          <div className={styles.loading} role="status" aria-label={t.loading}>
+            <span className={styles.dot} aria-hidden />
+            <span className={styles.dot} aria-hidden />
+            <span className={styles.dot} aria-hidden />
           </div>
         )}
         {activeTool && (
-          <div className={styles.loading} role="status">
+          <div className={styles.toolStatus} role="status">
+            <span className={styles.dot} aria-hidden />
             {activeTool.replace(/_/g, " ")}...
           </div>
         )}
         {permissionDenials.map((denial, i) => (
           <div key={i} className={styles.assistantMessage} role="alert">
-            <strong>{denial.toolName}</strong> {t.toolBlocked(denial.reason)}
+            <span className={styles.messageText}>
+              <strong>{denial.toolName}</strong> {t.toolBlocked(denial.reason)}
+            </span>
           </div>
         ))}
         {error && (
           <div className={styles.assistantMessage} role="alert">
-            {error.message}
+            <span className={styles.messageText}>{error.message}</span>
             <div className={styles.confirmActions}>
               <button className={styles.confirmButton} onClick={retry} aria-label={t.tryAgain}>
                 {t.tryAgain}
