@@ -89,25 +89,36 @@ export function criticalChain(jobs) {
 }
 
 /**
- * The days of history the sample actually holds, capped at the days requested.
+ * The days of history the sample actually holds, which is not `--days` in
+ * either direction. It bounds `wall`, `wallByRecency` and `jobs`, the three
+ * statistics computed from the sample; `backlog` and `deploys` are listed
+ * separately and carry their own windows.
  *
- * `main()` asks for `--days` of runs, but GitHub's `actions/runs` listing stops
- * at 1000 results however many runs exist, so a busy repo silently gets less
- * history than it asked for: measured 2026-12-02, `--days 7` listed exactly
- * 1000 runs whose oldest was 4.61 d old, against a `created=>=` floor of
- * 2026-11-25. Every statistic in the report comes from the sample, so this is
- * the window the report can honestly claim.
+ * `main()` asks for `--days` of runs and gets a different span both ways.
+ * GitHub's `actions/runs` listing stops at 1000 results however many runs
+ * exist, so a busy repo silently gets LESS history than it asked for: measured
+ * 2026-12-02, `--days 7` listed exactly 1000 runs whose oldest was 4.61 d old.
+ * And the listing floor is `created=>=<day>`, a date, so a quiet repo gets up
+ * to 24 h MORE: the same `--days 7` run late in the UTC day asks from
+ * 7.96 d back.
+ *
+ * Deliberately NOT capped at `days`. The report subtracts `cutoffDays` from
+ * this to state the older side's duration, so a cap here would understate that
+ * side whenever the date floor reached past `now - days` — claiming 3.5 d for a
+ * side spanning 4.45 d, which is the "the two sides are halves" misreading the
+ * window block exists to kill.
  *
  * @param {{ run: { created_at?: string } }[]} runs the sampled runs
  * @param {number} now epoch ms the window ends at
  * @param {number} days the `--days` the sample was requested over
- * @returns {number} `days` for an empty or undated sample, which claims no
- *   history the sample cannot show
+ * @returns {number} the days from the oldest sampled run to `now`, or `days`
+ *   for an empty or undated sample, which claims no history the sample cannot
+ *   show
  */
 export function sampleCoveredDays(runs, now, days) {
   const starts = runs.map(({ run }) => ms(run?.created_at)).filter(Number.isFinite);
   if (!starts.length) return days;
-  return Math.min(days, (now - Math.min(...starts)) / 86_400_000);
+  return (now - Math.min(...starts)) / 86_400_000;
 }
 
 /**
@@ -217,14 +228,15 @@ export function attributeWall(runs) {
  * of smearing it, so a fire does not spend itself on a tail already gone.
  *
  * Deliberately NOT called halves, and the older side can be either the longer
- * or by far the SHORTER of the two. The cut is a fixed `now - days / 2`, but
- * the sample's own start is not `now - days`: `main()` lists with
- * `created=>=<day>`, a date, which can reach 24 h further back, while the
- * 1000-result listing ceiling can stop it far short of that. Measured
- * 2026-12-02 on `--days 7`: the sample began 4.61 d back, so the newer side
- * spanned its stated 3.50 d and the older side only 1.11 d. Read either side's
- * duration from `window.coveredDays` and `cutoffDays`, never as half of
- * `--days`.
+ * or by far the shorter of the two. Only the newer side is `cutoffDays` long,
+ * because the cut is a fixed `now - days / 2` while the sample's own start is
+ * not `now - days`. It runs past it when the `created=>=<day>` date floor
+ * reaches up to 24 h further back, and falls far short of it when the
+ * 1000-result listing ceiling truncates the listing first. Both measured on
+ * `--days 7`: a 4.61 d sample on 2026-12-02 left the older side 1.11 d against
+ * the newer side's 3.50 d, and a 7.96 d floor late in the UTC day would leave
+ * it 4.46 d. The older side is always `window.coveredDays - cutoffDays`, which
+ * is why `sampleCoveredDays` is not capped at `days`.
  *
  * @param {{ run: { created_at?: string }, jobs: object[] }[]} runs
  * @param {number} now epoch ms the window ends at

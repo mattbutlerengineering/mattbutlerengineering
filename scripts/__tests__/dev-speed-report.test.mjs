@@ -405,8 +405,12 @@ describe("sampleCoveredDays", () => {
     expect(sampleCoveredDays(truncated, NOW, DAYS)).toBeCloseTo(4.61, 2);
   });
 
-  it("never claims more history than was requested", () => {
-    expect(sampleCoveredDays([runAt(1, 20 * 1440, 10)], NOW, DAYS)).toBe(DAYS);
+  // Not capped at `days` on purpose: the `created=>=<day>` floor is a date, so
+  // a report run late in the UTC day lists from up to 24 h before `now - days`
+  // and the sample really does hold more than it asked for. Capping here would
+  // understate the older side, which is `coveredDays - cutoffDays`.
+  it("reports a span longer than requested when the date floor reaches back", () => {
+    expect(sampleCoveredDays([runAt(1, 7.96 * 1440, 10)], NOW, DAYS)).toBeCloseTo(7.96, 2);
   });
 
   it("falls back to the requested days for an empty or undated sample", () => {
@@ -439,6 +443,20 @@ describe("renderMarkdown window disclosure", () => {
     );
     expect(md).toContain("sample covers 4.6d of 7d requested (listing ceiling hit)");
     expect(md).toContain("older side 1.1d");
+  });
+
+  // The branch the cap used to break: a sample reaching past `now - days`, where
+  // the older side spans well over half of `--days`.
+  it("states an older side longer than half the window when the sample reaches back", () => {
+    const md = renderMarkdown(
+      report({
+        requestedDays: 7,
+        coveredDays: 7.96,
+        oldestRun: at(-7.96 * 1440),
+        listingCeilingHit: false,
+      })
+    );
+    expect(md).toContain("sample covers 8d of 7d requested, older side 4.5d");
   });
 
   it("says nothing about a ceiling it did not hit", () => {
