@@ -295,6 +295,23 @@ describe("Waitlist Routes", () => {
 
       expect(response.statusCode).toBe(400);
     });
+
+    it("returns 400 when guestName is blank", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: WAITLIST_URL,
+        headers: AUTH_HEADERS,
+        payload: {
+          venueId: "venue-1",
+          partySize: 2,
+          guestName: "",
+          guestPhone: "555-1234",
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(waitlistService.create).not.toHaveBeenCalled();
+    });
   });
 
   describe("GET /api/v1/waitlist", () => {
