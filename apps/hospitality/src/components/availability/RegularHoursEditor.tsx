@@ -3,6 +3,11 @@ import { useTranslation } from "react-i18next";
 import { DatePicker, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigSaveResult, AvailabilityConfigState } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { FilledField } from "../form-chat/FilledField.js";
+import { FormChatPanel } from "../form-chat/FormChatPanel.js";
+import { FormChatToggle } from "../form-chat/FormChatToggle.js";
+import { useFormChat } from "../form-chat/useFormChat.js";
+import { createHoursChatAdapter } from "./hours-chat-adapter.js";
 import { DraftPreview } from "./DraftPreview.js";
 import { EditorSaveBar } from "./EditorSaveBar.js";
 import { draftRows, FormConflictDialog } from "./FormConflictDialog.js";
@@ -94,6 +99,16 @@ function EditorBody(props: BodyProps) {
   const { venueId, state, today, onStale, refreshError, onDiscard } = props;
   const { t } = useTranslation();
   const draft = useRegularHoursDraft({ ...props, onDiscard });
+  const weekdayName = useWeekdayName();
+  const chatAdapter = createHoursChatAdapter({
+    form: "regularHours",
+    draft: draft.draft,
+    onChange: draft.edit,
+    t,
+    weekdayName,
+    newId: () => crypto.randomUUID(),
+  });
+  const chat = useFormChat(chatAdapter, venueId);
   const [stacked, editorRef] = useStacked();
   // Stacked, the bar follows the draft's notes and preview, so its bottom-stuck rule keeps it in
   // view while they are read (#10384); side by side it stays the next Tab stop after the open service.
@@ -139,23 +154,43 @@ function EditorBody(props: BodyProps) {
           an edit fits 1.5 screens (PRD 7); the form's column is the same width before and after. */}
       <div className={styles.layout}>
         <Stack gap="md">
-          <StartingField today={today} startsOn={draft.startsOn} onChange={draft.setStartsOn} />
+          <FormChatPanel
+            chat={chat}
+            adapter={chatAdapter}
+            venueId={venueId}
+            tables={[]}
+            date={today}
+          />
+          {/* The toggle sits in the empty end of the Starting label row, so it adds no height. */}
+          <div className={styles.startingRow}>
+            <StartingField today={today} startsOn={draft.startsOn} onChange={draft.setStartsOn} />
+            {chat.available && (
+              <div className={styles.chatToggle}>
+                <FormChatToggle chat={chat} />
+              </div>
+            )}
+          </div>
           {!reviewing && (
             <SaveFailure messages={draft.saver.failure} stranded={draft.saver.stranded} />
           )}
           <div onBlur={draft.leftBlock}>
-            <QuickSetupForm
-              draft={draft.draft}
-              onChange={draft.edit}
-              issues={draft.shown}
-              idScope={draft.scopeId}
-              storedKept={draft.storedKept}
-              collapsible
-              initialOpenId={initialOpenId}
-              afterOpenService={barAfterNotes ? undefined : bar}
-              // One preview: while the draft is dirty the draft preview beside it stands in for it.
-              hidePreview={draft.dirty}
-            />
+            <FilledField
+              filled={chat.marks.isFilled("services")}
+              label={t("formChat.fields.services")}
+            >
+              <QuickSetupForm
+                draft={draft.draft}
+                onChange={draft.edit}
+                issues={draft.shown}
+                idScope={draft.scopeId}
+                storedKept={draft.storedKept}
+                collapsible
+                initialOpenId={initialOpenId}
+                afterOpenService={barAfterNotes ? undefined : bar}
+                // One preview: while the draft is dirty the draft preview beside it stands in for it.
+                hidePreview={draft.dirty}
+              />
+            </FilledField>
           </div>
         </Stack>
         {draft.dirty && (

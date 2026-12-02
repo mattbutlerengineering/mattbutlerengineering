@@ -28,6 +28,11 @@ const holidayDecisions = vi.hoisted(() => ({ value: [] as unknown[] }));
 const setDecision = vi.hoisted(() => vi.fn());
 const clearDecision = vi.hoisted(() => vi.fn());
 
+// The sheet's chat reads the session; signed out, it renders no chat.
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ isAuthenticated: false, accessToken: null }),
+}));
+
 vi.mock("../../hooks/useClosures.js", () => ({
   useClosureSummaries: () => ({
     data: summaryQuery.error || summaryQuery.loading ? summaryQuery.data : summaries.value,

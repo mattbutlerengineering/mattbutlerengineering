@@ -32,11 +32,68 @@ const day = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date like 2026-12-04")
   .refine(isRealDay, "must be a real calendar date like 2026-12-04");
 const text = (max: number) => z.string().max(max);
+/** A whole number in range, or "" to clear the rule (the form's "not set"). */
+const optionalCount = (min: number, max: number) =>
+  z
+    .string()
+    .regex(/^\d*$/, "must be a whole number, or empty to clear it")
+    .refine(
+      (v) => v === "" || (Number(v) >= min && Number(v) <= max),
+      `must be between ${min} and ${max}`
+    );
 
 const OCCASIONS = ["birthday", "anniversary", "business", "date_night", "other", "none"] as const;
 const SEATINGS = ["booth", "patio", "bar", "window", "quiet", "no_preference"] as const;
 const occasion = z.enum(OCCASIONS, { error: "must be one of the offered occasions" });
 const seating = z.enum(SEATINGS, { error: "must be one of the offered seating preferences" });
+
+/** A comma list whose every item is one of `allowed`, with at most `max` items. */
+const listOf = (allowed: readonly string[], max: number, message: string) =>
+  z.string().refine((v) => {
+    const items = v.split(",");
+    return items.length <= max && items.every((item) => allowed.includes(item));
+  }, message);
+
+/** A comma list of lowercase three-letter weekday names, as the hours forms name days. */
+const dayList = listOf(
+  ["sun", "mon", "tue", "wed", "thu", "fri", "sat"],
+  7,
+  "must be day names like mon,tue,fri"
+);
+const serviceName = z.string().max(40);
+/** One to 31 real calendar dates, comma separated: the Add special dates sheet's rows. */
+const dateList = z
+  .string()
+  .refine(
+    (v) =>
+      v.split(",").length <= 31 &&
+      v.split(",").every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && isRealDay(d)),
+    "must be real dates like 2026-12-24,2026-12-25"
+  );
+
+/** Availability > Close, Step 1. Step 2 (what happens to bookings) is never the chat's. */
+const closeFields = {
+  what: z.enum(["venue", "service", "booking"], { error: "must be venue, service or booking" }),
+  service: serviceName,
+  channels: listOf(["online", "phone", "waitlist"], 3, "must be online, phone, waitlist"),
+  when: z.enum(["tonight", "date", "range", "until-reopen"], {
+    error: "must be tonight, date, range or until-reopen",
+  }),
+  date: day,
+  from: day,
+  to: day,
+  staffNote: text(200),
+  guestMessage: text(200),
+};
+
+/** The patch fields both hours forms share. */
+const HOURS_FIELDS = {
+  service: serviceName,
+  opens: clock,
+  lastSeating: clock,
+  closes: clock,
+  days: dayList,
+};
 
 /** form -> the fields the model may set on it. The single extension point. */
 const FORM_FIELDS = {
@@ -77,14 +134,68 @@ const FORM_FIELDS = {
     tags: text(200),
     dietaryRestrictions: text(200),
   },
+  // Availability > Booking rules. Ranges mirror `LIMITS` in the client's `booking-rules.ts`.
+  bookingRules: {
+    daysAhead: optionalCount(0, 730),
+    noticeHours: optionalCount(0, 720),
+    largestParty: optionalCount(1, 100),
+    pacingCovers: optionalCount(1, 1000),
+    pacingMinutes: optionalCount(5, 240),
+  },
+  // Availability > Regular hours and Seasonal editor. One service per patch, named by `service`.
+  // Availability > Special dates > Add: each date becomes a Closed row; the message is the guests'.
+  specialDates: { dates: dateList, message: text(200) },
+  closeVenue: closeFields,
+  regularHours: HOURS_FIELDS,
+  seasonalHours: { ...HOURS_FIELDS, name: text(60), startsOn: day, endsOn: day },
 } as const;
+
+/** Draft keys the model may read but never set (a summary the client builds for the prompt). */
+const READ_ONLY_DRAFT_KEYS: Partial<Record<FormName, readonly string[]>> = {
+  regularHours: ["services"],
+  seasonalHours: ["services"],
+};
+
+/** The draft keys that may reach the prompt: the form's own fields and its read-only summaries. */
+export function formFillDraftKeys(form: FormName): string[] {
+  return [...formFillFields(form), ...(READ_ONLY_DRAFT_KEYS[form] ?? [])];
+}
+
+/** What the model is told each form's fields mean. Only the current form's line is sent. */
+const FORM_FIELD_HELP: Record<FormName, string> = {
+  newReservation:
+    "guestId, guestName, guestEmail, guestPhone, partySize (1-8), date (YYYY-MM-DD), startTime (24-hour HH:mm), tableId, occasion, seatingPreference. occasion: birthday, anniversary, business, date_night, other, none. seatingPreference: booth, patio, bar, window, quiet, no_preference.",
+  walkIn:
+    "guestId, guestName, partySize (1-8), tableId, occasion, seatingPreference. occasion: birthday, anniversary, business, date_night, other, none. seatingPreference: booth, patio, bar, window, quiet, no_preference.",
+  editReservation:
+    "startTime, endTime (HH:mm), partySize, tableId, notes, occasion, seatingPreference. occasion: birthday, anniversary, business, date_night, other, none. seatingPreference: booth, patio, bar, window, quiet, no_preference.",
+  guest: "name, email, phone, notes, tags and dietaryRestrictions (comma lists).",
+  closeVenue:
+    "what (venue, service or booking), service (the service's name, with what=service), channels (online, phone, waitlist, comma list, with what=booking), when (tonight, date, range or until-reopen), date (with when=date), from and to (YYYY-MM-DD, with range; from alone with until-reopen), staffNote (internal), guestMessage (what guests are told, up to 200 characters).",
+  specialDates:
+    "dates (comma list of YYYY-MM-DD, each closed all day), message (what guests are told, up to 200 characters).",
+  regularHours:
+    "service (the service's name; a new name adds a service), opens, lastSeating, closes (24-hour HH:mm), days (comma list of mon,tue,wed,thu,fri,sat,sun).",
+  seasonalHours:
+    "name (the schedule's name), startsOn, endsOn (YYYY-MM-DD), service (the service's name; a new name adds a service), opens, lastSeating, closes (24-hour HH:mm), days (comma list of mon,tue,wed,thu,fri,sat,sun).",
+  bookingRules:
+    "daysAhead (0-730 days a guest can book ahead), noticeHours (0-720 hours of notice), largestParty (1-100, the largest party that can book online), pacingCovers (1-1000, most covers that may start in one window), pacingMinutes (5-240, the pacing window; needs pacingCovers). An empty string clears a rule.",
+};
+
+/** The forms whose staff member is picking a guest and a time: they get the lookup tools. */
+const RESERVATION_FORMS: readonly FormName[] = [
+  "newReservation",
+  "walkIn",
+  "editReservation",
+  "guest",
+];
 
 export type FormName = keyof typeof FORM_FIELDS;
 
 export const FORM_NAMES = Object.keys(FORM_FIELDS) as [FormName, ...FormName[]];
 
 /** The field names the model may set (and see in the draft) for a form. */
-export function formFillFields(form: FormName): string[] {
+function formFillFields(form: FormName): string[] {
   return Object.keys(FORM_FIELDS[form]);
 }
 
@@ -115,6 +226,8 @@ export const PROPOSE_FORM_PATCH_TOOL = "propose_form_patch";
 
 /** What the tools need from the request. Every API call is a GET with the caller's own token. */
 export interface FormFillContext {
+  /** The form being filled: it decides which lookups the model gets. */
+  readonly form: FormName;
   readonly api: ApiClient;
   readonly venueId: string;
   readonly timeZone?: string | undefined;
@@ -174,7 +287,7 @@ export function createFormFillTools(ctx: FormFillContext): ToolSet {
     latestMatchCount: undefined,
     slots: new Map(),
   };
-  return {
+  const lookups: ToolSet = {
     search_guests: tool({
       description:
         "Find guests by name. Returns up to 5 matches with id, name and visit count. Use it before filling any guest field; if more than one guest matches, ask the staff member which one.",
@@ -222,6 +335,9 @@ export function createFormFillTools(ctx: FormFillContext): ToolSet {
         }
       },
     }),
+  };
+  return {
+    ...(RESERVATION_FORMS.includes(ctx.form) ? lookups : {}),
     [PROPOSE_FORM_PATCH_TOOL]: tool({
       description:
         "Fill fields on the current form with values the staff member stated. Call at most once per turn, only with values they gave. Never guess.",
@@ -229,9 +345,7 @@ export function createFormFillTools(ctx: FormFillContext): ToolSet {
         form: z.enum(FORM_NAMES),
         data: z
           .record(z.string(), z.string())
-          .describe(
-            "Field name to value, all strings. newReservation: guestId, guestName, guestEmail, guestPhone, partySize (1-8), date (YYYY-MM-DD), startTime (24-hour HH:mm), tableId, occasion, seatingPreference. walkIn: guestId, guestName, partySize (1-8), tableId, occasion, seatingPreference. editReservation: startTime, endTime (HH:mm), partySize, tableId, notes, occasion, seatingPreference. guest: name, email, phone, notes, tags and dietaryRestrictions (comma lists). occasion: birthday, anniversary, business, date_night, other, none. seatingPreference: booth, patio, bar, window, quiet, no_preference."
-          ),
+          .describe(`Field name to value, all strings. ${FORM_FIELD_HELP[ctx.form]}`),
       }),
       execute: async (input) => {
         const proposal = proposeFormPatch(input);

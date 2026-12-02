@@ -5,7 +5,7 @@ import {
   FORM_NAMES,
   PROPOSE_FORM_PATCH_TOOL,
   createFormFillTools,
-  formFillFields,
+  formFillDraftKeys,
 } from "./gen-form-fill-tools.js";
 import { isTimeZone } from "./gen-onboarding-tools.js";
 import { agentApiOrigin } from "./gen-agent.js";
@@ -74,17 +74,77 @@ type GenFormFillBody = z.infer<typeof GenFormFillBodySchema>;
 /** A guest's stored contact data never goes to the model, even when it sits in the form. */
 const CONTACT_FIELDS: readonly string[] = ["guestEmail", "guestPhone", "email", "phone"];
 
-/** Short on purpose: it is paid for on every turn. */
+/** The role line and the rules that belong to one form. Short on purpose: paid for every turn. */
+function formGuide(form: string): { intro: string; rules: string[] } {
+  if (form === "bookingRules") {
+    return {
+      intro:
+        "You help a restaurant manager fill in the venue's booking rules form by chat. Be brief.",
+      rules: [
+        "- Days ahead and notice are whole numbers (days, hours). Party size is the largest party that can book online. Pacing is the most covers that may start in a window of pacingMinutes; a window needs a cover cap.",
+        '- To clear a rule ("no limit", "remove it"), set that field to an empty string.',
+      ],
+    };
+  }
+  if (form === "closeVenue") {
+    return {
+      intro:
+        "You help a restaurant manager fill in the first step of the Close form by chat. Be brief.",
+      rules: [
+        "- You set what is closed (venue, one service, or booking channels) and when (tonight, one date, a date range, or until they reopen). Dates are YYYY-MM-DD, today or later.",
+        "- You cannot set a start time, several dates, weekly repeats or a floor plan section; say so and point to the form's own options.",
+        "- Closing can cancel or move bookings, and the staff member decides that on the next step. Never confirm, press Next or Close, or say anything is closed; you only fill the first step.",
+        "- Fill `guestMessage` or `staffNote` only from wording the staff member gave.",
+      ],
+    };
+  }
+  if (form === "specialDates") {
+    return {
+      intro:
+        "You help a restaurant manager fill in the add special dates (closures) form by chat. Be brief.",
+      rules: [
+        "- Each date in `dates` is closed all day. Dates are YYYY-MM-DD, comma separated, today or later; setting `dates` replaces the list, so repeat the dates already in 'dates=' that should stay.",
+        "- `message` is what guests are told about the closure. Only fill it when the staff member gave wording or asked for one; keep it short and plain.",
+        "- You cannot set special hours, times of day, or close one service here; say so and point to the form's own options.",
+      ],
+    };
+  }
+  if (form === "regularHours" || form === "seasonalHours") {
+    const seasonal = form === "seasonalHours";
+    return {
+      intro: `You help a restaurant manager fill in the venue's ${seasonal ? "seasonal hours" : "regular hours"} form by chat. Be brief.`,
+      rules: [
+        "- Times are 24-hour HH:mm ('10 pm' is 22:00). Days are lowercase three-letter names, comma separated (mon,tue,fri). 'services=' shows each service now.",
+        "- Fill one service per turn and name it in `service`. A new name adds a service. If there are several services and the staff member did not say which, ask.",
+        "- Hours that differ on some days ('Fridays close at 11') cannot be set here; say so and ask them to use the form's different-hours option.",
+        ...(seasonal
+          ? [
+              "- Dates are YYYY-MM-DD. `startsOn` and `endsOn` are the first and last day the schedule applies.",
+            ]
+          : []),
+      ],
+    };
+  }
+  return {
+    intro: "You help restaurant staff fill in a reservation form by chat. Be brief.",
+    rules: [
+      "- Never fill a guest field from memory: call search_guests first and use only an id it returned. If it finds more than one guest, ask which one (name and visit count) and fill no guest field yet.",
+      "- On the newReservation form, call list_open_slots before proposing a startTime and use only a time it listed.",
+    ],
+  };
+}
+
 function formFillSystemPrompt(parsed: GenFormFillBody): string {
+  const guide = formGuide(parsed.form);
   // Only this form's own fields reach the prompt: the draft is client-supplied.
-  const allowed = formFillFields(parsed.form);
+  const allowed = formFillDraftKeys(parsed.form);
   const draft = Object.entries(parsed.draft)
     .filter(([k]) => allowed.includes(k) && !CONTACT_FIELDS.includes(k))
     .map(([k, v]) => `${k}=${v === "" ? "(empty)" : v}`)
     .join(", ");
   const tables = parsed.tables.map((t) => `${t.id}=${t.name} (seats ${t.capacity})`).join("; ");
   return [
-    "You help restaurant staff fill in a reservation form by chat. Be brief.",
+    guide.intro,
     `Form: ${parsed.form}. Form now: ${draft || "(nothing yet)"}.`,
     parsed.date ? `Service day on the form: ${parsed.date}.` : "",
     parsed.timeZone ? `Venue time zone: ${parsed.timeZone}.` : "",
@@ -94,8 +154,7 @@ function formFillSystemPrompt(parsed: GenFormFillBody): string {
     `- Take values only from the staff member's own words, then call ${PROPOSE_FORM_PATCH_TOOL} for this form. Call it at most once per turn.`,
     "- Never invent a value. If the words leave a field unclear or missing, ask ONE short question instead of guessing.",
     "- Leave fields the staff member did not mention out of the patch; do not repeat values already in the form.",
-    "- Never fill a guest field from memory: call search_guests first and use only an id it returned. If it finds more than one guest, ask which one (name and visit count) and fill no guest field yet.",
-    "- On the newReservation form, call list_open_slots before proposing a startTime and use only a time it listed.",
+    ...guide.rules,
     "- You only fill the form. Staff review it and press the form's own save button; never say it is saved.",
     "- After the tool call, confirm in one short sentence what you filled in.",
   ]
@@ -132,6 +191,7 @@ export const genFormFillRoutes = createGenRoute({
       getAccessToken: () => token,
     });
     return createFormFillTools({
+      form: parsed.form,
       api,
       venueId: parsed.venueId,
       timeZone: parsed.timeZone,

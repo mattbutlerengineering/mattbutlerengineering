@@ -7,6 +7,11 @@ import type { VenueSettings } from "@mbe/types";
 import type { AvailabilityScope } from "../../hooks/useAvailabilityScope.js";
 
 const mutateAsync = vi.fn();
+// The page's chat reads the session; signed out, it renders no chat.
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ isAuthenticated: false, accessToken: null }),
+}));
+
 vi.mock("../../hooks/useVenues.js", () => ({
   VENUES_QUERY_KEY: "venues",
   useUpdateVenue: () => ({ mutateAsync, isPending: false }),
