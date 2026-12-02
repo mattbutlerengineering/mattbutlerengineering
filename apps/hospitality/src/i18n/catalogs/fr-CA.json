@@ -130,7 +130,8 @@
       "messageTooLong": "Le message aux clients peut contenir au plus {{max}} caractères.",
       "hoursNeedsOne": "Les heures spéciales s'appliquent à une seule date.",
       "tooMany": "Au plus {{max}} dates à la fois.",
-      "hoursRowKept": "Le {{date}} a des heures spéciales, que le clavardage ne peut pas modifier. Retirez cette ligne manuellement ou gardez sa date."
+      "hoursRowKept": "Le {{date}} a des heures spéciales, que le clavardage ne peut pas modifier. Retirez cette ligne manuellement ou gardez sa date.",
+      "messagesDiffer": "Ces dates ont chacune un message différent, et un message du clavardage les remplacerait par un message partagé. Modifiez les messages manuellement ou effacez-les d'abord."
     },
     "close": {
       "whatNotOffered": "Le clavardage peut fermer l'établissement, un service ou des canaux de réservation. Utilisez le formulaire pour une section.",

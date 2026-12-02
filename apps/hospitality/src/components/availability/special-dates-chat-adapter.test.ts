@@ -114,6 +114,33 @@ describe("special dates chat adapter", () => {
     expect(committed().rows[0]!.message).toBe("Back on the 27th");
   });
 
+  it("refuses a message patch that would overwrite different per-date messages", async () => {
+    const { validate, onChange } = setup({
+      rows: [
+        { ...emptyRow("a", "2026-12-24"), message: "Closed for Christmas Eve" },
+        { ...emptyRow("b", "2026-12-25"), message: "Closed for Christmas" },
+      ],
+      shareMessage: false,
+      sharedMessage: "",
+    });
+    await expect(validate({ message: "Closed for the holiday" })).resolves.toEqual({
+      kind: "rejected",
+      errors: { message: expect.stringContaining("different message") },
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("still shares a message when the rows hold none of their own", async () => {
+    const { validate } = setup({
+      rows: [emptyRow("a", "2026-12-24"), emptyRow("b", "2026-12-25")],
+      shareMessage: false,
+      sharedMessage: "",
+    });
+    await expect(validate({ message: "Closed for the holiday" })).resolves.toMatchObject({
+      kind: "applied",
+    });
+  });
+
   it("does not mutate the form it was given", () => {
     const before = structuredClone(BLANK);
     const { adapter } = setup(BLANK);

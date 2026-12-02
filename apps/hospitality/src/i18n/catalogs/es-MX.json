@@ -130,7 +130,8 @@
       "messageTooLong": "El mensaje para los invitados puede tener como máximo {{max}} caracteres.",
       "hoursNeedsOne": "El horario especial es para una sola fecha.",
       "tooMany": "Como máximo {{max}} fechas a la vez.",
-      "hoursRowKept": "El {{date}} tiene horario especial, que el chat no puede cambiar. Quite esa fila a mano o conserve su fecha."
+      "hoursRowKept": "El {{date}} tiene horario especial, que el chat no puede cambiar. Quite esa fila a mano o conserve su fecha.",
+      "messagesDiffer": "Esas fechas tienen cada una un mensaje distinto, y un mensaje desde el chat los reemplazaría por uno compartido. Edite los mensajes a mano o bórrelos primero."
     },
     "close": {
       "whatNotOffered": "El chat puede cerrar el local, un servicio o canales de reserva. Use el formulario para una sección.",
