@@ -14,7 +14,7 @@
 button.trigger {
   display: inline-flex;
   align-items: center;
-  gap: var(--rialto-space-xs);
+  gap: var(--rialto-space-sm);
   white-space: normal;
 }
 

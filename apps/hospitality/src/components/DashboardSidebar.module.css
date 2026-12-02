@@ -34,6 +34,14 @@
   border-block-start: 1px solid var(--rialto-border);
 }
 
+/* Every footer control reads like a nav row: full width, start-aligned. Rialto's Button
+   centres its label by default, which left "Send feedback" floating mid-column (#10879). */
+.footer button {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: start;
+}
+
 /* ── Section ─────────────────────────────────── */
 
 .section {
