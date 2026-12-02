@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 /**
@@ -61,16 +61,34 @@ describe("buildApp() shutdown wiring (#5469)", () => {
   });
 
   // Shared health/ready behaviour is covered once in @mbe/service-bootstrap;
-  // this pins the paths reservations answers on (#6373).
-  it.each(["/health", "/api/health", "/api/v1/reservations/health"])(
-    "serves the shared health response on %s",
-    async (url) => {
-      app = await buildApp({ logger: false });
-      await app.ready();
+  // this pins the paths reservations answers on (#6373). One app instance
+  // serves all three URLs instead of paying buildApp()'s plugin-registration
+  // cost per URL — none of these mutate state or close the app, so sharing
+  // is safe. Env vars are set directly here (not inherited from the outer
+  // beforeEach) because beforeAll runs before any ancestor's beforeEach.
+  describe("shared health response", () => {
+    let healthApp: FastifyInstance;
 
-      const res = await app.inject({ method: "GET", url });
-      expect(res.statusCode).toBe(200);
-      expect(JSON.parse(res.body)).toMatchObject({ version: "unknown" });
-    }
-  );
+    beforeAll(async () => {
+      process.env = { ...ORIGINAL_ENV };
+      process.env.AUTH_AUTHORITY = "https://example.us.auth0.com";
+      process.env.AUTH_AUDIENCE = "https://api.example.com";
+      process.env.MANAGE_TOKEN_SECRET = "test-manage-token-secret";
+      healthApp = await buildApp({ logger: false });
+      await healthApp.ready();
+    });
+
+    afterAll(async () => {
+      await healthApp.close();
+    });
+
+    it.each(["/health", "/api/health", "/api/v1/reservations/health"])(
+      "serves the shared health response on %s",
+      async (url) => {
+        const res = await healthApp.inject({ method: "GET", url });
+        expect(res.statusCode).toBe(200);
+        expect(JSON.parse(res.body)).toMatchObject({ version: "unknown" });
+      }
+    );
+  });
 });
