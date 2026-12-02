@@ -1,5 +1,4 @@
 .container {
-  padding: var(--rialto-space-lg);
   max-inline-size: 56rem;
   margin-inline: auto;
   display: flex;
@@ -36,7 +35,7 @@
 
 .deviceFrame {
   inline-size: 100%;
-  transition: max-inline-size 0.3s var(--rialto-ease-smooth);
+  transition: max-inline-size var(--rialto-duration-slow) var(--rialto-ease-smooth);
   border: 1px dashed var(--rialto-border);
   border-radius: var(--rialto-radius-soft);
   padding: var(--rialto-space-md);
@@ -74,7 +73,7 @@
   margin: 0;
   font-size: var(--rialto-text-sm);
   color: var(--rialto-text-primary);
-  font-family: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, monospace;
+  font-family: var(--rialto-font-mono);
   line-height: 1.6;
 }
 
@@ -154,7 +153,7 @@
 
 /* ── Responsive ──────────────────────────── */
 
-@media (max-width: 40rem) {
+@media (max-width: 639px) {
   .container {
     padding: var(--rialto-space-md);
     gap: var(--rialto-space-lg);

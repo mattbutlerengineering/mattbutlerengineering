@@ -72,6 +72,7 @@ Extended documentation for AI agents working on this app:
 4. **SSE callbacks must use refs** — inline callbacks cause reconnection on every render.
 5. **State must be immutable** — always spread/map/filter, never mutate.
 6. **Imports need `.js` extension** — ES modules require explicit file extensions.
+7. **Pages and styles follow ADR-046 to 050** — `PageHeader` + `PageBody`, actions in `aside`, rialto `Dialog` for overlays, tokens for every CSS scale. `src/style-scales.test.ts` and `src/pages/page-anatomy.test.ts` enforce it; fix a new failure, don't extend `src/design-consistency-allowlist.json`.
 
 ### Evaluation Criteria
 

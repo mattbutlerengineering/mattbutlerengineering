@@ -7,7 +7,7 @@
 .legend {
   padding: 0;
   color: var(--rialto-text-primary);
-  font-weight: 600;
+  font-weight: var(--rialto-weight-medium);
 }
 
 .row {

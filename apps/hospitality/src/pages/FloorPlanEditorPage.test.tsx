@@ -199,6 +199,8 @@ vi.mock("../components/floor-plan/index.js", () => ({
 /* ── Mock Rialto components ───────────────────────────────────── */
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  Skeleton: () => <div data-testid="skeleton" />,
+  Badge: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
   // ResourceChip resolves its glyph through getIcon; no glyph is fine here.
   getIcon: () => undefined,
   Button: ({
@@ -497,7 +499,7 @@ describe("FloorPlanEditorPage", () => {
   });
 
   describe("page load", () => {
-    it("shows loading spinner initially", () => {
+    it("shows a loading skeleton, not a spinner, initially", () => {
       // Never resolves during this test
       mockGetById.mockReturnValue(new Promise(() => {}));
       renderPage();
@@ -1054,14 +1056,12 @@ describe("FloorPlanEditorPage", () => {
       expect(screen.queryByText("Set as Active")).toBeNull();
     });
 
-    it("navigates back when back button is clicked", async () => {
+    it("has no Back button in the header; the breadcrumb is the way back (ADR-046)", async () => {
       mockGetById.mockResolvedValue({ ...FLOOR_PLAN, tables: [] });
       renderPage();
 
-      await waitFor(() => screen.getByLabelText("Back to floor plans"));
-      fireEvent.click(screen.getByLabelText("Back to floor plans"));
-
-      expect(mockNavigate).toHaveBeenCalledWith("/availability/floor-plans");
+      await waitFor(() => screen.getByText("Saved"));
+      expect(screen.queryByLabelText("Back to floor plans")).toBeNull();
     });
 
     it("shows table count in sidebar", async () => {

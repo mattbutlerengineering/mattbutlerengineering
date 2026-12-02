@@ -38,7 +38,12 @@ vi.mock("../hooks/useApiClient.js", () => ({
 
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: vi.fn() }));
 vi.mock("../components/PageHeader", () => ({
-  PageHeader: ({ title }: any) => <div data-testid="page-header">{title}</div>,
+  PageHeader: ({ title, aside }: any) => (
+    <div data-testid="page-header">
+      {title}
+      {aside}
+    </div>
+  ),
 }));
 /** A 500 the way `@mbe/api-client` raises it: `raw` is "<METHOD> <path> failed: 500 …". */
 function serverError(method: string, path: string): ApiClientError {
@@ -130,6 +135,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ),
   Skeleton: () => <div data-testid="skeleton" />,
   SkeletonGroup: ({ children }: any) => <div data-testid="skeleton-group">{children}</div>,
+  VisuallyHidden: ({ children, ...rest }: any) => <span {...rest}>{children}</span>,
   Text: ({ children, truncate, title, className, ...rest }: any) => (
     <span
       id={rest.id}

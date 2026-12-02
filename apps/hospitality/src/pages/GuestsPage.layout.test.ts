@@ -33,27 +33,25 @@ describe("GuestsPage search field", () => {
   });
 
   it("drops the basis where the controls stack, because there it would size the height", () => {
-    const stacked = CSS.match(/@media \(max-width: 480px\) \{[\s\S]*?\.search \{([^}]*)\}/);
+    const stacked = CSS.match(/@media \(max-width: 639px\) \{[\s\S]*?\.search \{([^}]*)\}/);
     expect(stacked?.[1]).toMatch(/flex:\s*none/);
   });
 
-  it("keeps the Add Guest button at its natural width, and applies that to the primary Button (#10283)", () => {
-    const button = CSS.match(/\n\.addGuest \{([^}]*)\}/)?.[1] ?? "";
-    expect(button).toMatch(/flex:\s*none/);
-    const labelled = TSX.match(/<Button\b[^>]*addGuest[^>]*>\s*\{t\("guests\.addGuest"\)\}/);
-    expect(labelled).not.toBeNull();
+  it("keeps the Add Guest primary out of the search row, in the page header (ADR-046)", () => {
+    expect(CSS).not.toMatch(/\.addGuest\s*\{/);
+    expect(TSX).not.toMatch(/guests\.addGuest/);
   });
 
-  it("wraps the page header, so the caption never leaves it or scrolls <main> (#10283)", () => {
-    const header = CSS.match(/\n\.header \{([^}]*)\}/)?.[1] ?? "";
-    expect(header).toMatch(/flex-wrap:\s*wrap/);
+  it("wraps the toolbar, so the caption never leaves it or scrolls <main> (#10283)", () => {
+    const toolbar = CSS.match(/\n\.toolbar \{([^}]*)\}/)?.[1] ?? "";
+    expect(toolbar).toMatch(/flex-wrap:\s*wrap/);
   });
 
-  it("stops wrapping the header where it is a column, so the controls stay one row tall (#10283)", () => {
-    const narrow = CSS.match(/@media \(max-width: 768px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
-    const header = narrow.match(/\.header \{([^}]*)\}/)?.[1] ?? "";
-    expect(header).toMatch(/flex-direction:\s*column/);
-    expect(header).toMatch(/flex-wrap:\s*nowrap/);
+  it("stops wrapping the toolbar where it is a column, so the controls stay one row tall (#10283)", () => {
+    const narrow = CSS.match(/@media \(max-width: 767px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const toolbar = narrow.match(/\.toolbar \{([^}]*)\}/)?.[1] ?? "";
+    expect(toolbar).toMatch(/flex-direction:\s*column/);
+    expect(toolbar).toMatch(/flex-wrap:\s*nowrap/);
   });
 
   it("pushes the controls and the caption to the end of their row with auto margins (#10283)", () => {
@@ -64,7 +62,7 @@ describe("GuestsPage search field", () => {
   });
 
   it("clears those auto margins in the column layout, where they would stop the stretch", () => {
-    const narrow = CSS.match(/@media \(max-width: 768px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const narrow = CSS.match(/@media \(max-width: 767px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
     const reset = narrow.match(/\.headerControls,\s*\.resultCount \{([^}]*)\}/)?.[1] ?? "";
     expect(reset).toMatch(/margin-inline-start:\s*0/);
   });

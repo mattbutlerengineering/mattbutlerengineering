@@ -8,7 +8,17 @@ import type { FormPatchOutcome } from "./form-chat-stream.js";
  */
 
 /** The forms the chat can fill; the same ids the server route takes. */
-export const FORM_IDS = ["newReservation", "walkIn", "editReservation", "guest"] as const;
+export const FORM_IDS = [
+  "newReservation",
+  "walkIn",
+  "editReservation",
+  "guest",
+  "bookingRules",
+  "regularHours",
+  "seasonalHours",
+  "specialDates",
+  "closeVenue",
+] as const;
 
 export type FormId = (typeof FORM_IDS)[number];
 
@@ -37,6 +47,30 @@ export const FORM_PATCH_FIELDS: Readonly<Record<FormId, readonly string[]>> = {
     "seatingPreference",
   ],
   guest: ["name", "email", "phone", "notes", "tags", "dietaryRestrictions"],
+  bookingRules: ["daysAhead", "noticeHours", "largestParty", "pacingCovers", "pacingMinutes"],
+  regularHours: ["service", "opens", "lastSeating", "closes", "days"],
+  seasonalHours: [
+    "service",
+    "opens",
+    "lastSeating",
+    "closes",
+    "days",
+    "name",
+    "startsOn",
+    "endsOn",
+  ],
+  specialDates: ["dates", "message"],
+  closeVenue: [
+    "what",
+    "service",
+    "channels",
+    "when",
+    "date",
+    "from",
+    "to",
+    "staffNote",
+    "guestMessage",
+  ],
 };
 
 export interface FormPatch {

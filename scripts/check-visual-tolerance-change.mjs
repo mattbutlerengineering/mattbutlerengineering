@@ -135,6 +135,35 @@ export function classifyVisualToleranceChange(changedFiles) {
 
 // ── CLI entry point ─────────────────────────────────────────────────────────
 
+/**
+ * `static-checks` checks out with `filter: blob:none` (#10009), and this diff
+ * KEEPS rename detection deliberately, which means it lazily refetches a
+ * bounded set of blobs from the promisor remote. That is the only form of this
+ * listing that preserves the gate's verdict, and both cheaper forms were
+ * measured to move it:
+ *
+ *   --no-renames   `--name-only` reports a rename as the new path alone, so
+ *                  without detection the OLD path appears too. A PR that
+ *                  tightens tolerance and moves a baseline OUT of a snapshot
+ *                  directory fails today and would PASS, because the old path
+ *                  would satisfy `baselinesUpdated`.
+ *   -- <pathspec>  bounding the listing to the decision's own path families
+ *                  looks verdict-neutral and is not: a pathspec suppresses
+ *                  rename PAIRING across its boundary, so `git mv
+ *                  a/screenshots/x.png docs/x.png` lists the destination today
+ *                  (not decision-relevant) and the SOURCE under the pathspec
+ *                  (a snapshot path). Same flip, fail to pass.
+ *
+ * Both are pinned by `check-visual-tolerance-change.test.mjs`, which drives
+ * real git over that rename and asserts the verdict each listing produces.
+ *
+ * The refetch is bounded by the PR's own `origin/main...HEAD` range, and it is
+ * cheap: on a blobless clone of this repository this listing is byte-identical
+ * to a full clone's and takes 0.003s over 5 commits, 0.292s over 20 and 0.324s
+ * over 40, against the 7s the blobless checkout saves. It also fails closed —
+ * a refetch that errors throws out of `execFileSync` and reddens the step
+ * rather than returning a short list.
+ */
 function gitDiffNames() {
   const output = execFileSync("git", ["diff", "--name-only", "origin/main...HEAD"], {
     cwd: ROOT,

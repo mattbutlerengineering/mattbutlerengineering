@@ -2,11 +2,14 @@ import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import {
+  SETTLE_AFTER_RESTORE,
   UNLESS_COVERED,
   isCoveredByDialog,
   useFocusAfter,
+  type FocusOptions,
   type FocusTarget,
 } from "./useFocusAfter.js";
+import { Dialog } from "@mattbutlerengineering/rialto";
 import { PageHeader } from "../components/PageHeader.js";
 
 interface HarnessProps {
@@ -305,5 +308,64 @@ describe("isCoveredByDialog (#8029)", () => {
       </>
     );
     expect(isCoveredByDialog(screen.getByText("control"))).toBe(false);
+  });
+});
+
+describe("useFocusAfter past a Dialog's return-focus restore", () => {
+  const twoFrames = () =>
+    act(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        )
+    );
+
+  function DialogPage({ options }: { readonly options?: FocusOptions }) {
+    const { focusAfter } = useFocusAfter();
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <PageHeader title="Reservations" />
+        <button onClick={() => setOpen(true)}>opener</button>
+        {open && (
+          <Dialog
+            open
+            onClose={() => setOpen(false)}
+            title="New"
+            footer={
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  focusAfter({ kind: "pageHeading" }, options);
+                }}
+              >
+                save
+              </button>
+            }
+          >
+            body
+          </Dialog>
+        )}
+      </>
+    );
+  }
+
+  it("lands on the target, not the opener, when asked to settle after the restore", async () => {
+    render(<DialogPage options={SETTLE_AFTER_RESTORE} />);
+    act(() => screen.getByText("opener").focus());
+    fireEvent.click(screen.getByText("opener"));
+    fireEvent.click(await screen.findByText("save"));
+    await twoFrames();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
+
+  it("does not pull focus back once the Host acts after the close", async () => {
+    render(<DialogPage options={SETTLE_AFTER_RESTORE} />);
+    act(() => screen.getByText("opener").focus());
+    fireEvent.click(screen.getByText("opener"));
+    fireEvent.click(await screen.findByText("save"));
+    fireEvent.keyDown(window, { key: "Tab" });
+    await twoFrames();
+    expect(document.activeElement).not.toBe(screen.getByRole("heading", { level: 1 }));
   });
 });

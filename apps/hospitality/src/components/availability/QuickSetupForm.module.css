@@ -63,7 +63,7 @@
   white-space: nowrap;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }

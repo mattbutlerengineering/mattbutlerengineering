@@ -35,7 +35,12 @@
       "newReservation": "6 pour les Garcia vendredi à 19 h, près de la fenêtre",
       "walkIn": "Groupe de 4, sans nom",
       "editReservation": "Déplacez-la à 20 h et notez une allergie aux noix",
-      "guest": "Le téléphone d'Ana est le 555 0142, elle est végétarienne"
+      "guest": "Le téléphone d'Ana est le 555 0142, elle est végétarienne",
+      "bookingRules": "Pas plus de 14 jours à l'avance, groupes jusqu'à 10",
+      "regularHours": "Souper du mardi au samedi, de 17 h à 22 h 30",
+      "seasonalHours": "Horaire d'été du 1er juin au 31 août, souper jusqu'à 23 h",
+      "specialDates": "Fermer les 24 et 25 décembre et prévenir les clients",
+      "closeVenue": "Fermer ce soir, prévenir les clients d'un dégât d'eau"
     },
     "fields": {
       "guestId": "Client",
@@ -54,7 +59,29 @@
       "email": "Courriel",
       "phone": "Téléphone",
       "tags": "Étiquettes",
-      "dietaryRestrictions": "Restrictions alimentaires"
+      "dietaryRestrictions": "Restrictions alimentaires",
+      "daysAhead": "Jours à l'avance",
+      "noticeHours": "Préavis minimal",
+      "largestParty": "Plus grand groupe en ligne",
+      "pacingCovers": "Plafond de cadence",
+      "pacingMinutes": "Fenêtre de cadence",
+      "service": "Service",
+      "opens": "Ouverture",
+      "lastSeating": "Dernière place",
+      "closes": "Fermeture",
+      "days": "Jours",
+      "startsOn": "Début",
+      "endsOn": "Fin",
+      "services": "Services",
+      "dates": "Dates",
+      "message": "Message aux clients",
+      "what": "Quoi fermer",
+      "channels": "Canaux de réservation",
+      "when": "Quand",
+      "from": "Du",
+      "to": "Jusqu'au",
+      "staffNote": "Note pour l'équipe",
+      "guestMessage": "Message aux clients"
     },
     "newReservation": {
       "partySize": "La taille du groupe doit être un nombre entier de 1 à 8.",
@@ -87,6 +114,37 @@
       "tableUnavailable": "Cette table ne peut pas accueillir un groupe de {{size}}; rien n'a été modifié.",
       "notAnOption": "Ce n'est pas une option dans ce formulaire.",
       "notesTooLong": "Les notes peuvent contenir au plus {{max}} caractères."
+    },
+    "hours": {
+      "serviceNeeded": "Précisez pour quel service : {{names}}.",
+      "serviceTooLong": "Le nom d'un service peut contenir au plus {{max}} caractères.",
+      "nameTooLong": "Le nom d'un horaire peut contenir au plus {{max}} caractères.",
+      "datesFixed": "Les dates d'un horaire existant ne peuvent pas être modifiées ici.",
+      "notADate": "« {{value}} » n'est pas une date comme 2027-06-01.",
+      "notOnThisForm": "Cela n'appartient pas à ce formulaire.",
+      "daysFixed": "Les jours d'un horaire existant ne peuvent pas être modifiés ici."
+    },
+    "specialDates": {
+      "noDates": "Indiquez au moins une date.",
+      "dateUnusable": "Impossible de fermer le {{date}} : la date est passée, n'existe pas ou est en double.",
+      "messageTooLong": "Le message aux clients peut contenir au plus {{max}} caractères.",
+      "hoursNeedsOne": "Les heures spéciales s'appliquent à une seule date.",
+      "tooMany": "Au plus {{max}} dates à la fois.",
+      "hoursRowKept": "Le {{date}} a des heures spéciales, que le clavardage ne peut pas modifier. Retirez cette ligne manuellement ou gardez sa date.",
+      "messagesDiffer": "Ces dates ont chacune un message différent, et un message du clavardage les remplacerait par un message partagé. Modifiez les messages manuellement ou effacez-les d'abord."
+    },
+    "close": {
+      "whatNotOffered": "Le clavardage peut fermer l'établissement, un service ou des canaux de réservation. Utilisez le formulaire pour une section.",
+      "whenNotOffered": "Le clavardage peut indiquer ce soir, une date, une plage de dates ou jusqu'à la réouverture. Utilisez le formulaire pour plusieurs dates ou des répétitions.",
+      "serviceNeeded": "Précisez quel service fermer : {{names}}.",
+      "serviceUnknown": "Aucun service sous ce nom. Services : {{names}}.",
+      "channelsInvalid": "Les canaux de réservation sont en ligne, téléphone et liste d'attente.",
+      "notADate": "« {{value}} » n'est pas une date comme 2026-12-24.",
+      "pastDate": "Le {{value}} est passé.",
+      "whenIncomplete": "Précisez quand cela ferme : une date, ou une date de début et une date de fin.",
+      "endBeforeStart": "La fin ne peut pas précéder le début.",
+      "messageTooLong": "Le message aux clients peut contenir au plus {{max}} caractères.",
+      "busy": "Un enregistrement est en cours, j'ai donc laissé le formulaire tel quel."
     }
   },
   "onboarding": {
@@ -579,7 +637,6 @@
     },
     "newDialog": {
       "title": "Nouveau plan de salle",
-      "close": "Fermer la boîte de dialogue",
       "name": "Nom",
       "placeholder": "p. ex., Salle à manger principale",
       "nameRequired": "Le nom du plan de salle est obligatoire.",
@@ -590,7 +647,6 @@
     },
     "addTableDialog": {
       "title": "Ajouter une table",
-      "close": "Fermer la boîte de dialogue",
       "name": "Nom de la table",
       "placeholder": "p. ex., Table 1",
       "nameRequired": "Le nom de la table est obligatoire.",
@@ -4695,7 +4751,6 @@
       "description": "Ce plat est retiré du menu. Cette action est irréversible."
     },
     "editor": {
-      "back": "Tous les menus",
       "details": "Détails du menu",
       "sections": "Sections",
       "addSection": "Ajouter une section",

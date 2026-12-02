@@ -2,14 +2,14 @@ import type { Locator, Page, Request } from "@playwright/test";
 import { expect } from "./fixtures.js";
 
 /**
- * The four staff forms that carry the Fill with chat button (chat-fills-forms), and how to open
- * each one against the mocked API. Shared by the layout and safety specs; not a spec itself.
+ * The staff forms that carry the Fill with chat button (chat-fills-forms, then the availability
+ * pages), and how to open each one against the mocked API. Shared by the layout and safety specs; not a spec itself.
  */
 
 export interface FormUnderTest {
   name: string;
   /** The `form` id the form-fill route and its patches use. */
-  id: "newReservation" | "walkIn" | "editReservation" | "guest";
+  id: "newReservation" | "walkIn" | "editReservation" | "guest" | "bookingRules";
   open: (page: Page) => Promise<Locator>;
   /** The first field the form shows, to compare its position with the chat's. */
   firstField: (form: Locator) => Locator;
@@ -76,6 +76,13 @@ async function openGuestDrawerInEditMode(page: Page): Promise<Locator> {
   return drawer;
 }
 
+async function openBookingRules(page: Page): Promise<Locator> {
+  await page.goto("availability/booking-rules");
+  const surface = page.getByTestId("booking-rules-page");
+  await expect(surface).toBeVisible();
+  return surface;
+}
+
 export const FORMS: FormUnderTest[] = [
   {
     name: "new reservation",
@@ -131,6 +138,23 @@ export const FORMS: FormUnderTest[] = [
     guarded: (form) => ({
       locator: form.getByPlaceholder("guest@example.com"),
       check: (locator) => expect(locator).toHaveValue(GUEST_EMAIL),
+    }),
+  },
+  {
+    name: "booking rules",
+    id: "bookingRules",
+    open: openBookingRules,
+    firstField: (form) => form.getByRole("spinbutton", { name: /How far ahead guests can book/ }),
+    actions: (form) => [
+      form.getByRole("button", { name: "Cancel" }),
+      form.getByRole("button", { name: "Save", exact: true }),
+    ],
+    save: (form) => form.getByRole("button", { name: "Save", exact: true }),
+    saveRequest: isWrite("PATCH", /\/api\/v1\/venues\/[^/]+$/),
+    guarded: (form) => ({
+      locator: form.getByRole("spinbutton", { name: /How far ahead guests can book/ }),
+      // 900 is past the 730-day limit: the page would flag it, so the chat must not write it.
+      check: (locator) => expect(locator).not.toHaveValue("900"),
     }),
   },
 ];

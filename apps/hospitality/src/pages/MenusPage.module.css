@@ -1,16 +1,3 @@
-.container {
-  padding: var(--rialto-space-lg);
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--rialto-space-md);
-  margin-block-end: var(--rialto-space-lg);
-}
-
 .list {
   list-style: none;
   margin: 0;

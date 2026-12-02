@@ -54,6 +54,8 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-046](ADR-046-every-page-has-one-primary-button-in-its-header.md)             | Every Page Has One Primary Button as Its Main Action, in the Page Header                         | active                        | 2026-11-30 |
 | [ADR-047](ADR-047-form-actions-sit-at-the-bottom-right-primary-last.md)           | Form Actions Sit at the Bottom Right, Secondary Then Primary                                     | active                        | 2026-11-30 |
 | [ADR-048](ADR-048-breadcrumb-labels-match-sidebar-and-page-titles.md)             | Breadcrumb Labels Match the Sidebar and the Page Title                                           | active                        | 2026-11-30 |
+| [ADR-049](ADR-049-hospitality-pages-share-one-body-state-and-overlay-pattern.md)  | Hospitality Pages Share One Body, State and Overlay Pattern                                      | active                        | 2026-12-01 |
+| [ADR-050](ADR-050-hospitality-styles-use-tokens-for-every-scale.md)               | Hospitality Styles Use Tokens for Every Scale                                                    | active                        | 2026-12-01 |
 
 ## Format
 

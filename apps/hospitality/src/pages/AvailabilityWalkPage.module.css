@@ -26,7 +26,7 @@
   pointer-events: none;
 }
 
-@media (min-width: 48rem) {
+@media (min-width: 768px) {
   .passage {
     block-size: 12rem;
   }
@@ -39,7 +39,7 @@
   gap: var(--rialto-space-lg);
 }
 
-@media (min-width: 48rem) {
+@media (min-width: 768px) {
   .layout {
     grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
     align-items: start;

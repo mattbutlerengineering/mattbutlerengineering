@@ -11,6 +11,11 @@ import {
 } from "@mattbutlerengineering/rialto";
 import { GUEST_MESSAGE_MAX_LENGTH, type AvailabilityConfigState } from "@mbe/types";
 import { useNow } from "../../hooks/useNow.js";
+import { FilledField } from "../form-chat/FilledField.js";
+import drawerLayout from "../form-chat/FormChatDrawerLayout.module.css";
+import { FormChatPanel } from "../form-chat/FormChatPanel.js";
+import { FormChatToggle } from "../form-chat/FormChatToggle.js";
+import { useFormChat } from "../form-chat/useFormChat.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useViewport } from "../../hooks/useViewport.js";
 import { minutesOfDayIn } from "../../utils/service-day.js";
@@ -35,6 +40,7 @@ import {
 } from "./close-draft.js";
 import { CloseStepTwo } from "./CloseStepTwo.js";
 import { LeaveSaveDialog } from "./LeaveSaveDialog.js";
+import { createSpecialDatesChatAdapter } from "./special-dates-chat-adapter.js";
 import { useAddDatesSession } from "./use-add-dates-session.js";
 import styles from "./AddSpecialDatesSheet.module.css";
 
@@ -142,6 +148,15 @@ export function AddSpecialDatesSheet(props: AddSpecialDatesSheetProps) {
     session.edited(form, next);
     setForm(next);
   };
+  const chatAdapter = createSpecialDatesChatAdapter({
+    form,
+    today,
+    t,
+    onChange: editForm,
+    newKey: () => crypto.randomUUID(),
+  });
+  const chat = useFormChat(chatAdapter, venueId);
+  const showChat = chat.available && chat.open;
   const patchRow = (next: DateRow) => {
     editForm({ ...form, rows: form.rows.map((r) => (r.key === next.key ? next : r)) });
     setInvalid(null);
@@ -290,6 +305,11 @@ export function AddSpecialDatesSheet(props: AddSpecialDatesSheetProps) {
           <Text variant="caption" color="secondary">
             {t("availability.close.step", { step })}
           </Text>
+          {step === 1 && chat.available && (
+            <div>
+              <FormChatToggle chat={chat} />
+            </div>
+          )}
           {failure.length > 0 && (
             <Alert variant="error" title={t("availability.close.saveError")}>
               {failure.map((message) => (
@@ -298,66 +318,92 @@ export function AddSpecialDatesSheet(props: AddSpecialDatesSheetProps) {
             </Alert>
           )}
           {step === 1 ? (
-            <>
-              {form.rows.map((row, index) => (
-                <AddDateRow
-                  key={row.key}
-                  row={row}
-                  index={index}
-                  today={today}
-                  invalid={invalid?.key === row.key ? invalid.field : null}
-                  canRemove={form.rows.length > 1}
-                  messageShared={form.shareMessage}
-                  onChange={patchRow}
-                  onRemove={() => editForm({ ...form, rows: form.rows.filter((r) => r !== row) })}
-                />
-              ))}
-              <div>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    const added = emptyRow(crypto.randomUUID(), "");
-                    pendingFocusRef.current = rowFieldId(added.key, "date");
-                    editForm({ ...form, rows: [...form.rows, added] });
-                  }}
+            <div className={showChat ? drawerLayout.twoColumn : undefined}>
+              <FormChatPanel
+                chat={chat}
+                adapter={chatAdapter}
+                venueId={venueId}
+                tables={[]}
+                date={today}
+              />
+              <Stack gap="md">
+                <FilledField
+                  filled={
+                    chat.marks.isFilled("dates") ||
+                    (!form.shareMessage && chat.marks.isFilled("message"))
+                  }
+                  label={t("formChat.fields.dates")}
                 >
-                  {t("availabilitySpecial.add.addRow")}
-                </Button>
-              </div>
-              {/* "Every date" means nothing with one date. Kept while on, so removing rows down to
+                  <Stack gap="md">
+                    {form.rows.map((row, index) => (
+                      <AddDateRow
+                        key={row.key}
+                        row={row}
+                        index={index}
+                        today={today}
+                        invalid={invalid?.key === row.key ? invalid.field : null}
+                        canRemove={form.rows.length > 1}
+                        messageShared={form.shareMessage}
+                        onChange={patchRow}
+                        onRemove={() =>
+                          editForm({ ...form, rows: form.rows.filter((r) => r !== row) })
+                        }
+                      />
+                    ))}
+                  </Stack>
+                </FilledField>
+                <div>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      const added = emptyRow(crypto.randomUUID(), "");
+                      pendingFocusRef.current = rowFieldId(added.key, "date");
+                      editForm({ ...form, rows: [...form.rows, added] });
+                    }}
+                  >
+                    {t("availabilitySpecial.add.addRow")}
+                  </Button>
+                </div>
+                {/* "Every date" means nothing with one date. Kept while on, so removing rows down to
                   one never hides the only message field. */}
-              {(form.rows.length > 1 || form.shareMessage) && (
-                <Checkbox
-                  label={t("availabilitySpecial.add.shareMessage")}
-                  checked={form.shareMessage}
-                  onCheckedChange={(shareMessage) =>
-                    editForm({
-                      ...form,
-                      shareMessage,
-                      sharedMessage: form.sharedMessage || previewMessage,
-                    })
-                  }
-                />
-              )}
-              {form.shareMessage && (
-                <TextArea
-                  label={t("availabilitySpecial.add.sharedMessage")}
-                  id={SHARED_MESSAGE_ID}
-                  value={form.sharedMessage}
-                  maxLength={GUEST_MESSAGE_MAX_LENGTH}
-                  error={sharedMessageError}
-                  hint={
-                    sharedMessageError
-                      ? t("availability.close.guestMessageTooLong", {
-                          max: GUEST_MESSAGE_MAX_LENGTH,
-                        })
-                      : undefined
-                  }
-                  showOptional
-                  onChange={(e) => editForm({ ...form, sharedMessage: e.target.value })}
-                />
-              )}
-            </>
+                {(form.rows.length > 1 || form.shareMessage) && (
+                  <Checkbox
+                    label={t("availabilitySpecial.add.shareMessage")}
+                    checked={form.shareMessage}
+                    onCheckedChange={(shareMessage) =>
+                      editForm({
+                        ...form,
+                        shareMessage,
+                        sharedMessage: form.sharedMessage || previewMessage,
+                      })
+                    }
+                  />
+                )}
+                {form.shareMessage && (
+                  <FilledField
+                    filled={chat.marks.isFilled("message")}
+                    label={t("formChat.fields.message")}
+                  >
+                    <TextArea
+                      label={t("availabilitySpecial.add.sharedMessage")}
+                      id={SHARED_MESSAGE_ID}
+                      value={form.sharedMessage}
+                      maxLength={GUEST_MESSAGE_MAX_LENGTH}
+                      error={sharedMessageError}
+                      hint={
+                        sharedMessageError
+                          ? t("availability.close.guestMessageTooLong", {
+                              max: GUEST_MESSAGE_MAX_LENGTH,
+                            })
+                          : undefined
+                      }
+                      showOptional
+                      onChange={(e) => editForm({ ...form, sharedMessage: e.target.value })}
+                    />
+                  </FilledField>
+                )}
+              </Stack>
+            </div>
           ) : (
             <CloseStepTwo
               venueId={venueId}

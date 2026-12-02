@@ -4,7 +4,6 @@
   align-items: center;
   justify-content: center;
   min-height: 60vh;
-  padding-inline: var(--rialto-space-lg);
   text-align: center;
 }
 

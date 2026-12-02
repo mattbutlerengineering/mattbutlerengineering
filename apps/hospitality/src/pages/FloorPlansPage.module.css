@@ -1,22 +1,3 @@
-.container {
-  padding: var(--rialto-space-lg);
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--rialto-space-md);
-  margin-block-end: var(--rialto-space-lg);
-}
-
-/* Title block takes the row and wraps the action below it when it won't fit. */
-.header > :first-child {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
 /* Cards grid */
 .cardGrid {
   display: grid;
@@ -31,7 +12,7 @@
   border-radius: var(--rialto-radius-soft);
   border: 1px solid var(--rialto-border);
   overflow: hidden;
-  transition: box-shadow 0.15s var(--rialto-ease-precision);
+  transition: box-shadow var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .card:hover,
@@ -119,7 +100,7 @@
   top: var(--rialto-space-sm);
   right: var(--rialto-space-sm);
   opacity: 0;
-  transition: opacity 0.15s var(--rialto-ease-precision);
+  transition: opacity var(--rialto-duration-standard) var(--rialto-ease-precision);
 }
 
 .card:hover .cardActions,

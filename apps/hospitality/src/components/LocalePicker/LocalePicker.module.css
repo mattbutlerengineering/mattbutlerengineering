@@ -18,6 +18,29 @@ button.trigger {
   white-space: normal;
 }
 
+/* rialto Button wraps its children in one unstyled <span>, so the button's own gap never
+   separates the globe from the endonym. Space them on that span (#10879). */
+button.trigger > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+}
+
+/* Sidebar trigger reads like a nav row. The DropdownMenu wrapper and the div around its trigger are content-sized,
+   so both must grow before the button's width: 100% means anything. Scoped to the variant so the compact
+   header picker and the inline Retry button keep their natural width (#10879). */
+.root[data-variant="sidebar"] .row > :first-child,
+.root[data-variant="sidebar"] .row > :first-child > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.root[data-variant="sidebar"] button.trigger {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: start;
+}
+
 .error {
   display: flex;
   flex-wrap: wrap;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PHONE_QUERY, TABLET_QUERY } from "../breakpoints.js";
 
 /**
  * Three-way viewport (architecture § `hooks/useViewport.ts`): the tablet needs its own
@@ -6,9 +7,6 @@ import { useEffect, useState } from "react";
  * `useIsMobile` — state initialised from `matchMedia`, updated from `change` events.
  */
 export type Viewport = "phone" | "tablet" | "desktop";
-
-const PHONE_QUERY = "(max-width: 767px)";
-const TABLET_QUERY = "(max-width: 1024px)";
 
 function readViewport(): Viewport {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "desktop";

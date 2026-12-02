@@ -21,7 +21,7 @@ import { useReservationDisplay } from "../hooks/useReservationDisplay.js";
 import { useTables } from "../hooks/useTables.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useCreateReservation } from "../hooks/useReservations.js";
-import { useFocusAfter } from "../hooks/useFocusAfter.js";
+import { SETTLE_AFTER_RESTORE, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useStatusMessage } from "../hooks/useStatusMessage.js";
 import { describeApiError } from "../lib/describe-api-error.js";
 import { NewReservationDialog } from "../components/reservations/NewReservationDialog.js";
@@ -212,7 +212,7 @@ export function ReservationsPage() {
   const handleCreateReservation = async (reservationData: CreateReservationRequest) => {
     await createReservation(reservationData);
     closeNewReservationDialog();
-    focusAfter({ kind: "pageHeading" });
+    focusAfter({ kind: "pageHeading" }, SETTLE_AFTER_RESTORE);
   };
 
   const handleCloseNewReservation = () => {

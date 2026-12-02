@@ -7,6 +7,7 @@ import {
   Badge,
   Card,
   Divider,
+  EmptyState,
   Input,
   Pagination,
   SegmentedControl,
@@ -344,12 +345,15 @@ export function AdminPage() {
         </Text>
 
         {filteredUsers.length === 0 && (
-          <div className={styles.emptyState} aria-live="polite" role="status">
-            <Text variant="body" color="secondary">
-              {searchQuery || statusFilter !== "all"
-                ? t("admin.empty.filtered")
-                : t("admin.empty.none")}
-            </Text>
+          <div aria-live="polite" role="status">
+            <EmptyState
+              size="sm"
+              description={
+                searchQuery || statusFilter !== "all"
+                  ? t("admin.empty.filtered")
+                  : t("admin.empty.none")
+              }
+            />
           </div>
         )}
 
