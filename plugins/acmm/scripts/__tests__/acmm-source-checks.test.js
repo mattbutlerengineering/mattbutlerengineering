@@ -118,12 +118,31 @@ describe("checkInstructionSyncGate / checkInstructionRotDetection (checkCiStepAc
 });
 
 describe("checkAutoIssueGen", () => {
-  const labelArgIndex = (args) => args.indexOf("--label") + 1;
+  const labelOf = (args) => args.find((a) => a.startsWith("labels="))?.slice("labels=".length);
 
   test("acmm:auto-issue-gen is wired to this function", () => {
     const criterion = ALL_CRITERIA.find((c) => c.id === "acmm:auto-issue-gen");
     assert.equal(criterion.detection.type, "check");
     assert.equal(criterion.check, checkAutoIssueGen);
+  });
+
+  // GitHub GraphQL (and the `gh issue list` porcelain built on it) 403s from
+  // Claude Code Remote cloud sessions, so every cloud routine run hit the
+  // "unverifiable" branch below. `gh api` REST is the only path that works
+  // there — see .claude/rules/gotchas.md.
+  test("queries via `gh api` REST, not the GraphQL-backed `gh issue list`", () => {
+    let capturedArgs;
+    checkAutoIssueGen("/repo", {
+      execFileSyncFn: (_cmd, args) => {
+        capturedArgs ??= args;
+        return JSON.stringify([]);
+      },
+    });
+    assert.ok(capturedArgs.includes("api"), `expected "api" in ${JSON.stringify(capturedArgs)}`);
+    assert.ok(
+      !capturedArgs.includes("issue") && !capturedArgs.includes("list"),
+      `must not use GraphQL-backed porcelain: ${JSON.stringify(capturedArgs)}`
+    );
   });
 
   test("all three label queries throwing returns unverifiable", () => {
@@ -139,7 +158,7 @@ describe("checkAutoIssueGen", () => {
   test("a recent issue on any of the three labels passes", () => {
     const result = checkAutoIssueGen("/repo", {
       execFileSyncFn: (_cmd, args) => {
-        const label = args[labelArgIndex(args)];
+        const label = labelOf(args);
         if (label === "sentry") {
           return JSON.stringify([{ number: 1, createdAt: new Date().toISOString() }]);
         }
@@ -173,12 +192,12 @@ describe("checkAutoIssueGen", () => {
     const result = checkAutoIssueGen("/repo", {
       execFileSyncFn: (_cmd, args) =>
         JSON.stringify(
-          args[labelArgIndex(args)] === "audit"
+          labelOf(args) === "audit"
             ? [
                 {
                   number: 7,
                   createdAt: new Date().toISOString(),
-                  labels: [{ name: "acmm" }, { name: "audit" }],
+                  labels: ["acmm", "audit"],
                 },
               ]
             : []
@@ -191,14 +210,14 @@ describe("checkAutoIssueGen", () => {
     const result = checkAutoIssueGen("/repo", {
       execFileSyncFn: (_cmd, args) =>
         JSON.stringify(
-          args[labelArgIndex(args)] === "audit"
+          labelOf(args) === "audit"
             ? [
                 {
                   number: 7,
                   createdAt: new Date().toISOString(),
-                  labels: [{ name: "acmm" }, { name: "audit" }],
+                  labels: ["acmm", "audit"],
                 },
-                { number: 8, createdAt: new Date().toISOString(), labels: [{ name: "audit" }] },
+                { number: 8, createdAt: new Date().toISOString(), labels: ["audit"] },
               ]
             : []
         ),
@@ -209,7 +228,7 @@ describe("checkAutoIssueGen", () => {
   test("one label failing but another succeeding still evaluates (not unverifiable)", () => {
     const result = checkAutoIssueGen("/repo", {
       execFileSyncFn: (_cmd, args) => {
-        const label = args[labelArgIndex(args)];
+        const label = labelOf(args);
         if (label === "sentry") throw new Error("rate limited");
         if (label === "audit") {
           return JSON.stringify([{ number: 2, createdAt: new Date().toISOString() }]);

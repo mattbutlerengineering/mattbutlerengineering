@@ -135,19 +135,23 @@ export function checkAutoIssueGen(cwd, opts = {}) {
 
   for (const label of AUTOMATION_ISSUE_LABELS) {
     try {
+      // `gh issue list` is GraphQL-backed and 403s from Claude Code Remote
+      // cloud sessions (every cloud routine run); `gh api` REST does not.
       const raw = fn(
         "gh",
         [
-          "issue",
-          "list",
-          "--label",
-          label,
-          "--state",
-          "all",
-          "--json",
-          "number,createdAt,labels",
-          "--limit",
-          "100",
+          "api",
+          "--method",
+          "GET",
+          "repos/{owner}/{repo}/issues",
+          "-f",
+          `labels=${label}`,
+          "-f",
+          "state=all",
+          "-f",
+          "per_page=100",
+          "--jq",
+          '[.[] | select(has("pull_request")|not) | {number, createdAt: .created_at, labels: (.labels | map(.name))}]',
         ],
         { cwd, encoding: "utf-8", timeout: 15_000, stdio: ["pipe", "pipe", "pipe"] }
       );
@@ -155,7 +159,7 @@ export function checkAutoIssueGen(cwd, opts = {}) {
       for (const item of items) {
         // #6485: the scanner's own gap issues carry `acmm` (+ `audit`); counting
         // them would let the scanner satisfy its own criterion.
-        const isScannerOwn = (item.labels ?? []).some((l) => l.name === "acmm");
+        const isScannerOwn = (item.labels ?? []).includes("acmm");
         if (!isScannerOwn && item.createdAt && new Date(item.createdAt).getTime() >= cutoff) {
           recentNumbers.add(item.number);
         }
