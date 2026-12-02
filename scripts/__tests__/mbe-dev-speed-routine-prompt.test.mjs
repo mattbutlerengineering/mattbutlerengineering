@@ -49,7 +49,11 @@ describe("docs/routines/mbe-dev-speed.md", () => {
     // ranks on the pooled median picks a retired job (#10012's folded runs) or
     // chases a p90 tail that is only an old workflow ageing out of the window.
     expect(block).toContain("wallByRecency");
-    expect(block).toMatch(/`recent`, the same five statistics over the newest 3\.5 days/);
+    expect(block).toMatch(
+      /`recent`, the same run and queue medians and p90s over the newest 3\.5 days/
+    );
+    // The script emits no newest-window `criticalShare`; the prompt must not imply one.
+    expect(block).toContain("there is no newest-window `criticalShare`");
     expect(block).toContain("the 10 jobs with the largest `recent.runP50`");
     expect(block).toContain("any job whose `recent.queueP50` is over 5 minutes");
     expect(block).toMatch(/`recent\.n` is 0[\s\S]*never a bottleneck row/);
