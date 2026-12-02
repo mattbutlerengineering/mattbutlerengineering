@@ -84,8 +84,7 @@ export function AddTableDialog({
     }
   };
 
-  const validationError =
-    errors.name?.message ?? errors.capacity?.message ?? errors.minCovers?.message ?? error;
+  const submitError = error;
 
   // Escape, backdrop and the close affordance must not abandon an in-flight create.
   const handleClose = () => {
@@ -110,9 +109,9 @@ export function AddTableDialog({
         </>
       }
     >
-      {validationError && (
+      {submitError && (
         <div role="alert" aria-live="assertive" className={styles.errorBanner}>
-          {validationError}
+          {submitError}
         </div>
       )}
 
@@ -126,6 +125,8 @@ export function AddTableDialog({
             type="text"
             placeholder={t("floorPlan.addTableDialog.placeholder")}
             disabled={isSubmitting}
+            error={!!errors.name}
+            hint={errors.name?.message}
             {...register("name", {
               validate: (value) =>
                 value.trim().length > 0 || t("floorPlan.addTableDialog.nameRequired"),
@@ -143,6 +144,8 @@ export function AddTableDialog({
               type="number"
               min={1}
               disabled={isSubmitting}
+              error={!!errors.capacity}
+              hint={errors.capacity?.message}
               {...register("capacity", {
                 valueAsNumber: true,
                 min: { value: 1, message: t("floorPlan.addTableDialog.capacityMin") },
@@ -159,6 +162,8 @@ export function AddTableDialog({
               type="number"
               min={1}
               disabled={isSubmitting}
+              error={!!errors.minCovers}
+              hint={errors.minCovers?.message}
               {...register("minCovers", {
                 valueAsNumber: true,
                 min: { value: 1, message: t("floorPlan.addTableDialog.minCoversMin") },

@@ -171,9 +171,6 @@ export function EditReservationDrawer({
     }
   };
 
-  const validationError =
-    errors.partySize?.message ?? errors.startTime?.message ?? errors.endTime?.message;
-
   // A save in flight can only be left when it ends: closing now would hide a failure.
   const dismiss = () => {
     if (!isLoading) onClose();
@@ -217,8 +214,6 @@ export function EditReservationDrawer({
               </>
             )}
 
-            {validationError && <div className={styles.errorBanner}>{validationError}</div>}
-
             <Stack gap="md">
               <div className={styles.fieldRow}>
                 <div style={{ flex: 1 }}>
@@ -227,6 +222,8 @@ export function EditReservationDrawer({
                       label={t("timeline.edit.startTime")}
                       type="time"
                       disabled={isLoading}
+                      error={!!errors.startTime}
+                      hint={errors.startTime?.message}
                       {...register("startTime", {
                         required: t("timeline.edit.timesRequired"),
                       })}
@@ -239,6 +236,8 @@ export function EditReservationDrawer({
                       label={t("timeline.edit.endTime")}
                       type="time"
                       disabled={isLoading}
+                      error={!!errors.endTime}
+                      hint={errors.endTime?.message}
                       {...register("endTime", {
                         required: t("timeline.edit.timesRequired"),
                         validate: (value) =>
@@ -260,6 +259,8 @@ export function EditReservationDrawer({
                   type="number"
                   min={1}
                   disabled={isLoading}
+                  error={!!errors.partySize}
+                  hint={errors.partySize?.message}
                   {...register("partySize", {
                     validate: (value) => partySizeError(value, t),
                   })}

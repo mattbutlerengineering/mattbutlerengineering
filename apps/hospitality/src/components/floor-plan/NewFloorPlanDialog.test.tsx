@@ -52,6 +52,20 @@ describe("NewFloorPlanDialog", () => {
     });
   });
 
+  it("marks the invalid field aria-invalid and describes it by the error message", async () => {
+    const { container } = render(<NewFloorPlanDialog {...defaultProps} />);
+    const input = screen.getByLabelText(/Name/);
+    await userEvent.type(input, "  ");
+    const form = container.querySelector("form")!;
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(input).toHaveAttribute("aria-invalid", "true");
+    });
+    const describedBy = input.getAttribute("aria-describedby");
+    expect(describedBy).toBeTruthy();
+    expect(document.getElementById(describedBy!)).toHaveTextContent("Floor plan name is required.");
+  });
+
   it("defaults to Blank at Cozy, so an untouched picker creates today's empty plan", async () => {
     const mockFloorPlan = { id: "fp-1", name: "Main Dining" };
     defaultProps.onCreate.mockResolvedValue(mockFloorPlan);

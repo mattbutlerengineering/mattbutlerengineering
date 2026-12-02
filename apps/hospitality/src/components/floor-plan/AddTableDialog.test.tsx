@@ -98,6 +98,20 @@ describe("AddTableDialog", () => {
     });
   });
 
+  it("marks the invalid field aria-invalid and describes it by the error message", async () => {
+    const { container } = render(<AddTableDialog {...defaultProps} />);
+    const input = screen.getByLabelText(/Table Name/);
+    await userEvent.type(input, "  ");
+    const form = container.querySelector("form")!;
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(input).toHaveAttribute("aria-invalid", "true");
+    });
+    const describedBy = input.getAttribute("aria-describedby");
+    expect(describedBy).toBeTruthy();
+    expect(document.getElementById(describedBy!)).toHaveTextContent("Table name is required.");
+  });
+
   it("submits with correct data for rectangle shape", async () => {
     render(<AddTableDialog {...defaultProps} />);
     await userEvent.type(screen.getByLabelText(/Table Name/), "Table 1");

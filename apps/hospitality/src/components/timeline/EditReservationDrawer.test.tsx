@@ -192,6 +192,22 @@ describe("EditReservationDrawer", () => {
     expect(input.value).toBe("6");
   });
 
+  it("marks an invalid party size aria-invalid and announces the error via role=alert", async () => {
+    render(<EditReservationDrawer {...defaultProps} />);
+    const input = screen.getByLabelText("Party Size") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => {
+      expect(input).toHaveAttribute("aria-invalid", "true");
+    });
+    const describedBy = input.getAttribute("aria-describedby");
+    expect(describedBy).toBeTruthy();
+    const errorEl = document.getElementById(describedBy!)!;
+    expect(errorEl).toHaveAttribute("role", "alert");
+    expect(defaultProps.onSave).not.toHaveBeenCalled();
+  });
+
   it("should allow changing notes", () => {
     render(<EditReservationDrawer {...defaultProps} />);
     const textarea = screen.getByLabelText("Notes") as HTMLTextAreaElement;
@@ -404,12 +420,17 @@ describe("EditReservationDrawer", () => {
 
     it("keeps form validation on its own line: a bad party size never shows the failure banner", async () => {
       render(<EditReservationDrawer {...defaultProps} />);
-      fireEvent.change(screen.getByLabelText("Party Size"), { target: { value: "0" } });
+      const input = screen.getByLabelText("Party Size") as HTMLInputElement;
+      fireEvent.change(input, { target: { value: "0" } });
 
       fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
-      expect(await screen.findByText("Party size must be a positive number.")).toBeInTheDocument();
-      expect(screen.queryByRole("alert")).toBeNull();
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Party size must be a positive number.");
+      // The field's own alert, not the "Changes not saved." failure banner.
+      expect(alert.textContent?.startsWith("Changes not saved.")).toBe(false);
+      expect(input).toHaveAttribute("aria-invalid", "true");
+      expect(input.getAttribute("aria-describedby")).toBe(alert.id);
       expect(defaultProps.onSave).not.toHaveBeenCalled();
     });
   });
