@@ -16,14 +16,20 @@
  *   wallByRecency  the same for the newest days/2 of the sample and for
  *               everything older, so a tail that has stopped being produced is
  *               visible instead of smeared across the window
- *   jobs     per job: median and p90 run time and queue wait, critical-path share
+ *   jobs     per job: median and p90 run time and queue wait, critical-path
+ *               share, and the same p90s over the newest days/2, for the same
+ *               reason `wallByRecency` exists
  *   backlog  median queue wait of jobs created in the last hour
  *   deploys  merge -> deployed lead time and failures, from the deploy JOB
  * Verdict mode prints the same job row for runs created after a merge, for the
  * target job and one control job.
  *
  * Not measured: turbo cache hit or miss per job. That needs a log download per
- * job; a cache-miss tail shows here as a p90 far above the median.
+ * job; a cache-miss tail shows here as a p90 far above the median. A p90 far
+ * above the median has a second cause, though, and the two are not
+ * distinguishable from the pooled figure: a job set that has since been
+ * retired keeps owning the p90 for the rest of the window. Read the `newest`
+ * columns before treating one as a live cost (#10009).
  */
 import { fileURLToPath } from "node:url";
 import { gh, ghPaged, percentile, selectGateSample } from "./collect-sdlc-speed.mjs";
@@ -78,20 +84,58 @@ export function criticalChain(jobs) {
 }
 
 /**
+ * The boundary `wallByRecency` and `summarizeJobs` both split the sample on.
+ * `cutoffDays` is returned unrounded, and rounded only where it is rendered: a
+ * rounded field would let the header state a cut the filter did not apply for a
+ * fractional `--days` (0.5 would label a 0.25 d boundary as 0.3 d).
+ *
+ * @param {number} now epoch ms the window ends at
+ * @param {number} days the `--days` the sample was requested over
+ * @returns {{ cutoffDays: number, cutoff: number }}
+ */
+function recencyCut(now, days) {
+  const cutoffDays = days / 2;
+  return { cutoffDays, cutoff: now - cutoffDays * 86_400_000 };
+}
+
+/** Run and queue percentiles over one set of observations of a single job. */
+const jobStats = (run, queue) => ({
+  n: run.length,
+  runP50: percentile(run, 50),
+  runP90: percentile(run, 90),
+  queueP50: percentile(queue, 50),
+  queueP90: percentile(queue, 90),
+});
+
+/**
  * @param {Array<{ run: object, jobs: object[] }>} runs
+ * @param {{ now: number, days: number } | null} window when given, each row
+ *   also carries `recent`: the same statistics over the newest `days/2` of the
+ *   sample. Without it a job's p90 cannot say whether its tail is still being
+ *   produced, so a retired job set reads as a live cost (#10009).
  * @returns per-job rows, largest median run time first
  */
-export function summarizeJobs(runs) {
+export function summarizeJobs(runs, window = null) {
+  const cutoff = window ? recencyCut(window.now, window.days).cutoff : null;
   const byName = new Map();
-  for (const { jobs } of runs) {
+  for (const { run, jobs } of runs) {
     const critical = new Set(criticalChain(jobs).map((j) => j.name));
+    const isRecent = cutoff !== null && ms(run?.created_at) >= cutoff;
     for (const job of jobs) {
       const t = jobTimes(job);
       if (!t) continue;
-      const prev = byName.get(t.name) ?? { run: [], queue: [], critical: 0 };
+      const prev = byName.get(t.name) ?? {
+        run: [],
+        queue: [],
+        recentRun: [],
+        recentQueue: [],
+        critical: 0,
+      };
       byName.set(t.name, {
         run: [...prev.run, t.runMin],
         queue: [...prev.queue, t.queueMin],
+        recentRun: isRecent ? [...prev.recentRun, t.runMin] : prev.recentRun,
+        recentQueue: isRecent ? [...prev.recentQueue, t.queueMin] : prev.recentQueue,
         critical: prev.critical + (critical.has(t.name) ? 1 : 0),
       });
     }
@@ -99,12 +143,9 @@ export function summarizeJobs(runs) {
   return [...byName]
     .map(([name, v]) => ({
       name,
-      n: v.run.length,
-      runP50: percentile(v.run, 50),
-      runP90: percentile(v.run, 90),
-      queueP50: percentile(v.queue, 50),
-      queueP90: percentile(v.queue, 90),
+      ...jobStats(v.run, v.queue),
       criticalShare: round2(v.critical / v.run.length),
+      ...(cutoff === null ? {} : { recent: jobStats(v.recentRun, v.recentQueue) }),
     }))
     .sort((a, b) => b.runP50 - a.runP50 || (a.name < b.name ? -1 : 1));
 }
@@ -164,11 +205,7 @@ export function attributeWall(runs) {
  *   earlier: ReturnType<typeof attributeWall> }}
  */
 export function wallByRecency(runs, now, days) {
-  // Returned unrounded, and rounded only where it is rendered: a rounded field
-  // would let the header state a cut the filter did not apply for a fractional
-  // `--days` (0.5 would label a 0.25 d boundary as 0.3 d).
-  const cutoffDays = days / 2;
-  const cutoff = now - cutoffDays * 86_400_000;
+  const { cutoffDays, cutoff } = recencyCut(now, days);
   const isRecent = ({ run }) => ms(run?.created_at) >= cutoff;
   return {
     cutoffDays,
@@ -277,9 +314,12 @@ export function renderMarkdown({ days, wall, wallByRecency: byRecency, jobs, bac
     `backlog now: median queue ${backlog.medianQueueMin}m over ${backlog.jobs} jobs`,
     deployLine,
   ];
+  // Each p90 sits next to the same p90 over the newest side of the window, so a
+  // tail that has stopped being produced cannot be read as a live cost.
+  const newest = (j, key) => (j.recent ? j.recent[key] : "-");
   const rows = jobs.map(
     (j, i) =>
-      `| ${i + 1} | ${j.name} | ${j.runP50} | ${j.runP90} | ${j.queueP50} | ${j.queueP90} | ${pct(j.criticalShare)} | ${j.n} |`
+      `| ${i + 1} | ${j.name} | ${j.runP50} | ${j.runP90} | ${newest(j, "runP90")} | ${j.queueP50} | ${j.queueP90} | ${newest(j, "queueP90")} | ${pct(j.criticalShare)} | ${j.n} | ${newest(j, "n")} |`
   );
   const failures = Object.entries(deploys?.failuresByStep ?? {}).map(
     ([step, n]) => `- deploy failure: ${step} ×${n}`
@@ -287,8 +327,8 @@ export function renderMarkdown({ days, wall, wallByRecency: byRecency, jobs, bac
   return [
     ...head,
     "",
-    "| Rank | Job | Median run (m) | p90 run (m) | Median queue (m) | p90 queue (m) | Critical path | n |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Rank | Job | Median run (m) | p90 run (m) | p90 run newest (m) | Median queue (m) | p90 queue (m) | p90 queue newest (m) | Critical path | n | n newest |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...rows,
     ...(failures.length ? ["", ...failures] : []),
     "",
@@ -347,7 +387,7 @@ function main(argv) {
     listedRuns: listed.length,
     wall: attributeWall(sampled),
     wallByRecency: wallByRecency(sampled, now.getTime(), days),
-    jobs: summarizeJobs(sampled),
+    jobs: summarizeJobs(sampled, { now: now.getTime(), days }),
     backlog: backlogNow(liveJobs, now),
     deploys: summarizeDeploys(deployRuns, now),
   };
