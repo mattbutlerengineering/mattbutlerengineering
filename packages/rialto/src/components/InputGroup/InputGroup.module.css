@@ -18,11 +18,12 @@
   max-inline-size: 100%;
 }
 
-/* Text fields take the leftover. 8rem is a usable basis; min-inline-size 0
-   lets the native input drop its intrinsic minimum when the row is tighter
-   than that. */
+/* Text fields stay content-sized and shrink when the row is tight.
+   min-inline-size 0 lets the native input drop its intrinsic minimum.
+   They do not grow: an explicit group width keeps the field at its text,
+   which is what the input-with-button story records. */
 .group > :global(div):has(:global(input)) {
-  flex: 1 1 8rem;
+  flex: 0 1 auto;
   min-inline-size: 0;
   max-inline-size: 100%;
 }
