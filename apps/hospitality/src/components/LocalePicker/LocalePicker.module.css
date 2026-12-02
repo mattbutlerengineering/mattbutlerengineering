@@ -18,6 +18,14 @@ button.trigger {
   white-space: normal;
 }
 
+/* Sidebar trigger reads like a nav row. Scoped to the variant and the trigger so the compact
+   header picker and the inline Retry button keep their natural width (#10879). */
+.root[data-variant="sidebar"] button.trigger {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: start;
+}
+
 .error {
   display: flex;
   flex-wrap: wrap;

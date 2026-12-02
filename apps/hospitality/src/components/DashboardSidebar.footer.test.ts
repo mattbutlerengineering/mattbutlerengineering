@@ -16,9 +16,19 @@ describe("sidebar footer controls", () => {
   const picker = read("./LocalePicker/LocalePicker.module.css");
 
   it("start-aligns every footer button instead of centring its label", () => {
-    const footerButtons = rule(sidebar, ".footer button");
+    const footerButtons = rule(sidebar, ".footer > button");
     expect(footerButtons).toMatch(/justify-content:\s*flex-start/);
     expect(footerButtons).toMatch(/width:\s*100%/);
+  });
+
+  it("does not restyle descendant buttons such as the feedback dialog actions", () => {
+    expect(rule(sidebar, ".footer button")).toBe("");
+  });
+
+  it("start-aligns the sidebar language trigger without touching Retry or compact", () => {
+    const trigger = rule(picker, '.root[data-variant="sidebar"] button.trigger');
+    expect(trigger).toMatch(/justify-content:\s*flex-start/);
+    expect(trigger).toMatch(/width:\s*100%/);
   });
 
   it("gives the language globe a clear gap before the endonym", () => {
