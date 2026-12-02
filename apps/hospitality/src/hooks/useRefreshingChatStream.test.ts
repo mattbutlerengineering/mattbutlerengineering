@@ -131,6 +131,19 @@ describe("navigateAfterConfirm", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it("does not navigate when the tool reports its own failure", async () => {
+    const navigate = vi.fn();
+    const stream = navigateAfterConfirm(
+      () => lines({ type: "tool_status", tool: "close_dates", status: "complete", failed: true }),
+      navigate,
+      () => "/"
+    );
+
+    await drain(stream({ url: "/agent", body: confirm("close_dates") }));
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("does not navigate when the stream fails part way", async () => {
     const navigate = vi.fn();
     const failing = async function* () {

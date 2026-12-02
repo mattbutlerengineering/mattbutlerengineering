@@ -63,7 +63,7 @@ export function navigateAfterConfirm(
     for await (const line of stream(request)) {
       if (action) {
         if (field(line, "type") === "tool_status" && field(line, "tool") === action.toolName) {
-          completed ||= field(line, "status") === "complete";
+          completed ||= field(line, "status") === "complete" && field(line, "failed") !== true;
         }
         if (
           field(line, "type") === "permission_denied" &&
