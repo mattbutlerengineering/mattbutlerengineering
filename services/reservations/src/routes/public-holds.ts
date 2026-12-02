@@ -13,6 +13,7 @@ import {
   resolveGuestNoticeLocale,
 } from "@mbe/types";
 import { randomUUID } from "crypto";
+import { validateDateString } from "@mbe/database";
 import { generateManageToken } from "./public-reservations.js";
 import { withoutGuestLink } from "../services/serializers.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
@@ -133,6 +134,16 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
       },
       async (request, reply, { venueId }) => {
         const { date, startTime, partySize } = request.body;
+        // `publicHoldBodyJsonSchema`'s `date` is Ajv's shape-only pattern
+        // (YYYY-MM-DD), which also matches a day the calendar does not have
+        // (e.g. "2026-02-31"). Reject that here, before `holdService.create`
+        // builds `new Date(date)`, which silently rolls such a date into the
+        // next real day instead of throwing — letting a hold persist against
+        // a day its own availability check never ran.
+        const dateResult = validateDateString(date);
+        if (!dateResult.valid) {
+          return reply.status(400).send(createProblemDetails(400, "Bad Request", dateResult.error));
+        }
         const ip = request.ip;
         const sessionId = randomUUID();
         const result = await holdService.create(
