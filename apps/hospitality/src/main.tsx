@@ -23,6 +23,10 @@ import { FloorPlansRedirect } from "./components/availability/FloorPlansRedirect
 import { SetupRedirect } from "./components/availability/SetupRedirect.js";
 import { NOT_FOUND_ROUTE_HANDLE } from "./hooks/useIsNotFoundRoute.js";
 import { identitySheetRoutes } from "./resource-identity/identity-sheet-route.js";
+import { installStaleChunkReload } from "./lib/reload-on-stale-chunk.js";
+
+// Before anything lazy loads: a tab opened before a deploy must recover from dead chunk hashes.
+installStaleChunkReload();
 
 initSentry({
   appName: "hospitality",
