@@ -1295,3 +1295,38 @@ A second finding on the same branch — this PR's own `Build` job failing `pnpm 
 **Sentry triage:** skipped — stored MCP access token expired, needs re-authorization (not a repo-fixable regression)
 **Skill proposals:** n/a (Tuesday; weekly session-log analysis runs Fridays)
 **Threshold notes:** auto-tuner applied 3 adjustments from the 48h verification pass — `ci-fix` threshold 1.322→1.297 (high-fp-rate), `bug` threshold 0.9→0.853 (high-fp-rate), `ci.ci_pass_rate_drop` 6→6.5 (regression-false-positive). No manual loosening needed beyond this.
+
+## 2026-12-02 — progress-tracker
+
+### Metrics
+
+| Metric                                             | Value                                                                                                                                                                                                       |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Created (7d, audit+ci-fix)                         | 140                                                                                                                                                                                                         |
+| Closed (7d, audit+ci-fix)                          | 131                                                                                                                                                                                                         |
+| Closure Rate                                       | 93.6% — green                                                                                                                                                                                               |
+| Time-to-Close (mean)                               | ~26.0h — yellow (just over the 24h green line)                                                                                                                                                              |
+| Agent Success (queue telemetry, 7d, n=299 claimed) | 298/299 merged (99.7%); review verdicts: 255 pass / 3 flag / 41 no-verdict-comment                                                                                                                          |
+| CI Pass (main, last 20 runs, skipped excluded)     | 11/12 = 91.7% — yellow                                                                                                                                                                                      |
+| Queue (ready)                                      | 5 — yellow (boundary); 4 of 5 carry explicit unmet preconditions (#9834, #9704, #9670 date/streak-gated; #10536 is this loop's own regression-tracking issue, see below), so the truly open backlog is thin |
+| Stale (ready>7d)                                   | 0 — green (oldest ready issue is ~6.3d old)                                                                                                                                                                 |
+| Blocked (agent-failed)                             | 0 — green                                                                                                                                                                                                   |
+| Skipped (agent-skip)                               | 0 — green                                                                                                                                                                                                   |
+| Daily Spend (attributed)                           | $0 today via recordSpend (no `mbe agent run`/`eval` sessions yet today)                                                                                                                                     |
+| 7d Spend (attributed)                              | $1.82 via recordSpend (5 sessions) + 848,371 tokens across 4 queue-worker sessions with cost_usd unknown (#5885 gap persists); 295 queue-telemetry rows this window carry no usage at all                   |
+| Cost/Issue                                         | unknown — most queue-worker rows have no cost_usd                                                                                                                                                           |
+
+### Patterns
+
+- **implement-queue iteration this run (mbe-evening):** 0 of the 5 `ready` issues were independently claimable — #10866 collides on `special-dates-chat-adapter.ts` with open PR #10862 (same file); #9834/#9704/#9670 all state explicit unmet preconditions in their bodies ("do not start before" / date-gated / streak-gated); #10536 is this loop's own `queueEfficiency` regression-tracking issue, left for `/optimize-implement-queue`'s fix-protocol rather than claimed generically. Promoted 1 stateless candidate instead (#10804, dependency-freshness bump) after judging the 11 other stateless candidates (`#10867`–`#10878`) to be one systemic flaky-E2E root cause (identical branch set, overlapping first/last-seen window on 2026-12-01) rather than 11 independent fixes — mechanically promoting 3 of them risked 3 workers chasing the same root cause. Flagging this cluster for a human/dedicated-investigation pass rather than fragmenting it.
+- **Review coverage regression (#10536, still open):** `review_coverage_trend` dropped from 0.583 baseline to 0.348 (−0.235, high severity) per a prior optimize-implement-queue run. This run's own queue-telemetry sample (41/299 rows with no verdict comment, ~14%) is directional evidence of the same gap, not a recomputation of the sensor's own metric — root cause still needs the dedicated investigation #10536 asks for.
+- **Open PR backlog carried 3 pre-existing PRs into this iteration's gate** (none opened by this run): #10862 (hospitality chat-fills-forms, closes the #10857 chain) came back `flag` (score 6/10) from the universal reviewer — two substantiated chat-validation gaps (special-dates single-row shared-message bug reaching the saved guest message; close-dialog incomplete-`when` not refused at chat level) — now in retry per the gate's one-retry policy. #10886 (mbe-dev-speed tooling, no linked issue) and #10882 (Cursor-agent rialto fix, `tier:sensitive`, no tracking issue) are both foreign to this driver (no issue closed, or a different automation) and green; left for a human `/ship-pr` pass rather than gated/merged here, to keep this run inside its "≤3 ready issues" scope.
+
+### Recommendations
+
+- Root-cause #10536 (`review_coverage_trend`) before it recurs — this run's own no-verdict-comment rate is consistent with the regression and worth cross-referencing once the dedicated investigation runs.
+- Consider splitting the `#10867`–`#10878` flaky-E2E cluster into one root-cause issue + explicit duplicates, rather than leaving 11 same-symptom issues stateless indefinitely — a future promote pass will hit the same ambiguity.
+
+### Skipped Issues
+
+0 `agent-skip` issues open.
