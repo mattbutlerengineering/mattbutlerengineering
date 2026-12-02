@@ -3,6 +3,10 @@
   flex-direction: column;
   gap: var(--rialto-space-xl);
   max-width: 720px;
+  /* 768px with the sidebar open leaves this column under 30rem. A viewport
+     query never fires there, and Select's 200px trigger then covers the
+     ID number field. */
+  container-type: inline-size;
 }
 
 .panel {
@@ -21,9 +25,40 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--rialto-space-lg);
+  align-items: start;
+}
+
+.fieldGrid > * {
+  min-inline-size: 0;
+}
+
+/* Select is inline-flex, so its label sits on the line-box baseline a few
+   pixels below Input. A flex cell lines them up, and the trigger fills the
+   cell instead of overflowing its 200px minimum. */
+.idType {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.idType > :first-child {
+  flex: 1 1 auto;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.idType [role="combobox"] {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  inline-size: 100%;
 }
 
 @media (max-width: 30rem) {
+  .fieldGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 30rem) {
   .fieldGrid {
     grid-template-columns: minmax(0, 1fr);
   }

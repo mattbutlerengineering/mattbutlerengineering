@@ -19,6 +19,19 @@ describe("example layout contracts", () => {
     expect(query).toMatch(/\.layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
   });
 
+  it("stacks guest-checkin identity fields from the column width and keeps the select inside its cell", () => {
+    const css = read("GuestCheckinExamplePage.module.css");
+    expect(css).toMatch(/\.checkin\s*\{[^}]*container-type:\s*inline-size/);
+    const query = /@container\s*\(max-width:\s*30rem\)\s*\{([\s\S]*?)\n\}/.exec(css)?.[1];
+    expect(query).toMatch(/\.fieldGrid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    // Select is inline-flex with a 200px trigger. A flex cell lines its label
+    // up with Input, and the trigger fills the cell instead of painting over it.
+    expect(css).toMatch(/\.idType\s*\{[^}]*display:\s*flex/);
+    expect(css).toMatch(/\.idType > :first-child\s*\{[^}]*inline-size:\s*100%/);
+    expect(css).toMatch(/\.idType \[role="combobox"\]\s*\{[^}]*min-inline-size:\s*0/);
+    expect(css).toMatch(/\.idType \[role="combobox"\]\s*\{[^}]*inline-size:\s*100%/);
+  });
+
   it("stacks booking-wizard dates from the wizard's own width and stretches each field", () => {
     const css = read("BookingWizardExamplePage.module.css");
     expect(css).toMatch(/\.wizard\s*\{[^}]*container-type:\s*inline-size/);

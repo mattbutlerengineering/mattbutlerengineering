@@ -251,7 +251,7 @@ function IdentityStep({
   return (
     <Stack gap="lg">
       <div className={styles.fieldGrid}>
-        <div>
+        <div className={styles.idType}>
           <Select
             label="ID type"
             options={ID_TYPES}
