@@ -1,11 +1,60 @@
 .group {
   display: inline-flex;
   align-items: stretch;
+  /* Shrink-wrap to the controls. A column Stack stretches cross-size, which
+     would otherwise hand the row the whole column and grow the field on a
+     wide page. max-inline-size caps that wrap at the container so a narrow
+     column flexes the children instead of painting past the edge. */
+  align-self: flex-start;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  min-inline-size: 0;
 }
 
 /* Strip border-radius from all children */
 .group > * {
   border-radius: 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+/* Text fields take the leftover. 8rem is a usable basis; min-inline-size 0
+   lets the native input drop its intrinsic minimum when the row is tighter
+   than that. */
+.group > :global(div):has(:global(input)) {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.group :global(input) {
+  min-inline-size: 0;
+}
+
+/* Select's trigger is min-width 200px. That floor, beside a button that
+   cannot shrink, reduces the field to a stub and pushes the button out of
+   the column. Prefer 200px, but shrink ahead of the field (8× vs 1×) down
+   to the label so a narrow row keeps the field usable. */
+.group > :global(div):has(:global(button[role="combobox"])) {
+  flex: 0 8 200px;
+  /* Specified size, not only a flex basis: a shrink-wrapped row sizes to
+     each child's max-content, and a flex basis does not count. 200px keeps
+     the desktop floor; min-inline-size lets a narrow row fall back to the label. */
+  inline-size: 200px;
+  min-inline-size: max-content;
+  max-inline-size: min(200px, 100%);
+}
+
+.group :global(button[role="combobox"]) {
+  min-inline-size: 0;
+  inline-size: 100%;
+  max-inline-size: 100%;
+}
+
+/* The action keeps its label. */
+.group > :global(button) {
+  flex: 0 0 auto;
+  min-inline-size: max-content;
 }
 
 /* Restore start-radius on first child */
