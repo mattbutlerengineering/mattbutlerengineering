@@ -17,24 +17,39 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--rialto-space-xs);
-  padding: var(--rialto-space-sm);
+  gap: var(--rialto-space-md);
+  padding: var(--rialto-space-md);
 }
 
+/* The person's message: a lifted chip, set apart by shadow rather than a border. */
 .userMessage {
   align-self: flex-end;
   background: var(--rialto-surface-elevated);
+  box-shadow: var(--rialto-shadow-xs);
   border-radius: var(--rialto-radius-soft);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   max-width: 80%;
+  line-height: var(--rialto-leading-normal);
 }
 
+/* The assistant's reply: sits on the page. Its words get a quiet recessed bubble and any
+   components it shows (reservations, guests, stats) stack below at full width, so a list is
+   never squeezed inside a text bubble. */
 .assistantMessage {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+  max-width: min(100%, 44rem);
+  line-height: var(--rialto-leading-normal);
+}
+
+.assistantMessage > .messageText {
   align-self: flex-start;
   background: var(--rialto-surface-recessed);
   border-radius: var(--rialto-radius-soft);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
-  max-width: 80%;
+  max-width: 100%;
 }
 
 .messageText {
@@ -50,7 +65,7 @@
 
 .suggestions {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--rialto-space-xs);
   margin-block-start: auto;
@@ -71,6 +86,7 @@
 
 .suggestion:hover {
   border-color: var(--rialto-border-strong);
+  box-shadow: var(--rialto-shadow-xs);
 }
 
 .suggestion:focus-visible {
@@ -80,18 +96,75 @@
 
 .loading {
   align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-2xs);
   color: var(--rialto-text-tertiary);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
+}
+
+/* Three dots that rise in turn while the reply is on its way. Under reduced motion they sit
+   still and the label carries the state. */
+.dot {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: var(--rialto-radius-round);
+  background: currentColor;
+  opacity: 0.45;
+  animation: dotRise var(--rialto-duration-cinematic) var(--rialto-ease-smooth) infinite;
+}
+
+.dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes dotRise {
+  0%,
+  60%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    animation: none;
+  }
+}
+
+/* A tool the agent is running: a small chip, so it reads as a step and not as a stray line. */
+.toolStatus {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rialto-space-xs);
+  background: var(--rialto-surface-recessed);
+  color: var(--rialto-text-secondary);
+  border-radius: var(--rialto-radius-round);
+  padding: var(--rialto-space-2xs) var(--rialto-space-sm);
+  font-size: var(--rialto-text-xs);
+  text-transform: capitalize;
 }
 
 .confirmBar {
   display: flex;
   flex-direction: column;
   gap: var(--rialto-space-xs);
-  padding: var(--rialto-space-sm);
+  margin-inline: var(--rialto-space-md);
+  padding: var(--rialto-space-sm) var(--rialto-space-md);
   background: var(--rialto-surface-elevated);
-  border-top: 1px solid var(--rialto-border);
-  border-bottom: 1px solid var(--rialto-border);
+  border-radius: var(--rialto-radius-soft);
+  box-shadow: var(--rialto-shadow-sm);
+  border-inline-start: 3px solid var(--rialto-accent);
 }
 
 .confirmLabel {
@@ -146,9 +219,9 @@
 
 .inputBar {
   display: flex;
+  align-items: flex-end;
   gap: var(--rialto-space-xs);
-  padding: var(--rialto-space-sm);
-  border-top: 1px solid var(--rialto-border);
+  padding: var(--rialto-space-sm) var(--rialto-space-md) var(--rialto-space-md);
 }
 
 .input {
@@ -165,6 +238,7 @@
 
 .input:focus {
   outline: var(--rialto-focus-ring-width) solid transparent;
+  border-color: transparent;
   box-shadow: var(--rialto-shadow-focus);
 }
 
@@ -186,11 +260,15 @@
   cursor: not-allowed;
 }
 
+/* What the agent shows (a reservation list, guests, a stat) sits on its own lifted surface. */
 .elements {
   display: flex;
   flex-direction: column;
-  gap: var(--rialto-space-xs);
-  margin-top: var(--rialto-space-xs);
+  gap: var(--rialto-space-sm);
+  padding: var(--rialto-space-sm) var(--rialto-space-md);
+  background: var(--rialto-surface-elevated);
+  border-radius: var(--rialto-radius-soft);
+  box-shadow: var(--rialto-shadow-sm);
 }
 
 .elementCard {
