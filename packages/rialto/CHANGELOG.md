@@ -1,5 +1,13 @@
 # @mattbutlerengineering/rialto
 
+## 3.2.2
+
+### Patch Changes
+
+- [#10900](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10900) [`7f84091`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/7f8409115e8cb8ec2438171b8af7eca16b3f560c) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel looks calmer. The assistant's words sit in a quiet bubble and its components stack below on one lifted card. The user's message is a lifted chip. Loading shows three animated dots (still under `prefers-reduced-motion`), a running tool shows as a chip, the confirm bar is a card with an accent edge, and the input no longer shows a doubled focus outline.
+
+- [#10882](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10882) [`1b0c8cf`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/1b0c8cf0a10a7e958870df3ab28079502de5ea5c) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - InputGroup stays inside a narrow column. A joined Select still prefers 200px when the row has room and shrinks to its label when it does not, so the text field keeps a usable width and the button no longer paints past the container.
+
 ## 3.2.1
 
 ### Patch Changes
