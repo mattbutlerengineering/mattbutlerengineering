@@ -264,7 +264,63 @@ describe("buildAgentSystemPrompt", () => {
     it("headline counts as Stat, tags as Tag, other lists as Table", () => {
       expect(lineFor("Stat")).toMatch(/counts/i);
       expect(lineFor("Tag")).toMatch(/dietary/i);
-      expect(lineFor("Table")).toMatch(/other lists/i);
+      expect(prompt).toMatch(/Any other lists: show them as a Table/);
+    });
+
+    // #10899: every resource the agent can read has a named catalog element, so it
+    // does not fall back to prose or a generic Table.
+    it("menus from list_menus or get_menu as a Card, items as DataList rows, sold out as Badge", () => {
+      const line = lineFor("Card");
+      expect(line).toMatch(/list_menus/);
+      expect(line).toMatch(/get_menu/);
+      expect(line).toMatch(/DataList/);
+      expect(line).toMatch(/sold.out[^.]*Badge/i);
+    });
+
+    it("floor plans from list_floor_plans as a DataList with the active plan flagged", () => {
+      const line = prompt.split("\n").find((l) => /list_floor_plans.*as a DataList/.test(l)) ?? "";
+      expect(line).toMatch(/active[^.]*Badge/i);
+    });
+
+    it("closures and the waitlist as a Table", () => {
+      const lines = prompt.split("\n").filter((l) => showsAs(l, "Table"));
+      expect(lines.some((l) => /list_closures/.test(l))).toBe(true);
+      expect(lines.some((l) => /list_waitlist/.test(l))).toBe(true);
+    });
+
+    it("tonight's changes and venue settings as a DataList", () => {
+      const lines = prompt.split("\n").filter((l) => showsAs(l, "DataList"));
+      expect(lines.some((l) => /list_tonight_changes/.test(l))).toBe(true);
+      expect(lines.some((l) => /get_venue_settings/.test(l))).toBe(true);
+    });
+
+    it("a deposit as a Card with a status Badge, never repeating payment details", () => {
+      const line = prompt.split("\n").find((l) => /get_deposit_status.*as a Card/.test(l)) ?? "";
+      expect(line).toMatch(/status[^.]*Badge/i);
+      expect(line).toMatch(/never [^.]*payment or card detail/i);
+    });
+
+    it("lapsing guests from list_lapsing_guests as GuestCards, keeping the privacy rule", () => {
+      const line =
+        prompt.split("\n").find((l) => showsAs(l, "GuestCards") && /list_lapsing_guests/.test(l)) ??
+        "";
+      expect(line).toMatch(/never [^.]*email, phone, notes or spend/i);
+    });
+
+    // A rename in the catalog must fail here, not leave the prompt naming nothing.
+    it("names only components the chat catalog lists", () => {
+      const reference = chatComponentReference(catalog.prompt());
+      const named = new Set<string>();
+      for (const line of prompt.split("\n")) {
+        const words = line.split(/[\s,.()]+/);
+        words.forEach((word, i) => {
+          const before = words[i - 1];
+          const afterAs = before === "as" || (/^an?$/.test(before ?? "") && words[i - 2] === "as");
+          if (afterAs && /^[A-Z][a-z]/.test(word)) named.add(word);
+        });
+      }
+      expect(named.size).toBeGreaterThan(5);
+      for (const name of named) expect(reference).toContain(`- ${name}:`);
     });
 
     it("never maps a night's bookings to Timeline", () => {
