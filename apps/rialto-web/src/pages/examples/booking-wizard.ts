@@ -8,6 +8,7 @@
  * Dates are single ISO `yyyy-mm-dd` strings (per the #3196 DatePicker decision —
  * no range API). ISO strings sort lexicographically, so `<`/`>` compares dates.
  */
+import { isValidEmail } from "../auth/auth-validation";
 
 /* ── Steps ───────────────────────────────────── */
 
@@ -142,8 +143,6 @@ export function laterIso(a?: string, b?: string): string | undefined {
 
 export type FieldErrors = Record<string, string>;
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export function validateDates(state: BookingWizardState, now: Date = new Date()): FieldErrors {
   const errors: FieldErrors = {};
   const today = todayIso(now);
@@ -167,7 +166,7 @@ export function validateGuest(state: BookingWizardState): FieldErrors {
   if (!firstName.trim()) errors.firstName = "First name is required.";
   if (!lastName.trim()) errors.lastName = "Last name is required.";
   if (!email.trim()) errors.email = "Email is required.";
-  else if (!EMAIL.test(email.trim())) errors.email = "Enter a valid email address.";
+  else if (!isValidEmail(email.trim())) errors.email = "Enter a valid email address.";
   return errors;
 }
 

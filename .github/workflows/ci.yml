@@ -522,6 +522,12 @@ jobs:
       # missing HEALTHCHECK) instead of only CRITICAL/HIGH. The SARIF upload is
       # best-effort: the scan is the actual gate, and a failed Security-tab
       # upload (code-scanning disabled, API hiccup) must never hold main red.
+      # Because that upload is best-effort, `wait-for-processing: false` on all four:
+      # the upload itself publishes the alerts in ~1s, and the poll that follows only
+      # reports a processing error, which `continue-on-error: true` already swallows.
+      # Over 44 Container Checks runs the poll cost ~6s each; on one it polled
+      # `pending` for 158s x 4 and timed out, 632s that took CI Gate with it (#10009).
+      # Pinned by scripts/__tests__/ci-sarif-upload-no-wait.test.mjs.
       - name: Trivy scan (users)
         if: ${{ !cancelled() }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
@@ -542,6 +548,7 @@ jobs:
         with:
           sarif_file: users-trivy-results.sarif
           category: trivy-users
+          wait-for-processing: false
 
       - name: Trivy scan (reservations)
         if: ${{ !cancelled() }}
@@ -563,6 +570,7 @@ jobs:
         with:
           sarif_file: reservations-trivy-results.sarif
           category: trivy-reservations
+          wait-for-processing: false
 
       - name: Trivy scan (agent)
         if: ${{ !cancelled() }}
@@ -584,6 +592,7 @@ jobs:
         with:
           sarif_file: agent-trivy-results.sarif
           category: trivy-agent
+          wait-for-processing: false
 
       - name: Trivy scan (migrate)
         if: ${{ !cancelled() }}
@@ -605,6 +614,7 @@ jobs:
         with:
           sarif_file: migrate-trivy-results.sarif
           category: trivy-migrate
+          wait-for-processing: false
 
   build:
     name: Build

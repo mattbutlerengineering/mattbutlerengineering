@@ -15,6 +15,20 @@ describe("isValidEmail", () => {
     expect(isValidEmail("ada+test@mail.example.co.uk")).toBe(true);
   });
 
+  it("accepts a dotted local part, a plus tag, and a multi-label domain", () => {
+    expect(isValidEmail("first.last+tag@example.co.uk")).toBe(true);
+  });
+
+  it("rejects angle brackets and other characters outside the HTML email grammar", () => {
+    expect(isValidEmail("<b>x</b>@example.com")).toBe(false);
+    expect(isValidEmail("ada@ex<ample.com")).toBe(false);
+    expect(isValidEmail("a(b)@example.com")).toBe(false);
+  });
+
+  it("rejects a second @", () => {
+    expect(isValidEmail("x@@example.com")).toBe(false);
+  });
+
   it("rejects an empty string", () => {
     expect(isValidEmail("")).toBe(false);
   });

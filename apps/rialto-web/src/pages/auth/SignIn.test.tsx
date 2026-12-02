@@ -257,6 +257,15 @@ describe("SignIn — credentials step", () => {
     expect(screen.queryByLabelText(/authenticator/i)).not.toBeInTheDocument();
   });
 
+  it("submitting an email with angle brackets shows the error and does not advance", async () => {
+    renderSignIn();
+    fillCredentials("<b>x</b>@example.com");
+    await submitCredentials();
+
+    expect(screen.getByText(/enter a valid email address/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/authenticator/i)).not.toBeInTheDocument();
+  });
+
   it("flags every required field on a fully empty submit", () => {
     renderSignIn();
     fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));

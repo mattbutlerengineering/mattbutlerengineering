@@ -13,6 +13,8 @@ import {
   selectBaseline,
   latestSdlcSpeedDate,
   isSdlcSpeedDue,
+  isTransientGhFailure,
+  gh,
 } from "../collect-sdlc-speed.mjs";
 
 // Shape of a `gh api repos/{owner}/{repo}/pulls?state=closed` item (repo-scoped, carries head.ref).
@@ -391,5 +393,108 @@ describe("isSdlcSpeedDue (#9236: self-heal a dropped Monday write)", () => {
 
   it("is due when no row has ever been recorded", () => {
     expect(isSdlcSpeedDue({ rows: [], date: "2026-11-10", days: 7 })).toBe(true);
+  });
+});
+
+// Every string here was captured verbatim from a real `gh` invocation in a Claude Code
+// Remote session (2026-12-02), not written from memory: a detector pinned to a plausible
+// error shape ships dead (gotchas.md, #6312).
+describe("isTransientGhFailure", () => {
+  it("retries a 5xx, which is the failure that kills a whole fire's report (#10009)", () => {
+    expect(isTransientGhFailure("gh: Bad Gateway (HTTP 502)\n")).toBe(true);
+    expect(isTransientGhFailure("gh: Server Error (HTTP 500)\n")).toBe(true);
+    expect(isTransientGhFailure("gh: Service Unavailable (HTTP 503)\n")).toBe(true);
+  });
+
+  it("retries a transport error, which carries no HTTP status at all", () => {
+    // Verbatim from `GH_HOST=nonexistent.invalid gh api repos/a/b`. "Bad Gateway" appears
+    // here as prose with no `(HTTP nnn)` token, so a detector keyed on the digits 502
+    // would miss it and one keyed on the words would misread a 404 body.
+    expect(
+      isTransientGhFailure('Get "https://nonexistent.invalid/api/v3/repos/a/b": Bad Gateway\n')
+    ).toBe(true);
+    expect(isTransientGhFailure("")).toBe(true);
+    expect(isTransientGhFailure(undefined)).toBe(true);
+  });
+
+  it("does NOT retry a 4xx, which is deterministic and would just cost three calls", () => {
+    expect(isTransientGhFailure("gh: Not Found (HTTP 404)\n")).toBe(false);
+    expect(isTransientGhFailure("gh: GitHub GraphQL is not available (HTTP 403)\n")).toBe(false);
+    expect(isTransientGhFailure("gh: Validation Failed (HTTP 422)\n")).toBe(false);
+    expect(isTransientGhFailure("gh: Bad credentials (HTTP 401)\n")).toBe(false);
+  });
+
+  it("reads the LAST status in the text, so a 404 response body cannot mask the real code", () => {
+    // `gh` prints the response body before its own `(HTTP nnn)` line.
+    expect(
+      isTransientGhFailure('{"message":"Not Found","status":"404"}gh: Bad Gateway (HTTP 502)\n')
+    ).toBe(true);
+  });
+});
+
+describe("gh retry", () => {
+  const transient = () => {
+    const error = new Error("Command failed: gh api repos/o/r");
+    error.stderr = "gh: Bad Gateway (HTTP 502)\n";
+    return error;
+  };
+
+  it("returns the first success without sleeping", () => {
+    const slept = [];
+    const run = () => "ok";
+
+    expect(gh(["api", "x"], { run, sleep: (ms) => slept.push(ms) })).toBe("ok");
+    expect(slept).toEqual([]);
+  });
+
+  it("retries a transient failure and returns the eventual success", () => {
+    const slept = [];
+    let calls = 0;
+    const run = () => {
+      calls += 1;
+      if (calls < 3) throw transient();
+      return "ok";
+    };
+
+    expect(gh(["api", "x"], { run, sleep: (ms) => slept.push(ms), delays: [1, 2, 3] })).toBe("ok");
+    expect(calls).toBe(3);
+    expect(slept).toEqual([1, 2]);
+  });
+
+  it("rethrows the last error once the delays run out, rather than returning nothing", () => {
+    let calls = 0;
+    const run = () => {
+      calls += 1;
+      throw transient();
+    };
+
+    expect(() => gh(["api", "x"], { run, sleep: () => {}, delays: [1, 2] })).toThrow(
+      /Command failed/
+    );
+    expect(calls).toBe(3);
+  });
+
+  it("rethrows a 4xx on the first attempt, making no further paid API calls", () => {
+    let calls = 0;
+    const run = () => {
+      calls += 1;
+      const error = new Error("Command failed: gh api repos/o/r");
+      error.stderr = "gh: Not Found (HTTP 404)\n";
+      throw error;
+    };
+
+    expect(() => gh(["api", "x"], { run, sleep: () => {}, delays: [1, 2] })).toThrow(/Command/);
+    expect(calls).toBe(1);
+  });
+
+  it("reads the status out of error.message when stderr was not captured", () => {
+    let calls = 0;
+    const run = () => {
+      calls += 1;
+      throw new Error("Command failed: gh api repos/o/r\ngh: Not Found (HTTP 404)\n");
+    };
+
+    expect(() => gh(["api", "x"], { run, sleep: () => {}, delays: [1] })).toThrow(/Command/);
+    expect(calls).toBe(1);
   });
 });

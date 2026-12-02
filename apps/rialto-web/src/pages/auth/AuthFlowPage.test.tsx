@@ -108,6 +108,31 @@ describe("AuthFlowPage", () => {
     expect(stepId(container)).toBe(ERROR_STEP.id);
   });
 
+  it("disables Next on the final step without stopping Play, Reset, or the tamper switch", async () => {
+    const user = userEvent.setup();
+    const { container } = renderPage();
+
+    for (let i = 1; i < HAPPY_PATH.length; i++) {
+      await user.click(screen.getByRole("button", { name: /^next$/i }));
+      expect(stepId(container)).toBe(HAPPY_PATH[i]?.id);
+    }
+
+    expect(stepId(container)).toBe("refresh");
+    expect(screen.getByRole("button", { name: /^next$/i })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: /^play$/i }));
+    expect(screen.getByRole("button", { name: /^pause$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^pause$/i }));
+
+    await user.click(screen.getByRole("switch", { name: /tampered state/i }));
+    expect(stepId(container)).toBe(ERROR_STEP.id);
+    expect(screen.getByRole("button", { name: /^next$/i })).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: /^reset$/i }));
+    expect(stepId(container)).toBe(HAPPY_PATH[0]?.id);
+    expect(screen.getByRole("button", { name: /^next$/i })).toBeEnabled();
+  });
+
   it("reset returns to the first step", async () => {
     const user = userEvent.setup();
     const { container } = renderPage();

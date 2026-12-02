@@ -161,7 +161,22 @@ vi.mock("@mattbutlerengineering/rialto", () => {
     DropdownMenu,
     EmptyState: () => null,
     HoverCard: Pass,
-    Input: () => <input aria-label="Search" />,
+    Input: ({
+      value,
+      onChange,
+      placeholder,
+    }: {
+      value?: string;
+      onChange?: (event: { target: { value: string } }) => void;
+      placeholder?: string;
+    }) => (
+      <input
+        aria-label="Search"
+        placeholder={placeholder}
+        value={value ?? ""}
+        onChange={onChange}
+      />
+    ),
     Pagination,
     // Mirrors the real Select's naming contract: label="" renders no visible
     // label, so only aria-label/aria-labelledby can name the trigger button.
@@ -253,6 +268,30 @@ function visibleDriverNames(): string[] {
     .slice(1)
     .map((row) => within(row).getByRole("link").textContent ?? "");
 }
+
+describe("DriverList — search", () => {
+  it("keeps the first page when the search box contains only spaces", async () => {
+    const user = userEvent.setup();
+    renderDriverList();
+
+    expect(visibleDriverNames()).toEqual(SEED_PAGE_1);
+
+    await user.type(screen.getByRole("textbox", { name: "Search" }), "   ");
+
+    expect(visibleDriverNames()).toEqual(SEED_PAGE_1);
+    expect(screen.getByText("8 drivers")).toBeInTheDocument();
+  });
+
+  it("still narrows the table for a real name query", async () => {
+    const user = userEvent.setup();
+    renderDriverList();
+
+    await user.type(screen.getByRole("textbox", { name: "Search" }), "piastri");
+
+    expect(visibleDriverNames()).toEqual(["Oscar Piastri"]);
+    expect(screen.getByText("1 driver")).toBeInTheDocument();
+  });
+});
 
 describe("DriverList — sort across pages", () => {
   it("sorts all 8 drivers by points, then paginates", async () => {
