@@ -116,6 +116,59 @@ describe("createGenRunner", () => {
       });
     });
 
+    it("marks a tool_status complete as failed when the tool result carries an error (#10895)", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-result",
+            toolCallId: "call-f",
+            toolName: "close_dates",
+            output: { error: "Couldn't close those dates right now. Nothing was changed." },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "close" }], {}, async (event) => {
+        events.push(event);
+      });
+
+      expect(events).toContainEqual({
+        type: "tool_status",
+        tool: "close_dates",
+        status: "complete",
+        failed: true,
+      });
+    });
+
+    it("leaves a successful tool_status complete unflagged", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-result",
+            toolCallId: "call-ok",
+            toolName: "close_dates",
+            output: { closed: true },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "close" }], {}, async (event) => {
+        events.push(event);
+      });
+
+      expect(events).toContainEqual({
+        type: "tool_status",
+        tool: "close_dates",
+        status: "complete",
+      });
+    });
+
     it("emits element events from render_component tool calls", async () => {
       const elementSpec = { id: "card-1", type: "Card", props: {}, children: [] };
       vi.mocked(streamText).mockReturnValueOnce({

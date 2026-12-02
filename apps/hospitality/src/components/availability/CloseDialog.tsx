@@ -44,6 +44,11 @@ import { AlreadyClosedNotice } from "./AlreadyClosedNotice.js";
 import { LeaveSaveDialog } from "./LeaveSaveDialog.js";
 import { useCloseSession, type CloseSaved } from "./use-close-session.js";
 import { useWinningChangeText } from "./use-winning-change-text.js";
+import { FilledField } from "../form-chat/FilledField.js";
+import { FormChatPanel } from "../form-chat/FormChatPanel.js";
+import { FormChatToggle } from "../form-chat/FormChatToggle.js";
+import { useFormChat } from "../form-chat/useFormChat.js";
+import { createCloseChatAdapter } from "./close-chat-adapter.js";
 import { CloseStepOne } from "./CloseStepOne.js";
 import { CloseStepTwo } from "./CloseStepTwo.js";
 import { GivenBackChoice } from "./GivenBackChoice.js";
@@ -343,6 +348,19 @@ export function CloseDialog(props: CloseDialogProps) {
     attempts.setDirty(true);
   };
 
+  // A new closure only: a Host's emergency close, a series date and an edit start from a request
+  // that is not the chat's to rewrite.
+  const chatEnabled = !props.hostLocked && series === undefined && editing === undefined;
+  const chatAdapter = createCloseChatAdapter({
+    form,
+    today,
+    t,
+    services: services.map(({ id, name }) => ({ id, name })),
+    busy: isPending,
+    onChange: edit,
+  });
+  const chat = useFormChat(chatAdapter, venueId);
+
   const next = () => {
     const problem = validateClose(form, today);
     setInvalid(problem);
@@ -501,6 +519,23 @@ export function CloseDialog(props: CloseDialogProps) {
         {!savedEarlier && step === 1 && props.pauseOnline && form.when.kind === "until-reopen" && (
           <Alert variant="info">{t("availability.close.pauseOnline.noEndHint")}</Alert>
         )}
+        {!savedEarlier && step === 1 && chatEnabled && (
+          <>
+            {chat.available && (
+              <div>
+                <FormChatToggle chat={chat} />
+              </div>
+            )}
+            <FormChatPanel
+              chat={chat}
+              adapter={chatAdapter}
+              venueId={venueId}
+              tables={[]}
+              date={today}
+              timeZone={timezone}
+            />
+          </>
+        )}
         {!savedEarlier && step === 1 && (
           <AlreadyClosedNotice
             rules={liveRules}
@@ -512,24 +547,26 @@ export function CloseDialog(props: CloseDialogProps) {
         {/* A save in flight sends what was chosen: no control may change it meanwhile. */}
         <fieldset className={styles.lock} disabled={isPending} hidden={savedEarlier}>
           {step === 1 ? (
-            <CloseStepOne
-              form={form}
-              onChange={edit}
-              services={services}
-              sections={sections}
-              today={today}
-              impact={impact}
-              impactLoading={impactLoading}
-              impactFailed={impactFailed}
-              onRetryImpact={refetchImpact}
-              replacedDate={replacedDate}
-              invalid={invalid}
-              locked={props.hostLocked}
-              dateLocked={series !== undefined}
-              closureEdit={editing !== undefined}
-              startOptions={startOptions}
-              startReset={startReset}
-            />
+            <FilledField filled={chat.marks.count > 0} label={t("availability.close.title")}>
+              <CloseStepOne
+                form={form}
+                onChange={edit}
+                services={services}
+                sections={sections}
+                today={today}
+                impact={impact}
+                impactLoading={impactLoading}
+                impactFailed={impactFailed}
+                onRetryImpact={refetchImpact}
+                replacedDate={replacedDate}
+                invalid={invalid}
+                locked={props.hostLocked}
+                dateLocked={series !== undefined}
+                closureEdit={editing !== undefined}
+                startOptions={startOptions}
+                startReset={startReset}
+              />
+            </FilledField>
           ) : (
             <>
               {impact && groups.length > 0 && (

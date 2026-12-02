@@ -2983,7 +2983,7 @@
     },
     {
       "name": "InputGroup",
-      "description": "Visually connects adjacent form controls (Input, Button, Select) into a\nsingle row by stripping internal border-radii and collapsing double borders.",
+      "description": "Visually connects adjacent form controls (Input, Button, Select) into a\nsingle row by stripping internal border-radii and collapsing double borders.\nThe row is as wide as its controls and never wider than its container.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": [

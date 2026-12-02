@@ -5,6 +5,7 @@ import styles from "./InputGroup.module.css";
 /**
  * Visually connects adjacent form controls (Input, Button, Select) into a
  * single row by stripping internal border-radii and collapsing double borders.
+ * The row is as wide as its controls and never wider than its container.
  *
  * @example
  * <InputGroup>

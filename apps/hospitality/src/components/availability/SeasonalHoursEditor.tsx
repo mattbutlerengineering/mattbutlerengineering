@@ -4,6 +4,11 @@ import { Button, DatePicker, Input, Stack, Text } from "@mattbutlerengineering/r
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { pruneAlsoApply } from "./also-apply.js";
 import { AlsoApplyTo } from "./AlsoApplyTo.js";
+import { FilledField } from "../form-chat/FilledField.js";
+import { FormChatPanel } from "../form-chat/FormChatPanel.js";
+import { FormChatToggle } from "../form-chat/FormChatToggle.js";
+import { useFormChat } from "../form-chat/useFormChat.js";
+import { createHoursChatAdapter } from "./hours-chat-adapter.js";
 import { DraftPreview } from "./DraftPreview.js";
 import { EditorSaveBar } from "./EditorSaveBar.js";
 import { draftRows, FormConflictDialog } from "./FormConflictDialog.js";
@@ -57,6 +62,24 @@ export function SeasonalHoursEditor(props: SeasonalHoursEditorProps) {
   };
   const e = useScheduleEditor({ ...props, onClose: finish });
   const { editing, review, saver, draft, issues } = e;
+  const chatAdapter = createHoursChatAdapter({
+    form: "seasonalHours",
+    draft,
+    onChange: e.changeDraft,
+    t,
+    weekdayName: (day) => e.dayName(day),
+    newId: () => crypto.randomUUID(),
+    schedule: {
+      name: e.name,
+      startsOn: e.startsOn,
+      endsOn: e.endsOn,
+      datesEditable: !editing,
+      setName: e.setName,
+      setStartsOn: e.setStartsOn,
+      setEndsOn: e.setEndsOn,
+    },
+  });
+  const chat = useFormChat(chatAdapter, venueId);
   // The first service is open on arrival, so the form starts in reach of the save bar after it.
   const [initialOpenId] = useState(() => draft.services[0]?.id ?? null);
   const shown = e.draftTouched || revealed ? issues : NO_ISSUES;
@@ -119,37 +142,61 @@ export function SeasonalHoursEditor(props: SeasonalHoursEditorProps) {
     <div className={styles.editor} data-testid="seasonal-editor">
       <div className={styles.layout}>
         <Stack gap="md">
-          {!review.review && <SaveFailure messages={saver.failure} stranded={saver.stranded} />}
-          <Input
-            label={t("availabilitySchedules.name")}
-            value={e.name}
-            maxLength={60}
-            required
-            onChange={(event) => e.setName(event.target.value)}
+          {chat.available && (
+            <div>
+              <FormChatToggle chat={chat} />
+            </div>
+          )}
+          <FormChatPanel
+            chat={chat}
+            adapter={chatAdapter}
+            venueId={venueId}
+            tables={[]}
+            date={today}
           />
+          {!review.review && <SaveFailure messages={saver.failure} stranded={saver.stranded} />}
+          <FilledField filled={chat.marks.isFilled("name")} label={t("availabilitySchedules.name")}>
+            <Input
+              label={t("availabilitySchedules.name")}
+              value={e.name}
+              maxLength={60}
+              required
+              onChange={(event) => e.setName(event.target.value)}
+            />
+          </FilledField>
           {!editing && (
             <>
               <div className={styles.dates}>
-                <DatePicker
+                <FilledField
+                  filled={chat.marks.isFilled("startsOn")}
                   label={t("availabilitySchedules.startsOn")}
-                  placeholder={t("availabilitySchedules.noStart")}
-                  value={e.startsOn}
-                  max={e.endsOn ?? undefined}
-                  locale={format.locale}
-                  editable
-                  onChange={e.setStartsOn}
-                />
-                <DatePicker
+                >
+                  <DatePicker
+                    label={t("availabilitySchedules.startsOn")}
+                    placeholder={t("availabilitySchedules.noStart")}
+                    value={e.startsOn}
+                    max={e.endsOn ?? undefined}
+                    locale={format.locale}
+                    editable
+                    onChange={e.setStartsOn}
+                  />
+                </FilledField>
+                <FilledField
+                  filled={chat.marks.isFilled("endsOn")}
                   label={t("availabilitySchedules.endsOn")}
-                  placeholder={t("availabilitySchedules.noEnd")}
-                  value={e.endsOn}
-                  min={e.startsOn ?? undefined}
-                  locale={format.locale}
-                  editable
-                  // Opens on the start date's month, where the season's end is most likely.
-                  defaultMonth={e.startsOn ?? undefined}
-                  onChange={e.setEndsOn}
-                />
+                >
+                  <DatePicker
+                    label={t("availabilitySchedules.endsOn")}
+                    placeholder={t("availabilitySchedules.noEnd")}
+                    value={e.endsOn}
+                    min={e.startsOn ?? undefined}
+                    locale={format.locale}
+                    editable
+                    // Opens on the start date's month, where the season's end is most likely.
+                    defaultMonth={e.startsOn ?? undefined}
+                    onChange={e.setEndsOn}
+                  />
+                </FilledField>
                 {e.endsOn !== null && (
                   <Button variant="ghost" size="sm" onClick={() => e.setEndsOn(null)}>
                     {t("availabilitySchedules.noEnd")}
@@ -179,21 +226,26 @@ export function SeasonalHoursEditor(props: SeasonalHoursEditorProps) {
                   })
                 : t("availabilitySchedules.impact", { count: e.dates.length })}
           </Text>
-          <QuickSetupForm
-            draft={draft}
-            onChange={e.changeDraft}
-            // A New schedule opens on an empty service: its fields wait for the Manager to start
-            // on it, or to press Save, before they say what is missing.
-            issues={shown}
-            idScope={scopeId}
-            // An edit falls back to this schedule's stored rows; a new schedule stores none yet.
-            storedKept={editing ? storedKeptByName(e.config, sourceScheduleId) : undefined}
-            fixedDays={editing}
-            collapsible
-            initialOpenId={initialOpenId}
-            afterOpenService={bar}
-            hidePreview
-          />
+          <FilledField
+            filled={chat.marks.isFilled("services")}
+            label={t("formChat.fields.services")}
+          >
+            <QuickSetupForm
+              draft={draft}
+              onChange={e.changeDraft}
+              // A New schedule opens on an empty service: its fields wait for the Manager to start
+              // on it, or to press Save, before they say what is missing.
+              issues={shown}
+              idScope={scopeId}
+              // An edit falls back to this schedule's stored rows; a new schedule stores none yet.
+              storedKept={editing ? storedKeptByName(e.config, sourceScheduleId) : undefined}
+              fixedDays={editing}
+              collapsible
+              initialOpenId={initialOpenId}
+              afterOpenService={bar}
+              hidePreview
+            />
+          </FilledField>
         </Stack>
         <Stack gap="md" className={styles.aside}>
           <DraftPreview

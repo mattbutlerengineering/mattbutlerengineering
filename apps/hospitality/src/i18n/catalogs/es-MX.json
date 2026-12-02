@@ -35,7 +35,12 @@
       "newReservation": "6 personas, los García, el viernes a las 7, junto a la ventana",
       "walkIn": "Grupo de 4, sin nombre",
       "editReservation": "Pásala a las 8 pm y anota alergia a las nueces",
-      "guest": "El teléfono de Ana es 555 0142, es vegetariana"
+      "guest": "El teléfono de Ana es 555 0142, es vegetariana",
+      "bookingRules": "Máximo 14 días de anticipación, grupos de hasta 10",
+      "regularHours": "Cena de martes a sábado, de 5 a 10:30",
+      "seasonalHours": "Horario de verano del 1 de junio al 31 de agosto, cena hasta las 11",
+      "specialDates": "Cerrar el 24 y 25 de diciembre, avisar a los invitados que cerramos por las fiestas",
+      "closeVenue": "Cerrar esta noche, avisar que hubo una fuga de agua"
     },
     "fields": {
       "guestId": "Invitado",
@@ -54,7 +59,29 @@
       "email": "Correo electrónico",
       "phone": "Teléfono",
       "tags": "Etiquetas",
-      "dietaryRestrictions": "Restricciones alimentarias"
+      "dietaryRestrictions": "Restricciones alimentarias",
+      "daysAhead": "Días de anticipación",
+      "noticeHours": "Aviso mínimo",
+      "largestParty": "Grupo más grande en línea",
+      "pacingCovers": "Límite de ritmo",
+      "pacingMinutes": "Ventana de ritmo",
+      "service": "Servicio",
+      "opens": "Abre",
+      "lastSeating": "Última sentada",
+      "closes": "Cierra",
+      "days": "Días",
+      "startsOn": "Desde",
+      "endsOn": "Hasta",
+      "services": "Servicios",
+      "dates": "Fechas",
+      "message": "Mensaje para los invitados",
+      "what": "Qué cerrar",
+      "channels": "Canales de reserva",
+      "when": "Cuándo",
+      "from": "Desde",
+      "to": "Hasta",
+      "staffNote": "Nota para el personal",
+      "guestMessage": "Mensaje para los invitados"
     },
     "newReservation": {
       "partySize": "El tamaño del grupo debe ser un número entero del 1 al 8.",
@@ -87,6 +114,37 @@
       "tableUnavailable": "Esa mesa no admite un grupo de {{size}}; no se cambió nada.",
       "notAnOption": "Eso no es una opción en este formulario.",
       "notesTooLong": "Las notas pueden tener como máximo {{max}} caracteres."
+    },
+    "hours": {
+      "serviceNeeded": "Indique para qué servicio es: {{names}}.",
+      "serviceTooLong": "El nombre de un servicio puede tener como máximo {{max}} caracteres.",
+      "nameTooLong": "El nombre de un horario puede tener como máximo {{max}} caracteres.",
+      "datesFixed": "Aquí no se pueden cambiar las fechas de un horario existente.",
+      "notADate": "\"{{value}}\" no es una fecha como 2027-06-01.",
+      "notOnThisForm": "Eso no pertenece a este formulario.",
+      "daysFixed": "Aquí no se pueden cambiar los días de un horario existente."
+    },
+    "specialDates": {
+      "noDates": "Indique al menos una fecha.",
+      "dateUnusable": "No se puede cerrar el {{date}}: ya pasó, no es una fecha real o está repetida.",
+      "messageTooLong": "El mensaje para los invitados puede tener como máximo {{max}} caracteres.",
+      "hoursNeedsOne": "El horario especial es para una sola fecha.",
+      "tooMany": "Como máximo {{max}} fechas a la vez.",
+      "hoursRowKept": "El {{date}} tiene horario especial, que el chat no puede cambiar. Quite esa fila a mano o conserve su fecha.",
+      "messagesDiffer": "Esas fechas tienen cada una un mensaje distinto, y un mensaje desde el chat los reemplazaría por uno compartido. Edite los mensajes a mano o bórrelos primero."
+    },
+    "close": {
+      "whatNotOffered": "El chat puede cerrar el local, un servicio o canales de reserva. Use el formulario para una sección.",
+      "whenNotOffered": "El chat puede indicar esta noche, una fecha, un rango de fechas o hasta que reabra. Use el formulario para varias fechas o repeticiones.",
+      "serviceNeeded": "Indique qué servicio cerrar: {{names}}.",
+      "serviceUnknown": "No hay un servicio con ese nombre. Servicios: {{names}}.",
+      "channelsInvalid": "Los canales de reserva son en línea, teléfono y lista de espera.",
+      "notADate": "\"{{value}}\" no es una fecha como 2026-12-24.",
+      "pastDate": "El {{value}} ya pasó.",
+      "whenIncomplete": "Indique cuándo cierra: una fecha, o una fecha de inicio y una de fin.",
+      "endBeforeStart": "El final no puede ser anterior al inicio.",
+      "messageTooLong": "El mensaje para los invitados puede tener como máximo {{max}} caracteres.",
+      "busy": "Se está guardando, así que dejé el formulario como estaba."
     }
   },
   "onboarding": {
