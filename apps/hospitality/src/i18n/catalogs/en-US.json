@@ -129,7 +129,8 @@
       "messageTooLong": "The guest message can be at most {{max}} characters.",
       "hoursNeedsOne": "Special hours is for a single date.",
       "tooMany": "At most {{max}} dates at a time.",
-      "hoursRowKept": "{{date}} has Special hours, which the chat can't change. Remove that row by hand, or keep its date."
+      "hoursRowKept": "{{date}} has Special hours, which the chat can't change. Remove that row by hand, or keep its date.",
+      "messagesDiffer": "Those dates each have a different message, and a message from the chat would replace them with one shared message. Edit the messages by hand, or clear them first."
     },
     "close": {
       "whatNotOffered": "The chat can close the venue, one service, or booking channels. Use the form for a section.",

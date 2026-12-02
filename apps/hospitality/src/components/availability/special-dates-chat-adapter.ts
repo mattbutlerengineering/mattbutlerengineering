@@ -57,6 +57,15 @@ function withPatch(
     : { ...dated, shareMessage: false, rows: dated.rows.map((row) => ({ ...row, message })) };
 }
 
+/** A shared message over several dates whose own messages differ would hide them behind one. */
+function overwritesRowMessages(form: AddDatesForm, next: AddDatesForm, message: string): boolean {
+  return (
+    !form.shareMessage &&
+    next.rows.length > 1 &&
+    next.rows.some((row) => row.message !== "" && row.message !== message)
+  );
+}
+
 function errorsFor(
   next: AddDatesForm,
   data: Record<string, string>,
@@ -72,6 +81,9 @@ function errorsFor(
     return {
       message: t("formChat.specialDates.messageTooLong", { max: GUEST_MESSAGE_MAX_LENGTH }),
     };
+  }
+  if (data.message !== undefined && overwritesRowMessages(b.form, next, data.message)) {
+    return { message: t("formChat.specialDates.messagesDiffer") };
   }
   const problem = validateRows(next, b.today);
   if (problem === null) return {};
