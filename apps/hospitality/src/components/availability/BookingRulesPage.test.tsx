@@ -5,6 +5,11 @@ import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { VenueSettings } from "@mbe/types";
 import type { VenueContextValue } from "../../contexts/venue-context-object.js";
 
+// The page's chat reads the session; signed out, it renders no chat.
+vi.mock("@mbe/auth/react", () => ({
+  useAuth: () => ({ isAuthenticated: false, accessToken: null }),
+}));
+
 const mutateAsync = vi.fn();
 vi.mock("../../hooks/useVenues.js", () => ({
   VENUES_QUERY_KEY: "venues",

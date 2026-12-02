@@ -21,8 +21,8 @@
   padding-inline: var(--rialto-space-sm);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-xs);
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  font-weight: var(--rialto-weight-medium);
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
   color: var(--rialto-text-secondary);
 }
@@ -34,12 +34,12 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: calc(var(--rialto-space-2xs) * 0.5);
 }
 
 /* A record hangs from its rule on a thin spine, so the hierarchy reads at a glance. */
 .nested {
-  margin-block-start: 2px;
+  margin-block-start: calc(var(--rialto-space-2xs) * 0.5);
   margin-inline-start: var(--rialto-space-sm);
   padding-inline-start: var(--rialto-space-xs);
   border-inline-start: 1px solid var(--rialto-border);
@@ -69,5 +69,5 @@
 .link[aria-current="page"] {
   background: var(--rialto-accent-muted);
   box-shadow: inset 2px 0 0 var(--rialto-accent);
-  font-weight: 600;
+  font-weight: var(--rialto-weight-medium);
 }

@@ -31,25 +31,24 @@ export function SearchOrchestrator({
   const { t } = useTranslation();
   return (
     <>
-      <div className={styles.headerControls}>
-        <Input
-          className={styles.search}
-          type="text"
-          aria-label={t("guests.search.label")}
-          placeholder={t("guests.search.placeholder")}
-          value={searchQuery}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value)}
-        />
-        <Button className={styles.addGuest} variant="primary" onClick={onAddGuest}>
-          {t("guests.addGuest")}
-        </Button>
-      </div>
+      <div className={styles.toolbar}>
+        <div className={styles.headerControls}>
+          <Input
+            className={styles.search}
+            type="text"
+            aria-label={t("guests.search.label")}
+            placeholder={t("guests.search.placeholder")}
+            value={searchQuery}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value)}
+          />
+        </div>
 
-      {!isLoading && !isEmpty && (
-        <Text variant="caption" color="secondary" className={styles.resultCount}>
-          {t("guests.search.showing", { shown: guestCount, total: totalCount })}
-        </Text>
-      )}
+        {!isLoading && !isEmpty && (
+          <Text variant="caption" color="secondary" className={styles.resultCount}>
+            {t("guests.search.showing", { shown: guestCount, total: totalCount })}
+          </Text>
+        )}
+      </div>
 
       {!isLoading && isEmpty && (
         <div aria-live="polite" role="status">

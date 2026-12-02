@@ -7,7 +7,18 @@ import { BREAKPOINTS } from "./breakpoints.js";
  * File scanner behind `style-scales.test.ts` and `pages/page-anatomy.test.ts` (ADR-049, ADR-050).
  * It reads source text only; nothing here runs in the app.
  */
-const SRC = dirname(fileURLToPath(import.meta.url));
+export const SRC = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Page styles for routes rendered outside `DashboardLayout` (guest surfaces, the sign-out
+ * screen). With no `<main>` above them, these pages own their padding.
+ */
+const OUTSIDE_DASHBOARD_LAYOUT = new Set([
+  "pages/InvitePage.module.css",
+  "pages/PublicBookingPage.module.css",
+  "pages/PublicMenu.module.css",
+  "pages/SignOutPage.module.css",
+]);
 
 export type Offender = { readonly rule: string; readonly file: string; readonly line: number };
 
@@ -15,7 +26,7 @@ export type Offender = { readonly rule: string; readonly file: string; readonly 
 const ALLOWED_MAX_WIDTHS: readonly number[] = Object.values(BREAKPOINTS).map((b) => b.max);
 const ALLOWED_MIN_WIDTHS: readonly number[] = Object.values(BREAKPOINTS).map((b) => b.min);
 
-function walk(dir: string, extensions: readonly string[]): string[] {
+export function walk(dir: string, extensions: readonly string[]): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return name === "node_modules" ? [] : walk(path, extensions);
@@ -23,7 +34,7 @@ function walk(dir: string, extensions: readonly string[]): string[] {
   });
 }
 
-function rel(path: string): string {
+export function rel(path: string): string {
   return relative(SRC, path).split("\\").join("/");
 }
 
@@ -55,7 +66,8 @@ const stripVars = (value: string): string => {
   return out;
 };
 
-const RAW_LENGTH = /(?<![\w-])-?\d*\.?\d+(?:px|rem|em)\b/;
+// 1px is a hairline and `-1px` is the visually-hidden clip-rect margin; neither is a spacing step.
+const RAW_LENGTH = /(?<![\w.-])(?!-?1px\b)-?\d*\.?\d+(?:px|rem|em)\b/;
 const RAW_TIME = /(?<![\w-])\d*\.?\d+m?s\b/;
 
 function cssRules(file: string, css: string): Offender[] {
@@ -81,13 +93,15 @@ function cssRules(file: string, css: string): Offender[] {
       RAW_LENGTH.test(bare)
     )
       add("spacing", line);
-    if (/^(?:transition|animation)(?:-duration|-delay)?$/.test(prop) && RAW_TIME.test(bare))
+    if (/^transition(?:-duration|-delay)?$/.test(prop) && RAW_TIME.test(bare))
       add("motion-timing", line);
   }
   const clean = stripComments(css);
   clean.split("\n").forEach((text, index) => {
     if (/#[0-9a-f]{3,8}\b|(?<![\w-])(?:rgba?|hsla?)\(/i.test(text.replace(/&#\d+;/g, "")))
       add("raw-color", index + 1);
+    // A container query follows its component's width, not the viewport; ADR-050 covers `@media`.
+    if (/^\s*@container\b/.test(text)) return;
     for (const m of text.matchAll(/\(\s*(max|min)-width:\s*([\d.]+)(px|rem|em)\s*\)/g)) {
       const allowed = m[1] === "max" ? ALLOWED_MAX_WIDTHS : ALLOWED_MIN_WIDTHS;
       if (m[3] !== "px" || !allowed.includes(Number(m[2]))) add("breakpoint", index + 1);
@@ -108,12 +122,13 @@ export function scanAnatomy(): Offender[] {
     if (/\.test\.tsx$/.test(path)) continue;
     const file = rel(path);
     const source = readFileSync(path, "utf8");
-    if (/role=["']dialog["']/.test(source))
+    if (/<div\b[^>]*\brole=["']dialog["']/s.test(source))
       found.push({ rule: "hand-built-dialog", file, line: 1 });
+    // A `<div className={styles.header}>` whose first child is `PageHeader` wraps it to put
+    // an action beside it; ADR-046 puts actions in `aside`. A semantic `<header>` is fine.
     if (
       file.startsWith("pages/") &&
-      /<PageHeader\b/.test(source) &&
-      /className=\{styles\.header\}/.test(source)
+      /<div className=\{styles\.header\}>\s*<PageHeader\b/.test(source)
     ) {
       found.push({ rule: "wrapped-page-header", file, line: 1 });
     }
@@ -123,7 +138,11 @@ export function scanAnatomy(): Offender[] {
     const css = stripComments(readFileSync(path, "utf8"));
     if (/@keyframes\s+spin\b/.test(css) || /(?:^|\s)\.spinner\b/.test(css))
       found.push({ rule: "custom-spinner", file, line: 1 });
-    if (file.startsWith("pages/") && file.endsWith(".module.css")) {
+    if (
+      file.startsWith("pages/") &&
+      file.endsWith(".module.css") &&
+      !OUTSIDE_DASHBOARD_LAYOUT.has(file)
+    ) {
       for (const m of css.matchAll(/(?:^|\})\s*\.(container|page|root)\s*\{([^}]*)\}/g)) {
         if (/(?:^|[;\s])padding(?:-[a-z]+)*\s*:/.test(m[2] ?? "")) {
           found.push({

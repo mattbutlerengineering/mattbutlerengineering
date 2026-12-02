@@ -9,7 +9,7 @@ import {
 } from "./form-chat-forms.js";
 
 /**
- * chat-fills-forms M3, cross-form safety. For each of the four forms one mocked chat turn proves
+ * chat-fills-forms M3, cross-form safety. For each form one mocked chat turn proves
  * what the PRD promises: the chat never writes (the only non-GET request is the single
  * `POST /api/gen/form-fill`), a rejected patch is shown and not applied, and the form's own save
  * is the only other write. `POST /api/gen/form-fill` is mocked with the server's NDJSON
@@ -30,6 +30,7 @@ const PATCHES: Record<
   walkIn: { good: { partySize: "6" }, bad: { partySize: "12" } },
   editReservation: { good: { notes: "Nut allergy" }, bad: { partySize: "0" } },
   guest: { good: { phone: "555 0142" }, bad: { email: "not-an-email" } },
+  bookingRules: { good: { noticeHours: "2" }, bad: { daysAhead: "900" } },
 };
 
 function ndjson(...lines: unknown[]): string {

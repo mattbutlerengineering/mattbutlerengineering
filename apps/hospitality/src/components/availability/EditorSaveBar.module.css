@@ -62,7 +62,7 @@
 }
 
 /* Phone: the reason first, full width; the buttons beneath it, still at the end edge. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .reason:not(:empty) {
     flex-basis: 100%;
   }

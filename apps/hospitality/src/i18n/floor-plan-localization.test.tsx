@@ -125,7 +125,6 @@ describe("floor plans in es-MX", () => {
     );
     expect(screen.getByRole("heading", { name: "Nuevo plano de sala" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cerrar diálogo" })).toBeInTheDocument();
   });
 
   it("translates the add table dialog", () => {

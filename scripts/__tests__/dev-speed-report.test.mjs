@@ -4,6 +4,7 @@ import {
   criticalChain,
   summarizeJobs,
   attributeWall,
+  wallByRecency,
   backlogNow,
   summarizeDeploys,
   verdictRows,
@@ -88,6 +89,43 @@ describe("summarizeJobs", () => {
   });
 });
 
+describe("summarizeJobs by recency", () => {
+  const NOW = Date.parse(at(0));
+  const DAYS = 7;
+  // `Test` ran 14 min on the older side of the window and 1 min on the newer
+  // side: the shape a retired job set leaves behind, where the whole window's
+  // p90 reports a tail that has stopped being produced (#10009).
+  const testRun = (id, createdMin, runMin) => ({
+    run: { id, created_at: at(createdMin) },
+    jobs: [job("Test", 0, 0, runMin), job("CI Gate", runMin, runMin, runMin + 0.5)],
+  });
+  const older = [1, 2, 3].map((id) => testRun(id, -6000, 14));
+  const newer = [4, 5, 6, 7].map((id) => testRun(id, -1000, 1));
+
+  it("reports each job over the newest side too, so a stopped tail is visible", () => {
+    const [test] = summarizeJobs([...older, ...newer], { now: NOW, days: DAYS });
+    expect(test).toMatchObject({ name: "Test", n: 7, runP50: 1, runP90: 14 });
+    expect(test.recent).toMatchObject({ n: 4, runP50: 1, runP90: 1 });
+  });
+
+  // The header's "newest Nd" and these columns are read against each other, so
+  // one cut has to serve both.
+  it("cuts the window where wallByRecency cuts it", () => {
+    const sample = [...older, ...newer];
+    const [test] = summarizeJobs(sample, { now: NOW, days: DAYS });
+    expect(test.recent.n).toBe(wallByRecency(sample, NOW, DAYS).recent.runs);
+  });
+
+  it("reads zeros, never NaN, for a job with no run on the newest side", () => {
+    const [test] = summarizeJobs(older, { now: NOW, days: DAYS });
+    expect(test.recent).toMatchObject({ n: 0, runP50: 0, runP90: 0, queueP50: 0, queueP90: 0 });
+  });
+
+  it("leaves the row shape alone when no window is given", () => {
+    expect(summarizeJobs([...older, ...newer])[0].recent).toBeUndefined();
+  });
+});
+
 describe("attributeWall", () => {
   it("splits push to CI Gate into critical-path run time and waiting", () => {
     // 15 min wall; Build 3 + Test 5 + Gate 0.5 = 8.5 min of work on the chain.
@@ -113,6 +151,50 @@ describe("attributeWall", () => {
       queueShare: 0,
       queueShareSlowest: 0,
     });
+  });
+});
+
+// A run created `agoMin` before `now`, whose CI Gate closes `wallMin` after the push.
+const runAt = (id, agoMin, wallMin) => {
+  const push = -agoMin;
+  const gate = push + wallMin;
+  return {
+    run: { id, created_at: at(push) },
+    jobs: [job("Build", push, push, gate - 0.5), job("CI Gate", gate - 0.5, gate - 0.5, gate)],
+  };
+};
+
+describe("wallByRecency", () => {
+  const NOW = Date.parse(at(0));
+  const DAYS = 7;
+  // Three slow runs older than the cut and three fast ones newer than it:
+  // the shape a job-count change leaves behind mid-window, where the whole
+  // window's p90 reports a tail that is no longer being produced.
+  const older = [runAt(1, 6000, 180), runAt(2, 5900, 170), runAt(3, 5800, 160)];
+  const newer = [runAt(4, 2000, 10), runAt(5, 1900, 9), runAt(6, 1800, 11)];
+
+  it("reports each side of the cut, so a tail that stopped is visible", () => {
+    const split = wallByRecency([...older, ...newer], NOW, DAYS);
+    expect(split.cutoffDays).toBe(3.5);
+    expect(split.earlier.runs).toBe(3);
+    expect(split.recent.runs).toBe(3);
+    expect(split.earlier.p90).toBeGreaterThan(100);
+    expect(split.recent.p90).toBeLessThan(15);
+  });
+
+  it("reads zeros, never NaN, for a side with no runs", () => {
+    expect(wallByRecency(newer, NOW, DAYS).earlier).toMatchObject({ runs: 0, p50: 0, p90: 0 });
+    expect(wallByRecency([], NOW, DAYS).recent).toMatchObject({ runs: 0, p50: 0, p90: 0 });
+  });
+
+  // A run the headline already drops must not reappear on either side, or the
+  // two sides would stop adding up to the figure they are read against.
+  it("counts the same runs the whole-window figure does", () => {
+    const undated = { run: { id: 7 }, jobs: runAt(8, 100, 10).jobs };
+    const sample = [...older, ...newer, undated];
+    const split = wallByRecency(sample, NOW, DAYS);
+    expect(split.recent.runs + split.earlier.runs).toBe(attributeWall(sample).runs);
+    expect(split.recent.runs + split.earlier.runs).toBe(6);
   });
 });
 
@@ -243,12 +325,30 @@ describe("renderMarkdown", () => {
     const md = renderMarkdown({
       days: 7,
       wall: attributeWall([runA]),
-      jobs: summarizeJobs([runA]),
+      wallByRecency: wallByRecency([runA], Date.parse(at(0)), 7),
+      jobs: summarizeJobs([runA], { now: Date.parse(at(0)), days: 7 }),
       backlog: { jobs: 0, medianQueueMin: 0 },
       deploys: null,
     });
     expect(md).toContain("window 7d · 1 PR runs · CI wall p50 15m p90 15m (queue 43% at p90)");
-    expect(md).toContain("| 1 | Test | 5 | 5 | 4 | 4 | 100% |");
+    // The headline p90 covers the whole window; the newest side says whether
+    // that tail is still being produced.
+    expect(md).toContain("newest 3.5d p50 15m p90 15m over 1 runs");
+    // Each p90 is followed by the same p90 over the newest side, then the two
+    // observation counts, so a row cannot be read as live without them.
+    expect(md).toContain("| 1 | Test | 5 | 5 | 5 | 4 | 4 | 4 | 100% | 1 | 1 |");
     expect(md).toContain("merge→deploy: not measured");
+  });
+
+  it("marks the newest columns as absent when no window was given", () => {
+    const md = renderMarkdown({
+      days: 7,
+      wall: attributeWall([runA]),
+      wallByRecency: wallByRecency([runA], Date.parse(at(0)), 7),
+      jobs: summarizeJobs([runA]),
+      backlog: { jobs: 0, medianQueueMin: 0 },
+      deploys: null,
+    });
+    expect(md).toContain("| 1 | Test | 5 | 5 | - | 4 | 4 | - | 100% | 1 | - |");
   });
 });

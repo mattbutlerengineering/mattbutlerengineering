@@ -49,7 +49,7 @@
 
 .card {
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
   width: 100%;
   max-width: 480px;
   padding: var(--rialto-space-2xl);

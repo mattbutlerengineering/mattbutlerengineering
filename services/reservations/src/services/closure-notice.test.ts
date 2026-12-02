@@ -89,6 +89,18 @@ describe("CLOSURE_NOTICE handler", () => {
     expect(t.recorded.at(-1)).toMatchObject({ email: "sent", sms: "sent" });
   });
 
+  // The channel gate (`hasEmail`/`hasSms` above) trims before deciding whether
+  // a channel is reachable; `send()` must trim the same value it actually
+  // dials, or a guest whose stored contact has incidental whitespace (easy
+  // via autofill/paste) is judged reachable but the notice goes to a provider
+  // as literally " ana@example.com " / " +15551112222 ".
+  it("trims guest contact info before dialing it, not just before deciding reachability", async () => {
+    const t = setup(outcome({ guestEmail: " ana@example.com ", guestPhone: " +15551112222 " }));
+    await t.run({ urgent: true });
+    expect(t.sendEmail.mock.calls[0]![0].to).toBe("ana@example.com");
+    expect(t.sendSms.mock.calls[0]![0].to).toBe("+15551112222");
+  });
+
   it("skips SMS when the venue has no SMS adapter", async () => {
     const t = setup(outcome({ preference: "both" }), { smsEnabled: false });
     await t.run();

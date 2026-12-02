@@ -34,6 +34,15 @@
   border-block-start: 1px solid var(--rialto-border);
 }
 
+/* Footer triggers read like nav rows: full width, start-aligned. Rialto's Button centres its
+   label by default, which left "Send feedback" floating mid-column (#10879). Direct children
+   only: the feedback dialog's own buttons render inside the footer and must keep their layout. */
+.footer > button {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: start;
+}
+
 /* ── Section ─────────────────────────────────── */
 
 .section {
@@ -58,14 +67,14 @@
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
-  letter-spacing: 0.08em;
+  letter-spacing: var(--rialto-tracking-wide);
   text-transform: uppercase;
   color: var(--rialto-text-secondary);
   background: transparent;
   border: none;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--rialto-duration-standard) ease;
   text-align: start;
 }
 
@@ -78,7 +87,7 @@
   box-shadow: var(--rialto-shadow-focus);
   border-radius: var(--rialto-radius-sharp);
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }
 
 /* ── Chevron ─────────────────────────────────── */
@@ -88,7 +97,7 @@
   align-items: center;
   flex-shrink: 0;
   color: var(--rialto-text-tertiary);
-  transition: transform 0.2s ease;
+  transition: transform var(--rialto-duration-slow) ease;
 }
 
 .chevronExpanded {
@@ -127,7 +136,7 @@
   display: flex;
   align-items: center;
   gap: var(--rialto-space-xs);
-  padding: 6px var(--rialto-space-sm);
+  padding: calc(var(--rialto-space-2xs) * 1.5) var(--rialto-space-sm);
   padding-inline-start: var(--rialto-space-lg);
   font-family: var(--rialto-font-sans);
   font-size: var(--rialto-text-sm);
@@ -141,9 +150,9 @@
   cursor: pointer;
   border-inline-start: 2px solid transparent;
   transition:
-    color 0.15s ease,
-    background-color 0.15s ease,
-    border-color 0.15s ease;
+    color var(--rialto-duration-standard) ease,
+    background-color var(--rialto-duration-standard) ease,
+    border-color var(--rialto-duration-standard) ease;
 }
 
 .navText {
@@ -160,7 +169,7 @@
   box-shadow: var(--rialto-shadow-focus);
   border-radius: var(--rialto-radius-sharp);
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }
 
 /* ── Active state ────────────────────────────── */
@@ -202,13 +211,13 @@
     position: fixed;
     inset-block-start: 0;
     inset-inline-start: 0;
-    z-index: 200;
+    z-index: var(--rialto-z-toast);
     width: 280px;
     max-width: 80vw;
     height: 100dvh;
-    box-shadow: var(--rialto-shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.2));
+    box-shadow: var(--rialto-shadow-lg);
     transform: translateX(-100%);
-    transition: transform 0.25s ease;
+    transition: transform var(--rialto-duration-slow) ease;
   }
 
   .sectionHeader {
@@ -224,7 +233,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    z-index: 199;
+    z-index: calc(var(--rialto-z-toast) - 1);
     background: var(--rialto-overlay);
   }
 }
@@ -257,7 +266,7 @@
   outline: none;
   box-shadow: var(--rialto-shadow-focus);
   position: relative;
-  z-index: 1;
+  z-index: var(--rialto-z-local);
 }
 
 .drillTitle {

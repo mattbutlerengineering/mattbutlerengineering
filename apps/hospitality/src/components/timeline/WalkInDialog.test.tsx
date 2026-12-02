@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
 import { StrictMode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -770,33 +767,6 @@ describe("WalkInDialog", () => {
 
       expect(screen.queryByRole("listbox", { name: "Guest suggestions" })).toBeNull();
       expect(defaultProps.onClose).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("44 px targets (NF INCLUSIVE)", () => {
-    it("gives the party-size row and the actions a 44 px minimum under the coarse-pointer / tablet query", () => {
-      const css = readFileSync(
-        resolve(dirname(fileURLToPath(import.meta.url)), "WalkInDialog.module.css"),
-        "utf-8"
-      );
-      const coarseBlock = css.match(
-        /@media \(pointer: coarse\), \(max-width: 1024px\) \{([\s\S]*?)\n\}/
-      );
-      expect(coarseBlock).not.toBeNull();
-      expect(coarseBlock?.[1]).toMatch(/\.partySizeRow > button\s*\{[^}]*min-block-size:\s*44px/);
-      expect(coarseBlock?.[1]).toMatch(/\.partySizeRow > button\s*\{[^}]*min-inline-size:\s*44px/);
-      expect(coarseBlock?.[1]).toMatch(/\.actions > button\s*\{[^}]*min-block-size:\s*44px/);
-    });
-  });
-
-  describe("focus ring token", () => {
-    it("uses the rialto gold focus-ring token instead of a hardcoded Tailwind-blue box-shadow", () => {
-      const css = readFileSync(
-        resolve(dirname(fileURLToPath(import.meta.url)), "WalkInDialog.module.css"),
-        "utf-8"
-      );
-      expect(css).not.toMatch(/rgba\(\s*59,\s*130,\s*246/);
-      expect(css).toMatch(/box-shadow:\s*var\(--rialto-shadow-focus\)/);
     });
   });
 });

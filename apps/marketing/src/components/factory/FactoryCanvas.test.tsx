@@ -7,8 +7,16 @@ import { REPO_STATS } from "../../data/repo-stats.js";
 
 const stopScene = vi.fn();
 
-/** Long enough for a pending dynamic import to settle, so a late start shows up. */
-const MODULE_SETTLE_MS = 20;
+/**
+ * Lets a pending dynamic import's `.then()` run before the assertion. A
+ * zero-delay timer fires only after every macrotask already queued ahead of
+ * it (including the import's own internal one) — a FIFO guarantee, not a
+ * guessed duration, so this doesn't race the import under load the way a
+ * fixed real-clock wait (e.g. `setTimeout(resolve, 20)`) does.
+ */
+async function flushPendingImport() {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 vi.mock("./factory-scene.js", () => ({
   startFactoryScene: vi.fn(() => stopScene),
@@ -107,7 +115,7 @@ describe("FactoryCanvas", () => {
     observers[0]!.emit(true);
 
     unmount();
-    await new Promise((resolve) => setTimeout(resolve, MODULE_SETTLE_MS));
+    await flushPendingImport();
 
     expect(startFactoryScene).not.toHaveBeenCalled();
     expect(stopScene).not.toHaveBeenCalled();

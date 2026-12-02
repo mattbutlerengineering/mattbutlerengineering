@@ -9,7 +9,7 @@
 .statusBadge {
   display: inline-block;
   padding-inline: var(--rialto-space-xs);
-  padding-block: 0.125rem;
+  padding-block: calc(var(--rialto-space-2xs) * 0.5);
   font-size: var(--rialto-text-xs);
   font-weight: var(--rialto-weight-medium);
   border-radius: var(--rialto-radius-round);

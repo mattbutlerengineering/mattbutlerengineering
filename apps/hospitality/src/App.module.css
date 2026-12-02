@@ -3,7 +3,7 @@
 .skipLink {
   position: absolute;
   inset-inline-start: -9999px;
-  z-index: 1000;
+  z-index: var(--rialto-z-overlay);
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   background: var(--rialto-surface);
   color: var(--rialto-text-primary);

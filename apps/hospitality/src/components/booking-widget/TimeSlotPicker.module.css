@@ -73,7 +73,7 @@
   font-weight: var(--rialto-weight-medium);
   border: none;
   cursor: pointer;
-  transition: background-color 0.15s var(--rialto-ease-precision);
+  transition: background-color var(--rialto-duration-standard) var(--rialto-ease-precision);
   background: var(--rialto-surface-recessed);
   color: var(--rialto-text-primary);
 }

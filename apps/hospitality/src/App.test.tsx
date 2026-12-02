@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useThemeServerHydration } from "./hooks/use-theme.js";
 import { useCurrentUser } from "./hooks/useUsers.js";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -253,6 +254,21 @@ describe("App", () => {
     renderAt({ phase: "signed-out", afterSignOut: false });
     expect(await screen.findByTestId("showcase-landing")).toBeDefined();
     expect(screen.queryByTestId("login-prompt")).toBeNull();
+  });
+
+  it("lands the first Tab on the skip link after a fresh load of the landing", async () => {
+    // App used to focus <main tabIndex={-1}> on mount (issue #123, cross-app
+    // loads). That element becomes the sequential-focus starting point, so the
+    // first Tab enters main (Sign In) and Shift+Tab from there hits the theme
+    // toggle — the skip link and the rest of the header only come after the footer.
+    const user = userEvent.setup();
+    renderAt({ phase: "signed-out", afterSignOut: false });
+    await screen.findByTestId("showcase-landing");
+    expect(document.getElementById("main-content")).not.toHaveFocus();
+
+    await user.tab();
+
+    expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveFocus();
   });
 
   const robotsContent = () =>

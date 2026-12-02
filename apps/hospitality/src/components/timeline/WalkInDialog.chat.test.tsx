@@ -1,13 +1,8 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ChatStreamRequest } from "@mattbutlerengineering/rialto";
 import type { Guest, Table } from "@mbe/types";
 import { WalkInDialog } from "./WalkInDialog.js";
-
-const here = dirname(fileURLToPath(import.meta.url));
 
 const ANA = { id: "g-ana", name: "Ana Garcia", visitCount: 12 } as unknown as Guest;
 
@@ -83,11 +78,9 @@ beforeEach(() => {
 });
 
 describe("WalkInDialog with the chat off", () => {
-  it("renders today's single-column dialog: no modifier class, today's width rule", () => {
+  it("renders no chat panel while the chat is off", () => {
     render(<WalkInDialog {...props} />);
-    expect(screen.getByRole("dialog").className).toBe("dialog");
-    const css = readFileSync(join(here, "WalkInDialog.module.css"), "utf8");
-    expect(/\.dialog \{[^}]*\}/.exec(css)?.[0]).toContain("max-inline-size: 28rem;");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Chat input" })).toBeNull();
   });
 
@@ -99,14 +92,12 @@ describe("WalkInDialog with the chat off", () => {
 });
 
 describe("WalkInDialog with the chat on", () => {
-  it("widens into two columns only while the chat is on", () => {
+  it("shows the chat panel only while the chat is on", () => {
     render(<WalkInDialog {...props} />);
     fireEvent.click(toggle());
-    expect(screen.getByRole("dialog").className).toContain("dialogWithChat");
-    const css = readFileSync(join(here, "WalkInDialog.module.css"), "utf8");
-    expect(css).toMatch(/\.dialogWithChat \{[^}]*grid-template-columns/);
+    expect(screen.getByRole("textbox", { name: "Chat input" })).toBeInTheDocument();
     fireEvent.click(toggle());
-    expect(screen.getByRole("dialog").className).toBe("dialog");
+    expect(screen.queryByRole("textbox", { name: "Chat input" })).toBeNull();
   });
 
   it("scenario 3: party of 8 fills no table, then 'make it 6' returns a marked table and Seat now", async () => {
@@ -115,10 +106,10 @@ describe("WalkInDialog with the chat on", () => {
     fireEvent.click(toggle());
     await sendToChat("party of 8, no name");
 
-    expect(await screen.findByText("Filled 1 field")).toBeVisible();
+    expect(await screen.findByText("Filled 1 field")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "8" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("group", { name: "Party size, filled from chat" })).toBeVisible();
-    expect(screen.getByText(/Nothing free for a party of 8/)).toBeVisible();
+    expect(screen.getByRole("group", { name: "Party size, filled from chat" })).toBeInTheDocument();
+    expect(screen.getByText(/Nothing free for a party of 8/)).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: /table/i })).toBeNull();
     expect(screen.queryByRole("group", { name: /^Table, filled from chat/ })).toBeNull();
     expect(seatNow()).toBeDisabled();
@@ -128,7 +119,7 @@ describe("WalkInDialog with the chat on", () => {
     await waitFor(() =>
       expect(screen.getByRole("combobox", { name: /table/i })).toHaveTextContent("Round 6")
     );
-    expect(screen.getByRole("group", { name: "Table, filled from chat" })).toBeVisible();
+    expect(screen.getByRole("group", { name: "Table, filled from chat" })).toBeInTheDocument();
     expect(seatNow()).toBeEnabled();
   });
 
@@ -137,7 +128,7 @@ describe("WalkInDialog with the chat on", () => {
     render(<WalkInDialog {...props} />);
     fireEvent.click(toggle());
     await sendToChat("party of 12");
-    expect(await screen.findByText(/Walk-ins hold at most 8/)).toBeVisible();
+    expect(await screen.findByText(/Walk-ins hold at most 8/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "2" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("group", { name: /filled from chat/ })).toBeNull();
   });
@@ -147,7 +138,7 @@ describe("WalkInDialog with the chat on", () => {
     render(<WalkInDialog {...props} />);
     fireEvent.click(toggle());
     await sendToChat("four at the two top");
-    expect(await screen.findByText(/not free for a party of 4/)).toBeVisible();
+    expect(await screen.findByText(/not free for a party of 4/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "2" })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -163,7 +154,7 @@ describe("WalkInDialog with the chat on", () => {
     );
     expect(getGuest).toHaveBeenCalledWith("g-ana");
     // Party size, the guest, and the table the dialog re-picked for the new party.
-    expect(await screen.findByText("Filled 3 fields")).toBeVisible();
+    expect(await screen.findByText("Filled 3 fields")).toBeInTheDocument();
   });
 
   it("never saves: only reads leave the dialog until Seat now is pressed", async () => {

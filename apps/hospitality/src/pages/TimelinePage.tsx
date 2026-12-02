@@ -49,7 +49,7 @@ import { useTimelineData } from "../hooks/useTimelineData.js";
 import { useApproveAutopilotMove } from "../hooks/useApproveAutopilotMove.js";
 import { useTonightAutopilot } from "../hooks/useTonightAutopilot.js";
 import { useCancellationQuote } from "../hooks/useCancellationQuote.js";
-import { UNLESS_COVERED, useFocusAfter } from "../hooks/useFocusAfter.js";
+import { SETTLE_AFTER_RESTORE, UNLESS_COVERED, useFocusAfter } from "../hooks/useFocusAfter.js";
 import { useNow } from "../hooks/useNow.js";
 import { useStaffTonight } from "../hooks/useStaffTonight.js";
 import { useAvailabilityConfig } from "../hooks/useAvailability.js";
@@ -444,7 +444,10 @@ function LiveTimelinePage() {
     closeWalkInDialog();
     announce(walkInSentence(created, tableName(created.tableId) ?? created.table?.name, t));
     // The new reservation opens in the details surface on phone and tablet; the block is behind it.
-    focusAfter(walkInFocusTarget(viewport, created.id), UNLESS_COVERED);
+    focusAfter(walkInFocusTarget(viewport, created.id), {
+      ...UNLESS_COVERED,
+      ...SETTLE_AFTER_RESTORE,
+    });
   };
 
   const handleTableStatusChange = async (tableId: string, next: TableStatus) => {

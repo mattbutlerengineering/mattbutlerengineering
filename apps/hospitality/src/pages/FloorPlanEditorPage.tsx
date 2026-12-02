@@ -1,7 +1,14 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useBlocker, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ConfirmDialog, Button, Heading, Text } from "@mattbutlerengineering/rialto";
+import {
+  Badge,
+  ConfirmDialog,
+  Button,
+  Heading,
+  Skeleton,
+  Text,
+} from "@mattbutlerengineering/rialto";
 import type { CreateTableRequest, FloorMaterial, WallLayout } from "@mbe/types";
 import { AddTableDialog, FloorPlanCanvas } from "../components/floor-plan";
 import { TableDetailsForm } from "../components/floor-plan/TableDetailsForm.js";
@@ -282,8 +289,13 @@ function LiveFloorPlanEditorPage() {
 
   if (isLoading) {
     return (
-      <div className={styles.loadingWrapper} aria-busy="true">
-        <div className={styles.spinner} aria-label={t("floorPlan.editor.loading")} role="status" />
+      <div
+        className={styles.loadingWrapper}
+        aria-busy="true"
+        aria-label={t("floorPlan.editor.loading")}
+        role="status"
+      >
+        <Skeleton variant="rect" width="100%" height="100%" />
       </div>
     );
   }
@@ -307,53 +319,39 @@ function LiveFloorPlanEditorPage() {
 
   return (
     <div className={styles.root}>
-      {/* Header */}
-      <div className={styles.header}>
-        <div className={styles.headerLeft}>
-          <Button
-            onClick={() => navigate(availabilityPath({ view: "floorPlans" }))}
-            className={styles.backButton}
-            aria-label={t("floorPlan.editor.backAria")}
-          >
-            <svg className={styles.backIcon} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 19l-7-7 7-7"
-              />
-            </svg>
-          </Button>
-          <div className={styles.floorPlanTitle}>
-            <PageHeader title={floorPlan.name} />
-          </div>
-          {floorPlan.isActive && (
-            <Text className={styles.activeBadge}>{t("floorPlan.editor.active")}</Text>
-          )}
-        </div>
-
-        <div className={styles.headerRight}>
-          {!floorPlan.isActive && (
-            <Button onClick={handleActivate} className={styles.activateButton}>
-              {t("floorPlan.editor.setActive")}
+      <PageHeader
+        title={floorPlan.name}
+        description={
+          floorPlan.isActive ? (
+            <Badge variant="success" size="sm">
+              {t("floorPlan.editor.active")}
+            </Badge>
+          ) : undefined
+        }
+        aside={
+          <div className={styles.headerActions}>
+            {!floorPlan.isActive && (
+              <Button variant="secondary" onClick={handleActivate}>
+                {t("floorPlan.editor.setActive")}
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => setShowAddDialog(true)}>
+              {t("floorPlan.editor.addTable")}
             </Button>
-          )}
-          <Button onClick={() => setShowAddDialog(true)} className={styles.addTableButton}>
-            {t("floorPlan.editor.addTable")}
-          </Button>
-          <Button
-            onClick={handleSave}
-            disabled={!hasChanges || isSaving || layoutMutation.isPending}
-            className={`${styles.saveButton} ${hasChanges ? styles.saveButtonActive : styles.saveButtonDisabled}`}
-          >
-            {isSaving
-              ? t("floorPlan.editor.saving")
-              : hasChanges
-                ? t("floorPlan.editor.saveChanges")
-                : t("floorPlan.editor.saved")}
-          </Button>
-        </div>
-      </div>
+            <Button
+              variant="primary"
+              onClick={handleSave}
+              disabled={!hasChanges || isSaving || layoutMutation.isPending}
+            >
+              {isSaving
+                ? t("floorPlan.editor.saving")
+                : hasChanges
+                  ? t("floorPlan.editor.saveChanges")
+                  : t("floorPlan.editor.saved")}
+            </Button>
+          </div>
+        }
+      />
 
       {/* Inline save/mutation error — shown without replacing the editor */}
       {saveError && <ErrorRetryBanner error={saveError} onRetry={handleSave} />}
@@ -528,8 +526,13 @@ function RehearsalFloorPlanPage() {
 
   if (isLoading) {
     return (
-      <div className={styles.loadingWrapper} aria-busy="true">
-        <div className={styles.spinner} aria-label={t("floorPlan.editor.loading")} role="status" />
+      <div
+        className={styles.loadingWrapper}
+        aria-busy="true"
+        aria-label={t("floorPlan.editor.loading")}
+        role="status"
+      >
+        <Skeleton variant="rect" width="100%" height="100%" />
       </div>
     );
   }

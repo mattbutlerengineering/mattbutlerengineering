@@ -1,6 +1,5 @@
 import type { QuickSetupDraft, ServiceDraft } from "../availability/quick-setup-draft.js";
 import {
-  WEEK_DISPLAY_ORDER,
   effectiveDays,
   emptyService,
   replaceService,
@@ -8,10 +7,18 @@ import {
   setServiceTime,
   setSharedDays,
 } from "../availability/quick-setup-draft.js";
-import { addDays } from "@mbe/availability";
 import { issueMessage, validateDraft } from "../availability/quick-setup-validate.js";
+import {
+  CLOCK,
+  UNFINISHED,
+  dayNames,
+  parseDays,
+  weekdayLabel,
+} from "../availability/hours-chat-patch.js";
 import { localeRuntime } from "../../i18n/runtime.js";
-import { formatCalendarDate } from "../../utils/format.js";
+
+// Same rules as the availability editors' hours patch; the consumers import them from here.
+export { parseDays, weekdayLabel };
 
 /**
  * The hours patch (#9475): the quick-setup card's first service, as strings. The card's own
@@ -21,19 +28,6 @@ import { formatCalendarDate } from "../../utils/format.js";
  */
 
 export const HOURS_FIELDS = ["serviceName", "opens", "closes", "lastSeating", "days"] as const;
-
-/** Stored weekday indexes, 0 = Sunday, named the way the server's patch schema names them. */
-const DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
-
-const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-/** Issues that only say "not filled in yet". Everything else is a real problem with the hours. */
-const UNFINISHED = new Set([
-  "name_required",
-  "time_required",
-  "days_required",
-  "block_days_required",
-]);
 
 const FIRST_SERVICE_ID = "onboarding-service-1";
 
@@ -50,17 +44,8 @@ export function hoursDraftOf(draft: QuickSetupDraft): Record<string, string> {
     opens: service.opens ?? "",
     closes: service.closes ?? "",
     lastSeating: service.lastSeating ?? "",
-    days: WEEK_DISPLAY_ORDER.filter((day) => running.includes(day))
-      .map((day) => DAY_NAMES[day])
-      .join(","),
+    days: dayNames(running),
   };
-}
-
-/** "mon,tue" as stored weekday indexes; `null` when any name is unknown. */
-export function parseDays(value: string): number[] | null {
-  const names = value.split(",");
-  const indexes = names.map((name) => DAY_NAMES.indexOf(name as (typeof DAY_NAMES)[number]));
-  return indexes.includes(-1) || names.length === 0 ? null : indexes;
 }
 
 type Errors = Partial<Record<string, string>>;
@@ -105,18 +90,6 @@ function replaceOrAdd(draft: QuickSetupDraft, service: ServiceDraft): QuickSetup
   return draft.services.length === 0
     ? { ...draft, services: [service] }
     : replaceService(draft, service);
-}
-
-const SAMPLE_MONDAY = "2026-10-26";
-
-/** A stored weekday index (0 = Sunday) as its name in `locale`. */
-export function weekdayLabel(
-  weekday: number,
-  locale: string,
-  style: "long" | "short" = "long"
-): string {
-  const date = addDays(SAMPLE_MONDAY, WEEK_DISPLAY_ORDER.indexOf(weekday));
-  return formatCalendarDate(date, { weekday: style }, locale);
 }
 
 function weekdayName(weekday: number): string {

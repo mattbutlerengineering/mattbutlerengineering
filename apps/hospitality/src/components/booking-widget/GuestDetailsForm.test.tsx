@@ -481,6 +481,23 @@ describe("GuestDetailsForm", () => {
       expect(screen.getByText(enUS.bookingWidget.details.phoneInvalid)).toBeDefined();
       expect(document.activeElement).toBe(screen.getByTestId("phone"));
     });
+
+    // Unlike type="email", a type="tel" input does not sanitize whitespace,
+    // so this reaches the bug through ordinary typing or a pasted number.
+    it("accepts a phone number with surrounding spaces and submits it trimmed", () => {
+      render(<GuestDetailsForm {...defaultProps} />);
+      fireEvent.change(screen.getByTestId("name"), { target: { value: "John" } });
+      fireEvent.change(screen.getByTestId("phone"), {
+        target: { value: " 555-123-4567 " },
+      });
+      fireEvent.click(screen.getByTestId("submit-button"));
+      expect(defaultProps.onSubmit).toHaveBeenCalledWith({
+        name: "John",
+        email: "",
+        phone: "555-123-4567",
+        notes: "",
+      });
+    });
   });
 
   describe("hold countdown announcements", () => {

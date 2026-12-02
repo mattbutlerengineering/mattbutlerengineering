@@ -70,21 +70,22 @@ export function MenusPage() {
   };
 
   return (
-    <div className={styles.container}>
-      <div className={styles.header}>
-        <PageHeader title={t("menus.title")} description={t("menus.description")} />
-        {menuId ? (
-          <Link to="/menus">{t("menus.editor.back")}</Link>
-        ) : (
-          <Button
-            variant="primary"
-            onClick={() => setCreating(true)}
-            disabled={!selectedVenueId || creating}
-          >
-            {t("menus.newButton")}
-          </Button>
-        )}
-      </div>
+    <>
+      <PageHeader
+        title={t("menus.title")}
+        description={t("menus.description")}
+        aside={
+          menuId ? undefined : (
+            <Button
+              variant="primary"
+              onClick={() => setCreating(true)}
+              disabled={!selectedVenueId || creating}
+            >
+              {t("menus.newButton")}
+            </Button>
+          )
+        }
+      />
 
       <div data-testid="primary-content">
         {failure && (
@@ -213,7 +214,7 @@ export function MenusPage() {
           }
         }}
       />
-    </div>
+    </>
   );
 }
 

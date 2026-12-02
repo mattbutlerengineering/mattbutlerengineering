@@ -124,9 +124,9 @@ async function send(
 ): Promise<void> {
   if (channel === "email") {
     const { subject, html } = buildClosureEmail(content);
-    return deps.sendEmail({ to: o.guestEmail!, subject, html, originHost: o.originHost });
+    return deps.sendEmail({ to: o.guestEmail!.trim(), subject, html, originHost: o.originHost });
   }
-  return deps.sendSms({ to: o.guestPhone!, body: buildClosureSms(content) });
+  return deps.sendSms({ to: o.guestPhone!.trim(), body: buildClosureSms(content) });
 }
 
 export function createClosureNoticeHandler(deps: ClosureNoticeDeps) {

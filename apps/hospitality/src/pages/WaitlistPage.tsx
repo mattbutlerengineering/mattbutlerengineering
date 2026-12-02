@@ -235,11 +235,7 @@ function AddToWaitlistForm({
           )}
 
           <div>
-            <Text
-              variant="label"
-              color="secondary"
-              style={{ marginBottom: "var(--rialto-space-xs)" }}
-            >
+            <Text variant="label" color="secondary" className={styles.fieldLabel}>
               {t("waitlist.form.partySize")}
             </Text>
             <div className={styles.partySizeRow}>
@@ -264,7 +260,7 @@ function AddToWaitlistForm({
             type="submit"
             isLoading={isPending}
             loadingText={t("waitlist.form.adding")}
-            style={{ alignSelf: "flex-start" }}
+            className={styles.submit}
           >
             {t("waitlist.form.submit")}
           </Button>
@@ -560,7 +556,7 @@ export function WaitlistPage() {
 
       <div data-testid="primary-content">
         {loadFailure && (
-          <div style={{ marginBlock: "var(--rialto-space-md)" }}>
+          <div className={styles.section}>
             <ErrorRetryBanner
               title={t("waitlist.loadFailed")}
               error={loadFailure.detail}
@@ -571,7 +567,7 @@ export function WaitlistPage() {
         )}
 
         {selectedVenueId && (
-          <div ref={addToWaitlistFormRef} style={{ marginBlock: "var(--rialto-space-md)" }}>
+          <div ref={addToWaitlistFormRef} className={styles.section}>
             {tonight.waitlistClosed ? (
               <WaitlistClosedNotice
                 venueId={selectedVenueId}

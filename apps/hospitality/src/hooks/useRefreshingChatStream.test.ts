@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { refreshAfterConfirm } from "./useRefreshingChatStream.js";
+import { navigateAfterConfirm, refreshAfterConfirm } from "./useRefreshingChatStream.js";
 
 async function* lines(...values: unknown[]) {
   for (const value of values) yield value;
@@ -45,5 +45,155 @@ describe("refreshAfterConfirm", () => {
       drain(stream({ url: "/agent", body: { actionConfirm: { actionId: "a" } } }))
     ).rejects.toThrow("socket closed");
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+const confirm = (toolName: string, toolInput: unknown = {}) => ({
+  messages: [],
+  actionConfirm: { actionId: "a", toolName, toolInput },
+});
+
+describe("navigateAfterConfirm", () => {
+  const complete = (tool: string) => ({ type: "tool_status", tool, status: "complete" });
+
+  it("goes to the changed resource's page once the confirmed tool completes", async () => {
+    const navigate = vi.fn();
+    const stream = navigateAfterConfirm(
+      () =>
+        lines(
+          { type: "tool_status", tool: "close_dates", status: "running" },
+          complete("close_dates")
+        ),
+      navigate,
+      () => "/timeline"
+    );
+
+    await drain(stream({ url: "/agent", body: confirm("close_dates") }));
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/availability/closures");
+  });
+
+  it("builds the link from the input the user confirmed", async () => {
+    const navigate = vi.fn();
+    const stream = navigateAfterConfirm(
+      () => lines(complete("modify_reservation")),
+      navigate,
+      () => "/guests"
+    );
+
+    await drain(
+      stream({ url: "/agent", body: confirm("modify_reservation", { reservationId: "res_9" }) })
+    );
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/timeline?selected=res_9");
+  });
+
+  it("does not navigate for an ordinary message", async () => {
+    const navigate = vi.fn();
+    const stream = navigateAfterConfirm(
+      () => lines(complete("close_dates")),
+      navigate,
+      () => "/"
+    );
+
+    await drain(stream({ url: "/agent", body: { messages: [] } }));
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate when the confirmed tool never completed", async () => {
+    const navigate = vi.fn();
+    const stream = navigateAfterConfirm(
+      () => lines({ type: "text" }),
+      navigate,
+      () => "/"
+    );
+
+    await drain(stream({ url: "/agent", body: confirm("close_dates") }));
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate when the server refused the tool", async () => {
+    const navigate = vi.fn();
+    const stream = navigateAfterConfirm(
+      () =>
+        lines(
+          { type: "permission_denied", toolName: "close_dates", reason: "no" },
+          complete("close_dates")
+        ),
+      navigate,
+      () => "/"
+    );
+
+    await drain(stream({ url: "/agent", body: confirm("close_dates") }));
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate when the tool reports its own failure", async () => {
+    const navigate = vi.fn();
+    const stream = navigateAfterConfirm(
+      () => lines({ type: "tool_status", tool: "close_dates", status: "complete", failed: true }),
+      navigate,
+      () => "/"
+    );
+
+    await drain(stream({ url: "/agent", body: confirm("close_dates") }));
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate when the stream fails part way", async () => {
+    const navigate = vi.fn();
+    const failing = async function* () {
+      yield complete("close_dates");
+      throw new Error("socket closed");
+    };
+    const stream = navigateAfterConfirm(failing, navigate, () => "/");
+
+    await expect(drain(stream({ url: "/agent", body: confirm("close_dates") }))).rejects.toThrow(
+      "socket closed"
+    );
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("stays put when already on the destination", async () => {
+    const navigate = vi.fn();
+    const stream = navigateAfterConfirm(
+      () => lines(complete("close_dates")),
+      navigate,
+      () => "/availability/closures"
+    );
+
+    await drain(stream({ url: "/agent", body: confirm("close_dates") }));
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("stays put for a tool with no page of its own", async () => {
+    const navigate = vi.fn();
+    const stream = navigateAfterConfirm(
+      () => lines(complete("render_component")),
+      navigate,
+      () => "/"
+    );
+
+    await drain(stream({ url: "/agent", body: confirm("render_component") }));
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("ignores a completion for a different tool than the one confirmed", async () => {
+    const navigate = vi.fn();
+    const stream = navigateAfterConfirm(
+      () => lines(complete("search_guests")),
+      navigate,
+      () => "/"
+    );
+
+    await drain(stream({ url: "/agent", body: confirm("close_dates") }));
+
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

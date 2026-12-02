@@ -1,5 +1,6 @@
 import { prisma } from "./database.js";
 import { RESERVATION_EVENT_KINDS, type ReservationEventKind } from "./reservation-events.js";
+import { venueLocalDateString } from "./slot-rules.js";
 
 /**
  * Counts-only booking-funnel telemetry (issue #3665, part 1/5 of the
@@ -116,4 +117,13 @@ async function getDailyBookingMetrics(
   };
 }
 
-export const bookingMetricsService = { getDailyBookingMetrics };
+/** "Today" at the venue: its own IANA zone, never the UTC day. */
+async function defaultServiceDate(venueId: string, now: Date = new Date()): Promise<string> {
+  const venue = await prisma.venue.findUnique({
+    where: { id: venueId },
+    select: { ianaTimezone: true },
+  });
+  return venueLocalDateString(now, venue?.ianaTimezone ?? "UTC");
+}
+
+export const bookingMetricsService = { getDailyBookingMetrics, defaultServiceDate };
