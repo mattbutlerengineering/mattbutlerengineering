@@ -1,0 +1,10 @@
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs) var(--rialto-space-md);
+  margin: 0 0 var(--rialto-space-sm);
+  padding: var(--rialto-space-xs) var(--rialto-space-md);
+  list-style: none;
+  border-inline-start: 3px solid var(--rialto-color-border-strong, currentColor);
+  background: var(--rialto-color-surface-sunken, transparent);
+}
