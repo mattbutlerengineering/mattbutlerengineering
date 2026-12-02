@@ -21,11 +21,6 @@ import {
   windowDays,
 } from "../services/lost-demand-report.js";
 
-/** Today's date as YYYY-MM-DD (UTC), the default window when no `date` is given. */
-function todayDateString(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 /** Why a lost-demand window is unusable, or null when it is a real range of at most 92 days. */
 function windowProblem(from: string, to: string): string | null {
   const invalid = [validateDateString(from), validateDateString(to)].find((r) => !r.valid);
@@ -254,7 +249,8 @@ export const bookingMetricsRoutes: FastifyPluginAsync = async (fastify) => {
         },
       },
       async (request, reply, { venueId }) => {
-        const date = request.query.date ?? todayDateString();
+        const date =
+          request.query.date ?? (await bookingMetricsService.defaultServiceDate(venueId));
         const dateResult = validateDateString(date);
         if (!dateResult.valid) {
           return reply.code(400).send(createProblemDetails(400, "Bad Request", dateResult.error));
