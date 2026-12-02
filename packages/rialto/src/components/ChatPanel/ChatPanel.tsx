@@ -226,12 +226,14 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         )}
         {permissionDenials.map((denial, i) => (
           <div key={i} className={styles.assistantMessage} role="alert">
-            <strong>{denial.toolName}</strong> {t.toolBlocked(denial.reason)}
+            <span className={styles.messageText}>
+              <strong>{denial.toolName}</strong> {t.toolBlocked(denial.reason)}
+            </span>
           </div>
         ))}
         {error && (
           <div className={styles.assistantMessage} role="alert">
-            {error.message}
+            <span className={styles.messageText}>{error.message}</span>
             <div className={styles.confirmActions}>
               <button className={styles.confirmButton} onClick={retry} aria-label={t.tryAgain}>
                 {t.tryAgain}
