@@ -8,6 +8,7 @@ import { createMockJWTPayload } from "../test/mocks.js";
 vi.mock("../services/booking-metrics.js", () => ({
   bookingMetricsService: {
     getDailyBookingMetrics: vi.fn(),
+    defaultServiceDate: vi.fn(),
   },
 }));
 
@@ -230,9 +231,11 @@ describe("GET /api/v1/reservations/metrics/daily", () => {
     expect(response.statusCode).toBe(400);
   });
 
-  it("defaults to today when no date param is given", async () => {
+  it("defaults to the venue's own service date, not the UTC date", async () => {
     vi.mocked(bookingMetricsService.getDailyBookingMetrics).mockResolvedValueOnce(mockMetrics);
-    const todayIso = new Date().toISOString().slice(0, 10);
+    // Stands in for a venue-local "today" that disagrees with the UTC date -
+    // the route must pass this through verbatim, never compute its own UTC date.
+    vi.mocked(bookingMetricsService.defaultServiceDate).mockResolvedValueOnce("2026-06-19");
 
     await app.inject({
       method: "GET",
@@ -240,8 +243,9 @@ describe("GET /api/v1/reservations/metrics/daily", () => {
       headers: { authorization: "Bearer valid-token" },
     });
 
+    expect(bookingMetricsService.defaultServiceDate).toHaveBeenCalledWith("venue-abc");
     expect(bookingMetricsService.getDailyBookingMetrics).toHaveBeenCalledWith({
-      date: todayIso,
+      date: "2026-06-19",
       venueId: "venue-abc",
     });
   });
