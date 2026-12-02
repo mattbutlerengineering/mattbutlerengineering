@@ -108,7 +108,7 @@ function whenOf(form: CloseForm, data: Data, today: string): CloseWhen {
   }
 }
 
-export function closeFormWithPatch(
+function closeFormWithPatch(
   b: Pick<CloseBindings, "form" | "today" | "services">,
   data: Data
 ): CloseForm {

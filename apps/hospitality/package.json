@@ -31,6 +31,11 @@
       "limit": "150 kB"
     },
     {
+      "name": "Booking Rules route (lazy chunk: the page plus its form-chat adapter; crossed the 5 kB coverage floor when Fill with chat was added, #10858; 2.26 kB brotlied measured)",
+      "path": "dist/assets/BookingRulesRoute-*.js",
+      "limit": "2.6 kB"
+    },
+    {
       "name": "Floor Plan Editor (lazy chunk)",
       "path": "dist/assets/FloorPlanEditorPage-*.js",
       "limit": "6.8 kB"
@@ -86,9 +91,9 @@
       "limit": "2.9 kB"
     },
     {
-      "name": "Special dates page (lazy chunk: the dates list and its editors, #9944 S2c; the old shared Special dates tab chunk folded into it once the Availability page stopped importing the tab, #9944 S6a; 9.38 kB (9,384 B) measured)",
+      "name": "Special dates page (lazy chunk: the dates list and its editors, #9944 S2c; the old shared Special dates tab chunk folded into it once the Availability page stopped importing the tab, #9944 S6a; 9.38 kB (9,384 B) measured; 10.11 kB (10,110 B) with Fill with chat on the add sheet, #10860)",
       "path": "dist/assets/AvailabilitySpecialDatesPage-*.js",
-      "limit": "10 kB"
+      "limit": "10.4 kB"
     },
     {
       "name": "Closures and pauses page (lazy chunk: the grouped list, its row and outcome lines, and the Edit, Reopen, Resume, Restore and Retry wiring, availability-hub L3.2; 3.9 kB (3,904 B) measured)",

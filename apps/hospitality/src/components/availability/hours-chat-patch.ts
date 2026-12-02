@@ -23,7 +23,7 @@ import { issueMessage, validateDraft } from "./quick-setup-validate.js";
  */
 
 /** Stored weekday indexes, 0 = Sunday, named the way the server's patch schema names them. */
-export const HOURS_DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+const HOURS_DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 export const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 

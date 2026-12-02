@@ -195,7 +195,7 @@ export type FormName = keyof typeof FORM_FIELDS;
 export const FORM_NAMES = Object.keys(FORM_FIELDS) as [FormName, ...FormName[]];
 
 /** The field names the model may set (and see in the draft) for a form. */
-export function formFillFields(form: FormName): string[] {
+function formFillFields(form: FormName): string[] {
   return Object.keys(FORM_FIELDS[form]);
 }
 
