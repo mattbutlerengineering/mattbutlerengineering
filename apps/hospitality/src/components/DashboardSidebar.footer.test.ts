@@ -31,8 +31,8 @@ describe("sidebar footer controls", () => {
     expect(trigger).toMatch(/width:\s*100%/);
   });
 
-  it("gives the language globe a clear gap before the endonym", () => {
-    const trigger = rule(picker, "button.trigger");
+  it("spaces the globe from the endonym on the span Button wraps its children in", () => {
+    const trigger = rule(picker, "button.trigger > span");
     expect(trigger).toMatch(/gap:\s*var\(--rialto-space-sm\)/);
   });
 });
