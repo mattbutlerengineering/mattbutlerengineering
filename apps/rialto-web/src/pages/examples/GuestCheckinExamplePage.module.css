@@ -9,8 +9,28 @@
   container-type: inline-size;
 }
 
+.panelRegion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xl);
+}
+
 .panel {
   padding: var(--rialto-space-xl);
+}
+
+.panelHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+/* The heading is programmatically focused on a step change; suppress the
+   default outline in favour of Rialto's focus ring so it matches the system. */
+.panelHead :focus-visible {
+  outline: none;
+  border-radius: var(--rialto-radius-sharp);
+  box-shadow: var(--rialto-shadow-focus);
 }
 
 .fieldError {
