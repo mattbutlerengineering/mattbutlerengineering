@@ -3364,7 +3364,7 @@
     },
     {
       "name": "NavigationMenu",
-      "description": "Horizontal dropdown navigation bar for top-level site navigation.\nDropdowns open on hover with a short delay and close when the pointer leaves.\nSupports keyboard navigation (Arrow keys, Home, End, Escape) inside open panels.",
+      "description": "Horizontal dropdown navigation bar for top-level site navigation.\nDropdowns open on hover with a short delay and close when the pointer leaves.\nA click opens a closed menu. Hover often opens it while the pointer is\nstill travelling in, and that click keeps it open; the next click closes\nit. Keyboard (Enter, Space, arrows, Home, End, Escape) toggles on its own.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
