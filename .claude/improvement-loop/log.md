@@ -1336,3 +1336,18 @@ A second finding on the same branch — this PR's own `Build` job failing `pnpm 
 **queueEfficiency:** composite 0.945 (baseline n/a) — healthy
 **Difficulty distribution:** size:s:78, size:xs:57, size:l:19, size:m:41, size:xl:12
 **Issues filed:** 0
+
+## 2026-12-02 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `main` (ledger branch recreated from `origin/main`, nothing to merge, no conflicts).
+- **Routes:** 40 due / 39 captured / 39 audited (marketing 4, rialto-web 30, hospitality 5). Unreachable: 34 `unreachable:auth` (hospitality), 1 `unreachable:build` (`rialto-web *`, no fixture). All three app builds and capture runs exited 0.
+- **Judge:** 39 routes judged, 0 unjudged, 0 dropped tells. 1 judged finding: hospitality `i/:token` agent-built/gray-card-border (three stacked outlined cards with outlined buttons inside).
+- **Calibration stamp:** `failed`. This is the first fire at rubric v3, so the key was `stale` and calibration ran once: claude-opus-5-5 scored agreement 0.4 with 3 inversions; the pass mark is 0.8 / 0. Rating pairs and record were skipped, and calibration was not re-run.
+- **Mechanical:** 0 findings (the four `/gen/` links in marketing are out of inventory, so no finding).
+- **Rubric migration:** `migrate --from 1 --to 3` and `--from 2 --to 3`: nothing re-keyed, nothing retired (every old key was already closed).
+- **Filing: stopped.** `findings.mjs plan` exited 2. #10814 (`mbe-ui-quality: steps 7b/7d/7h depend on retired mcp__github__* tools…`, labelled `meta-improvement`, `ready-for-human`, `ui-quality`) carries the `ui-quality` label, but the findings ledger does not know it and its title is not a finding title. The plan opened escalation #10911. To unblock filing, a human removes the `ui-quality` label from #10814 and then closes #10911. Issues created 0 (findings) + 1 escalation / reopened 0 / commented 0. Seeds 0. The plan would have dropped the judged finding anyway, because calibration failed.
+- **Fix PRs:** none (filing stopped).
+- **P1 SLA:** skipped (filing stopped before step 6h). No P1 findings this fire.
+- **Coverage before this fire:** 100% (146/146).
+- **GitHub path:** the `mcp__github__*` tools are retired in this sandbox. Every GitHub read and write went through `gh api` REST, which worked. This is the same concern #10814 raises.
+- No blocker, no pipeline bug.
