@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router";
 import { Card, Badge, Heading, Text } from "@mattbutlerengineering/rialto";
 import { findShippedFeature } from "../data/shipped-features.js";
 import { findShippedVideo } from "../data/shipped-videos.js";
+import { SafeMarkdown } from "../components/safe-markdown.js";
 import { ShippedVideo } from "../components/ShippedVideo.js";
 import type { ShippedPr } from "../data/shipped-features.js";
 import { formatDate, formatWallClock } from "../utils/formatters.js";
@@ -74,7 +75,7 @@ export function ShippedStoryPage() {
       {feature.proposalEvidence !== null && (
         <section className={styles.section}>
           <Heading level={2}>Proposal</Heading>
-          <Text>{feature.proposalEvidence}</Text>
+          <SafeMarkdown source={feature.proposalEvidence} />
           {feature.proposalIssue !== null && (
             <ExternalLink href={`${REPO_URL}/issues/${feature.proposalIssue}`}>
               {`Proposal #${feature.proposalIssue} on GitHub`}
