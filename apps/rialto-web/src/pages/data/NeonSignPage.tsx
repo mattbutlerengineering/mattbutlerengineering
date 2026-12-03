@@ -83,12 +83,13 @@ function StatePlayground() {
   return (
     <Stack gap="lg" align="start">
       <NeonSign key={replayNonce} state={state} aria-label={STATE_LABEL[state]} size="lg" />
-      <Stack direction="row" gap="xs" wrap>
+      <Stack direction="row" gap="xs" wrap role="group" aria-label="Sign state">
         {STATES.map((s) => (
           <Button
             key={s}
             size="sm"
             variant={s === state ? "primary" : "secondary"}
+            aria-pressed={s === state}
             onClick={() => pick(s)}
           >
             {s}
@@ -122,7 +123,15 @@ function TonePicker() {
           ["Frame", frame, setFrame],
         ] as const
       ).map(([label, value, set]) => (
-        <Stack key={label} direction="row" gap="xs" wrap align="center">
+        <Stack
+          key={label}
+          direction="row"
+          gap="xs"
+          wrap
+          align="center"
+          role="group"
+          aria-label={label}
+        >
           <Text variant="caption" color="secondary">
             {label}
           </Text>
