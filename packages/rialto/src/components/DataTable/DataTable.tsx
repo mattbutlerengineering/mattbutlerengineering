@@ -276,6 +276,7 @@ function SelectionHeader({ mode, allSelected, someSelected, onToggleAll }: Selec
     <th scope="col" role="columnheader" className={cn(styles.th, styles.selectCell)}>
       {mode === "multiple" ? (
         <Checkbox
+          className={styles.selectionControl}
           checked={allSelected}
           indeterminate={someSelected && !allSelected}
           onCheckedChange={onToggleAll}
@@ -413,8 +414,9 @@ function DataTableInner<T extends Record<string, unknown>>(
                   aria-selected={hasSelection ? isSelected : undefined}
                 >
                   {hasSelection && (
-                    <td role="gridcell" className={styles.selectCell}>
+                    <td role="gridcell" className={cn(styles.td, styles.selectCell)}>
                       <Checkbox
+                        className={styles.selectionControl}
                         checked={isSelected}
                         onCheckedChange={() => toggleRow(key)}
                         label={
