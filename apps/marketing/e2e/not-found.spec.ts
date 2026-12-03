@@ -28,4 +28,22 @@ test.describe("404 Not Found page", () => {
     await expect(page).toHaveURL("/");
     await expect(page.getByText("This site ships itself.")).toBeVisible();
   });
+
+  test("unknown shipped slug renders the same 404 page and noindex", async ({ page }) => {
+    await page.goto("/shipped/nope-123");
+
+    await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+    await expect(page.getByText("Wrong door. That page never made the list.")).toBeVisible();
+    await expect(page).toHaveTitle("Page not found — Matt Butler Engineering");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+  });
+
+  test("a real shipped story is not the 404 page", async ({ page }) => {
+    await page.goto("/shipped/gen-point-and-refine-6935");
+
+    await expect(page.getByRole("heading", { name: "404" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
+  });
 });

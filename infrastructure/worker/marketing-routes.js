@@ -6,8 +6,11 @@
  *
  * Keep in step with apps/marketing/src/utils/route-meta-data.ts and the
  * marketing entries of public/sitemap.xml; marketing-routes.test.js pins both.
- * `/shipped/<slug>` stories are matched by shape, not by slug list.
+ * `/shipped/<slug>` is a real page only when the slug is in the generated
+ * story list. Any other slug is a 404, same as an unknown top-level path.
  */
+import { SHIPPED_SLUGS } from "./shipped-slugs.generated.js";
+
 // "/weekly" is a retired page App.tsx still redirects to "/" (#8949); keep it 200.
 const KNOWN_PATHS = new Set([
   "/",
@@ -18,13 +21,19 @@ const KNOWN_PATHS = new Set([
   "/shipped",
   "/weekly",
 ]);
-const SHIPPED_STORY = /^\/shipped\/[^/]+$/;
+const SHIPPED_SLUG_SET = new Set(SHIPPED_SLUGS);
+// The `/shipped` prefix is case-insensitive, like React Router. The slug is
+// not: the story page looks it up exactly, and a case mismatch renders
+// NotFoundPage.
+const SHIPPED_STORY = /^\/shipped\/([^/]+)$/i;
 
 /** @param {string} pathname `url.pathname` of a request routed to the marketing app. */
 export function isKnownMarketingPath(pathname) {
-  // React Router matches paths case-insensitively by default (`caseSensitive`
-  // defaults to `false`), so fold case here too — KNOWN_PATHS is lowercase.
-  const lower = pathname.toLowerCase();
-  const path = lower.length > 1 ? lower.replace(/\/$/, "") : lower;
-  return KNOWN_PATHS.has(path) || SHIPPED_STORY.test(path);
+  // React Router matches static paths case-insensitively by default
+  // (`caseSensitive` defaults to `false`), so fold case here too —
+  // KNOWN_PATHS is lowercase.
+  const stripped = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
+  if (KNOWN_PATHS.has(stripped.toLowerCase())) return true;
+  const match = SHIPPED_STORY.exec(stripped);
+  return match !== null && SHIPPED_SLUG_SET.has(match[1]);
 }

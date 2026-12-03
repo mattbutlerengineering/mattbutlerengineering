@@ -154,10 +154,12 @@ describe("ShippedStoryPage head metadata", () => {
     expect(document.title).toBe("Shipped by the Factory — Matt Butler Engineering");
   });
 
-  it("keeps the generic story title for an unknown slug", () => {
+  it("gives an unknown slug the not-found title and noindex", () => {
     mockData.feature = undefined;
+    document.head.innerHTML =
+      '<meta name="robots" content="index, follow" /><link rel="canonical" href="https://mattbutlerengineering.com/" />';
     render(
-      <MemoryRouter initialEntries={["/shipped/nope"]}>
+      <MemoryRouter initialEntries={["/shipped/nope-123"]}>
         <MetaHost>
           <Routes>
             <Route path="/shipped/:slug" element={<ShippedStoryPage />} />
@@ -165,7 +167,51 @@ describe("ShippedStoryPage head metadata", () => {
         </MetaHost>
       </MemoryRouter>
     );
-    expect(document.title).toBe("Shipped Story — Matt Butler Engineering");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("404");
+    expect(document.title).toBe("Page not found — Matt Butler Engineering");
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(
+      "noindex"
+    );
+    expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
+  });
+
+  it("restores an indexable story head after an unknown slug", () => {
+    mockData.feature = undefined;
+    mockData.bySlug = { a: feature({ slug: "a", title: "Story A" }) };
+    document.head.innerHTML = '<meta name="robots" content="index, follow" />';
+    const nav = { go: (_to: string): void => undefined };
+    function Nav() {
+      const navigate = useNavigate();
+      useEffect(() => {
+        nav.go = (to) => void navigate(to);
+      }, [navigate]);
+      return null;
+    }
+    render(
+      <MemoryRouter initialEntries={["/shipped/a"]}>
+        <Nav />
+        <MetaHost>
+          <Routes>
+            <Route path="/shipped/:slug" element={<ShippedStoryPage />} />
+          </Routes>
+        </MetaHost>
+      </MemoryRouter>
+    );
+    expect(document.title).toBe("Story A — Shipped — Matt Butler Engineering");
+    act(() => nav.go("/shipped/nope-123"));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("404");
+    expect(document.title).toBe("Page not found — Matt Butler Engineering");
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(
+      "noindex"
+    );
+    act(() => nav.go("/shipped/a"));
+    expect(document.title).toBe("Story A — Shipped — Matt Butler Engineering");
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(
+      "index, follow"
+    );
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(
+      "https://mattbutlerengineering.com/shipped/a"
+    );
   });
 });
 
