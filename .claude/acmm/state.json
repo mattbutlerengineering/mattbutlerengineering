@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-01T22:21:49.712Z",
+  "lastRun": "2026-12-04T05:04:04.952Z",
   "currentLevel": 5,
   "checks": {
     "acmm:prereq-test-suite": {
@@ -333,7 +333,7 @@
     },
     "acmm:auto-issue-gen": {
       "passed": true,
-      "evidence": "205 automation-labeled issue(s) created in the last 30 days",
+      "evidence": "199 automation-labeled issue(s) created in the last 30 days",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -543,7 +543,7 @@
     },
     "meta:threshold-tuning": {
       "passed": true,
-      "evidence": "41 threshold adjustment(s) in last 30 days",
+      "evidence": "39 threshold adjustment(s) in last 30 days",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -578,7 +578,7 @@
     },
     "meta:audit-freshness": {
       "passed": true,
-      "evidence": "last audit was 1 day(s) ago (within 7-day window)",
+      "evidence": "last audit was 2 day(s) ago (within 7-day window)",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -1340,6 +1340,18 @@
       "level": 5,
       "detected": 73,
       "total": 83
+    },
+    {
+      "date": "2026-12-03",
+      "level": 5,
+      "detected": 73,
+      "total": 83
+    },
+    {
+      "date": "2026-12-04",
+      "level": 5,
+      "detected": 73,
+      "total": 83
     }
   ],
   "issuesCreated": {
@@ -1536,7 +1548,7 @@
         "name": "ci-flake-rate",
         "description": "CI flake rate must be below 20%",
         "passed": true,
-        "value": 0.018018018018018018,
+        "value": 0.01701701701701702,
         "threshold": 0.2,
         "direction": "below",
         "strict": true,
@@ -1549,20 +1561,20 @@
         "name": "agent-pr-acceptance",
         "description": "Agent PR acceptance rate must exceed 50%",
         "passed": true,
-        "value": 0.9783132530120482,
+        "value": 0.9773869346733668,
         "threshold": 0.5,
         "direction": "above",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 415
+        "sampleSize": 400
       },
       {
         "level": 5,
         "name": "auto-qa-tuning-history",
         "description": "Auto-QA tuning history must have more than 1 entry",
         "passed": true,
-        "value": 72,
+        "value": 73,
         "threshold": 1,
         "direction": "above",
         "strict": true,
@@ -1581,27 +1593,27 @@
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 415
+        "sampleSize": 400
       },
       {
         "level": 6,
         "name": "human-touch-ratio",
         "description": "Human-touch ratio must be below 50% (merged agent PRs requiring non-author commits, 30-day window)",
         "passed": true,
-        "value": 0.014778325123152709,
+        "value": 0.015424164524421594,
         "threshold": 0.5,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 415
+        "sampleSize": 400
       }
     ],
     "capped": false
   },
   "behavioral": {
     "flake": {
-      "rate_30d": 0.018018018018018018,
+      "rate_30d": 0.01701701701701702,
       "sample_size": 999,
       "flaky_shas": [
         "0833fc00e373e4228ec7ddb88182fc373a006e93",
@@ -1615,7 +1627,6 @@
         "5c4b3eda9eb28306119ff2e30c16b1631774d608",
         "6bdcf30f3c2cbbc6744fbc8ace965e77ffc94b7c",
         "84f0c8670058b915c73c8fb55797e5e878aa1788",
-        "9db55da1f1a05c34ae5bf657d5a2d65edb8142dc",
         "b4639d332127a522d5fea980b9795abfdd6d6d57",
         "c4bd301d9960e210bbcadb84eb445fb9e0e730ce",
         "ca81f49bd2ace2f5d5ae91b45280d7ca15e5be38",
@@ -1624,22 +1635,58 @@
         "f03381754d57837e77b02faa3457ec6d4a168439"
       ],
       "insufficient_data": false,
-      "oldest_record_at": "2026-11-18T17:38:48.000Z",
-      "measured_at": "2026-12-01T22:21:49.711Z"
+      "oldest_record_at": "2026-11-19T00:35:03.000Z",
+      "measured_at": "2026-12-04T05:04:04.951Z"
     },
     "agent_pr": {
-      "sample_size": 415,
-      "merged_count": 406,
+      "sample_size": 400,
+      "merged_count": 389,
       "closed_unmerged_count": 9,
-      "open_count": 0,
-      "acceptance_rate_30d": 0.9783132530120482,
+      "open_count": 2,
+      "acceptance_rate_30d": 0.9773869346733668,
       "revert_rate_30d": 0,
       "revert_detection_unavailable_reason": null,
-      "median_time_to_merge_hours": 0.3648611111111111,
-      "human_touch_ratio": 0.014778325123152709,
+      "median_time_to_merge_hours": 0.36138888888888887,
+      "human_touch_ratio": 0.015424164524421594,
       "insufficient_data": false,
-      "oldest_record_at": "2026-11-19T21:06:05.000Z",
+      "oldest_record_at": "2026-11-20T21:29:22.000Z",
       "recent_changes": [
+        {
+          "number": 10927,
+          "title": "feat(hospitality): show closed dates and times on the timeline (mbe-feature-drain #10924)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10927",
+          "mergedAt": "2026-12-02T21:23:24Z"
+        },
+        {
+          "number": 10891,
+          "title": "chore(deps): bump lint-staged to 17.6.3 and vitest to 5.1.2 (December 2026 freshness)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10891",
+          "mergedAt": "2026-12-02T04:30:19Z"
+        },
+        {
+          "number": 10897,
+          "title": "fix(hospitality): chat refuses a message patch that would overwrite per-date messages (mbe-feature-drain #10866)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10897",
+          "mergedAt": "2026-12-02T03:50:01Z"
+        },
+        {
+          "number": 10896,
+          "title": "feat(hospitality): the global chat navigates to the page of the resource it changed",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10896",
+          "mergedAt": "2026-12-02T03:30:11Z"
+        },
+        {
+          "number": 10893,
+          "title": "fix(hospitality): reload once when a deploy leaves a tab on a dead chunk hash",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10893",
+          "mergedAt": "2026-12-02T03:01:41Z"
+        },
+        {
+          "number": 10880,
+          "title": "fix(hospitality): start-align sidebar footer controls and space the language globe",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10880",
+          "mergedAt": "2026-12-02T00:40:26Z"
+        },
         {
           "number": 10846,
           "title": "fix(deps): bump minimatch override to ^11.0.7 for GHSA-cf2h-pxjq-68xw (mbe-feature-drain #10845)",
@@ -1723,45 +1770,9 @@
           "title": "feat(hospitality): regroup and polish the dashboard sidebar groups",
           "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10766",
           "mergedAt": "2026-12-01T04:32:36Z"
-        },
-        {
-          "number": 10757,
-          "title": "test(agent): add onboarding kill-test scorer and opt-in live harness",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10757",
-          "mergedAt": "2026-12-01T01:41:21Z"
-        },
-        {
-          "number": 10737,
-          "title": "feat(hospitality): replace resource chips with hand-drawn stickers",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10737",
-          "mergedAt": "2026-11-30T22:26:09Z"
-        },
-        {
-          "number": 10748,
-          "title": "fix(rialto): tape-chart tentative bar meta text reaches AA contrast",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10748",
-          "mergedAt": "2026-11-30T22:25:09Z"
-        },
-        {
-          "number": 10747,
-          "title": "fix(routines): give mbe-test-prune a heartbeat liveness signature",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10747",
-          "mergedAt": "2026-11-30T22:20:27Z"
-        },
-        {
-          "number": 10742,
-          "title": "fix(verify-fixes): make ci-fix pass-rate check temporally aware",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10742",
-          "mergedAt": "2026-11-30T20:12:18Z"
-        },
-        {
-          "number": 10730,
-          "title": "fix(hospitality): wrap room template card text inside its card",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10730",
-          "mergedAt": "2026-11-30T19:35:00Z"
         }
       ],
-      "measured_at": "2026-12-01T22:21:49.711Z"
+      "measured_at": "2026-12-04T05:04:04.951Z"
     },
     "evals": {
       "n": 30,
@@ -1780,11 +1791,11 @@
       },
       "status": "green",
       "freshness": "current",
-      "measured_at": "2026-12-01T22:21:49.711Z"
+      "measured_at": "2026-12-04T05:04:04.951Z"
     },
     "auto_qa_tuning": {
-      "history_count": 72,
-      "measured_at": "2026-12-01T22:21:49.711Z"
+      "history_count": 73,
+      "measured_at": "2026-12-04T05:04:04.951Z"
     }
   },
   "honestAuditNote": "Verified 2026-05-23: Level cap removed. All 3 original concerns addressed: (1) Strategic Dashboard updated with real autonomous activity audit log (PR #1688). (2) Auto-rollback drill mechanism implemented (PR #1678) — trigger with `gh workflow run auto-rollback.yml -f drill=true`. (3) llms.txt integrity fixed — root cause was Node version mismatch + stale api-versioning refs. Substance checks 5/5, behavioral gates all pass (91% acceptance, 0% reverts). Computed level 6."
