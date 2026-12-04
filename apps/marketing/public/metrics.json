@@ -1,6 +1,6 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-01T22:21:52.371Z",
+  "generatedAt": "2026-12-04T05:04:08.108Z",
   "level": 5,
   "levelName": "Semi-Automated",
   "role": "Operator",
@@ -14,8 +14,8 @@
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.018018018018018018,
-    "agentPrAcceptanceRate": 0.9783132530120482,
+    "ciFlakeRate": 0.01701701701701702,
+    "agentPrAcceptanceRate": 0.9773869346733668,
     "agentPrRevertRate": 0,
     "evalPassRate": 0.8,
     "evalsStale": false,
@@ -778,9 +778,57 @@
       "level": 5,
       "detected": 73,
       "total": 83
+    },
+    {
+      "date": "2026-12-03",
+      "level": 5,
+      "detected": 73,
+      "total": 83
+    },
+    {
+      "date": "2026-12-04",
+      "level": 5,
+      "detected": 73,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
+    {
+      "number": 10927,
+      "title": "feat(hospitality): show closed dates and times on the timeline (mbe-feature-drain #10924)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10927",
+      "mergedAt": "2026-12-02T21:23:24Z"
+    },
+    {
+      "number": 10891,
+      "title": "chore(deps): bump lint-staged to 17.6.3 and vitest to 5.1.2 (December 2026 freshness)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10891",
+      "mergedAt": "2026-12-02T04:30:19Z"
+    },
+    {
+      "number": 10897,
+      "title": "fix(hospitality): chat refuses a message patch that would overwrite per-date messages (mbe-feature-drain #10866)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10897",
+      "mergedAt": "2026-12-02T03:50:01Z"
+    },
+    {
+      "number": 10896,
+      "title": "feat(hospitality): the global chat navigates to the page of the resource it changed",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10896",
+      "mergedAt": "2026-12-02T03:30:11Z"
+    },
+    {
+      "number": 10893,
+      "title": "fix(hospitality): reload once when a deploy leaves a tab on a dead chunk hash",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10893",
+      "mergedAt": "2026-12-02T03:01:41Z"
+    },
+    {
+      "number": 10880,
+      "title": "fix(hospitality): start-align sidebar footer controls and space the language globe",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10880",
+      "mergedAt": "2026-12-02T00:40:26Z"
+    },
     {
       "number": 10846,
       "title": "fix(deps): bump minimatch override to ^11.0.7 for GHSA-cf2h-pxjq-68xw (mbe-feature-drain #10845)",
@@ -864,42 +912,6 @@
       "title": "feat(hospitality): regroup and polish the dashboard sidebar groups",
       "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10766",
       "mergedAt": "2026-12-01T04:32:36Z"
-    },
-    {
-      "number": 10757,
-      "title": "test(agent): add onboarding kill-test scorer and opt-in live harness",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10757",
-      "mergedAt": "2026-12-01T01:41:21Z"
-    },
-    {
-      "number": 10737,
-      "title": "feat(hospitality): replace resource chips with hand-drawn stickers",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10737",
-      "mergedAt": "2026-11-30T22:26:09Z"
-    },
-    {
-      "number": 10748,
-      "title": "fix(rialto): tape-chart tentative bar meta text reaches AA contrast",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10748",
-      "mergedAt": "2026-11-30T22:25:09Z"
-    },
-    {
-      "number": 10747,
-      "title": "fix(routines): give mbe-test-prune a heartbeat liveness signature",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10747",
-      "mergedAt": "2026-11-30T22:20:27Z"
-    },
-    {
-      "number": 10742,
-      "title": "fix(verify-fixes): make ci-fix pass-rate check temporally aware",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10742",
-      "mergedAt": "2026-11-30T20:12:18Z"
-    },
-    {
-      "number": 10730,
-      "title": "fix(hospitality): wrap room template card text inside its card",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10730",
-      "mergedAt": "2026-11-30T19:35:00Z"
     }
   ],
   "detectedByLevel": {
@@ -914,21 +926,21 @@
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.018018018018018018,
+      "value": 0.01701701701701702,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9783132530120482,
+      "value": 0.9773869346733668,
       "threshold": 0.5
     },
     {
       "level": 5,
       "name": "auto-qa-tuning-history",
       "passed": true,
-      "value": 72,
+      "value": 73,
       "threshold": 1
     },
     {
@@ -942,7 +954,7 @@
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.014778325123152709,
+      "value": 0.015424164524421594,
       "threshold": 0.5
     }
   ]
