@@ -20,7 +20,7 @@ import { resolveGenProvider, type GenProviderId } from "./gen-provider.js";
  * adaptive thinking on by default and those tokens bill as output, so they
  * count against GEN_MAX_OUTPUT_TOKENS below.
  */
-const GEN_MODELS = {
+export const GEN_MODELS = {
   anthropic: "claude-haiku-5-5",
   // The model the 2026-10-22 bake-off measured on the free tier.
   google: "gemini-3.1-flash-lite",
@@ -52,6 +52,14 @@ export const GEN_PRICING = (() => {
   if (!rates) throw new Error(`No pricing declared for GEN_MODEL_ID "${GEN_MODEL_ID}"`);
   return rates;
 })();
+
+/** Pricing for a provider, including a configured fallback provider. */
+export function genPricingFor(provider: GenProviderId) {
+  const modelId = GEN_MODELS[provider];
+  const rates = GEN_MODEL_PRICING[modelId];
+  if (!rates) throw new Error(`No pricing declared for GEN_MODEL_ID "${modelId}"`);
+  return rates;
+}
 
 /**
  * Per-request output-token ceiling. App-level limits are the only exact spend
