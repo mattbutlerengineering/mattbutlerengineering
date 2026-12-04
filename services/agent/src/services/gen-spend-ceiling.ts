@@ -1,6 +1,12 @@
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "./database.js";
-import { GEN_MAX_OUTPUT_TOKENS, GEN_PRICING, cacheTokens } from "../routes/gen-stream.js";
+import {
+  GEN_MAX_OUTPUT_TOKENS,
+  GEN_PROVIDER,
+  cacheTokens,
+  genPricingFor,
+} from "../routes/gen-stream.js";
+import type { GenProviderId } from "../routes/gen-provider.js";
 
 /**
  * Aggregate daily spend ceiling for the `/api/gen/*` routes (#7234, part of #6948).
@@ -36,15 +42,17 @@ export function getGenDailyCeilingUsd(): number {
  */
 export function genCostMicroUsd(
   usage: Parameters<typeof cacheTokens>[0],
-  providerMetadata: unknown
+  providerMetadata: unknown,
+  provider: GenProviderId = GEN_PROVIDER
 ): number {
   const { read, write } = cacheTokens(usage, providerMetadata);
+  const pricing = genPricingFor(provider);
   const fresh = Math.max(0, (usage.inputTokens ?? 0) - read - write);
   const usd =
-    (fresh * GEN_PRICING.input +
-      read * GEN_PRICING.cacheRead +
-      write * GEN_PRICING.cacheWrite +
-      (usage.outputTokens ?? 0) * GEN_PRICING.output) /
+    (fresh * pricing.input +
+      read * pricing.cacheRead +
+      write * pricing.cacheWrite +
+      (usage.outputTokens ?? 0) * pricing.output) /
     1_000_000;
   return Math.round(usd * 1_000_000);
 }
@@ -87,8 +95,8 @@ export async function recordGenSpend(costMicroUsd: number, now: Date = new Date(
  * usage: the full output cap. Failed runs (including the by-design `length`
  * truncation) still consume tokens, and would otherwise be invisible.
  */
-export function failedGenCostMicroUsd(): number {
-  return Math.round(GEN_MAX_OUTPUT_TOKENS * GEN_PRICING.output);
+export function failedGenCostMicroUsd(provider: GenProviderId = GEN_PROVIDER): number {
+  return Math.round(GEN_MAX_OUTPUT_TOKENS * genPricingFor(provider).output);
 }
 
 /** Consecutive usage-write failures after which the guard refuses instead of going blind. */
