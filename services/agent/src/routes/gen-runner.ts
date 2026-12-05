@@ -7,6 +7,7 @@ import { genSystemInstructions } from "./gen-stream.js";
 import { PROPOSE_PATCH_TOOL } from "./gen-onboarding-tools.js";
 import { completeJsonElements } from "./gen-json-elements.js";
 import { catalog } from "@mbe/rialto-catalog/catalog";
+import { describeFields } from "./gen-field-descriptors.js";
 import { createComponentCallScrubber, createRestatementFilter } from "./gen-text-scrub.js";
 
 /** No-write patch tools and the stream event each one's accepted result becomes. */
@@ -22,6 +23,14 @@ function resultReportsFailure(output: unknown): boolean {
     output !== null &&
     typeof (output as { error?: unknown }).error === "string"
   );
+}
+
+/** The per-field errors a write tool's gate returned for invalid edited input, if any. */
+function fieldErrorsOfResult(output: unknown): Record<string, string> | undefined {
+  const errors = (output as { fieldErrors?: unknown } | null | undefined)?.fieldErrors;
+  return typeof errors === "object" && errors !== null
+    ? (errors as Record<string, string>)
+    : undefined;
 }
 
 // ── Public types ──────────────────────────────────────────────────────
@@ -190,6 +199,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       let renderJson = "";
       let renderEmitted = 0;
       let trackingRender = false;
+      // Inputs of this run's tool calls, to re-ask a write with its edited values.
+      const callInputs = new Map<string, unknown>();
       // F36: a model that writes a component call as prose must not show it.
       const scrubber = createComponentCallScrubber({ knownNames: catalogComponentNames() });
       // F35: a later step must not restate a sentence an earlier step already showed.
@@ -249,13 +260,33 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           }
           const already =
             trackingRender && event.toolName === "render_component" ? renderEmitted : 0;
-          await handleToolCall(event, onEvent, already);
+          callInputs.set(event.toolCallId, event.input);
+          await handleToolCall(event, onEvent, already, tools);
           if (event.toolName === "render_component") trackingRender = false;
         } else if (event.type === "tool-result") {
           const patchType = PATCH_TOOL_EVENTS[event.toolName];
           if (patchType !== undefined) {
             const out = event.output as { ok?: boolean; patch?: unknown } | undefined;
             if (out?.ok === true) await onEvent({ type: patchType, patch: out.patch });
+          }
+          const fieldErrors = fieldErrorsOfResult(event.output);
+          if (fieldErrors && GEN_WRITE_TOOLS.has(event.toolName)) {
+            // Edited input failed validation: show the proposal again, errors on their fields.
+            const input = callInputs.get(event.toolCallId);
+            const fields = describeFields(
+              event.toolName,
+              (tools[event.toolName] as { inputSchema?: unknown } | undefined)?.inputSchema,
+              input,
+              undefined,
+              fieldErrors
+            );
+            await onEvent({
+              type: "action_request",
+              actionId: event.toolCallId,
+              toolName: event.toolName,
+              toolInput: input,
+              ...(fields ? { fields } : {}),
+            });
           }
           await onEvent({
             type: "tool_status",
@@ -358,7 +389,8 @@ function toError(value: unknown): Error {
 async function handleToolCall(
   event: { toolCallId: string; toolName: string; input: unknown; invalid?: boolean },
   onEvent: GenEventCallback,
-  alreadyEmitted = 0
+  alreadyEmitted = 0,
+  tools: GenToolMap = {}
 ): Promise<void> {
   const { toolName, toolCallId, input } = event;
 
@@ -397,11 +429,17 @@ async function handleToolCall(
   // call never executes, and the SDK resends its error to the model: no confirm bar.
   if (GEN_WRITE_TOOLS.has(toolName)) {
     if (event.invalid) return;
+    const fields = describeFields(
+      toolName,
+      (tools[toolName] as { inputSchema?: unknown } | undefined)?.inputSchema,
+      input
+    );
     await onEvent({
       type: "action_request",
       actionId: toolCallId,
       toolName,
       toolInput: input,
+      ...(fields ? { fields } : {}),
     });
     return;
   }

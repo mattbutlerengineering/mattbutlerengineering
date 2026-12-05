@@ -137,8 +137,11 @@ export const genAgentRoutes = createGenRoute({
   // On the armed resend the model re-calls the tool being confirmed; emitting
   // its action_request again would pop a stale confirm dialog in the client for
   // a write this request already executes. Other tools' requests still surface.
+  // A request carrying a field error is the re-ask after invalid edited input: it must reach the client.
   createEventSerializer: (parsed) => (event) =>
-    event.type === "action_request" && event.toolName === parsed.actionConfirm?.toolName
+    event.type === "action_request" &&
+    event.toolName === parsed.actionConfirm?.toolName &&
+    !event.fields?.some((field) => field.error !== undefined)
       ? undefined
       : event,
   getTools: async (request, parsed) => {

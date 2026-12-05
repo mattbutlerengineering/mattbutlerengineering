@@ -20,6 +20,7 @@ vi.mock("@ai-sdk/google", () => ({
 }));
 
 import { streamText } from "ai";
+import { z } from "zod";
 import { createGenRunner, genRunnerSystemPrompt } from "./gen-runner.js";
 
 async function* mockAsyncIterable<T>(items: T[]): AsyncGenerator<T> {
@@ -233,6 +234,82 @@ describe("createGenRunner", () => {
         actionId: "call-3",
         toolName: "create_reservation",
         toolInput: { guestName: "Smith", date: "2026-06-18" },
+      });
+    });
+
+    it("attaches field descriptors to action_request for a configured write tool", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-call",
+            toolCallId: "call-9",
+            toolName: "update_table_status",
+            input: { table: "3", status: "DIRTY" },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const tools = {
+        update_table_status: {
+          inputSchema: z.object({
+            table: z.string(),
+            status: z.enum(["AVAILABLE", "OCCUPIED", "DIRTY", "READY"]),
+          }),
+        },
+      };
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "x" }], tools, async (event) => {
+        events.push(event);
+      });
+
+      const request = events.find((event) => event.type === "action_request");
+      expect(request).toMatchObject({
+        actionId: "call-9",
+        fields: [
+          { field: "table", kind: "text", value: "3" },
+          { field: "status", kind: "select", value: "DIRTY" },
+        ],
+      });
+    });
+
+    it("re-asks with per-field errors when a confirmed write's edited input is invalid", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-call",
+            toolCallId: "call-10",
+            toolName: "update_table_status",
+            input: { table: "3", status: "NOPE" },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "call-10",
+            toolName: "update_table_status",
+            output: { error: "bad", fieldErrors: { status: "Pick a status" } },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const tools = {
+        update_table_status: {
+          inputSchema: z.object({ table: z.string(), status: z.enum(["AVAILABLE", "DIRTY"]) }),
+        },
+      };
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "x" }], tools, async (event) => {
+        events.push(event);
+      });
+
+      const requests = events.filter((event) => event.type === "action_request");
+      expect(requests.at(-1)).toMatchObject({
+        toolInput: { table: "3", status: "NOPE" },
+        fields: expect.arrayContaining([
+          expect.objectContaining({ field: "status", error: "Pick a status" }),
+        ]),
       });
     });
 

@@ -3,6 +3,7 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+import { fieldErrorsOf } from "./gen-field-descriptors.js";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
 import { createBriefingTools } from "./gen-agent-briefing-tools.js";
 import { createClosureTools } from "./gen-agent-closure-tools.js";
@@ -365,7 +366,10 @@ function gateWriteTools(
             { toolName: name, actionId: confirmedAction.actionId },
             "confirmed action input invalid, refusing to execute"
           );
-          return { error: "The confirmed action's parameters are invalid. Please start over." };
+          return {
+            error: "The confirmed action's parameters are invalid. Nothing was changed.",
+            fieldErrors: fieldErrorsOf(parsed.error),
+          };
         }
         consumed = true;
         log.info(
