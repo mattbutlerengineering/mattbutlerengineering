@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { Timeline, type TimelineEvent } from "./Timeline";
@@ -130,6 +132,70 @@ describe("Timeline", () => {
     it("renders without crashing when timestamp is omitted", () => {
       render(<Timeline events={[{ title: "No Time", status: "upcoming" }]} />);
       expect(screen.getByText("No Time")).toBeInTheDocument();
+    });
+  });
+
+  // F31: the connector is a real element rendered only between two events, so
+  // the last event (and a lone event) can never grow a stray stub below it.
+  describe("connector (F31)", () => {
+    const connectors = (root: ParentNode) => root.querySelectorAll("[data-timeline-connector]");
+
+    it("draws one connector between each pair of events and none after the last", () => {
+      render(<Timeline events={events} />);
+      const items = screen.getAllByRole("listitem");
+      expect(connectors(document)).toHaveLength(events.length - 1);
+      items.slice(0, -1).forEach((item) => expect(connectors(item)).toHaveLength(1));
+      expect(connectors(items[items.length - 1]!)).toHaveLength(0);
+    });
+
+    it("draws no connector for a single event", () => {
+      render(<Timeline events={[{ title: "Only", status: "completed" }]} />);
+      expect(connectors(document)).toHaveLength(0);
+    });
+
+    it("renders no events and no connector for zero events", () => {
+      render(<Timeline events={[]} />);
+      expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+      expect(connectors(document)).toHaveLength(0);
+    });
+
+    it("draws no connector after the last event in RTL or compact layouts", () => {
+      render(
+        <div dir="rtl">
+          <Timeline events={events.slice(0, 2)} compact />
+        </div>
+      );
+      const items = screen.getAllByRole("listitem");
+      expect(connectors(items[0]!)).toHaveLength(1);
+      expect(connectors(items[1]!)).toHaveLength(0);
+    });
+
+    it("hides the connector from assistive tech", () => {
+      render(<Timeline events={events} />);
+      connectors(document).forEach((c) => expect(c).toHaveAttribute("aria-hidden", "true"));
+    });
+
+    describe("geometry", () => {
+      const css = fs.readFileSync(path.join(__dirname, "Timeline.module.css"), "utf-8");
+      const rule = (selector: string): string => {
+        const match = new RegExp(`(?:^|\\n)${selector}\\s*\\{([^}]*)\\}`).exec(css);
+        if (!match?.[1]) throw new Error(`no rule for ${selector} in Timeline.module.css`);
+        return match[1];
+      };
+
+      it("starts under the node and reaches past the item gap to the next node", () => {
+        const connector = rule("\\.connector");
+        expect(connector).toMatch(/bottom:\s*calc\(-1 \* var\(--timeline-gap\)/);
+        expect(rule("\\.item")).toMatch(/padding-bottom:\s*var\(--timeline-gap\)/);
+        expect(rule("\\.compact \\.item")).toMatch(/--timeline-gap:\s*var\(--rialto-space-md\)/);
+      });
+
+      it("centres on the node in either direction without a physical offset", () => {
+        const connector = rule("\\.connector");
+        expect(connector).toMatch(/inset-inline:\s*0/);
+        expect(connector).toMatch(/margin-inline:\s*auto/);
+        expect(connector).not.toMatch(/translateX|left:|right:/);
+      });
     });
   });
 
