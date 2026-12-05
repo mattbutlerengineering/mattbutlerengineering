@@ -1,9 +1,10 @@
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, useCallback, type MouseEvent, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn, variantClass } from "../../utils/class-composer";
 import styles from "./Tag.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { focusAfterTagDismiss } from "./focus-after-tag-dismiss";
 
 /* ── Types ───────────────────────────────────── */
 type TagVariant = "default" | "accent" | "success" | "error";
@@ -60,12 +61,17 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
       className
     );
 
+    function handleDismiss(event: MouseEvent<HTMLButtonElement>) {
+      focusAfterTagDismiss(event.currentTarget);
+      onDismiss?.();
+    }
+
     // Interactive + dismissible: render the clickable label and the dismiss
     // control as SIBLINGS inside a non-interactive chip wrapper so we never
     // nest a <button> inside a <button>.
     if (isInteractive && dismissible) {
       return (
-        <span className={classes}>
+        <span className={classes} data-rialto-tag-chip="">
           <motion.button
             ref={ref as React.Ref<HTMLButtonElement>}
             className={styles.labelButton}
@@ -78,7 +84,8 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
           </motion.button>
           <button
             className={styles.dismiss}
-            onClick={onDismiss}
+            onClick={handleDismiss}
+            data-rialto-tag-dismiss=""
             aria-label={messages.removeItem(String(children))}
             type="button"
           >
@@ -103,6 +110,7 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
         <motion.button
           ref={ref as React.Ref<HTMLButtonElement>}
           className={classes}
+          data-rialto-tag-chip=""
           onClick={onClick}
           type="button"
           {...pressedProps}
@@ -114,7 +122,7 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
     }
 
     return (
-      <span ref={ref as React.Ref<HTMLSpanElement>} className={classes}>
+      <span ref={ref as React.Ref<HTMLSpanElement>} className={classes} data-rialto-tag-chip="">
         {icon && <span className={styles.icon}>{icon}</span>}
         {children}
         {dismissible && (
@@ -122,8 +130,9 @@ export const Tag = forwardRef<HTMLElement, TagProps>(
             className={styles.dismiss}
             onClick={(e) => {
               e.stopPropagation();
-              onDismiss?.();
+              handleDismiss(e);
             }}
+            data-rialto-tag-dismiss=""
             aria-label={messages.removeItem(String(children))}
             type="button"
           >
@@ -205,8 +214,18 @@ export interface TagGroupProps {
 
 export const TagGroup = forwardRef<HTMLDivElement, TagGroupProps>(
   ({ children, className = "" }, ref) => {
+    const setGroupRef = useCallback(
+      (node: HTMLDivElement | null) => {
+        // Programmatic focus only. Absent from the tab order, so an empty
+        // group can hold focus after its last chip is removed.
+        if (node && !node.hasAttribute("tabindex")) node.tabIndex = -1;
+        if (typeof ref === "function") ref(node);
+        else if (ref) ref.current = node;
+      },
+      [ref]
+    );
     return (
-      <div ref={ref} className={cn(styles.group, className)}>
+      <div ref={setGroupRef} data-rialto-tag-group="" className={cn(styles.group, className)}>
         <AnimatePresence>{children}</AnimatePresence>
       </div>
     );
