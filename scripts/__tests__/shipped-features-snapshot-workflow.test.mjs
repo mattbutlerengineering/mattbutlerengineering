@@ -112,7 +112,11 @@ describe("shipped-features-snapshot PR path", () => {
         .trim()
         .split("\n")
         .map((p) => p.trim())
-    ).toEqual([SNAPSHOT, "apps/marketing/public/sitemap.xml"]);
+    ).toEqual([
+      SNAPSHOT,
+      "apps/marketing/public/sitemap.xml",
+      "infrastructure/worker/shipped-slugs.generated.js",
+    ]);
     expect(step.with.labels).toBe("auto-merge");
   });
 
@@ -153,6 +157,7 @@ describe("shipped-features-snapshot PR path", () => {
     const order = [
       "Collect shipped-features snapshot",
       "Regenerate sitemap",
+      "Regenerate shipped story slugs",
       "Open PR with shipped-features snapshot",
       "Dispatch CI on the automation branch",
       "Dispatch tier-classifier on the automation branch",
