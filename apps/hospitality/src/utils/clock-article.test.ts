@@ -1,4 +1,5 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { readFileSync } from "fs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { localeRuntime } from "../i18n/runtime.js";
 import esMX from "../i18n/catalogs/es-MX.json";
 import frCA from "../i18n/catalogs/fr-CA.json";
@@ -38,9 +39,13 @@ const SENTENCES = [
   ["manageReservation.venueCancelled.rebook", "a"],
 ] as const;
 
-async function textOf(tag: "es-MX" | "fr-CA", catalog: unknown, key: string, minute: number) {
-  localeRuntime.i18n.addResourceBundle(tag, "translation", catalog, true, true);
-  await localeRuntime.i18n.changeLanguage(tag);
+/**
+ * Formats and translates one sentence. It must NOT add a resource bundle or change the
+ * language: it is called once per half-hour per sentence (1104 times for es-MX alone), and
+ * doing either here deep-merged the whole catalog and re-ran i18next's language pipeline on
+ * every call. Pinned below by "textOf does only the per-call work".
+ */
+function textOf(tag: "es-MX" | "fr-CA", key: string, minute: number) {
   const time = formatLocalTime(
     `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`,
     tag
@@ -59,8 +64,33 @@ async function textOf(tag: "es-MX" | "fr-CA", catalog: unknown, key: string, min
   return { text, time };
 }
 
+beforeAll(() => {
+  localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
+  localeRuntime.i18n.addResourceBundle("fr-CA", "translation", frCA, true, true);
+});
+
 afterAll(async () => {
   await localeRuntime.i18n.changeLanguage("en-US");
+});
+
+describe("textOf does only the per-call work", () => {
+  const source = readFileSync(new URL(import.meta.url), "utf8");
+  const body = () => {
+    const start = source.indexOf("function textOf(");
+    expect(start, "textOf is declared as a top-level function").toBeGreaterThan(-1);
+    const rest = source.slice(start);
+    const end = rest.indexOf("\n}\n");
+    expect(end, "textOf's closing brace is at column 0").toBeGreaterThan(-1);
+    return rest.slice(0, end);
+  };
+
+  it("declares textOf exactly once", () => {
+    expect(source.match(/^(?:async )?function textOf\(/gm)).toHaveLength(1);
+  });
+
+  it("never reloads a catalog or changes the language per call", () => {
+    expect(body()).not.toMatch(/addResourceBundle|changeLanguage/);
+  });
 });
 
 describe("clockHour", () => {
@@ -84,10 +114,14 @@ describe("clockHour", () => {
 });
 
 describe("es-MX picks 'la' or 'las' for every hour", () => {
+  beforeAll(async () => {
+    await localeRuntime.i18n.changeLanguage("es-MX");
+  });
+
   for (const [key, word] of SENTENCES) {
-    it(`${key}`, async () => {
+    it(`${key}`, () => {
       for (let minute = 0; minute < 1440; minute += 30) {
-        const { text, time } = await textOf("es-MX", esMX, key, minute);
+        const { text, time } = textOf("es-MX", key, minute);
         const oneOClock = clockHour(minute) === 1;
         const expected = new RegExp(`\\b${word} ${oneOClock ? "la" : "las"} ${escape(time)}`);
         expect(text, `${key} at ${time}`).toMatch(expected);
@@ -97,11 +131,15 @@ describe("es-MX picks 'la' or 'las' for every hour", () => {
 });
 
 describe("fr-CA keeps one preposition for every hour", () => {
+  beforeAll(async () => {
+    await localeRuntime.i18n.changeLanguage("fr-CA");
+  });
+
   for (const [key] of SENTENCES) {
-    it(`${key}`, async () => {
+    it(`${key}`, () => {
       const seen = new Set<string>();
       for (let minute = 0; minute < 1440; minute += 60) {
-        const { text, time } = await textOf("fr-CA", frCA, key, minute);
+        const { text, time } = textOf("fr-CA", key, minute);
         expect(text).toContain(time);
         seen.add(text.replace(time, "T"));
       }
