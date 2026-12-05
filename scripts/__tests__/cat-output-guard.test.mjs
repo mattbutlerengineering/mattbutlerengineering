@@ -34,6 +34,9 @@ describe("findOversizedCat", () => {
     "cat half.txt; cat half.txt",
     "cd sub && cat 'big one.md'",
     'cat "sub/big one.md"',
+    "cat small.txt \\\n  big.log",
+    "# note \\\ncat big.log",
+    "echo a\\\\\ncat big.log",
   ])("blocks %j", (command) => {
     expect(findOversizedCat(command, dir)?.bytes).toBeGreaterThan(MAX_CAT_BYTES);
   });
@@ -42,6 +45,8 @@ describe("findOversizedCat", () => {
     "cat small.txt",
     "cat missing.log",
     "cat big.log | grep FAIL",
+    "cat big.log \\\n  | grep FAIL",
+    "cat big.log \\\n  > copy.log",
     "cat big.log > copy.log",
     "cat big.log >> copy.log",
     "cat big.log &> copy.log",
