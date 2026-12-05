@@ -45,6 +45,11 @@
 #     how to batch (commit to the open PR, or open a --draft). Drafts always
 #     pass; PR_BUDGET_OVERRIDE=1 passes; a failed measurement passes.
 #
+#   Check 5 — oversized `cat` (BLOCK, exit 2, #10996):
+#     An unpiped, unredirected `cat` of files over the byte limit puts them
+#     whole into context. scripts/cat-output-guard.mjs blocks it and says to
+#     Read a range instead. Whatever it cannot measure passes.
+#
 #   Output: every warning (Check 1, Check 3) is collected and printed at the
 #   end as ONE PreToolUse JSON object — a hook may print only one, and a
 #   command like `pnpm regen && git commit` trips both checks (#8519).
@@ -126,6 +131,18 @@ esac
 case "$cmd" in
   *"gh pr create"*|*"gh api"*pulls*)
     node "$CLAUDE_PROJECT_DIR/scripts/pr-budget.mjs" --command "$cmd" || exit 2
+    ;;
+esac
+
+# ---------------------------------------------------------------------------
+# Check 5: block a `cat` that would dump a large file into context
+# ---------------------------------------------------------------------------
+case "$cmd" in
+  *"cat "*)
+    tree=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" cwd)
+    node "$CLAUDE_PROJECT_DIR/scripts/cat-output-guard.mjs" --command "$cmd" --cwd "$tree"
+    # Only 2 means "blocked"; a crashed or missing guard must not stop Bash.
+    [[ $? -eq 2 ]] && exit 2
     ;;
 esac
 
