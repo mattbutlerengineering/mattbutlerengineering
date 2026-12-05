@@ -35,6 +35,12 @@ describe("always-loaded instruction budget", () => {
     expect(size).toBeLessThanOrEqual(limit);
   });
 
+  // The queue profile is read whole by every implement-queue session, so it
+  // must stay under the pre-bash read guard (#11005).
+  it("budgets the implement-queue profile below the 15 KB read guard", () => {
+    expect(BUDGET_BYTES[".claude/implement-queue.md"]).toBeLessThan(15_000);
+  });
+
   it("recognises path-scoped rules files", () => {
     expect(hasPathsFrontmatter('---\npaths:\n  - "a/**"\n---\n# x')).toBe(true);
     expect(hasPathsFrontmatter("# Known gotchas\n\npaths: not frontmatter")).toBe(false);
