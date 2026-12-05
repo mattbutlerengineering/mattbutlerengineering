@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import type { ShippedFeature } from "../data/shipped-features.js";
 
@@ -123,6 +123,28 @@ describe("ShippedStoryPage head metadata", () => {
     expect(content('meta[name="description"]')).toContain("Demo feature");
   });
 
+  it("keeps proposal markdown out of the document description", () => {
+    mockData.feature = feature({
+      proposalEvidence: "- **bold** `code` #6716",
+    });
+    render(
+      <MemoryRouter initialEntries={["/shipped/demo"]}>
+        <MetaHost>
+          <Routes>
+            <Route path="/shipped/:slug" element={<ShippedStoryPage />} />
+          </Routes>
+        </MetaHost>
+      </MemoryRouter>
+    );
+    const description =
+      document.head.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
+    expect(description).toContain("Demo feature");
+    expect(description).not.toContain("**");
+    expect(description).not.toContain("`");
+    expect(description).not.toContain("#6716");
+    expect(description).not.toContain("bold");
+  });
+
   it("follows client-side navigation story A -> story B -> /shipped index", () => {
     mockData.bySlug = {
       a: feature({ slug: "a", title: "Story A" }),
@@ -217,6 +239,63 @@ describe("ShippedStoryPage", () => {
     );
   });
 
+  it("renders proposal bullets, bold, and inline code", () => {
+    mockData.feature = feature({
+      proposalEvidence: [
+        "- adoption is still just **6 endpoint-definition files** (`autopilot.ts`)",
+        "- hardened by #6716",
+      ].join("\n"),
+    });
+    renderPage();
+    const proposal = proposalSection();
+    const items = within(proposal).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]?.querySelector("strong")).toHaveTextContent("6 endpoint-definition files");
+    expect(items[0]?.querySelector("code")).toHaveTextContent("autopilot.ts");
+    expect(items[0]?.textContent).not.toContain("**");
+    expect(items[0]?.textContent).not.toContain("`");
+    const issue = within(proposal).getByRole("link", { name: "#6716" });
+    expect(issue).toHaveAttribute(
+      "href",
+      "https://github.com/mattbutlerengineering/mattbutlerengineering/issues/6716"
+    );
+    expect(issue).toHaveAttribute("target", "_blank");
+    expect(issue).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("formats bold and code inside a proposal paragraph that is not a list", () => {
+    mockData.feature = feature({
+      proposalEvidence: "Pilot scope is **services/users** via `stryker.config.mjs`.",
+    });
+    renderPage();
+    const proposal = proposalSection();
+    expect(proposal.querySelector("ul")).toBeNull();
+    expect(proposal.querySelector("strong")).toHaveTextContent("services/users");
+    expect(proposal.querySelector("code")).toHaveTextContent("stryker.config.mjs");
+    expect(proposal.textContent).not.toContain("**");
+    expect(proposal.textContent).not.toContain("`");
+  });
+
+  it("does not inject HTML from proposal evidence", () => {
+    mockData.feature = feature({
+      proposalEvidence: [
+        '- <img src="x" onerror="alert(1)">',
+        "- **bold** and `code`",
+        "- <script>alert(1)</script> [bad](javascript:alert(1))",
+      ].join("\n"),
+    });
+    const { container } = renderPage();
+    expect(container.querySelector("img, script, iframe, object, embed")).toBeNull();
+    expect(container.querySelector("[onerror], [onload], [onclick]")).toBeNull();
+    const proposal = proposalSection();
+    expect(proposal.textContent).toContain('<img src="x" onerror="alert(1)">');
+    expect(proposal.textContent).toContain("<script>alert(1)</script>");
+    expect(proposal.querySelector("strong")).toHaveTextContent("bold");
+    expect(proposal.querySelector("code")).toHaveTextContent("code");
+    expect(within(proposal).queryByRole("link", { name: "bad" })).toBeNull();
+    expect(proposal.textContent).toContain("javascript:alert(1)");
+  });
+
   it("omits proposal and live sections when null", () => {
     mockData.feature = feature({
       proposalIssue: null,
@@ -263,6 +342,12 @@ describe("ShippedStoryPage", () => {
     expect(aboveTheFold).not.toMatch(/\.section h2[\s\S]*font-size:\s*var\(--rialto-text-2xl\)/);
   });
 });
+
+function proposalSection(): HTMLElement {
+  const section = screen.getByRole("heading", { name: "Proposal" }).closest("section");
+  if (section === null) throw new Error("Proposal section missing");
+  return section;
+}
 
 /** Body of a max-width query at 320–374px that restyles `.section h2`. */
 function narrowSectionHeadingRule(css: string): string {

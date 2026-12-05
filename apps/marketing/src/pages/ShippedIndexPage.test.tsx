@@ -128,6 +128,21 @@ describe("ShippedIndexPage", () => {
     expect(screen.getByRole("link", { name: /a tour/i })).toHaveAttribute("href", "/shipped/a");
   });
 
+  it("does not render proposal evidence, so markdown stays off the index", () => {
+    mockData.features = [
+      feature("demo", {
+        title: "Typed endpoints",
+        proposalEvidence: "- **bold** `code` #6716",
+      }),
+    ];
+    renderPage();
+    expect(screen.getByRole("heading", { name: "Typed endpoints" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("**");
+    expect(document.body.textContent).not.toContain("`");
+    expect(document.body.textContent).not.toContain("#6716");
+    expect(screen.queryByRole("listitem")).toBeNull();
+  });
+
   it("omits the latest-release section when there is no video", () => {
     mockData.features = [feature("a")];
     renderPage();
