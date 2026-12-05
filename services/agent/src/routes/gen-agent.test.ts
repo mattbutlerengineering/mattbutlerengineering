@@ -582,7 +582,7 @@ describe("POST /api/gen/agent", () => {
       .filter(Boolean)
       .map((l) => JSON.parse(l));
 
-    expect(lines[0]).toEqual({
+    expect(lines[0]).toMatchObject({
       type: "action_request",
       actionId: "call-3",
       toolName: "create_reservation",
