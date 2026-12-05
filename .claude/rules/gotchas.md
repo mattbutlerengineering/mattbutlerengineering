@@ -4,7 +4,7 @@
 
 > **Format:** one entry = rule, reason in a clause, issue/PR link. Narratives (measurements, run IDs, timelines) go in the PR, `docs/fixes/<slug>/` or `.claude/reflections/`. Loads every session; size budgeted by `scripts/check-instruction-budget.mjs`. Once a test pins a trap, shrink it to "pinned by `<test>`" or drop it. Pre-compression text: `git show 0e870c555:.claude/rules/gotchas.md`.
 >
-> **Path-scoped siblings** (load when a matching file is read): `gotchas-{pulumi,dependencies,releases,fastify,prisma,auth0-e2e,worker-shell,hooks,ci-authoring,metrics}.md`; UI traps in `ui-quality.md`.
+> **Path-scoped siblings** (load when a matching file is read): `gotchas-{pulumi,dependencies,releases,fastify,prisma,auth0-e2e,worker-shell,hooks,ci-authoring,metrics,ui}.md`.
 >
 > **Adding entries:** after an autonomous loop, run `/idea-to-prod:knowledge-base`'s harvest (`kb.py harvest <main checkout root> --days N`; a worktree path finds no transcripts) to propose bullets for human review.
 
