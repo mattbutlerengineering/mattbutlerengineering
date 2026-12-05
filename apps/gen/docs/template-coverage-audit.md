@@ -107,7 +107,7 @@ what ranks the unreached list.
 | ContextMenu      | Yes (#9655) | floor-plan-browser ("right-click menu")                                                                                        | 7     |
 | DataList         | Yes         | record-detail-panel, sales-dashboard, integration-handshake (each names "DataList")                                            | 245   |
 | DataTable        | Yes         | analytics-dashboard ("recent activity DataTable"), data-table ("Sortable, filterable data table")                              | 41    |
-| DateRangePicker  | No          |                                                                                                                                | 2     |
+| DateRangePicker  | Yes         | covers-report ("DateRangePicker")                                                                                              | 2     |
 | DepartureBoard   | Yes         | live-departures-board ("a DepartureBoard")                                                                                     | 22    |
 | Dialog           | Yes         | modal-form-dialog ("opens a Dialog")                                                                                           | 96    |
 | DisabledTooltip  | Yes         | command-search-palette ("a tooltip on any unavailable command"), delete-confirmation-flow ("starts disabled with a Tooltip")   | 23    |
@@ -165,9 +165,9 @@ what ranks the unreached list.
 | Tooltip          | Yes         | help-center-page ("help Tooltips")                                                                                             | 54    |
 | Tree             | Yes (#9655) | floor-plan-browser ("as a tree")                                                                                               | 12    |
 
-Reached: 66 by a claim, plus 3 implied primitives, makes 69. Unreached: 8.
+Reached: 68 by a claim, plus 3 implied primitives, makes 71. Unreached: 6.
 
-## The unreached eight, ranked by usage
+## The unreached six, ranked by usage
 
 | Rank | Component       | Usage | Why no template asks for it                                                                                                     |
 | ---- | --------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -175,13 +175,12 @@ Reached: 66 by a claim, plus 3 implied primitives, makes 69. Unreached: 8.
 | 2    | GlobalNav       | 20    | The bar that moves between this site's own apps. Not a screen a visitor would ask to have generated.                            |
 | 3    | ErrorBoundary   | 10    | A safety wrapper with no text of its own. Nobody asks for one by describing a screen.                                           |
 | 4    | Navbar          | 10    | A side navigation panel, the same job as Sidebar. A prompt that says "a sidebar" names Sidebar, so Navbar is not credited.      |
-| 5    | Listbox         | 7     | A real gap. Candidate: a host stand screen with an always-visible list of sections or shifts to pick from.                      |
-| 6    | SplitScreenExit | 5     | A closing transition for a finished flow, not something a still screen shows.                                                   |
-| 7    | DateRangePicker | 2     | A real gap. Candidate: a covers report with a start and end date for the period.                                                |
-| 8    | GuestCards      | 2     | A chat-reply element like ReservationList: cards are filled from a guest lookup tool's result.                                  |
+| 5    | SplitScreenExit | 5     | A closing transition for a finished flow, not something a still screen shows.                                                   |
+| 6    | GuestCards      | 2     | A chat-reply element like ReservationList: cards are filled from a guest lookup tool's result.                                  |
 
-Listbox and DateRangePicker are the two worth a template in a later pass. The other six
-are unreached for a reason that a prompt should not paper over.
+Listbox and DateRangePicker were the two gaps worth a template; both now have one
+(host-stand-sections, covers-report). The six above are unreached for a reason that a
+prompt should not paper over.
 
 ## Templates changed by #9655
 
@@ -205,6 +204,6 @@ Tabs for a segmented control, counters for meters, Dialog and Combobox for hover
 command search). The components those prompts used in the meantime are all still reached,
 by these or by other templates.
 
-Of the 27 components #9524 cataloged, ChatPanel is `include: false` and 21 of the other 26
-are now reached. The five that are not are DateRangePicker, ErrorBoundary, GlobalNav,
+Of the 27 components #9524 cataloged, ChatPanel is `include: false` and 22 of the other 26
+are now reached. The four that are not are ErrorBoundary, GlobalNav,
 Navbar and SplitScreenExit, for the reasons in the table above.

@@ -221,4 +221,13 @@ describe("TEMPLATES coverage of the offered catalog", () => {
     expect(doc).toContain(`**${TEMPLATES.length}** templates`);
     expect(doc).toContain(`Unreached (${UNREACHED.length}): ${UNREACHED.join(", ")}.`);
   });
+
+  it("shows Listbox and DateRangePicker as reached in the audit doc, not as gaps", () => {
+    const doc = readFileSync(AUDIT_DOC, "utf8");
+    const row = (name: string) => doc.split("\n").find((l) => l.startsWith(`| ${name} `)) ?? "";
+    expect(row("Listbox")).toContain("host-stand-sections");
+    expect(row("DateRangePicker")).toMatch(/\| Yes\s+\|/);
+    expect(row("DateRangePicker")).toContain("covers-report");
+    expect(doc).not.toContain("A real gap");
+  });
 });
