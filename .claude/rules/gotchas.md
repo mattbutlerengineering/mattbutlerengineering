@@ -81,15 +81,15 @@
 
 - **CCR sessions have `gh`, but GraphQL-backed subcommands are blocked; `gh api` REST works** (#5958). `gh auth status` reporting an invalid token is misleading.
 
-  | Symptom                                                               | Meaning                                                                   |
-  | --------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-  | `HTTP 403: GitHub GraphQL is not available from Claude Code sessions` | Most `gh issue`/`pr`/`label`/`search`/`repo` metadata calls; use `gh api` |
-  | `HTTP 403: Resource not accessible by integration`                    | No `actions: write`: cannot dispatch workflows by any path                |
-  | `401 Bad credentials` on `gh api`                                     | Different class: token scoped for git-over-HTTPS only (#3689/#3937)       |
+  | Symptom                                                               | Meaning                                                                                  |
+  | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+  | `HTTP 403: GitHub GraphQL is not available from Claude Code sessions` | Any `gh issue`/`pr`/`label`/`search`/`repo` metadata call, not a named few; use `gh api` |
+  | `HTTP 403: Resource not accessible by integration`                    | No `actions: write`: cannot dispatch workflows by any path                               |
+  | `401 Bad credentials` on `gh api`                                     | Different class: token scoped for git-over-HTTPS only (#3689/#3937)                      |
 
   `mbe check-model --issue` and `mbe issue transition` fail here likewise. **`gh api` REST is the only path; `mcp__github__*` is retired bar `subscribe_pr_activity`** (2026-12-01). CCR environments change without a repo diff: re-measure if symptoms differ.
 
-  - **Over-cap MCP results are written to a file whose path the tool returns**: read it with `jq`, don't re-query.
+  - **Large MCP results land on disk, not in context**: an over-cap result is written to a file and the tool returns its path; read it with `jq`, don't re-query.
   - **Pin error-shape detectors to a string captured verbatim from a real log** (#6312). `--search "label:a label:b"` ANDs labels (comma form ORs); REST `state_reason` is lowercase.
 
 - **Auto mode's classifier denies PR merges (`[Merge Without Review]`, #6125).** Locally a `.claude/settings.json` allow rule matching one plain merge call passes; cloud routines ignore it (2026-11-07). Still denied: stop merging; routines use `reviewed-merge.yml`.
