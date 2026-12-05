@@ -1,18 +1,3 @@
-## 2026-11-18 — mbe-ui-quality
-
-- **State:** `state.mjs checkout` exit 0, `source: branch` (ui-quality/ledger at 0969bcd, merged origin/main 7584173; `metrics/ui-quality-ledger.jsonl` resolved by rule).
-- **Routes:** 40 due, 40 captured, 40 audited. All 40 are rialto-web; marketing and hospitality had no due routes (hospitality's 25 rows are `unreachable:auth`, never captured). No `unreachable:build` — all three apps built clean.
-- **Browser:** resolved (`chrome-headless-shell-linux64`). No `blocker: no-browser`.
-- **Findings:** 0 mechanical, 0 judged. Unjudged 0, dropped tells 0 — every captured route was opened at both viewports (1280x720 and 375x812, 80 screenshots) and judged against rubric v1's judged tells only.
-- **Calibration:** stamp `stale`. `calibration-status` returned exit 3; the single permitted calibrate attempt hit exit 2 from `rate.mjs pairs --calibration` — `docs/ui-quality/calibration.json` still has no labelled pairs (the Verify-owned step where Matt labels ≥ 10 pairs). Not retried. Re-queried status: still `stale`. Rating proceeded: 6 pairs rated, `rate.mjs record` → rialto-web 1.67.
-- **Filing:** plan exit 0 — 0 actions, 0 seeds, no escalation file, no `fix_pr_candidate`. Issues created 0, reopened 0, commented 0. Seeds 0. All 37 issues in the findings ledger read `closed`; the `ui-quality` label listing returned 40 issues in a single complete page (3 of them closed "filing blocked" escalations), so no unknown labelled issues and no refusal.
-- **Fix PR:** none — no action carried `fix_pr_candidate: true`.
-- **P1 SLA:** 0 open `ui-quality:p1` issues, 0 breaches, 0 escalated.
-- **Coverage before this fire:** 100% (136/136 reachable routes; 25 hospitality routes `unreachable:auth`).
-- **Blockers / pipeline bugs:** none. No stopped filing.
-
-A clean fire: everything due was captured and judged, and nothing met the bar to file.
-
 ## 2026-11-19 — mbe-evening (progress-tracker)
 
 ### Metrics
@@ -1296,3 +1281,14 @@ A second finding on the same branch — this PR's own `Build` job failing `pnpm 
 **Sentry triage:** skipped — stored MCP access token expired, needs re-authorization (not a repo-fixable regression; tracked via #983)
 **Skill proposals:** n/a (Saturday; weekly session-log analysis runs Fridays)
 **Threshold notes:** auto-tuner found no adjustments needed this fire
+
+## 2026-12-05 — mbe-learning-loop (2nd fire)
+
+**Sensors:** 19/19 available (status: 1 regression)
+**Regressions:** 1 detected — `queueEfficiency.review_coverage_trend`: 0.763 → 0.676 (-0.087, medium). Duplicate of already-open #10536 (same sensor+metric; its root-cause fix #10564 is already merged to main, and #10536 is labelled `blocked` pending verification by the next _optimize-implement-queue_ run, not this routine). Per the skill's own dedup rule, filed no new issue. Per fix-protocol §1, this finding was not "in context" for a fresh fix this fire — the fixable root cause was already landed by a different session, and the only remaining acceptance criterion (recovery ≥ 0.583) is already satisfied by the current reading (0.676); further decline is a day-over-day trend-window signal with no new code-level cause surfaced this fire. No fix PR opened; no action taken on #10536 itself.
+**Fix PRs opened:** 0. **Issues filed:** 0.
+**Verifications:** 3 checked (48h window) — 1 verified (#10969 `fix(agent): upstreamStatus misses a 429 wrapped in AI_RetryError`, CI pass rate 100% 10/10 on main), 0 failed/reopened, 2 skipped (#10999 only 2 CI runs since fix — too few to judge; #10945 Sentry verification unavailable, MCP auth expired, #983).
+**AI issue feedback:** 8 categories refreshed — ci-fix 96 total/3% rejected, feature 55/0%, meta-improvement 27/0%, sentry 2/50% (budget held at 1), dependencies 1/0%, audit 18/0%, acmm 1/0%. No category crossed the >40% halving line this fire beyond sentry's existing halving.
+**Sentry triage:** skipped — `mcp__sentry__whoami` still answers "Authorization Expired"; needs human re-authorization, tracked via #983.
+**Skill proposals:** n/a — Saturday; weekly session-log analysis runs Fridays.
+**Threshold notes:** auto-tuner (inside `verify-fixes.mjs`) found no adjustments needed. 30-day fix-effectiveness over non-skip verifications: 23/33 ≈ 70%, above the 50% floor. Feedback-derived rejection rates are all ≤5% except `sentry` (n=2, too small to be meaningful), well below the 30% loosen-trigger — no threshold changes recommended.
