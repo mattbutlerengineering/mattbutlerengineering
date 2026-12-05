@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { createComponentCallScrubber, type ScrubberOptions } from "./gen-text-scrub.js";
+import {
+  createComponentCallScrubber,
+  createRestatementFilter,
+  type ScrubberOptions,
+} from "./gen-text-scrub.js";
 
 function run(chunks: string[], options?: ScrubberOptions): string {
   const scrub = createComponentCallScrubber(options);
@@ -65,5 +69,97 @@ describe("createComponentCallScrubber", () => {
       "Hello (world). Tuesday(ish) Calendar is nice."
     );
     expect(run(["Hello Calendar(1)"])).toBe("Hello Calendar(1)");
+  });
+});
+
+/** Streams each step's chunks through one filter, a step boundary between steps. */
+function steps(...chunked: string[][]): string[] {
+  const filter = createRestatementFilter();
+  return chunked.map((chunks, i) => {
+    const text = chunks.map((c) => filter.push(c)).join("");
+    return text + (i === chunked.length - 1 ? filter.flush() : filter.endStep());
+  });
+}
+
+// F35 (docs/ui-quality/chat-scenarios-2026-10-24.md): after a tool call the model
+// restated its pre-tool sentence ("…only Monday, October 26 is open…" twice).
+describe("createRestatementFilter", () => {
+  const PRE = "Only Monday, October 26 is open this week.";
+
+  it("drops a post-tool sentence that restates the pre-tool one", () => {
+    expect(steps([PRE], [PRE, " Here are the open times."])).toEqual([
+      PRE,
+      "Here are the open times.",
+    ]);
+  });
+
+  it("drops it when the restatement streams in small chunks", () => {
+    const chunks = (PRE + " Pick a time.").match(/.{1,5}/gs)!;
+    expect(steps(["Only Monday, ", "October 26 is open this week."], chunks)).toEqual([
+      PRE,
+      "Pick a time.",
+    ]);
+  });
+
+  it("counts a sentence differing only in trailing punctuation or whitespace", () => {
+    expect(
+      steps([PRE], ["Only Monday,  October 26 is open this week!  ", "Anything else?"])
+    ).toEqual([PRE, "Anything else?"]);
+    expect(
+      steps(["Let me check Monday's open times:"], ["Let me check Monday's open times"])
+    ).toEqual(["Let me check Monday's open times:", ""]);
+  });
+
+  it("keeps two different sentences", () => {
+    expect(steps([PRE], ["Only Tuesday, October 27 is open this week."])).toEqual([
+      PRE,
+      "Only Tuesday, October 27 is open this week.",
+    ]);
+  });
+
+  it("keeps a legitimately repeated short phrase", () => {
+    expect(steps(["Sure thing. Checking now."], ["Sure thing. Monday is open."])).toEqual([
+      "Sure thing. Checking now.",
+      "Sure thing. Monday is open.",
+    ]);
+  });
+
+  it("leaves the output unchanged when there was no pre-tool text", () => {
+    expect(steps([], [PRE, " Pick a time."])).toEqual(["", `${PRE} Pick a time.`]);
+  });
+
+  it("never touches a sentence repeated within one step", () => {
+    expect(steps([`${PRE} ${PRE}`])).toEqual([`${PRE} ${PRE}`]);
+  });
+
+  describe("a restatement after an earlier sentence on the same line", () => {
+    // Trailing whitespace before a dropped final sentence stays; no word is lost.
+    const CASES: readonly (readonly [string, string])[] = [
+      [`Here you go. ${PRE}`, "Here you go. "],
+      [`Pick a time. ${PRE}`, "Pick a time. "],
+      [`Got it, here are the times. ${PRE} Pick one.`, "Got it, here are the times. Pick one."],
+    ];
+
+    it.each(CASES)("drops it whole: %s", (input, expected) => {
+      expect(steps([PRE], [input])).toEqual([PRE, expected]);
+    });
+
+    it.each(CASES)("drops it chunked: %s", (input, expected) => {
+      expect(steps([PRE], input.match(/.{1,5}/gs)!)).toEqual([PRE, expected]);
+    });
+
+    it("keeps a short repeated phrase after a diverged sentence", () => {
+      expect(steps(["Sure thing. Checking now."], ["Okay then. Sure thing."])).toEqual([
+        "Sure thing. Checking now.",
+        "Okay then. Sure thing.",
+      ]);
+    });
+  });
+
+  it("releases a sentence that starts like the pre-tool one but diverges", () => {
+    expect(steps([PRE], ["Only Monday, October 26 has a late seating."])).toEqual([
+      PRE,
+      "Only Monday, October 26 has a late seating.",
+    ]);
   });
 });
