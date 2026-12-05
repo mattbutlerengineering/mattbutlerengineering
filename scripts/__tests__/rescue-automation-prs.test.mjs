@@ -808,6 +808,27 @@ describe("runTierLabelPass", () => {
   });
 
   it("never applies a label itself — the classifier's own trust seam does", () => {
-    expect(SOURCE).not.toMatch(/runTierLabelPass[\s\S]*?["']--add-label["']/);
+    // Positive shape, not a forbidden-string scan: assert what the pass and
+    // its wiring are ALLOWED to call. A `gh api .../labels` POST or a
+    // `gh pr edit --add-label` would apply a tier label from outside the
+    // classifier's trust seam, which is the one thing this pass must not do.
+    const body = SOURCE.match(
+      /export async function runTierLabelPass\([\s\S]*?\n {2}return \{ dispatched \};\n\}/
+    )?.[0];
+    const wiring = SOURCE.match(
+      /const tierLabels = await runTierLabelPass\(\{[\s\S]*?\n {2}\}\);/
+    )?.[0];
+
+    expect(body).toBeTruthy();
+    expect(wiring).toBeTruthy();
+
+    for (const region of [body, wiring]) {
+      expect(region).not.toMatch(/labels/);
+      expect(region).not.toMatch(/--add-label/);
+      expect(region).not.toMatch(/pr["'],\s*["']edit/);
+    }
+    // The only two `gh` verb pairs the wiring may use.
+    expect(wiring).toMatch(/"pr", "list"/);
+    expect(wiring).toMatch(/"workflow", "run", "tier-classifier\.yml"/);
   });
 });

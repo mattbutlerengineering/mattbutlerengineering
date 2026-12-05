@@ -392,9 +392,19 @@ export const TIER_LABEL_PREFIX = "tier:";
 export const TIER_PR_JSON_FIELDS = "number,isDraft,labels";
 
 /**
- * Per-pass dispatch cap. The label landing is the termination condition, so a
- * PR the classifier cannot label would otherwise be re-dispatched every 30
- * minutes forever; the cap bounds that to a known cost per pass.
+ * Per-pass dispatch cap.
+ *
+ * Unlike {@link runGateMissingPass}, this pass has no cross-pass idempotency
+ * key: a `workflow_dispatch` run's `pr` input is not exposed by the REST runs
+ * list, so there is nothing to match a PR against a dispatch already made.
+ * The label landing is therefore the only termination condition, and a PR the
+ * classifier cannot label (say, a base branch with no
+ * `scripts/tier-escalation.mjs`, which fails the classifier closed by design)
+ * is re-dispatched every 30 minutes for as long as it stays open.
+ *
+ * That trade-off is accepted deliberately, bounded three ways: this cap per
+ * pass, `tier-classifier.yml`'s per-PR `concurrency` with
+ * `cancel-in-progress`, and its `timeout-minutes: 5`.
  */
 export const MAX_TIER_LABEL_DISPATCHES = 10;
 
