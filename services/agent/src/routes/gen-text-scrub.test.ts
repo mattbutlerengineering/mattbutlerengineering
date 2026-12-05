@@ -86,6 +86,28 @@ function steps(...chunked: string[][]): string[] {
 describe("createRestatementFilter", () => {
   const PRE = "Only Monday, October 26 is open this week.";
 
+  it.each(["**Done.**", "_Done._", 'He said "done."', "(All done.)", "`Done.`"])(
+    "sees a sentence boundary after %s",
+    (lead) => {
+      expect(steps([PRE], [`${lead} ${PRE}`])[1]).toBe(`${lead} `);
+    }
+  );
+
+  it("splits an earlier step's sentences after closing markup", () => {
+    expect(steps([`**Done.** ${PRE}`], [PRE])[1]).toBe("");
+  });
+
+  it.each([
+    ["before", "\n\n", " "],
+    ["after", " ", "\n\n"],
+    ["on both sides of", "\n\n", "\n\n"],
+  ])("keeps one paragraph break %s a dropped sentence", (_where, lead, trail) => {
+    const text = `Here you go.${lead}${PRE}${trail}Bye.`;
+    const expected = lead === " " ? "Here you go. \n\nBye." : "Here you go.\n\nBye.";
+    expect(steps([PRE], [text])[1]).toBe(expected);
+    expect(steps([PRE], [...text])[1]).toBe(expected);
+  });
+
   it("drops a post-tool sentence that restates the pre-tool one", () => {
     expect(steps([PRE], [PRE, " Here are the open times."])).toEqual([
       PRE,
