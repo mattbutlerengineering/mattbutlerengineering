@@ -40,6 +40,46 @@ export function localTimeIn(iso: unknown, timeZone: string | undefined): string 
   }
 }
 
+const DEFAULT_LOCALE = "en-US";
+
+/** `locale` when the runtime accepts it as a BCP 47 tag, else en-US: it arrives from the client. */
+function readableLocale(locale: string | undefined): string {
+  if (!locale) return DEFAULT_LOCALE;
+  try {
+    return Intl.getCanonicalLocales(locale)[0] ?? DEFAULT_LOCALE;
+  } catch {
+    return DEFAULT_LOCALE; // malformed tag (RangeError)
+  }
+}
+
+/**
+ * Venue-local date and time for an ISO time in `timeZone` (UTC when absent),
+ * formatted for `locale` (e.g. "Tue, Nov 3, 9:15 PM", "dim. 1 nov., 0 h 00"),
+ * for the model to quote in prose instead of an ISO value (#10979). Undefined,
+ * never a throw, when the time or the zone can't be read.
+ */
+export function localDateTimeIn(
+  iso: unknown,
+  timeZone: string | undefined,
+  locale: string | undefined
+): string | undefined {
+  if (typeof iso !== "string") return undefined;
+  const instant = new Date(iso);
+  if (Number.isNaN(instant.getTime())) return undefined;
+  try {
+    return new Intl.DateTimeFormat(readableLocale(locale), {
+      timeZone: timeZone ?? "UTC",
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(instant);
+  } catch {
+    return undefined; // unknown time zone (RangeError)
+  }
+}
+
 /**
  * What a failed tool logs. A logger writes every field of an error it is given: a refusal's problem
  * details can name guests, and the client's message and `path` hold the request's query, which can

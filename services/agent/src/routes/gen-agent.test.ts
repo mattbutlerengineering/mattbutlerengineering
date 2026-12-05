@@ -371,6 +371,22 @@ describe("POST /api/gen/agent", () => {
     expect(response.statusCode).toBe(400);
   });
 
+  it("drops a malformed locale rather than refusing the message (#10979)", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({
+      fullStream: mockAsyncIterable([]),
+      usage: Promise.resolve({ inputTokens: 10, outputTokens: 5 }),
+      providerMetadata: Promise.resolve({}),
+    } as never);
+
+    const response = await app.inject({
+      method: "POST",
+      url: AGENT_URL,
+      payload: { messages: [{ role: "user", content: "hi" }], locale: "not a locale!" },
+    });
+
+    expect(response.statusCode).toBe(200);
+  });
+
   it("streams tool_status events when tools are called", async () => {
     vi.mocked(streamText).mockReturnValueOnce({
       fullStream: mockAsyncIterable([
