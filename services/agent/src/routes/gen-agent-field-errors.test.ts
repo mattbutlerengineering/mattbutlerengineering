@@ -40,6 +40,7 @@ describe("confirmed action with edited input: field errors", () => {
     const result = await run(tools);
     expect(result).toMatchObject({ fieldErrors: { status: expect.any(String) } });
     expect(result.error).toEqual(expect.any(String));
+    expect(result.toolInput).toEqual({ table: "3", status: "NOPE" });
     expect(api.tables.list).not.toHaveBeenCalled();
     expect(api.tables.updateStatus).not.toHaveBeenCalled();
   });

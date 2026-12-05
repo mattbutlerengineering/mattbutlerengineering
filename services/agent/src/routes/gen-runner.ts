@@ -272,7 +272,9 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           const fieldErrors = fieldErrorsOfResult(event.output);
           if (fieldErrors && GEN_WRITE_TOOLS.has(event.toolName)) {
             // Edited input failed validation: show the proposal again, errors on their fields.
-            const input = callInputs.get(event.toolCallId);
+            const input =
+              (event.output as { toolInput?: unknown }).toolInput ??
+              callInputs.get(event.toolCallId);
             const fields = describeFields(
               event.toolName,
               (tools[event.toolName] as { inputSchema?: unknown } | undefined)?.inputSchema,

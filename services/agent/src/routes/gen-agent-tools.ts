@@ -369,6 +369,8 @@ function gateWriteTools(
           return {
             error: "The confirmed action's parameters are invalid. Nothing was changed.",
             fieldErrors: fieldErrorsOf(parsed.error),
+            // The user's edits, echoed so the re-ask shows them rather than the model's re-derived call.
+            toolInput: confirmedAction.toolInput,
           };
         }
         consumed = true;
