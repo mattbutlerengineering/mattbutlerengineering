@@ -131,3 +131,101 @@ export function createComponentCallScrubber(options: ScrubberOptions = {}): Comp
     },
   };
 }
+
+/** Fewer words than this is a short phrase ("Sure thing.") that may repeat on purpose. */
+const MIN_RESTATED_WORDS = 4;
+const SENTENCE_END = /[.!?…]$/;
+
+/** A sentence's comparison key: whitespace collapsed, trailing punctuation dropped, lowercased. */
+function sentenceKey(text: string): string {
+  return text
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[\s.!?…:;,]+$/, "")
+    .toLowerCase();
+}
+
+function sentenceKeys(text: string): string[] {
+  return text
+    .split(/(?<=[.!?…])\s+|\n+/)
+    .map(sentenceKey)
+    .filter((key) => key.split(" ").length >= MIN_RESTATED_WORDS);
+}
+
+export interface RestatementFilter {
+  push(chunk: string): string;
+  /** Step boundary (a tool call): release any held sentence and remember this step's text. */
+  endStep(): string;
+  flush(): string;
+}
+
+/**
+ * Drops a sentence that restates one from an earlier step (F35): after a tool
+ * call the model sometimes repeats its pre-tool sentence. Text streams through
+ * untouched until the step's first sentence could still be such a restatement;
+ * then it is held only while it reads as a prefix of an earlier sentence, and
+ * released as soon as it diverges, so ordinary prose keeps its streaming.
+ */
+export function createRestatementFilter(): RestatementFilter {
+  const earlier: string[] = [];
+  let stepText = "";
+  let sentence = "";
+  let released = false;
+  let skipSpace = false;
+
+  const restates = (text: string) => {
+    const key = sentenceKey(text);
+    return key.split(" ").length >= MIN_RESTATED_WORDS && earlier.includes(key);
+  };
+  const couldRestate = (text: string) => {
+    const key = sentenceKey(text);
+    return earlier.some((prior) => prior.startsWith(key));
+  };
+
+  /** Ends the current sentence; returns its held text unless it was dropped (or already shown). */
+  const close = (): string => {
+    const dropped = !released && restates(sentence);
+    const shown = released || dropped ? "" : sentence;
+    skipSpace = dropped; // the space after a dropped sentence goes with it
+    sentence = "";
+    released = false;
+    return shown;
+  };
+
+  const step = (c: string): string => {
+    if (skipSpace && /\s/.test(c)) return "";
+    skipSpace = false;
+    const atBoundary = c === "\n" || (/\s/.test(c) && SENTENCE_END.test(sentence.trimEnd()));
+    if (atBoundary && sentence.trim() !== "") {
+      const shown = close();
+      return skipSpace ? shown : shown + c;
+    }
+    if (released) return c;
+    sentence += c;
+    if (couldRestate(sentence)) return "";
+    released = true;
+    return sentence;
+  };
+
+  const emit = (out: string): string => {
+    stepText += out;
+    return out;
+  };
+
+  const endStep = (): string => {
+    const out = emit(close());
+    earlier.push(...sentenceKeys(stepText));
+    stepText = "";
+    skipSpace = false;
+    return out;
+  };
+
+  return {
+    push(chunk) {
+      if (earlier.length === 0) return emit(chunk);
+      return emit([...chunk].map(step).join(""));
+    },
+    endStep,
+    flush: endStep,
+  };
+}

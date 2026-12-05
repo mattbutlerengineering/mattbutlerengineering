@@ -6,7 +6,7 @@ import { genSystemInstructions } from "./gen-stream.js";
 import { PROPOSE_PATCH_TOOL } from "./gen-onboarding-tools.js";
 import { completeJsonElements } from "./gen-json-elements.js";
 import { catalog } from "@mbe/rialto-catalog/catalog";
-import { createComponentCallScrubber } from "./gen-text-scrub.js";
+import { createComponentCallScrubber, createRestatementFilter } from "./gen-text-scrub.js";
 
 /** No-write patch tools and the stream event each one's accepted result becomes. */
 const PATCH_TOOL_EVENTS: Readonly<Record<string, "onboarding_patch" | "form_patch">> = {
@@ -196,6 +196,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       let trackingRender = false;
       // F36: a model that writes a component call as prose must not show it.
       const scrubber = createComponentCallScrubber({ knownNames: catalogComponentNames() });
+      // F35: a later step must not restate a sentence an earlier step already showed.
+      const restatements = createRestatementFilter();
       // Gemini sometimes answers a forced call with several parallel calls that
       // repeat element keys (2 of 6 live runs, 2026-11-12); only the first is rendered.
       let firstRenderId: string | undefined;
@@ -229,7 +231,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           }
           renderEmitted = ready.length;
         } else if (event.type === "text-delta") {
-          const clean = scrubber.push(event.text);
+          const clean = restatements.push(scrubber.push(event.text));
           if (clean === "") continue;
           const content = textSoFar && stepEnded ? `\n\n${clean}` : clean;
           textSoFar = true;
@@ -237,7 +239,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           await onEvent({ type: "text", content });
         } else if (event.type === "finish-step" && event.finishReason !== "length") {
           // A call cut off in this step must not swallow the next step's prose.
-          const tail = scrubber.reset();
+          const tail = restatements.push(scrubber.reset()) + restatements.endStep();
           if (tail !== "") {
             const content = textSoFar && stepEnded ? `\n\n${tail}` : tail;
             textSoFar = true;
@@ -292,8 +294,11 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           throw toError(event.error);
         }
       }
-      const tailText = scrubber.flush();
-      if (tailText !== "") await onEvent({ type: "text", content: tailText });
+      const tailText = restatements.push(scrubber.flush()) + restatements.flush();
+      if (tailText !== "") {
+        const content = textSoFar && stepEnded ? `\n\n${tailText}` : tailText;
+        await onEvent({ type: "text", content });
+      }
       // A tool call arrives whole or as a tool-error; JSON text can stop
       // mid-document on a stop other than `length`. The elements seen so far
       // must not pass (and be cached) as the whole tree. No text at all is
