@@ -16,6 +16,7 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { Heading } from "../Heading/Heading";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { cn } from "../../utils/class-composer";
 import { DialogLayerContext } from "./DialogLayerContext";
 import styles from "./Dialog.module.css";
 
@@ -45,7 +46,7 @@ export interface DialogProps {
 }
 
 export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
-  ({ open, onClose, title, description, children, footer, role = "dialog" }, ref) => {
+  ({ open, onClose, title, description, children, footer, role = "dialog", className }, ref) => {
     const parentLayer = useContext(DialogLayerContext);
     // Created up front so a nested dialog can portal into it on its first
     // render; the overlay's ref attaches it before any effect runs.
@@ -136,7 +137,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
                 if (typeof ref === "function") ref(node);
                 else if (ref) ref.current = node;
               }}
-              className={styles.panel}
+              className={cn(styles.panel, className)}
               role={role}
               aria-modal
               aria-labelledby={title ? titleId : undefined}
