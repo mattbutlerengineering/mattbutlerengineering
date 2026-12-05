@@ -6,11 +6,12 @@ import { execFileSync } from "node:child_process";
 import { BUDGET_BYTES, findBudgetViolations } from "../check-instruction-budget.mjs";
 
 /** A throwaway git repo holding CLAUDE.md and .claude/rules/gotchas.md of the given sizes. */
-function fixture({ claude, gotchas, extraRule }) {
+function fixture({ claude, gotchas, profile = 100, extraRule }) {
   const root = mkdtempSync(join(tmpdir(), "instr-budget-"));
   mkdirSync(join(root, ".claude/rules"), { recursive: true });
   writeFileSync(join(root, "CLAUDE.md"), "x".repeat(claude));
   writeFileSync(join(root, ".claude/rules/gotchas.md"), "x".repeat(gotchas));
+  writeFileSync(join(root, ".claude/implement-queue.md"), "x".repeat(profile));
   if (extraRule) writeFileSync(join(root, ".claude/rules/extra.md"), "# always loaded\n");
   execFileSync("git", ["init", "-q"], { cwd: root });
   execFileSync("git", ["add", "-A"], { cwd: root });
@@ -18,8 +19,19 @@ function fixture({ claude, gotchas, extraRule }) {
 }
 
 describe("findBudgetViolations (docs-lane instruction budget, #8396)", () => {
-  it("budgets CLAUDE.md and gotchas.md", () => {
-    expect(BUDGET_BYTES).toEqual({ "CLAUDE.md": 9_000, ".claude/rules/gotchas.md": 18_000 });
+  it("budgets CLAUDE.md, gotchas.md and the implement-queue profile", () => {
+    expect(BUDGET_BYTES).toEqual({
+      "CLAUDE.md": 9_000,
+      ".claude/rules/gotchas.md": 18_000,
+      ".claude/implement-queue.md": 14_999,
+    });
+  });
+
+  it("fails when the implement-queue profile reaches 15,000 bytes (#11005)", () => {
+    const root = fixture({ claude: 100, gotchas: 100, profile: 15_000 });
+    expect(findBudgetViolations(root)).toEqual([
+      expect.stringContaining(".claude/implement-queue.md"),
+    ]);
   });
 
   it("passes when both files are within budget", () => {
