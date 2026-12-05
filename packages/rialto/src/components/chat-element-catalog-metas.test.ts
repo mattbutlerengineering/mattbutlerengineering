@@ -87,7 +87,11 @@ const CONCRETE_EXAMPLE_PATTERNS: readonly RegExp[] = [
 ];
 
 function concreteTimeOrDateExamples(text: string): string[] {
-  return CONCRETE_EXAMPLE_PATTERNS.flatMap((pattern) => text.match(pattern) ?? []);
+  return (
+    CONCRETE_EXAMPLE_PATTERNS.flatMap((pattern) => text.match(pattern) ?? [])
+      // Lowercase "may" before a number is the verb ("may 2 guests"), not the month.
+      .filter((match) => !match.startsWith("may "))
+  );
 }
 
 describe("concreteTimeOrDateExamples", () => {
@@ -105,6 +109,9 @@ describe("concreteTimeOrDateExamples", () => {
     "the 1st of May",
     "OCT 30",
     "30 OCT",
+    "May 2",
+    "MAY 2",
+    "MAY 2ND",
   ])("flags %j", (text) => {
     expect(concreteTimeOrDateExamples(text)).not.toEqual([]);
   });
@@ -116,6 +123,7 @@ describe("concreteTimeOrDateExamples", () => {
     "the raw status, such as CONFIRMED",
     "Mark 3 seats",
     "2 separate rows",
+    "may 2 guests",
   ])("allows a format name or a non-time example: %j", (text) => {
     expect(concreteTimeOrDateExamples(text)).toEqual([]);
   });
