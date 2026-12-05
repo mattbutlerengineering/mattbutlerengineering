@@ -191,7 +191,7 @@ node scripts/merge-guard.mjs check --pr <N> --sha <headRefOid>
 gh pr merge <N> --auto --squash --delete-branch --match-head-commit <headRefOid>
 ```
 
-**Guard first, as its own Bash call (#10168):** it exits 1 unless `CI Gate` is green on the current head and some `tier:*` label exists (absence only; [no tier hold](#no-tier-hold)). On exit 1 report `held — merge-guard: <reason>`.
+**Guard first, as its own Bash call (#10168):** it exits 1 unless `CI Gate` is green on the current head and some `tier:*` label exists (absence only; [no tier hold](#no-tier-hold)). On exit 1 do not run the merge line; report `held — merge-guard: <reason>`.
 
 `<headRefOid>` is the SHA the review passed (read before dispatching reviewers). If GitHub refuses a moved head, re-review; never drop the flag.
 
