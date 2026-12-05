@@ -67,6 +67,7 @@ const REACHED: Readonly<Record<string, readonly Claim[]>> = {
     ["data-table", "Sortable, filterable data table"],
   ],
   DepartureBoard: [["live-departures-board", "a DepartureBoard"]],
+  DateRangePicker: [["covers-report", "DateRangePicker"]],
   Dialog: [["modal-form-dialog", "opens a Dialog"]],
   DisabledTooltip: [
     ["command-search-palette", "a tooltip on any unavailable command"],
@@ -153,7 +154,6 @@ const IMPLIED = ["Divider", "Stack", "Text"] as const;
 // On the catalog, and no template prompt reaches for it. The audit doc gives
 // the reason for each. Moving a name out of here means adding a REACHED claim.
 const UNREACHED = [
-  "DateRangePicker",
   "ErrorBoundary",
   "GlobalNav",
   "GuestCards",
@@ -211,7 +211,7 @@ describe("TEMPLATES coverage of the offered catalog", () => {
       templates: TEMPLATES.length,
       covered: Object.keys(REACHED).length + IMPLIED.length,
       unreached: UNREACHED.length,
-    }).toEqual({ catalog: 77, templates: 43, covered: 70, unreached: 7 });
+    }).toEqual({ catalog: 77, templates: 44, covered: 71, unreached: 6 });
   });
 
   it("keeps the audit doc on the same numbers and the same unreached list", () => {

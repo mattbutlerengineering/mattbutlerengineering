@@ -390,6 +390,14 @@ export const TEMPLATES: readonly Template[] = [
     prompt:
       "Floor plan browser for a restaurant shown as a tree, with the venue at the top, its rooms beneath it, and each room's tables inside, plus a right-click menu on any table to rename it, move it to another room, or take it out of service",
   },
+  {
+    id: "covers-report",
+    title: "Covers Report",
+    description: "Covers served per day across a start and end date, with a period total",
+    category: "Data Display",
+    prompt:
+      "Covers report for a restaurant with a DateRangePicker to choose the start and end date of the period, a Table of covers served per day inside that range, and a Stat showing the total covers for the period",
+  },
 
   // Forms (continued)
   {

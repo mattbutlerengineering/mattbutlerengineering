@@ -9,10 +9,10 @@ are in `git log`; none of their numbers carry over.
 
 ## Result
 
-`apps/gen/src/components/TemplateGallery.tsx` ships **43** templates. They reach
-**70 of 77** catalog components.
+`apps/gen/src/components/TemplateGallery.tsx` ships **44** templates. They reach
+**71 of 77** catalog components.
 
-Unreached (7): DateRangePicker, ErrorBoundary, GlobalNav, GuestCards, Navbar, ReservationList, SplitScreenExit.
+Unreached (6): ErrorBoundary, GlobalNav, GuestCards, Navbar, ReservationList, SplitScreenExit.
 
 Before #9655 the gallery had 38 templates reaching 54 of 77. The 15 components it gained
 are CommandPalette, ContextMenu, FileUpload, HoverCard, ImageUpload, Meter, Progress,
