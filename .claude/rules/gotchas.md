@@ -16,6 +16,10 @@ Project-specific traps that are **still live**. Read these before diving into pr
 - JSX strings with `'` fail `react/no-unescaped-entities` — use `&apos;`.
 - **Rialto components should not call `setState` inside a `useEffect` body** — render loop. `react-hooks/set-state-in-effect` is only `warn` (advisory: pre-commit and CI pass; `error` breaks `Combobox.tsx` + 3 hospitality sites). Derive during render or set state in handlers.
 
+- **In a worktree-isolated subagent, hooks still run with `CLAUDE_PROJECT_DIR` = CWD = the MAIN checkout.** Bash hooks resolve the real tree via `hook-input.mjs cwd` + `git -C "$cwd" rev-parse --show-toplevel`; PostToolUse path hooks (`regen-dep-graph.sh`, `check-changeset.sh`) resolve the edited file's own tree via `git -C "$(dirname "$file_path")"`. Pinned by the worktree cases in `hook-input.test.mjs`. Never read a worktree hook's silence as "nothing drifted".
+- **`run-related-tests.sh` reports a failing sibling test as `additionalContext`; silence = pass _or_ no sibling test** (#8518; pinned by `run-related-tests-hook.test.mjs`).
+- **`check-changeset.sh` warns when rialto published source changes without a changeset in the diff** (same rule as CI's `check-rialto-changeset.mjs`). Advisory via `additionalContext` (#8519), fails open — a missing warning is not proof CI passes.
+
 ## Pre-push / typecheck
 
 - **Vitest does NOT typecheck; every package's `typecheck` runs `tsc` over its tests via a sibling `tsconfig.test.json`** (`extends ./tsconfig.json`, `noEmit`, explicit `"exclude": []` — `exclude` is inherited through `extends`). Same-basename `foo.test.ts` + `foo.test.tsx`: tsc silently drops the `.tsx`. Pinned by `scripts/__tests__/typecheck-covers-tests.test.mjs` (#6158). New test location → also widen turbo `tasks.typecheck.inputs` (per-package `inputs` must start with `$TURBO_EXTENDS$`; `turbo-task-inputs.test.mjs`) or a cached green replays. App `lint` covers `e2e/**` (`app-lint-covers-e2e.test.mjs`). Still uncovered: JS tests.
@@ -66,6 +70,8 @@ Project-specific traps that are **still live**. Read these before diving into pr
 ## Metrics / staleness detection
 
 → Moved to `.claude/rules/gotchas-metrics.md` (loads for `scripts/**` and workflows).
+
+- **A bot that writes to an issue/PR invalidates `updatedAt` as a measure of it.** The detector persists its own before-the-write timestamp; consumers read that, never `updatedAt`; unmeasured = age unknown, no fallback (#4274). Also fix the producer's own candidate gate, not just consumers (#5816).
 
 ## Pulumi / R2 state backend
 
