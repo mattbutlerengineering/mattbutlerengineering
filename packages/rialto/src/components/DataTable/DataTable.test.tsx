@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { DataTable } from "./DataTable";
 import type { SortState } from "./DataTable";
+import styles from "./DataTable.module.css";
 
 type Driver = {
   name: string;
@@ -249,6 +252,36 @@ describe("DataTable", () => {
     it("uncontrolled: honours defaultSelectedKeys", () => {
       render(withSel("multiple", { defaultSelectedKeys: ["Verstappen"] }));
       expect(screen.getByRole("checkbox", { name: "Select Verstappen" })).toBeChecked();
+    });
+
+    it("keeps the selection cell inside the row padding and off its own checked fill", () => {
+      render(withSel("multiple", { defaultSelectedKeys: ["Verstappen"] }));
+      const cell = screen.getByRole("checkbox", { name: "Select Verstappen" }).closest("td");
+      expect(cell).toHaveClass(styles.td ?? "", styles.selectCell ?? "");
+      const control = screen
+        .getByRole("checkbox", { name: "Select Verstappen" })
+        .closest(`.${styles.selectionControl}`);
+      expect(control).toBeTruthy();
+
+      const css = readFileSync(join(import.meta.dirname, "DataTable.module.css"), "utf8");
+      const header = /\.th \{([^}]+)\}/.exec(css)?.[1] ?? "";
+      const body = /\.td \{([^}]+)\}/.exec(css)?.[1] ?? "";
+      expect(header).toMatch(/text-align:\s*start/);
+      expect(body).toMatch(/text-align:\s*start/);
+      expect(css).toMatch(
+        /\.selectCell \.selectionControl:has\(input:checked\)[\s\S]*?background:\s*transparent/
+      );
+      expect(css).toMatch(/\.selectCell \.selectionControl:hover[\s\S]*?background:\s*transparent/);
+    });
+
+    it("lines a text column header up with its cells", () => {
+      render(<DataTable columns={columns} data={data} rowKey={rowKey} label="Drivers" />);
+      const header = screen.getByRole("columnheader", { name: "Team" });
+      const cell = screen.getByRole("gridcell", { name: "Mercedes" });
+      expect(header).toHaveClass(styles.th ?? "");
+      expect(cell).toHaveClass(styles.td ?? "");
+      expect(header).not.toHaveClass(styles.alignCenter ?? "alignCenter");
+      expect(cell).not.toHaveClass(styles.alignCenter ?? "alignCenter");
     });
 
     it("sets aria-multiselectable on the grid in multiple mode only", () => {

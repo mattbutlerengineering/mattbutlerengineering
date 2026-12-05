@@ -243,3 +243,113 @@ export function appendLogEntry(logPath, entry, dryRun) {
     writeFileSync(logPath, entry, "utf-8");
   }
 }
+
+// ── Context budget ───────────────────────────────────────────────────────────
+
+const CONTEXT_WINDOW_DAYS = 7;
+const CONTEXT_REGRESSION_RATIO = 0.2;
+const CONTEXT_MIN_ROWS = 5;
+const MS_PER_DAY = 86_400_000;
+
+function median(values) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function summarize(rows) {
+  return { count: rows.length, median: median(rows.map((r) => r.subagent_tokens)) };
+}
+
+/** Whole days between a row's claim (or merge) date and `today`; null if undated. */
+function ageInDays(row, today) {
+  const stamp = row.claimed_at ?? row.merged_at;
+  if (!stamp) return null;
+  return Math.round((Date.parse(today) - Date.parse(stamp.slice(0, 10))) / MS_PER_DAY);
+}
+
+/**
+ * Trend worker token spend: the last 7 days against the 7 before.
+ * One row is one worker (a batched worker's tokens sit on its first row, #10188),
+ * and rows without tokens (GitHub backfill, #5921) are skipped.
+ *
+ * @param {{ rows: object[], today: string }} input - today is YYYY-MM-DD
+ */
+export function buildContextReport({ rows, today }) {
+  const dated = rows
+    .filter((r) => r.subagent_tokens > 0)
+    .map((r) => ({ row: r, age: ageInDays(r, today) }))
+    .filter(({ age }) => age !== null && age >= 0);
+  const between = (from, to) =>
+    dated.filter(({ age }) => age >= from && age < to).map(({ row }) => row);
+
+  const recentRows = between(0, CONTEXT_WINDOW_DAYS);
+  const recent = summarize(recentRows);
+  const prior = summarize(between(CONTEXT_WINDOW_DAYS, CONTEXT_WINDOW_DAYS * 2));
+  const change =
+    recent.median !== null && prior.median !== null
+      ? (recent.median - prior.median) / prior.median
+      : null;
+  const tiers = [...new Set(recentRows.map((r) => r.model_tier ?? "unknown"))];
+  const [top] = [...recentRows].sort((a, b) => b.subagent_tokens - a.subagent_tokens);
+
+  return {
+    recent,
+    prior,
+    change,
+    regressed:
+      change !== null && recent.count >= CONTEXT_MIN_ROWS && change >= CONTEXT_REGRESSION_RATIO,
+    byTier: Object.fromEntries(
+      tiers.map((tier) => [
+        tier,
+        summarize(recentRows.filter((r) => (r.model_tier ?? "unknown") === tier)),
+      ])
+    ),
+    largest: top ? { pr_number: top.pr_number, subagent_tokens: top.subagent_tokens } : null,
+  };
+}
+
+/**
+ * Byte size of each prompt file the queue loads, largest first.
+ *
+ * @param {string[]} paths
+ * @param {{ readFile?: (path: string) => string }} [deps]
+ */
+export function measurePromptSizes(paths, { readFile = (p) => readFileSync(p, "utf-8") } = {}) {
+  const results = paths.map((path) => {
+    try {
+      return { path, bytes: Buffer.byteLength(readFile(path), "utf-8") };
+    } catch (error) {
+      // Reported as `missing` in the log line, so an unread file never reads as small.
+      return { path, bytes: null, error };
+    }
+  });
+  const files = results
+    .filter((r) => r.bytes !== null)
+    .map(({ path, bytes }) => ({ path, bytes }))
+    .sort((a, b) => b.bytes - a.bytes);
+
+  return {
+    totalBytes: files.reduce((sum, f) => sum + f.bytes, 0),
+    files,
+    missing: results.filter((r) => r.bytes === null).map((r) => r.path),
+  };
+}
+
+/** One markdown line for the dated improvement-log entry. */
+export function buildContextLogLine(report, promptSizes) {
+  const thousands = (n) => `${Math.round(n / 1000)}k`;
+  const { recent, prior, change, regressed } = report;
+  const trend =
+    change === null
+      ? ""
+      : ` (prior ${thousands(prior.median)}, ${change >= 0 ? "+" : ""}${Math.round(change * 100)}%${regressed ? ", REGRESSED" : ""})`;
+  const tokens =
+    recent.count === 0
+      ? `no token rows in the last ${CONTEXT_WINDOW_DAYS} days`
+      : `median ${thousands(recent.median)} tokens/worker, n=${recent.count}${trend}`;
+  const unread = promptSizes.missing.length;
+  const suffix = unread ? ` (${unread} file${unread === 1 ? "" : "s"} unread)` : "";
+  return `**context:** ${tokens} · prompt ${Math.round(promptSizes.totalBytes / 1000)} KB${suffix}`;
+}

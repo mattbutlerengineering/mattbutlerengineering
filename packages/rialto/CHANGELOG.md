@@ -1,5 +1,17 @@
 # @mattbutlerengineering/rialto
 
+## 3.2.4
+
+### Patch Changes
+
+- [#10940](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10940) [`f758fc4`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/f758fc4ba0db4703b5010fcf9691d0d5675d1fb9) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - DataTable selection rows keep one highlight across the row, with the checkbox inside the table padding, and column headers share their cells' alignment. Dismissing a tag moves focus to a neighbouring chip, or to the group when it is the last one.
+
+## 3.2.3
+
+### Patch Changes
+
+- [#10930](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10930) [`7584581`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/7584581cc09f77cb8ccead58bb885524420c0faf) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - HoverCard keeps a preview inside the viewport when its trigger sits near the edge. NavigationMenu treats the click that follows a hover-open as the opening click, so the first click opens a dropdown and the next click closes it.
+
 ## 3.2.2
 
 ### Patch Changes

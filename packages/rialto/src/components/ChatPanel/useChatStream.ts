@@ -33,10 +33,36 @@ function toWireMessage(m: ChatMessage): { role: ChatMessage["role"]; content: st
   return { role: m.role, content: m.note ? `${m.content}\n\n${m.note}` : m.content };
 }
 
+/**
+ * Wire shape of one field of a proposal. Mirrors `FieldDescriptor` in @mbe/types;
+ * rialto may not import @mbe/* (lib-external.test.ts), so the shape is restated here.
+ */
+export interface FieldDescriptor {
+  field: string;
+  kind:
+    | "text"
+    | "longText"
+    | "number"
+    | "money"
+    | "boolean"
+    | "date"
+    | "time"
+    | "partySize"
+    | "table"
+    | "days"
+    | "tags"
+    | "select";
+  label: string;
+  value?: unknown;
+  options?: { value: string; label: string }[];
+  error?: string;
+}
+
 export interface PendingAction {
   actionId: string;
   toolName: string;
   toolInput: Record<string, unknown>;
+  fields?: FieldDescriptor[];
 }
 
 export interface PermissionDenial {
@@ -45,6 +71,7 @@ export interface PermissionDenial {
 }
 
 interface NDJSONLine {
+  fields?: FieldDescriptor[];
   type: "text" | "tool_status" | "element" | "action_request" | "permission_denied";
   reason?: string;
   content?: string;
@@ -196,6 +223,7 @@ export function useChatStream({
               actionId: line.actionId,
               toolName: line.toolName,
               toolInput: line.toolInput ?? {},
+              ...(line.fields ? { fields: line.fields } : {}),
             });
           } else if (line.type === "tool_status" && line.tool) {
             setActiveTool(line.status === "running" ? line.tool : null);

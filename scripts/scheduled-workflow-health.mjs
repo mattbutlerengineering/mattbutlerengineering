@@ -422,10 +422,10 @@ export function findMainPushWorkflows(workflowsDir) {
  */
 export const MAIN_PUSH_STREAK_FETCH_LIMIT = 50;
 
-export function mainPushRunArgs(workflowName, threshold) {
+export function mainPushRunArgs(workflowRef, threshold) {
   return [
     "--workflow",
-    workflowName,
+    workflowRef,
     "--branch",
     "main",
     "--event",
@@ -450,6 +450,19 @@ function findListedWorkflows(workflowsDir, files) {
       };
     })
     .sort((a, b) => a.file.localeCompare(b.file));
+}
+
+/**
+ * What `gh run list --workflow` is asked for. The file name is unique; the
+ * `name:` is not (`codeql.yml` and GitHub's dynamic code-scanning workflow are
+ * both `CodeQL`, which made `gh` fail and abort the whole check, #10999).
+ * Titles and dedupe keys stay on `name`.
+ *
+ * @param {{name: string, file?: string}} workflow
+ * @returns {string}
+ */
+function runLookupRef(workflow) {
+  return workflow.file ?? workflow.name;
 }
 
 /**
@@ -704,7 +717,7 @@ ${lastRunLine}
  *
  * @param {{
  *   workflows: Array<{name: string, path: string, file: string}>,
- *   getRuns: (workflowName: string) => Array<{createdAt?: string}>,
+ *   getRuns: (workflowRef: string) => Array<{createdAt?: string}>,
  *   getPeriodDays: (workflowFile: string) => number|null,
  *   nowMs?: number,
  *   toleranceHours?: number,
@@ -729,7 +742,7 @@ export function runScheduledWorkflowRecencyCheck({
   log = () => {},
 }) {
   return workflows.map((workflow) => {
-    const runs = getRuns(workflow.name) ?? [];
+    const runs = getRuns(runLookupRef(workflow)) ?? [];
     const lastRunAt = runs[0]?.createdAt ?? null;
     const periodDays = getPeriodDays(workflow.file);
     const recency = classifyRunRecency({ lastRunAt, periodDays, nowMs, toleranceHours });
@@ -860,7 +873,7 @@ export function buildDeployFailureBody(args) {
  *
  * @param {{
  *   workflows: Array<{name: string, path: string, kind?: "scheduled"|"deploy"|"main-push"}>,
- *   getRuns: (workflowName: string) => Array<{conclusion?: string|null}>,
+ *   getRuns: (workflowRef: string) => Array<{conclusion?: string|null}>,
  *   threshold?: number,
  *   searchCiFixIssues?: () => Array<{number: number, title: string}>,
  *   getIssueState?: (issueNumber: number) => "open"|"closed"|"missing",
@@ -883,7 +896,7 @@ export function runScheduledWorkflowHealthCheck({
   getPeriodDays = () => null,
 }) {
   return workflows.map((workflow) => {
-    const runs = getRuns(workflow.name);
+    const runs = getRuns(runLookupRef(workflow));
     // Only scheduled workflows have a cadence; deploy/main-push keep `threshold`.
     const workflowThreshold =
       (workflow.kind ?? "scheduled") === "scheduled" && workflow.file
@@ -1044,10 +1057,10 @@ export function classifyFailureRate({
  * a wider sample than the streak arm's fetch to make a rate
  * meaningful (apps-visual.yml's real episode spans 156 runs over a week).
  */
-export function mainPushRateRunArgs(workflowName, minSample) {
+export function mainPushRateRunArgs(workflowRef, minSample) {
   return [
     "--workflow",
-    workflowName,
+    workflowRef,
     "--branch",
     "main",
     "--event",
@@ -1103,7 +1116,7 @@ This workflow never presented a long enough consecutive-failure streak to trip t
  *
  * @param {{
  *   workflows: Array<{name: string, path: string}>,
- *   getRuns: (workflowName: string) => Array<{conclusion?: string|null}>,
+ *   getRuns: (workflowRef: string) => Array<{conclusion?: string|null}>,
  *   minSample?: number,
  *   ratePct?: number,
  *   searchCiFixIssues?: () => Array<{number: number, title: string}>,
@@ -1126,7 +1139,7 @@ export function runWorkflowFailureRateCheck({
   log = () => {},
 }) {
   return workflows.map((workflow) => {
-    const runs = getRuns(workflow.name);
+    const runs = getRuns(runLookupRef(workflow));
     const rate = classifyFailureRate({ runs, minSample, ratePct });
 
     if (rate.status !== "flapping") {
@@ -1314,13 +1327,13 @@ function main() {
   // `runs[0]` (newest-first) is also this script's only signal for "when did
   // this workflow last run at all", regardless of pass/fail.
   const scheduledRunsCache = new Map();
-  const getScheduledRuns = (name) => {
-    if (!scheduledRunsCache.has(name)) {
+  const getScheduledRuns = (file) => {
+    if (!scheduledRunsCache.has(file)) {
       scheduledRunsCache.set(
-        name,
+        file,
         ghClient.workflow.runs([
           "--workflow",
-          name,
+          file,
           "--event",
           "schedule",
           "--limit",
@@ -1330,7 +1343,7 @@ function main() {
         ])
       );
     }
-    return scheduledRunsCache.get(name);
+    return scheduledRunsCache.get(file);
   };
 
   const scheduledResults = runScheduledWorkflowHealthCheck({
@@ -1358,10 +1371,10 @@ function main() {
   const deployResults = runScheduledWorkflowHealthCheck({
     ...commonDeps,
     workflows: deployWorkflows.map((w) => ({ ...w, kind: "deploy" })),
-    getRuns: (name) =>
+    getRuns: (file) =>
       ghClient.workflow.runs([
         "--workflow",
-        name,
+        file,
         "--limit",
         String(threshold + 5),
         "--json",
@@ -1373,7 +1386,7 @@ function main() {
   const mainPushResults = runScheduledWorkflowHealthCheck({
     ...commonDeps,
     workflows: mainPushWorkflows.map((w) => ({ ...w, kind: "main-push" })),
-    getRuns: (name) => ghClient.workflow.runs(mainPushRunArgs(name, threshold)),
+    getRuns: (file) => ghClient.workflow.runs(mainPushRunArgs(file, threshold)),
   });
 
   const results = [...scheduledResults, ...deployResults, ...mainPushResults];
@@ -1386,8 +1399,8 @@ function main() {
   const rateResults = runWorkflowFailureRateCheck({
     ...commonDeps,
     workflows: mainPushWorkflows,
-    getRuns: (name) =>
-      ghClient.workflow.runs(mainPushRateRunArgs(name, DEFAULT_FLAPPING_MIN_SAMPLE)),
+    getRuns: (file) =>
+      ghClient.workflow.runs(mainPushRateRunArgs(file, DEFAULT_FLAPPING_MIN_SAMPLE)),
   });
 
   const failing = results.filter((r) => r.status === "failing-streak");

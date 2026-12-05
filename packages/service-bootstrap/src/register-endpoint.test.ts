@@ -361,6 +361,27 @@ describe("registerEndpoint", () => {
     expect(seen).toMatchObject(config);
   });
 
+  it("runs a route preValidation hook before the declared body schema validates", async () => {
+    const optionalBody = defineEndpoint({
+      method: "DELETE",
+      path: "/v1/things",
+      body: z.object({ reason: z.string().optional() }),
+      responses: { 200: { body: z.object({ reason: z.string().nullable() }) } },
+    });
+    const { app: instance } = await boot((f) =>
+      registerEndpoint(f, optionalBody, {
+        docs,
+        preValidation: async (request) => {
+          if (request.body === undefined) request.body = {};
+        },
+        handler: async (request) => ({ reason: request.body.reason ?? null }),
+      })
+    );
+    const bare = await instance.inject({ method: "DELETE", url: "/v1/things" });
+    expect(bare.statusCode).toBe(200);
+    expect(bare.json()).toEqual({ reason: null });
+  });
+
   it("throws at registration when a declared header name is not lower-case", async () => {
     const shouting = {
       method: "GET",

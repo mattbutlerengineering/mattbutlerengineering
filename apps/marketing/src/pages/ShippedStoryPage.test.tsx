@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import type { ShippedFeature } from "../data/shipped-features.js";
 
@@ -123,6 +123,28 @@ describe("ShippedStoryPage head metadata", () => {
     expect(content('meta[name="description"]')).toContain("Demo feature");
   });
 
+  it("keeps proposal markdown out of the document description", () => {
+    mockData.feature = feature({
+      proposalEvidence: "- **bold** `code` #6716",
+    });
+    render(
+      <MemoryRouter initialEntries={["/shipped/demo"]}>
+        <MetaHost>
+          <Routes>
+            <Route path="/shipped/:slug" element={<ShippedStoryPage />} />
+          </Routes>
+        </MetaHost>
+      </MemoryRouter>
+    );
+    const description =
+      document.head.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
+    expect(description).toContain("Demo feature");
+    expect(description).not.toContain("**");
+    expect(description).not.toContain("`");
+    expect(description).not.toContain("#6716");
+    expect(description).not.toContain("bold");
+  });
+
   it("follows client-side navigation story A -> story B -> /shipped index", () => {
     mockData.bySlug = {
       a: feature({ slug: "a", title: "Story A" }),
@@ -154,10 +176,12 @@ describe("ShippedStoryPage head metadata", () => {
     expect(document.title).toBe("Shipped by the Factory — Matt Butler Engineering");
   });
 
-  it("keeps the generic story title for an unknown slug", () => {
+  it("gives an unknown slug the not-found title and noindex", () => {
     mockData.feature = undefined;
+    document.head.innerHTML =
+      '<meta name="robots" content="index, follow" /><link rel="canonical" href="https://mattbutlerengineering.com/" />';
     render(
-      <MemoryRouter initialEntries={["/shipped/nope"]}>
+      <MemoryRouter initialEntries={["/shipped/nope-123"]}>
         <MetaHost>
           <Routes>
             <Route path="/shipped/:slug" element={<ShippedStoryPage />} />
@@ -165,7 +189,51 @@ describe("ShippedStoryPage head metadata", () => {
         </MetaHost>
       </MemoryRouter>
     );
-    expect(document.title).toBe("Shipped Story — Matt Butler Engineering");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("404");
+    expect(document.title).toBe("Page not found — Matt Butler Engineering");
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(
+      "noindex"
+    );
+    expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
+  });
+
+  it("restores an indexable story head after an unknown slug", () => {
+    mockData.feature = undefined;
+    mockData.bySlug = { a: feature({ slug: "a", title: "Story A" }) };
+    document.head.innerHTML = '<meta name="robots" content="index, follow" />';
+    const nav = { go: (_to: string): void => undefined };
+    function Nav() {
+      const navigate = useNavigate();
+      useEffect(() => {
+        nav.go = (to) => void navigate(to);
+      }, [navigate]);
+      return null;
+    }
+    render(
+      <MemoryRouter initialEntries={["/shipped/a"]}>
+        <Nav />
+        <MetaHost>
+          <Routes>
+            <Route path="/shipped/:slug" element={<ShippedStoryPage />} />
+          </Routes>
+        </MetaHost>
+      </MemoryRouter>
+    );
+    expect(document.title).toBe("Story A — Shipped — Matt Butler Engineering");
+    act(() => nav.go("/shipped/nope-123"));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("404");
+    expect(document.title).toBe("Page not found — Matt Butler Engineering");
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(
+      "noindex"
+    );
+    act(() => nav.go("/shipped/a"));
+    expect(document.title).toBe("Story A — Shipped — Matt Butler Engineering");
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(
+      "index, follow"
+    );
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(
+      "https://mattbutlerengineering.com/shipped/a"
+    );
   });
 });
 
@@ -217,6 +285,63 @@ describe("ShippedStoryPage", () => {
     );
   });
 
+  it("renders proposal bullets, bold, and inline code", () => {
+    mockData.feature = feature({
+      proposalEvidence: [
+        "- adoption is still just **6 endpoint-definition files** (`autopilot.ts`)",
+        "- hardened by #6716",
+      ].join("\n"),
+    });
+    renderPage();
+    const proposal = proposalSection();
+    const items = within(proposal).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]?.querySelector("strong")).toHaveTextContent("6 endpoint-definition files");
+    expect(items[0]?.querySelector("code")).toHaveTextContent("autopilot.ts");
+    expect(items[0]?.textContent).not.toContain("**");
+    expect(items[0]?.textContent).not.toContain("`");
+    const issue = within(proposal).getByRole("link", { name: "#6716" });
+    expect(issue).toHaveAttribute(
+      "href",
+      "https://github.com/mattbutlerengineering/mattbutlerengineering/issues/6716"
+    );
+    expect(issue).toHaveAttribute("target", "_blank");
+    expect(issue).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("formats bold and code inside a proposal paragraph that is not a list", () => {
+    mockData.feature = feature({
+      proposalEvidence: "Pilot scope is **services/users** via `stryker.config.mjs`.",
+    });
+    renderPage();
+    const proposal = proposalSection();
+    expect(proposal.querySelector("ul")).toBeNull();
+    expect(proposal.querySelector("strong")).toHaveTextContent("services/users");
+    expect(proposal.querySelector("code")).toHaveTextContent("stryker.config.mjs");
+    expect(proposal.textContent).not.toContain("**");
+    expect(proposal.textContent).not.toContain("`");
+  });
+
+  it("does not inject HTML from proposal evidence", () => {
+    mockData.feature = feature({
+      proposalEvidence: [
+        '- <img src="x" onerror="alert(1)">',
+        "- **bold** and `code`",
+        "- <script>alert(1)</script> [bad](javascript:alert(1))",
+      ].join("\n"),
+    });
+    const { container } = renderPage();
+    expect(container.querySelector("img, script, iframe, object, embed")).toBeNull();
+    expect(container.querySelector("[onerror], [onload], [onclick]")).toBeNull();
+    const proposal = proposalSection();
+    expect(proposal.textContent).toContain('<img src="x" onerror="alert(1)">');
+    expect(proposal.textContent).toContain("<script>alert(1)</script>");
+    expect(proposal.querySelector("strong")).toHaveTextContent("bold");
+    expect(proposal.querySelector("code")).toHaveTextContent("code");
+    expect(within(proposal).queryByRole("link", { name: "bad" })).toBeNull();
+    expect(proposal.textContent).toContain("javascript:alert(1)");
+  });
+
   it("omits proposal and live sections when null", () => {
     mockData.feature = feature({
       proposalIssue: null,
@@ -263,6 +388,12 @@ describe("ShippedStoryPage", () => {
     expect(aboveTheFold).not.toMatch(/\.section h2[\s\S]*font-size:\s*var\(--rialto-text-2xl\)/);
   });
 });
+
+function proposalSection(): HTMLElement {
+  const section = screen.getByRole("heading", { name: "Proposal" }).closest("section");
+  if (section === null) throw new Error("Proposal section missing");
+  return section;
+}
 
 /** Body of a max-width query at 320–374px that restyles `.section h2`. */
 function narrowSectionHeadingRule(css: string): string {

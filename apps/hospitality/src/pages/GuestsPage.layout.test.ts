@@ -18,6 +18,14 @@ const LONGEST_PLACEHOLDER_REM = (178.7 + 26) / 16;
 /** The `.search` rule that sits outside any media query. */
 const search = CSS.match(/\n\.search \{([^}]*)\}/)?.[1] ?? "";
 
+describe("GuestsPage table", () => {
+  it("scrolls sideways when wider than its card, rather than clipping columns (#10973)", () => {
+    const wrapper = CSS.match(/\n\.tableWrapper \{([^}]*)\}/)?.[1] ?? "";
+    expect(wrapper).toMatch(/overflow-x:\s*auto/);
+    expect(wrapper).not.toMatch(/hidden/);
+  });
+});
+
 describe("GuestsPage search field", () => {
   it("has a flex basis that fits the longest placeholder, and grows", () => {
     const basis = search.match(/flex:\s*1 1 ([\d.]+)rem/);

@@ -96,7 +96,10 @@ function applyHead(head: HeadSnapshot): void {
   upsertMeta("name", "robots", head.robots);
 }
 
-type TextOverride = Pick<RouteMeta, "title" | "description">;
+type TextOverride = Pick<RouteMeta, "title" | "description"> & {
+  /** False marks this path a soft 404: no canonical, robots noindex. */
+  readonly indexable?: false;
+};
 
 // Per-path title/description a page supplies once its data has loaded. Keeping
 // the data lookup in the page keeps its (large) data module out of the entry
@@ -122,14 +125,27 @@ export function useRouteMetaOverride(override: TextOverride | undefined): void {
   const { pathname } = useLocation();
   const title = override?.title;
   const description = override?.description;
+  const indexable = override?.indexable;
   useEffect(() => {
     if (title === undefined || description === undefined) return undefined;
-    pathOverrides.set(pathname, { title, description });
+    pathOverrides.set(pathname, {
+      title,
+      description,
+      ...(indexable === false ? { indexable: false } : {}),
+    });
     applyText({ title, description });
+    // The story chunk loads after `useRouteMeta` has already written the
+    // indexable story head. Apply the not-found head here too, so an unknown
+    // slug does not stay indexable until the next navigation.
+    if (indexable === false) {
+      setCanonical(null);
+      setOgUrl(null);
+      upsertMeta("name", "robots", NOT_FOUND_ROBOTS);
+    }
     return () => {
       pathOverrides.delete(pathname);
     };
-  }, [pathname, title, description]);
+  }, [pathname, title, description, indexable]);
 }
 
 function headForPath(pathname: string, defaults: HeadSnapshot): HeadSnapshot {

@@ -137,6 +137,10 @@ async function mockTonight(page: Page, today: string): Promise<TonightMocks> {
   return { posts: () => posts };
 }
 
+/** The Timeline header's control; the sidebar has a "Tonight" group heading of the same name. */
+const tonightButton = (page: Page) =>
+  page.getByTestId("date-navigation").getByRole("button", { name: /^Tonight(?!'s)/ });
+
 const sizes = [
   { width: 1280, height: 720 },
   { width: 375, height: 812 },
@@ -152,7 +156,7 @@ for (const { width, height } of sizes) {
     const mocks = await mockTonight(mockedPage, today);
     await mockedPage.goto("timeline");
 
-    await mockedPage.getByRole("button", { name: /^Tonight(?!'s)/ }).click();
+    await tonightButton(mockedPage).click();
     await mockedPage.getByRole("button", { name: "Apply", exact: true }).first().click();
 
     const dialog = mockedPage.getByRole("dialog", { name: "Bookings after the new close" });
@@ -284,7 +288,7 @@ test("Tonight decisions: a changed choice after a lost response shows what reall
   });
   await mockedPage.goto("timeline");
 
-  await mockedPage.getByRole("button", { name: /^Tonight(?!'s)/ }).click();
+  await tonightButton(mockedPage).click();
   await mockedPage.getByRole("button", { name: "Apply", exact: true }).first().click();
   const dialog = mockedPage.getByRole("dialog", { name: "Bookings after the new close" });
   await expect(dialog.getByText(/Guest 1/)).toBeVisible();

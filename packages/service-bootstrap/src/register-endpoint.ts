@@ -38,6 +38,16 @@ type RouteGenericOf<D extends AnyEndpointDefinition> =
 
 export interface RegisterEndpointOptions<D extends AnyEndpointDefinition> {
   readonly docs: EndpointDocs;
+  /**
+   * Runs before the declared schemas validate, e.g. to default an omitted
+   * body to `{}` (Ajv rejects an undefined body against an object schema).
+   */
+  readonly preValidation?: RouteShorthandOptions<
+    RawServerDefault,
+    RawRequestDefaultExpression,
+    RawReplyDefaultExpression,
+    RouteGenericOf<D>
+  >["preValidation"];
   readonly preHandler?: RouteShorthandOptions<
     RawServerDefault,
     RawRequestDefaultExpression,
@@ -144,6 +154,7 @@ export function registerEndpoint<D extends AnyEndpointDefinition>(
     url,
     schema,
     ...(options.config !== undefined && { config: options.config }),
+    ...(options.preValidation && { preValidation: options.preValidation }),
     ...(options.preHandler && { preHandler: options.preHandler }),
     handler: options.handler,
   });

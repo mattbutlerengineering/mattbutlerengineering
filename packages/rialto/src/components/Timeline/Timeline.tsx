@@ -64,6 +64,14 @@ export const Timeline = forwardRef<HTMLDivElement, TimelineProps>(
               <span className={styles.timestamp}>{event.timestamp ?? ""}</span>
               <div className={styles.track}>
                 <span className={styles.node} />
+                {/* Only between two events: the last (or only) one never gets a stub (F31). */}
+                {i < events.length - 1 && (
+                  <span
+                    className={styles.connector}
+                    data-timeline-connector=""
+                    aria-hidden="true"
+                  />
+                )}
               </div>
               <div className={styles.content}>
                 <span className={styles.title}>{event.title}</span>

@@ -371,6 +371,87 @@ describe("POST /api/gen/agent", () => {
     expect(response.statusCode).toBe(400);
   });
 
+  it("drops a malformed locale rather than refusing the message (#10979)", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({
+      fullStream: mockAsyncIterable([]),
+      usage: Promise.resolve({ inputTokens: 10, outputTokens: 5 }),
+      providerMetadata: Promise.resolve({}),
+    } as never);
+
+    const response = await app.inject({
+      method: "POST",
+      url: AGENT_URL,
+      payload: { messages: [{ role: "user", content: "hi" }], locale: "not a locale!" },
+    });
+
+    expect(response.statusCode).toBe(200);
+  });
+
+  it("formats a reservation read's localDateTime in the posted locale (#10979)", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({
+      fullStream: mockAsyncIterable([]),
+      usage: Promise.resolve({ inputTokens: 10, outputTokens: 5 }),
+      providerMetadata: Promise.resolve({}),
+    } as never);
+    // 04:00Z on Nov 1 is midnight in Toronto (EDT, UTC-4).
+    const reservation = {
+      id: "r1",
+      date: "2026-10-31",
+      startTime: "2026-11-01T04:00:00.000Z",
+      endTime: "2026-11-01T05:30:00.000Z",
+      partySize: 2,
+      status: "CONFIRMED",
+      notes: null,
+      cancellationReason: null,
+      cancellationNote: null,
+      occasion: null,
+      seatingPreference: null,
+      guestName: "Ada",
+      guestEmail: null,
+      guestPhone: null,
+      guestId: null,
+      userId: null,
+      tableId: "t1",
+      venueId: "venue-1",
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-01T00:00:00.000Z",
+    };
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      Response.json({
+        data: [reservation],
+        pagination: { page: 1, limit: 50, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+      })
+    );
+
+    try {
+      await app.inject({
+        method: "POST",
+        url: AGENT_URL,
+        headers: { authorization: "Bearer test-token" },
+        payload: {
+          messages: [{ role: "user", content: "who is booked?" }],
+          venueId: "venue-1",
+          timeZone: "America/Toronto",
+          locale: "fr-CA",
+        },
+      });
+
+      const call = vi.mocked(streamText).mock.calls[0]![0] as {
+        tools: Record<string, { execute: (input: unknown, ctx: unknown) => Promise<unknown> }>;
+      };
+      const result = (await call.tools.list_today_reservations!.execute(
+        { date: "2026-10-31" },
+        { toolCallId: "call-1", messages: [] }
+      )) as { reservations: { localDateTime?: string }[] };
+
+      // ICU separates the time parts with no-break spaces.
+      const shown = result.reservations[0]?.localDateTime?.replace(/\s/g, " ");
+      expect(shown).toBe("dim. 1 nov., 0 h 00");
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it("streams tool_status events when tools are called", async () => {
     vi.mocked(streamText).mockReturnValueOnce({
       fullStream: mockAsyncIterable([

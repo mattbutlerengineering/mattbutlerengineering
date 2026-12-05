@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import type { ReactNode } from "react";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { useChatRequestContext } from "./copilotContext.js";
+import { localeRuntime } from "../i18n/runtime.js";
 import { usePublishChatFocus } from "../hooks/useChatFocus.js";
 
 vi.mock("../contexts/VenueContext.js", () => ({
@@ -29,6 +30,7 @@ describe("useChatRequestContext", () => {
     expect(result.current).toEqual({
       venueId: "v1",
       timeZone: "America/Los_Angeles",
+      locale: "en-US",
       page: "timeline",
       focus: { kind: "reservation", id: "res-7" },
       focusDate: "2026-10-30",
@@ -41,5 +43,17 @@ describe("useChatRequestContext", () => {
     });
 
     expect(result.current).toMatchObject({ page: "menus", focus: { kind: "menu", id: "menu-9" } });
+  });
+
+  it("sends the dashboard's new locale after a mid-session switch (#10989)", async () => {
+    const { result } = renderHook(() => useChatRequestContext(), { wrapper: at("/timeline") });
+    expect(result.current).toMatchObject({ locale: "en-US" });
+
+    try {
+      await act(() => localeRuntime.i18n.changeLanguage("fr-CA"));
+      expect(result.current).toMatchObject({ locale: "fr-CA" });
+    } finally {
+      await act(() => localeRuntime.i18n.changeLanguage("en-US"));
+    }
   });
 });

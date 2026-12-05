@@ -477,7 +477,7 @@ export const enUS: RialtoMessages = {
       checkedIn: "Checked in",
       checkedOut: "Checked out",
       cancelled: "Cancelled",
-      noShow: "No-show",
+      noShow: "No Show",
     },
     roomStatusLabels: {
       ready: "Ready",

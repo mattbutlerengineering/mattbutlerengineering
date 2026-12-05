@@ -238,24 +238,40 @@ describe("ci.yml — storybook-tests job (promoted from rialto-visual.yml, #8117
 
   it("installs Chromium and runs the gate script, not bare test:storybook", () => {
     const run = jobRunText(job);
-    expect(run).toContain("playwright install --with-deps chromium");
+    expect(run).toContain("playwright install chromium");
     expect(run).toContain("node scripts/storybook-test-gate.mjs");
   });
 
-  it("bounds each Playwright install attempt with timeout and retries it (#8678)", () => {
+  it("bounds every Playwright install attempt with timeout and retries the download (#8678)", () => {
     // #8678: `playwright install --with-deps` hung retrying an unreachable
     // apt mirror for the job's entire 15-minute budget with zero retry, so
     // the job was cancelled with no actionable signal. Confirmed live on
     // #8682: three short (300s) bounded attempts weren't long enough for apt
-    // to fail over from the dead primary mirror, so one long attempt (time
-    // for apt to fail over) plus one short retry (a genuine transient blip)
-    // replaces that, bounded by two separate `timeout` invocations.
+    // to fail over from the dead primary mirror, so one long (720s) attempt
+    // plus one short retry replaced them.
+    //
+    // That bought reliability with wall time on the required path: measured
+    // over the 188 `ci.yml` runs carrying this job (2026-11-30..2026-12-05) the
+    // install step was 19s at the median but 161-737s on 13 runs, 11 of which
+    // are the runs where this job set the critical path to `CI Gate`. So the
+    // two halves are now separate commands: the browser download (no apt —
+    // bounded and retried, and the retry's failure fails the step) and the OS
+    // libraries (apt — bounded much tighter and best-effort, because the
+    // ubuntu-latest image already ships them and the gate below fails loudly
+    // on one that is genuinely missing). Every attempt is still bounded.
     const installStep = job.steps.find((step) =>
-      (step.run ?? "").includes("playwright install --with-deps chromium")
+      (step.run ?? "").includes("playwright install chromium")
     );
-    expect(installStep, "no step runs playwright install --with-deps chromium").not.toBeNull();
-    const timeoutCalls = installStep.run.match(/\btimeout\s+\d+/g) ?? [];
-    expect(timeoutCalls.length).toBeGreaterThanOrEqual(2);
+    expect(installStep, "no step runs playwright install chromium").not.toBeNull();
+    expect(installStep.run, "--with-deps re-couples the download to apt").not.toContain(
+      "playwright install --with-deps"
+    );
+    const downloads =
+      installStep.run.match(/pnpm --dir packages\/rialto exec playwright install chromium/g) ?? [];
+    expect(downloads.length, "the browser download is attempted twice").toBe(2);
+    const timeoutCalls = installStep.run.match(/\btimeout\b/g) ?? [];
+    expect(timeoutCalls.length, "every attempt is bounded").toBeGreaterThanOrEqual(3);
+    expect(installStep.run).toMatch(/\btimeout\b[^\n]*playwright install-deps chromium/);
   });
 
   it("gives the install step's bounded attempts room inside the job timeout (#8678)", () => {
@@ -263,11 +279,13 @@ describe("ci.yml — storybook-tests job (promoted from rialto-visual.yml, #8117
     // must fit well inside the job's own timeout-minutes, with headroom left
     // for checkout/setup/deps-install before it and the actual test run after.
     const installStep = job.steps.find((step) =>
-      (step.run ?? "").includes("playwright install --with-deps chromium")
+      (step.run ?? "").includes("playwright install chromium")
     );
-    const timeoutSeconds = [...installStep.run.matchAll(/\btimeout\s+(\d+)/g)].map((m) =>
-      Number(m[1])
-    );
+    // `timeout [-k GRACE] LIMIT cmd`: the worst case is LIMIT plus the kill
+    // grace, so both numbers count.
+    const timeoutSeconds = [
+      ...installStep.run.matchAll(/\btimeout\s+(?:-k\s+(\d+)\s+)?(\d+)\b/g),
+    ].flatMap((m) => [Number(m[1] ?? 0), Number(m[2])]);
     const sleepSeconds = [...installStep.run.matchAll(/\bsleep\s+(\d+)/g)].map((m) => Number(m[1]));
     const worstCaseSeconds =
       timeoutSeconds.reduce((a, b) => a + b, 0) + sleepSeconds.reduce((a, b) => a + b, 0);

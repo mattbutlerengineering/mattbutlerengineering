@@ -20,6 +20,18 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const RIALTO_ROOT = path.resolve(__dirname, "..");
 
+// Lazy-initialise once for the whole FILE, not once per suite: the TS program is
+// expensive (a full Compiler API program + typecheck, ~4-5s here under v8
+// coverage) and it is deterministic for a fixed tree. Nothing in this file
+// mutates the model, so both suites below read the same parse.
+let cachedComponents: ComponentMetadata[] | undefined;
+function getComponents(): ComponentMetadata[] {
+  if (!cachedComponents) {
+    cachedComponents = introspectComponents(RIALTO_ROOT);
+  }
+  return cachedComponents;
+}
+
 // ---------------------------------------------------------------------------
 // characterLimits (moved to canonical location)
 // ---------------------------------------------------------------------------
@@ -50,16 +62,6 @@ describe("characterLimits", () => {
 // ---------------------------------------------------------------------------
 
 describe("introspectComponents", () => {
-  let components: ComponentMetadata[];
-
-  // Lazy-initialise once per test suite (the TS program is expensive).
-  function getComponents(): ComponentMetadata[] {
-    if (!components) {
-      components = introspectComponents(RIALTO_ROOT);
-    }
-    return components;
-  }
-
   it("returns the same component count as registry.json", () => {
     const registry = JSON.parse(
       fs.readFileSync(path.join(RIALTO_ROOT, "registry.json"), "utf-8")
@@ -168,10 +170,10 @@ describe("introspectComponents", () => {
 
 describe("assertCharacterLimitsResolve", () => {
   it("passes for the real, merged component model (no limit references a missing prop)", () => {
-    // introspectComponents() already runs the assertion; call it directly too so
-    // a regression names the offending limit rather than failing setup opaquely.
-    const components = introspectComponents(RIALTO_ROOT);
-    expect(() => assertCharacterLimitsResolve(components)).not.toThrow();
+    // introspectComponents() already runs the assertion; call it on the model
+    // explicitly too so a regression names the offending limit rather than
+    // failing setup opaquely. Same model as the suite above, parsed once.
+    expect(() => assertCharacterLimitsResolve(getComponents())).not.toThrow();
   });
 
   it("throws, naming the offender, when a limit references a nonexistent prop", () => {
@@ -221,10 +223,28 @@ describe("assertCharacterLimitsResolve", () => {
   });
 
   it("EmptyState publishes a limit for `heading`, never `title`", () => {
-    const empty = introspectComponents(RIALTO_ROOT).find((c) => c.name === "EmptyState");
+    const empty = getComponents().find((c) => c.name === "EmptyState");
     expect(empty).toBeDefined();
     const props = empty!.characterLimits.map((l) => l.prop);
     expect(props).toContain("heading");
     expect(props).not.toContain("title");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// One parse per file (#10009)
+// ---------------------------------------------------------------------------
+
+describe("introspectComponents call sites", () => {
+  // `introspectComponents()` is a full TS Compiler API program + typecheck, and
+  // v8 coverage multiplies it ~4x: measured locally under `--coverage`, the three
+  // calls this file used to make cost 5.4s + 4.2s + 4.4s of its 14.0s, and in CI
+  // (job 145731091777) the file was 55.4s against ~20-23s for the four sibling
+  // build-script suites that parse once. The tree is immutable for the run and
+  // nothing here mutates the model, so one lazy call is shared by every suite.
+  // The regex is escaped, so it does not count itself.
+  it("parses the component tree exactly once for the whole file", () => {
+    const source = fs.readFileSync(__filename, "utf-8");
+    expect(source.match(/introspectComponents\(RIALTO_ROOT\)/g)).toHaveLength(1);
   });
 });

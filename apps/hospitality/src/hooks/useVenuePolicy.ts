@@ -11,6 +11,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { reportHandledError } from "@mbe/sentry/react";
+import { ApiClientError } from "@mbe/api-client";
 import { usePublicApiClient } from "./usePublicApiClient.js";
 import type { CancellationPolicy } from "@mbe/cancellation-policy";
 
@@ -53,7 +54,10 @@ export function useVenuePolicy(slug: string | undefined): VenuePolicyResult & {
           currencyCode: config.currencyCode,
         };
       } catch (error) {
-        reportHandledError(error, "venue-policy");
+        // An unknown slug is a guest typo or stale link, not a fault (#10945).
+        if (!(error instanceof ApiClientError && error.statusCode === 404)) {
+          reportHandledError(error, "venue-policy");
+        }
         return NO_POLICY;
       }
     },
