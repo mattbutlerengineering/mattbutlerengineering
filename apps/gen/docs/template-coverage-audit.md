@@ -9,10 +9,10 @@ are in `git log`; none of their numbers carry over.
 
 ## Result
 
-`apps/gen/src/components/TemplateGallery.tsx` ships **42** templates. They reach
-**69 of 77** catalog components.
+`apps/gen/src/components/TemplateGallery.tsx` ships **43** templates. They reach
+**70 of 77** catalog components.
 
-Unreached (8): DateRangePicker, ErrorBoundary, GlobalNav, GuestCards, Listbox, Navbar, ReservationList, SplitScreenExit.
+Unreached (7): DateRangePicker, ErrorBoundary, GlobalNav, GuestCards, Navbar, ReservationList, SplitScreenExit.
 
 Before #9655 the gallery had 38 templates reaching 54 of 77. The 15 components it gained
 are CommandPalette, ContextMenu, FileUpload, HoverCard, ImageUpload, Meter, Progress,
@@ -129,7 +129,7 @@ what ranks the unreached list.
 | Input            | Yes         | appointment-scheduler ("an Input for"), settings-modal-flow ("Toggles and Inputs")                                             | 354   |
 | InputGroup       | Yes         | checkout-form ("shipping, payment"), _semantic_                                                                                | 22    |
 | Kbd              | Yes         | keyboard-shortcuts ("physical keyboard key")                                                                                   | 67    |
-| Listbox          | No          |                                                                                                                                | 7     |
+| Listbox          | Yes         | host-stand-sections ("Listbox")                                                                                                | 7     |
 | MasterOverride   | Yes         | feature-flags-panel ("a master override toggle")                                                                               | 27    |
 | Meter            | Yes (#9655) | capacity-monitor ("as meters")                                                                                                 | 54    |
 | Navbar           | No          |                                                                                                                                | 10    |

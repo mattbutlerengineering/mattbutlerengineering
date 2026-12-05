@@ -89,6 +89,14 @@ export const TEMPLATES: readonly Template[] = [
     prompt: "Sortable, filterable data table with pagination, search, and bulk actions",
   },
   {
+    id: "host-stand-sections",
+    title: "Host Stand Sections",
+    description: "An always-visible list of dining sections or shifts for the host to pick from",
+    category: "Data Display",
+    prompt:
+      "Host stand screen with an always-visible Listbox of dining sections or shifts to pick from, a Badge on each showing open tables, and a Stat for the selected section's covers so far tonight",
+  },
+  {
     id: "kanban-board",
     title: "Kanban Board",
     description: "Project management board with draggable columns and task cards",
