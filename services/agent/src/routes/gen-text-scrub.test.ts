@@ -132,6 +132,30 @@ describe("createRestatementFilter", () => {
     expect(steps([`${PRE} ${PRE}`])).toEqual([`${PRE} ${PRE}`]);
   });
 
+  describe("a restatement after an earlier sentence on the same line", () => {
+    // Trailing whitespace before a dropped final sentence stays; no word is lost.
+    const CASES: readonly (readonly [string, string])[] = [
+      [`Here you go. ${PRE}`, "Here you go. "],
+      [`Pick a time. ${PRE}`, "Pick a time. "],
+      [`Got it, here are the times. ${PRE} Pick one.`, "Got it, here are the times. Pick one."],
+    ];
+
+    it.each(CASES)("drops it whole: %s", (input, expected) => {
+      expect(steps([PRE], [input])).toEqual([PRE, expected]);
+    });
+
+    it.each(CASES)("drops it chunked: %s", (input, expected) => {
+      expect(steps([PRE], input.match(/.{1,5}/gs)!)).toEqual([PRE, expected]);
+    });
+
+    it("keeps a short repeated phrase after a diverged sentence", () => {
+      expect(steps(["Sure thing. Checking now."], ["Okay then. Sure thing."])).toEqual([
+        "Sure thing. Checking now.",
+        "Okay then. Sure thing.",
+      ]);
+    });
+  });
+
   it("releases a sentence that starts like the pre-tool one but diverges", () => {
     expect(steps([PRE], ["Only Monday, October 26 has a late seating."])).toEqual([
       PRE,

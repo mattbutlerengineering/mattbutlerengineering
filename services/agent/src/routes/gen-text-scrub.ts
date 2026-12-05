@@ -200,8 +200,8 @@ export function createRestatementFilter(): RestatementFilter {
       const shown = close();
       return skipSpace ? shown : shown + c;
     }
+    sentence += c; // tracked even once released, so its end is seen as a boundary
     if (released) return c;
-    sentence += c;
     if (couldRestate(sentence)) return "";
     released = true;
     return sentence;
