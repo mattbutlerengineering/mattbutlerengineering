@@ -461,6 +461,22 @@ describe("createGenRoute factory", () => {
       expect(response.body).toMatch(/busy/i);
       expect(response.body).not.toContain("Overloaded");
     });
+
+    it("reads a retried 429 from AI_RetryError.lastError", async () => {
+      const lastError = Object.assign(new Error("Rate limited"), {
+        name: "AI_APICallError",
+        statusCode: 429,
+      });
+      const retryError = Object.assign(new Error("Failed after 3 attempts"), {
+        name: "AI_RetryError",
+        lastError,
+      });
+      const { response, logLines } = await runFailing(retryError);
+      expect(response.body).toMatch(/busy/i);
+      expect(logLines.find((l) => l.msg === "gen stream failed")).toMatchObject({
+        upstreamStatus: 429,
+      });
+    });
   });
 
   describe("Gemini fallback", () => {

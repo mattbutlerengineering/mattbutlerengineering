@@ -110,13 +110,15 @@ function generationFailureMessage(err: unknown): string {
   return "Generation failed before a UI came back. Your prompt is still here — try again.";
 }
 
-/** HTTP status of the upstream model call, read from the error or its cause. */
+/** HTTP status of the upstream model call, read from the error, its cause, or a retry error's lastError. */
 function upstreamStatus(err: unknown): number | undefined {
-  for (let e: unknown = err, i = 0; e instanceof Error && i < 3; e = e.cause, i++) {
-    const r = e as Error & { statusCode?: unknown; status?: unknown };
+  for (let e: unknown = err, i = 0; e instanceof Error && i < 4; i++) {
+    const r = e as Error & { statusCode?: unknown; status?: unknown; lastError?: unknown };
     const code = r.statusCode ?? r.status;
     // toError's own 502 is ours, not the upstream's.
     if (typeof code === "number" && e.message !== "Generation failed upstream") return code;
+    // ai's AI_RetryError carries the final attempt's error here, with no cause.
+    e = r.lastError instanceof Error ? r.lastError : e.cause;
   }
   return undefined;
 }

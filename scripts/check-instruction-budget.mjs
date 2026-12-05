@@ -30,7 +30,7 @@ const RULES_DIR = ".claude/rules";
 
 export const BUDGET_BYTES = {
   "CLAUDE.md": 9_000,
-  ".claude/rules/gotchas.md": 22_000,
+  ".claude/rules/gotchas.md": 18_000,
 };
 
 export const hasPathsFrontmatter = (text) => /^---\r?\n(?:.*\r?\n)*?paths:/.test(text);
