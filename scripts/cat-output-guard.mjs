@@ -27,11 +27,23 @@ const TOKEN =
   /(?<comment>(?<![^\s;&|])#[^\n]*)|(?<separator>&&|\|\||(?<![<>])&(?!>)|[;\n])|(?<redirect>\d*>>?&?\d*|&>>?|<)|(?<pipe>\|)|(?<word>(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+)/g;
 const GROUP_CLOSERS = new Set(["}", ")", "done", "fi", "esac"]);
 
+// What decides whether a backslash-newline continues the line: it is literal in a
+// comment or single quotes, and an escaped backslash does not start one.
+const QUOTING = /(?<![^\s;&|])#[^\n]*|'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]/g;
+
+function joinContinuations(command) {
+  return command.replace(QUOTING, (part) =>
+    /^[#']/.test(part)
+      ? part
+      : part.replace(/\\[\s\S]/g, (escape) => (escape === "\\\n" ? "" : escape))
+  );
+}
+
 function parseSegments(command) {
   const segments = [];
   let current = { words: [], piped: false, redirected: false };
   let isRedirectTarget = false;
-  for (const { groups } of command.matchAll(TOKEN)) {
+  for (const { groups } of joinContinuations(command).matchAll(TOKEN)) {
     if (groups.separator) {
       segments.push(current);
       current = { words: [], piped: false, redirected: false };
