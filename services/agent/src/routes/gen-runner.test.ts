@@ -363,6 +363,37 @@ describe("createGenRunner", () => {
       expect(text).toBe("Only Monday, October 26 is open.\n\nPick a time.");
     });
 
+    const OPEN = "Only Monday, October 26 is open.";
+    it.each([
+      [`${OPEN}\nBye.`, "\n\nBye."],
+      [`${OPEN}\n\nBye.`, "\n\nBye."],
+      [`\n\n${OPEN} Bye.`, "\n\nBye."],
+      [`${OPEN}\n`, ""],
+      [`\n\n${OPEN}`, ""],
+      ["\n\nPick a time.", "\n\n\n\nPick a time."],
+    ])("appends only visible text for a later step %j (#10991)", async (later, appended) => {
+      for (const chunks of [[later], [...later]]) {
+        vi.mocked(streamText).mockReturnValueOnce({
+          fullStream: mockAsyncIterable([
+            { type: "text-delta", text: OPEN },
+            { type: "finish-step", finishReason: "tool-calls" },
+            ...chunks.map((text) => ({ type: "text-delta", text })),
+            { type: "finish-step", finishReason: "stop" },
+          ]),
+          usage: Promise.resolve({ inputTokens: 10, outputTokens: 5 }),
+          providerMetadata: Promise.resolve({}),
+        } as never);
+
+        const events: GenStreamEvent[] = [];
+        await runner.run([{ role: "user", content: "hi" }], {}, async (event) => {
+          events.push(event);
+        });
+
+        const text = events.map((e) => (e.type === "text" ? e.content : "")).join("");
+        expect(text).toBe(OPEN + appended);
+      }
+    });
+
     it("keeps raw component-call text out of the reply (F36)", async () => {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([

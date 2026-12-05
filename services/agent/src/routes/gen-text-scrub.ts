@@ -177,6 +177,8 @@ export function createRestatementFilter(): RestatementFilter {
   let skipSpace = false;
   // Line breaks already shown before a dropped sentence; those after it only top them up.
   let shownBreaks = 0;
+  // A later step's leading whitespace, held until the step has visible output.
+  let lead = "";
 
   const restates = (text: string) => {
     const key = sentenceKey(text);
@@ -192,7 +194,13 @@ export function createRestatementFilter(): RestatementFilter {
     const dropped = !released && restates(sentence);
     const shown = released || dropped ? "" : sentence;
     skipSpace = dropped; // the space after a dropped sentence goes with it
-    if (dropped) shownBreaks = (/\s*$/.exec(stepText)?.[0].split("\n").length ?? 1) - 1;
+    if (dropped) {
+      // With nothing shown yet, all the space around the dropped sentence goes too:
+      // the caller separates steps itself.
+      shownBreaks =
+        stepText === "" ? Infinity : (/\s*$/.exec(stepText)?.[0].split("\n").length ?? 1) - 1;
+      lead = "";
+    }
     sentence = "";
     released = false;
     return shown;
@@ -228,10 +236,22 @@ export function createRestatementFilter(): RestatementFilter {
     return out;
   };
 
+  /** `emit` for a later step: nothing goes out until there is something to see. */
+  const emitVisible = (out: string): string => {
+    if (stepText !== "") return emit(out);
+    lead += out;
+    if (lead.trim() === "") return "";
+    const shown = lead;
+    lead = "";
+    return emit(shown);
+  };
+
   const endStep = (): string => {
-    const out = emit(close());
+    const closed = close();
+    const out = earlier.length === 0 ? emit(closed) : emitVisible(closed);
     earlier.push(...sentenceKeys(stepText));
     stepText = "";
+    lead = "";
     skipSpace = false;
     return out;
   };
@@ -240,7 +260,7 @@ export function createRestatementFilter(): RestatementFilter {
     push(chunk) {
       if (earlier.length === 0) return emit(chunk);
       // Emitted per character: `close` reads what has been shown so far.
-      return [...chunk].map((c) => emit(step(c))).join("");
+      return [...chunk].map((c) => emitVisible(step(c))).join("");
     },
     endStep,
     flush: endStep,
