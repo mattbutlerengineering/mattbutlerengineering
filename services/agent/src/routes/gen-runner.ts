@@ -1,4 +1,5 @@
 import { Output, streamText, stepCountIs } from "ai";
+import type { ActionRequestEvent } from "@mbe/types";
 import { genLanguageModel, genProviderOptions, type GenProviderId } from "./gen-provider.js";
 // Permission policy sourced from agent-core — not duplicated here (security requirement)
 import { GEN_BLOCKED_TOOLS, genIsBashCommandBlocked } from "@mbe/agent-core";
@@ -28,12 +29,7 @@ function resultReportsFailure(output: unknown): boolean {
 export type GenStreamEvent =
   | { readonly type: "text"; readonly content: string }
   | { readonly type: "element"; readonly element: unknown }
-  | {
-      readonly type: "action_request";
-      readonly actionId: string;
-      readonly toolName: string;
-      readonly toolInput: unknown;
-    }
+  | Readonly<ActionRequestEvent>
   | {
       readonly type: "tool_status";
       readonly tool: string;

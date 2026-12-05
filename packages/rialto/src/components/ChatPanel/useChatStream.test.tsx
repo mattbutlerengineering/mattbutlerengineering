@@ -199,6 +199,34 @@ describe("useChatStream", () => {
     });
   });
 
+  it("passes field descriptors from an action_request through to the pending action", async () => {
+    const fields = [{ field: "partySize", kind: "partySize", label: "Party", value: 4 }];
+    vi.mocked(streamNDJSON).mockReturnValueOnce(
+      mockStream([
+        {
+          type: "action_request",
+          actionId: "call-4",
+          toolName: "create_reservation",
+          toolInput: { partySize: 4 },
+          fields,
+        },
+      ])
+    );
+
+    const { result } = renderHook(() => useChatStream(createMockProps()));
+
+    await act(async () => {
+      await result.current.send("book four");
+    });
+
+    expect(result.current.pendingAction).toEqual({
+      actionId: "call-4",
+      toolName: "create_reservation",
+      toolInput: { partySize: 4 },
+      fields,
+    });
+  });
+
   it("confirm targets the venue the action was proposed in, even after a venue switch", async () => {
     vi.mocked(streamNDJSON)
       .mockReturnValueOnce(
