@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { CatalogMeta } from "./catalog-meta";
 import { guestCardsCatalogMeta } from "./GuestCards/GuestCards.catalog";
 import { reservationListCatalogMeta } from "./ReservationList/ReservationList.catalog";
+import { statCatalogMeta } from "./Stat/Stat.catalog";
+import { timelineCatalogMeta } from "./Timeline/Timeline.catalog";
 import { timeSlotsCatalogMeta } from "./TimeSlots/TimeSlots.catalog";
 
 /**
@@ -54,19 +56,34 @@ describe.each([
   });
 });
 
+// #10988: general elements whose props also carry display times.
+describe.each([
+  ["Stat", statCatalogMeta],
+  ["Timeline", timelineCatalogMeta],
+] as const)("%s time guidance", (_, meta) => {
+  it("names formats without a concrete time or date example to imitate", () => {
+    expect(concreteTimeOrDateExamples(meta.description)).toEqual([]);
+  });
+});
+
 /**
  * F34: any concrete time or date in a time-bearing description is a format the
  * model copies (a "7:30 PM" example became "09:00 AM" chips). Format NAMES such
  * as HH:mm or YYYY-MM-DD are deliberately allowed: they carry no digits, so
  * they say what to copy without showing a rendering to imitate.
  */
+// Whole month names or abbreviations only, so words like Mark do not match.
+const MONTH =
+  "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+const DAY = "\\d{1,2}(?:st|nd|rd|th)?";
+
 const CONCRETE_EXAMPLE_PATTERNS: readonly RegExp[] = [
   /\b\d{1,2}:\d{2}(?:\s?[AaPp]\.?[Mm]\.?)?/g, // 7:30, 19:30, 7:30 PM
   /\b\d{1,2}\s?[AaPp]\.?[Mm]\b\.?/g, // 7 PM, 7pm
   /\b\d{4}-\d{2}-\d{2}\b/g, // 2026-11-03
   /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, // 11/3, 11/03/2026
-  /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.? \d{1,2}\b/g, // Oct 30
-  /\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\b/g, // 30 Oct
+  new RegExp(`\\b${MONTH}\\.? ${DAY}\\b`, "gi"), // Oct 30, October 30th, OCT 30
+  new RegExp(`\\b${DAY}(?: of)? ${MONTH}\\b`, "gi"), // 30 Oct, 30th of October
 ];
 
 function concreteTimeOrDateExamples(text: string): string[] {
@@ -83,6 +100,11 @@ describe("concreteTimeOrDateExamples", () => {
     "on 11/03/2026",
     "such as Friday, Oct 30",
     "on 30 October",
+    "October 30th",
+    "30th October",
+    "the 1st of May",
+    "OCT 30",
+    "30 OCT",
   ])("flags %j", (text) => {
     expect(concreteTimeOrDateExamples(text)).not.toEqual([]);
   });
@@ -92,6 +114,8 @@ describe("concreteTimeOrDateExamples", () => {
     "the date as YYYY-MM-DD HH:mm",
     "a number of guests, such as 4",
     "the raw status, such as CONFIRMED",
+    "Mark 3 seats",
+    "2 separate rows",
   ])("allows a format name or a non-time example: %j", (text) => {
     expect(concreteTimeOrDateExamples(text)).toEqual([]);
   });
