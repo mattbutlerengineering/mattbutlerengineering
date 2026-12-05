@@ -4,6 +4,9 @@ import {
   normalizeGuestRisk,
   normalizeReservationStatus,
 } from "./booking-vocabulary";
+import { enUS } from "../i18n/messages";
+import { esMX } from "../i18n/locales/es-MX";
+import { frCA } from "../i18n/locales/fr-CA";
 
 describe("normalizeReservationStatus", () => {
   it.each(["No show", "no-show", "NO_SHOW", "  no show  ", "No-Show"])(
@@ -79,5 +82,38 @@ describe("displayClockTime", () => {
     for (const raw of ["7:30 PM", "24:00", "9:5", "noon", ""]) {
       expect(displayClockTime(raw, "en-US")).toBe(raw);
     }
+  });
+});
+
+// Mirrors apps/hospitality `STATUS_BADGE_VARIANT` and `getRiskVariant`; the app's
+// reservation-display test pins the same literals, so drift on either side fails a test.
+describe("tone tables mirror the hospitality dashboard", () => {
+  it.each([
+    ["PENDING", "warning"],
+    ["CONFIRMED", "success"],
+    ["CANCELLED", "error"],
+    ["COMPLETED", "neutral"],
+    ["NO_SHOW", "error"],
+    ["SEATED", "neutral"],
+  ] as const)("status %s has the %s tone", (raw, tone) => {
+    expect(normalizeReservationStatus(raw).tone).toBe(tone);
+  });
+
+  it.each([
+    ["risky", "error"],
+    ["standard", "warning"],
+    ["trusted", "neutral"],
+  ] as const)("risk %s has the %s tone", (raw, tone) => {
+    expect(normalizeGuestRisk(raw).tone).toBe(tone);
+  });
+});
+
+describe("NO_SHOW wording", () => {
+  it.each([
+    ["en-US", enUS],
+    ["es-MX", esMX],
+    ["fr-CA", frCA],
+  ])("%s reads the same on a reservation chip and a timeline bar", (_name, messages) => {
+    expect(messages.tapeChart.statusLabels.noShow).toBe(messages.reservationStatus.noShow);
   });
 });
