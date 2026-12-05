@@ -43,6 +43,8 @@ const codedProblemBody = z.object({
   detail: z.string(),
   instance: z.string().optional(),
   code: z.string().optional(),
+  /** `details.validation` on a request-validation 400, as the shared error handler sends it. */
+  details: z.unknown().optional(),
 });
 
 const coded = (description: string) => ({ description, body: codedProblemBody });

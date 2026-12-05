@@ -43,4 +43,16 @@ describe("manageReservationEndpoints", () => {
   it("allows an empty cancel body", () => {
     expect(manageReservationEndpoints.cancel.body.safeParse({}).success).toBe(true);
   });
+
+  it("keeps a validation 400's details member, as the unschema'd routes sent it", () => {
+    const body = manageReservationEndpoints.modify.responses[400].body;
+    const out = body.parse({
+      type: "about:blank",
+      title: "Bad Request",
+      status: 400,
+      detail: "body/partySize must be >= 1",
+      details: { validation: [{ keyword: "minimum" }] },
+    });
+    expect(out).toHaveProperty("details.validation");
+  });
 });
