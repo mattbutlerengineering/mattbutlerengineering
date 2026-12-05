@@ -48,4 +48,56 @@ describe.each([
     expect(meta.description).toMatch(/locale's clock/);
     expect(meta.description).not.toMatch(/such as 7:30 PM/);
   });
+
+  it("names formats without a concrete time or date example to imitate", () => {
+    expect(concreteTimeOrDateExamples(meta.description)).toEqual([]);
+  });
+});
+
+/**
+ * F34: any concrete time or date in a time-bearing description is a format the
+ * model copies (a "7:30 PM" example became "09:00 AM" chips). Format NAMES such
+ * as HH:mm or YYYY-MM-DD are deliberately allowed: they carry no digits, so
+ * they say what to copy without showing a rendering to imitate.
+ */
+const CONCRETE_EXAMPLE_PATTERNS: readonly RegExp[] = [
+  /\b\d{1,2}:\d{2}(?:\s?[AaPp]\.?[Mm]\.?)?/g, // 7:30, 19:30, 7:30 PM
+  /\b\d{1,2}\s?[AaPp]\.?[Mm]\b\.?/g, // 7 PM, 7pm
+  /\b\d{4}-\d{2}-\d{2}\b/g, // 2026-11-03
+  /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, // 11/3, 11/03/2026
+  /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.? \d{1,2}\b/g, // Oct 30
+  /\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\b/g, // 30 Oct
+];
+
+function concreteTimeOrDateExamples(text: string): string[] {
+  return CONCRETE_EXAMPLE_PATTERNS.flatMap((pattern) => text.match(pattern) ?? []);
+}
+
+describe("concreteTimeOrDateExamples", () => {
+  it.each([
+    "such as 7:30 PM",
+    "such as 09:00 AM",
+    "at 19:30",
+    "around 7pm",
+    "on 2026-11-03",
+    "on 11/03/2026",
+    "such as Friday, Oct 30",
+    "on 30 October",
+  ])("flags %j", (text) => {
+    expect(concreteTimeOrDateExamples(text)).not.toEqual([]);
+  });
+
+  it.each([
+    "copied as is (HH:mm)",
+    "the date as YYYY-MM-DD HH:mm",
+    "a number of guests, such as 4",
+    "the raw status, such as CONFIRMED",
+  ])("allows a format name or a non-time example: %j", (text) => {
+    expect(concreteTimeOrDateExamples(text)).toEqual([]);
+  });
+});
+
+// Non-time props keep their examples: the guard targets times and dates only.
+it("keeps ReservationList's non-time status example", () => {
+  expect(reservationListCatalogMeta.description).toContain("such as CONFIRMED");
 });
