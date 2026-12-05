@@ -1,5 +1,11 @@
 # @mattbutlerengineering/rialto
 
+## 3.2.4
+
+### Patch Changes
+
+- [#10940](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10940) [`f758fc4`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/f758fc4ba0db4703b5010fcf9691d0d5675d1fb9) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - DataTable selection rows keep one highlight across the row, with the checkbox inside the table padding, and column headers share their cells' alignment. Dismissing a tag moves focus to a neighbouring chip, or to the group when it is the last one.
+
 ## 3.2.3
 
 ### Patch Changes
