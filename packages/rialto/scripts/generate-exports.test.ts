@@ -6,7 +6,7 @@
  * byte-identical to the committed package.json "exports" field, including
  * the ./Toast subpath.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,13 +19,22 @@ const __dirname = path.dirname(__filename);
 const RIALTO_ROOT = path.resolve(__dirname, "..");
 
 describe("buildExportsMap", () => {
+  // `buildExportsMap()` runs `introspectComponents()`, a full TS Compiler API
+  // program + typecheck. It is deterministic for a fixed tree and nothing here
+  // mutates that tree, so the suite builds the map once and asserts on it.
+  // Frozen, so a future test cannot mutate the shared map out from under the
+  // others; the `calls ... once` test below pins the single call site.
+  let map: ReturnType<typeof buildExportsMap>;
+
+  beforeAll(() => {
+    map = Object.freeze(buildExportsMap(RIALTO_ROOT));
+  });
+
   it("includes ./Toast subpath (Toast dir exports ToastProvider, not Toast)", () => {
-    const map = buildExportsMap(RIALTO_ROOT);
     expect(Object.keys(map)).toContain("./Toast");
   });
 
   it("includes the root, motion, hooks, providers, styles, and manifest entries", () => {
-    const map = buildExportsMap(RIALTO_ROOT);
     expect(Object.keys(map)).toContain(".");
     expect(Object.keys(map)).toContain("./motion");
     expect(Object.keys(map)).toContain("./hooks");
@@ -35,7 +44,6 @@ describe("buildExportsMap", () => {
   });
 
   it("exposes one ./locales/<tag> subpath per non-default locale (ADR-028)", () => {
-    const map = buildExportsMap(RIALTO_ROOT);
     for (const tag of ["en-GB", "es-MX", "fr-CA"]) {
       expect(map[`./locales/${tag}`]).toEqual({
         types: `./dist/lib/i18n/locales/${tag}.d.ts`,
@@ -67,7 +75,6 @@ describe("buildExportsMap", () => {
   });
 
   it("produces an exports map byte-identical to the committed package.json exports", () => {
-    const map = buildExportsMap(RIALTO_ROOT);
     const serialized = JSON.stringify(map, null, 2);
 
     const pkg = JSON.parse(fs.readFileSync(path.join(RIALTO_ROOT, "package.json"), "utf-8")) as {
@@ -76,6 +83,17 @@ describe("buildExportsMap", () => {
 
     const committed = JSON.stringify(pkg.exports, null, 2);
     expect(serialized).toBe(committed);
+  });
+
+  // One `buildExportsMap()` call per suite, not per test: each one runs
+  // `introspectComponents()`, a full TS Compiler API program + typecheck, and v8
+  // coverage multiplies that ~8x (measured in CI: 18.6s per call, so this file
+  // was 74.3s of rialto's 377s `test:coverage` task). The four sibling
+  // build-script suites already call it once in a `beforeAll`; this one did not.
+  // The regex is escaped, so it does not count itself.
+  it("calls buildExportsMap once for the whole suite, not once per test", () => {
+    const source = fs.readFileSync(__filename, "utf-8");
+    expect(source.match(/buildExportsMap\(RIALTO_ROOT\)/g)).toHaveLength(1);
   });
 });
 
