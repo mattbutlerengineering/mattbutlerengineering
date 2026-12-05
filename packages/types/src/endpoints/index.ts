@@ -43,6 +43,7 @@ export {
   MANAGE_RESERVATION_PATH,
   ManagedReservationViewSchema,
 } from "./manage-reservation.js";
+export { confirmAttendanceEndpoint, CONFIRM_ATTENDANCE_PATH } from "./confirm-attendance.js";
 export { reservationsEndpoints, RESERVATIONS_PREFIX } from "./reservations.js";
 export { venueGroupEndpoints, VENUE_GROUPS_PREFIX } from "./venue-groups.js";
 export {
