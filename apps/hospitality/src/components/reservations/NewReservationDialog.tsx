@@ -386,7 +386,7 @@ export function NewReservationDialog({
         </>
       }
     >
-      <div className={styles.body}>
+      <div className={chat.open ? `${styles.body} ${styles.withChat}` : styles.body}>
         {showChat && (
           <div className={styles.chatColumn}>
             <FormChatPanel

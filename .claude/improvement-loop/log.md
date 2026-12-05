@@ -1317,3 +1317,38 @@ A second finding on the same branch — this PR's own `Build` job failing `pnpm 
 ### Skipped Issues
 
 None (0 agent-skip).
+## 2026-12-02 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `main` (ledger branch recreated from `origin/main`, nothing to merge, no conflicts).
+- **Routes:** 40 due / 39 captured / 39 audited (marketing 4, rialto-web 30, hospitality 5). Unreachable: 34 `unreachable:auth` (hospitality), 1 `unreachable:build` (`rialto-web *`, no fixture). All three app builds and capture runs exited 0.
+- **Judge:** 39 routes judged, 0 unjudged, 0 dropped tells. 1 judged finding: hospitality `i/:token` agent-built/gray-card-border (three stacked outlined cards with outlined buttons inside).
+- **Calibration stamp:** `failed`. This is the first fire at rubric v3, so the key was `stale` and calibration ran once: claude-opus-5-5 scored agreement 0.4 with 3 inversions; the pass mark is 0.8 / 0. Rating pairs and record were skipped, and calibration was not re-run.
+- **Mechanical:** 0 findings (the four `/gen/` links in marketing are out of inventory, so no finding).
+- **Rubric migration:** `migrate --from 1 --to 3` and `--from 2 --to 3`: nothing re-keyed, nothing retired (every old key was already closed).
+- **Filing: stopped.** `findings.mjs plan` exited 2. #10814 (`mbe-ui-quality: steps 7b/7d/7h depend on retired mcp__github__* tools…`, labelled `meta-improvement`, `ready-for-human`, `ui-quality`) carries the `ui-quality` label, but the findings ledger does not know it and its title is not a finding title. The plan opened escalation #10911. To unblock filing, a human removes the `ui-quality` label from #10814 and then closes #10911. Issues created 0 (findings) + 1 escalation / reopened 0 / commented 0. Seeds 0. The plan would have dropped the judged finding anyway, because calibration failed.
+- **Fix PRs:** none (filing stopped).
+- **P1 SLA:** skipped (filing stopped before step 6h). No P1 findings this fire.
+- **Coverage before this fire:** 100% (146/146).
+- **GitHub path:** the `mcp__github__*` tools are retired in this sandbox. Every GitHub read and write went through `gh api` REST, which worked. This is the same concern #10814 raises.
+- No blocker, no pipeline bug.
+
+## 2026-12-05
+
+**Sensors:** 19/19 available (status: Healthy — ACMM L5 73/83, CI 100% (9/9), mutationScore 98.21% PASS, queueEfficiency composite 0.96)
+**Regressions:** 0 detected by sensor-report, 0 issues created, 0 fix PRs needed (nothing in context to root-cause this fire)
+**Verifications:** 2 checked (48h window), 0 verified, 0 failed/reopened, 2 skipped (#10945 Sentry verification unavailable — MCP auth expired, #983; #10937 only 1 CI run since fix, too few to judge)
+**AI issue feedback:** 8 categories updated; sentry rejection rate 50% (n=2, budget already halved to 1); all other categories ≤5% rejected
+**Sentry triage:** skipped — stored MCP access token expired, needs re-authorization (not a repo-fixable regression; tracked via #983)
+**Skill proposals:** n/a (Saturday; weekly session-log analysis runs Fridays)
+**Threshold notes:** auto-tuner found no adjustments needed this fire
+
+## 2026-12-05 — mbe-learning-loop (2nd fire)
+
+**Sensors:** 19/19 available (status: 1 regression)
+**Regressions:** 1 detected — `queueEfficiency.review_coverage_trend`: 0.763 → 0.676 (-0.087, medium). Duplicate of already-open #10536 (same sensor+metric; its root-cause fix #10564 is already merged to main, and #10536 is labelled `blocked` pending verification by the next _optimize-implement-queue_ run, not this routine). Per the skill's own dedup rule, filed no new issue. Per fix-protocol §1, this finding was not "in context" for a fresh fix this fire — the fixable root cause was already landed by a different session, and the only remaining acceptance criterion (recovery ≥ 0.583) is already satisfied by the current reading (0.676); further decline is a day-over-day trend-window signal with no new code-level cause surfaced this fire. No fix PR opened; no action taken on #10536 itself.
+**Fix PRs opened:** 0. **Issues filed:** 0.
+**Verifications:** 3 checked (48h window) — 1 verified (#10969 `fix(agent): upstreamStatus misses a 429 wrapped in AI_RetryError`, CI pass rate 100% 10/10 on main), 0 failed/reopened, 2 skipped (#10999 only 2 CI runs since fix — too few to judge; #10945 Sentry verification unavailable, MCP auth expired, #983).
+**AI issue feedback:** 8 categories refreshed — ci-fix 96 total/3% rejected, feature 55/0%, meta-improvement 27/0%, sentry 2/50% (budget held at 1), dependencies 1/0%, audit 18/0%, acmm 1/0%. No category crossed the >40% halving line this fire beyond sentry's existing halving.
+**Sentry triage:** skipped — `mcp__sentry__whoami` still answers "Authorization Expired"; needs human re-authorization, tracked via #983.
+**Skill proposals:** n/a — Saturday; weekly session-log analysis runs Fridays.
+**Threshold notes:** auto-tuner (inside `verify-fixes.mjs`) found no adjustments needed. 30-day fix-effectiveness over non-skip verifications: 23/33 ≈ 70%, above the 50% floor. Feedback-derived rejection rates are all ≤5% except `sentry` (n=2, too small to be meaningful), well below the 30% loosen-trigger — no threshold changes recommended.

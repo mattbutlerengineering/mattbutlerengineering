@@ -166,7 +166,7 @@ export const esMX: RialtoMessages = {
       checkedIn: "Registrada",
       checkedOut: "Salida registrada",
       cancelled: "Cancelada",
-      noShow: "No se presentó",
+      noShow: "No asistió",
     },
     roomStatusLabels: {
       ready: "Lista",

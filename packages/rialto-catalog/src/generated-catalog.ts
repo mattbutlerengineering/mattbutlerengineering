@@ -414,7 +414,7 @@ export const catalogMeta: Record<string, CatalogMeta> = {
   Stat: {
     name: "Stat",
     description:
-      "A labelled headline number, such as covers tonight, open tables, or no-shows this week. value is the number (or short text such as 7:30 PM); label says what it counts. Add a delta such as +6 with trend=up|down|neutral to show a change. Put several Stats in a Stack with direction=row for a summary row.",
+      "A labelled headline number, such as covers tonight, open tables, or no-shows this week. value is the number (or short display text, copied as is); label says what it counts. Add a delta such as +6 with trend=up|down|neutral to show a change. Put several Stats in a Stack with direction=row for a summary row.",
     charLimits: { label: 25, delta: 10 },
   },
   StatusLED: {
@@ -480,13 +480,13 @@ export const catalogMeta: Record<string, CatalogMeta> = {
   TimeSlots: {
     name: "TimeSlots",
     description:
-      "Open times for one date and party size, as static labels under a date line. Required: date (display text for the day, such as Friday, Oct 30), partySize (a number) and times (an array of open times in time order, each the tool's localTime copied as is (HH:mm); the element writes them in the locale's clock). List open times only; a closed or fully booked day is said in words, not with this element. The element writes the party size in words itself.",
+      "Open times for one date and party size, as static labels under a date line. Required: date (display text for the day: the weekday, then the month and day of the month), partySize (a number) and times (an array of open times in time order, each the tool's localTime copied as is (HH:mm); the element writes them in the locale's clock). List open times only; a closed or fully booked day is said in words, not with this element. The element writes the party size in words itself.",
     charLimits: { date: 40 },
   },
   Timeline: {
     name: "Timeline",
     description:
-      "A time-ordered sequence of events, such as a guest's visit history. Each event has a title, optional description and timestamp (display text such as 7:30 PM), and status=completed|active|upcoming|error. Use compact=true for long lists.",
+      "A time-ordered sequence of events, such as a guest's visit history. Each event has a title, optional description and timestamp (display text, copied as is), and status=completed|active|upcoming|error. Use compact=true for long lists.",
   },
   Toast: {
     name: "Toast",

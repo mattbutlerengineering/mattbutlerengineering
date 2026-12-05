@@ -68,24 +68,26 @@ function StatePlayground() {
         style={{ maxWidth: 420 }}
       />
       <Stack direction="row" gap="md" wrap>
-        <Stack direction="row" gap="xs" wrap>
+        <Stack direction="row" gap="xs" wrap role="group" aria-label="Handshake state">
           {STATES.map((s) => (
             <Button
               key={s}
               size="sm"
               variant={s === state ? "primary" : "secondary"}
+              aria-pressed={s === state}
               onClick={() => setState(s)}
             >
               {s}
             </Button>
           ))}
         </Stack>
-        <Stack direction="row" gap="xs">
+        <Stack direction="row" gap="xs" role="group" aria-label="Lane">
           {[0, 1].map((l) => (
             <Button
               key={l}
               size="sm"
               variant={l === lane ? "primary" : "secondary"}
+              aria-pressed={l === lane}
               onClick={() => setLane(l)}
             >
               Lane {l}

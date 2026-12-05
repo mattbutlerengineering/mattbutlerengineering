@@ -1,4 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
+import { confirmAttendanceEndpoint, type EndpointRouteGeneric } from "@mbe/types";
+import { registerEndpoint } from "@mbe/service-bootstrap";
 import { manageTokenScoped } from "./manage-token-scope.js";
 import { guestActor } from "../services/reservation-events.js";
 
@@ -23,23 +25,21 @@ h1{color:#dc2626;margin:0 0 .5rem}p{color:#4b5563;margin:0}</style></head>
 </html>`;
 
 export const confirmAttendanceRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.patch<{ Querystring: { token?: string } }>(
-    "/public/v1/reservations/confirm",
-    {
-      config: {
-        rateLimit: { max: 10, timeWindow: "1 minute" },
-      },
+  registerEndpoint(fastify, confirmAttendanceEndpoint, {
+    docs: {},
+    config: {
+      rateLimit: { max: 10, timeWindow: "1 minute" },
     },
     // ADR-026 §3.3 item 4: the scope verifies the token, resolves the venue
     // and loads the reservation once; the confirm runs inside that venue's
     // RLS context. A venue or reservation that is gone is this route's 401 page.
-    manageTokenScoped(
-      { missing: (reply) => reply.status(401).type("text/html").send(invalidHtml) },
+    handler: manageTokenScoped<EndpointRouteGeneric<typeof confirmAttendanceEndpoint>>(
+      { missing: (reply) => reply.type("text/html").status(401).send(invalidHtml) },
       async (_request, reply, { reservation }) => {
         await fastify.transitions.confirmAttendance(reservation, guestActor(reservation.guestId));
 
-        return reply.status(200).type("text/html").send(successHtml);
+        return reply.type("text/html").status(200).send(successHtml);
       }
-    )
-  );
+    ),
+  });
 };

@@ -22,3 +22,4 @@ export * from "./availability-response.js";
 export * from "./availability-config-api.js";
 export * from "./availability-walk.js";
 export * from "./holiday-decisions.js";
+export * from "./chat-action.js";

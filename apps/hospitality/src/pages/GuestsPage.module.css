@@ -64,8 +64,10 @@
   display: block;
 }
 
+/* The no-wrap cells make the table wider than its card from 768px to past 1024px, so it scrolls
+   sideways; hiding the overflow cut off the last columns (#10973). */
 .tableWrapper {
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .table {

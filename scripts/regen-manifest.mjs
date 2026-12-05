@@ -131,6 +131,19 @@ export const FAMILIES = [
     },
   },
   {
+    id: "shipped-edge-slugs",
+    label:
+      "infrastructure/worker/shipped-slugs.generated.js (story slugs the edge router serves as 200)",
+    command: "node scripts/generate-shipped-slugs.mjs",
+    outputs: ["infrastructure/worker/shipped-slugs.generated.js"],
+    changedBy(path) {
+      return path === "apps/marketing/src/data/shipped-features.json" ||
+        path === "scripts/generate-shipped-slugs.mjs"
+        ? { command: this.command, outputs: this.outputs }
+        : null;
+    },
+  },
+  {
     id: "rialto-edge-routes",
     label: "infrastructure/worker/rialto-routes.generated.js (derived from the route inventory)",
     command: "node scripts/generate-rialto-routes.mjs",

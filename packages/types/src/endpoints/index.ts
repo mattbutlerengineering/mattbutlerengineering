@@ -38,6 +38,12 @@ export { tableEndpoints, TABLES_PREFIX } from "./tables.js";
 export { waitlistEndpoints, WAITLIST_PREFIX } from "./waitlist.js";
 export { availabilityEndpoints, AVAILABILITY_PREFIX } from "./availability.js";
 export { holdEndpoints, HOLDS_PREFIX, HOLD_SESSION_HEADER } from "./holds.js";
+export {
+  manageReservationEndpoints,
+  MANAGE_RESERVATION_PATH,
+  ManagedReservationViewSchema,
+} from "./manage-reservation.js";
+export { confirmAttendanceEndpoint, CONFIRM_ATTENDANCE_PATH } from "./confirm-attendance.js";
 export { reservationsEndpoints, RESERVATIONS_PREFIX } from "./reservations.js";
 export { venueGroupEndpoints, VENUE_GROUPS_PREFIX } from "./venue-groups.js";
 export {

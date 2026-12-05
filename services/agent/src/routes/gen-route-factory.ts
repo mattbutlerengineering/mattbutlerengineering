@@ -8,6 +8,7 @@ import type { z } from "zod";
 import {
   GEN_PROVIDER,
   GEN_MODEL_ID,
+  GEN_MODELS,
   GEN_MAX_OUTPUT_TOKENS,
   logGenCost,
   applyStreamHeaders,
@@ -109,13 +110,15 @@ function generationFailureMessage(err: unknown): string {
   return "Generation failed before a UI came back. Your prompt is still here — try again.";
 }
 
-/** HTTP status of the upstream model call, read from the error or its cause. */
+/** HTTP status of the upstream model call, read from the error, its cause, or a retry error's lastError. */
 function upstreamStatus(err: unknown): number | undefined {
-  for (let e: unknown = err, i = 0; e instanceof Error && i < 3; e = e.cause, i++) {
-    const r = e as Error & { statusCode?: unknown; status?: unknown };
+  for (let e: unknown = err, i = 0; e instanceof Error && i < 4; i++) {
+    const r = e as Error & { statusCode?: unknown; status?: unknown; lastError?: unknown };
     const code = r.statusCode ?? r.status;
     // toError's own 502 is ours, not the upstream's.
     if (typeof code === "number" && e.message !== "Generation failed upstream") return code;
+    // ai's AI_RetryError carries the final attempt's error here, with no cause.
+    e = r.lastError instanceof Error ? r.lastError : e.cause;
   }
   return undefined;
 }
@@ -331,37 +334,82 @@ export function createGenRoute<TSchema extends z.ZodType>(
             label: costLogLabel,
             telemetry: telemetry(finishReason),
           });
-          const failedCost = failedGenCostMicroUsd();
+          const failedCost = failedGenCostMicroUsd(activeProvider);
           config.onRunCost?.(request, failedCost);
           await trackGenSpend(failedCost, request.log);
         };
         // Fired when the client disconnects (the response stream is cancelled),
         // so the model call stops instead of spending tokens nobody will read.
         const clientGone = new AbortController();
-        const runner = createGenRunner({
-          systemPrompt,
-          provider: GEN_PROVIDER,
-          modelId: GEN_MODEL_ID,
-          maxOutputTokens: GEN_MAX_OUTPUT_TOKENS,
-          maxSteps,
-          toolChoice: config.toolChoice,
-          failOnToolError: config.failOnToolError,
-          onFinish: async ({ usage, providerMetadata, finishReason }) => {
-            // Already charged the worst case (aborted or failed first): never charge twice.
-            if (usageReported) return;
-            logGenCost(request.log, {
-              userId: request.user?.id,
-              usage,
-              providerMetadata,
-              label: costLogLabel,
-              telemetry: telemetry(finishReason ?? "unknown"),
-            });
-            usageReported = true;
-            const costMicroUsd = genCostMicroUsd(usage, providerMetadata);
-            config.onRunCost?.(request, costMicroUsd);
-            await trackGenSpend(costMicroUsd, request.log);
+        let activeProvider = GEN_PROVIDER;
+        const fallbackProvider =
+          GEN_PROVIDER === "anthropic" && process.env.GEMINI_API_KEY?.trim() ? "google" : undefined;
+        const makeRunner = (provider: typeof GEN_PROVIDER | "google", modelId: string) => {
+          let attemptUsageReported = false;
+          return createGenRunner({
+            systemPrompt,
+            provider,
+            modelId,
+            maxOutputTokens: GEN_MAX_OUTPUT_TOKENS,
+            maxSteps,
+            toolChoice: config.toolChoice,
+            failOnToolError: config.failOnToolError,
+            onFinish: async ({ usage, providerMetadata, finishReason }) => {
+              // Each provider attempt is billed independently, including a failed primary.
+              if (attemptUsageReported) return;
+              attemptUsageReported = true;
+              usageReported = true;
+              logGenCost(request.log, {
+                userId: request.user?.id,
+                usage,
+                providerMetadata,
+                label: costLogLabel,
+                telemetry: telemetry(finishReason ?? "unknown"),
+              });
+              const costMicroUsd = genCostMicroUsd(usage, providerMetadata, provider);
+              config.onRunCost?.(request, costMicroUsd);
+              await trackGenSpend(costMicroUsd, request.log);
+            },
+          });
+        };
+        const primaryRunner = makeRunner(GEN_PROVIDER, GEN_MODEL_ID);
+        const fallbackRunner = fallbackProvider
+          ? makeRunner(fallbackProvider, GEN_MODELS[fallbackProvider])
+          : undefined;
+        const runner = {
+          async run(
+            inputMessages: typeof messages,
+            inputTools: typeof tools,
+            onEvent: (event: GenStreamEvent) => Promise<void>,
+            signal?: AbortSignal
+          ) {
+            let emittedEvent = false;
+            const trackEvent: (event: GenStreamEvent) => Promise<void> = async (event) => {
+              emittedEvent = true;
+              await onEvent(event);
+            };
+            activeProvider = GEN_PROVIDER;
+            try {
+              await primaryRunner.run(inputMessages, inputTools, trackEvent, signal);
+            } catch (err) {
+              if (!fallbackRunner || emittedEvent || signal?.aborted) throw err;
+              if (!usageReported) {
+                // The failed primary may have consumed tokens without an onFinish callback.
+                const failedCost = failedGenCostMicroUsd(GEN_PROVIDER);
+                config.onRunCost?.(request, failedCost);
+                await trackGenSpend(failedCost, request.log);
+              }
+              activeProvider = fallbackProvider!;
+              // A primary onFinish without output must not suppress charging the fallback attempt.
+              usageReported = false;
+              request.log.warn(
+                { err, primaryProvider: GEN_PROVIDER, fallbackProvider },
+                "gen primary failed before first event; trying fallback"
+              );
+              await fallbackRunner.run(inputMessages, inputTools, trackEvent, signal);
+            }
           },
-        });
+        };
 
         applyStreamHeaders(reply, contentType);
 
@@ -480,7 +528,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
               request.log.error(
                 {
                   err,
-                  provider: GEN_PROVIDER,
+                  provider: activeProvider,
                   step: elementCount === 0 ? "before-first-event" : `after-${elementCount}-events`,
                   errorClass: innermostErrorClass(err),
                   upstreamStatus: upstreamStatus(err),

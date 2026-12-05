@@ -4,9 +4,8 @@ import type { LanguageModel } from "ai";
 
 /**
  * Which vendor serves the gen routes (gen-ui, gen-agent), chosen per deployment by the
- * `GEN_PROVIDER` env var. Anthropic is the measured production pick (#6948);
- * `google` runs the same routes on a Google AI Studio key, whose free tier
- * bills nothing while no billing account is linked to the project.
+ * `GEN_PROVIDER` env var. Anthropic is the primary unless configured otherwise; the route
+ * factory can use Google as a fallback when `GEMINI_API_KEY` is configured.
  */
 export const GEN_PROVIDER_IDS = ["anthropic", "google"] as const;
 export type GenProviderId = (typeof GEN_PROVIDER_IDS)[number];

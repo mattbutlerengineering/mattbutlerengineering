@@ -147,6 +147,7 @@ describe("createGenRoute factory", () => {
   afterEach(async () => {
     await app?.close();
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
   });
 
   describe("parsing and validation", () => {
@@ -459,6 +460,87 @@ describe("createGenRoute factory", () => {
       expect(response.body).toContain('"$genError"');
       expect(response.body).toMatch(/busy/i);
       expect(response.body).not.toContain("Overloaded");
+    });
+
+    it("reads a retried 429 from AI_RetryError.lastError", async () => {
+      const lastError = Object.assign(new Error("Rate limited"), {
+        name: "AI_APICallError",
+        statusCode: 429,
+      });
+      const retryError = Object.assign(new Error("Failed after 3 attempts"), {
+        name: "AI_RetryError",
+        lastError,
+      });
+      const { response, logLines } = await runFailing(retryError);
+      expect(response.body).toMatch(/busy/i);
+      expect(logLines.find((l) => l.msg === "gen stream failed")).toMatchObject({
+        upstreamStatus: 429,
+      });
+    });
+  });
+
+  describe("Gemini fallback", () => {
+    beforeEach(async () => {
+      vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.chat,
+          costLogLabel: "test-chat cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 1,
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+    });
+
+    it("retries with Gemini when Anthropic fails before emitting a chat event", async () => {
+      vi.mocked(streamText)
+        .mockReturnValueOnce({
+          fullStream: mockStream([
+            { type: "error", error: Object.assign(new Error("Overloaded"), { statusCode: 529 }) },
+          ]),
+        } as never)
+        .mockReturnValueOnce({
+          fullStream: mockStream([{ type: "text-delta", text: "Hello from backup" }]),
+        } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.chat,
+        payload: { messages: [{ role: "user", content: "hello" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain("Hello from backup");
+      expect(response.body).not.toContain("$genError");
+      expect(streamText).toHaveBeenCalledTimes(2);
+      const fallbackCall = vi.mocked(streamText).mock.calls[1]![0] as {
+        model: { modelId?: string };
+      };
+      expect(fallbackCall.model.modelId).toBe("gemini-3.1-flash-lite");
+    });
+
+    it("does not retry after the primary has emitted output", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([
+          { type: "text-delta", text: "Partial answer" },
+          { type: "error", error: Object.assign(new Error("Overloaded"), { statusCode: 529 }) },
+        ]),
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.chat,
+        payload: { messages: [{ role: "user", content: "hello" }] },
+      });
+
+      expect(response.body).toContain("Partial answer");
+      expect(response.body).toContain("$genError");
+      expect(streamText).toHaveBeenCalledTimes(1);
     });
   });
 

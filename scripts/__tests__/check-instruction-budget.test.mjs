@@ -19,16 +19,16 @@ function fixture({ claude, gotchas, extraRule }) {
 
 describe("findBudgetViolations (docs-lane instruction budget, #8396)", () => {
   it("budgets CLAUDE.md and gotchas.md", () => {
-    expect(BUDGET_BYTES).toEqual({ "CLAUDE.md": 9_000, ".claude/rules/gotchas.md": 22_000 });
+    expect(BUDGET_BYTES).toEqual({ "CLAUDE.md": 9_000, ".claude/rules/gotchas.md": 18_000 });
   });
 
   it("passes when both files are within budget", () => {
-    const root = fixture({ claude: 9_000, gotchas: 22_000 });
+    const root = fixture({ claude: 9_000, gotchas: 18_000 });
     expect(findBudgetViolations(root)).toEqual([]);
   });
 
   it("fails when gotchas.md is one byte over", () => {
-    const root = fixture({ claude: 100, gotchas: 22_001 });
+    const root = fixture({ claude: 100, gotchas: 18_001 });
     expect(findBudgetViolations(root)).toEqual([
       expect.stringContaining(".claude/rules/gotchas.md"),
     ]);

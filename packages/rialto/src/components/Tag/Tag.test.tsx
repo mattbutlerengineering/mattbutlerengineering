@@ -265,6 +265,205 @@ describe("AnimatedTag rapid dismiss", () => {
   });
 });
 
+describe("dismiss focus", () => {
+  function CircuitGroup({ initial = ["Fiorano", "Monza", "Mugello"] }: { initial?: string[] }) {
+    const [tags, setTags] = useState(initial);
+    return (
+      <TagGroup>
+        {tags.map((tag) => (
+          <AnimatedTag
+            key={tag}
+            id={tag}
+            dismissible
+            onDismiss={() => setTags((prev) => prev.filter((item) => item !== tag))}
+          >
+            {tag}
+          </AnimatedTag>
+        ))}
+      </TagGroup>
+    );
+  }
+
+  function groupOf(container: HTMLElement): HTMLElement {
+    const group = container.querySelector<HTMLElement>("[data-rialto-tag-group]");
+    if (!group) throw new Error("tag group missing");
+    return group;
+  }
+
+  it("moves focus to the next chip's remove button after Enter", async () => {
+    const user = userEvent.setup();
+    render(<CircuitGroup />);
+    const next = screen.getByRole("button", { name: "Remove Monza" });
+    screen.getByRole("button", { name: "Remove Fiorano" }).focus();
+    await user.keyboard("{Enter}");
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(next).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Remove Fiorano" })).not.toBeInTheDocument()
+    );
+    expect(next).toHaveFocus();
+  });
+
+  it("moves focus to the next chip's remove button after Space", async () => {
+    const user = userEvent.setup();
+    render(<CircuitGroup />);
+    const next = screen.getByRole("button", { name: "Remove Monza" });
+    screen.getByRole("button", { name: "Remove Fiorano" }).focus();
+    await user.keyboard(" ");
+
+    expect(next).toHaveFocus();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("moves focus to the previous chip's remove button when the dismissed chip is last", async () => {
+    const user = userEvent.setup();
+    render(<CircuitGroup />);
+    const previous = screen.getByRole("button", { name: "Remove Monza" });
+    screen.getByRole("button", { name: "Remove Mugello" }).focus();
+    await user.keyboard("{Enter}");
+
+    expect(previous).toHaveFocus();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("skips chips that are already leaving and lands on the group when none remain", () => {
+    const { container } = render(<CircuitGroup />);
+    const group = groupOf(container);
+    const names = ["Fiorano", "Monza", "Mugello"];
+    for (const name of names) {
+      const button = screen.getByRole("button", { name: `Remove ${name}` });
+      button.focus();
+      fireEvent.click(button);
+    }
+    expect(group).toHaveFocus();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("moves focus to the group when the last chip is dismissed", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<CircuitGroup initial={["Fiorano"]} />);
+    const group = groupOf(container);
+    screen.getByRole("button", { name: "Remove Fiorano" }).focus();
+    await user.keyboard("{Enter}");
+
+    expect(group).toHaveFocus();
+    expect(document.activeElement).not.toBe(document.body);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Remove Fiorano" })).not.toBeInTheDocument()
+    );
+    expect(group).toHaveFocus();
+  });
+
+  it("moves focus to the next remove button after a click", async () => {
+    const user = userEvent.setup();
+    render(<CircuitGroup />);
+    await user.click(screen.getByRole("button", { name: "Remove Fiorano" }));
+    expect(screen.getByRole("button", { name: "Remove Monza" })).toHaveFocus();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("moves focus to the next control when a lone chip has no neighbour", async () => {
+    const user = userEvent.setup();
+    function One() {
+      const [show, setShow] = useState(true);
+      return (
+        <>
+          {show ? (
+            <Tag dismissible onDismiss={() => setShow(false)}>
+              Fiorano
+            </Tag>
+          ) : null}
+          <button type="button">After</button>
+        </>
+      );
+    }
+    render(<One />);
+    screen.getByRole("button", { name: "Remove Fiorano" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("moves focus to the previous control when a lone chip is last", async () => {
+    const user = userEvent.setup();
+    function One() {
+      const [show, setShow] = useState(true);
+      return (
+        <>
+          <button type="button">Before</button>
+          {show ? (
+            <Tag dismissible onDismiss={() => setShow(false)}>
+              Fiorano
+            </Tag>
+          ) : null}
+        </>
+      );
+    }
+    render(<One />);
+    screen.getByRole("button", { name: "Remove Fiorano" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Before" })).toHaveFocus();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("still calls onDismiss for click, Enter, and Space", async () => {
+    const user = userEvent.setup();
+    const onDismiss = vi.fn();
+    render(
+      <Tag dismissible onDismiss={onDismiss}>
+        Fiorano
+      </Tag>
+    );
+    const remove = screen.getByRole("button", { name: "Remove Fiorano" });
+    remove.focus();
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    await user.click(remove);
+    expect(onDismiss).toHaveBeenCalledTimes(3);
+  });
+
+  it("leaves focus alone when a chip is dismissed from outside", () => {
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <CircuitGroup />
+      </>
+    );
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Fiorano" }));
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it("moves focus from an interactive chip's remove button to the next chip", async () => {
+    const user = userEvent.setup();
+    function Filters() {
+      const [tags, setTags] = useState(["Fiorano", "Monza"]);
+      return (
+        <TagGroup>
+          {tags.map((tag) => (
+            <Tag
+              key={tag}
+              onClick={() => {}}
+              dismissible
+              onDismiss={() => setTags((prev) => prev.filter((item) => item !== tag))}
+            >
+              {tag}
+            </Tag>
+          ))}
+        </TagGroup>
+      );
+    }
+    render(<Filters />);
+    const next = screen.getByRole("button", { name: "Remove Monza" });
+    screen.getByRole("button", { name: "Remove Fiorano" }).focus();
+    await user.keyboard("{Enter}");
+    expect(next).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Remove Fiorano" })).not.toBeInTheDocument();
+  });
+});
+
 describe("TagGroup", () => {
   it("renders children", () => {
     render(
