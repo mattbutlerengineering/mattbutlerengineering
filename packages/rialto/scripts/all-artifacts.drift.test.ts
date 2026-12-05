@@ -68,7 +68,7 @@ describe("all-artifacts drift: single introspectComponents() parse, all four art
   // ── 3. package.json exports map ───────────────────────────────────────────
 
   it("package.json exports map matches buildExportsMap() output", () => {
-    const desired = buildExportsMap(RIALTO_ROOT);
+    const desired = buildExportsMap(RIALTO_ROOT, components);
     const currentExports = pkg.exports;
     expect(JSON.stringify(currentExports, null, 2)).toBe(JSON.stringify(desired, null, 2));
   });
@@ -96,5 +96,27 @@ describe("all-artifacts drift: single introspectComponents() parse, all four art
         fs.unlinkSync(schemasTmp);
       }
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// One parse per file (#10009)
+// ---------------------------------------------------------------------------
+
+describe("introspectComponents call sites", () => {
+  // This file's contract is "one parse, four assertions", but `buildExportsMap`
+  // took only a root dir and so ran a SECOND full TS Compiler API program +
+  // typecheck of its own: 4.2s of this file's 13.2s locally under `--coverage`,
+  // ~17.8s of 45.4s in CI (job 145731091777). It now takes the already-parsed
+  // model, so the contract in the header is true rather than aspirational.
+  // Both forms are still proved to produce the committed exports field — the
+  // injected one by the byte-compare above, the default one by the byte-compare
+  // in generate-exports.test.ts — so no extra parse is spent on equivalence.
+  // The regexes are escaped, so they do not count themselves.
+  it("parses the component tree exactly once, and shares it with buildExportsMap", () => {
+    const source = fs.readFileSync(__filename, "utf-8");
+    expect(source.match(/introspectComponents\(RIALTO_ROOT\)/g)).toHaveLength(1);
+    expect(source.match(/buildExportsMap\(RIALTO_ROOT, components\)/g) ?? []).toHaveLength(1);
+    expect(source.match(/buildExportsMap\(RIALTO_ROOT\)/g)).toBeNull();
   });
 });
