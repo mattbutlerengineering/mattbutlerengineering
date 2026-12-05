@@ -134,7 +134,10 @@ export function createComponentCallScrubber(options: ScrubberOptions = {}): Comp
 
 /** Fewer words than this is a short phrase ("Sure thing.") that may repeat on purpose. */
 const MIN_RESTATED_WORDS = 4;
-const SENTENCE_END = /[.!?…]$/;
+/** Terminal punctuation, optionally followed by closing quotes, brackets or markdown. */
+const SENTENCE_END = /[.!?…]["'”’)\]*_~`]*$/;
+/** Splits earlier text where the stream would see a boundary. */
+const SENTENCE_SPLIT = /(?<=[.!?…]["'”’)\]*_~`]*)\s+|\n+/;
 
 /** A sentence's comparison key: whitespace collapsed, trailing punctuation dropped, lowercased. */
 function sentenceKey(text: string): string {
@@ -147,7 +150,7 @@ function sentenceKey(text: string): string {
 
 function sentenceKeys(text: string): string[] {
   return text
-    .split(/(?<=[.!?…])\s+|\n+/)
+    .split(SENTENCE_SPLIT)
     .map(sentenceKey)
     .filter((key) => key.split(" ").length >= MIN_RESTATED_WORDS);
 }
@@ -172,6 +175,8 @@ export function createRestatementFilter(): RestatementFilter {
   let sentence = "";
   let released = false;
   let skipSpace = false;
+  // Line breaks already shown before a dropped sentence; those after it only top them up.
+  let shownBreaks = 0;
 
   const restates = (text: string) => {
     const key = sentenceKey(text);
@@ -187,19 +192,30 @@ export function createRestatementFilter(): RestatementFilter {
     const dropped = !released && restates(sentence);
     const shown = released || dropped ? "" : sentence;
     skipSpace = dropped; // the space after a dropped sentence goes with it
+    if (dropped) shownBreaks = (/\s*$/.exec(stepText)?.[0].split("\n").length ?? 1) - 1;
     sentence = "";
     released = false;
     return shown;
   };
 
+  /** Whitespace after a dropped sentence: only line breaks not yet shown survive. */
+  const afterDropped = (c: string): string => {
+    if (c !== "\n") return "";
+    if (shownBreaks === 0) return c;
+    shownBreaks -= 1;
+    return "";
+  };
+
   const step = (c: string): string => {
-    if (skipSpace && /\s/.test(c)) return "";
+    if (skipSpace && /\s/.test(c)) return afterDropped(c);
     skipSpace = false;
     const atBoundary = c === "\n" || (/\s/.test(c) && SENTENCE_END.test(sentence.trimEnd()));
     if (atBoundary && sentence.trim() !== "") {
       const shown = close();
-      return skipSpace ? shown : shown + c;
+      return shown + (skipSpace ? afterDropped(c) : c);
     }
+    // Space between sentences is not part of the next one, so dropping that one keeps it.
+    if (sentence === "" && /\s/.test(c)) return c;
     sentence += c; // tracked even once released, so its end is seen as a boundary
     if (released) return c;
     if (couldRestate(sentence)) return "";
@@ -223,7 +239,8 @@ export function createRestatementFilter(): RestatementFilter {
   return {
     push(chunk) {
       if (earlier.length === 0) return emit(chunk);
-      return emit([...chunk].map(step).join(""));
+      // Emitted per character: `close` reads what has been shown so far.
+      return [...chunk].map((c) => emit(step(c))).join("");
     },
     endStep,
     flush: endStep,
