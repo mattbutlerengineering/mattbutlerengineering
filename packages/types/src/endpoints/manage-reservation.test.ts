@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { manageReservationEndpoints, MANAGE_RESERVATION_PATH } from "./manage-reservation.js";
+
+const statuses = (def: { responses: object }) => Object.keys(def.responses).map(Number);
+
+describe("manageReservationEndpoints", () => {
+  it("shares the one manage path, PATCH to modify and DELETE to cancel", () => {
+    expect(MANAGE_RESERVATION_PATH).toBe("/public/v1/reservations/manage");
+    expect(manageReservationEndpoints.modify.method).toBe("PATCH");
+    expect(manageReservationEndpoints.cancel.method).toBe("DELETE");
+    expect(manageReservationEndpoints.modify.path).toBe(MANAGE_RESERVATION_PATH);
+    expect(manageReservationEndpoints.cancel.path).toBe(MANAGE_RESERVATION_PATH);
+  });
+
+  it("declares every status the routes answer today", () => {
+    expect(statuses(manageReservationEndpoints.modify)).toEqual([
+      200, 400, 401, 403, 404, 409, 410, 422, 500,
+    ]);
+    expect(statuses(manageReservationEndpoints.cancel)).toEqual([
+      200, 400, 401, 403, 404, 409, 410, 500,
+    ]);
+  });
+
+  it("serialises the guest-facing view only", () => {
+    const view = {
+      id: "r1",
+      date: "2026-12-05",
+      startTime: "2026-12-05T18:00:00.000Z",
+      endTime: "2026-12-05T19:30:00.000Z",
+      partySize: 2,
+      guestName: null,
+      guestEmail: null,
+      status: "CONFIRMED",
+      notes: null,
+    };
+    const body = manageReservationEndpoints.modify.responses[200].body;
+    expect(body.safeParse({ data: { reservation: view } }).success).toBe(true);
+    expect(body.safeParse({ data: { reservation: { ...view, partySize: "2" } } }).success).toBe(
+      false
+    );
+  });
+
+  it("allows an empty cancel body", () => {
+    expect(manageReservationEndpoints.cancel.body.safeParse({}).success).toBe(true);
+  });
+});

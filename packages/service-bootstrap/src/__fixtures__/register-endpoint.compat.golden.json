@@ -1226,6 +1226,29 @@
     "requestSha256": "1640bfe61c0a27a795d3f39cb91606d5bcbb6899ce7175a574e42fbe134bee7a",
     "responseSha256": "0d803ed07b49e7dd12dd72dbd49261bf709d92e153f81470976cd2f372191ce5"
   },
+  "manageReservationEndpoints.modify": {
+    "method": "PATCH",
+    "url": "/public/v1/reservations/manage",
+    "request": {
+      "body": ["date", "endTime", "holdId", "partySize", "specialRequests", "startTime"],
+      "headers": ["x-session-id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "e41a1c6670d4d8e5e6cd8b2dea5e37e4705f6d39cc26f259f9c59926033c7473",
+    "responseSha256": "75e4ee60d6cc4c9ba38049a4290d483d0096ab769a7ebeb8460a82c558c1462a"
+  },
+  "manageReservationEndpoints.cancel": {
+    "method": "DELETE",
+    "url": "/public/v1/reservations/manage",
+    "request": {
+      "body": ["cancellationNote", "cancellationReason"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "354d8e3869de9c54db399d27fab583f6ce608f04c7044668a680f19f690d0de5",
+    "responseSha256": "44e3af7c9526639efa3abec12d505b7cdb90182ef47307d50b39fd10f3588ffd"
+  },
   "reservationsEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/reservations",

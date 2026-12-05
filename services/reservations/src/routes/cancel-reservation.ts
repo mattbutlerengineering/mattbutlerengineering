@@ -1,5 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
-import { cancelReservationBodyJsonSchema, createProblemDetails } from "@mbe/types";
+import {
+  createProblemDetails,
+  manageReservationEndpoints,
+  type EndpointRouteGeneric,
+} from "@mbe/types";
+import { registerEndpoint } from "@mbe/service-bootstrap";
 import {
   guardManageState,
   manageProblemDetails,
@@ -8,30 +13,25 @@ import {
 import { manageTokenScoped } from "./manage-token-scope.js";
 import { guestActor } from "../services/reservation-events.js";
 
+const cancelEndpoint = manageReservationEndpoints.cancel;
+
 export const cancelReservationRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.delete<{
-    Body?: { cancellationReason?: string; cancellationNote?: string };
-  }>(
-    "/public/v1/reservations/manage",
-    {
-      schema: {
-        body: cancelReservationBodyJsonSchema,
-      },
-      config: {
-        rateLimit: { max: 10, timeWindow: "1 minute" },
-      },
-      // The body is optional: Ajv rejects an undefined body against an object
-      // schema, so default an omitted one to {} before validation runs.
-      preValidation: async (request) => {
-        if (request.body === undefined) {
-          request.body = {};
-        }
-      },
+  registerEndpoint(fastify, cancelEndpoint, {
+    docs: {},
+    config: {
+      rateLimit: { max: 10, timeWindow: "1 minute" },
+    },
+    // The body is optional: Ajv rejects an undefined body against an object
+    // schema, so default an omitted one to {} before validation runs.
+    preValidation: async (request) => {
+      if (request.body === undefined) {
+        request.body = {};
+      }
     },
     // ADR-026 §3.3 item 4: the scope verifies the token, resolves the venue
     // and loads the reservation once; the whole cancel flow runs inside that
     // venue's RLS context.
-    manageTokenScoped(
+    handler: manageTokenScoped<EndpointRouteGeneric<typeof cancelEndpoint>>(
       { missing: (reply) => reply.status(404).send(reservationNotFoundProblem()) },
       async (request, reply, { reservation, token }) => {
         const preamble = guardManageState(reservation);
@@ -59,6 +59,6 @@ export const cancelReservationRoutes: FastifyPluginAsync = async (fastify) => {
           data: { status: result.reservation.status },
         });
       }
-    )
-  );
+    ),
+  });
 };

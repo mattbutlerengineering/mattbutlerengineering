@@ -31,7 +31,7 @@ export type ModifyReservationResult =
   | { success: true; reservation: Reservation }
   | {
       success: false;
-      status: number;
+      status: 400 | 403 | 404 | 409 | 410 | 422 | 500;
       title: string;
       detail: string;
       code: string;
