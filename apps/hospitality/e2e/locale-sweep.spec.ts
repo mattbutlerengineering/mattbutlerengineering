@@ -914,10 +914,10 @@ async function siblingsClipped(input: Locator): Promise<string[]> {
 }
 
 /**
- * Routes whose page header row (the parent of the search field's toolbar) is checked: every child
- * of it must end inside its content box, and `<main>` must not scroll sideways (#10283: on Guests
- * the result-count caption was pushed past the header at 769 to 829px). Reservations and Admin
- * keep their search field in a toolbar below the header, not in this row, so they are not listed.
+ * Routes whose page header and search toolbar row are checked: every element in them must end
+ * inside the page's content box, and `<main>` must not scroll sideways (#10283: on Guests the
+ * result-count caption was pushed past the edge at 769 to 829px). Reservations and Admin are not
+ * listed; only the controls beside their search field are checked.
  */
 const PAGE_HEADER_ROUTES: ReadonlySet<string> = new Set(["guests"]);
 
@@ -941,7 +941,12 @@ async function headerOverflow(input: Locator): Promise<string[]> {
     const failures: string[] = [];
     // Every element in the header, not only its children: a control can overhang a container
     // that is itself inside the header (#10283: "Add Guest" ended 14px past it).
-    for (const node of Array.from(header.querySelectorAll("*"))) {
+    // Only the page header and the search row: what follows the row (the table) is not in scope.
+    const rows = Array.from(header.children);
+    const nodes = rows
+      .slice(0, rows.indexOf(toolbar as HTMLElement) + 1)
+      .flatMap((row) => [row, ...Array.from(row.querySelectorAll("*"))]);
+    for (const node of nodes) {
       const rect = node.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) continue;
       if (rect.right > right + slack || rect.left < left - slack) {
@@ -953,7 +958,15 @@ async function headerOverflow(input: Locator): Promise<string[]> {
     }
     // The controls are one row of controls, or a column of them: wrapping onto a second row of
     // its own leaves dead space (#10283: 85px against 39px at 481 to 768px).
-    const kids = Array.from(toolbar?.children ?? []).map((c) => c.getBoundingClientRect().height);
+    // Outer heights: a child's own block margin makes its row taller without a second row.
+    const kids = Array.from(toolbar?.children ?? []).map((c) => {
+      const margins = getComputedStyle(c);
+      return (
+        c.getBoundingClientRect().height +
+        Number.parseFloat(margins.marginTop) +
+        Number.parseFloat(margins.marginBottom)
+      );
+    });
     const tall = Math.max(...kids);
     const stacked = getComputedStyle(toolbar as HTMLElement).flexDirection.startsWith("column");
     const rowGap = Number.parseFloat(getComputedStyle(toolbar as HTMLElement).rowGap) || 0;
