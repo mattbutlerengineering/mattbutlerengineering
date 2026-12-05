@@ -196,7 +196,7 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
         </>
       }
     >
-      <div className={styles.body}>
+      <div className={chat.open ? `${styles.body} ${styles.withChat}` : styles.body}>
         {showChat && (
           <div className={styles.chatColumn}>
             <FormChatPanel
