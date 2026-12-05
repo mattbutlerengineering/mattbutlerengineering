@@ -12,7 +12,7 @@ export interface FieldConfig {
 export type FieldConfigs = Readonly<Record<string, Readonly<Record<string, FieldConfig>>>>;
 
 /** Write tools whose proposals render as editable fields. A tool absent here keeps the text confirm bar. */
-export const WRITE_TOOL_FIELDS: FieldConfigs = {
+const WRITE_TOOL_FIELDS: FieldConfigs = {
   create_reservation: {
     guestName: { label: "Guest" },
     date: { kind: "date", label: "Date" },
