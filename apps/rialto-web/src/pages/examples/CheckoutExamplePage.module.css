@@ -42,3 +42,17 @@
   align-items: center;
   gap: var(--rialto-space-sm);
 }
+
+/* Hug the words so the focus ring is not a bar across the card. */
+.resultHeading {
+  width: fit-content;
+}
+
+/* :focus, not :focus-visible — the result is focused from script, and
+   programmatic focus does not match :focus-visible. */
+.resultHeading:focus,
+.resultTarget:focus {
+  outline: none;
+  border-radius: var(--rialto-radius-default);
+  box-shadow: var(--rialto-shadow-focus);
+}
