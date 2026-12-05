@@ -161,6 +161,19 @@ export function markAllRead(items: NotificationItem[]): NotificationItem[] {
   return items.map((n) => (n.read ? n : { ...n, read: true }));
 }
 
+/**
+ * Index of the row that should take focus after the row at `removedIndex`
+ * leaves a list of `length` rows. The next row slides into the same index;
+ * the previous row is used when the last one leaves. Null when the list
+ * becomes empty or `removedIndex` was not in the list.
+ */
+export function focusIndexAfterRemoval(removedIndex: number, length: number): number | null {
+  if (!Number.isInteger(removedIndex) || removedIndex < 0 || removedIndex >= length) return null;
+  const remaining = length - 1;
+  if (remaining <= 0) return null;
+  return Math.min(removedIndex, remaining - 1);
+}
+
 /* ── Relative time ───────────────────────────── */
 
 /** e.g. `formatRelativeTime(iso)` → `"5 minutes ago"`, `"yesterday"`, `"3 days ago"`. */

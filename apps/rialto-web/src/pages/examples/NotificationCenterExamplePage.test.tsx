@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ElementType, ReactNode } from "react";
+import type { ElementType, ReactNode, Ref } from "react";
 import { NotificationCenterExamplePage } from "./NotificationCenterExamplePage.js";
-import { NOTIFICATIONS } from "./notification-center.js";
+import { NOTIFICATIONS, filterNotifications, sortByRecency } from "./notification-center.js";
 
 // ---------------------------------------------------------------------------
 // Behavioral mock of @mattbutlerengineering/rialto.
@@ -92,8 +92,20 @@ vi.mock("@mattbutlerengineering/rialto", () => {
     </button>
   );
 
-  const EmptyState = ({ heading, description }: { heading?: string; description?: string }) => (
-    <div data-testid="empty-state">
+  const EmptyState = ({
+    heading,
+    description,
+    tabIndex,
+    className,
+    ref,
+  }: {
+    heading?: string;
+    description?: string;
+    tabIndex?: number;
+    className?: string;
+    ref?: Ref<HTMLDivElement>;
+  }) => (
+    <div data-testid="empty-state" tabIndex={tabIndex} className={className} ref={ref}>
       <h2>{heading}</h2>
       <p>{description}</p>
     </div>
@@ -246,5 +258,115 @@ describe("NotificationCenterExamplePage — empty state", () => {
 
     expect(screen.getByTestId("empty-state")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Notifications" })).not.toBeInTheDocument();
+  });
+});
+
+/* ── Focus ───────────────────────────────────── */
+
+function unreadRows() {
+  return sortByRecency(filterNotifications(NOTIFICATIONS, "unread"));
+}
+
+function rowByTitle(title: string) {
+  return screen.getByRole("button", { name: new RegExp(title, "i") });
+}
+
+async function showUnread(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("radio", { name: "Unread" }));
+}
+
+describe("NotificationCenterExamplePage — focus when a row leaves the list", () => {
+  it("does not steal focus on first mount", () => {
+    renderPage();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("keeps focus on a row marked read while All is selected", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const target = unreadRows()[1]!;
+    const button = rowByTitle(target.title);
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(button).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it("moves focus to the next unread row when one in the middle is activated", async () => {
+    const user = userEvent.setup();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    renderPage();
+    await showUnread(user);
+
+    const rows = unreadRows();
+    const target = rows[1]!;
+    const next = rows[2]!;
+    rowByTitle(target.title).focus();
+    await user.keyboard("{Enter}");
+
+    expect(
+      screen.queryByRole("button", { name: new RegExp(target.title, "i") })
+    ).not.toBeInTheDocument();
+    expect(rowByTitle(next.title)).toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
+  it("moves focus to the previous row when the last unread row is activated", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await showUnread(user);
+
+    const rows = unreadRows();
+    const last = rows[rows.length - 1]!;
+    const previous = rows[rows.length - 2]!;
+    rowByTitle(last.title).focus();
+    await user.keyboard("{Enter}");
+
+    expect(rowByTitle(previous.title)).toHaveFocus();
+  });
+
+  it("moves focus to the empty state when the last unread row is cleared", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await showUnread(user);
+
+    const rows = unreadRows();
+    for (const notification of rows.slice(0, -1)) {
+      await user.click(rowByTitle(notification.title));
+    }
+    const last = rows[rows.length - 1]!;
+    rowByTitle(last.title).focus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.queryByRole("list", { name: "Notifications" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("empty-state")).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it("moves focus to the empty state when Mark all read empties the unread list", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await showUnread(user);
+
+    const markAll = screen.getByRole("button", { name: "Mark all read" });
+    markAll.focus();
+    await user.keyboard("{Enter}");
+
+    expect(markAll).toBeDisabled();
+    expect(screen.getByTestId("empty-state")).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it("moves focus to the first row when Mark all read leaves the full list in place", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const markAll = screen.getByRole("button", { name: "Mark all read" });
+    markAll.focus();
+    await user.keyboard("{Enter}");
+
+    const first = sortByRecency(NOTIFICATIONS)[0]!;
+    expect(markAll).toBeDisabled();
+    expect(rowByTitle(first.title)).toHaveFocus();
   });
 });

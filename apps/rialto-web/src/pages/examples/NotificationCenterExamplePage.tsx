@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Badge,
   Button,
@@ -12,6 +12,7 @@ import { CompositionNote, ExamplePageLayout } from "./ExamplePageLayout";
 import {
   NOTIFICATIONS,
   filterNotifications,
+  focusIndexAfterRemoval,
   formatRelativeTime,
   markAllRead,
   markRead,
@@ -78,6 +79,12 @@ const COMPOSITION_NOTES: ReactNode = (
       <code>markAllRead</code> helpers, returning new arrays rather than mutating state. Filtering
       to Unread with none left renders an EmptyState instead of a blank list.
     </CompositionNote>
+    <CompositionNote>
+      Activating a row under Unread moves focus to the next row, or the previous row when the last
+      one leaves, and to that empty state when none remain. Mark all read does the same when it
+      empties the list, and lands on the first row when the full list stays. The move passes{" "}
+      <code>preventScroll</code>, so a pointer click does not jump the page.
+    </CompositionNote>
   </Stack>
 );
 
@@ -124,18 +131,57 @@ function NotificationRow({
 
 /* ── Page component ──────────────────────────── */
 
+type PendingFocus = { kind: "row"; index: number } | { kind: "empty" };
+
+function focusWithoutScroll(element: HTMLElement | null | undefined) {
+  element?.focus({ preventScroll: true });
+}
+
 export function NotificationCenterExamplePage() {
   const [notifications, setNotifications] = useState<NotificationItem[]>(NOTIFICATIONS);
   const [filter, setFilter] = useState<NotificationFilter>("all");
+  const regionRef = useRef<HTMLDivElement>(null);
+  const emptyRef = useRef<HTMLDivElement>(null);
+  const pendingFocusRef = useRef<PendingFocus | null>(null);
 
   const unread = unreadCount(notifications);
   const visible = sortByRecency(filterNotifications(notifications, filter));
 
+  // A row that leaves the visible list (Unread filter) or a Mark all read
+  // button that disables itself both drop document focus to <body>. Put it
+  // on the next surviving row, the previous row when the last one left, the
+  // empty state when nothing remains, or the first row when the full list
+  // stays. preventScroll keeps a pointer click from jumping the page.
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    pendingFocusRef.current = null;
+
+    if (pending.kind === "empty") {
+      focusWithoutScroll(emptyRef.current);
+      return;
+    }
+
+    const list = regionRef.current?.querySelector<HTMLElement>('[aria-label="Notifications"]');
+    const rows = list?.querySelectorAll<HTMLButtonElement>("button");
+    focusWithoutScroll(rows?.[pending.index] ?? null);
+  }, [notifications]);
+
   const handleSelect = (id: string) => {
+    if (filter === "unread") {
+      const index = visible.findIndex((item) => item.id === id);
+      if (index !== -1) {
+        const nextIndex = focusIndexAfterRemoval(index, visible.length);
+        pendingFocusRef.current =
+          nextIndex === null ? { kind: "empty" } : { kind: "row", index: nextIndex };
+      }
+    }
     setNotifications((prev) => markRead(prev, id));
   };
 
   const handleMarkAllRead = () => {
+    if (unread === 0) return;
+    pendingFocusRef.current = filter === "unread" ? { kind: "empty" } : { kind: "row", index: 0 };
     setNotifications((prev) => markAllRead(prev));
   };
 
@@ -168,26 +214,33 @@ export function NotificationCenterExamplePage() {
           </Button>
         </div>
 
-        <Card>
-          {visible.length === 0 ? (
-            <EmptyState
-              heading="You're all caught up"
-              description={
-                filter === "unread" ? "No unread notifications." : "Notifications will appear here."
-              }
-            />
-          ) : (
-            <ul className={styles.list} aria-label="Notifications">
-              {visible.map((notification) => (
-                <NotificationRow
-                  key={notification.id}
-                  notification={notification}
-                  onSelect={handleSelect}
-                />
-              ))}
-            </ul>
-          )}
-        </Card>
+        <div ref={regionRef}>
+          <Card>
+            {visible.length === 0 ? (
+              <EmptyState
+                ref={emptyRef}
+                tabIndex={-1}
+                className={styles.emptyTarget}
+                heading="You're all caught up"
+                description={
+                  filter === "unread"
+                    ? "No unread notifications."
+                    : "Notifications will appear here."
+                }
+              />
+            ) : (
+              <ul className={styles.list} aria-label="Notifications">
+                {visible.map((notification) => (
+                  <NotificationRow
+                    key={notification.id}
+                    notification={notification}
+                    onSelect={handleSelect}
+                  />
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
       </Stack>
     </ExamplePageLayout>
   );

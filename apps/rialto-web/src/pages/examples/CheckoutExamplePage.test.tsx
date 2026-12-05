@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
-import type { ChangeEvent, ReactNode } from "react";
+import type { ChangeEvent, ElementType, ReactNode, Ref } from "react";
 import {
   CheckoutExamplePage,
   ORDER_LINE_ITEMS,
@@ -19,16 +19,35 @@ import {
 // The real package resolves to an unbuilt dist in the worktree, so — like every
 // other app test — we stub it. Stubs preserve the semantics the assertions rely
 // on: Input round-trips value/onChange keyed by label and renders its hint as a
-// queryable note (error or not), Card renders its title as a real heading so
+// queryable note (error or not), Text honors `as` and forwards ref/tabIndex so
+// a result heading can take focus, Card renders its title as a real heading so
 // section names are queryable by role, Button forwards clicks/type/isLoading so
 // the submit flow and pending state are exercised for real, DataList renders
 // queryable dt/dd pairs, and Alert exposes the WAI-ARIA alert region.
 // ---------------------------------------------------------------------------
 
 vi.mock("@mattbutlerengineering/rialto", () => {
-  const Text = ({ as, children }: { as?: string; children?: ReactNode }) => {
-    const Tag = (as ?? "p") as "p";
-    return <Tag>{children}</Tag>;
+  const Text = ({
+    as,
+    id,
+    tabIndex,
+    className,
+    ref,
+    children,
+  }: {
+    as?: ElementType;
+    id?: string;
+    tabIndex?: number;
+    className?: string;
+    ref?: Ref<HTMLElement>;
+    children?: ReactNode;
+  }) => {
+    const Tag = as ?? "p";
+    return (
+      <Tag ref={ref} id={id} tabIndex={tabIndex} className={className}>
+        {children}
+      </Tag>
+    );
   };
   const Stack = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   const Divider = () => <hr />;
@@ -250,6 +269,35 @@ describe("CheckoutExamplePage — money + validation helpers", () => {
       expect(errors.expiry).toMatch(/mm\/yy/i);
     }
   });
+
+  it("validatePayment trims a security code the way the card number tolerates spaces", () => {
+    const now = new Date(2026, 11, 3);
+    const base = {
+      cardName: "Ann",
+      cardNumber: "4242 4242 4242 4242",
+      expiry: "12/30",
+    };
+    expect(validatePayment({ ...base, cvc: " 123 " }, now)).toEqual({});
+    expect(validatePayment({ ...base, cvc: " 1234 " }, now)).toEqual({});
+    for (const cvc of [" 12 ", "12 3", "   "]) {
+      expect(validatePayment({ ...base, cvc }, now).cvc).toMatch(/3 or 4-digit security code/i);
+    }
+  });
+
+  it("validatePayment trims surrounding whitespace on the expiry", () => {
+    const now = new Date(2026, 11, 3);
+    const errors = validatePayment(
+      {
+        cardName: "Ann",
+        cardNumber: "4242 4242 4242 4242",
+        expiry: " 12/30 ",
+        cvc: "123",
+      },
+      now
+    );
+    expect(errors.expiry).toBeUndefined();
+    expect(errors).toEqual({});
+  });
 });
 
 /* ── Rendering ───────────────────────────────── */
@@ -316,6 +364,30 @@ describe("CheckoutExamplePage — validation", () => {
     // Never reaches a pending/success state on invalid input.
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
+
+  it("keeps focus on Pay when on-submit validation fails", () => {
+    render(<CheckoutExamplePage />);
+    const pay = screen.getByRole("button", { name: /^pay /i });
+    pay.focus();
+    fireEvent.click(pay);
+
+    expect(screen.getByLabelText("Security code")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText(/3 or 4-digit security code/i)).toBeInTheDocument();
+    expect(pay).toHaveFocus();
+  });
+
+  it("accepts a security code and expiry padded with spaces", async () => {
+    render(<CheckoutExamplePage />);
+    setField("Name on card", "Ann");
+    setField("Card number", "4242 4242 4242 4242");
+    setField("Expiry (MM/YY)", " 12/30 ");
+    setField("Security code", " 123 ");
+    submit();
+
+    expect(screen.queryByText(/3 or 4-digit security code/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/expiry as mm\/yy/i)).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /you.re all set/i })).toBeInTheDocument();
+  });
 });
 
 /* ── Submit flow ─────────────────────────────── */
@@ -338,5 +410,49 @@ describe("CheckoutExamplePage — submit flow", () => {
 
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText(/payment declined/i)).toBeInTheDocument();
+  });
+});
+
+/* ── Result focus ────────────────────────────── */
+
+describe("CheckoutExamplePage — result focus", () => {
+  it("does not steal focus on first render", () => {
+    render(<CheckoutExamplePage />);
+    expect(document.body).toHaveFocus();
+  });
+
+  it("moves focus to the success heading when payment is received", async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    render(<CheckoutExamplePage />);
+    fillValidPayment();
+    const pay = screen.getByRole("button", { name: /^pay /i });
+    pay.focus();
+    fireEvent.click(pay);
+
+    const heading = await screen.findByRole("heading", { name: /you.re all set/i });
+    expect(heading).toHaveFocus();
+    expect(heading).toHaveAttribute("tabindex", "-1");
+    expect(document.body).not.toHaveFocus();
+    expect(screen.queryByRole("button", { name: /^pay /i })).not.toBeInTheDocument();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
+  it("moves focus to the decline panel when the decline card is used", async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    render(<CheckoutExamplePage />);
+    fillValidPayment(DECLINE_CARD_NUMBER);
+    const pay = screen.getByRole("button", { name: /^pay /i });
+    pay.focus();
+    fireEvent.click(pay);
+
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText(/payment declined/i)).toBeInTheDocument();
+    expect(alert.parentElement).toHaveFocus();
+    expect(alert.parentElement).toHaveAttribute("tabindex", "-1");
+    expect(document.body).not.toHaveFocus();
+    expect(pay).not.toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
   });
 });

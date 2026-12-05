@@ -36,6 +36,7 @@
   color: var(--rialto-text-tertiary);
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  text-align: start;
   white-space: nowrap;
   border-bottom: 1px solid var(--rialto-border);
   user-select: none;
@@ -88,14 +89,32 @@
 .selectCell {
   width: 1%;
   white-space: nowrap;
-  text-align: center;
+}
+
+/* The checkbox's own item chrome (padding, radius, checked fill) paints a
+   second rounded box on top of the row highlight and pulls the control out
+   of the cell padding. Keep the control, drop the chrome. */
+.selectCell .selectionControl,
+.selectCell .selectionControl:hover,
+.selectCell .selectionControl:has(input:checked),
+.selectCell .selectionControl:has(input[data-indeterminate="true"]) {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 /* ── Body ────────────────────────────────────── */
 .td {
   padding: var(--rialto-space-sm) var(--rialto-space-md);
   color: var(--rialto-text-primary);
+  text-align: start;
   border-bottom: 1px solid var(--rialto-border);
+}
+
+/* Beats the start alignment above so the checkbox stays centered in its column. */
+.th.selectCell,
+.td.selectCell {
+  text-align: center;
 }
 
 .rowHeader {

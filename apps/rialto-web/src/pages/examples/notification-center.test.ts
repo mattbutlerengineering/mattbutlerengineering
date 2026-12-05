@@ -7,6 +7,7 @@ import {
   filterNotifications,
   markRead,
   markAllRead,
+  focusIndexAfterRemoval,
   formatRelativeTime,
   type NotificationItem,
 } from "./notification-center.js";
@@ -104,6 +105,26 @@ describe("markAllRead", () => {
     const next = markAllRead(input);
     expect(next.every((n) => n.read)).toBe(true);
     expect(input.find((n) => n.id === "a")?.read).toBe(false);
+  });
+});
+
+describe("focusIndexAfterRemoval", () => {
+  it("keeps the same index so focus lands on the row that slides up", () => {
+    expect(focusIndexAfterRemoval(0, 5)).toBe(0);
+    expect(focusIndexAfterRemoval(1, 5)).toBe(1);
+    expect(focusIndexAfterRemoval(3, 5)).toBe(3);
+  });
+
+  it("uses the previous row when the last row leaves", () => {
+    expect(focusIndexAfterRemoval(4, 5)).toBe(3);
+    expect(focusIndexAfterRemoval(1, 2)).toBe(0);
+  });
+
+  it("returns null when the list becomes empty or the index is missing", () => {
+    expect(focusIndexAfterRemoval(0, 1)).toBeNull();
+    expect(focusIndexAfterRemoval(0, 0)).toBeNull();
+    expect(focusIndexAfterRemoval(-1, 3)).toBeNull();
+    expect(focusIndexAfterRemoval(3, 3)).toBeNull();
   });
 });
 

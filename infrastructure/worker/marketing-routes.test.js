@@ -15,6 +15,12 @@ function sitemapMarketingPaths() {
     .filter((p) => !/^\/(rialto|gen|hospitality)(\/|$)/.test(p));
 }
 
+function realShippedStoryPath() {
+  const story = sitemapMarketingPaths().find((p) => p.startsWith("/shipped/"));
+  if (story === undefined) throw new Error("sitemap has no /shipped/<slug> URL");
+  return story;
+}
+
 describe("isKnownMarketingPath", () => {
   it("knows every marketing sitemap URL", () => {
     const paths = sitemapMarketingPaths();
@@ -31,21 +37,37 @@ describe("isKnownMarketingPath", () => {
     }
   });
 
-  it("tolerates a trailing slash and a shipped story", () => {
+  it("tolerates a trailing slash on a static page and a real story", () => {
+    const story = realShippedStoryPath();
     expect(isKnownMarketingPath("/status/")).toBe(true);
-    expect(isKnownMarketingPath("/shipped/some-story")).toBe(true);
+    expect(isKnownMarketingPath(story)).toBe(true);
+    expect(isKnownMarketingPath(`${story}/`)).toBe(true);
+    expect(isKnownMarketingPath("/shipped")).toBe(true);
+    expect(isKnownMarketingPath("/shipped/")).toBe(true);
     expect(isKnownMarketingPath("/weekly")).toBe(true);
   });
 
-  it("rejects unknown paths", () => {
-    for (const p of ["/no-such-page", "/shipped/a/b", "/statuses", "/about"]) {
+  it("rejects unknown paths and unknown shipped slugs", () => {
+    for (const p of [
+      "/no-such-page",
+      "/shipped/a/b",
+      "/shipped/nope-123",
+      "/shipped/nope-123/",
+      "/shipped/zzz-999",
+      "/shipped/some-story",
+      "/statuses",
+      "/about",
+    ]) {
       expect(isKnownMarketingPath(p), p).toBe(false);
     }
   });
 
-  it("matches known routes case-insensitively (React Router default)", () => {
+  it("matches known routes case-insensitively and shipped slugs exactly", () => {
+    const story = realShippedStoryPath();
+    const slug = story.slice("/shipped/".length);
     expect(isKnownMarketingPath("/Status")).toBe(true);
-    expect(isKnownMarketingPath("/Shipped/Some-Story")).toBe(true);
+    expect(isKnownMarketingPath(`/Shipped/${slug}`)).toBe(true);
+    expect(isKnownMarketingPath(`/shipped/${slug.toUpperCase()}`)).toBe(false);
   });
 });
 
@@ -71,16 +93,25 @@ describe("edge router marketing status", () => {
   const get = (path, env) => edgeRouter.fetch(new Request(`${ORIGIN}${path}`), env);
 
   it("answers an unknown page with 404 and the SPA HTML", async () => {
-    const res = await get("/no-such-page", envWith(html("<html>SPA</html>")));
-    expect(res.status).toBe(404);
-    expect(await res.text()).toContain("SPA");
+    for (const path of ["/no-such-page", "/shipped/nope-123", "/shipped/zzz-999"]) {
+      const res = await get(path, envWith(html("<html>SPA</html>")));
+      expect(res.status, path).toBe(404);
+      expect(await res.text()).toContain("SPA");
+    }
   });
 
-  it("keeps 200 for known routes and shipped stories", async () => {
-    for (const p of ["/", "/metrics", "/shipped", "/shipped/x"]) {
+  it("keeps 200 for known routes and real shipped stories", async () => {
+    for (const p of ["/", "/metrics", "/shipped", realShippedStoryPath()]) {
       const res = await get(p, envWith(html("<html>SPA</html>")));
       expect(res.status, p).toBe(200);
     }
+  });
+
+  it("keeps the /shipped/ trailing-slash redirect", async () => {
+    const redirect = new Response(null, { status: 307, headers: { Location: "/shipped" } });
+    const res = await get("/shipped/", envWith(redirect));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("Location")).toBe("https://mattbutlerengineering.com/shipped");
   });
 
   it("does not turn non-HTML assets into 404", async () => {

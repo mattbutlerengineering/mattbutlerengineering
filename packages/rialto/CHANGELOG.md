@@ -1,5 +1,11 @@
 # @mattbutlerengineering/rialto
 
+## 3.2.3
+
+### Patch Changes
+
+- [#10930](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10930) [`7584581`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/7584581cc09f77cb8ccead58bb885524420c0faf) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - HoverCard keeps a preview inside the viewport when its trigger sits near the edge. NavigationMenu treats the click that follows a hover-open as the opening click, so the first click opens a dropdown and the next click closes it.
+
 ## 3.2.2
 
 ### Patch Changes

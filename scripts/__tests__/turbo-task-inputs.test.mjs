@@ -15,7 +15,7 @@ import { discoverPrismaServices } from "../discover-prisma-services.mjs";
  * `test:coverage`, so turbo hashed only the package's own files, and the task
  * hash was byte-identical before and after a mutation of
  * `apps/rialto-web/playwright.config.ts` — the file both visual-tolerance
- * guards (`visual-tolerance-guard.test.mjs`, `visual-defect-reproduction.test.mjs`)
+ * guards (`visual-tolerance-guard.test.mjs`, `visual-defect-reproduction-*.test.mjs`)
  * exist to watch. Their soundness in CI was incidental: `ci.yml`'s `test` job
  * `needs: typecheck`, so typecheck saves the `github.sha`-keyed cache entry
  * first and `test` never gets to save a poisoned one (measured 0/29

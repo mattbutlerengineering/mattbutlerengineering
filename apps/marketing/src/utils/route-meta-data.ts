@@ -15,6 +15,17 @@ export interface RouteMeta {
 export const SITE_NAME = "Matt Butler Engineering";
 export const SITE_ORIGIN = "https://mattbutlerengineering.com";
 
+/** Catch-all head. Unknown paths, including an unknown `/shipped/<slug>`, use it. */
+export const NOT_FOUND_ROUTE: RouteMeta = {
+  pattern: "*",
+  title: `Page not found — ${SITE_NAME}`,
+  description: "This page does not exist on mattbutlerengineering.com.",
+  // The SPA answers unknown paths with this shell and HTTP 200. A canonical
+  // pointing at the homepage would tell search engines every missing URL is
+  // a duplicate of home.
+  indexable: false,
+};
+
 // First match wins; "*" (404) must stay last. "/" is intentionally absent:
 // the homepage keeps the static title, description, canonical and social
 // tags from index.html (canonical has a trailing slash; og:url does not).
@@ -55,13 +66,5 @@ export const ROUTE_META: readonly RouteMeta[] = [
     description:
       "How one feature went from proposal to decomposition to merged pull requests in the software factory.",
   },
-  {
-    pattern: "*",
-    title: `Page not found — ${SITE_NAME}`,
-    description: "This page does not exist on mattbutlerengineering.com.",
-    // The SPA answers unknown paths with this shell and HTTP 200. A canonical
-    // pointing at the homepage would tell search engines every missing URL is
-    // a duplicate of home.
-    indexable: false,
-  },
+  NOT_FOUND_ROUTE,
 ];
