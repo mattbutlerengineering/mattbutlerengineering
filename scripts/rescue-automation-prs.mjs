@@ -385,6 +385,88 @@ export async function runGateMissingPass({
   return { dispatched };
 }
 
+/** Prefix of the risk-tier labels `tier-classifier.yml` applies. */
+export const TIER_LABEL_PREFIX = "tier:";
+
+/** `gh pr list --json` field set `runTierLabelPass` needs. */
+export const TIER_PR_JSON_FIELDS = "number,isDraft,labels";
+
+/**
+ * Per-pass dispatch cap. The label landing is the termination condition, so a
+ * PR the classifier cannot label would otherwise be re-dispatched every 30
+ * minutes forever; the cap bounds that to a known cost per pass.
+ */
+export const MAX_TIER_LABEL_DISPATCHES = 10;
+
+/**
+ * Pure: open, non-draft PRs carrying no `tier:*` label.
+ *
+ * `tier-classifier.yml`'s only automatic producer is `pull_request_target`,
+ * and that event has a 100% startup-failure rate since 2026-12-02 (#10950),
+ * so no PR gets a tier label and `scripts/reviewed-merge.mjs`'s merge guard
+ * fails closed on every one of them. `merge-queue.yml` and
+ * `reviewed-merge.yml` both survive the same outage because each has a
+ * schedule fallback; the tier label had none. This is that fallback.
+ *
+ * Drafts are skipped: a draft cannot merge, so it is picked up by the next
+ * pass once it is marked ready.
+ *
+ * @param {Array<{number:number, isDraft?:boolean, labels?:Array<{name:string}>}>} prs
+ * @returns {Array}
+ */
+export function selectPrsNeedingTierLabel(prs) {
+  return (prs ?? []).filter(
+    (pr) =>
+      pr?.isDraft !== true &&
+      !(pr?.labels ?? []).some((label) => String(label?.name ?? "").startsWith(TIER_LABEL_PREFIX))
+  );
+}
+
+/**
+ * Dispatches `tier-classifier.yml` for each PR missing a tier label, capped at
+ * {@link MAX_TIER_LABEL_DISPATCHES}. Each PR is isolated: one failed dispatch
+ * never aborts the batch.
+ *
+ * This pass never applies a label itself. It only asks the classifier to run
+ * through its documented `workflow_dispatch` path, so the classification
+ * still happens inside that workflow's trust seam — base code only, PR head
+ * read as data — and no protection is relaxed or bypassed.
+ *
+ * @param {{
+ *   listPrs: () => Promise<Array>,
+ *   dispatchTierClassifier: (number:number) => Promise<void>,
+ *   dryRun?: boolean,
+ *   log?: (msg:string) => void,
+ * }} deps
+ * @returns {Promise<{dispatched:number[]}>}
+ */
+export async function runTierLabelPass({
+  listPrs,
+  dispatchTierClassifier,
+  dryRun = false,
+  log = () => {},
+}) {
+  const candidates = selectPrsNeedingTierLabel(await listPrs()).slice(0, MAX_TIER_LABEL_DISPATCHES);
+
+  const dispatched = [];
+  for (const pr of candidates) {
+    if (dryRun) {
+      log(`[dry-run] would dispatch tier-classifier.yml for #${pr.number}`);
+      dispatched.push(pr.number);
+      continue;
+    }
+    try {
+      await dispatchTierClassifier(pr.number);
+      dispatched.push(pr.number);
+      log(`dispatched tier-classifier.yml for #${pr.number}`);
+    } catch (err) {
+      log(`failed tier-label rescue of #${pr.number}: ${err.message}`);
+    }
+  }
+
+  return { dispatched };
+}
+
 /**
  * Rescues the selected PRs: update-branch, approve any resulting
  * `action_required` runs (#3982 — the update-branch merge commit parks
@@ -442,8 +524,8 @@ export async function runRescue({
 }
 
 /**
- * CLI entry: wires raw `gh` calls to {@link runRescue}, {@link runConductorPass}
- * and {@link runGateMissingPass}.
+ * CLI entry: wires raw `gh` calls to {@link runRescue}, {@link runConductorPass},
+ * {@link runGateMissingPass} and {@link runTierLabelPass}.
  */
 async function run() {
   const dryRun = process.argv.includes("--dry-run");
@@ -627,6 +709,28 @@ async function run() {
     log,
   });
 
+  // Fallback producer for the `tier:*` label while `pull_request_target` is
+  // down (#10950). Dispatch only: the classifier itself does the labelling.
+  const tierLabels = await runTierLabelPass({
+    listPrs: async () =>
+      JSON.parse(
+        execFileSync(
+          "gh",
+          ["pr", "list", "--state", "open", "--json", TIER_PR_JSON_FIELDS, "--limit", "50"],
+          { encoding: "utf-8" }
+        )
+      ),
+    // No `--ref`: tier-classifier.yml's first step fails any dispatch that is
+    // not from the default branch, which is what keeps the trust seam intact.
+    dispatchTierClassifier: async (number) => {
+      execFileSync("gh", ["workflow", "run", "tier-classifier.yml", "-f", `pr=${number}`], {
+        stdio: "inherit",
+      });
+    },
+    dryRun,
+    log,
+  });
+
   console.log(
     `[rescue-automation-prs] ${dryRun ? "[dry-run] " : ""}rescued ${rescued.length} PR(s): ${
       rescued.map((n) => `#${n}`).join(", ") || "none"
@@ -640,6 +744,11 @@ async function run() {
   log(
     `${dryRun ? "[dry-run] " : ""}gate-missing dispatched ${gateMissing.dispatched.length}: ${
       gateMissing.dispatched.map((n) => `#${n}`).join(", ") || "none"
+    }`
+  );
+  log(
+    `${dryRun ? "[dry-run] " : ""}tier-label dispatched ${tierLabels.dispatched.length}: ${
+      tierLabels.dispatched.map((n) => `#${n}`).join(", ") || "none"
     }`
   );
 }
