@@ -1,6 +1,104 @@
 {
-  "generatedAt": "2026-11-30T19:33:10.000Z",
+  "generatedAt": "2026-12-05T17:36:06.000Z",
   "features": [
+    {
+      "slug": "chat-reservation-replies-close-the-three-open-i18n-and-accuracy-gaps-10983",
+      "title": "Chat reservation replies: close the three open i18n and accuracy gaps",
+      "trackingIssue": 10983,
+      "proposalIssue": 10827,
+      "proposalEvidence": "`docs/backlog.md`'s `feature:gen-ui-elements-2` entries (lines 437, 439, 441) record three\nstill-open correctness gaps in the chat-generated UI elements (`ReservationList`, status\nchips) that hospitality staff see in response to chat questions like \"show me tonight's\nreservations\":",
+      "proposedAt": "2026-12-01T17:12:49.000Z",
+      "firstMergedAt": "2026-12-05T15:58:31.000Z",
+      "lastMergedAt": "2026-12-05T17:36:06.000Z",
+      "wallClockHours": 96.4,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 10978,
+          "title": "[Feature] Chat reservation replies: close the three open i18n and accuracy gaps [1/5]: Pin booking-vocabulary tone tables and reconcile NO_SHOW in es-MX / fr-CA",
+          "prs": [
+            {
+              "number": 10984,
+              "title": "fix(rialto): one no-show wording across tape chart and reservation chips (mbe-feature-drain #10978)",
+              "mergedAt": "2026-12-05T15:58:31.000Z",
+              "mergeCommit": "ce046380602235c1399d0f5fce361b8ba51760de",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10979,
+          "title": "[Feature] Chat reservation replies: close the three open i18n and accuracy gaps [2/5]: Hand the chat model a localized date string instead of raw ISO date-times",
+          "prs": [
+            {
+              "number": 10990,
+              "title": "feat(agent): localized localDateTime for chat prose, drop post-tool restatements (F35)",
+              "mergedAt": "2026-12-05T17:36:06.000Z",
+              "mergeCommit": "ccf0fb14e848f3b5fd656b07070c09ae23111289",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "template-gallery-listbox-and-daterangepicker-10955",
+      "title": "Template Gallery Listbox and DateRangePicker",
+      "trackingIssue": 10955,
+      "proposalIssue": 10825,
+      "proposalEvidence": "`apps/gen/docs/template-coverage-audit.md` (regenerated this week by #9655/#10346) reaches\n69 of 77 catalog components across 42 templates and names 8 unreached components — but the\naudit's own ranked table (lines 174-184) is explicit that 6 of those 8 are unreached **for a\nreason a prompt should not paper over** (ReservationList and GuestCards are chat-reply\nelements filled from tool results, not something a visitor describes; GlobalNav/Navbar/\nErrorBoundary/SplitScreenExit are structural chrome, not screens). Only two are flagged as\nreal gaps worth a template: **Listbox** (rank 5, usage 7 — \"a host stand screen with an\nalways-visible list of sections or shifts to pick from\") and **DateRangePicker** (rank 7,\nusage 2 — \"a covers report with a start and end date for the period\"). Both are freshly\ncataloged (`FileUpload, Listbox, TagsInput` per the audit's header) and have carried zero\ntemplate coverage since being added.",
+      "proposedAt": "2026-12-01T17:12:39.000Z",
+      "firstMergedAt": "2026-12-05T11:49:24.000Z",
+      "lastMergedAt": "2026-12-05T12:45:07.000Z",
+      "wallClockHours": 91.5,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 10952,
+          "title": "[Feature] Template Gallery Listbox and DateRangePicker [1/3]: add a Listbox-reaching host-stand template",
+          "prs": [
+            {
+              "number": 10956,
+              "title": "feat(gen): add a Listbox-reaching host-stand template (mbe-feature-drain #10952)",
+              "mergedAt": "2026-12-05T11:49:24.000Z",
+              "mergeCommit": "0a5b76afb49d709c24b7a7699375e882633ad308",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10953,
+          "title": "[Feature] Template Gallery Listbox and DateRangePicker [2/3]: add a DateRangePicker-reaching covers-report template",
+          "prs": [
+            {
+              "number": 10957,
+              "title": "feat(gen): add a DateRangePicker-reaching covers-report template (mbe-feature-drain #10953)",
+              "mergedAt": "2026-12-05T12:38:11.000Z",
+              "mergeCommit": "7d62c7808dd428236278ca0efa69f981b9a7836c",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10954,
+          "title": "[Feature] Template Gallery Listbox and DateRangePicker [3/3]: regenerate the coverage audit and confirm the gap table",
+          "prs": [
+            {
+              "number": 10958,
+              "title": "docs(gen): mark Listbox and DateRangePicker reached in the template coverage audit (mbe-feature-drain #10954)",
+              "mergedAt": "2026-12-05T12:45:07.000Z",
+              "mergeCommit": "a3ca11c9882a446a0a23b82e357f7bb280fad518",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "typed-endpoint-reservations-core-10717",
       "title": "typed-endpoint-reservations-core",
