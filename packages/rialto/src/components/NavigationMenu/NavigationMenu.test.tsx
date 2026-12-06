@@ -136,7 +136,150 @@ describe("NavigationMenu", () => {
       expect(document.activeElement).toBe(trigger);
     });
 
-    it("closes a hover-opened menu on click and does not reopen while the pointer stays", () => {
+    it("keeps a hover-opened menu open on the first click and closes it on the second", () => {
+      vi.useFakeTimers();
+      render(<NavigationMenu items={items} />);
+      const trigger = screen.getByRole("button", { name: /products/i });
+      const wrapper = trigger.parentElement!;
+      // A click moves the pointer onto the trigger first. Hover's 200ms open
+      // wins that race, then the click used to toggle the menu shut.
+      fireEvent.mouseEnter(wrapper);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+      // mousedown focuses the trigger before click, which arms another open.
+      fireEvent.focus(trigger);
+      fireEvent.click(trigger);
+
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      for (const elapsed of [100, 300, 600]) {
+        act(() => {
+          vi.advanceTimersByTime(elapsed);
+        });
+        expect(trigger).toHaveAttribute("aria-expanded", "true");
+      }
+
+      fireEvent.click(trigger);
+
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    });
+
+    it("opens on a click that lands before the hover delay, and the next click closes it", () => {
+      vi.useFakeTimers();
+      render(<NavigationMenu items={items} />);
+      const trigger = screen.getByRole("button", { name: /products/i });
+      fireEvent.mouseEnter(trigger.parentElement!);
+      act(() => {
+        vi.advanceTimersByTime(50);
+      });
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+      fireEvent.focus(trigger);
+      fireEvent.click(trigger);
+
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("still closes a hover-opened menu when the pointer leaves", () => {
+      vi.useFakeTimers();
+      render(<NavigationMenu items={items} />);
+      const trigger = screen.getByRole("button", { name: /products/i });
+      const wrapper = trigger.parentElement!;
+      fireEvent.mouseEnter(wrapper);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+      fireEvent.mouseLeave(wrapper);
+      act(() => {
+        vi.advanceTimersByTime(150);
+      });
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("keeps the menu a second trigger just opened after the first trigger blurs", () => {
+      vi.useFakeTimers();
+      render(
+        <NavigationMenu
+          items={[
+            { label: "Telemetry", children: [{ label: "Live Data", href: "/live" }] },
+            { label: "Configuration", children: [{ label: "Aero", href: "/aero" }] },
+          ]}
+        />
+      );
+      const first = screen.getByRole("button", { name: "Telemetry" });
+      const second = screen.getByRole("button", { name: "Configuration" });
+      fireEvent.mouseEnter(first.parentElement!);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      fireEvent.click(first);
+      expect(first).toHaveAttribute("aria-expanded", "true");
+
+      // Moving the pointer and the click both blur the trigger that was open.
+      // Its close timer must not shut the menu this click just opened.
+      fireEvent.mouseLeave(first.parentElement!);
+      fireEvent.mouseEnter(second.parentElement!);
+      fireEvent.blur(first);
+      fireEvent.focus(second);
+      fireEvent.click(second);
+
+      expect(second).toHaveAttribute("aria-expanded", "true");
+      expect(first).toHaveAttribute("aria-expanded", "false");
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(second).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+    });
+
+    it("lets the pointer leave after the opening click, then hover opens it again", () => {
+      vi.useFakeTimers();
+      render(<NavigationMenu items={items} />);
+      const trigger = screen.getByRole("button", { name: /products/i });
+      const wrapper = trigger.parentElement!;
+      fireEvent.mouseEnter(wrapper);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+      fireEvent.mouseLeave(wrapper);
+      act(() => {
+        vi.advanceTimersByTime(150);
+      });
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+      fireEvent.mouseEnter(wrapper);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("closes a hover-opened menu on Enter and does not reopen", () => {
       vi.useFakeTimers();
       render(<NavigationMenu items={items} />);
       const trigger = screen.getByRole("button", { name: /products/i });
@@ -144,16 +287,34 @@ describe("NavigationMenu", () => {
       act(() => {
         vi.advanceTimersByTime(200);
       });
-      expect(screen.getByRole("menu")).toBeInTheDocument();
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+      fireEvent.keyDown(trigger, { key: "Enter" });
+
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("closes a focus-opened menu on click", () => {
+      vi.useFakeTimers();
+      render(<NavigationMenu items={items} />);
+      const trigger = screen.getByRole("button", { name: /products/i });
+      fireEvent.focus(trigger);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
 
       fireEvent.click(trigger);
 
       expect(trigger).toHaveAttribute("aria-expanded", "false");
-      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
       act(() => {
         vi.advanceTimersByTime(300);
       });
-      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
     });
 
     it("Escape closes a hover-opened menu when focus is outside it and does not reopen", () => {
@@ -202,7 +363,6 @@ describe("NavigationMenu", () => {
 
   describe("keyboard focus stays inside the open dropdown", () => {
     const CLOSE_DELAY_PLUS = 400;
-    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
     it("keeps the panel open and focus on the menuitem after ArrowDown past CLOSE_DELAY", async () => {
       const user = userEvent.setup();
@@ -212,13 +372,21 @@ describe("NavigationMenu", () => {
       await waitFor(() => expect(screen.getByRole("menu")).toBeInTheDocument(), { timeout: 1000 });
 
       await user.keyboard("{ArrowDown}");
-      await act(() => sleep(CLOSE_DELAY_PLUS));
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      await act(() => {
+        vi.advanceTimersByTime(CLOSE_DELAY_PLUS);
+      });
+      vi.useRealTimers();
 
       expect(screen.getByRole("menu")).toBeInTheDocument();
       expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Widgets" }));
 
       await user.keyboard("{ArrowDown}");
-      await act(() => sleep(CLOSE_DELAY_PLUS));
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      await act(() => {
+        vi.advanceTimersByTime(CLOSE_DELAY_PLUS);
+      });
+      vi.useRealTimers();
       expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Gadgets" }));
       await user.keyboard("{Home}");
       expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Widgets" }));

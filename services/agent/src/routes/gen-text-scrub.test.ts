@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { createComponentCallScrubber, type ScrubberOptions } from "./gen-text-scrub.js";
+import {
+  createComponentCallScrubber,
+  createRestatementFilter,
+  type ScrubberOptions,
+} from "./gen-text-scrub.js";
 
 function run(chunks: string[], options?: ScrubberOptions): string {
   const scrub = createComponentCallScrubber(options);
@@ -65,5 +69,159 @@ describe("createComponentCallScrubber", () => {
       "Hello (world). Tuesday(ish) Calendar is nice."
     );
     expect(run(["Hello Calendar(1)"])).toBe("Hello Calendar(1)");
+  });
+});
+
+/** Streams each step's chunks through one filter, a step boundary between steps. */
+function steps(...chunked: string[][]): string[] {
+  const filter = createRestatementFilter();
+  return chunked.map((chunks, i) => {
+    const text = chunks.map((c) => filter.push(c)).join("");
+    return text + (i === chunked.length - 1 ? filter.flush() : filter.endStep());
+  });
+}
+
+// F35 (docs/ui-quality/chat-scenarios-2026-10-24.md): after a tool call the model
+// restated its pre-tool sentence ("…only Monday, October 26 is open…" twice).
+describe("createRestatementFilter", () => {
+  const PRE = "Only Monday, October 26 is open this week.";
+
+  it.each(["**Done.**", "_Done._", 'He said "done."', "(All done.)", "`Done.`"])(
+    "sees a sentence boundary after %s",
+    (lead) => {
+      expect(steps([PRE], [`${lead} ${PRE}`])[1]).toBe(`${lead} `);
+    }
+  );
+
+  it("splits an earlier step's sentences after closing markup", () => {
+    expect(steps([`**Done.** ${PRE}`], [PRE])[1]).toBe("");
+  });
+
+  it.each([
+    ["before", "\n\n", " "],
+    ["after", " ", "\n\n"],
+    ["on both sides of", "\n\n", "\n\n"],
+  ])("keeps one paragraph break %s a dropped sentence", (_where, lead, trail) => {
+    const text = `Here you go.${lead}${PRE}${trail}Bye.`;
+    const expected = lead === " " ? "Here you go. \n\nBye." : "Here you go.\n\nBye.";
+    expect(steps([PRE], [text])[1]).toBe(expected);
+    expect(steps([PRE], [...text])[1]).toBe(expected);
+  });
+
+  it("drops a post-tool sentence that restates the pre-tool one", () => {
+    expect(steps([PRE], [PRE, " Here are the open times."])).toEqual([
+      PRE,
+      "Here are the open times.",
+    ]);
+  });
+
+  it("drops it when the restatement streams in small chunks", () => {
+    const chunks = (PRE + " Pick a time.").match(/.{1,5}/gs)!;
+    expect(steps(["Only Monday, ", "October 26 is open this week."], chunks)).toEqual([
+      PRE,
+      "Pick a time.",
+    ]);
+  });
+
+  it("counts a sentence differing only in trailing punctuation or whitespace", () => {
+    expect(
+      steps([PRE], ["Only Monday,  October 26 is open this week!  ", "Anything else?"])
+    ).toEqual([PRE, "Anything else?"]);
+    expect(
+      steps(["Let me check Monday's open times:"], ["Let me check Monday's open times"])
+    ).toEqual(["Let me check Monday's open times:", ""]);
+  });
+
+  it("keeps two different sentences", () => {
+    expect(steps([PRE], ["Only Tuesday, October 27 is open this week."])).toEqual([
+      PRE,
+      "Only Tuesday, October 27 is open this week.",
+    ]);
+  });
+
+  it("keeps a legitimately repeated short phrase", () => {
+    expect(steps(["Sure thing. Checking now."], ["Sure thing. Monday is open."])).toEqual([
+      "Sure thing. Checking now.",
+      "Sure thing. Monday is open.",
+    ]);
+  });
+
+  it("leaves the output unchanged when there was no pre-tool text", () => {
+    expect(steps([], [PRE, " Pick a time."])).toEqual(["", `${PRE} Pick a time.`]);
+  });
+
+  it("never touches a sentence repeated within one step", () => {
+    expect(steps([`${PRE} ${PRE}`])).toEqual([`${PRE} ${PRE}`]);
+  });
+
+  describe("a restatement after an earlier sentence on the same line", () => {
+    // Trailing whitespace before a dropped final sentence stays; no word is lost.
+    const CASES: readonly (readonly [string, string])[] = [
+      [`Here you go. ${PRE}`, "Here you go. "],
+      [`Pick a time. ${PRE}`, "Pick a time. "],
+      [`Got it, here are the times. ${PRE} Pick one.`, "Got it, here are the times. Pick one."],
+    ];
+
+    it.each(CASES)("drops it whole: %s", (input, expected) => {
+      expect(steps([PRE], [input])).toEqual([PRE, expected]);
+    });
+
+    it.each(CASES)("drops it chunked: %s", (input, expected) => {
+      expect(steps([PRE], input.match(/.{1,5}/gs)!)).toEqual([PRE, expected]);
+    });
+
+    it("keeps a short repeated phrase after a diverged sentence", () => {
+      expect(steps(["Sure thing. Checking now."], ["Okay then. Sure thing."])).toEqual([
+        "Sure thing. Checking now.",
+        "Okay then. Sure thing.",
+      ]);
+    });
+  });
+
+  // #11010: punctuation inside a mid-sentence quote or bracket does not make the
+  // lowercase tail a sentence of its own.
+  it.each([
+    'The sign says "Hurry!" only Monday, October 26 is open this week.',
+    "The banner (new!) only Monday, October 26 is open this week.",
+  ])("keeps a mid-sentence tail: %s", (text) => {
+    expect(steps([PRE], [text])[1]).toBe(text);
+    expect(steps([PRE], [...text])[1]).toBe(text);
+  });
+
+  it("still drops a lowercase repeat after a quote that ends its line", () => {
+    expect(steps([PRE], ['He said "done."\n' + PRE.toLowerCase()])[1]).toBe('He said "done."\n');
+  });
+
+  it("still drops a repeat after a mid-sentence tail ends", () => {
+    const kept = 'The sign says "Hurry!" so book soon. ';
+    expect(steps([PRE], [kept + PRE])[1]).toBe(kept);
+  });
+
+  // #11010: markdown in the earlier sentence must not hide a plain-text repeat.
+  it.each([
+    "Only **Monday, October 26** is open this week.",
+    "**Only Monday, October 26 is open this week.**",
+    "Only _Monday_, October 26 is `open` this week.",
+    "Only ~~Monday~~, October 26 is *open* this week.",
+  ])("drops a plain-text repeat of %s", (earlier) => {
+    expect(steps([earlier], [PRE])[1]).toBe("");
+    expect(steps([earlier], [...PRE])[1]).toBe("");
+  });
+
+  it("still drops a repeat that keeps the same markdown", () => {
+    const marked = "Only **Monday, October 26** is open this week.";
+    expect(steps([marked], [marked])[1]).toBe("");
+  });
+
+  it("keeps underscores inside a word", () => {
+    const text = "Set the guest_count field before saving.";
+    expect(steps(["Set the guestcount field before saving."], [text])[1]).toBe(text);
+  });
+
+  it("releases a sentence that starts like the pre-tool one but diverges", () => {
+    expect(steps([PRE], ["Only Monday, October 26 has a late seating."])).toEqual([
+      PRE,
+      "Only Monday, October 26 has a late seating.",
+    ]);
   });
 });

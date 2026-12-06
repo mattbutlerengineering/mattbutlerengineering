@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { introspectComponents } from "./component-metadata.js";
+import { introspectComponents, type ComponentMetadata } from "./component-metadata.js";
 import { RIALTO_LOCALE_TAGS } from "./lib-entrypoints.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -37,8 +37,16 @@ type ExportsMap = Record<string, string | ExportEntry>;
  *
  * Byte-order comparator (NOT localeCompare) — locale-sensitive sorts
  * diverge between macOS and Linux CI.
+ *
+ * `components` defaults to a fresh `introspectComponents(rootDir)` so every
+ * existing caller is unchanged. A caller that has already parsed the tree —
+ * `scripts/all-artifacts.drift.test.ts` does, in its `beforeAll` — passes it in
+ * instead of paying for a second full TS Compiler API program + typecheck.
  */
-export function buildExportsMap(rootDir: string): ExportsMap {
+export function buildExportsMap(
+  rootDir: string,
+  components: ComponentMetadata[] = introspectComponents(rootDir)
+): ExportsMap {
   const exportsMap: ExportsMap = {};
 
   // Root barrel — preserved for back-compat.
@@ -73,7 +81,6 @@ export function buildExportsMap(rootDir: string): ExportsMap {
   // symbols re-exported into the components barrel (e.g. RialtoProvider,
   // VibeName) whose declaration lives outside src/components/.
   const componentsDir = path.join(rootDir, "src/components");
-  const components = introspectComponents(rootDir);
   const seen = new Set<string>();
   const componentEntries: Array<[string, ExportEntry]> = [];
 

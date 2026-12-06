@@ -39,6 +39,14 @@ function isTimeZone(value: string): boolean {
   }
 }
 
+function isLocale(value: string): boolean {
+  try {
+    return Intl.getCanonicalLocales(value).length === 1;
+  } catch {
+    return false;
+  }
+}
+
 const GenAgentBodySchema = z.object({
   messages: z.array(
     z.object({
@@ -54,6 +62,12 @@ const GenAgentBodySchema = z.object({
     .max(64)
     .refine(isTimeZone, { message: "timeZone must be an IANA time zone" })
     .optional(),
+  /**
+   * The dashboard's BCP 47 locale, for the venue-local date and time reservation
+   * reads carry for the model to quote (#10979). A tag that doesn't fit is
+   * dropped (en-US) rather than refusing the whole message.
+   */
+  locale: z.string().max(16).refine(isLocale).optional().catch(undefined),
   /**
    * The page the chat was opened on, and the record and date it shows (#7924).
    * The app sends them from its URL; a value that doesn't fit is dropped rather
@@ -109,6 +123,9 @@ export const genAgentRoutes = createGenRoute({
   schema: GenAgentBodySchema,
   streamFormat: "ndjson",
   maxSteps: 5,
+  // Chat answers in prose, not a generated UI: the factory default ("no UI
+  // produced") reads like onboarding/form-fill copy here (#11043).
+  noOutputMessage: "I don't have an answer for that yet. Try asking again or rephrasing.",
   getSystemPrompt: genAgentSystemPrompt,
   toMessages: (parsed) =>
     parsed.actionConfirm
@@ -123,8 +140,11 @@ export const genAgentRoutes = createGenRoute({
   // On the armed resend the model re-calls the tool being confirmed; emitting
   // its action_request again would pop a stale confirm dialog in the client for
   // a write this request already executes. Other tools' requests still surface.
+  // A request carrying a field error is the re-ask after invalid edited input: it must reach the client.
   createEventSerializer: (parsed) => (event) =>
-    event.type === "action_request" && event.toolName === parsed.actionConfirm?.toolName
+    event.type === "action_request" &&
+    event.toolName === parsed.actionConfirm?.toolName &&
+    !event.fields?.some((field) => field.error !== undefined)
       ? undefined
       : event,
   getTools: async (request, parsed) => {
@@ -138,6 +158,7 @@ export const genAgentRoutes = createGenRoute({
       confirmedAction: parsed.actionConfirm,
       venueId: parsed.venueId,
       timeZone: parsed.timeZone,
+      locale: parsed.locale,
     });
   },
 });

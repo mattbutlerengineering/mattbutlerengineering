@@ -164,6 +164,8 @@
         "agent-core-build-freshness.mjs",
         "auto-retry-stale.mjs",
         "cap-improvement-log.mjs",
+        "cat-output-guard.mjs",
+        "node-modules-guard.mjs",
         "changeset-hook.mjs",
         "check-hooks-active.mjs",
         "check-skill-references.mjs",

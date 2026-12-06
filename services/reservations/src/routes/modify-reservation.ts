@@ -1,5 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
-import { createProblemDetails, modifyReservationBodyJsonSchema } from "@mbe/types";
+import {
+  createProblemDetails,
+  manageReservationEndpoints,
+  type EndpointRouteGeneric,
+} from "@mbe/types";
+import { registerEndpoint } from "@mbe/service-bootstrap";
 import {
   guardManageState,
   manageProblemDetails,
@@ -10,32 +15,20 @@ import { serializeManagedReservation } from "../services/serializers.js";
 import { guestActor } from "../services/reservation-events.js";
 import { gateProblem } from "../services/assert-bookable.js";
 
-interface ModifyBody {
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  partySize?: number;
-  specialRequests?: string;
-  holdId?: string;
-}
+const modifyEndpoint = manageReservationEndpoints.modify;
 
 const SESSION_ID_HEADER = "x-session-id";
 
 export const modifyReservationRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.patch<{ Body: ModifyBody }>(
-    "/public/v1/reservations/manage",
-    {
-      config: {
-        rateLimit: { max: 10, timeWindow: "1 minute" },
-      },
-      schema: {
-        body: modifyReservationBodyJsonSchema,
-      },
+  registerEndpoint(fastify, modifyEndpoint, {
+    docs: {},
+    config: {
+      rateLimit: { max: 10, timeWindow: "1 minute" },
     },
     // ADR-026 §3.3 item 4: the scope verifies the token, resolves the venue
     // and loads the reservation once; the whole modify flow runs inside that
     // venue's RLS context.
-    manageTokenScoped(
+    handler: manageTokenScoped<EndpointRouteGeneric<typeof modifyEndpoint>>(
       { missing: (reply) => reply.status(404).send(reservationNotFoundProblem()) },
       async (request, reply, { reservation, token }) => {
         const preamble = guardManageState(reservation);
@@ -100,6 +93,6 @@ export const modifyReservationRoutes: FastifyPluginAsync = async (fastify) => {
           },
         });
       }
-    )
-  );
+    ),
+  });
 };

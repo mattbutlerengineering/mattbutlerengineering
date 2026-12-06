@@ -10,12 +10,12 @@ import type { FormPatchOutcome } from "../form-chat/form-chat-stream.js";
  * The walk-in dialog's side of the form chat. Policy only: the dialog hands in its current values
  * and its own setters, and nothing here saves anything.
  *
- * A party size is limited to the 8 the size buttons offer. It may be one no table fits: the dialog
- * then shows its nothing-free caption and the table stays empty. A table must be one that seats the
- * party now, judged against the party the patch lands on.
+ * A party size may be one no table fits: the dialog then shows its nothing-free caption and the
+ * table stays empty. A table must be one that seats the party now, judged against the party the
+ * patch lands on.
  */
 
-const PARTY_SIZES = { min: 1, max: 8 };
+const PARTY_SIZES = { min: 1 };
 
 type Api = Pick<ReturnType<typeof useApiClient>, "guests">;
 
@@ -40,8 +40,8 @@ type Errors = Record<string, string>;
 function partySizeError(data: Record<string, string>, b: WalkInBindings): Errors {
   if (data.partySize === undefined) return {};
   const size = Number(data.partySize);
-  const ok = Number.isInteger(size) && size >= PARTY_SIZES.min && size <= PARTY_SIZES.max;
-  return ok ? {} : { partySize: b.t("formChat.walkIn.partySize", { max: PARTY_SIZES.max }) };
+  const ok = Number.isInteger(size) && size >= PARTY_SIZES.min;
+  return ok ? {} : { partySize: b.t("formChat.walkIn.partySize") };
 }
 
 function tableErrors(

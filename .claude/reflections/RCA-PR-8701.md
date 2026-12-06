@@ -29,3 +29,8 @@ What I could not verify: whether pinning the clock changes any screenshot shared
 
 - One gotcha added (`.claude/rules/gotchas.md` § CI): before reverting for a red main, compare the failing jobs with the diff's files.
 - Re-land the #8701 change (reopen #8683) once the `Dependency Sync` ETARGET and the `briefing-375x812` baseline are handled separately; confirm `visual.spec.ts` snapshots do not move with it.
+
+## Verification 2026-12-05 (monthly review, #10906)
+
+"#8683 is unfixed" is stale: #8683 was closed as completed on 2026-11-18. #8701 was not re-landed
+in the history of `fold-budget.spec.ts`; a later Timeline failure was fixed by #9109 and #9120.

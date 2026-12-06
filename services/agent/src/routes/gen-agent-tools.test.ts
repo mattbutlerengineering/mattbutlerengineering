@@ -1163,7 +1163,7 @@ describe("createAgentTools", () => {
       );
 
       expect(api.reservations.create).not.toHaveBeenCalled();
-      expect(result).toEqual({ error: expect.stringContaining("invalid") });
+      expect(result).toMatchObject({ error: expect.stringContaining("invalid") });
     });
 
     it("read tools are unaffected by the gate", async () => {
@@ -1500,28 +1500,36 @@ describe("createAgentTools", () => {
       const reservation = { id: "r1", status: "CONFIRMED", startTime: "2026-05-18T19:30:00.000Z" };
       api.reservations.list.mockResolvedValue(page([reservation]));
       const result = await run("list_today_reservations", { date: "2026-05-18" }, LA);
-      expect(result).toEqual({ reservations: [{ ...reservation, localTime: "12:30" }] });
+      expect(result).toEqual({
+        reservations: [{ ...reservation, localTime: "12:30", localDateTime: expect.any(String) }],
+      });
     });
 
     it("uses UTC when no time zone is given", async () => {
       const reservation = { id: "r1", startTime: "2026-05-18T19:30:00.000Z" };
       api.reservations.list.mockResolvedValue(page([reservation]));
       const result = await run("list_today_reservations", { date: "2026-05-18" });
-      expect(result).toEqual({ reservations: [{ ...reservation, localTime: "19:30" }] });
+      expect(result).toEqual({
+        reservations: [{ ...reservation, localTime: "19:30", localDateTime: expect.any(String) }],
+      });
     });
 
     it("gives the venue's clock time across a UTC date boundary", async () => {
       const reservation = { id: "r1", guestName: "Smith", startTime: ACROSS_MIDNIGHT };
       api.reservations.list.mockResolvedValue(page([reservation]));
       const result = await run("lookup_reservation", { date: "2026-05-18" }, LA);
-      expect(result).toEqual({ reservations: [{ ...reservation, localTime: "19:30" }] });
+      expect(result).toEqual({
+        reservations: [{ ...reservation, localTime: "19:30", localDateTime: expect.any(String) }],
+      });
     });
 
     it("writes midnight as 00:00, never 24:00", async () => {
       const reservation = { id: "r1", startTime: "2026-05-18T00:00:00.000Z" };
       api.reservations.list.mockResolvedValue(page([reservation]));
       const result = await run("list_today_reservations", { date: "2026-05-18" });
-      expect(result).toEqual({ reservations: [{ ...reservation, localTime: "00:00" }] });
+      expect(result).toEqual({
+        reservations: [{ ...reservation, localTime: "00:00", localDateTime: expect.any(String) }],
+      });
     });
 
     it("lookup_reservation by guest name adds localTime to the merged rows", async () => {
@@ -1529,7 +1537,9 @@ describe("createAgentTools", () => {
       api.reservations.list.mockResolvedValue(page([reservation]));
       api.guests.search.mockResolvedValue({ data: [{ id: "g1" }] });
       const result = await run("lookup_reservation", { guestName: "smith" }, LA);
-      expect(result).toEqual({ reservations: [{ ...reservation, localTime: "19:30" }] });
+      expect(result).toEqual({
+        reservations: [{ ...reservation, localTime: "19:30", localDateTime: expect.any(String) }],
+      });
     });
 
     describe("rows spanning several venue-local dates", () => {
@@ -1540,8 +1550,8 @@ describe("createAgentTools", () => {
         const result = await run("lookup_reservation", {}, LA);
         expect(result).toEqual({
           reservations: [
-            { ...a, localTime: "2026-10-16 09:26" },
-            { ...b, localTime: "2026-11-03 21:15" },
+            { ...a, localTime: "2026-10-16 09:26", localDateTime: expect.any(String) },
+            { ...b, localTime: "2026-11-03 21:15", localDateTime: expect.any(String) },
           ],
         });
       });
@@ -1564,8 +1574,8 @@ describe("createAgentTools", () => {
         const result = await run("lookup_reservation", {}, LA);
         expect(result).toEqual({
           reservations: [
-            { ...a, localTime: "09:26" },
-            { ...b, localTime: "19:15" },
+            { ...a, localTime: "09:26", localDateTime: expect.any(String) },
+            { ...b, localTime: "19:15", localDateTime: expect.any(String) },
           ],
         });
       });
@@ -1597,6 +1607,102 @@ describe("createAgentTools", () => {
       expect((result as { reservations: object[] }).reservations[0]).not.toHaveProperty(
         "localTime"
       );
+    });
+  });
+
+  describe("localDateTime on reservation reads (#10979)", () => {
+    function page<T>(data: T[]) {
+      return { data, total: data.length, page: 1, limit: 50, totalPages: 1, hasMore: false };
+    }
+
+    async function rows(
+      name: string,
+      data: object[],
+      options: { timeZone?: string; locale?: string } = {}
+    ) {
+      api.reservations.list.mockResolvedValue(page(data));
+      const tools = createAgentTools(log, api as never, { venueId: "v1", ...options });
+      const input = { date: "2026-05-18" };
+      const result = (await tools[name]!.execute!(input as never, toolCtx)) as {
+        reservations: Record<string, unknown>[];
+      };
+      return result.reservations;
+    }
+
+    /** ICU separates the time from AM/PM with a narrow no-break space. */
+    const plain = (value: unknown) => String(value).replace(/\s/g, " ");
+
+    it("adds a venue-local date and time beside the raw startTime", async () => {
+      const startTime = "2026-11-04T05:15:00.000Z"; // Nov 3, 21:15 in Los Angeles
+      const [row] = await rows("list_today_reservations", [{ id: "r1", startTime }], {
+        timeZone: "America/Los_Angeles",
+        locale: "en-US",
+      });
+      expect(row!["startTime"]).toBe(startTime);
+      expect(plain(row!["localDateTime"])).toBe("Tue, Nov 3, 9:15 PM");
+    });
+
+    it("lookup_reservation carries it too", async () => {
+      const [row] = await rows(
+        "lookup_reservation",
+        [{ id: "r1", startTime: "2026-11-04T05:15:00.000Z" }],
+        { timeZone: "America/Los_Angeles", locale: "en-US" }
+      );
+      expect(plain(row!["localDateTime"])).toBe("Tue, Nov 3, 9:15 PM");
+    });
+
+    it("formats venue-local midnight in the venue zone, not UTC (fr-CA)", async () => {
+      // 04:00Z on Nov 1 is midnight in Toronto (EDT, UTC-4).
+      const [row] = await rows(
+        "list_today_reservations",
+        [{ id: "r1", startTime: "2026-11-01T04:00:00.000Z" }],
+        { timeZone: "America/Toronto", locale: "fr-CA" }
+      );
+      expect(plain(row!["localDateTime"])).toBe("dim. 1 nov., 0 h 00");
+    });
+
+    it("keeps the last day of the month in the venue zone (es-MX)", async () => {
+      // 05:30Z on Nov 1 is 23:30 on Oct 31 in Mexico City (UTC-6).
+      const [row] = await rows(
+        "list_today_reservations",
+        [{ id: "r1", startTime: "2026-11-01T05:30:00.000Z" }],
+        { timeZone: "America/Mexico_City", locale: "es-MX" }
+      );
+      expect(plain(row!["localDateTime"])).toBe("sáb 31 de oct, 11:30 p.m.");
+    });
+
+    it("defaults to en-US when no locale is given", async () => {
+      const [row] = await rows("list_today_reservations", [
+        { id: "r1", startTime: "2026-05-18T19:30:00.000Z" },
+      ]);
+      expect(plain(row!["localDateTime"])).toBe("Mon, May 18, 7:30 PM");
+    });
+
+    it("falls back to en-US for a locale the runtime rejects", async () => {
+      const [row] = await rows(
+        "list_today_reservations",
+        [{ id: "r1", startTime: "2026-05-18T19:30:00.000Z" }],
+        { locale: "not a locale!" }
+      );
+      expect(plain(row!["localDateTime"])).toBe("Mon, May 18, 7:30 PM");
+    });
+
+    it("omits it for an unparseable time or unknown zone without failing", async () => {
+      const [bad] = await rows("list_today_reservations", [{ id: "r1", startTime: "soon" }]);
+      expect(bad).not.toHaveProperty("localDateTime");
+      const [zoneless] = await rows(
+        "list_today_reservations",
+        [{ id: "r1", startTime: "2026-05-18T19:30:00.000Z" }],
+        { timeZone: "Not/AZone" }
+      );
+      expect(zoneless).not.toHaveProperty("localDateTime");
+    });
+
+    it("an empty list yields no rows and no error", async () => {
+      api.reservations.list.mockResolvedValue(page([]));
+      const tools = createAgentTools(log, api as never, { venueId: "v1", locale: "fr-CA" });
+      const result = await tools.list_today_reservations!.execute!({} as never, toolCtx);
+      expect(result).toEqual({ reservations: [] });
     });
   });
 });

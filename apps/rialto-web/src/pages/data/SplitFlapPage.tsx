@@ -16,12 +16,13 @@ function ArrivalsBoard() {
         size="lg"
         aria-label={`Flight status: ${status.toLowerCase()}`}
       />
-      <Stack direction="row" gap="xs" wrap>
+      <Stack direction="row" gap="xs" wrap role="group" aria-label="Arrival status">
         {ARRIVAL_STATUSES.map((s) => (
           <Button
             key={s}
             variant={s === status ? "primary" : "secondary"}
             size="sm"
+            aria-pressed={s === status}
             onClick={() => setStatus(s)}
           >
             {s}

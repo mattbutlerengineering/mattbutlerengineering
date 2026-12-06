@@ -1,4 +1,12 @@
-import { useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import {
   Alert,
   Badge,
@@ -107,7 +115,11 @@ export function validatePayment(
   const expiry = payment.expiry.trim();
   if (!EXPIRY_PATTERN.test(expiry)) errors.expiry = "Enter expiry as MM/YY";
   else if (isCardExpiryPast(expiry, now)) errors.expiry = "Expiry date is in the past";
-  if (!/^\d{3,4}$/.test(payment.cvc)) errors.cvc = "Enter a 3 or 4-digit security code";
+  // Surrounding whitespace only. A security code has no internal spaces, unlike
+  // the card number, which is grouped and has every space stripped above.
+  if (!/^\d{3,4}$/.test(payment.cvc.trim())) {
+    errors.cvc = "Enter a 3 or 4-digit security code";
+  }
   return errors;
 }
 
@@ -193,9 +205,10 @@ function OrderSummary() {
 interface SuccessPanelProps {
   amount: string;
   onReset: () => void;
+  resultRef: Ref<HTMLElement>;
 }
 
-function SuccessPanel({ amount, onReset }: SuccessPanelProps) {
+function SuccessPanel({ amount, onReset, resultRef }: SuccessPanelProps) {
   return (
     <Stack gap="md">
       <div className={styles.statusRegion} role="status">
@@ -203,7 +216,13 @@ function SuccessPanel({ amount, onReset }: SuccessPanelProps) {
           Payment received
         </Badge>
       </div>
-      <Text variant="display" as="h2">
+      <Text
+        variant="display"
+        as="h2"
+        ref={resultRef}
+        tabIndex={-1}
+        className={styles.resultHeading}
+      >
         You&apos;re all set
       </Text>
       <Text variant="body" color="secondary">
@@ -225,9 +244,18 @@ interface PaymentFormProps {
   total: string;
   onChange: (patch: Partial<PaymentDetails>) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  resultRef: Ref<HTMLDivElement>;
 }
 
-function PaymentForm({ payment, errors, status, total, onChange, onSubmit }: PaymentFormProps) {
+function PaymentForm({
+  payment,
+  errors,
+  status,
+  total,
+  onChange,
+  onSubmit,
+  resultRef,
+}: PaymentFormProps) {
   const field = (key: keyof PaymentDetails) => (event: ChangeEvent<HTMLInputElement>) =>
     onChange({ [key]: event.target.value });
 
@@ -235,9 +263,11 @@ function PaymentForm({ payment, errors, status, total, onChange, onSubmit }: Pay
     <form onSubmit={onSubmit}>
       <Stack gap="md">
         {status === "error" && (
-          <Alert variant="error" title="Payment declined">
-            Your card was declined. Check the details and try again — nothing was charged.
-          </Alert>
+          <div ref={resultRef} tabIndex={-1} className={styles.resultTarget}>
+            <Alert variant="error" title="Payment declined">
+              Your card was declined. Check the details and try again — nothing was charged.
+            </Alert>
+          </div>
         )}
         <Input
           label="Name on card"
@@ -298,6 +328,23 @@ export function CheckoutExamplePage() {
   const [payment, setPayment] = useState<PaymentDetails>(EMPTY_PAYMENT);
   const [errors, setErrors] = useState<PaymentFieldErrors>({});
   const [status, setStatus] = useState<CheckoutStatus>("idle");
+  const successHeadingRef = useRef<HTMLElement>(null);
+  const declinePanelRef = useRef<HTMLDivElement>(null);
+  const announcedStatusRef = useRef(status);
+
+  // Pay is disabled while the charge is pending — browsers move focus to
+  // document.body when the focused control is disabled — and the button
+  // unmounts when success replaces the form. Move focus to the result once
+  // it is on screen: the success heading, or the decline panel. The refs
+  // start in sync, so the first render is left alone, and a failed
+  // validation (status stays "idle") does not take focus off Pay.
+  // preventScroll keeps a pointer click from jumping the page to the result.
+  useEffect(() => {
+    if (announcedStatusRef.current === status) return;
+    announcedStatusRef.current = status;
+    if (status === "success") successHeadingRef.current?.focus({ preventScroll: true });
+    else if (status === "error") declinePanelRef.current?.focus({ preventScroll: true });
+  }, [status]);
 
   const total = totalCents(ORDER_LINE_ITEMS);
 
@@ -336,7 +383,11 @@ export function CheckoutExamplePage() {
           <OrderSummary />
           <Card title="Payment details" headingLevel={2}>
             {status === "success" ? (
-              <SuccessPanel amount={formatMoney(total)} onReset={handleReset} />
+              <SuccessPanel
+                amount={formatMoney(total)}
+                onReset={handleReset}
+                resultRef={successHeadingRef}
+              />
             ) : (
               <PaymentForm
                 payment={payment}
@@ -345,6 +396,7 @@ export function CheckoutExamplePage() {
                 total={formatMoney(total)}
                 onChange={patchPayment}
                 onSubmit={handleSubmit}
+                resultRef={declinePanelRef}
               />
             )}
           </Card>

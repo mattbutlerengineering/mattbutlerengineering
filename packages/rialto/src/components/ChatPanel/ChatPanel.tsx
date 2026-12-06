@@ -1,4 +1,15 @@
-import { forwardRef, useState, useCallback, useEffect, useRef, type KeyboardEvent } from "react";
+import {
+  forwardRef,
+  Fragment,
+  useState,
+  useCallback,
+  useEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { ProposalCard } from "./ProposalCard.js";
+import { ResourceCard } from "./ResourceCard.js";
 import { Drawer } from "../Drawer/Drawer.js";
 import { useChatStream, type ChatStreamFn } from "./useChatStream.js";
 import type { DomainContext } from "./types.js";
@@ -111,6 +122,8 @@ export interface ChatPanelProps {
    * its id). Defaults to the tool name and raw input.
    */
   describeAction?: (action: PendingAction) => ActionDescription;
+  /** The resource sticker shown on a proposal or resource card. */
+  resourceIcon?: (action: PendingAction) => ReactNode;
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -125,6 +138,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     requestContext,
     suggestions,
     describeAction = describeRawAction,
+    resourceIcon,
   },
   ref
 ) {
@@ -134,6 +148,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     isStreaming,
     error,
     pendingAction,
+    proposals,
+    saved,
     activeTool,
     permissionDenials,
     send,
@@ -157,7 +173,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   useEffect(() => {
     const log = messagesRef.current;
     log?.scrollTo?.({ top: log.scrollHeight, behavior: reduced ? "auto" : "smooth" });
-  }, [messages, activeTool, pendingAction, error, reduced]);
+  }, [messages, activeTool, pendingAction, proposals.length, saved.length, error, reduced]);
 
   const awaitingReply = isStreaming && !activeTool && messages.at(-1)?.role !== "assistant";
   const showSuggestions = messages.length === 0 && !isStreaming && (suggestions?.length ?? 0) > 0;
@@ -198,17 +214,42 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           </div>
         )}
         {messages.map((msg, i) => (
-          <div
-            key={i}
-            className={msg.role === "user" ? styles.userMessage : styles.assistantMessage}
-          >
-            {msg.content && <span className={styles.messageText}>{msg.content}</span>}
-            {msg.note && <span className={styles.messageNote}>{msg.note}</span>}
-            {msg.elements && msg.elements.length > 0 && (
-              <div className={styles.elements} data-testid="chat-elements">
-                {renderElements(msg.elements, registry)}
-              </div>
-            )}
+          <Fragment key={i}>
+            <div className={msg.role === "user" ? styles.userMessage : styles.assistantMessage}>
+              {msg.content && <span className={styles.messageText}>{msg.content}</span>}
+              {msg.note && <span className={styles.messageNote}>{msg.note}</span>}
+              {msg.elements && msg.elements.length > 0 && (
+                <div className={styles.elements} data-testid="chat-elements">
+                  {renderElements(msg.elements, registry)}
+                </div>
+              )}
+            </div>
+            {saved
+              .filter(({ after }) => after === i + 1)
+              .map(({ action }) => (
+                <div key={action.actionId} className={styles.card}>
+                  <ResourceCard
+                    title={describeAction(action).title}
+                    fields={action.fields}
+                    icon={resourceIcon?.(action)}
+                  />
+                </div>
+              ))}
+          </Fragment>
+        ))}
+        {proposals.map(({ action, formError }) => (
+          <div key={action.actionId} className={styles.card}>
+            <ProposalCard
+              title={describeAction(action).title}
+              fields={action.fields ?? []}
+              icon={resourceIcon?.(action)}
+              formError={formError}
+              pending={isStreaming}
+              // `pending` rises in this click (confirmAction sets it before awaiting) and falls
+              // when the reply ends, which re-arms Confirm even after an identical failure.
+              onConfirm={(values) => void confirmAction(action.actionId, values)}
+              onCancel={() => cancelAction(action.actionId)}
+            />
           </div>
         ))}
         {awaitingReply && (
@@ -242,7 +283,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           </div>
         )}
       </div>
-      {pendingAction && (
+      {pendingAction && !pendingAction.fields && (
         <div className={styles.confirmBar} role="alert">
           {(() => {
             const description = describeAction(pendingAction);
@@ -262,14 +303,16 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           <div className={styles.confirmActions}>
             <button
               className={styles.confirmButton}
-              onClick={confirmAction}
+              onClick={() => void confirmAction()}
+              // Confirming now would abort the write or reply in flight.
+              disabled={isStreaming}
               aria-label={t.confirmAction}
             >
               {t.confirm}
             </button>
             <button
               className={styles.cancelButton}
-              onClick={cancelAction}
+              onClick={() => cancelAction()}
               aria-label={t.cancelAction}
             >
               {t.cancel}

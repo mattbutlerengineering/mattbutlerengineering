@@ -40,7 +40,9 @@ export interface NavItem {
 /**
  * Horizontal dropdown navigation bar for top-level site navigation.
  * Dropdowns open on hover with a short delay and close when the pointer leaves.
- * Supports keyboard navigation (Arrow keys, Home, End, Escape) inside open panels.
+ * A click opens a closed menu. Hover often opens it while the pointer is
+ * still travelling in, and that click keeps it open; the next click closes
+ * it. Keyboard (Enter, Space, arrows, Home, End, Escape) toggles on its own.
  *
  * @example
  * <NavigationMenu
@@ -100,18 +102,44 @@ function NavTrigger({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const skipFocusOpen = useRef(false);
   const focusFirstOnOpenRef = useRef(false);
+  // True after a click has opened (or claimed) this menu, so the next click
+  // closes it. A hover-open leaves it false: the click that follows the
+  // pointer moving onto the trigger is the open, not a toggle shut.
+  const pinnedByClickRef = useRef(false);
+  const openedFromHoverRef = useRef(false);
   const isOpen = openId === item.label;
+  const isOpenRef = useRef(isOpen);
 
   const hasChildren = item.children && item.children.length > 0;
 
-  const startOpen = () => {
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+    if (!isOpen) {
+      pinnedByClickRef.current = false;
+      openedFromHoverRef.current = false;
+    }
+  }, [isOpen]);
+
+  const armOpen = (fromHover: boolean) => {
     clearTimeout(closeTimeout.current);
-    openTimeout.current = setTimeout(() => onOpen(item.label), OPEN_DELAY);
+    clearTimeout(openTimeout.current);
+    openTimeout.current = setTimeout(() => {
+      // A focus timer, or a hover timer that loses to a menu already open,
+      // must not mark the next click as "the pointer just opened this".
+      if (fromHover && !isOpenRef.current) openedFromHoverRef.current = true;
+      onOpen(item.label);
+    }, OPEN_DELAY);
   };
+
+  const startOpen = () => armOpen(false);
 
   const startClose = () => {
     clearTimeout(openTimeout.current);
-    closeTimeout.current = setTimeout(onClose, CLOSE_DELAY);
+    closeTimeout.current = setTimeout(() => {
+      // Blur and pointer-leave both schedule this. Another trigger may have
+      // opened in the delay; closing then would undo the click that opened it.
+      if (isOpenRef.current) onClose();
+    }, CLOSE_DELAY);
   };
 
   const cancelClose = () => {
@@ -188,12 +216,22 @@ function NavTrigger({
   const closeFromTrigger = () => {
     clearTimeout(openTimeout.current);
     clearTimeout(closeTimeout.current);
+    pinnedByClickRef.current = false;
+    openedFromHoverRef.current = false;
     onClose();
   };
 
   const handleTriggerClick = () => {
-    if (isOpen) closeFromTrigger();
-    else openImmediately();
+    // Hover opens during the pointer travel of a click, and mousedown focuses
+    // the trigger before click. Closing here made one click leave the menu
+    // shut. Keep a hover-opened menu open and let the following click close.
+    if (isOpen && (pinnedByClickRef.current || !openedFromHoverRef.current)) {
+      closeFromTrigger();
+      return;
+    }
+    pinnedByClickRef.current = true;
+    openedFromHoverRef.current = false;
+    openImmediately();
   };
 
   const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -201,7 +239,8 @@ function NavTrigger({
       // preventDefault suppresses the native click so keyboard activation
       // toggles once instead of opening and immediately closing.
       e.preventDefault();
-      handleTriggerClick();
+      if (isOpen) closeFromTrigger();
+      else openImmediately();
       return;
     }
     if (!isOpen && e.key === "ArrowDown") {
@@ -230,7 +269,11 @@ function NavTrigger({
   }
 
   return (
-    <div className={styles.triggerWrapper} onMouseEnter={startOpen} onMouseLeave={startClose}>
+    <div
+      className={styles.triggerWrapper}
+      onMouseEnter={() => armOpen(true)}
+      onMouseLeave={startClose}
+    >
       <button
         ref={triggerRef}
         type="button"

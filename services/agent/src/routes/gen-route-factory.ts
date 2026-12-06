@@ -8,12 +8,13 @@ import type { z } from "zod";
 import {
   GEN_PROVIDER,
   GEN_MODEL_ID,
+  GEN_MODELS,
   GEN_MAX_OUTPUT_TOKENS,
   logGenCost,
   applyStreamHeaders,
 } from "./gen-stream.js";
 import { createSanitizedStream } from "@mbe/agent-core";
-import { createGenRunner, genRunnerSystemPrompt } from "./gen-runner.js";
+import { createGenRunner, genRunnerSystemPrompt, GEN_WRITE_TOOLS } from "./gen-runner.js";
 import {
   genCostMicroUsd,
   getGenDailyCeilingUsd,
@@ -72,6 +73,13 @@ export interface GenRouteConfig<TSchema extends z.ZodType> {
   readonly preflight?: (request: FastifyRequest, parsed: z.infer<TSchema>) => unknown[] | undefined;
   /** Called with each run's charged cost (actual, or worst case for a failed run). */
   readonly onRunCost?: (request: FastifyRequest, costMicroUsd: number) => void;
+  /**
+   * ndjson only: client-visible copy for the zero-output guard (replaces the
+   * default "Generation finished without a UI" line, which reads as
+   * UI-generation copy and does not fit a route that answers in prose, e.g.
+   * chat — #11043).
+   */
+  readonly noOutputMessage?: string;
   readonly getTools: (
     request: FastifyRequest,
     parsed: z.infer<TSchema>
@@ -92,15 +100,57 @@ function emptyOutputError(): Error & { statusCode: number } {
   return toError(new Error("Generation completed with no output"));
 }
 
-/** Client-visible copy for a run that already flushed keepalive bytes. Upstream text stays server-side. */
-function generationFailureMessage(err: unknown): string {
+const UNSURE_SAVE_MESSAGE =
+  "I couldn't confirm that change was saved. It may have been saved, so check before trying again.";
+
+/** No-output error for a run whose write could not confirm its save: warn instead of inviting a retry. */
+function unsureSaveError(): Error & { statusCode: number } {
+  return toError(new Error("Generation completed with no output: unconfirmed write"));
+}
+
+/**
+ * True for an event the user actually sees once the run ends: text, a
+ * rendered element, a pending confirmation, a validated patch, or a denial.
+ * `tool_status` only drives a transient "running" spinner EXCEPT for a write
+ * tool's own successful completion: that write already mutated state, so the
+ * client must be able to proceed (e.g. navigate) even with no closing
+ * sentence — treating it as "no output" would both mislabel an already-saved
+ * change as failed and invite a retry that double-submits it (#11043). A read
+ * tool's `tool_status` never carries that risk (nothing was saved), so a run
+ * whose only events are read tool_status lines still counts as no output.
+ */
+function isVisibleGenEvent(event: GenStreamEvent): boolean {
+  switch (event.type) {
+    case "text":
+      return event.content.length > 0;
+    case "element":
+    case "action_request":
+    case "onboarding_patch":
+    case "form_patch":
+    case "permission_denied":
+      return true;
+    case "tool_status":
+      return event.status === "complete" && !event.failed && GEN_WRITE_TOOLS.has(event.tool);
+    default:
+      return false;
+  }
+}
+
+/**
+ * Client-visible copy for a run that already flushed keepalive bytes.
+ * Upstream text stays server-side. `noOutputOverride` lets a route (e.g.
+ * chat, which answers in prose rather than generating a UI) replace the
+ * default "no UI" copy with wording that fits its own failure mode (#11043).
+ */
+function generationFailureMessage(err: unknown, noOutputOverride?: string): string {
   const cause = err instanceof Error && err.cause instanceof Error ? err.cause.message : "";
   const text = `${err instanceof Error ? err.message : ""} ${cause}`;
   if (text.includes("maxOutputTokens")) {
     return "This UI is too large to generate in one pass. Try fewer fields, then generate again.";
   }
+  if (text.includes("unconfirmed write")) return UNSURE_SAVE_MESSAGE;
   if (text.includes("no output")) {
-    return "Generation finished without a UI. Try a simpler description.";
+    return noOutputOverride ?? "Generation finished without a UI. Try a simpler description.";
   }
   const status = upstreamStatus(err);
   if (status === 429 || status === 503 || status === 529) {
@@ -109,13 +159,15 @@ function generationFailureMessage(err: unknown): string {
   return "Generation failed before a UI came back. Your prompt is still here — try again.";
 }
 
-/** HTTP status of the upstream model call, read from the error or its cause. */
+/** HTTP status of the upstream model call, read from the error, its cause, or a retry error's lastError. */
 function upstreamStatus(err: unknown): number | undefined {
-  for (let e: unknown = err, i = 0; e instanceof Error && i < 3; e = e.cause, i++) {
-    const r = e as Error & { statusCode?: unknown; status?: unknown };
+  for (let e: unknown = err, i = 0; e instanceof Error && i < 4; i++) {
+    const r = e as Error & { statusCode?: unknown; status?: unknown; lastError?: unknown };
     const code = r.statusCode ?? r.status;
     // toError's own 502 is ours, not the upstream's.
     if (typeof code === "number" && e.message !== "Generation failed upstream") return code;
+    // ai's AI_RetryError carries the final attempt's error here, with no cause.
+    e = r.lastError instanceof Error ? r.lastError : e.cause;
   }
   return undefined;
 }
@@ -331,37 +383,82 @@ export function createGenRoute<TSchema extends z.ZodType>(
             label: costLogLabel,
             telemetry: telemetry(finishReason),
           });
-          const failedCost = failedGenCostMicroUsd();
+          const failedCost = failedGenCostMicroUsd(activeProvider);
           config.onRunCost?.(request, failedCost);
           await trackGenSpend(failedCost, request.log);
         };
         // Fired when the client disconnects (the response stream is cancelled),
         // so the model call stops instead of spending tokens nobody will read.
         const clientGone = new AbortController();
-        const runner = createGenRunner({
-          systemPrompt,
-          provider: GEN_PROVIDER,
-          modelId: GEN_MODEL_ID,
-          maxOutputTokens: GEN_MAX_OUTPUT_TOKENS,
-          maxSteps,
-          toolChoice: config.toolChoice,
-          failOnToolError: config.failOnToolError,
-          onFinish: async ({ usage, providerMetadata, finishReason }) => {
-            // Already charged the worst case (aborted or failed first): never charge twice.
-            if (usageReported) return;
-            logGenCost(request.log, {
-              userId: request.user?.id,
-              usage,
-              providerMetadata,
-              label: costLogLabel,
-              telemetry: telemetry(finishReason ?? "unknown"),
-            });
-            usageReported = true;
-            const costMicroUsd = genCostMicroUsd(usage, providerMetadata);
-            config.onRunCost?.(request, costMicroUsd);
-            await trackGenSpend(costMicroUsd, request.log);
+        let activeProvider = GEN_PROVIDER;
+        const fallbackProvider =
+          GEN_PROVIDER === "anthropic" && process.env.GEMINI_API_KEY?.trim() ? "google" : undefined;
+        const makeRunner = (provider: typeof GEN_PROVIDER | "google", modelId: string) => {
+          let attemptUsageReported = false;
+          return createGenRunner({
+            systemPrompt,
+            provider,
+            modelId,
+            maxOutputTokens: GEN_MAX_OUTPUT_TOKENS,
+            maxSteps,
+            toolChoice: config.toolChoice,
+            failOnToolError: config.failOnToolError,
+            onFinish: async ({ usage, providerMetadata, finishReason }) => {
+              // Each provider attempt is billed independently, including a failed primary.
+              if (attemptUsageReported) return;
+              attemptUsageReported = true;
+              usageReported = true;
+              logGenCost(request.log, {
+                userId: request.user?.id,
+                usage,
+                providerMetadata,
+                label: costLogLabel,
+                telemetry: telemetry(finishReason ?? "unknown"),
+              });
+              const costMicroUsd = genCostMicroUsd(usage, providerMetadata, provider);
+              config.onRunCost?.(request, costMicroUsd);
+              await trackGenSpend(costMicroUsd, request.log);
+            },
+          });
+        };
+        const primaryRunner = makeRunner(GEN_PROVIDER, GEN_MODEL_ID);
+        const fallbackRunner = fallbackProvider
+          ? makeRunner(fallbackProvider, GEN_MODELS[fallbackProvider])
+          : undefined;
+        const runner = {
+          async run(
+            inputMessages: typeof messages,
+            inputTools: typeof tools,
+            onEvent: (event: GenStreamEvent) => Promise<void>,
+            signal?: AbortSignal
+          ) {
+            let emittedEvent = false;
+            const trackEvent: (event: GenStreamEvent) => Promise<void> = async (event) => {
+              emittedEvent = true;
+              await onEvent(event);
+            };
+            activeProvider = GEN_PROVIDER;
+            try {
+              await primaryRunner.run(inputMessages, inputTools, trackEvent, signal);
+            } catch (err) {
+              if (!fallbackRunner || emittedEvent || signal?.aborted) throw err;
+              if (!usageReported) {
+                // The failed primary may have consumed tokens without an onFinish callback.
+                const failedCost = failedGenCostMicroUsd(GEN_PROVIDER);
+                config.onRunCost?.(request, failedCost);
+                await trackGenSpend(failedCost, request.log);
+              }
+              activeProvider = fallbackProvider!;
+              // A primary onFinish without output must not suppress charging the fallback attempt.
+              usageReported = false;
+              request.log.warn(
+                { err, primaryProvider: GEN_PROVIDER, fallbackProvider },
+                "gen primary failed before first event; trying fallback"
+              );
+              await fallbackRunner.run(inputMessages, inputTools, trackEvent, signal);
+            }
           },
-        });
+        };
 
         applyStreamHeaders(reply, contentType);
 
@@ -421,6 +518,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
         const ndjsonStream = new ReadableStream({
           async start(controller) {
             let emitted = false;
+            let unsureSave = false;
             let sent = false;
             const lines: unknown[] = [];
             const write = (bytes: Uint8Array) => {
@@ -451,7 +549,8 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 async (event) => {
                   const line = serializeEvent(event);
                   if (line === undefined) return;
-                  emitted = true;
+                  if (isVisibleGenEvent(event)) emitted = true;
+                  if (event.type === "tool_status" && event.unsure) unsureSave = true;
                   markEmitted();
                   lines.push(line);
                   write(encoder.encode(JSON.stringify(line) + "\n"));
@@ -463,7 +562,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 await chargeIfUnreported("aborted");
                 return;
               }
-              if (!emitted) throw emptyOutputError();
+              if (!emitted) throw unsureSave ? unsureSaveError() : emptyOutputError();
               // Only a run that finished cleanly reaches here: errors and the
               // maxOutputTokens truncation both throw out of runner.run above.
               if (cacheKey) {
@@ -480,7 +579,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
               request.log.error(
                 {
                   err,
-                  provider: GEN_PROVIDER,
+                  provider: activeProvider,
                   step: elementCount === 0 ? "before-first-event" : `after-${elementCount}-events`,
                   errorClass: innermostErrorClass(err),
                   upstreamStatus: upstreamStatus(err),
@@ -494,7 +593,11 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 controller.error(toError(err));
                 return;
               }
-              end(JSON.stringify({ $genError: generationFailureMessage(err) }) + "\n");
+              end(
+                JSON.stringify({
+                  $genError: generationFailureMessage(err, config.noOutputMessage),
+                }) + "\n"
+              );
             } finally {
               clearInterval(pulse);
             }

@@ -109,6 +109,7 @@ import Fastify from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import { requireAuth } from "@mbe/auth/fastify";
 import { createGenRoute } from "./gen-route-factory.js";
+import type { GenStreamEvent } from "./gen-runner.js";
 import { logGenCost } from "./gen-stream.js";
 import { getCachedSpec, putCachedSpec } from "../services/gen-spec-cache.js";
 import {
@@ -147,6 +148,7 @@ describe("createGenRoute factory", () => {
   afterEach(async () => {
     await app?.close();
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
   });
 
   describe("parsing and validation", () => {
@@ -460,6 +462,87 @@ describe("createGenRoute factory", () => {
       expect(response.body).toMatch(/busy/i);
       expect(response.body).not.toContain("Overloaded");
     });
+
+    it("reads a retried 429 from AI_RetryError.lastError", async () => {
+      const lastError = Object.assign(new Error("Rate limited"), {
+        name: "AI_APICallError",
+        statusCode: 429,
+      });
+      const retryError = Object.assign(new Error("Failed after 3 attempts"), {
+        name: "AI_RetryError",
+        lastError,
+      });
+      const { response, logLines } = await runFailing(retryError);
+      expect(response.body).toMatch(/busy/i);
+      expect(logLines.find((l) => l.msg === "gen stream failed")).toMatchObject({
+        upstreamStatus: 429,
+      });
+    });
+  });
+
+  describe("Gemini fallback", () => {
+    beforeEach(async () => {
+      vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.chat,
+          costLogLabel: "test-chat cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 1,
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+    });
+
+    it("retries with Gemini when Anthropic fails before emitting a chat event", async () => {
+      vi.mocked(streamText)
+        .mockReturnValueOnce({
+          fullStream: mockStream([
+            { type: "error", error: Object.assign(new Error("Overloaded"), { statusCode: 529 }) },
+          ]),
+        } as never)
+        .mockReturnValueOnce({
+          fullStream: mockStream([{ type: "text-delta", text: "Hello from backup" }]),
+        } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.chat,
+        payload: { messages: [{ role: "user", content: "hello" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain("Hello from backup");
+      expect(response.body).not.toContain("$genError");
+      expect(streamText).toHaveBeenCalledTimes(2);
+      const fallbackCall = vi.mocked(streamText).mock.calls[1]![0] as {
+        model: { modelId?: string };
+      };
+      expect(fallbackCall.model.modelId).toBe("gemini-3.1-flash-lite");
+    });
+
+    it("does not retry after the primary has emitted output", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([
+          { type: "text-delta", text: "Partial answer" },
+          { type: "error", error: Object.assign(new Error("Overloaded"), { statusCode: 529 }) },
+        ]),
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.chat,
+        payload: { messages: [{ role: "user", content: "hello" }] },
+      });
+
+      expect(response.body).toContain("Partial answer");
+      expect(response.body).toContain("$genError");
+      expect(streamText).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("zero-output guard", () => {
@@ -496,6 +579,239 @@ describe("createGenRoute factory", () => {
         }
       }
     );
+
+    // #11033: the daily chat probe found "Which tables are open right now?"
+    // coming back with no text, element or confirmation. A read tool's call
+    // only ever emits `tool_status` (a transient spinner, never shown once the
+    // run ends) — a run whose only events are tool_status lines must not
+    // close as a clean 200 with nothing for the user to see.
+    it("answers a 502/$genError, not a clean 200, when the only output is tool_status", async () => {
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.empty,
+          costLogLabel: "test-empty cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 5,
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([
+          {
+            type: "tool-call",
+            toolCallId: "t1",
+            toolName: "get_table_status",
+            input: {},
+          },
+          {
+            type: "tool-result",
+            toolCallId: "t1",
+            toolName: "get_table_status",
+            output: { tables: [] },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.empty,
+        payload: { messages: [{ role: "user", content: "Which tables are open right now?" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain('"tool_status"');
+      expect(response.body).toContain('"$genError"');
+      expect(response.body).toMatch(/without a UI/i);
+    });
+
+    // Mirrors gen-agent.ts's own createEventSerializer: on the armed confirm
+    // resend, the write's own action_request is dropped (it was already shown
+    // pre-confirm; re-showing it would pop a stale confirm dialog). Without
+    // this, the tool-call's action_request event alone would already satisfy
+    // the guard and mask the tool_status-visibility question these tests
+    // check — so it is reproduced here rather than left to the generic
+    // default serializer.
+    const dropConfirmedActionRequest = (event: GenStreamEvent) =>
+      event.type === "action_request" && event.toolName === "create_reservation"
+        ? undefined
+        : event;
+
+    // #11043 regression: a confirmed write already mutated state by the time
+    // its tool_status:complete event fires. Treating that as "no output" (the
+    // first #11033 fix did, since tool_status alone was never visible) would
+    // answer $genError on a write that actually succeeded — the client skips
+    // navigation and shows "try again", and a retry risks a duplicate write.
+    it("does NOT answer $genError for a successful write with no closing text", async () => {
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.empty,
+          costLogLabel: "test-empty cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 5,
+          serializeEvent: dropConfirmedActionRequest,
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([
+          {
+            type: "tool-call",
+            toolCallId: "t1",
+            toolName: "create_reservation",
+            input: { partySize: 2 },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "t1",
+            toolName: "create_reservation",
+            output: { reservation: { id: "r1" } },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.empty,
+        payload: { messages: [{ role: "user", content: "book a table for 2" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain('"tool_status"');
+      expect(response.body).not.toContain('"$genError"');
+    });
+
+    it("still answers $genError for a FAILED write with no closing text", async () => {
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.empty,
+          costLogLabel: "test-empty cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 5,
+          serializeEvent: dropConfirmedActionRequest,
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([
+          {
+            type: "tool-call",
+            toolCallId: "t1",
+            toolName: "create_reservation",
+            input: { partySize: 2 },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "t1",
+            toolName: "create_reservation",
+            output: { error: "no table available" },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.empty,
+        payload: { messages: [{ role: "user", content: "book a table for 2" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain('"$genError"');
+    });
+
+    it("warns the change may have saved when a write's save is unconfirmed and no closing text follows", async () => {
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.empty,
+          costLogLabel: "test-empty cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 5,
+          noOutputMessage: "I don't have an answer for that yet. Try asking again or rephrasing.",
+          serializeEvent: dropConfirmedActionRequest,
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([
+          {
+            type: "tool-call",
+            toolCallId: "t1",
+            toolName: "create_reservation",
+            input: { partySize: 2 },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "t1",
+            toolName: "create_reservation",
+            output: {
+              error:
+                "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
+            },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.empty,
+        payload: { messages: [{ role: "user", content: "book a table for 2" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toMatch(/may have been saved/i);
+      expect(response.body).not.toContain("I don't have an answer");
+    });
+
+    it("lets a route override the no-output message (#11043)", async () => {
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.empty,
+          costLogLabel: "test-empty cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 1,
+          noOutputMessage: "I don't have an answer for that yet. Try asking again or rephrasing.",
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+      vi.mocked(streamText).mockReturnValueOnce({ fullStream: mockStream([]) } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.empty,
+        payload: { messages: [{ role: "user", content: "hello" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain("I don't have an answer for that yet");
+      expect(response.body).not.toMatch(/without a UI/i);
+    });
   });
 
   describe("per-route runner and framing options", () => {

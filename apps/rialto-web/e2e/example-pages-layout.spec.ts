@@ -71,6 +71,84 @@ test.describe("checkout order summary", () => {
   });
 });
 
+function boxesOverlap(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number }
+) {
+  return (
+    a.x < b.x + b.width - 1 &&
+    a.x + a.width > b.x + 1 &&
+    a.y < b.y + b.height - 1 &&
+    a.y + a.height > b.y + 1
+  );
+}
+
+test.describe("guest check-in identity fields", () => {
+  async function openIdentity(page: Page, width: number, scheme: "dark" | "light") {
+    await page.setViewportSize({ width, height: 1024 });
+    await ready(page, "examples/guest-checkin", scheme);
+    // The switch input is clipped; the visible label is the control a guest
+    // agent actually clicks.
+    await page.locator("label", { hasText: "Confirm the guest has arrived" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("combobox", { name: "ID type" })).toBeVisible();
+  }
+
+  test("keeps ID type and ID number from overlapping at 768px dark", async ({ page }) => {
+    await openIdentity(page, 768, "dark");
+
+    const select = page.getByRole("combobox", { name: "ID type" });
+    const input = page.getByRole("textbox", { name: "ID number" });
+    const selectLabel = page.getByText("ID type", { exact: true });
+    const inputLabel = page.getByText("ID number", { exact: true });
+    const chevron = select.locator("svg");
+
+    const selectBox = await select.boundingBox();
+    const inputBox = await input.boundingBox();
+    const selectLabelBox = await selectLabel.boundingBox();
+    const inputLabelBox = await inputLabel.boundingBox();
+    const chevronBox = await chevron.boundingBox();
+    expect(selectBox && inputBox && selectLabelBox && inputLabelBox && chevronBox).toBeTruthy();
+    if (!selectBox || !inputBox || !selectLabelBox || !inputLabelBox || !chevronBox) return;
+
+    // The 200px select used to cover the input and its own chevron.
+    expect(boxesOverlap(selectBox, inputBox)).toBe(false);
+    expect(boxesOverlap(chevronBox, inputBox)).toBe(false);
+    fullyInside(chevronBox, selectBox);
+
+    const stacked = inputBox.y >= selectBox.y + selectBox.height - 1;
+    const sideBySide = inputBox.x >= selectBox.x + selectBox.width - 1;
+    expect(stacked || sideBySide).toBe(true);
+    // At this width the sidebar leaves ~140px columns, so the pair stacks.
+    expect(stacked).toBe(true);
+    expect(inputLabelBox.y).toBeGreaterThan(selectLabelBox.y + selectLabelBox.height);
+  });
+
+  test("keeps ID type and ID number side by side with aligned labels at 1280px", async ({
+    page,
+  }) => {
+    await openIdentity(page, 1280, "light");
+
+    const select = page.getByRole("combobox", { name: "ID type" });
+    const input = page.getByRole("textbox", { name: "ID number" });
+    const selectLabel = page.getByText("ID type", { exact: true });
+    const inputLabel = page.getByText("ID number", { exact: true });
+
+    const selectBox = await select.boundingBox();
+    const inputBox = await input.boundingBox();
+    const selectLabelBox = await selectLabel.boundingBox();
+    const inputLabelBox = await inputLabel.boundingBox();
+    expect(selectBox && inputBox && selectLabelBox && inputLabelBox).toBeTruthy();
+    if (!selectBox || !inputBox || !selectLabelBox || !inputLabelBox) return;
+
+    expect(boxesOverlap(selectBox, inputBox)).toBe(false);
+    expect(inputBox.x).toBeGreaterThan(selectBox.x + selectBox.width - 8);
+    expect(Math.abs(selectBox.y - inputBox.y)).toBeLessThan(8);
+    // inline-flex baseline used to drop the select label about 3px.
+    expect(Math.abs(selectLabelBox.y - inputLabelBox.y)).toBeLessThan(2);
+  });
+});
+
 test.describe("booking wizard date picker", () => {
   test("anchors the calendar under the field and accepts a mouse date at 768px", async ({
     page,

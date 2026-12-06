@@ -224,6 +224,9 @@ describe("gen-agent wire contract (application/x-ndjson)", () => {
           toolName: "check_availability",
           result: { slots: [] },
         },
+        // A final answer, so this run has real output beyond the tool_status
+        // pair (see the next test for the all-tool_status case, #11033).
+        { type: "text-delta", text: "No slots are open." },
       ]),
       usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
       providerMetadata: Promise.resolve({}),
@@ -243,7 +246,96 @@ describe("gen-agent wire contract (application/x-ndjson)", () => {
     expect(lines).toEqual([
       { type: "tool_status", tool: "check_availability", status: "running" },
       { type: "tool_status", tool: "check_availability", status: "complete" },
+      { type: "text", content: "No slots are open." },
     ]);
+  });
+
+  // #11033: the daily chat probe found "Which tables are open right now?"
+  // coming back with no text, element or confirmation. A run whose only
+  // output is the tool_status pair (a read tool the model never answered
+  // from) must not close as a clean 200 with nothing for the user to see.
+  it("answers $genError, not a clean 200, when the only output is tool_status", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({
+      fullStream: mockStream([
+        {
+          type: "tool-call",
+          toolCallId: "c1",
+          toolName: "check_availability",
+          input: { venueId: "v1" },
+        },
+        {
+          type: "tool-result",
+          toolCallId: "c1",
+          toolName: "check_availability",
+          result: { slots: [] },
+        },
+      ]),
+      usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+      providerMetadata: Promise.resolve({}),
+    } as never);
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/gen/agent",
+      payload: { messages: [{ role: "user", content: "check" }] },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const lines = res.body
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+
+    expect(lines).toEqual([
+      { type: "tool_status", tool: "check_availability", status: "running" },
+      { type: "tool_status", tool: "check_availability", status: "complete" },
+      // Chat-specific copy (#11043): the factory's generic "no UI" message
+      // would misdescribe a failed chat reply as a failed UI generation.
+      { $genError: expect.stringMatching(/don't have an answer/i) },
+    ]);
+  });
+
+  // #11043 regression: a confirmed write already mutated state by the time
+  // its tool_status:complete fires. The real /api/gen/agent wiring (its own
+  // createEventSerializer drops the write's action_request on the confirm
+  // resend, exactly like the propose/confirm handshake) must still treat that
+  // completion as real output, not a failure — unlike the read-only case above.
+  it("does NOT answer $genError for a successful confirmed write with no closing text", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({
+      fullStream: mockStream([
+        {
+          type: "tool-call",
+          toolCallId: "c1",
+          toolName: "seat_walk_in",
+          input: { partySize: 2, tableId: "t1" },
+        },
+        {
+          type: "tool-result",
+          toolCallId: "c1",
+          toolName: "seat_walk_in",
+          result: { reservation: { id: "r1" } },
+        },
+      ]),
+      usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+      providerMetadata: Promise.resolve({}),
+    } as never);
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/gen/agent",
+      payload: {
+        messages: [{ role: "user", content: "seat a walk-in of 2" }],
+        actionConfirm: {
+          actionId: "c1",
+          toolName: "seat_walk_in",
+          toolInput: { partySize: 2, tableId: "t1" },
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).not.toContain('"$genError"');
+    expect(res.body).toContain('"tool_status"');
   });
 
   it("action_request events are framed as NDJSON lines", async () => {
@@ -277,7 +369,7 @@ describe("gen-agent wire contract (application/x-ndjson)", () => {
       .filter(Boolean)
       .map((l) => JSON.parse(l));
 
-    expect(lines[0]).toEqual({
+    expect(lines[0]).toMatchObject({
       type: "action_request",
       actionId: "call-3",
       toolName: "create_reservation",

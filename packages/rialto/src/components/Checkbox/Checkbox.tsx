@@ -20,6 +20,10 @@ import styles from "./Checkbox.module.css";
  */
 export interface CheckboxProps {
   label: ReactNode;
+  /** Id of external text, such as an error, that describes the checkbox. */
+  "aria-describedby"?: string;
+  /** Marks the checkbox as failing validation. */
+  "aria-invalid"?: boolean;
   checked?: boolean;
   /** Initial checked state for uncontrolled use (ignored when `checked` is provided) */
   defaultChecked?: boolean;
@@ -48,11 +52,14 @@ export const Checkbox = forwardRef<HTMLDivElement, CheckboxProps>(
       disabledReason,
       description,
       className = "",
+      "aria-describedby": ariaDescribedBy,
+      "aria-invalid": ariaInvalid,
     },
     ref
   ) => {
     const id = useId();
     const descId = useId();
+    const describedBy = [description ? descId : null, ariaDescribedBy].filter(Boolean).join(" ");
     const motionPreset = useMotionPreset();
     const [uncontrolledChecked, setUncontrolledChecked] = useState(defaultChecked);
     const isControlled = checkedProp !== undefined;
@@ -75,7 +82,8 @@ export const Checkbox = forwardRef<HTMLDivElement, CheckboxProps>(
               aria-required={required || undefined}
               disabled={disabled}
               data-indeterminate={indeterminate || undefined}
-              aria-describedby={description ? descId : undefined}
+              aria-describedby={describedBy || undefined}
+              aria-invalid={ariaInvalid}
               ref={(el) => {
                 if (el) el.indeterminate = indeterminate;
               }}

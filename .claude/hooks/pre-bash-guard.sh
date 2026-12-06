@@ -45,6 +45,11 @@
 #     how to batch (commit to the open PR, or open a --draft). Drafts always
 #     pass; PR_BUDGET_OVERRIDE=1 passes; a failed measurement passes.
 #
+#   Check 5 — oversized `cat` (BLOCK, exit 2, #10996):
+#     An unpiped, unredirected `cat` of files over the byte limit puts them
+#     whole into context. scripts/cat-output-guard.mjs blocks it and says to
+#     Read a range instead. Whatever it cannot measure passes.
+#
 #   Output: every warning (Check 1, Check 3) is collected and printed at the
 #   end as ONE PreToolUse JSON object — a hook may print only one, and a
 #   command like `pnpm regen && git commit` trips both checks (#8519).
@@ -85,8 +90,10 @@ esac
 # ---------------------------------------------------------------------------
 # Check 2: block test/build when node_modules is absent (bare worktree)
 # ---------------------------------------------------------------------------
+# The substring match only avoids starting Node for unrelated commands;
+# node-modules-guard.mjs decides whether the command runs one of these (#10970).
 case "$cmd" in
-  *"pnpm test"*|*"pnpm build"*|*"pnpm typecheck"*|*vitest*|*"turbo run test"*|*"turbo run build"*)
+  *test*|*build*|*typecheck*)
     # The tree the command runs in is the payload's `cwd`, NOT
     # $CLAUDE_PROJECT_DIR (the main checkout, whose node_modules exist — which
     # is why a bare worktree's `pnpm test` used to pass this check). The
@@ -95,7 +102,13 @@ case "$cmd" in
     root=""
     [[ -n "$tree" && -d "$tree" ]] && root=$(git -C "$tree" rev-parse --show-toplevel 2>/dev/null)
     [[ -n "$root" ]] || root="${CLAUDE_PROJECT_DIR:-$(pwd)}"
+    needs=0
     if [[ ! -d "$root/node_modules" ]]; then
+      node "$CLAUDE_PROJECT_DIR/scripts/node-modules-guard.mjs" --command "$cmd"
+      # Only 2 means "needs them"; a crashed or missing guard must not stop Bash.
+      needs=$?
+    fi
+    if [[ $needs -eq 2 ]]; then
       cat >&2 <<EOF
 BLOCK: node_modules missing at $root — this looks like a bare worktree checkout.
 Run 'pnpm install --frozen-lockfile' first (gotchas.md #1 recurring CI failure).
@@ -126,6 +139,18 @@ esac
 case "$cmd" in
   *"gh pr create"*|*"gh api"*pulls*)
     node "$CLAUDE_PROJECT_DIR/scripts/pr-budget.mjs" --command "$cmd" || exit 2
+    ;;
+esac
+
+# ---------------------------------------------------------------------------
+# Check 5: block a `cat` that would dump a large file into context
+# ---------------------------------------------------------------------------
+case "$cmd" in
+  *"cat "*)
+    tree=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" cwd)
+    node "$CLAUDE_PROJECT_DIR/scripts/cat-output-guard.mjs" --command "$cmd" --cwd "$tree"
+    # Only 2 means "blocked"; a crashed or missing guard must not stop Bash.
+    [[ $? -eq 2 ]] && exit 2
     ;;
 esac
 

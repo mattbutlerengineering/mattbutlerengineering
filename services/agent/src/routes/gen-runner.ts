@@ -1,4 +1,5 @@
 import { Output, streamText, stepCountIs } from "ai";
+import type { ActionRequestEvent } from "@mbe/types";
 import { genLanguageModel, genProviderOptions, type GenProviderId } from "./gen-provider.js";
 // Permission policy sourced from agent-core — not duplicated here (security requirement)
 import { GEN_BLOCKED_TOOLS, genIsBashCommandBlocked } from "@mbe/agent-core";
@@ -6,7 +7,12 @@ import { genSystemInstructions } from "./gen-stream.js";
 import { PROPOSE_PATCH_TOOL } from "./gen-onboarding-tools.js";
 import { completeJsonElements } from "./gen-json-elements.js";
 import { catalog } from "@mbe/rialto-catalog/catalog";
-import { createComponentCallScrubber } from "./gen-text-scrub.js";
+import { describeFields } from "./gen-field-descriptors.js";
+import {
+  createComponentCallScrubber,
+  createRestatementFilter,
+  createStepJoiner,
+} from "./gen-text-scrub.js";
 
 /** No-write patch tools and the stream event each one's accepted result becomes. */
 const PATCH_TOOL_EVENTS: Readonly<Record<string, "onboarding_patch" | "form_patch">> = {
@@ -23,23 +29,35 @@ function resultReportsFailure(output: unknown): boolean {
   );
 }
 
+/** The write tool could not confirm its save ("Couldn't confirm..." copy): the change may have gone through. */
+function resultReportsUnsureSave(output: unknown): boolean {
+  return (
+    resultReportsFailure(output) && /^Couldn't confirm/.test((output as { error: string }).error)
+  );
+}
+
+/** The per-field errors a write tool's gate returned for invalid edited input, if any. */
+function fieldErrorsOfResult(output: unknown): Record<string, string> | undefined {
+  const errors = (output as { fieldErrors?: unknown } | null | undefined)?.fieldErrors;
+  return typeof errors === "object" && errors !== null
+    ? (errors as Record<string, string>)
+    : undefined;
+}
+
 // ── Public types ──────────────────────────────────────────────────────
 
 export type GenStreamEvent =
   | { readonly type: "text"; readonly content: string }
   | { readonly type: "element"; readonly element: unknown }
-  | {
-      readonly type: "action_request";
-      readonly actionId: string;
-      readonly toolName: string;
-      readonly toolInput: unknown;
-    }
+  | Readonly<ActionRequestEvent>
   | {
       readonly type: "tool_status";
       readonly tool: string;
       readonly status: "running" | "complete";
       /** Set on `complete` when the tool's own result reports a failure (`{ error }`), so a client does not treat the write as done. */
       readonly failed?: true;
+      /** Set with `failed` when the write's save could not be confirmed: it may have gone through. */
+      readonly unsure?: true;
     }
   | {
       /** A validated, client-applied onboarding patch (no server write); `patch` is `{ step, data }`. */
@@ -131,7 +149,8 @@ export const GEN_WRITE_TOOL_NAMES = [
   "approve_autopilot_move",
 ] as const;
 
-const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
+/** Set form of {@link GEN_WRITE_TOOL_NAMES}, shared so callers never build their own copy. */
+export const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
 
 export type GenToolMap = Record<string, unknown>;
 export type GenEventCallback = (event: GenStreamEvent) => Promise<void>;
@@ -189,13 +208,21 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
 
       // Text from a later step (after a tool call) would otherwise run straight
       // on from the previous step's: "…for 2 people:Monday's slots…" (F29).
-      let textSoFar = false;
-      let stepEnded = false;
       let renderJson = "";
       let renderEmitted = 0;
       let trackingRender = false;
+      // Inputs of this run's tool calls, to re-ask a write with its edited values.
+      const callInputs = new Map<string, unknown>();
       // F36: a model that writes a component call as prose must not show it.
       const scrubber = createComponentCallScrubber({ knownNames: catalogComponentNames() });
+      // F35: a later step must not restate a sentence an earlier step already showed.
+      const restatements = createRestatementFilter();
+      // F29: each step's text starts on its own paragraph.
+      const joiner = createStepJoiner();
+      const emitText = async (clean: string) => {
+        const content = joiner.push(clean);
+        if (content !== "") await onEvent({ type: "text", content });
+      };
       // Gemini sometimes answers a forced call with several parallel calls that
       // repeat element keys (2 of 6 live runs, 2026-11-12); only the first is rendered.
       let firstRenderId: string | undefined;
@@ -229,21 +256,11 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           }
           renderEmitted = ready.length;
         } else if (event.type === "text-delta") {
-          const clean = scrubber.push(event.text);
-          if (clean === "") continue;
-          const content = textSoFar && stepEnded ? `\n\n${clean}` : clean;
-          textSoFar = true;
-          stepEnded = false;
-          await onEvent({ type: "text", content });
+          await emitText(restatements.push(scrubber.push(event.text)));
         } else if (event.type === "finish-step" && event.finishReason !== "length") {
           // A call cut off in this step must not swallow the next step's prose.
-          const tail = scrubber.reset();
-          if (tail !== "") {
-            const content = textSoFar && stepEnded ? `\n\n${tail}` : tail;
-            textSoFar = true;
-            await onEvent({ type: "text", content });
-          }
-          stepEnded = true;
+          await emitText(restatements.push(scrubber.reset()) + restatements.endStep());
+          joiner.endStep();
         } else if (event.type === "tool-call") {
           if (event.toolName === "render_component") {
             if (isExtraRender(event.toolCallId)) continue;
@@ -251,7 +268,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           }
           const already =
             trackingRender && event.toolName === "render_component" ? renderEmitted : 0;
-          await handleToolCall(event, onEvent, already);
+          callInputs.set(event.toolCallId, event.input);
+          await handleToolCall(event, onEvent, already, tools);
           if (event.toolName === "render_component") trackingRender = false;
         } else if (event.type === "tool-result") {
           const patchType = PATCH_TOOL_EVENTS[event.toolName];
@@ -259,11 +277,33 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             const out = event.output as { ok?: boolean; patch?: unknown } | undefined;
             if (out?.ok === true) await onEvent({ type: patchType, patch: out.patch });
           }
+          const fieldErrors = fieldErrorsOfResult(event.output);
+          if (fieldErrors && GEN_WRITE_TOOLS.has(event.toolName)) {
+            // Edited input failed validation: show the proposal again, errors on their fields.
+            const input =
+              (event.output as { toolInput?: unknown }).toolInput ??
+              callInputs.get(event.toolCallId);
+            const fields = describeFields(
+              event.toolName,
+              (tools[event.toolName] as { inputSchema?: unknown } | undefined)?.inputSchema,
+              input,
+              undefined,
+              fieldErrors
+            );
+            await onEvent({
+              type: "action_request",
+              actionId: event.toolCallId,
+              toolName: event.toolName,
+              toolInput: input,
+              ...(fields ? { fields } : {}),
+            });
+          }
           await onEvent({
             type: "tool_status",
             tool: event.toolName,
             status: "complete",
             ...(resultReportsFailure(event.output) ? { failed: true as const } : {}),
+            ...(resultReportsUnsureSave(event.output) ? { unsure: true as const } : {}),
           });
         } else if (
           (event.type === "finish-step" || event.type === "finish") &&
@@ -292,8 +332,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           throw toError(event.error);
         }
       }
-      const tailText = scrubber.flush();
-      if (tailText !== "") await onEvent({ type: "text", content: tailText });
+      await emitText(restatements.push(scrubber.flush()) + restatements.flush());
       // A tool call arrives whole or as a tool-error; JSON text can stop
       // mid-document on a stop other than `length`. The elements seen so far
       // must not pass (and be cached) as the whole tree. No text at all is
@@ -357,7 +396,8 @@ function toError(value: unknown): Error {
 async function handleToolCall(
   event: { toolCallId: string; toolName: string; input: unknown; invalid?: boolean },
   onEvent: GenEventCallback,
-  alreadyEmitted = 0
+  alreadyEmitted = 0,
+  tools: GenToolMap = {}
 ): Promise<void> {
   const { toolName, toolCallId, input } = event;
 
@@ -396,11 +436,17 @@ async function handleToolCall(
   // call never executes, and the SDK resends its error to the model: no confirm bar.
   if (GEN_WRITE_TOOLS.has(toolName)) {
     if (event.invalid) return;
+    const fields = describeFields(
+      toolName,
+      (tools[toolName] as { inputSchema?: unknown } | undefined)?.inputSchema,
+      input
+    );
     await onEvent({
       type: "action_request",
       actionId: toolCallId,
       toolName,
       toolInput: input,
+      ...(fields ? { fields } : {}),
     });
     return;
   }

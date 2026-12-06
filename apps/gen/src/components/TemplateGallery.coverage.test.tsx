@@ -67,6 +67,7 @@ const REACHED: Readonly<Record<string, readonly Claim[]>> = {
     ["data-table", "Sortable, filterable data table"],
   ],
   DepartureBoard: [["live-departures-board", "a DepartureBoard"]],
+  DateRangePicker: [["covers-report", "DateRangePicker"]],
   Dialog: [["modal-form-dialog", "opens a Dialog"]],
   DisabledTooltip: [
     ["command-search-palette", "a tooltip on any unavailable command"],
@@ -92,6 +93,7 @@ const REACHED: Readonly<Record<string, readonly Claim[]>> = {
   ],
   InputGroup: [["checkout-form", "shipping, payment"]],
   Kbd: [["keyboard-shortcuts", "physical keyboard key"]],
+  Listbox: [["host-stand-sections", "Listbox"]],
   MasterOverride: [["feature-flags-panel", "a master override toggle"]],
   Meter: [["capacity-monitor", "as meters"]],
   NavigationMenu: [["app-shell", "NavigationMenu"]],
@@ -152,11 +154,9 @@ const IMPLIED = ["Divider", "Stack", "Text"] as const;
 // On the catalog, and no template prompt reaches for it. The audit doc gives
 // the reason for each. Moving a name out of here means adding a REACHED claim.
 const UNREACHED = [
-  "DateRangePicker",
   "ErrorBoundary",
   "GlobalNav",
   "GuestCards",
-  "Listbox",
   "Navbar",
   "ReservationList",
   "SplitScreenExit",
@@ -211,7 +211,7 @@ describe("TEMPLATES coverage of the offered catalog", () => {
       templates: TEMPLATES.length,
       covered: Object.keys(REACHED).length + IMPLIED.length,
       unreached: UNREACHED.length,
-    }).toEqual({ catalog: 77, templates: 42, covered: 69, unreached: 8 });
+    }).toEqual({ catalog: 77, templates: 44, covered: 71, unreached: 6 });
   });
 
   it("keeps the audit doc on the same numbers and the same unreached list", () => {
@@ -220,5 +220,14 @@ describe("TEMPLATES coverage of the offered catalog", () => {
     expect(doc).toContain(`**${covered} of ${catalog.componentNames.length}**`);
     expect(doc).toContain(`**${TEMPLATES.length}** templates`);
     expect(doc).toContain(`Unreached (${UNREACHED.length}): ${UNREACHED.join(", ")}.`);
+  });
+
+  it("shows Listbox and DateRangePicker as reached in the audit doc, not as gaps", () => {
+    const doc = readFileSync(AUDIT_DOC, "utf8");
+    const row = (name: string) => doc.split("\n").find((l) => l.startsWith(`| ${name} `)) ?? "";
+    expect(row("Listbox")).toContain("host-stand-sections");
+    expect(row("DateRangePicker")).toMatch(/\| Yes\s+\|/);
+    expect(row("DateRangePicker")).toContain("covers-report");
+    expect(doc).not.toContain("A real gap");
   });
 });

@@ -1,5 +1,45 @@
 # @mattbutlerengineering/rialto
 
+## 3.2.6
+
+### Patch Changes
+
+- [#11047](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11047) [`212d0d5`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/212d0d506121a9235f1f4cb34363a5a03be5533e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Chat field errors now describe the control itself and are announced. "Not set", "Yes", "No" and date and time formatting follow the Rialto locale. `DatePicker` and `TimePicker` accept `error` and `hint`; `Checkbox` accepts `aria-describedby` and `aria-invalid`.
+
+- [#11029](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11029) [`4adbdb2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/4adbdb28e74aad3ff9af6135fbd2243d1720179c) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Chat gets one field widget per field kind, each with an edit and a read mode.
+
+- [#11042](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11042) [`30d5b65`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/30d5b65ff1dde6a97e68341026806ed9a2417802) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add `ProposalCard` (editable fields with Confirm, Cancel, per-field and form errors, pending state) and `ResourceCard` (read-only fields) for chat resources. Both take an `icon` slot.
+
+- [#11036](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11036) [`78b57dd`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/78b57dd3132ef73816c3bde85594614a197c100e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Dialog takes `returnFocus={false}` for callers that place focus themselves on close.
+
+## 3.2.5
+
+### Patch Changes
+
+- [#10998](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10998) [`b52489f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b52489f926191b2b826edcd5a106b0598af96208) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Stat and Timeline catalog descriptions no longer carry a concrete time example for a model to imitate.
+
+- [#11026](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11026) [`558a6f7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/558a6f793e4020b3281361acf993b45ad67d5009) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Chat action requests can carry typed field descriptors; the pending action exposes them.
+
+- [#10984](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10984) [`ce04638`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ce046380602235c1399d0f5fce361b8ba51760de) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The tape chart's no-show status reads the same as the reservation status chip in en-US ("No Show"), es-MX ("No asistió") and fr-CA ("Absent").
+
+- [#10986](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10986) [`ea27631`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ea276310b35481ed21a8c1cce4b89c66c1aac0ce) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Dialog applies its `className` prop to the dialog panel, alongside the panel's own class. It was declared but ignored.
+
+- [#10986](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10986) [`ea27631`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ea276310b35481ed21a8c1cce4b89c66c1aac0ce) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Timeline draws its connector as a real element only between two events, running from under one node to the next in both the default and compact spacing, so the last or only event never shows a stray stub. The line is centred with logical insets, so it sits on the node in right-to-left layouts too.
+
+- [#10986](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10986) [`ea27631`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ea276310b35481ed21a8c1cce4b89c66c1aac0ce) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The TimeSlots catalog description names the shape of its date line in words instead of giving a concrete date to imitate, and a guard test now fails if a ReservationList or TimeSlots description carries any concrete time or date example (format names such as HH:mm stay allowed).
+
+## 3.2.4
+
+### Patch Changes
+
+- [#10940](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10940) [`f758fc4`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/f758fc4ba0db4703b5010fcf9691d0d5675d1fb9) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - DataTable selection rows keep one highlight across the row, with the checkbox inside the table padding, and column headers share their cells' alignment. Dismissing a tag moves focus to a neighbouring chip, or to the group when it is the last one.
+
+## 3.2.3
+
+### Patch Changes
+
+- [#10930](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10930) [`7584581`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/7584581cc09f77cb8ccead58bb885524420c0faf) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - HoverCard keeps a preview inside the viewport when its trigger sits near the edge. NavigationMenu treats the click that follows a hover-open as the opening click, so the first click opens a dropdown and the next click closes it.
+
 ## 3.2.2
 
 ### Patch Changes

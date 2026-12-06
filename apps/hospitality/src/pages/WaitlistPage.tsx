@@ -128,6 +128,7 @@ function AddToWaitlistForm({
   const { t } = useTranslation();
   const { mutateAsync: createEntry, isPending } = useCreateWaitlistEntry();
   const [partySize, setPartySize] = useState(2);
+  const [otherPartySize, setOtherPartySize] = useState("");
   const [submitFailure, setSubmitFailure] = useState<ActionFailure | null>(null);
   // Recognition only prefills: the payload never carries the guest's id (SC9).
   const [recognised, setRecognised] = useState<RecognisedGuest | null>(null);
@@ -178,6 +179,7 @@ function AddToWaitlistForm({
       });
       reset();
       setPartySize(2);
+      setOtherPartySize("");
       setRecognised(null);
       onAdded(entry);
     } catch (err) {
@@ -185,6 +187,9 @@ function AddToWaitlistForm({
     }
   };
 
+  const otherSizeInvalid =
+    otherPartySize !== "" &&
+    !(Number.isInteger(Number(otherPartySize)) && Number(otherPartySize) >= 1);
   const validationMessage = errors.guestName?.message ?? errors.guestPhone?.message;
 
   return (
@@ -245,13 +250,33 @@ function AddToWaitlistForm({
                   variant={partySize === size ? "primary" : "secondary"}
                   size="sm"
                   type="button"
-                  onClick={() => setPartySize(size)}
+                  onClick={() => {
+                    setOtherPartySize("");
+                    setPartySize(size);
+                  }}
                   disabled={isPending}
-                  aria-pressed={partySize === size}
+                  aria-pressed={partySize === size && otherPartySize === ""}
                 >
                   {size}
                 </Button>
               ))}
+              <Input
+                type="number"
+                min={1}
+                inputMode="numeric"
+                aria-label={t("waitlist.form.partySizeOther")}
+                placeholder={t("waitlist.form.partySizeOther")}
+                value={otherPartySize}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setOtherPartySize(raw);
+                  const parsed = Number(raw);
+                  if (raw === "") setPartySize(2);
+                  else if (Number.isInteger(parsed) && parsed >= 1) setPartySize(parsed);
+                }}
+                disabled={isPending}
+                className={styles.partySizeOther}
+              />
             </div>
           </div>
 
@@ -259,6 +284,7 @@ function AddToWaitlistForm({
             variant="primary"
             type="submit"
             isLoading={isPending}
+            disabled={otherSizeInvalid}
             loadingText={t("waitlist.form.adding")}
             className={styles.submit}
           >

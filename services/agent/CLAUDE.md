@@ -130,27 +130,27 @@ pnpm db:migrate:status # Show migration status
 
 ## Environment Variables
 
-| Variable                     | Required   | Description                                                     |
-| ---------------------------- | ---------- | --------------------------------------------------------------- |
-| `PORT`                       | No         | Service port (default: 3003)                                    |
-| `LOG_LEVEL`                  | No         | Logging level (default: info)                                   |
-| `CORS_ORIGINS`               | No         | Comma-separated allowed origins                                 |
-| `DATABASE_URL`               | Yes        | Postgres connection                                             |
-| `ANTHROPIC_API_KEY`          | Yes        | Claude API key                                                  |
-| `MAX_CONCURRENT_SESSIONS`    | No         | Max parallel sessions (default: 5)                              |
-| `GEN_DAILY_CEILING_USD`      | No         | Aggregate `/api/gen/*` spend ceiling per UTC day (default: 0.5) |
-| `GEN_ONBOARDING_CEILING_USD` | No         | Per-user `/api/gen/onboarding` spend ceiling (default: 0.05)    |
-| `GEN_PROVIDER`               | No         | `/api/gen/*` vendor: `anthropic` (default) or `google`          |
-| `GEMINI_API_KEY`             | If google  | Google AI Studio key, read when `GEN_PROVIDER=google`           |
-| `GITHUB_TOKEN`               | Yes        | GitHub PAT for PR creation                                      |
-| `GITHUB_WEBHOOK_SECRET`      | No         | HMAC secret for GitHub webhooks                                 |
-| `REMEDIATION_WEBHOOK_SECRET` | No         | HMAC secret for remediation webhooks                            |
-| `REPO_PATH`                  | No         | Repo URL for agent context                                      |
-| `AGENT_API_URL`              | No         | Public API URL (default: http://localhost:3003)                 |
-| `API_BASE_URL`               | No         | Base URL for the platform (default: localhost)                  |
-| `SENTRY_DSN`                 | No         | Sentry DSN for error tracking                                   |
-| `AUTH_AUTHORITY`             | Yes (prod) | Auth0 domain URL                                                |
-| `AUTH_AUDIENCE`              | Yes (prod) | Auth0 API identifier                                            |
+| Variable                     | Required   | Description                                                                                             |
+| ---------------------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
+| `PORT`                       | No         | Service port (default: 3003)                                                                            |
+| `LOG_LEVEL`                  | No         | Logging level (default: info)                                                                           |
+| `CORS_ORIGINS`               | No         | Comma-separated allowed origins                                                                         |
+| `DATABASE_URL`               | Yes        | Postgres connection                                                                                     |
+| `ANTHROPIC_API_KEY`          | Yes        | Claude API key                                                                                          |
+| `MAX_CONCURRENT_SESSIONS`    | No         | Max parallel sessions (default: 5)                                                                      |
+| `GEN_DAILY_CEILING_USD`      | No         | Aggregate `/api/gen/*` spend ceiling per UTC day (default: 0.5)                                         |
+| `GEN_ONBOARDING_CEILING_USD` | No         | Per-user `/api/gen/onboarding` spend ceiling (default: 0.05)                                            |
+| `GEN_PROVIDER`               | No         | `/api/gen/*` vendor: `anthropic` (default) or `google`                                                  |
+| `GEMINI_API_KEY`             | Optional   | Enables Gemini fallback if Anthropic fails before chat output; also required when `GEN_PROVIDER=google` |
+| `GITHUB_TOKEN`               | Yes        | GitHub PAT for PR creation                                                                              |
+| `GITHUB_WEBHOOK_SECRET`      | No         | HMAC secret for GitHub webhooks                                                                         |
+| `REMEDIATION_WEBHOOK_SECRET` | No         | HMAC secret for remediation webhooks                                                                    |
+| `REPO_PATH`                  | No         | Repo URL for agent context                                                                              |
+| `AGENT_API_URL`              | No         | Public API URL (default: http://localhost:3003)                                                         |
+| `API_BASE_URL`               | No         | Base URL for the platform (default: localhost)                                                          |
+| `SENTRY_DSN`                 | No         | Sentry DSN for error tracking                                                                           |
+| `AUTH_AUTHORITY`             | Yes (prod) | Auth0 domain URL                                                                                        |
+| `AUTH_AUDIENCE`              | Yes (prod) | Auth0 API identifier                                                                                    |
 
 ## Dockerfile gotchas
 

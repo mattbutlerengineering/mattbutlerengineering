@@ -1,0 +1,69 @@
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+  min-inline-size: 0;
+}
+
+.label {
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-text-secondary);
+}
+
+.value {
+  margin: 0;
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.empty {
+  color: var(--rialto-text-secondary);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  border-radius: var(--rialto-radius-round);
+  background: var(--rialto-surface-recessed);
+  font-size: var(--rialto-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+  min-inline-size: 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.legend {
+  padding: 0;
+  font-size: var(--rialto-text-sm);
+  color: var(--rialto-text-primary);
+}
+
+.error {
+  margin: 0;
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-error);
+}

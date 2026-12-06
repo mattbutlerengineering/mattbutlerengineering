@@ -17,6 +17,14 @@ export interface ReactVitestPresetOptions extends VitestPresetOptions {
    * isolation. The node project builds no jsdom, so it stays on the default pool.
    */
   domPool?: NonNullable<NonNullable<ViteUserConfig["test"]>["pool"]>;
+  /**
+   * `domInclude` globs that cannot run under `domPool` (required together with it).
+   * They get a third project, `dom-default-pool`, with the same environment and setup
+   * files but the default pool, and are excluded from the pooled `dom` project. Use it
+   * for a test that stubs a `[LegacyUnforgeable]` global such as `window.location`,
+   * which a `vmThreads` VM window makes non-configurable and non-writable.
+   */
+  domPoolExclude?: string[];
 }
 
 /** React vitest preset: jsdom environment (overridable) + @vitejs/plugin-react. */

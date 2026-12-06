@@ -6,7 +6,7 @@
   "scripts": {
     "lint": "eslint .",
     "test": "cd .. && vitest run --config scripts/vitest.config.mjs",
-    "test:coverage": "cd .. && vitest run --config scripts/vitest.config.mjs --coverage --exclude scripts/__tests__/visual-defect-reproduction.test.mjs && vitest run --config scripts/vitest.config.mjs --outputFile.junit=scripts/test-results/junit-uninstrumented.xml scripts/__tests__/visual-defect-reproduction.test.mjs"
+    "test:coverage": "cd .. && vitest run --config scripts/vitest.config.mjs --coverage --exclude scripts/__tests__/visual-defect-reproduction-rialto-web.test.mjs --exclude scripts/__tests__/visual-defect-reproduction-marketing.test.mjs --exclude scripts/__tests__/visual-defect-reproduction-hospitality.test.mjs && vitest run --config scripts/vitest.config.mjs --outputFile.junit=scripts/test-results/junit-uninstrumented.xml scripts/__tests__/visual-defect-reproduction-rialto-web.test.mjs scripts/__tests__/visual-defect-reproduction-marketing.test.mjs scripts/__tests__/visual-defect-reproduction-hospitality.test.mjs"
   },
   "dependencies": {
     "@mbe/agent-core": "workspace:*",

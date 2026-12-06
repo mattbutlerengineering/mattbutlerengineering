@@ -15,3 +15,7 @@ This is not a ciHealth-specific bug. Any sensor built the same way — an unscop
 The three false positives were #4333 (2026-08-17, 86% to 67%), #4538 (2026-08-24, 86% to 71%, root cause (a)), and #4685 (2026-08-29, 75% to 35%, root cause (b)). The fix landed in #4687.
 
 What makes this class expensive is that the output is plausible. A sensor reporting a pass-rate drop looks exactly like a sensor doing its job, so the failure mode is not a crash or an obviously wrong number — it is a confident, well-formatted, actionable-looking issue that sends someone to investigate a regression that never happened. Three times. The `failed: 0` cross-check is cheap and should be reflexive.
+
+## Verification 2026-12-05 (monthly review, #10906)
+
+Archived: `.claude/rules/gotchas-ci-authoring.md` ("Rate sensors must scope to the branch") holds the lesson.

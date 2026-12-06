@@ -105,6 +105,26 @@ describe("useVenuePolicy", () => {
     expect(mockReportHandledError).toHaveBeenCalledWith(failure, "venue-policy");
   });
 
+  it("does not report a 404 for an unknown venue slug (expected, not a fault, #10945)", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          type: "about:blank",
+          title: "Not Found",
+          status: 404,
+          detail: "No venue found with slug 'asdf'.",
+        },
+        404
+      )
+    );
+
+    const { result } = renderHook(() => useVenuePolicy("asdf"), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.policy).toBeNull();
+    expect(mockReportHandledError).not.toHaveBeenCalled();
+  });
+
   it("returns null when the deposit is disabled", async () => {
     mockFetch.mockResolvedValueOnce(
       jsonResponse(

@@ -123,12 +123,29 @@ describe("WalkInDialog with the chat on", () => {
     expect(seatNow()).toBeEnabled();
   });
 
-  it("party of 12 fills nothing and the chat says walk-ins hold at most 8", async () => {
+  it("party of 12 fills the party size even though no preset button offers it (#11031-party-size)", async () => {
     streamPatch({ partySize: "12" });
     render(<WalkInDialog {...props} />);
     fireEvent.click(toggle());
     await sendToChat("party of 12");
-    expect(await screen.findByText(/Walk-ins hold at most 8/)).toBeInTheDocument();
+
+    expect(await screen.findByText("Filled 1 field")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Party size, filled from chat" })).toBeInTheDocument();
+    expect(screen.getByText(/Nothing free for a party of 12/)).toBeInTheDocument();
+    for (const size of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      expect(screen.getByRole("button", { name: String(size) })).toHaveAttribute(
+        "aria-pressed",
+        "false"
+      );
+    }
+  });
+
+  it("rejects a party of zero, applying nothing", async () => {
+    streamPatch({ partySize: "0" });
+    render(<WalkInDialog {...props} />);
+    fireEvent.click(toggle());
+    await sendToChat("party of zero");
+    expect(await screen.findByText(/positive whole number/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "2" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("group", { name: /filled from chat/ })).toBeNull();
   });

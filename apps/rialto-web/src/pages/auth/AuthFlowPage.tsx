@@ -22,6 +22,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import {
   HANDSHAKE_STATIONS,
+  HAPPY_PATH,
   INITIAL_STATE,
   advance,
   currentStep,
@@ -129,7 +130,12 @@ export function AuthFlowPage() {
         >
           {state.playing ? "Pause" : "Play"}
         </Button>
-        <Button variant="secondary" size="sm" onClick={() => dispatch({ type: "next" })}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => dispatch({ type: "next" })}
+          disabled={state.stepIndex >= HAPPY_PATH.length - 1}
+        >
           Next
         </Button>
         <Button variant="ghost" size="sm" onClick={() => dispatch({ type: "reset" })}>

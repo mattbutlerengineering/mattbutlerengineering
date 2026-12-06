@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Badge,
   Button,
@@ -61,14 +61,55 @@ interface CheckinStepDef {
   id: CheckinStepId;
   label: string;
   description: string;
+  /** Panel heading — the element focus moves to when the step changes. */
+  heading: string;
+  blurb: string;
 }
 
 const CHECKIN_STEPS: CheckinStepDef[] = [
-  { id: "arrival", label: "Arrival", description: "Look up the reservation" },
-  { id: "identity", label: "Identity", description: "Verify a photo ID" },
-  { id: "room", label: "Room", description: "Assign a room" },
-  { id: "key", label: "Key handoff", description: "Issue the room key" },
+  {
+    id: "arrival",
+    label: "Arrival",
+    description: "Look up the reservation",
+    heading: "Confirm the arrival",
+    blurb: "The reservation on file is below. Confirm the guest has arrived before continuing.",
+  },
+  {
+    id: "identity",
+    label: "Identity",
+    description: "Verify a photo ID",
+    heading: "Check the photo ID",
+    blurb: "Record the ID type and number presented at the desk.",
+  },
+  {
+    id: "room",
+    label: "Room",
+    description: "Assign a room",
+    heading: "Choose a room",
+    blurb: "Assign an open room for this stay.",
+  },
+  {
+    id: "key",
+    label: "Key handoff",
+    description: "Issue the room key",
+    heading: "Key handoff",
+    blurb:
+      "The room key has been issued. In a real app this is where the door lock would be provisioned.",
+  },
 ];
+
+const STEP_HEADING_ID = "guest-checkin-step-heading";
+
+/** Panel heading for a step. Key handoff greets the guest by first name. */
+function stepHeadingText(stepIndex: number): string {
+  const current = CHECKIN_STEPS[stepIndex];
+  if (!current) return "";
+  if (current.id === "key") {
+    const firstName = RESERVATION.guestName.split(" ")[0] ?? RESERVATION.guestName;
+    return `Welcome, ${firstName}`;
+  }
+  return current.heading;
+}
 
 const LAST_STEP_INDEX = CHECKIN_STEPS.length - 1;
 
@@ -161,7 +202,12 @@ function handleContinue() {
 }
 
 <Steps steps={CHECKIN_STEPS} currentStep={step} />
-{/* one panel per step: arrival → identity → room → key handoff */}
+<section aria-labelledby="guest-checkin-step-heading">
+  <Text as="h2" id="guest-checkin-step-heading" ref={headingRef} tabIndex={-1}>
+    {stepHeading}
+  </Text>
+  {/* one panel per step: arrival → identity → room → key handoff */}
+</section>
 <Button variant="ghost" onClick={() => setStep(goBack(step))}>Back</Button>
 <Button variant="primary" onClick={handleContinue}>Continue</Button>`;
 
@@ -185,6 +231,13 @@ const compositionNotes = (
       Colour, spacing, and selection accents all come from Rialto tokens, so the flow inherits light
       and dark themes with no per-page overrides. The key-handoff panel restates the guest, verified
       ID, and assigned room as a <code>DataList</code>.
+    </CompositionNote>
+    <CompositionNote>
+      Changing step moves focus to the new panel&apos;s heading — including when Continue, Back, or
+      Start over unmounts the control that was pressed — so keyboard and screen-reader users are
+      told the step changed. Focus is not moved on first mount, and a blocked Continue leaves focus
+      on that button. The move passes <code>preventScroll</code>, so a pointer click does not jump
+      the page.
     </CompositionNote>
   </Stack>
 );
@@ -212,7 +265,7 @@ function ArrivalStep({
   return (
     <Stack gap="lg">
       <Card className={styles.summary}>
-        <Text variant="label" as="h2" className={styles.summaryTitle}>
+        <Text variant="label" as="h3" className={styles.summaryTitle}>
           Reservation on file
         </Text>
         <DataList
@@ -251,7 +304,7 @@ function IdentityStep({
   return (
     <Stack gap="lg">
       <div className={styles.fieldGrid}>
-        <div>
+        <div className={styles.idType}>
           <Select
             label="ID type"
             options={ID_TYPES}
@@ -331,26 +384,12 @@ function KeyHandoffStep({ state }: { state: CheckinState }) {
   ];
 
   return (
-    <Stack gap="lg">
-      <div className={styles.statusRegion} role="status">
-        <Badge variant="success" dot>
-          Key issued
-        </Badge>
-      </div>
-      <Text variant="display" as="h2">
-        Welcome, {RESERVATION.guestName.split(" ")[0]}
+    <Card className={styles.summary}>
+      <Text variant="label" as="h3" className={styles.summaryTitle}>
+        Check-in summary
       </Text>
-      <Text variant="body" color="secondary">
-        The room key has been issued. In a real app this is where the door lock would be
-        provisioned.
-      </Text>
-      <Card className={styles.summary}>
-        <Text variant="label" as="h3" className={styles.summaryTitle}>
-          Check-in summary
-        </Text>
-        <DataList items={items} orientation="horizontal" striped />
-      </Card>
-    </Stack>
+      <DataList items={items} orientation="horizontal" striped />
+    </Card>
   );
 }
 
@@ -360,6 +399,21 @@ export function GuestCheckinExamplePage() {
   const [step, setStep] = useState(0);
   const [data, setData] = useState<CheckinState>(INITIAL_CHECKIN_STATE);
   const [errors, setErrors] = useState<FieldErrors>({});
+
+  const headingRef = useRef<HTMLElement>(null);
+  const announcedStepRef = useRef(step);
+
+  // Same contract as the onboarding example: a step change moves focus to the
+  // new panel heading so keyboard users are not left on a button that just
+  // unmounted (final Continue, Back onto step 1, Start over). The refs start
+  // in sync, so the first mount is left alone, and a failed Continue — which
+  // does not change `step` — does not move focus. preventScroll keeps a
+  // pointer click from jumping the page to the heading.
+  useEffect(() => {
+    if (announcedStepRef.current === step) return;
+    announcedStepRef.current = step;
+    headingRef.current?.focus({ preventScroll: true });
+  }, [step]);
 
   const patch = (next: Partial<CheckinState>) => {
     setData((prev) => ({ ...prev, ...next }));
@@ -397,34 +451,53 @@ export function GuestCheckinExamplePage() {
       <div className={styles.checkin}>
         <Steps steps={CHECKIN_STEPS} currentStep={step} />
 
-        <Card className={styles.panel}>
-          {step === 0 && <ArrivalStep state={data} errors={errors} onChange={patch} />}
-          {step === 1 && (
-            <IdentityStep identity={data.identity} errors={errors} onChange={patchIdentity} />
-          )}
-          {step === 2 && (
-            <RoomStep state={data} errors={errors} onSelect={(roomId) => patch({ roomId })} />
-          )}
-          {step === 3 && <KeyHandoffStep state={data} />}
-        </Card>
+        <section className={styles.panelRegion} aria-labelledby={STEP_HEADING_ID}>
+          <Card className={styles.panel}>
+            <Stack gap="lg">
+              {isLast && (
+                <div className={styles.statusRegion} role="status">
+                  <Badge variant="success" dot>
+                    Key issued
+                  </Badge>
+                </div>
+              )}
+              <div className={styles.panelHead}>
+                <Text as="h2" variant="display" id={STEP_HEADING_ID} ref={headingRef} tabIndex={-1}>
+                  {stepHeadingText(step)}
+                </Text>
+                <Text variant="body" color="secondary">
+                  {CHECKIN_STEPS[step]?.blurb}
+                </Text>
+              </div>
+              {step === 0 && <ArrivalStep state={data} errors={errors} onChange={patch} />}
+              {step === 1 && (
+                <IdentityStep identity={data.identity} errors={errors} onChange={patchIdentity} />
+              )}
+              {step === 2 && (
+                <RoomStep state={data} errors={errors} onSelect={(roomId) => patch({ roomId })} />
+              )}
+              {step === 3 && <KeyHandoffStep state={data} />}
+            </Stack>
+          </Card>
 
-        <div className={styles.actions}>
-          {step > 0 && !isLast && (
-            <Button variant="ghost" onClick={handleBack}>
-              Back
-            </Button>
-          )}
-          {!isLast && (
-            <Button variant="primary" onClick={handleContinue}>
-              Continue
-            </Button>
-          )}
-          {isLast && (
-            <Button variant="secondary" onClick={handleReset}>
-              Start over
-            </Button>
-          )}
-        </div>
+          <div className={styles.actions}>
+            {step > 0 && !isLast && (
+              <Button variant="ghost" onClick={handleBack}>
+                Back
+              </Button>
+            )}
+            {!isLast && (
+              <Button variant="primary" onClick={handleContinue}>
+                Continue
+              </Button>
+            )}
+            {isLast && (
+              <Button variant="secondary" onClick={handleReset}>
+                Start over
+              </Button>
+            )}
+          </div>
+        </section>
       </div>
     </ExamplePageLayout>
   );

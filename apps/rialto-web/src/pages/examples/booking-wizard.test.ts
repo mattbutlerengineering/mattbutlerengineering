@@ -183,6 +183,22 @@ describe("validateGuest", () => {
     });
     expect(errors.email).toMatch(/valid email/i);
   });
+
+  it("accepts a dotted local part, a plus tag, and a multi-label domain", () => {
+    const errors = validateGuest({
+      ...completeState(),
+      guest: { ...completeState().guest, email: "first.last+tag@example.co.uk" },
+    });
+    expect(errors.email).toBeUndefined();
+  });
+
+  it("rejects an email whose local part contains angle brackets", () => {
+    const errors = validateGuest({
+      ...completeState(),
+      guest: { ...completeState().guest, email: "<b>x</b>@example.com" },
+    });
+    expect(errors.email).toMatch(/valid email/i);
+  });
 });
 
 describe("validatePayment", () => {

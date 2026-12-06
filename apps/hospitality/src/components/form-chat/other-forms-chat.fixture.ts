@@ -60,10 +60,10 @@ export const WALK_IN_FIXTURES: readonly ChatFixture[] = [
 ];
 
 export const WALK_IN_REJECTED: RejectedFixture = {
-  phrasing: "Party of 12",
-  patch: { partySize: "12" },
+  phrasing: "Party of zero",
+  patch: { partySize: "0" },
   field: "partySize",
-  reason: "at most 8",
+  reason: "positive whole number",
 };
 
 /** The edit drawer on a booking from 19:00 to 20:30 for 4 at table t6. */

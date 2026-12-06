@@ -1,6 +1,6 @@
 import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { usePublishChatFocus } from "../hooks/useChatFocus.js";
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { z } from "zod";
@@ -28,6 +28,7 @@ import {
   TimelineSkeleton,
 } from "../components/timeline";
 import { AutopilotPanel } from "../components/timeline/AutopilotPanel.js";
+import { TimelineClosureNotice } from "../components/timeline/TimelineClosureNotice.js";
 import { CancelReservationDialog } from "../components/timeline/CancelReservationDialog";
 import { MarkNoShowDialog } from "../components/timeline/MarkNoShowDialog.js";
 import { EditReservationDrawer } from "../components/timeline/EditReservationDrawer";
@@ -76,6 +77,7 @@ import {
   useDetailsSurface,
   useOnChange,
   walkInFocusTarget,
+  type SurfaceState,
 } from "./timeline-focus.js";
 import {
   cancelledSentence,
@@ -144,6 +146,13 @@ function LiveTimelinePage() {
   const tonight = useStaffTonight(selectedVenueId);
   const todayStr = tonight.serviceDate ?? deviceDate(now);
   const selectedDate = searchParams.has("date") ? params.date : todayStr;
+  // For use after an `await` (same pattern as `surfaceRef`, timeline-focus.ts): a walk-in save in
+  // flight when browser Back changes the day must judge the day the response lands on, not the
+  // day at submit, captured only once in `handleWalkIn`'s closure (#11038).
+  const selectedDateRef = useRef(selectedDate);
+  useLayoutEffect(() => {
+    selectedDateRef.current = selectedDate;
+  });
 
   const [selectedIdState, setSelectedIdState] = useState<string | null>(null);
   // The tablet sheet's More ▾, keyed by reservation so a new selection opens collapsed.
@@ -164,6 +173,9 @@ function LiveTimelinePage() {
   // Captured at event time, same pattern: whichever control opened the Walk-in dialog (the
   // toolbar button or the quiet-night CTA — #5272) is where every dismissal path restores focus.
   const walkInOpenerRef = useRef<HTMLElement | null>(null);
+  // Set just before any close this page itself drives (`closeWalkInDialog`), so the fallback below
+  // knows not to run for those — they already sent their own `focusAfter` (#11038).
+  const walkInFocusHandledRef = useRef(false);
   // The details-surface button that opened Cancel / Mark No-Show (#8017), captured at event time.
   const confirmDialogOpenerRef = useRef<HTMLElement | null>(null);
   const walkInCaptionId = useId();
@@ -203,6 +215,21 @@ function LiveTimelinePage() {
     setShowEditDrawer(false);
   });
   const walkInDialogOpen = (intent.walkIn || showWalkInDialog) && !isLoading && !!selectedVenueId;
+  // A loading refetch or a venue switch can flip `walkInDialogOpen` false without either of the
+  // dialog's own close paths running — neither `onClose` nor Seat now's `onConfirm`. Its own
+  // `returnFocus={false}` means nothing restores focus then, so this falls back to the Walk-in
+  // button once such an unmount goes unhandled (#11038).
+  useEffect(() => {
+    if (!walkInDialogOpen) return;
+    walkInFocusHandledRef.current = false;
+    // Captured now, not read from the ref inside the cleanup: the toolbar button stays mounted
+    // for the page's whole lifetime, so this is the same element either way.
+    const button = walkInButtonRef.current;
+    return () => {
+      if (walkInFocusHandledRef.current) return;
+      if (button) focusAfter({ kind: "element", element: button }, UNLESS_COVERED);
+    };
+  }, [walkInDialogOpen, focusAfter]);
   const { surfaceViewport, sheetReservation, surfaceRef } = useDetailsSurface({
     dialogEpoch,
     viewport,
@@ -289,6 +316,7 @@ function LiveTimelinePage() {
   };
 
   const closeWalkInDialog = () => {
+    walkInFocusHandledRef.current = true;
     setShowWalkInDialog(false);
     stripIntent();
   };
@@ -298,20 +326,23 @@ function LiveTimelinePage() {
     setShowWalkInDialog(true);
   };
 
-  const handleWalkInClose = () => {
-    const openedFromUrl = intent.walkIn;
-    closeWalkInDialog();
-    // A URL-opened dialog has no opener to restore; land focus where a click-open would have — the
-    // Walk-in button (ux.md Decision (d)). A click-opened dialog restores its own captured opener —
-    // the toolbar button or the quiet-night CTA (#5272) — on all three dismissal paths (Escape,
-    // Cancel, overlay-click all route through this one `onClose`). Under an open modal surface the
-    // toolbar is out of reach, so focus stays inside the surface instead (#8021).
+  // A URL-opened dialog has no opener to restore; land focus where a click-open would have — the
+  // Walk-in button (ux.md Decision (d)). A click-opened dialog restores its own captured opener —
+  // the toolbar button or the quiet-night CTA (#5272). Under an open modal surface the toolbar is
+  // out of reach, so focus stays inside the surface instead (#8021).
+  const walkInReturnTarget = (surface: SurfaceState) => {
     const button = walkInButtonRef.current;
-    const target = returnFocusTarget(
-      surfaceRef.current,
-      openedFromUrl ? null : walkInOpenerRef.current,
+    return returnFocusTarget(
+      surface,
+      intent.walkIn ? null : walkInOpenerRef.current,
       button ? { kind: "element", element: button } : null
     );
+  };
+
+  // Escape, Cancel and overlay-click all route through this one `onClose`.
+  const handleWalkInClose = () => {
+    closeWalkInDialog();
+    const target = walkInReturnTarget(surfaceRef.current);
     if (target) focusAfter(target);
   };
 
@@ -443,6 +474,16 @@ function LiveTimelinePage() {
     setSelectedIdState(created.id);
     closeWalkInDialog();
     announce(walkInSentence(created, tableName(created.tableId) ?? created.table?.name, t));
+    // A walk-in is dated today: on another day neither its block nor its surface ever renders.
+    // Selecting it closes any open surface — and a phone/tablet surface is a Drawer, whose own
+    // close schedules its own restore frame to whatever opened it, racing this one (#11038, same
+    // as the same-day branch below). `selectedDateRef`, not `selectedDate`: browser Back mid-save
+    // can change the viewed day before this response lands, and it's that day this judges (#11038).
+    if (created.date !== selectedDateRef.current) {
+      const back = walkInReturnTarget({ ...surfaceRef.current, modal: false, changingForm: false });
+      if (back) focusAfter(back, { ...UNLESS_COVERED, ...SETTLE_AFTER_RESTORE });
+      return;
+    }
     // The new reservation opens in the details surface on phone and tablet; the block is behind it.
     focusAfter(walkInFocusTarget(viewport, created.id), {
       ...UNLESS_COVERED,
@@ -716,6 +757,7 @@ function LiveTimelinePage() {
             onDismissMove={handleDismissAutopilotMove}
             onDismissNight={handleDismissAutopilotNight}
           />
+          <TimelineClosureNotice venueId={selectedVenueId ?? null} date={selectedDate} />
           {renderGridArea()}
         </div>
 

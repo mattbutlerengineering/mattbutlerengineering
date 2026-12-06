@@ -52,6 +52,15 @@ function winBackUnsure(name: string): string {
   return `Couldn't confirm the win-back message to ${name} was sent. Check ${name} in list_lapsing_guests: lastWinBackAt is the last send the email provider confirmed, and winBackAttemptedAt is an attempt that may not have gone out. The server won't send another for a week after either; both null means nothing was recorded. Tell the user which it is.`;
 }
 
+/** The server refuses a second win-back for a week after a send or an attempt; refuse it here first. */
+const WIN_BACK_COOLDOWN_MS = 7 * 86_400_000;
+
+function recentWinBack(g: { lastWinBackAt?: string | null; winBackAttemptedAt?: string | null }) {
+  return [g.lastWinBackAt, g.winBackAttemptedAt].some(
+    (at) => at && Date.now() - new Date(at).getTime() < WIN_BACK_COOLDOWN_MS
+  );
+}
+
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
@@ -65,7 +74,8 @@ async function findGuest(
   contact: string | undefined
 ): Promise<{ guest: Guest } | { error: string }> {
   const { data } = await api.guests.search({ venueId, query: name });
-  const named = data.filter((g) => sameText(g.name, name));
+  // The search is venue-scoped; a record from another venue is refused all the same.
+  const named = data.filter((g) => g.venueId === venueId && sameText(g.name, name));
   const matches = contact
     ? named.filter((g) => [g.email, g.phone].some((c) => c && sameText(c, contact)))
     : named;
@@ -268,15 +278,21 @@ export function createGuestTools(
                   : `More than one lapsing guest is called ${guest}. Send it from the Dashboard instead.`,
             });
           }
+          if (recentWinBack(matches[0]!)) {
+            return notExecuted({
+              error: `A win-back for ${matches[0]!.name} was already sent or attempted in the last week, so none was sent now.`,
+            });
+          }
           unsure = winBackUnsure(matches[0]!.name);
           const { sent } = await api.guests.sendWinBack(matches[0]!.guestId);
+          // An unsent message is reported as an error so the chat never shows a saved card for it.
           return sent
             ? { sent: true, guest: matches[0]!.name }
-            : {
+            : notExecuted({
                 sent: false,
                 guest: matches[0]!.name,
-                note: "The message wasn't sent, usually because of the guest's contact preferences. Say so.",
-              };
+                error: `The message to ${matches[0]!.name} wasn't sent, usually because of the guest's contact preferences. Say so.`,
+              });
         } catch (err) {
           log.error({ ...failureLog(err), venueId }, "send_win_back failed");
           return writeFailure(err, { action: "send the win-back message", unsure });

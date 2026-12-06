@@ -199,6 +199,34 @@ describe("useChatStream", () => {
     });
   });
 
+  it("passes field descriptors from an action_request through to the pending action", async () => {
+    const fields = [{ field: "partySize", kind: "partySize", label: "Party", value: 4 }];
+    vi.mocked(streamNDJSON).mockReturnValueOnce(
+      mockStream([
+        {
+          type: "action_request",
+          actionId: "call-4",
+          toolName: "create_reservation",
+          toolInput: { partySize: 4 },
+          fields,
+        },
+      ])
+    );
+
+    const { result } = renderHook(() => useChatStream(createMockProps()));
+
+    await act(async () => {
+      await result.current.send("book four");
+    });
+
+    expect(result.current.pendingAction).toEqual({
+      actionId: "call-4",
+      toolName: "create_reservation",
+      toolInput: { partySize: 4 },
+      fields,
+    });
+  });
+
   it("confirm targets the venue the action was proposed in, even after a venue switch", async () => {
     vi.mocked(streamNDJSON)
       .mockReturnValueOnce(
@@ -306,6 +334,105 @@ describe("useChatStream", () => {
     const retryBody = vi.mocked(streamNDJSON).mock.calls[2]![0].body as Record<string, unknown>;
     expect(retryBody.actionConfirm).toBeUndefined();
     expect(retryBody.messages).toEqual([{ role: "user", content: "book Smith" }]);
+  });
+
+  it("keeps a placeholder reply when a card confirm only proposes a tool without fields", async () => {
+    const fields = [{ field: "partySize", kind: "partySize", label: "Party", value: 4 }];
+    vi.mocked(streamNDJSON)
+      .mockReturnValueOnce(
+        mockStream([
+          {
+            type: "action_request",
+            actionId: "card-1",
+            toolName: "create_reservation",
+            toolInput: { partySize: 4 },
+            fields,
+          },
+        ])
+      )
+      .mockReturnValueOnce(
+        mockStream([
+          {
+            type: "action_request",
+            actionId: "bar-1",
+            toolName: "seat_walk_in",
+            toolInput: { partySize: 2 },
+          },
+        ])
+      );
+
+    const { result } = renderHook(() => useChatStream(createMockProps()));
+
+    await act(async () => {
+      await result.current.send("book four");
+    });
+    await act(async () => {
+      await result.current.confirmAction("card-1");
+    });
+    act(() => {
+      result.current.cancelAction("bar-1");
+    });
+
+    expect(result.current.messages.at(-1)).toMatchObject({
+      role: "assistant",
+      note: "Cancelled. Nothing was changed.",
+    });
+  });
+
+  it("retry after a failed confirm keeps replies about writes that already saved", async () => {
+    const field = (name: string) => [{ field: name, kind: "text", label: name, value: "x" }];
+    vi.mocked(streamNDJSON)
+      .mockReturnValueOnce(
+        mockStream([
+          {
+            type: "action_request",
+            actionId: "a",
+            toolName: "set_hours",
+            toolInput: {},
+            fields: field("hours"),
+          },
+          {
+            type: "action_request",
+            actionId: "b",
+            toolName: "set_closure",
+            toolInput: {},
+            fields: field("closure"),
+          },
+        ])
+      )
+      .mockReturnValueOnce(
+        mockStream([
+          { type: "tool_status", tool: "set_hours", status: "complete" },
+          { type: "text", content: "Hours saved." },
+        ])
+      )
+      .mockReturnValueOnce(mockStream([{ type: "text", content: "Could not save." }]))
+      .mockReturnValueOnce(mockStream([{ type: "text", content: "Retried" }]));
+
+    const { result } = renderHook(() => useChatStream(createMockProps()));
+
+    await act(async () => {
+      await result.current.send("update hours and closure");
+    });
+    await act(async () => {
+      await result.current.confirmAction("a");
+    });
+    await act(async () => {
+      await result.current.confirmAction("b");
+    });
+    await act(async () => {
+      await result.current.retry();
+    });
+
+    const retryBody = vi.mocked(streamNDJSON).mock.calls[3]![0].body as {
+      actionConfirm?: unknown;
+      messages: Array<{ role: string; content: string }>;
+    };
+    expect(retryBody.actionConfirm).toBeUndefined();
+    expect(retryBody.messages).toEqual([
+      { role: "user", content: "update hours and closure" },
+      { role: "assistant", content: "Hours saved." },
+    ]);
   });
 
   it("cancel clears pending action and adds cancel message", async () => {

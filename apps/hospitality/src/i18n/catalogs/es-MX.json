@@ -84,7 +84,7 @@
       "guestMessage": "Mensaje para los invitados"
     },
     "newReservation": {
-      "partySize": "El tamaño del grupo debe ser un número entero del 1 al 8.",
+      "partySize": "El tamaño del grupo debe ser un número entero positivo.",
       "date": "La fecha debe verse así: 2026-12-04.",
       "startTime": "La hora debe estar en formato de 24 horas, como 19:00.",
       "tableUnavailable": "Esa mesa no está libre para un grupo de {{size}}.",
@@ -102,7 +102,7 @@
       "discarded": "Se canceló la edición: se descartaron los cambios hechos desde el chat."
     },
     "walkIn": {
-      "partySize": "Los clientes sin reserva caben hasta {{max}}: el tamaño del grupo debe ser un número entero del 1 al {{max}}.",
+      "partySize": "El tamaño del grupo debe ser un número entero positivo.",
       "noTableFits": "Ninguna mesa admite un grupo de {{size}} ahora mismo, así que dejé la mesa vacía.",
       "tableUnavailable": "Esa mesa no está libre para un grupo de {{size}}.",
       "notAnOption": "Eso no es una opción en este formulario.",
@@ -1124,6 +1124,7 @@
     "walkInDialog": {
       "title": "Sentar cliente sin reservación",
       "partySize": "Tamaño del grupo",
+      "partySizeOther": "Otro tamaño del grupo",
       "nothingFree": "No hay nada libre para un grupo de {{size}} por ahora. Prueba con un grupo más pequeño o marca una mesa como disponible.",
       "table": "Mesa",
       "tableOption": "{{name}} ({{capacity}} lugares)",
@@ -1313,6 +1314,7 @@
     "startTimeRequired": "La hora de inicio es obligatoria.",
     "calendarHint": "Se reserva para {{when}}",
     "partySize": "Comensales",
+    "partySizeOther": "Otro número de comensales",
     "noTables": "No hay mesas disponibles para {{size}} comensales.",
     "table": "Mesa",
     "tableOption": "{{name}} (capacidad: {{capacity}})",
@@ -1539,6 +1541,7 @@
       "phoneRequired": "El teléfono del cliente es obligatorio.",
       "phoneInvalid": "Ingresa un número de teléfono válido.",
       "partySize": "Comensales",
+      "partySizeOther": "Otro tamaño del grupo",
       "submit": "Agregar a la lista de espera",
       "adding": "Agregando…",
       "notAdded": "No se agregó.",

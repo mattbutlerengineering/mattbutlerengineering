@@ -334,149 +334,171 @@ vi.mock("../components/timeline/WalkInDialog", async () => {
   };
 });
 
-vi.mock("@mattbutlerengineering/rialto", () => ({
-  useToast: () => ({ toast: vi.fn() }),
-  Drawer: ({
-    children,
-    open,
-    onClose,
-  }: {
-    children: React.ReactNode;
-    open: boolean;
-    onClose?: () => void;
-  }) =>
-    open ? (
-      <div data-testid="drawer">
+vi.mock("@mattbutlerengineering/rialto", async () => {
+  const { useLayoutEffect, useRef } = await vi.importActual<typeof React>("react");
+  return {
+    useToast: () => ({ toast: vi.fn() }),
+    Drawer: ({
+      children,
+      open,
+      onClose,
+    }: {
+      children: React.ReactNode;
+      open: boolean;
+      onClose?: () => void;
+    }) => {
+      // Mirrors the real Drawer: it captures whatever held focus when it opened and restores focus
+      // there a frame after it closes, scheduled from a layout effect — so it races any passive-phase
+      // restore (`useFocusAfter`) the same way the real component does (#11038).
+      const triggerRef = useRef<HTMLElement | null>(null);
+      const prevOpenRef = useRef(open);
+      useLayoutEffect(() => {
+        if (open && !prevOpenRef.current) {
+          triggerRef.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }
+        if (!open && prevOpenRef.current) {
+          const trigger = triggerRef.current;
+          requestAnimationFrame(() => {
+            if (trigger?.isConnected) trigger.focus();
+          });
+        }
+        prevOpenRef.current = open;
+      });
+      return open ? (
+        <div data-testid="drawer">
+          {children}
+          <button data-focus-trap-skip-initial onClick={onClose}>
+            Close drawer
+          </button>
+        </div>
+      ) : null;
+    },
+    Button: ({
+      children,
+      onClick,
+      disabled,
+      ref,
+      variant,
+      size,
+      ...rest
+    }: {
+      children: React.ReactNode;
+      onClick?: () => void;
+      disabled?: boolean;
+      ref?: React.Ref<HTMLButtonElement>;
+      variant?: string;
+      size?: string;
+      "aria-label"?: string;
+      "aria-describedby"?: string;
+      "data-testid"?: string;
+    }) => (
+      <button
+        ref={ref}
+        onClick={onClick}
+        disabled={disabled}
+        data-testid={rest["data-testid"]}
+        aria-label={rest["aria-label"]}
+        aria-describedby={rest["aria-describedby"]}
+        data-variant={variant}
+        data-size={size}
+      >
         {children}
-        <button data-focus-trap-skip-initial onClick={onClose}>
-          Close drawer
-        </button>
+      </button>
+    ),
+    IconButton: ({
+      icon,
+      onClick,
+      variant,
+      size,
+      ...rest
+    }: {
+      icon: React.ReactNode;
+      onClick?: () => void;
+      variant?: string;
+      size?: string;
+      "aria-label": string;
+    }) => (
+      <button
+        onClick={onClick}
+        aria-label={rest["aria-label"]}
+        data-variant={variant}
+        data-size={size}
+      >
+        {icon}
+      </button>
+    ),
+    EmptyState: ({
+      heading,
+      description,
+      action,
+    }: {
+      heading?: string;
+      description?: string;
+      action?: React.ReactNode;
+    }) => (
+      <div data-testid="empty-state">
+        <h2>{heading}</h2>
+        {description && <p>{description}</p>}
+        {action}
       </div>
-    ) : null,
-  Button: ({
-    children,
-    onClick,
-    disabled,
-    ref,
-    variant,
-    size,
-    ...rest
-  }: {
-    children: React.ReactNode;
-    onClick?: () => void;
-    disabled?: boolean;
-    ref?: React.Ref<HTMLButtonElement>;
-    variant?: string;
-    size?: string;
-    "aria-label"?: string;
-    "aria-describedby"?: string;
-    "data-testid"?: string;
-  }) => (
-    <button
-      ref={ref}
-      onClick={onClick}
-      disabled={disabled}
-      data-testid={rest["data-testid"]}
-      aria-label={rest["aria-label"]}
-      aria-describedby={rest["aria-describedby"]}
-      data-variant={variant}
-      data-size={size}
-    >
-      {children}
-    </button>
-  ),
-  IconButton: ({
-    icon,
-    onClick,
-    variant,
-    size,
-    ...rest
-  }: {
-    icon: React.ReactNode;
-    onClick?: () => void;
-    variant?: string;
-    size?: string;
-    "aria-label": string;
-  }) => (
-    <button
-      onClick={onClick}
-      aria-label={rest["aria-label"]}
-      data-variant={variant}
-      data-size={size}
-    >
-      {icon}
-    </button>
-  ),
-  EmptyState: ({
-    heading,
-    description,
-    action,
-  }: {
-    heading?: string;
-    description?: string;
-    action?: React.ReactNode;
-  }) => (
-    <div data-testid="empty-state">
-      <h2>{heading}</h2>
-      {description && <p>{description}</p>}
-      {action}
-    </div>
-  ),
-  Alert: ({
-    title,
-    children,
-    actions,
-    dismissible,
-    onDismiss,
-  }: {
-    title?: string;
-    children: React.ReactNode;
-    actions?: React.ReactNode;
-    dismissible?: boolean;
-    onDismiss?: () => void;
-  }) => (
-    <div role="alert">
-      {title && <p>{title}</p>}
-      {children}
-      {actions}
-      {dismissible && <button onClick={onDismiss}>Dismiss</button>}
-    </div>
-  ),
-  Collapsible: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Stat: ({
-    label,
-    value,
-    ...rest
-  }: {
-    label: string;
-    value: React.ReactNode;
-    "aria-label"?: string;
-  }) => (
-    <div role="group" aria-label={rest["aria-label"] ?? label}>
-      <span>{label}</span>
-      <span>{value}</span>
-    </div>
-  ),
-  Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Text: ({ children, className }: { children: React.ReactNode; className?: string }) => (
-    <span className={className}>{children}</span>
-  ),
-  Card: ({
-    children,
-    title,
-    variant,
-  }: {
-    children: React.ReactNode;
-    title?: React.ReactNode;
-    variant?: string;
-  }) => (
-    <div data-variant={variant}>
-      {title}
-      {children}
-    </div>
-  ),
-  Divider: () => <hr />,
-}));
+    ),
+    Alert: ({
+      title,
+      children,
+      actions,
+      dismissible,
+      onDismiss,
+    }: {
+      title?: string;
+      children: React.ReactNode;
+      actions?: React.ReactNode;
+      dismissible?: boolean;
+      onDismiss?: () => void;
+    }) => (
+      <div role="alert">
+        {title && <p>{title}</p>}
+        {children}
+        {actions}
+        {dismissible && <button onClick={onDismiss}>Dismiss</button>}
+      </div>
+    ),
+    Collapsible: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+    Stat: ({
+      label,
+      value,
+      ...rest
+    }: {
+      label: string;
+      value: React.ReactNode;
+      "aria-label"?: string;
+    }) => (
+      <div role="group" aria-label={rest["aria-label"] ?? label}>
+        <span>{label}</span>
+        <span>{value}</span>
+      </div>
+    ),
+    Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+    Text: ({ children, className }: { children: React.ReactNode; className?: string }) => (
+      <span className={className}>{children}</span>
+    ),
+    Card: ({
+      children,
+      title,
+      variant,
+    }: {
+      children: React.ReactNode;
+      title?: React.ReactNode;
+      variant?: string;
+    }) => (
+      <div data-variant={variant}>
+        {title}
+        {children}
+      </div>
+    ),
+    Divider: () => <hr />,
+  };
+});
 
 // Mock matchMedia for useViewport (desktop by default: no query matches)
 Object.defineProperty(window, "matchMedia", {
@@ -2345,6 +2367,182 @@ describe("TimelinePage", () => {
         expect(document.activeElement).toBe(cta);
       });
       expect(document.activeElement).not.toBe(screen.getByRole("button", { name: "Walk-in" }));
+    });
+  });
+
+  // ── The walk-in is dated today, so on another day its block never renders: focus goes back to
+  // where the dialog was opened from. The dialog itself restores nothing (`returnFocus={false}`). ──
+
+  describe("Seat now while viewing another day returns focus to the opener", () => {
+    const OTHER_DAY = "2026-05-10";
+    // The data hook only returns the viewed day's reservations, so the walk-in is never in them.
+    const showOtherDay = (reservations: Reservation[]) =>
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ reservations }));
+    const seatNow = async () => {
+      fireEvent.click(await waitFor(() => screen.getByTestId("walkin-confirm")));
+      await waitFor(() => expect(screen.queryByTestId("walkin-dialog")).toBeNull());
+    };
+
+    it("focuses the toolbar Walk-in button that opened the dialog", async () => {
+      showOtherDay([makeReservation({ date: OTHER_DAY })]);
+      renderPage([`/timeline?date=${OTHER_DAY}`]);
+      const walkIn = await waitFor(() => screen.getByRole("button", { name: "Walk-in" }));
+      fireEvent.click(walkIn);
+      await seatNow();
+      await waitFor(() => expect(document.activeElement).toBe(walkIn));
+    });
+
+    it("focuses the quiet-night CTA that opened the dialog", async () => {
+      showOtherDay([]);
+      renderPage([`/timeline?date=${OTHER_DAY}`]);
+      const quiet = await waitFor(() => screen.getByTestId("timeline-empty-night"));
+      const cta = within(quiet).getByRole("button", { name: "Walk-in (quiet night)" });
+      cta.focus(); // the CTA passes no opener, so the page captures whatever holds focus
+      fireEvent.click(cta);
+      await seatNow();
+      await waitFor(() => expect(document.activeElement).toBe(cta));
+    });
+
+    it("focuses the toolbar Walk-in button after a URL-opened dialog", async () => {
+      showOtherDay([]);
+      renderPage([`/timeline?date=${OTHER_DAY}&walkin=true`]);
+      await seatNow();
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole("button", { name: "Walk-in" }))
+      );
+    });
+
+    const desktopMatchMedia = vi.mocked(window.matchMedia).getMockImplementation();
+    afterEach(() => {
+      if (desktopMatchMedia) vi.mocked(window.matchMedia).mockImplementation(desktopMatchMedia);
+    });
+
+    it("focuses the button on a phone, where no drawer opens for the walk-in", async () => {
+      vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+        matches: query === "(max-width: 767px)",
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+      showOtherDay([makeReservation({ date: OTHER_DAY })]);
+      renderPage([`/timeline?date=${OTHER_DAY}`]);
+      fireEvent.click(await waitFor(() => screen.getByTestId("res-r1")));
+      await waitFor(() => screen.getByTestId("drawer"));
+      const walkIn = screen.getByRole("button", { name: "Walk-in" });
+      fireEvent.click(walkIn);
+      await seatNow();
+      await waitFor(() => expect(document.activeElement).toBe(walkIn));
+      expect(screen.queryByTestId("drawer")).toBeNull();
+    });
+
+    // #11038: the phone Drawer that was open underneath restores focus to whatever held it when it
+    // opened, a frame after it closes — same mechanism as `useFocusAfter.test.tsx`'s "past a
+    // Dialog's return-focus restore" suite. Without `SETTLE_AFTER_RESTORE` that frame runs after
+    // this page's own restore and wins the race, stealing focus back to the reservation block.
+    it("keeps focus on the Walk-in button after the phone Drawer's own close restore races it", async () => {
+      vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+        matches: query === "(max-width: 767px)",
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+      showOtherDay([makeReservation({ date: OTHER_DAY })]);
+      renderPage([`/timeline?date=${OTHER_DAY}`]);
+      const resBlock = await waitFor(() => screen.getByTestId("res-r1"));
+      // The real app doesn't call .focus() either — a mouse click focuses a button in a real
+      // browser. jsdom's fireEvent.click does not, so this pins what opened the Drawer (#11038).
+      resBlock.focus();
+      fireEvent.click(resBlock);
+      await waitFor(() => screen.getByTestId("drawer"));
+      const walkIn = screen.getByRole("button", { name: "Walk-in" });
+      fireEvent.click(walkIn);
+      await seatNow();
+      expect(screen.queryByTestId("drawer")).toBeNull();
+      // This page's own restore wins immediately (it runs synchronously in the same commit as the
+      // Drawer closing) — the bug only shows up a frame later, when the Drawer's own restore fires.
+      expect(document.activeElement).toBe(walkIn);
+      // Flush two animation frames: the Drawer's restore (scheduled first, in its layout effect)
+      // fires in the first, and `SETTLE_AFTER_RESTORE`'s own re-assertion (scheduled second, from
+      // this page's passive effect) must fire in the second and win.
+      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+      expect(document.activeElement).toBe(walkIn);
+    });
+  });
+
+  // ── #11038: a loading refetch, a venue switch or browser Back can flip `walkInDialogOpen`
+  // false without running `onClose` or `onConfirm` — the dialog's own `returnFocus={false}`
+  // means nothing restores focus then unless the page falls back on its own. ──
+
+  describe("a walk-in dialog that unmounts without Seat now or onClose (#11038)", () => {
+    it("falls back to the Walk-in button when a refetch's isLoading unmounts the dialog", async () => {
+      const { rerender } = renderPage();
+      const walkIn = await waitFor(() => screen.getByRole("button", { name: "Walk-in" }));
+      fireEvent.click(walkIn);
+      await waitFor(() => screen.getByTestId("walkin-dialog"));
+
+      // Browser Back / a day change mid-dialog starts a refetch; neither path the dialog itself
+      // offers (Seat now, Cancel/Escape) ran.
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ isLoading: true }));
+      rerender(pageTree());
+
+      expect(screen.queryByTestId("walkin-dialog")).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(walkIn));
+    });
+
+    it("falls back to the Walk-in button when the venue changes under the dialog", async () => {
+      const { rerender } = renderPage();
+      const walkIn = await waitFor(() => screen.getByRole("button", { name: "Walk-in" }));
+      fireEvent.click(walkIn);
+      await waitFor(() => screen.getByTestId("walkin-dialog"));
+
+      vi.mocked(useVenue).mockReturnValue(makeVenueContext({ selectedVenueId: null }));
+      rerender(pageTree());
+
+      expect(screen.queryByTestId("walkin-dialog")).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(walkIn));
+    });
+  });
+
+  // ── #11038: the other-day check must judge the day showing when the response lands, not the
+  // day showing when the request was sent — browser Back mid-save can change it. ──
+
+  describe("the other-day check is judged against the current day, not the day at submit (#11038)", () => {
+    it("focuses the new block once Back lands on today before the response arrives", async () => {
+      const OTHER_DAY = "2026-05-10";
+      let finish: (value: typeof WALK_IN_RESERVATION) => void = () => undefined;
+      const held = new Promise<typeof WALK_IN_RESERVATION>((resolve) => {
+        finish = resolve;
+      });
+      vi.mocked(useTimelineData).mockReturnValue(
+        makeTimelineData({
+          reservations: [WALK_IN_RESERVATION],
+          createWalkIn: vi.fn(() => held),
+        })
+      );
+      renderPage([`/timeline?date=${OTHER_DAY}`]);
+
+      const walkIn = await waitFor(() => screen.getByRole("button", { name: "Walk-in" }));
+      fireEvent.click(walkIn);
+      fireEvent.click(await waitFor(() => screen.getByTestId("walkin-confirm")));
+
+      // Browser Back, mid-save, lands on today — the walk-in's own day.
+      fireEvent.click(screen.getByRole("button", { name: "Today" }));
+
+      await act(async () => finish(WALK_IN_RESERVATION));
+      await waitFor(() => expect(screen.queryByTestId("walkin-dialog")).toBeNull());
+
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByTestId(`reservation-block-r-walkin`))
+      );
     });
   });
 

@@ -20,6 +20,11 @@ import {
   AGENT_AUTHORED_LABEL,
   AGENT_PR_JSON_FIELDS,
   GATE_MISSING_COMMENT_MARKER,
+  selectPrsNeedingTierLabel,
+  runTierLabelPass,
+  MAX_TIER_LABEL_DISPATCHES,
+  selectedPasses,
+  ALL_PASSES,
 } from "../rescue-automation-prs.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -717,5 +722,178 @@ describe("gate-missing CLI wiring", () => {
     ]) {
       expect(AGENT_PR_JSON_FIELDS.split(",")).toContain(field);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tier-label rescue pass (#10950)
+// ---------------------------------------------------------------------------
+
+const untieredPr = (over = {}) => ({
+  number: 11028,
+  isDraft: false,
+  labels: [{ name: "reviewed" }],
+  ...over,
+});
+
+describe("selectPrsNeedingTierLabel", () => {
+  it("selects an open non-draft PR carrying no tier:* label", () => {
+    expect(selectPrsNeedingTierLabel([untieredPr()]).map((pr) => pr.number)).toEqual([11028]);
+  });
+
+  it("skips a PR that already has a tier:* label", () => {
+    expect(
+      selectPrsNeedingTierLabel([untieredPr({ labels: [{ name: "tier:standard" }] })])
+    ).toEqual([]);
+  });
+
+  it("skips drafts — a draft cannot merge, so it is picked up once marked ready", () => {
+    expect(selectPrsNeedingTierLabel([untieredPr({ isDraft: true })])).toEqual([]);
+  });
+
+  it("tolerates a missing label array and a nullish list", () => {
+    expect(selectPrsNeedingTierLabel([untieredPr({ labels: undefined })]).length).toBe(1);
+    expect(selectPrsNeedingTierLabel(null)).toEqual([]);
+  });
+
+  it("does not mutate the input array", () => {
+    expect(() => selectPrsNeedingTierLabel(Object.freeze([untieredPr()]))).not.toThrow();
+  });
+});
+
+describe("runTierLabelPass", () => {
+  it("dispatches tier-classifier.yml once per unlabelled PR", async () => {
+    const dispatchTierClassifier = vi.fn().mockResolvedValue(undefined);
+    const result = await runTierLabelPass({
+      listPrs: async () => [untieredPr(), untieredPr({ number: 11029 })],
+      dispatchTierClassifier,
+    });
+
+    expect(result.dispatched).toEqual([11028, 11029]);
+    expect(dispatchTierClassifier.mock.calls).toEqual([[11028], [11029]]);
+  });
+
+  it("caps the batch so a stuck PR cannot spend the whole runner budget", async () => {
+    const prs = Array.from({ length: MAX_TIER_LABEL_DISPATCHES + 3 }, (_unused, i) =>
+      untieredPr({ number: 12000 + i })
+    );
+    const result = await runTierLabelPass({
+      listPrs: async () => prs,
+      dispatchTierClassifier: async () => {},
+    });
+
+    expect(result.dispatched.length).toBe(MAX_TIER_LABEL_DISPATCHES);
+  });
+
+  it("isolates a failed dispatch: the rest of the batch still runs", async () => {
+    const dispatchTierClassifier = vi.fn(async (number) => {
+      if (number === 11028) throw new Error("dispatch refused");
+    });
+    const result = await runTierLabelPass({
+      listPrs: async () => [untieredPr(), untieredPr({ number: 11029 })],
+      dispatchTierClassifier,
+    });
+
+    expect(result.dispatched).toEqual([11029]);
+  });
+
+  it("dispatches nothing on a dry run", async () => {
+    const dispatchTierClassifier = vi.fn();
+    const result = await runTierLabelPass({
+      listPrs: async () => [untieredPr()],
+      dispatchTierClassifier,
+      dryRun: true,
+    });
+
+    expect(dispatchTierClassifier).not.toHaveBeenCalled();
+    expect(result.dispatched).toEqual([11028]);
+  });
+
+  it("never applies a label itself — the classifier's own trust seam does", () => {
+    // Positive shape, not a forbidden-string scan: assert what the pass and
+    // its wiring are ALLOWED to call. A `gh api .../labels` POST or a
+    // `gh pr edit --add-label` would apply a tier label from outside the
+    // classifier's trust seam, which is the one thing this pass must not do.
+    const body = SOURCE.match(
+      /export async function runTierLabelPass\([\s\S]*?\n {2}return \{ dispatched \};\n\}/
+    )?.[0];
+    // Anchored at the call, not at `const tierLabels =`: the pass-selection
+    // ternary in front of it names the pass ("tier-labels"), which would trip
+    // the /labels/ assertion below without being a `gh` call at all.
+    const wiring = SOURCE.match(/await runTierLabelPass\(\{[\s\S]*?\n {6}\}\);/)?.[0];
+
+    expect(body).toBeTruthy();
+    expect(wiring).toBeTruthy();
+
+    for (const region of [body, wiring]) {
+      expect(region).not.toMatch(/labels/);
+      expect(region).not.toMatch(/--add-label/);
+      expect(region).not.toMatch(/pr["'],\s*["']edit/);
+    }
+    // The only two `gh` verb pairs the wiring may use.
+    expect(wiring).toMatch(/"pr", "list"/);
+    expect(wiring).toMatch(/"workflow", "run", "tier-classifier\.yml"/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Pass selection (#10950): the tier-label fallback needs a cadence the other
+// passes must not share, because `runRescue`'s `update-branch` spends a CI run
+// per rescued PR.
+// ---------------------------------------------------------------------------
+
+describe("selectedPasses", () => {
+  it("runs every pass when --only is absent, so the cron keeps its behaviour", () => {
+    expect(selectedPasses([])).toEqual(new Set(ALL_PASSES));
+    expect([...ALL_PASSES]).toEqual(["rescue", "conductor", "gate-missing", "tier-labels"]);
+  });
+
+  it("narrows to one named pass", () => {
+    expect(selectedPasses(["--only=tier-labels"])).toEqual(new Set(["tier-labels"]));
+  });
+
+  it("accepts a comma-separated list", () => {
+    expect(selectedPasses(["--only=tier-labels,gate-missing"])).toEqual(
+      new Set(["tier-labels", "gate-missing"])
+    );
+  });
+
+  it("ignores unrelated argv entries such as --dry-run", () => {
+    expect(selectedPasses(["--dry-run", "--only=conductor"])).toEqual(new Set(["conductor"]));
+  });
+
+  it("throws on an unknown pass name rather than silently running nothing", () => {
+    expect(() => selectedPasses(["--only=tier-label"])).toThrow(/unknown pass "tier-label"/);
+  });
+
+  it("throws on an empty --only rather than treating it as every pass", () => {
+    expect(() => selectedPasses(["--only="])).toThrow(/--only needs at least one pass/);
+  });
+});
+
+describe("pass-selection CLI wiring", () => {
+  it("gates each pass on the selection and runs the tier pass under workflow_run", () => {
+    expect(SOURCE).toContain("selectedPasses(process.argv)");
+    const workflow = readFileSync(
+      resolve(__dirname, "../../.github/workflows/automation-pr-rescue.yml"),
+      "utf8"
+    );
+    // The cron keeps every pass; the per-CI trigger runs only the tier fallback.
+    expect(workflow).toContain("--only=tier-labels");
+    expect(workflow).toMatch(/workflow_run:/);
+  });
+
+  it("keeps tier-only runs from cancelling a pending full run, and skips pushes", () => {
+    const workflow = readFileSync(
+      resolve(__dirname, "../../.github/workflows/automation-pr-rescue.yml"),
+      "utf8"
+    );
+    // GitHub keeps one pending run per group, so the two pass sets need two groups.
+    expect(workflow).toContain(
+      "group: automation-pr-rescue-${{ github.event_name != 'workflow_run' && 'full' || github.event.workflow_run.event == 'push' && format('skip-{0}', github.run_id) || 'tier' }}"
+    );
+    expect(workflow).toContain(
+      "if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'push'"
+    );
   });
 });

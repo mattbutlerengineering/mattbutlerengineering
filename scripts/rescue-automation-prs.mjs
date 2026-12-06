@@ -385,6 +385,98 @@ export async function runGateMissingPass({
   return { dispatched };
 }
 
+/** Prefix of the risk-tier labels `tier-classifier.yml` applies. */
+export const TIER_LABEL_PREFIX = "tier:";
+
+/** `gh pr list --json` field set `runTierLabelPass` needs. */
+export const TIER_PR_JSON_FIELDS = "number,isDraft,labels";
+
+/**
+ * Per-pass dispatch cap.
+ *
+ * Unlike {@link runGateMissingPass}, this pass has no cross-pass idempotency
+ * key: a `workflow_dispatch` run's `pr` input is not exposed by the REST runs
+ * list, so there is nothing to match a PR against a dispatch already made.
+ * The label landing is therefore the only termination condition, and a PR the
+ * classifier cannot label (say, a base branch with no
+ * `scripts/tier-escalation.mjs`, which fails the classifier closed by design)
+ * is re-dispatched every 30 minutes for as long as it stays open.
+ *
+ * That trade-off is accepted deliberately, bounded three ways: this cap per
+ * pass, `tier-classifier.yml`'s per-PR `concurrency` with
+ * `cancel-in-progress`, and its `timeout-minutes: 5`.
+ */
+export const MAX_TIER_LABEL_DISPATCHES = 10;
+
+/**
+ * Pure: open, non-draft PRs carrying no `tier:*` label.
+ *
+ * `tier-classifier.yml`'s only automatic producer is `pull_request_target`,
+ * and that event has a 100% startup-failure rate since 2026-12-02 (#10950),
+ * so no PR gets a tier label and `scripts/reviewed-merge.mjs`'s merge guard
+ * fails closed on every one of them. `merge-queue.yml` and
+ * `reviewed-merge.yml` both survive the same outage because each has a
+ * schedule fallback; the tier label had none. This is that fallback.
+ *
+ * Drafts are skipped: a draft cannot merge, so it is picked up by the next
+ * pass once it is marked ready.
+ *
+ * @param {Array<{number:number, isDraft?:boolean, labels?:Array<{name:string}>}>} prs
+ * @returns {Array}
+ */
+export function selectPrsNeedingTierLabel(prs) {
+  return (prs ?? []).filter(
+    (pr) =>
+      pr?.isDraft !== true &&
+      !(pr?.labels ?? []).some((label) => String(label?.name ?? "").startsWith(TIER_LABEL_PREFIX))
+  );
+}
+
+/**
+ * Dispatches `tier-classifier.yml` for each PR missing a tier label, capped at
+ * {@link MAX_TIER_LABEL_DISPATCHES}. Each PR is isolated: one failed dispatch
+ * never aborts the batch.
+ *
+ * This pass never applies a label itself. It only asks the classifier to run
+ * through its documented `workflow_dispatch` path, so the classification
+ * still happens inside that workflow's trust seam — base code only, PR head
+ * read as data — and no protection is relaxed or bypassed.
+ *
+ * @param {{
+ *   listPrs: () => Promise<Array>,
+ *   dispatchTierClassifier: (number:number) => Promise<void>,
+ *   dryRun?: boolean,
+ *   log?: (msg:string) => void,
+ * }} deps
+ * @returns {Promise<{dispatched:number[]}>}
+ */
+export async function runTierLabelPass({
+  listPrs,
+  dispatchTierClassifier,
+  dryRun = false,
+  log = () => {},
+}) {
+  const candidates = selectPrsNeedingTierLabel(await listPrs()).slice(0, MAX_TIER_LABEL_DISPATCHES);
+
+  const dispatched = [];
+  for (const pr of candidates) {
+    if (dryRun) {
+      log(`[dry-run] would dispatch tier-classifier.yml for #${pr.number}`);
+      dispatched.push(pr.number);
+      continue;
+    }
+    try {
+      await dispatchTierClassifier(pr.number);
+      dispatched.push(pr.number);
+      log(`dispatched tier-classifier.yml for #${pr.number}`);
+    } catch (err) {
+      log(`failed tier-label rescue of #${pr.number}: ${err.message}`);
+    }
+  }
+
+  return { dispatched };
+}
+
 /**
  * Rescues the selected PRs: update-branch, approve any resulting
  * `action_required` runs (#3982 — the update-branch merge commit parks
@@ -441,12 +533,53 @@ export async function runRescue({
   return rescued;
 }
 
+/** Every pass this script can run, in the order `run()` runs them. */
+export const ALL_PASSES = Object.freeze(["rescue", "conductor", "gate-missing", "tier-labels"]);
+
 /**
- * CLI entry: wires raw `gh` calls to {@link runRescue}, {@link runConductorPass}
- * and {@link runGateMissingPass}.
+ * Which passes to run, from `--only=<name>[,<name>]`. Absent `--only` means all
+ * of them, so the existing cron keeps its behaviour unchanged.
+ *
+ * The passes do not share a cadence. `runRescue` and `runGateMissingPass` each
+ * spend a CI run per PR they touch, so they belong on the 30-minute cron and
+ * nothing faster. `runTierLabelPass` only dispatches `tier-classifier.yml`,
+ * which no PR's `CI Gate` waits on — and it is the one pass whose absence
+ * blocks every merge (#10950), so it alone is worth a per-CI-run cadence.
+ *
+ * Throws on an unknown or empty name: a typo that silently ran no pass would
+ * look exactly like a clean run with nothing to do.
+ *
+ * @param {readonly string[]} argv
+ * @returns {Set<string>}
+ */
+export function selectedPasses(argv) {
+  const flag = (argv ?? []).find((arg) => arg.startsWith("--only="));
+  if (flag === undefined) return new Set(ALL_PASSES);
+
+  const names = flag
+    .slice("--only=".length)
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  if (names.length === 0) {
+    throw new Error(`--only needs at least one pass (${ALL_PASSES.join(", ")})`);
+  }
+  for (const name of names) {
+    if (!ALL_PASSES.includes(name)) {
+      throw new Error(`--only: unknown pass "${name}" (${ALL_PASSES.join(", ")})`);
+    }
+  }
+  return new Set(names);
+}
+
+/**
+ * CLI entry: wires raw `gh` calls to {@link runRescue}, {@link runConductorPass},
+ * {@link runGateMissingPass} and {@link runTierLabelPass}, each gated on
+ * {@link selectedPasses}.
  */
 async function run() {
   const dryRun = process.argv.includes("--dry-run");
+  const passes = selectedPasses(process.argv);
   const log = (msg) => console.log(`[rescue-automation-prs] ${msg}`);
 
   const listPrs = async () =>
@@ -466,90 +599,104 @@ async function run() {
     execFileSync("gh", ["workflow", "run", "ci.yml", "--ref", headRefName], { stdio: "inherit" });
   };
 
-  const rescued = await runRescue({
-    listPrs,
-    updateBranch,
-    approveRuns: async (number) => {
-      // The update-branch merge commit above is itself GITHUB_TOKEN/
-      // AUTOMATION_PAT-authored, so its own pull_request synchronize run
-      // parks at action_required (#3684) exactly like the PR's original
-      // commit did — see scripts/approve-automation-runs.mjs.
-      await approvePendingRuns({
-        getPr: async () =>
-          JSON.parse(
-            execFileSync(
-              "gh",
-              ["pr", "view", String(number), "--json", "headRefName,labels,author"],
-              {
-                encoding: "utf-8",
-              }
-            )
-          ),
-        listRuns: async (headRefName) =>
-          JSON.parse(
-            execFileSync(
-              "gh",
-              [
-                "run",
-                "list",
-                "--branch",
-                headRefName,
-                "--status",
-                "action_required",
-                "--json",
-                "databaseId,status",
-                "--limit",
-                "50",
-              ],
-              { encoding: "utf-8" }
-            )
-          ),
-        approveRun: async (runId) => {
+  const rescued = !passes.has("rescue")
+    ? []
+    : await runRescue({
+        listPrs,
+        updateBranch,
+        approveRuns: async (number) => {
+          // The update-branch merge commit above is itself GITHUB_TOKEN/
+          // AUTOMATION_PAT-authored, so its own pull_request synchronize run
+          // parks at action_required (#3684) exactly like the PR's original
+          // commit did — see scripts/approve-automation-runs.mjs.
+          await approvePendingRuns({
+            getPr: async () =>
+              JSON.parse(
+                execFileSync(
+                  "gh",
+                  ["pr", "view", String(number), "--json", "headRefName,labels,author"],
+                  {
+                    encoding: "utf-8",
+                  }
+                )
+              ),
+            listRuns: async (headRefName) =>
+              JSON.parse(
+                execFileSync(
+                  "gh",
+                  [
+                    "run",
+                    "list",
+                    "--branch",
+                    headRefName,
+                    "--status",
+                    "action_required",
+                    "--json",
+                    "databaseId,status",
+                    "--limit",
+                    "50",
+                  ],
+                  { encoding: "utf-8" }
+                )
+              ),
+            approveRun: async (runId) => {
+              execFileSync(
+                "gh",
+                ["api", "-X", "POST", `repos/{owner}/{repo}/actions/runs/${runId}/approve`],
+                { stdio: "inherit" }
+              );
+            },
+            log,
+          });
+        },
+        dispatchCi,
+        ensureAutoMerge: async (number) => {
+          // Routed through the same eligibility + trusted-author decision the
+          // four producer workflows consult (#3982 AC4) — a direct, unconditional
+          // `gh pr merge --auto` here would be a permanent bypass of the tier
+          // gate hardened after #3787/#3871/#3972 for every PR this script's
+          // BEHIND filter ever selects. Isolation from a failure here (or in
+          // updateBranch/approveRuns/dispatchCi above) is handled once,
+          // generically, by runRescue's per-PR try/catch.
+          const labelsCsv = execFileSync(
+            "gh",
+            [
+              "pr",
+              "view",
+              String(number),
+              "--json",
+              "labels",
+              "-q",
+              '[.labels[].name] | join(",")',
+            ],
+            { encoding: "utf-8" }
+          ).trim();
+          const authorLogin = execFileSync(
+            "gh",
+            ["pr", "view", String(number), "--json", "author", "-q", ".author.login"],
+            { encoding: "utf-8" }
+          ).trim();
+          const decision = isAutomationMergeAllowed({
+            labelNames: labelsCsv ? labelsCsv.split(",") : [],
+            authorLogin,
+          });
+          if (!decision.eligible) {
+            console.log(
+              `[rescue-automation-prs] auto-merge not enabled for #${number}: ${decision.reason}`
+            );
+            return;
+          }
           execFileSync(
             "gh",
-            ["api", "-X", "POST", `repos/{owner}/{repo}/actions/runs/${runId}/approve`],
-            { stdio: "inherit" }
+            ["pr", "merge", String(number), "--auto", "--squash", "--delete-branch"],
+            {
+              stdio: "inherit",
+            }
           );
         },
+        dryRun,
         log,
       });
-    },
-    dispatchCi,
-    ensureAutoMerge: async (number) => {
-      // Routed through the same eligibility + trusted-author decision the
-      // four producer workflows consult (#3982 AC4) — a direct, unconditional
-      // `gh pr merge --auto` here would be a permanent bypass of the tier
-      // gate hardened after #3787/#3871/#3972 for every PR this script's
-      // BEHIND filter ever selects. Isolation from a failure here (or in
-      // updateBranch/approveRuns/dispatchCi above) is handled once,
-      // generically, by runRescue's per-PR try/catch.
-      const labelsCsv = execFileSync(
-        "gh",
-        ["pr", "view", String(number), "--json", "labels", "-q", '[.labels[].name] | join(",")'],
-        { encoding: "utf-8" }
-      ).trim();
-      const authorLogin = execFileSync(
-        "gh",
-        ["pr", "view", String(number), "--json", "author", "-q", ".author.login"],
-        { encoding: "utf-8" }
-      ).trim();
-      const decision = isAutomationMergeAllowed({
-        labelNames: labelsCsv ? labelsCsv.split(",") : [],
-        authorLogin,
-      });
-      if (!decision.eligible) {
-        console.log(
-          `[rescue-automation-prs] auto-merge not enabled for #${number}: ${decision.reason}`
-        );
-        return;
-      }
-      execFileSync("gh", ["pr", "merge", String(number), "--auto", "--squash", "--delete-branch"], {
-        stdio: "inherit",
-      });
-    },
-    dryRun,
-    log,
-  });
 
   const comment = async (number, body) => {
     execFileSync(
@@ -580,15 +727,17 @@ async function run() {
       )
     );
 
-  const conductor = await runConductorPass({
-    listPrs,
-    updateBranch,
-    dispatchCi,
-    comment,
-    commentsFor,
-    dryRun,
-    log,
-  });
+  const conductor = !passes.has("conductor")
+    ? { commented: [], updated: [] }
+    : await runConductorPass({
+        listPrs,
+        updateBranch,
+        dispatchCi,
+        comment,
+        commentsFor,
+        dryRun,
+        log,
+      });
 
   // A failed lookup returns null, which the selector treats as "skip": an
   // unreadable SHA is never dispatched, so it is never dispatched twice.
@@ -601,47 +750,86 @@ async function run() {
     }
   };
 
-  const gateMissing = await runGateMissingPass({
-    listPrs: async () =>
-      JSON.parse(
-        execFileSync(
-          "gh",
-          ["pr", "list", "--state", "open", "--json", AGENT_PR_JSON_FIELDS, "--limit", "50"],
-          { encoding: "utf-8" }
-        )
-      ),
-    fetchCheckRuns: async (sha) =>
-      ghApiOrNull(`repos/{owner}/{repo}/commits/${sha}/check-runs?per_page=100`, ".check_runs"),
-    // Any dispatched ci.yml run on this SHA (queued, in progress or completed)
-    // blocks a second dispatch. Filtered by the REST API, not `gh run list
-    // --commit`, which is unreliable here.
-    listCiDispatchRuns: async (sha) =>
-      ghApiOrNull(
-        `repos/{owner}/{repo}/actions/workflows/ci.yml/runs?event=workflow_dispatch&head_sha=${sha}&per_page=10`,
-        ".workflow_runs"
-      ),
-    dispatchCi,
-    comment,
-    commentsFor,
-    dryRun,
-    log,
-  });
+  const gateMissing = !passes.has("gate-missing")
+    ? { dispatched: [] }
+    : await runGateMissingPass({
+        listPrs: async () =>
+          JSON.parse(
+            execFileSync(
+              "gh",
+              ["pr", "list", "--state", "open", "--json", AGENT_PR_JSON_FIELDS, "--limit", "50"],
+              { encoding: "utf-8" }
+            )
+          ),
+        fetchCheckRuns: async (sha) =>
+          ghApiOrNull(`repos/{owner}/{repo}/commits/${sha}/check-runs?per_page=100`, ".check_runs"),
+        // Any dispatched ci.yml run on this SHA (queued, in progress or completed)
+        // blocks a second dispatch. Filtered by the REST API, not `gh run list
+        // --commit`, which is unreliable here.
+        listCiDispatchRuns: async (sha) =>
+          ghApiOrNull(
+            `repos/{owner}/{repo}/actions/workflows/ci.yml/runs?event=workflow_dispatch&head_sha=${sha}&per_page=10`,
+            ".workflow_runs"
+          ),
+        dispatchCi,
+        comment,
+        commentsFor,
+        dryRun,
+        log,
+      });
 
-  console.log(
-    `[rescue-automation-prs] ${dryRun ? "[dry-run] " : ""}rescued ${rescued.length} PR(s): ${
-      rescued.map((n) => `#${n}`).join(", ") || "none"
-    }`
-  );
-  console.log(
-    `[rescue-automation-prs] ${dryRun ? "[dry-run] " : ""}conductor commented ${
-      conductor.commented.length
-    }, updated ${conductor.updated.length}`
-  );
-  log(
-    `${dryRun ? "[dry-run] " : ""}gate-missing dispatched ${gateMissing.dispatched.length}: ${
-      gateMissing.dispatched.map((n) => `#${n}`).join(", ") || "none"
-    }`
-  );
+  // Fallback producer for the `tier:*` label while `pull_request_target` is
+  // down (#10950). Dispatch only: the classifier itself does the labelling.
+  const tierLabels = !passes.has("tier-labels")
+    ? { dispatched: [] }
+    : await runTierLabelPass({
+        listPrs: async () =>
+          JSON.parse(
+            execFileSync(
+              "gh",
+              ["pr", "list", "--state", "open", "--json", TIER_PR_JSON_FIELDS, "--limit", "50"],
+              { encoding: "utf-8" }
+            )
+          ),
+        // No `--ref`: tier-classifier.yml's first step fails any dispatch that is
+        // not from the default branch, which is what keeps the trust seam intact.
+        dispatchTierClassifier: async (number) => {
+          execFileSync("gh", ["workflow", "run", "tier-classifier.yml", "-f", `pr=${number}`], {
+            stdio: "inherit",
+          });
+        },
+        dryRun,
+        log,
+      });
+
+  if (passes.has("rescue")) {
+    console.log(
+      `[rescue-automation-prs] ${dryRun ? "[dry-run] " : ""}rescued ${rescued.length} PR(s): ${
+        rescued.map((n) => `#${n}`).join(", ") || "none"
+      }`
+    );
+  }
+  if (passes.has("conductor")) {
+    console.log(
+      `[rescue-automation-prs] ${dryRun ? "[dry-run] " : ""}conductor commented ${
+        conductor.commented.length
+      }, updated ${conductor.updated.length}`
+    );
+  }
+  if (passes.has("gate-missing")) {
+    log(
+      `${dryRun ? "[dry-run] " : ""}gate-missing dispatched ${gateMissing.dispatched.length}: ${
+        gateMissing.dispatched.map((n) => `#${n}`).join(", ") || "none"
+      }`
+    );
+  }
+  if (passes.has("tier-labels")) {
+    log(
+      `${dryRun ? "[dry-run] " : ""}tier-label dispatched ${tierLabels.dispatched.length}: ${
+        tierLabels.dispatched.map((n) => `#${n}`).join(", ") || "none"
+      }`
+    );
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

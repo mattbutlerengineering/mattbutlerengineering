@@ -19,7 +19,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "bfa57939f83b467c47cb316cf06e608c064ad2b283312616075ed88c24fc5d1d",
-    "responseSha256": "fd20cd446130c6d251f09bc83761b9c05fcaa5a6939afba1c941d9b82eae5633"
+    "responseSha256": "004ed45fd3ea2398715e121fb5ce59aecd4a2b90c8be1e260cd102e6f1a7b2f1"
   },
   "guestsEndpoints.getSegments": {
     "method": "GET",
@@ -1077,7 +1077,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "6d14f4c5a89017867cef7036d648b7d52af1211a71f1bc6583d048c434e1f022",
+    "requestSha256": "bbc99a2abecb90bb83497cb559794d2befd3eca0f13a5996e9119963d969c88a",
     "responseSha256": "1a1ffa29e1efb78d609bd81aac664ba6d85383cf241f9cc35df5943cb4a0188c"
   },
   "waitlistEndpoints.list": {
@@ -1225,6 +1225,29 @@
     "schemaHeadersAbsent": false,
     "requestSha256": "1640bfe61c0a27a795d3f39cb91606d5bcbb6899ce7175a574e42fbe134bee7a",
     "responseSha256": "0d803ed07b49e7dd12dd72dbd49261bf709d92e153f81470976cd2f372191ce5"
+  },
+  "manageReservationEndpoints.modify": {
+    "method": "PATCH",
+    "url": "/public/v1/reservations/manage",
+    "request": {
+      "body": ["date", "endTime", "holdId", "partySize", "specialRequests", "startTime"],
+      "headers": ["x-session-id"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": false,
+    "requestSha256": "e41a1c6670d4d8e5e6cd8b2dea5e37e4705f6d39cc26f259f9c59926033c7473",
+    "responseSha256": "99d625a4c2c67f3f79e35ec8fbf9d7347272da6ed8bf67b643ff7626dd51fdb5"
+  },
+  "manageReservationEndpoints.cancel": {
+    "method": "DELETE",
+    "url": "/public/v1/reservations/manage",
+    "request": {
+      "body": ["cancellationNote", "cancellationReason"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "354d8e3869de9c54db399d27fab583f6ce608f04c7044668a680f19f690d0de5",
+    "responseSha256": "3dd73ef300b12af6f06e8ab3791c0f3d3c5b2bdbd833e3d9e87cbbac5a4c10d5"
   },
   "reservationsEndpoints.list": {
     "method": "GET",

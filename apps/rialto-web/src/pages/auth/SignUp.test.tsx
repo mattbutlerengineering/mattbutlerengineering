@@ -315,6 +315,25 @@ describe("SignUp — email validation", () => {
     fireEvent.blur(email);
     expect(screen.getByText(/valid email/i)).toBeInTheDocument();
   });
+
+  it("rejects an email whose local part contains angle brackets and does not create the account", async () => {
+    renderSignUp();
+    setField("Full name", "Ada Lovelace");
+    setField("Email address", "<b>x</b>@example.com");
+    setField("Password", "Abcdefghijk1"); // gitleaks:allow — synthetic demo password fixture
+    setField("Confirm password", "Abcdefghijk1"); // gitleaks:allow — synthetic demo password fixture
+    agreeToTerms();
+
+    fireEvent.click(screen.getByRole("button", { name: /create account/i }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+
+    expect(screen.getByText(/enter a valid email address/i)).toBeInTheDocument();
+    expect(screen.queryByText(/creating your account/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /creating account/i })).not.toBeInTheDocument();
+    expect(toastSpy).not.toHaveBeenCalled();
+  });
 });
 
 describe("SignUp — submit", () => {

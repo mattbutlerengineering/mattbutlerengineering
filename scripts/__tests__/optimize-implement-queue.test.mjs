@@ -8,6 +8,9 @@ import {
   buildRegressionIssueBody,
   isRealRegression,
   appendLogEntry,
+  buildContextReport,
+  measurePromptSizes,
+  buildContextLogLine,
 } from "../optimize-implement-queue.mjs";
 
 function makeTmpDir() {
@@ -427,5 +430,112 @@ describe("appendLogEntry", () => {
     appendLogEntry(logPath, "## 2026-06-27\n\nfirst entry\n", false);
     const content = readFileSync(logPath, "utf-8");
     expect(content).toContain("2026-06-27");
+  });
+});
+
+// ── Context budget ───────────────────────────────────────────────────────────
+
+const TODAY = "2026-12-05";
+
+function row(day, tokens, tier = "sonnet") {
+  return { claimed_at: `${day}T02:00:00Z`, subagent_tokens: tokens, model_tier: tier };
+}
+
+function rows(day, tokens, count, tier) {
+  return Array.from({ length: count }, () => row(day, tokens, tier));
+}
+
+describe("buildContextReport", () => {
+  it("compares the last 7 days with the prior 7 and flags a 20% rise", () => {
+    const report = buildContextReport({
+      rows: [...rows("2026-12-03", 120000, 5), ...rows("2026-11-25", 100000, 5)],
+      today: TODAY,
+    });
+    expect(report.recent).toEqual({ count: 5, median: 120000 });
+    expect(report.prior).toEqual({ count: 5, median: 100000 });
+    expect(report.change).toBeCloseTo(0.2);
+    expect(report.regressed).toBe(true);
+  });
+
+  it("does not flag a rise measured on fewer than 5 rows", () => {
+    const report = buildContextReport({
+      rows: [...rows("2026-12-03", 200000, 4), ...rows("2026-11-25", 100000, 5)],
+      today: TODAY,
+    });
+    expect(report.regressed).toBe(false);
+  });
+
+  it("skips rows with no tokens or no date", () => {
+    const report = buildContextReport({
+      rows: [
+        row("2026-12-03", null),
+        row("2026-12-03", 0),
+        { subagent_tokens: 900000, claimed_at: null },
+        row("2026-12-03", 50000),
+      ],
+      today: TODAY,
+    });
+    expect(report.recent).toEqual({ count: 1, median: 50000 });
+    expect(report.prior).toEqual({ count: 0, median: null });
+    expect(report.change).toBeNull();
+  });
+
+  it("splits the recent window by model tier", () => {
+    const report = buildContextReport({
+      rows: [row("2026-12-03", 100000, "sonnet"), row("2026-12-04", 300000, "opus")],
+      today: TODAY,
+    });
+    expect(report.byTier).toEqual({
+      sonnet: { count: 1, median: 100000 },
+      opus: { count: 1, median: 300000 },
+    });
+  });
+
+  it("names the largest recent worker row", () => {
+    const report = buildContextReport({
+      rows: [
+        { ...row("2026-12-03", 100000), pr_number: 1 },
+        { ...row("2026-12-04", 300000), pr_number: 2 },
+      ],
+      today: TODAY,
+    });
+    expect(report.largest).toEqual({ pr_number: 2, subagent_tokens: 300000 });
+  });
+});
+
+describe("measurePromptSizes", () => {
+  it("sizes each file in bytes, largest first, and records a missing one", () => {
+    const files = { "a.md": "ab", "b.md": "é€" };
+    const readFile = (path) => {
+      if (!(path in files)) throw new Error("ENOENT");
+      return files[path];
+    };
+    expect(measurePromptSizes(["a.md", "b.md", "gone.md"], { readFile })).toEqual({
+      totalBytes: 7,
+      files: [
+        { path: "b.md", bytes: 5 },
+        { path: "a.md", bytes: 2 },
+      ],
+      missing: ["gone.md"],
+    });
+  });
+});
+
+describe("buildContextLogLine", () => {
+  it("reports median, change, regression and prompt size", () => {
+    const report = buildContextReport({
+      rows: [...rows("2026-12-03", 120000, 5), ...rows("2026-11-25", 100000, 5)],
+      today: TODAY,
+    });
+    expect(buildContextLogLine(report, { totalBytes: 152000, missing: [] })).toBe(
+      "**context:** median 120k tokens/worker, n=5 (prior 100k, +20%, REGRESSED) · prompt 152 KB"
+    );
+  });
+
+  it("says there is no data and names missing prompt files", () => {
+    const report = buildContextReport({ rows: [], today: TODAY });
+    expect(buildContextLogLine(report, { totalBytes: 0, missing: ["x.md"] })).toBe(
+      "**context:** no token rows in the last 7 days · prompt 0 KB (1 file unread)"
+    );
   });
 });

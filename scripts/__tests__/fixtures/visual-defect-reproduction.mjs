@@ -4,11 +4,11 @@ import { createRequire } from "node:module";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { readToleranceDirectives } from "../visual-tolerance.mjs";
-import { resolvePlaywrightCoreDir, shiftPngChannels } from "../visual-noise-floor.mjs";
+import { readToleranceDirectives } from "../../visual-tolerance.mjs";
+import { resolvePlaywrightCoreDir, shiftPngChannels } from "../../visual-noise-floor.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(__dirname, "../..");
+const ROOT = resolve(__dirname, "../../..");
 const require_ = createRequire(import.meta.url);
 
 /**
@@ -17,7 +17,7 @@ const require_ = createRequire(import.meta.url);
  * from the `visual-actuals-replica-a` artifact, so every suite is live: an
  * empty directory is the vacuous-pass failure the floor assertion exists for.
  */
-const SUITES = [
+export const SUITES = [
   {
     app: "rialto-web",
     configPath: "apps/rialto-web/playwright.config.ts",
@@ -93,35 +93,53 @@ function baselinesIn(screenshotDir) {
 const { utils } = require_(join(resolvePlaywrightCoreDir(), "lib/coreBundle.js"));
 const compare = utils.getComparator("image/png");
 
-describe.each(SUITES)(
-  "$app — the declared visual sensitivity can see defect.md § A's reproduction",
-  ({ configPath: CONFIG_PATH, screenshotDir }) => {
-    const SCREENSHOT_DIR = resolve(ROOT, screenshotDir);
-    const liveOptions = liveOptionsOf(CONFIG_PATH);
-    const baselines = baselinesIn(screenshotDir);
+/**
+ * One suite's reproduction cases, as its own `describe`.
+ *
+ * Each `.test.mjs` wrapper calls this for exactly one app, because vitest
+ * parallelises across FILES and not within one: the three suites' 142
+ * decode/shift/compare cases ran serially in a single worker while three
+ * cores idled (measured 36.3s for all three in one file against 17.0s for
+ * one file each, identical cases, identical total CPU). The `$app` prefix and
+ * every assertion below are unchanged from the single-file form.
+ *
+ * @param {string} app one of `SUITES`' `app` values
+ */
+export function describeDefectReproduction(app) {
+  const suite = SUITES.find((s) => s.app === app);
+  // Never skip: a typo here would silently drop a whole suite's cases, which
+  // is the vacuous pass the `has baselines to test at all` case exists for.
+  if (!suite) throw new Error(`unknown visual suite ${app}; known: ${SUITES.map((s) => s.app)}`);
+  describe.each([suite])(
+    "$app — the declared visual sensitivity can see defect.md § A's reproduction",
+    ({ configPath: CONFIG_PATH, screenshotDir }) => {
+      const SCREENSHOT_DIR = resolve(ROOT, screenshotDir);
+      const liveOptions = liveOptionsOf(CONFIG_PATH);
+      const baselines = baselinesIn(screenshotDir);
 
-    it("has baselines to test at all", () => {
-      // A silently-empty set would make every assertion below vacuous, which is
-      // the failure mode this repo has hit before: work that passes because it
-      // never ran. The count is deliberately a floor, not an equality — adding a
-      // snapshot must not red this file.
-      expect(baselines.length).toBeGreaterThan(0);
-    });
+      it("has baselines to test at all", () => {
+        // A silently-empty set would make every assertion below vacuous, which is
+        // the failure mode this repo has hit before: work that passes because it
+        // never ran. The count is deliberately a floor, not an equality — adding a
+        // snapshot must not red this file.
+        expect(baselines.length).toBeGreaterThan(0);
+      });
 
-    it.each(baselines)("%s", (name) => {
-      const expected = readFileSync(join(SCREENSHOT_DIR, name));
-      const actual = shiftPngChannels(expected, DEFECT_AMPLITUDE);
+      it.each(baselines)("%s", (name) => {
+        const expected = readFileSync(join(SCREENSHOT_DIR, name));
+        const actual = shiftPngChannels(expected, DEFECT_AMPLITUDE);
 
-      // `null` is the comparator's verdict for "these images match". A uniform
-      // whole-image brightening returning `null` is the defect: a change to every
-      // single pixel that the suite reports as no difference at all.
-      const result = compare(actual, expected, liveOptions);
+        // `null` is the comparator's verdict for "these images match". A uniform
+        // whole-image brightening returning `null` is the defect: a change to every
+        // single pixel that the suite reports as no difference at all.
+        const result = compare(actual, expected, liveOptions);
 
-      expect(
-        result,
-        `a uniform +${DEFECT_AMPLITUDE}/255 shift on every pixel of ${name} is invisible ` +
-          `to the tolerance declared in ${CONFIG_PATH}`
-      ).not.toBeNull();
-    });
-  }
-);
+        expect(
+          result,
+          `a uniform +${DEFECT_AMPLITUDE}/255 shift on every pixel of ${name} is invisible ` +
+            `to the tolerance declared in ${CONFIG_PATH}`
+        ).not.toBeNull();
+      });
+    }
+  );
+}
