@@ -882,4 +882,18 @@ describe("pass-selection CLI wiring", () => {
     expect(workflow).toContain("--only=tier-labels");
     expect(workflow).toMatch(/workflow_run:/);
   });
+
+  it("keeps tier-only runs from cancelling a pending full run, and skips pushes", () => {
+    const workflow = readFileSync(
+      resolve(__dirname, "../../.github/workflows/automation-pr-rescue.yml"),
+      "utf8"
+    );
+    // GitHub keeps one pending run per group, so the two pass sets need two groups.
+    expect(workflow).toContain(
+      "group: automation-pr-rescue-${{ github.event_name == 'workflow_run' && 'tier' || 'full' }}"
+    );
+    expect(workflow).toContain(
+      "if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'push'"
+    );
+  });
 });

@@ -49,9 +49,8 @@ on:
   # `requested`, not `completed`: the event fires when the CI run is created
   # rather than when it finishes, so the label is dispatched while CI is still
   # running and is in place by the time the merge guard reads it, instead of a
-  # CI-length wait after it. Drafts skip CI, so a draft raises no event here —
-  # which is right, since the pass skips drafts anyway and marking one ready
-  # starts a CI run of its own.
+  # CI-length wait after it. A draft push also creates a CI run (only its jobs
+  # skip); the pass itself skips drafts. Pushes to main are filtered out below.
   workflow_run:
     workflows: ["CI"]
     types: [requested]
@@ -60,8 +59,10 @@ on:
 # A dropped cron and a burst of CI completions can otherwise overlap, and two
 # concurrent passes would dispatch the same classifier twice. Queue rather than
 # cancel: a cancelled pass is a PR left unlabelled.
+# GitHub keeps only ONE pending run per group and a newer one replaces it, so
+# tier-only runs get their own group and cannot drop a pending full run.
 concurrency:
-  group: automation-pr-rescue
+  group: automation-pr-rescue-${{ github.event_name == 'workflow_run' && 'tier' || 'full' }}
   cancel-in-progress: false
 
 permissions:
@@ -75,6 +76,7 @@ permissions:
 jobs:
   rescue:
     name: Rescue stale automation PRs
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
