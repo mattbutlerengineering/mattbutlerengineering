@@ -19,10 +19,11 @@ import {
   TWO_LINE_DISPLAYED,
   TWO_LINE_NOTE,
 } from "../test/special-requests-fixtures.js";
+import { withTimeZone } from "../test/with-time-zone.js";
 
 // Pin the wall clock west of Greenwich: every evening booking here has already rolled to
 // tomorrow in UTC (17:00 Pacific = 00:00Z), the exact case audit A2 measured.
-process.env.TZ = "America/Los_Angeles";
+withTimeZone("America/Los_Angeles");
 
 const mockNavigate = vi.fn();
 vi.mock("react-router", async (importOriginal) => {
@@ -203,7 +204,10 @@ const mockVenue: VenueContextValue = {
 
 /** Service night under test: Friday 2026-09-04, clock at 20:00 local. */
 const TODAY = "2026-09-04";
-const NOW_LOCAL = new Date(`${TODAY}T20:00:00`);
+// An absolute instant, deliberately not `new Date(`${TODAY}T20:00:00`)`: this runs at module
+// scope, before `withTimeZone`'s `beforeAll`, so a zone-less literal would be parsed in
+// whatever zone the runner happens to be in. 03:00Z is 20:00 PDT on TODAY.
+const NOW_LOCAL = new Date("2026-09-05T03:00:00Z");
 
 /** A local wall-clock time on TODAY as the ISO instant the API would send. */
 const atLocal = (hhmm: string) => new Date(`${TODAY}T${hhmm}:00`).toISOString();

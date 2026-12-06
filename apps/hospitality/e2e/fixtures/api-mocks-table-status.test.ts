@@ -3,10 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page, Route } from "@playwright/test";
 import { mockApi } from "../api-mocks.js";
+import { withTimeZone } from "../../src/test/with-time-zone.js";
 
-// Pin the runner's zone so the local-vs-UTC day split below is exercised on UTC CI as well as
-// on a Pacific laptop (Node re-reads TZ at runtime; vitest isolates each file in its own fork).
-process.env.TZ = "America/Los_Angeles";
+// Pin the runner's zone so the local-vs-UTC day split is exercised on UTC CI as well as on a
+// Pacific laptop. Node re-reads TZ at runtime; `withTimeZone` undoes it after this file so the
+// zone cannot follow a shared worker into the next one.
+withTimeZone("America/Los_Angeles");
 
 /**
  * Drives the real `mockApi` through a stand-in `Page` so the stateful routes can be
