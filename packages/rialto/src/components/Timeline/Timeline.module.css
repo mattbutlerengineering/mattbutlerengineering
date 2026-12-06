@@ -15,7 +15,8 @@
   grid-template-columns: subgrid;
   gap: 0;
   position: relative;
-  padding-bottom: var(--rialto-space-lg);
+  --timeline-gap: var(--rialto-space-lg);
+  padding-bottom: var(--timeline-gap);
 }
 
 .item:last-child {
@@ -23,21 +24,22 @@
 }
 
 /* ── Connector line ─────────────────────────── */
-.item:not(:last-child) .track::after {
-  content: "";
+/* Rendered only between two events (F31). It starts under this item's node
+   (which paints over it) and runs past the track and the item gap into the
+   next node's top edge, so it reads as one line rather than a stub. Centred
+   with logical insets, so RTL needs no override. */
+.connector {
   position: absolute;
-  top: 28px;
-  inset-inline-start: 50%;
-  /* Reach the next node: the track ends where the item's padding-bottom begins,
-     so without the padding term the line stops a full gap short (F31). */
-  bottom: calc(-1 * var(--rialto-space-lg) - 2px);
+  top: 10px;
+  bottom: calc(-1 * var(--timeline-gap) - 6px);
+  inset-inline: 0;
+  margin-inline: auto;
   width: 2px;
-  transform: translateX(-50%);
   background: var(--rialto-border);
   transition: background var(--rialto-duration-slow) var(--rialto-ease-precision);
 }
 
-.item.completed:not(:last-child) .track::after {
+.completed .connector {
   background: var(--rialto-accent);
 }
 
@@ -145,7 +147,7 @@
 
 /* ── Compact variant ─────────────────────────── */
 .compact .item {
-  padding-bottom: var(--rialto-space-md);
+  --timeline-gap: var(--rialto-space-md);
 }
 
 .compact .node {
@@ -160,10 +162,6 @@
 
 .compact .track {
   width: 22px;
-}
-
-.compact .item:not(:last-child) .track::after {
-  top: 22px;
 }
 
 .compact .timestamp {

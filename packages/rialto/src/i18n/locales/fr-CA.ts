@@ -165,7 +165,7 @@ export const frCA: RialtoMessages = {
       checkedIn: "Arrivée enregistrée",
       checkedOut: "Départ enregistré",
       cancelled: "Annulée",
-      noShow: "Non présentée",
+      noShow: "Absent",
     },
     roomStatusLabels: {
       ready: "Prête",

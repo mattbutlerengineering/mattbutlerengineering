@@ -75,6 +75,33 @@ describe("every workflow dispatches tier-classifier from the default branch", ()
     ).map(({ file }) => file);
     expect(missing).toEqual([]);
   });
+
+  // The scheduled fallback producer (#10950) dispatches from a script, not
+  // from a workflow `run:` body, and passes argv as an array — so neither the
+  // directory scan nor the line regex above can see it. It sits 170 lines
+  // below a `dispatchCi` call that legitimately DOES pass `--ref`, which is
+  // exactly the copy that would break it.
+  const SCRIPT_PRODUCERS = ["scripts/rescue-automation-prs.mjs"];
+
+  /** Each `execFileSync(...)` statement whose argv names tier-classifier.yml. */
+  const dispatchStatements = (text) =>
+    text.match(/execFileSync\([^;]*?["']tier-classifier\.yml["'][^;]*?;/gs) ?? [];
+
+  it("no script-side tier-classifier dispatch passes --ref", () => {
+    const offenders = SCRIPT_PRODUCERS.filter((file) =>
+      dispatchStatements(readFileSync(resolve(ROOT, file), "utf8")).some((stmt) =>
+        /["']--ref["']/.test(stmt)
+      )
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it("each script producer still contains a dispatch (cannot pass by finding nothing)", () => {
+    const missing = SCRIPT_PRODUCERS.filter(
+      (file) => dispatchStatements(readFileSync(resolve(ROOT, file), "utf8")).length === 0
+    );
+    expect(missing).toEqual([]);
+  });
 });
 
 // The two `auto-merge`-labeled producers tested here also wait for the label and

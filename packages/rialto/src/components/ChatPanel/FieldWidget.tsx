@@ -1,0 +1,346 @@
+import { useId, useState, type ReactNode } from "react";
+import { Input } from "../Input/Input.js";
+import { TextArea } from "../TextArea/TextArea.js";
+import { NumberInput } from "../NumberInput/NumberInput.js";
+import { Toggle } from "../Toggle/Toggle.js";
+import { Checkbox } from "../Checkbox/Checkbox.js";
+import { DatePicker } from "../DatePicker/DatePicker.js";
+import { TimePicker } from "../TimePicker/TimePicker.js";
+import { Select } from "../Select/Select.js";
+import { TagsInput } from "../TagsInput/TagsInput.js";
+import type { FieldDescriptor } from "./useChatStream.js";
+import styles from "./FieldWidget.module.css";
+
+type FieldKind = FieldDescriptor["kind"];
+
+const EMPTY_TEXT = "Not set";
+const YES_TEXT = "Yes";
+const NO_TEXT = "No";
+
+export interface FieldWidgetProps {
+  descriptor: FieldDescriptor;
+  mode: "edit" | "read";
+  /** Called with the new value in edit mode. The value is untrusted until the server re-validates it. */
+  onChange?: (value: unknown) => void;
+}
+
+interface EditProps {
+  descriptor: FieldDescriptor;
+  onChange: (value: unknown) => void;
+}
+
+interface Widget {
+  edit: (props: EditProps) => ReactNode;
+  read: (descriptor: FieldDescriptor) => ReactNode;
+}
+
+/* ── Value helpers ────────────────────────────── */
+
+function asString(value: unknown): string {
+  return typeof value === "string" ? value : value == null ? "" : String(value);
+}
+
+function asNumber(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function asStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+}
+
+function isEmpty(value: unknown): boolean {
+  return value == null || value === "" || (Array.isArray(value) && value.length === 0);
+}
+
+/** Money lives as integer minor units (cents); never route it through a float. */
+export function formatMinorUnits(minor: number): string {
+  const negative = minor < 0;
+  const abs = Math.abs(Math.trunc(minor));
+  const whole = String(Math.trunc(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const cents = String(abs % 100).padStart(2, "0");
+  return `${negative ? "-" : ""}$${whole}.${cents}`;
+}
+
+function minorToDraft(minor: number): string {
+  return formatMinorUnits(minor).replace(/[$,-]/g, "");
+}
+
+/** Parses typed major units ("12.5") into integer minor units without float math; null when not a valid amount. */
+function parseMinorUnits(text: string): number | null {
+  const match = /^(\d*)(?:\.(\d{0,2}))?$/.exec(text.trim());
+  if (!match) return null;
+  const whole = Number(match[1] || "0");
+  const cents = Number((match[2] ?? "").padEnd(2, "0"));
+  return whole * 100 + cents;
+}
+
+function dateParts(iso: string): [number, number, number] | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/** Formats in UTC from the date parts so the browser time zone never shifts the day. */
+function formatDate(iso: string): string {
+  const parts = dateParts(iso);
+  if (!parts) return iso;
+  const [y, mo, d] = parts;
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(
+    new Date(Date.UTC(y, mo - 1, d))
+  );
+}
+
+function formatTime(hhmm: string): string {
+  const m = /^(\d{2}):(\d{2})/.exec(hhmm);
+  if (!m) return hhmm;
+  return new Intl.DateTimeFormat("en-US", { timeStyle: "short", timeZone: "UTC" }).format(
+    new Date(Date.UTC(1970, 0, 1, Number(m[1]), Number(m[2])))
+  );
+}
+
+function optionLabel(descriptor: FieldDescriptor, value: string): string {
+  return descriptor.options?.find((o) => o.value === value)?.label ?? value;
+}
+
+/* ── Shared edit chrome ───────────────────────── */
+
+function ErrorText({ id, error }: { id: string; error?: string }) {
+  return error ? (
+    <p id={id} className={styles.error}>
+      {error}
+    </p>
+  ) : null;
+}
+
+/** Wraps controls that have no built-in error text so the message is still announced with the field. */
+function Edited({ descriptor, children }: { descriptor: FieldDescriptor; children: ReactNode }) {
+  const errorId = useId();
+  return (
+    <div className={styles.edit} aria-describedby={descriptor.error ? errorId : undefined}>
+      {children}
+      <ErrorText id={errorId} error={descriptor.error} />
+    </div>
+  );
+}
+
+function MoneyEdit({ descriptor, onChange }: EditProps) {
+  const [draft, setDraft] = useState(() => minorToDraft(asNumber(descriptor.value)));
+  return (
+    <Input
+      label={descriptor.label}
+      inputMode="decimal"
+      value={draft}
+      error={Boolean(descriptor.error)}
+      hint={descriptor.error}
+      onChange={(e) => {
+        const next = e.target.value;
+        const minor = parseMinorUnits(next);
+        if (minor === null) return;
+        setDraft(next);
+        onChange(minor);
+      }}
+    />
+  );
+}
+
+/* ── Widgets: one per kind, edit + read ───────── */
+
+const textWidget: Widget = {
+  edit: ({ descriptor, onChange }) => (
+    <Input
+      label={descriptor.label}
+      value={asString(descriptor.value)}
+      error={Boolean(descriptor.error)}
+      hint={descriptor.error}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  ),
+  read: (d) => asString(d.value),
+};
+
+const longTextWidget: Widget = {
+  edit: ({ descriptor, onChange }) => (
+    <TextArea
+      label={descriptor.label}
+      value={asString(descriptor.value)}
+      error={Boolean(descriptor.error)}
+      hint={descriptor.error}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  ),
+  read: (d) => asString(d.value),
+};
+
+const numberWidget: Widget = {
+  edit: ({ descriptor, onChange }) => (
+    <NumberInput
+      label={descriptor.label}
+      value={asNumber(descriptor.value)}
+      error={Boolean(descriptor.error)}
+      hint={descriptor.error}
+      onChange={onChange}
+    />
+  ),
+  read: (d) => String(asNumber(d.value)),
+};
+
+const partySizeWidget: Widget = {
+  edit: ({ descriptor, onChange }) => (
+    <NumberInput
+      label={descriptor.label}
+      value={asNumber(descriptor.value)}
+      min={1}
+      step={1}
+      error={Boolean(descriptor.error)}
+      hint={descriptor.error}
+      onChange={onChange}
+    />
+  ),
+  read: (d) => String(asNumber(d.value)),
+};
+
+const moneyWidget: Widget = {
+  edit: (props) => <MoneyEdit {...props} />,
+  read: (d) => formatMinorUnits(asNumber(d.value)),
+};
+
+const booleanWidget: Widget = {
+  edit: ({ descriptor, onChange }) => (
+    <Edited descriptor={descriptor}>
+      <Toggle
+        label={descriptor.label}
+        checked={descriptor.value === true}
+        onCheckedChange={onChange}
+      />
+    </Edited>
+  ),
+  read: (d) => (d.value === true ? YES_TEXT : NO_TEXT),
+};
+
+const dateWidget: Widget = {
+  edit: ({ descriptor, onChange }) => (
+    <Edited descriptor={descriptor}>
+      <DatePicker
+        label={descriptor.label}
+        value={asString(descriptor.value) || null}
+        onChange={onChange}
+      />
+    </Edited>
+  ),
+  read: (d) => formatDate(asString(d.value)),
+};
+
+const timeWidget: Widget = {
+  edit: ({ descriptor, onChange }) => (
+    <Edited descriptor={descriptor}>
+      <TimePicker
+        label={descriptor.label}
+        value={asString(descriptor.value) || null}
+        onChange={onChange}
+      />
+    </Edited>
+  ),
+  read: (d) => formatTime(asString(d.value)),
+};
+
+const selectWidget: Widget = {
+  edit: ({ descriptor, onChange }) => (
+    <Edited descriptor={descriptor}>
+      <Select
+        label={descriptor.label}
+        options={descriptor.options ?? []}
+        value={asString(descriptor.value)}
+        error={Boolean(descriptor.error)}
+        onChange={onChange}
+      />
+    </Edited>
+  ),
+  read: (d) => optionLabel(d, asString(d.value)),
+};
+
+function DaysEdit({ descriptor, onChange }: EditProps) {
+  const errorId = useId();
+  const selected = asStringArray(descriptor.value);
+  return (
+    <fieldset className={styles.group} aria-describedby={descriptor.error ? errorId : undefined}>
+      <legend className={styles.legend}>{descriptor.label}</legend>
+      {(descriptor.options ?? []).map((option) => (
+        <Checkbox
+          key={option.value}
+          label={option.label}
+          checked={selected.includes(option.value)}
+          onCheckedChange={(checked) =>
+            onChange(
+              checked
+                ? [...selected, option.value]
+                : selected.filter((value) => value !== option.value)
+            )
+          }
+        />
+      ))}
+      <ErrorText id={errorId} error={descriptor.error} />
+    </fieldset>
+  );
+}
+
+function Chips({ items }: { items: string[] }) {
+  return (
+    <ul className={styles.chips}>
+      {items.map((item, i) => (
+        <li key={`${item}-${i}`} className={styles.chip}>
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const daysWidget: Widget = {
+  edit: (props) => <DaysEdit {...props} />,
+  read: (d) => <Chips items={asStringArray(d.value).map((v) => optionLabel(d, v))} />,
+};
+
+const tagsWidget: Widget = {
+  edit: ({ descriptor, onChange }) => (
+    <TagsInput
+      label={descriptor.label}
+      value={asStringArray(descriptor.value)}
+      error={Boolean(descriptor.error)}
+      hint={descriptor.error}
+      onValueChange={onChange}
+    />
+  ),
+  read: (d) => <Chips items={asStringArray(d.value)} />,
+};
+
+/** One widget per field kind. `Record<FieldKind, …>` makes a kind without a widget a type error. */
+export const FIELD_WIDGETS: Record<FieldKind, Widget> = {
+  text: textWidget,
+  longText: longTextWidget,
+  number: numberWidget,
+  money: moneyWidget,
+  boolean: booleanWidget,
+  date: dateWidget,
+  time: timeWidget,
+  partySize: partySizeWidget,
+  table: selectWidget,
+  days: daysWidget,
+  tags: tagsWidget,
+  select: selectWidget,
+};
+
+/** Renders one proposal or resource field: an editable control, or a labelled read-only value. */
+export function FieldWidget({ descriptor, mode, onChange }: FieldWidgetProps) {
+  const widget = FIELD_WIDGETS[descriptor.kind];
+  if (mode === "edit") {
+    return <>{widget.edit({ descriptor, onChange: (value) => onChange?.(value) })}</>;
+  }
+  const empty = isEmpty(descriptor.value);
+  return (
+    <div className={styles.row}>
+      <dt className={styles.label}>{descriptor.label}</dt>
+      <dd className={`${styles.value}${empty ? ` ${styles.empty}` : ""}`}>
+        {empty ? EMPTY_TEXT : widget.read(descriptor)}
+      </dd>
+    </div>
+  );
+}

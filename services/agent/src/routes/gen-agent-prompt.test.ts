@@ -225,6 +225,13 @@ describe("buildAgentSystemPrompt", () => {
       expect(lineFor("ReservationList")).toMatch(/localTime[^.]*date[^.]*as is/i);
     });
 
+    // #10979: prose above the list wrote the raw ISO date-time ("2026-11-03 at 21:15").
+    it("tells the model to quote each row's localDateTime in prose, never the ISO startTime", () => {
+      expect(lineFor("ReservationList")).toMatch(
+        /reply text[^.]*quote[^.]*localDateTime as is[^.]*never[^.]*startTime/i
+      );
+    });
+
     it("open slots from check_availability as TimeSlots, never for a closed or full day", () => {
       const line = lineFor("TimeSlots");
       expect(line).toMatch(/check_availability/);

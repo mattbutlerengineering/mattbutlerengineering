@@ -3,6 +3,7 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+import { fieldErrorsOf } from "./gen-field-descriptors.js";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
 import { createBriefingTools } from "./gen-agent-briefing-tools.js";
 import { createClosureTools } from "./gen-agent-closure-tools.js";
@@ -21,6 +22,7 @@ import {
   NO_VENUE,
   failureLog,
   notExecuted,
+  localDateTimeIn,
   localTimeIn,
   readFailure,
   refusalOf,
@@ -48,6 +50,8 @@ export interface CreateAgentToolsOptions {
   readonly venueId?: string | undefined;
   /** The venue's IANA time zone, so "today" means the venue's today rather than UTC's. */
   readonly timeZone?: string | undefined;
+  /** The dashboard's BCP 47 locale, for the date and time the model quotes; en-US when absent. */
+  readonly locale?: string | undefined;
 }
 
 /** The reservations API's page-size ceiling. */
@@ -85,17 +89,34 @@ function startMs(item: object): number {
   return Number.isNaN(ms) ? Infinity : ms;
 }
 
+/** A copy of `item` with `localDateTime` from its `startTime` added, or `item` unchanged when unreadable. */
+function withLocalDateTime<T extends object>(
+  item: T,
+  timeZone: string | undefined,
+  locale: string | undefined
+): T | (T & { localDateTime: string }) {
+  const localDateTime = localDateTimeIn(
+    (item as Record<string, unknown>)["startTime"],
+    timeZone,
+    locale
+  );
+  return localDateTime ? { ...item, localDateTime } : item;
+}
+
 /**
- * Reservations with `localTime` added. When they fall on more than one venue-local date, each
- * `localTime` reads `YYYY-MM-DD HH:mm` so a row copied as is keeps its date, and the rows are
- * listed oldest first so the element reads in arrival order; a one-date list keeps the plain
- * `HH:mm` and the API's order.
+ * Reservations with `localTime` (for the element) and `localDateTime` (for prose) added. When
+ * they fall on more than one venue-local date, each `localTime` reads `YYYY-MM-DD HH:mm` so a
+ * row copied as is keeps its date, and the rows are listed oldest first so the element reads in
+ * arrival order; a one-date list keeps the plain `HH:mm` and the API's order.
  */
 function withLocalTimes<T extends object>(
   items: readonly T[],
-  timeZone: string | undefined
+  timeZone: string | undefined,
+  locale: string | undefined
 ): (T | (T & { localTime: string }))[] {
-  const timed = items.map((item) => withLocalTime(item, "startTime", timeZone));
+  const timed = items.map((item) =>
+    withLocalTime(withLocalDateTime(item, timeZone, locale), "startTime", timeZone)
+  );
   const dates = items.map((item) =>
     localDateIn((item as Record<string, unknown>)["startTime"], timeZone)
   );
@@ -345,7 +366,12 @@ function gateWriteTools(
             { toolName: name, actionId: confirmedAction.actionId },
             "confirmed action input invalid, refusing to execute"
           );
-          return { error: "The confirmed action's parameters are invalid. Please start over." };
+          return {
+            error: "The confirmed action's parameters are invalid. Nothing was changed.",
+            fieldErrors: fieldErrorsOf(parsed.error),
+            // The user's edits, echoed so the re-ask shows them rather than the model's re-derived call.
+            toolInput: confirmedAction.toolInput,
+          };
         }
         consumed = true;
         log.info(
@@ -367,9 +393,9 @@ export function createAgentTools(
   api: ApiClient,
   options: CreateAgentToolsOptions = {}
 ): ToolSet {
-  const { venueId, timeZone } = options;
+  const { venueId, timeZone, locale } = options;
   const toLocal = <T extends object>(reservations: readonly T[]) =>
-    withLocalTimes(reservations, timeZone);
+    withLocalTimes(reservations, timeZone, locale);
   const tools: ToolSet = {
     // ── Read tools (instant, no confirmation) ──────────────
     // venueId never comes from the model: it is the app's selected venue.

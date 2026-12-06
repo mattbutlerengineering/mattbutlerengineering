@@ -17,3 +17,8 @@ immutability.
 The convention itself is real and worth keeping (it is stated in
 `.claude/rules/common/coding-style.md` as a CRITICAL rule). It is enforced by
 review and by ESLint's general rules, not by a dedicated mutation check.
+
+## Verification 2026-12-05 (monthly review, #10906)
+
+The note above says a Rialto pre-commit hook bans `setState` in `useEffect`. No such hook exists
+today; the lint rule is `warn` only (`.claude/rules/gotchas-ui.md`). Immutability is held by review.

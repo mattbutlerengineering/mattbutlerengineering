@@ -13,6 +13,16 @@ describe("chatRequestContext", () => {
     expect(chatRequestContext(null)).toEqual({});
   });
 
+  it("sends the dashboard locale so reservation times come back in it (#10989)", () => {
+    expect(chatRequestContext({ id: "venue-1", ianaTimezone: "America/Toronto" }, "fr-CA")).toEqual(
+      { venueId: "venue-1", timeZone: "America/Toronto", locale: "fr-CA" }
+    );
+  });
+
+  it("still sends the locale with no venue selected; the server ignores it there", () => {
+    expect(chatRequestContext(null, "es-MX")).toEqual({ locale: "es-MX" });
+  });
+
   it("drops a zone the runtime rejects, so the server never 400s the whole chat on it", () => {
     expect(chatRequestContext({ id: "venue-1", ianaTimezone: "Bad/Zone" })).toEqual({
       venueId: "venue-1",

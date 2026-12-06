@@ -1,5 +1,27 @@
 # @mattbutlerengineering/rialto
 
+## 3.2.5
+
+### Patch Changes
+
+- [#10998](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10998) [`b52489f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b52489f926191b2b826edcd5a106b0598af96208) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Stat and Timeline catalog descriptions no longer carry a concrete time example for a model to imitate.
+
+- [#11026](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11026) [`558a6f7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/558a6f793e4020b3281361acf993b45ad67d5009) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Chat action requests can carry typed field descriptors; the pending action exposes them.
+
+- [#10984](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10984) [`ce04638`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ce046380602235c1399d0f5fce361b8ba51760de) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The tape chart's no-show status reads the same as the reservation status chip in en-US ("No Show"), es-MX ("No asistió") and fr-CA ("Absent").
+
+- [#10986](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10986) [`ea27631`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ea276310b35481ed21a8c1cce4b89c66c1aac0ce) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Dialog applies its `className` prop to the dialog panel, alongside the panel's own class. It was declared but ignored.
+
+- [#10986](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10986) [`ea27631`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ea276310b35481ed21a8c1cce4b89c66c1aac0ce) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Timeline draws its connector as a real element only between two events, running from under one node to the next in both the default and compact spacing, so the last or only event never shows a stray stub. The line is centred with logical insets, so it sits on the node in right-to-left layouts too.
+
+- [#10986](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10986) [`ea27631`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ea276310b35481ed21a8c1cce4b89c66c1aac0ce) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The TimeSlots catalog description names the shape of its date line in words instead of giving a concrete date to imitate, and a guard test now fails if a ReservationList or TimeSlots description carries any concrete time or date example (format names such as HH:mm stay allowed).
+
+## 3.2.4
+
+### Patch Changes
+
+- [#10940](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10940) [`f758fc4`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/f758fc4ba0db4703b5010fcf9691d0d5675d1fb9) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - DataTable selection rows keep one highlight across the row, with the checkbox inside the table padding, and column headers share their cells' alignment. Dismissing a tag moves focus to a neighbouring chip, or to the group when it is the last one.
+
 ## 3.2.3
 
 ### Patch Changes

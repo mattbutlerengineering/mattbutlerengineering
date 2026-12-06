@@ -44,7 +44,7 @@ Each reinforcement file uses the same naming convention and contains:
 
 ## How memories are used
 
-At session start, the agent (or an OMEGA hook) scans this directory for recent entries and loads them into context. Corrections are weighted higher than reinforcements to prevent regression. The preference index (`.claude/preferences.json`) is updated when a memory reveals a new or changed preference.
+No hook loads this directory at session start. An entry reaches future sessions when its lesson is promoted into `.claude/rules/gotchas*.md`, `CLAUDE.md`, a test or a hook; otherwise it is read only when someone opens it.
 
 ## Retention
 

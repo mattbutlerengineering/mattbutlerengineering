@@ -48,27 +48,35 @@ interface ChatVenue {
  * The fields the chat merges into every agent request: the selected venue (the
  * server pins every tool to it) and its time zone (so "tonight" is the venue's
  * tonight). A zone the runtime rejects is dropped rather than sent, because the
- * server answers an unknown zone with a 400 for the whole message.
+ * server answers an unknown zone with a 400 for the whole message. The dashboard
+ * locale goes too, so reservation times come back formatted in it (#10989).
  */
-export function chatRequestContext(venue: ChatVenue | null | undefined): Record<string, string> {
-  if (!venue) return {};
+export function chatRequestContext(
+  venue: ChatVenue | null | undefined,
+  locale?: string
+): Record<string, string> {
+  const withLocale: Record<string, string> = locale ? { locale } : {};
+  if (!venue) return withLocale;
   const timeZone = resolveTimeZone(venue.ianaTimezone);
-  return timeZone ? { venueId: venue.id, timeZone } : { venueId: venue.id };
+  return timeZone
+    ? { venueId: venue.id, timeZone, ...withLocale }
+    : { venueId: venue.id, ...withLocale };
 }
 
 /** The venue fields plus the page the chat is open on and the record it shows (#7924). */
 export function useChatRequestContext(): Readonly<Record<string, unknown>> {
   const { selectedVenue } = useVenue();
+  const { i18n } = useTranslation();
   const { pathname, search } = useLocation();
   // A record the page publishes (its live selection) wins over one named in the URL.
   const published = useChatFocus();
   return useMemo(
     () => ({
-      ...chatRequestContext(selectedVenue),
+      ...chatRequestContext(selectedVenue, i18n.language),
       ...chatPageContext(pathname, search),
       ...(published ? { focus: published } : {}),
     }),
-    [selectedVenue, pathname, search, published]
+    [selectedVenue, i18n.language, pathname, search, published]
   );
 }
 

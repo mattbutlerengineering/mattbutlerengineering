@@ -8,6 +8,25 @@
   min-width: 0;
 }
 
+/* Only while the chat is on: chat beside the form, in a dialog wide enough for both. Rialto's
+   Dialog has no width prop, so the panel is reached through :has(). */
+.withChat {
+  display: grid;
+  grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+  align-items: start;
+}
+
+[role="dialog"]:has(.withChat) {
+  max-inline-size: 64rem;
+}
+
+/* On a phone the chat sits above the form, not beside it. */
+@media (max-width: 639px) {
+  .withChat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .header {
   display: flex;
   align-items: center;

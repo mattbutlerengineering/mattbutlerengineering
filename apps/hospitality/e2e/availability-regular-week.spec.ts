@@ -137,7 +137,10 @@ test.describe("Change regular week (F-UW)", () => {
     const name = panel.getByRole("textbox", { name: "Service name" }).first();
     await name.fill("Dinner late");
 
-    const back = mockedPage.getByRole("link", { name: "Back to Availability" });
+    // The way back is the breadcrumb (#10781), not a header link.
+    const back = mockedPage
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("button", { name: "Availability" });
     await back.click();
     const ask = mockedPage.getByRole("alertdialog", { name: "Discard your changes?" });
     await expect(ask).toBeVisible();

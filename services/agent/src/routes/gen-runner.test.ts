@@ -20,6 +20,7 @@ vi.mock("@ai-sdk/google", () => ({
 }));
 
 import { streamText } from "ai";
+import { z } from "zod";
 import { createGenRunner, genRunnerSystemPrompt } from "./gen-runner.js";
 
 async function* mockAsyncIterable<T>(items: T[]): AsyncGenerator<T> {
@@ -236,6 +237,86 @@ describe("createGenRunner", () => {
       });
     });
 
+    it("attaches field descriptors to action_request for a configured write tool", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-call",
+            toolCallId: "call-9",
+            toolName: "update_table_status",
+            input: { table: "3", status: "DIRTY" },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const tools = {
+        update_table_status: {
+          inputSchema: z.object({
+            table: z.string(),
+            status: z.enum(["AVAILABLE", "OCCUPIED", "DIRTY", "READY"]),
+          }),
+        },
+      };
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "x" }], tools, async (event) => {
+        events.push(event);
+      });
+
+      const request = events.find((event) => event.type === "action_request");
+      expect(request).toMatchObject({
+        actionId: "call-9",
+        fields: [
+          { field: "table", kind: "text", value: "3" },
+          { field: "status", kind: "select", value: "DIRTY" },
+        ],
+      });
+    });
+
+    it("re-asks with per-field errors when a confirmed write's edited input is invalid", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-call",
+            toolCallId: "call-10",
+            toolName: "update_table_status",
+            input: { table: "3", status: "DIRTY" },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "call-10",
+            toolName: "update_table_status",
+            output: {
+              error: "bad",
+              fieldErrors: { status: "Pick a status" },
+              toolInput: { table: "3", status: "NOPE" },
+            },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const tools = {
+        update_table_status: {
+          inputSchema: z.object({ table: z.string(), status: z.enum(["AVAILABLE", "DIRTY"]) }),
+        },
+      };
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "x" }], tools, async (event) => {
+        events.push(event);
+      });
+
+      const requests = events.filter((event) => event.type === "action_request");
+      expect(requests.at(-1)).toMatchObject({
+        toolInput: { table: "3", status: "NOPE" },
+        fields: expect.arrayContaining([
+          expect.objectContaining({ field: "status", error: "Pick a status" }),
+        ]),
+      });
+    });
+
     // The SDK reports a schema-invalid call as a tool-call with `invalid: true`, then
     // resends the error to the model. A confirm bar for it could never execute.
     it("does not ask the user to confirm a write tool call whose input is invalid", async () => {
@@ -339,6 +420,59 @@ describe("createGenRunner", () => {
         { type: "text", content: "\n\nMonday's slots" },
         { type: "text", content: " run every 15 minutes." },
       ]);
+    });
+
+    // F35: after a tool call the model restated its pre-tool sentence.
+    it("drops a later step's restatement of the pre-tool sentence (F35)", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          { type: "text-delta", text: "Only Monday, October 26 is open." },
+          { type: "finish-step", finishReason: "tool-calls" },
+          { type: "text-delta", text: "Only Monday, October 26 " },
+          { type: "text-delta", text: "is open. Pick a time." },
+        ]),
+        usage: Promise.resolve({ inputTokens: 10, outputTokens: 5 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "hi" }], {}, async (event) => {
+        events.push(event);
+      });
+
+      const text = events.map((e) => (e.type === "text" ? e.content : "")).join("");
+      expect(text).toBe("Only Monday, October 26 is open.\n\nPick a time.");
+    });
+
+    const OPEN = "Only Monday, October 26 is open.";
+    it.each([
+      [`${OPEN}\nBye.`, "\n\nBye."],
+      [`${OPEN}\n\nBye.`, "\n\nBye."],
+      [`\n\n${OPEN} Bye.`, "\n\nBye."],
+      [`${OPEN}\n`, ""],
+      [`\n\n${OPEN}`, ""],
+      ["\n\nPick a time.", "\n\n\n\nPick a time."],
+    ])("appends only visible text for a later step %j (#10991)", async (later, appended) => {
+      for (const chunks of [[later], [...later]]) {
+        vi.mocked(streamText).mockReturnValueOnce({
+          fullStream: mockAsyncIterable([
+            { type: "text-delta", text: OPEN },
+            { type: "finish-step", finishReason: "tool-calls" },
+            ...chunks.map((text) => ({ type: "text-delta", text })),
+            { type: "finish-step", finishReason: "stop" },
+          ]),
+          usage: Promise.resolve({ inputTokens: 10, outputTokens: 5 }),
+          providerMetadata: Promise.resolve({}),
+        } as never);
+
+        const events: GenStreamEvent[] = [];
+        await runner.run([{ role: "user", content: "hi" }], {}, async (event) => {
+          events.push(event);
+        });
+
+        const text = events.map((e) => (e.type === "text" ? e.content : "")).join("");
+        expect(text).toBe(OPEN + appended);
+      }
     });
 
     it("keeps raw component-call text out of the reply (F36)", async () => {

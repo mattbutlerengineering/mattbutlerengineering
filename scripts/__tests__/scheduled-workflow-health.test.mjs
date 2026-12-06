@@ -2219,3 +2219,25 @@ describe("runScheduledWorkflowHealthCheck cadence scaling", () => {
     expect(results[0].status).toBe("insufficient-history");
   });
 });
+
+// #10999: codeql.yml and GitHub's dynamic code-scanning workflow are both
+// named CodeQL, so a lookup by name makes gh fail and aborts the whole run.
+describe("run lookup with a shared workflow name", () => {
+  const workflows = [{ name: "CodeQL", file: "codeql.yml", path: ".github/workflows/codeql.yml" }];
+  const getRuns = (ref) => {
+    if (ref === "CodeQL") {
+      throw new Error("could not resolve to a unique workflow; found: codeql.yml codeql");
+    }
+    return [];
+  };
+
+  it.each([
+    ["health", runScheduledWorkflowHealthCheck],
+    ["recency", runScheduledWorkflowRecencyCheck],
+    ["failure-rate", runWorkflowFailureRateCheck],
+  ])("looks runs up by file name in the %s check", (_label, check) => {
+    const results = check({ workflows, getRuns, getPeriodDays: () => 1, createIssue: () => 1 });
+
+    expect(results[0].workflow).toBe("CodeQL");
+  });
+});

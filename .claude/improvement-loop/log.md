@@ -1,123 +1,3 @@
-## 2026-11-17
-
-**Sensors:** 17/18 available (status: Healthy — ACMM L5 73/84, CI 100% (23/23), mutationScore 99.07% PASS, queueEfficiency composite 0.918)
-**Sentry triage:** skipped — Sentry MCP auth expired (re-authorization required)
-**Regressions:** 0 detected, 0 issues created
-**Verifications:** 5 checked (48h window), 0 verified, 0 failed/reopened — all 5 skipped for lack of comparable signal (#9011/#9010/#9009 need a fresh Lighthouse/audit inventory; #9001/#8994 have no CI runs to compare against)
-**AI issue feedback:** 8 categories updated; acmm rejection rate 33% (3 total, above the 30% false-positive note threshold but n is small); agent-failed 100% (n=1, noise); all other categories ≤15% rejected
-**Skill proposals:** 0 (Tuesday — Friday-only)
-**Threshold notes:** auto-tuner applied 1 adjustment (acmm: 1.72 → 1.731, headroom). 30-day verification log: 115/123 entries are confidence=skip (no comparable signal available this cloud environment has no egress to re-run audits/Lighthouse); of the 8 determinable entries, 6 verified / 2 failed (75% effectiveness) — above the 50% threshold, but coverage is too thin to treat as conclusive. acmm's 33% rejection rate is the one category worth a human look if it persists.
-
-## 2026-11-18
-
-**queueEfficiency:** composite 0.918 (baseline n/a) — healthy
-**Difficulty distribution:** size:s:28, size:m:15, size:xs:18, size:xl:10, size:l:10
-**Issues filed:** 0
-
-## 2026-11-18 — progress-tracker
-
-### Metrics
-
-| Metric                                         | Value                                                                                                                  |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Created (7d, audit+ci-fix)                     | 49 (audit 23, ci-fix 26)                                                                                               |
-| Closed (7d, audit+ci-fix)                      | 47 (audit 21, ci-fix 26)                                                                                               |
-| Closure Rate                                   | 95.9% — green                                                                                                          |
-| Time-to-Close (mean)                           | ~63.6h — yellow (24-72h band)                                                                                          |
-| Agent Success                                  | 1/1 = 100% (1 has-pr / 0 agent-failed open at snapshot; n=1, low signal)                                               |
-| CI Pass (main, last 20 runs, skipped excluded) | 10/10 = 100% — green                                                                                                   |
-| Queue (ready)                                  | 0 — green (was 0 before this run too; both promoted-and-claimed issues left no ready backlog)                          |
-| Stale (ready>7d)                               | 0 — green                                                                                                              |
-| Blocked (agent-failed)                         | 0 — green                                                                                                              |
-| Skipped (agent-skip)                           | 0 — green                                                                                                              |
-| Daily Spend (attributed)                       | $0 today via recordSpend; 2 queue-worker sessions dispatched this run, cost_usd not recorded                           |
-| 7d Spend (attributed)                          | $2.44 + 2,008,299 tokens across 17 queue-worker sessions with unknown cost (52 rows missing usage; #5885 gap persists) |
-| Cost/Issue                                     | unknown — cost_usd null on all attributed queue-worker rows this window                                                |
-
-### Patterns
-
-- **implement-queue iteration this run:** backlog of `ready` issues was fully empty going in (0 ready, 9 stateless candidates); promoted 3 well-specified stateless issues (#9028, #9007, #9006), but the zone-spread batch selector (strict main) deferred #9006 (same `apps/marketing` zone as #9007) to a later batch — only #9028 and #9007 claimed.
-- #9028 (picomatch audit-ignore) turned out already resolved by a separate merged PR (#9029) that beat this routine to it — evidence posted, but closing the issue was denied by the auto-mode permission classifier (`[Undermining Oversight]`), same shape as the merge-denial pattern below. Left `needs-review` for a human to close.
-- #9007 → PR #9045, universal review passed (score 9/10), CI Gate green, but `gh pr merge --auto` was denied by the classifier (`[Destructive or Unwanted Actions]`, same family as #6125's `[Merge Without Review]`). Posted the verdict comment, left it "reviewed, green, awaiting human merge," pushed a notification to the Owner.
-- **Recurring audit-fix pattern:** 5 of the 9 stateless issues found this run were "follow-up to #N (closed)" site-audit findings where the live site still showed the original (or a partial) defect after the prior issue closed (#9042←#8705, #9033←#8980, #9016←#8632, #9007←#8627, #9006←#8626), spanning Nov 15-17. Filed as a new meta-improvement issue, #9047 — the audit-close-without-full-verification pattern looked distinct enough from anything currently open to be worth tracking on its own.
-- A fourth driver claimed #9006 independently mid-run (labeled `in-progress` by the "Meta Muse AI" GitHub App at 01:34 UTC, after this session had already deferred it back to `ready`) — not touched by this session, noted only.
-- CI on `main` fully green (100%, 10/10 non-skipped) over the last 20 runs — stable.
-- Cost-attribution gap (#5885) persists and widened slightly: 52/69 `metrics/queue-telemetry.jsonl` rows in the 7d window still lack `cost_usd`.
-
-### Recommendations
-
-- Owner: close #9028 by hand (evidence + duplicate-PR link already on the issue) and merge #9045 by hand (already pushed as a notification).
-- #9047 (new meta-improvement) proposes requiring audit-close evidence to enumerate every acceptance bullet verified live, or to file the remainder as a linked follow-up at close time, instead of letting the next day's full-site audit rediscover it.
-- #9006 is now claimed by another driver (Meta Muse AI) — no action needed from this queue; will re-check next iteration if it reverts to `ready`.
-
-### Skipped Issues
-
-None (`agent-skip` is empty).
-
-## 2026-11-18
-
-**Sensors:** 16/18 available
-**Regressions:** 1 detected, 1 issue created (#9112: metricsFreshness.review-burden stale +3.05d, threshold maxAgeDays=3)
-**Verifications:** 5 checked, 0 verified, 0 failed, 5 skipped (#9083/#9011/#9010/#9009 — no lighthouse inventory to verify against; #9034 — no CI runs to verify against)
-**AI issue feedback:** 8 categories tracked (90d); overall rejection ~8% (16/200); ci-fix 15% rejected (budget stays 3, not halved); agent-failed 100% rejected on n=1 (budget already halved to 1)
-**Skill proposals:** 0 (Wednesday — Friday-only)
-**Threshold notes:** false-positive rate well under 30% (no loosening needed). Fix-effectiveness 86% (6/7) over 30d, but 116/123 (94%) of verification attempts were skipped for lack of a verifier/CI data to check against — the verification signal itself is thin; worth revisiting which sensor labels have real verifiers. Auto-tuner applied 1 adjustment: acmm headroom 1.731 → 1.754.
-
-## 2026-11-18 — mbe-ui-quality
-
-- **State:** `state.mjs checkout` exit 0, `source: branch` (ui-quality/ledger at 0969bcd, merged origin/main 7584173; `metrics/ui-quality-ledger.jsonl` resolved by rule).
-- **Routes:** 40 due, 40 captured, 40 audited. All 40 are rialto-web; marketing and hospitality had no due routes (hospitality's 25 rows are `unreachable:auth`, never captured). No `unreachable:build` — all three apps built clean.
-- **Browser:** resolved (`chrome-headless-shell-linux64`). No `blocker: no-browser`.
-- **Findings:** 0 mechanical, 0 judged. Unjudged 0, dropped tells 0 — every captured route was opened at both viewports (1280x720 and 375x812, 80 screenshots) and judged against rubric v1's judged tells only.
-- **Calibration:** stamp `stale`. `calibration-status` returned exit 3; the single permitted calibrate attempt hit exit 2 from `rate.mjs pairs --calibration` — `docs/ui-quality/calibration.json` still has no labelled pairs (the Verify-owned step where Matt labels ≥ 10 pairs). Not retried. Re-queried status: still `stale`. Rating proceeded: 6 pairs rated, `rate.mjs record` → rialto-web 1.67.
-- **Filing:** plan exit 0 — 0 actions, 0 seeds, no escalation file, no `fix_pr_candidate`. Issues created 0, reopened 0, commented 0. Seeds 0. All 37 issues in the findings ledger read `closed`; the `ui-quality` label listing returned 40 issues in a single complete page (3 of them closed "filing blocked" escalations), so no unknown labelled issues and no refusal.
-- **Fix PR:** none — no action carried `fix_pr_candidate: true`.
-- **P1 SLA:** 0 open `ui-quality:p1` issues, 0 breaches, 0 escalated.
-- **Coverage before this fire:** 100% (136/136 reachable routes; 25 hospitality routes `unreachable:auth`).
-- **Blockers / pipeline bugs:** none. No stopped filing.
-
-A clean fire: everything due was captured and judged, and nothing met the bar to file.
-
-## 2026-11-19 — mbe-evening (progress-tracker)
-
-### Metrics
-
-| Metric                                         | Value                                                                                               |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Created (7d, audit+ci-fix)                     | 31 (audit 11, ci-fix 20)                                                                            |
-| Closed (7d, audit+ci-fix)                      | 45 (audit 22, ci-fix 23)                                                                            |
-| Closure Rate                                   | 145% — green (>80%)                                                                                 |
-| Time-to-Close (mean)                           | ~74.9h — red (>72h)                                                                                 |
-| Agent Success                                  | 2/2 = 100% (2 has-pr / 0 agent-failed open at snapshot; n=2, low signal)                            |
-| CI Pass (main, last 20 runs, skipped excluded) | 16/16 = 100% — green                                                                                |
-| Queue (ready)                                  | 0 — green                                                                                           |
-| Stale (ready>7d)                               | 0 — green                                                                                           |
-| Blocked (agent-failed)                         | 0 — green                                                                                           |
-| Skipped (agent-skip)                           | 0 — green                                                                                           |
-| Daily Spend (attributed)                       | $0 today via recordSpend; 1 queue-worker session dispatched this run (#9016), cost_usd not recorded |
-| 7d Spend (attributed)                          | $2.44 + 2,070,210 tokens across 17 queue-worker sessions with unknown cost (37 rows missing usage)  |
-| Cost/Issue                                     | unknown — cost_usd null on all attributed queue-worker rows this window                             |
-| Reverts (7d)                                   | 0 — green (<3/week)                                                                                 |
-
-### Patterns
-
-- **implement-queue iteration this run:** backlog of `ready` issues was empty going in (0 ready, 8 stateless candidates). Promoted 2 well-specified ones (#9143, #9016); the zone-spread selector (strict main) found both in the `apps/marketing` zone and deferred #9143 to a later batch — only #9016 claimed by this session. The other 6 stateless candidates (#9125, #9086, #9074, #9073, #9047, #8691) were left unpromoted as investigations/proposals/an explicitly-epic issue (#8691 says "run `/decompose`", not ready for a blind worker) rather than well-specified fixes.
-- A separate driver, **mbe-feature-drain**, independently claimed the deferred #9143 mid-run (labeled `in-progress` 01:34 UTC, `has-pr` 01:36 UTC, PR #9147) — not touched by this session, noted only. Confirms the zone-spread deferral worked as designed (no collision) and that a second scheduled routine is actively draining the same backlog concurrently.
-- #9016 → PR #9145 (sonnet worker, 15.4 min, 170,939 tokens, 96 tool uses). Local gates (lint/typecheck/test/local-ci-precheck) all green. CI Gate's "Visual Regression (marketing)" failed — not a code bug: the PR's own intended UI change (new `/status` "CI Signals" row) made the page taller, invalidating the committed baseline PNGs (expected 1031px got 1180px; expected 1407px got 1531px — exactly the new row's height). Fixing needs `gh workflow run visual-baseline-regen.yml -f app=marketing -f grep=status`, which this cloud session cannot dispatch (`403`, no `actions: write`) — the documented cloud-routine limitation. Posted the explanation on PR #9145 and labeled issue #9016 `needs-review` (held, not auto-merged).
-- Telemetry PR #9146 (metrics-only, this run's own queue-telemetry row) qualified for the low-risk fast path (`fastPath: true`, no reviewer match), but `gh pr merge --auto` and the REST `ccr/auto_merge` route were both denied by the auto-mode classifier (`[Destructive or Unwanted Actions]`) — same family as the recurring `[Merge Without Review]` gotcha (#6125). Per the merge-command hook, not retried; posted a verdict comment, left "reviewed (fast-path), awaiting CI, awaiting human merge."
-- Not a new 3-day-consistent pattern: the visual-baseline failure is already a documented, known gotcha (stale baselines need `visual-baseline-regen.yml`; cloud routines can't dispatch it) — no new `meta-improvement` issue filed this run.
-- Reverts (7d): 0.
-
-### Recommendations
-
-- Owner: run `gh workflow run visual-baseline-regen.yml -f app=marketing -f grep=status`, merge the resulting baseline PR, then update-branch PR #9145 so CI Gate can go green.
-- Owner: merge PR #9146 (telemetry, fast-path, awaiting CI) by hand once CI Gate is green — `gh pr merge 9146 --auto --squash --delete-branch`.
-- Queue is Green (0 ready) but thin on well-specified work — only 2 of 8 stateless candidates promoted. Consider running `/decompose` on #8691 (explicitly epic-sized) and triaging the workflow-reliability investigations #9074/#9073 by hand.
-
-### Skipped Issues
-
-0 `agent-skip` issues open — nothing to manually review.
-
 ## 2026-11-19
 
 **queueEfficiency:** composite 0.938 (baseline n/a) — healthy
@@ -1337,6 +1217,43 @@ A second finding on the same branch — this PR's own `Build` job failing `pnpm 
 **Difficulty distribution:** size:s:78, size:xs:57, size:l:19, size:m:41, size:xl:12
 **Issues filed:** 0
 
+## 2026-12-05 — progress-tracker (mbe-evening, fired 2026-12-03, delayed by a ~2d worker-process suspension)
+
+### Metrics
+
+| Metric                                         | Value                                                                                                          |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Created (7d, audit+ci-fix)                     | 97 (audit 9, ci-fix 88)                                                                                        |
+| Closed (7d, audit+ci-fix)                      | 81 (audit 6, ci-fix 75)                                                                                        |
+| Closure Rate                                   | 83.5% — green (>80%)                                                                                           |
+| Time-to-Close (mean)                           | ~30.7h — yellow (24-72h band)                                                                                  |
+| Agent Success                                  | N/A — 0 has-pr / 0 agent-failed open at snapshot                                                               |
+| CI Pass (main, last 20 runs, skipped excluded) | 5/5 = 100% — green (13 skipped, 1 cancelled, 1 null excluded)                                                  |
+| Queue (ready)                                  | 8 — yellow (5-10 band)                                                                                         |
+| Stale (ready>7d)                               | 3 — #9834, #9704, #9670, all explicitly precondition-blocked in their own bodies, not neglected                |
+| Blocked (agent-failed)                         | 0 — green                                                                                                      |
+| Skipped (agent-skip)                           | 0 — green                                                                                                      |
+| Daily Spend (attributed)                       | $0 via recordSpend; 1 queue-worker session dispatched today (#10925), cost_usd not recorded                    |
+| 7d Spend (attributed)                          | $0 via recordSpend; 468,086 tokens across 3 queue-worker sessions this week, cost unknown (114 rows w/o usage) |
+| Cost/Issue                                     | unknown — cost_usd null on all attributed queue-worker rows this window                                        |
+| Reverts (7d)                                   | 1 — fine (<3/week)                                                                                             |
+
+### Patterns
+
+- `ci-fix` volume (88 created / 75 closed in 7d) is dominated by `scripts/e2e-cross-branch-red.mjs`-filed per-spec-line issues for Hospitality E2E flakiness (`availability-*.spec.ts`, `timeline-*.spec.ts`, `locale-sweep.spec.ts`, `form-chat-layout.spec.ts`) — one systemic root (an advisory, non-gating suite) spawning many near-duplicate issues instead of one tracked flake. #9834 (ready, blocked) already proposes promoting it to a required check once 28 consecutive green PR runs accrue — still unmet.
+- 3 of 8 `ready` issues are explicitly precondition-blocked in their own bodies (#9834, #9704, #9670) and were correctly left unclaimed by this iteration's `implement-queue` compose step despite carrying `ready`. #9670's precondition ("on or after 2026-12-05") is now met as of today.
+- This iteration's single dispatched worker (#10925, favicon fix) opened PR #10933, sat with `CI Gate` green and no specialist/fast-path match for ~2 days (the session hosting the queue was suspended for that window), then was merged directly by the Owner rather than through this queue's gate — `reviewer_verdict` recorded as `error` (no review ran) rather than `pass`, per the fail-closed telemetry rule.
+- Queue-worker spend is visible only in tokens (468k over 3 sessions this week), never `cost_usd` — the agentCost sensor still cannot report a dollar cost for implement-queue work (#5885 gap persists).
+
+### Recommendations
+
+- No `/loop` escalation needed: queue size (8, yellow) is mostly precondition-gated backlog, not a true bottleneck.
+- Worth a human look if it recurs: a queue-driven PR sitting gate-eligible for ~2 days before a human merges it bypasses this queue's review gate entirely. Here the cause was session suspension, not a process gap — no action taken.
+
+### Skipped Issues
+
+None (0 agent-skip).
+
 ## 2026-12-02 — mbe-ui-quality
 
 - **State:** `state.mjs checkout` source `main` (ledger branch recreated from `origin/main`, nothing to merge, no conflicts).
@@ -1351,3 +1268,24 @@ A second finding on the same branch — this PR's own `Build` job failing `pnpm 
 - **Coverage before this fire:** 100% (146/146).
 - **GitHub path:** the `mcp__github__*` tools are retired in this sandbox. Every GitHub read and write went through `gh api` REST, which worked. This is the same concern #10814 raises.
 - No blocker, no pipeline bug.
+
+## 2026-12-05
+
+**Sensors:** 19/19 available (status: Healthy — ACMM L5 73/83, CI 100% (9/9), mutationScore 98.21% PASS, queueEfficiency composite 0.96)
+**Regressions:** 0 detected by sensor-report, 0 issues created, 0 fix PRs needed (nothing in context to root-cause this fire)
+**Verifications:** 2 checked (48h window), 0 verified, 0 failed/reopened, 2 skipped (#10945 Sentry verification unavailable — MCP auth expired, #983; #10937 only 1 CI run since fix, too few to judge)
+**AI issue feedback:** 8 categories updated; sentry rejection rate 50% (n=2, budget already halved to 1); all other categories ≤5% rejected
+**Sentry triage:** skipped — stored MCP access token expired, needs re-authorization (not a repo-fixable regression; tracked via #983)
+**Skill proposals:** n/a (Saturday; weekly session-log analysis runs Fridays)
+**Threshold notes:** auto-tuner found no adjustments needed this fire
+
+## 2026-12-05 — mbe-learning-loop (2nd fire)
+
+**Sensors:** 19/19 available (status: 1 regression)
+**Regressions:** 1 detected — `queueEfficiency.review_coverage_trend`: 0.763 → 0.676 (-0.087, medium). Duplicate of already-open #10536 (same sensor+metric; its root-cause fix #10564 is already merged to main, and #10536 is labelled `blocked` pending verification by the next _optimize-implement-queue_ run, not this routine). Per the skill's own dedup rule, filed no new issue. Per fix-protocol §1, this finding was not "in context" for a fresh fix this fire — the fixable root cause was already landed by a different session, and the only remaining acceptance criterion (recovery ≥ 0.583) is already satisfied by the current reading (0.676); further decline is a day-over-day trend-window signal with no new code-level cause surfaced this fire. No fix PR opened; no action taken on #10536 itself.
+**Fix PRs opened:** 0. **Issues filed:** 0.
+**Verifications:** 3 checked (48h window) — 1 verified (#10969 `fix(agent): upstreamStatus misses a 429 wrapped in AI_RetryError`, CI pass rate 100% 10/10 on main), 0 failed/reopened, 2 skipped (#10999 only 2 CI runs since fix — too few to judge; #10945 Sentry verification unavailable, MCP auth expired, #983).
+**AI issue feedback:** 8 categories refreshed — ci-fix 96 total/3% rejected, feature 55/0%, meta-improvement 27/0%, sentry 2/50% (budget held at 1), dependencies 1/0%, audit 18/0%, acmm 1/0%. No category crossed the >40% halving line this fire beyond sentry's existing halving.
+**Sentry triage:** skipped — `mcp__sentry__whoami` still answers "Authorization Expired"; needs human re-authorization, tracked via #983.
+**Skill proposals:** n/a — Saturday; weekly session-log analysis runs Fridays.
+**Threshold notes:** auto-tuner (inside `verify-fixes.mjs`) found no adjustments needed. 30-day fix-effectiveness over non-skip verifications: 23/33 ≈ 70%, above the 50% floor. Feedback-derived rejection rates are all ≤5% except `sentry` (n=2, too small to be meaningful), well below the 30% loosen-trigger — no threshold changes recommended.

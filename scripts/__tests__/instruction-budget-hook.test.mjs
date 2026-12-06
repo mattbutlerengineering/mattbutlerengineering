@@ -230,7 +230,7 @@ describe("hook seam", () => {
       git("config", "user.email", "t@example.com");
       git("config", "user.name", "t");
       mkdirSync(join(repo, ".claude/rules"), { recursive: true });
-      writeFileSync(join(repo, ".claude/rules/gotchas.md"), "x".repeat(22_100));
+      writeFileSync(join(repo, ".claude/rules/gotchas.md"), "x".repeat(18_100));
       git("add", "-A");
       git("commit", "-qm", "base");
 
@@ -252,8 +252,8 @@ describe("hook seam", () => {
       expect(threw).not.toBeNull();
       expect(threw.status).toBe(2);
       expect(stdout).toContain(".claude/rules/gotchas.md");
-      expect(stdout).toContain("22100");
-      expect(stdout).toContain("22000");
+      expect(stdout).toContain("18100");
+      expect(stdout).toContain("18000");
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }
@@ -275,7 +275,7 @@ describe("hook seam", () => {
       git("config", "user.name", "t");
       mkdirSync(join(repo, ".claude/rules"), { recursive: true });
       mkdirSync(join(repo, "scripts/lib"), { recursive: true });
-      writeFileSync(join(repo, ".claude/rules/gotchas.md"), "x".repeat(22_100));
+      writeFileSync(join(repo, ".claude/rules/gotchas.md"), "x".repeat(18_100));
       for (const rel of [
         "scripts/check-instruction-budget.mjs",
         "scripts/instruction-budget-hook.mjs",
@@ -303,8 +303,8 @@ describe("hook seam", () => {
       expect(threw.status).toBe(2);
       expect(stdout).toBe("");
       expect(stderr).toContain(".claude/rules/gotchas.md");
-      expect(stderr).toContain("22100");
-      expect(stderr).toContain("22000");
+      expect(stderr).toContain("18100");
+      expect(stderr).toContain("18000");
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }

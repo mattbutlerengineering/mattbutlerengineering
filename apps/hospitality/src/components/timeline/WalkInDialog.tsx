@@ -174,6 +174,10 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
   return (
     <Dialog
       open
+      // The page places focus after Seat now and `onClose` (`useFocusAfter`); an unmount without
+      // either is not covered. The Dialog's own restore lands a frame later: on the toolbar button
+      // before a slow block renders, or out of the palette.
+      returnFocus={false}
       onClose={dismiss}
       title={t("timeline.walkInDialog.title")}
       footer={
@@ -196,7 +200,7 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
         </>
       }
     >
-      <div className={styles.body}>
+      <div className={chat.open ? `${styles.body} ${styles.withChat}` : styles.body}>
         {showChat && (
           <div className={styles.chatColumn}>
             <FormChatPanel

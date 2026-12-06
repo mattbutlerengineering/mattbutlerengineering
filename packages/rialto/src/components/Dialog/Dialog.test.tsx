@@ -467,4 +467,13 @@ describe("Dialog", () => {
       expect(ref.current).toBeInstanceOf(HTMLDivElement);
     });
   });
+
+  describe("className", () => {
+    it("applies className to the panel, keeping its own panel class", () => {
+      render(<Dialog open onClose={() => {}} title="Edit" className="wide-panel" />);
+      const panel = screen.getByRole("dialog");
+      expect(panel).toHaveClass("panel", "wide-panel");
+      expect(panel.parentElement).not.toHaveClass("wide-panel");
+    });
+  });
 });

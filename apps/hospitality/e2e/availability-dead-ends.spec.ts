@@ -99,7 +99,9 @@ test.describe("a read that failed", () => {
     answering = true;
     await alert.getByRole("button", { name: "Retry" }).click();
     await expect(alert).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^Tonight(?!'s)/ })).toBeVisible();
+    // Scoped: the sidebar has a "Tonight" section button of its own.
+    const header = page.getByTestId("date-navigation");
+    await expect(header.getByRole("button", { name: /^Tonight/ })).toBeVisible();
   });
 });
 
