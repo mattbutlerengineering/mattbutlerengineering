@@ -77,8 +77,10 @@ async function mockAgent(page: Page, outcome: "saved" | "failed"): Promise<Agent
 
 async function askForTheBooking(page: Page) {
   await page.goto("chat");
-  await page.getByRole("textbox", { name: "Chat input" }).fill("Book Ines for 4 on Dec 12 at 7");
-  await page.getByRole("button", { name: "Send" }).click();
+  const input = page.getByRole("textbox", { name: "Chat input" });
+  await input.fill("Book Ines for 4 on Dec 12 at 7");
+  // Two "Send" buttons are on /chat; Enter submits from the chat box (ChatPanel onKeyDown).
+  await input.press("Enter");
 }
 
 const proposalCard = (page: Page) => page.getByRole("region", { name: PROPOSAL_TITLE });
