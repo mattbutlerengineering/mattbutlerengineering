@@ -40,6 +40,13 @@ describe("no test file sets process.env.TZ at module scope", () => {
     expect(offenders).toEqual([]);
   });
 
+  // An aggregate floor alone would survive one glob being dropped or mistyped: the other
+  // three still return 600-odd paths, and a reintroduced mutation in the silent glob's
+  // files would go unseen. Assert each glob separately, then the floor.
+  it.each(TEST_FILE_GLOBS)("scans the files matched by %s", (pattern) => {
+    expect(globSync(pattern, { cwd: appRoot }).length).toBeGreaterThan(0);
+  });
+
   it("finds the test files it is meant to scan", () => {
     expect(scannedFiles().length).toBeGreaterThan(300);
   });

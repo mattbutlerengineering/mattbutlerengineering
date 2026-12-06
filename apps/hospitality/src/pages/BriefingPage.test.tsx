@@ -204,7 +204,10 @@ const mockVenue: VenueContextValue = {
 
 /** Service night under test: Friday 2026-09-04, clock at 20:00 local. */
 const TODAY = "2026-09-04";
-const NOW_LOCAL = new Date(`${TODAY}T20:00:00`);
+// An absolute instant, deliberately not `new Date(`${TODAY}T20:00:00`)`: this runs at module
+// scope, before `withTimeZone`'s `beforeAll`, so a zone-less literal would be parsed in
+// whatever zone the runner happens to be in. 03:00Z is 20:00 PDT on TODAY.
+const NOW_LOCAL = new Date("2026-09-05T03:00:00Z");
 
 /** A local wall-clock time on TODAY as the ISO instant the API would send. */
 const atLocal = (hhmm: string) => new Date(`${TODAY}T${hhmm}:00`).toISOString();
