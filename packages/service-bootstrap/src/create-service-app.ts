@@ -123,6 +123,43 @@ export function validateCorsOrigins(origins: string[]): string[] {
 }
 
 /**
+ * The CORS origin allowlist this service actually registers: `CORS_ORIGINS`
+ * (validated) when set and non-empty, else the built-in prod list plus
+ * localhost in development. Exported so any handler that must set its own
+ * `Access-Control-Allow-Origin` (a raw-stream route that bypasses the
+ * `@fastify/cors` hook — see the SSE note below) reflects the same policy
+ * instead of hardcoding its own.
+ */
+export function resolveCorsOrigins(): string[] {
+  const defaultDevOrigins = [
+    "http://localhost:3000",
+    "http://localhost:3002",
+    "http://localhost:3003",
+    "http://localhost:3004",
+    "http://localhost:5173",
+    "http://localhost:5174",
+  ];
+  const prodOrigins = [
+    "https://mattbutlerengineering.com",
+    "https://hospitality.mattbutlerengineering.com",
+    "https://gen.mattbutlerengineering.com",
+    // Hospitality is also served at the eat-sheet.com apex (#7709).
+    "https://eat-sheet.com",
+  ];
+  const defaultOrigins = [
+    ...prodOrigins,
+    ...(process.env.NODE_ENV === "development" ? defaultDevOrigins : []),
+  ];
+
+  const envOrigins = process.env.CORS_ORIGINS?.split(",");
+  const validatedEnv = envOrigins ? validateCorsOrigins(envOrigins) : null;
+  if (validatedEnv && validatedEnv.length === 0) {
+    console.warn("[CORS] All CORS_ORIGINS were rejected; falling back to defaults");
+  }
+  return validatedEnv && validatedEnv.length > 0 ? validatedEnv : defaultOrigins;
+}
+
+/**
  * Resolves the OpenAPI server URL for Swagger "Try it out".
  * In production, API_BASE_URL (set on every DO service) overrides the
  * configured serverUrl. Routes register their full public path prefix
@@ -202,35 +239,7 @@ export async function createServiceApp(
   }
 
   // --- CORS ---
-  const defaultDevOrigins = [
-    "http://localhost:3000",
-    "http://localhost:3002",
-    "http://localhost:3003",
-    "http://localhost:3004",
-    "http://localhost:5173",
-    "http://localhost:5174",
-  ];
-  const prodOrigins = [
-    "https://mattbutlerengineering.com",
-    "https://hospitality.mattbutlerengineering.com",
-    "https://gen.mattbutlerengineering.com",
-    // Hospitality is also served at the eat-sheet.com apex (#7709).
-    "https://eat-sheet.com",
-  ];
-
-  const defaultOrigins = [
-    ...prodOrigins,
-    ...(process.env.NODE_ENV === "development" ? defaultDevOrigins : []),
-  ];
-
-  const envOrigins = process.env.CORS_ORIGINS?.split(",");
-  const validatedEnv = envOrigins ? validateCorsOrigins(envOrigins) : null;
-
-  if (validatedEnv && validatedEnv.length === 0) {
-    console.warn("[CORS] All CORS_ORIGINS were rejected; falling back to defaults");
-  }
-
-  const corsOrigins = validatedEnv && validatedEnv.length > 0 ? validatedEnv : defaultOrigins;
+  const corsOrigins = resolveCorsOrigins();
 
   await fastify.register(cors, {
     origin: corsOrigins,
