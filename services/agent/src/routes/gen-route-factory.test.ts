@@ -604,14 +604,14 @@ describe("createGenRoute factory", () => {
           {
             type: "tool-call",
             toolCallId: "t1",
-            toolName: "get_table_status",
+            toolName: "list_closures",
             input: {},
           },
           {
             type: "tool-result",
             toolCallId: "t1",
-            toolName: "get_table_status",
-            output: { tables: [] },
+            toolName: "list_closures",
+            output: { closures: [] },
           },
         ]),
         usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
@@ -811,6 +811,46 @@ describe("createGenRoute factory", () => {
       expect(response.statusCode).toBe(200);
       expect(response.body).toContain("I don't have an answer for that yet");
       expect(response.body).not.toMatch(/without a UI/i);
+    });
+
+    it("counts a read-only run that streams just a resource_card as output (#11105)", async () => {
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.empty,
+          costLogLabel: "test-empty cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 5,
+          noOutputMessage: "I don't have an answer for that yet. Try asking again or rephrasing.",
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([
+          {
+            type: "tool-result",
+            toolCallId: "t1",
+            toolName: "list_tonight_changes",
+            output: { changes: [{ change: "pacing", covers: 8 }], undoable: null },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.empty,
+        payload: { messages: [{ role: "user", content: "How does tonight look?" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain('"type":"resource_card"');
+      expect(response.body).not.toContain("I don't have an answer");
+      expect(response.body).not.toContain('"type":"error"');
     });
   });
 
