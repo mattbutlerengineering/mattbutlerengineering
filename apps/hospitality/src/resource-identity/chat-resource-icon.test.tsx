@@ -8,6 +8,10 @@ describe("chatResourceIcon", () => {
   it.each([
     ["create_reservation", "reservation"],
     ["update_table_status", "table"],
+    ["add_guest", "guest"],
+    ["update_guest", "guest"],
+    ["add_guest_note", "guest"],
+    ["send_win_back", "guest"],
     ["add_to_waitlist", "waitlist"],
     ["notify_waitlist_party", "waitlist"],
     ["seat_waitlist_party", "waitlist"],

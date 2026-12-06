@@ -418,6 +418,101 @@ describe("guest chat tools", () => {
 
       expect(result).toMatchObject({ sent: false });
     });
+
+    // The chat shows a saved card for any result without a string `error`.
+    it("reports an unsent message as an error, so no saved card shows", async () => {
+      api.guests.sendWinBack.mockResolvedValue({ sent: false });
+
+      const result = await run("send_win_back", { guest: "Sam Park" });
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/wasn't sent/) });
+    });
+
+    it("confirmed twice in one request sends once", async () => {
+      api.guests.sendWinBack.mockResolvedValue({ sent: true });
+      const tools = createAgentTools(log, api as never, {
+        venueId: "v1",
+        confirmedAction: {
+          actionId: "call-1",
+          toolName: "send_win_back",
+          toolInput: { guest: "Sam Park" },
+        },
+      });
+      const call = () => tools.send_win_back!.execute!({ guest: "Sam Park" } as never, toolCtx);
+
+      await call();
+      const second = await call();
+
+      expect(api.guests.sendWinBack).toHaveBeenCalledTimes(1);
+      expect(second).toMatchObject({ error: expect.any(String) });
+    });
+
+    it.each([
+      ["a send the provider confirmed", { lastWinBackAt: new Date().toISOString() }],
+      ["an attempt that may not have gone out", { winBackAttemptedAt: new Date().toISOString() }],
+    ])("confirmed again in a later request after %s sends nothing", async (_name, recorded) => {
+      api.guests.getLapsing.mockResolvedValue([
+        { ...(await api.guests.getLapsing()).at(0), ...recorded },
+      ]);
+
+      const result = await run("send_win_back", { guest: "Sam Park" });
+
+      expect(api.guests.sendWinBack).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ error: expect.stringMatching(/already/i) });
+    });
+
+    it("sends again once the last win-back is over a week old", async () => {
+      api.guests.sendWinBack.mockResolvedValue({ sent: true });
+      api.guests.getLapsing.mockResolvedValue([
+        {
+          ...(await api.guests.getLapsing()).at(0),
+          lastWinBackAt: new Date(Date.now() - 8 * 86_400_000).toISOString(),
+        },
+      ]);
+
+      await run("send_win_back", { guest: "Sam Park" });
+
+      expect(api.guests.sendWinBack).toHaveBeenCalledWith("g7");
+    });
+  });
+
+  describe("guest records the chat must not guess or cross venues for", () => {
+    it.each([
+      ["update_guest", { guest: "Ana Lopez", addTags: ["vip"] }],
+      ["add_guest_note", { guest: "Ana Lopez", text: "Booth 4" }],
+    ])("%s with several name matches writes nothing", async (toolName, input) => {
+      api.guests.search.mockResolvedValue({
+        data: [guest({ id: "g1" }), guest({ id: "g2", email: "other@example.com" })],
+      });
+
+      const result = await run(toolName, input);
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/2 guests are called/) });
+      expect(api.guests.update).not.toHaveBeenCalled();
+      expect(api.guests.addNote).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["update_guest", { guest: "Ana Lopez", addTags: ["vip"] }],
+      ["add_guest_note", { guest: "Ana Lopez", text: "Booth 4" }],
+    ])("%s refuses a record from another venue and writes nothing", async (toolName, input) => {
+      api.guests.search.mockResolvedValue({ data: [guest({ venueId: "v2" })] });
+
+      const result = await run(toolName, input);
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/No guest called Ana Lopez/) });
+      expect(api.guests.update).not.toHaveBeenCalled();
+      expect(api.guests.addNote).not.toHaveBeenCalled();
+    });
+
+    it("send_win_back refuses a guest not on this venue's lapsing list", async () => {
+      api.guests.getLapsing.mockResolvedValue([]);
+
+      const result = await run("send_win_back", { guest: "Sam Park" });
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/isn't on the lapsing/) });
+      expect(api.guests.sendWinBack).not.toHaveBeenCalled();
+    });
   });
 
   describe.each([
