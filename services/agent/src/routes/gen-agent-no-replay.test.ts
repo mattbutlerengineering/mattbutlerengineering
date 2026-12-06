@@ -31,6 +31,9 @@ const toolCtx = {
   context: undefined as never,
 };
 
+/** The booking a cancel reads (at this venue, still cancellable) before it writes. */
+const BOOKED = { id: "r1", venueId: "v1", status: "CONFIRMED" };
+
 const NOW = new Date("2026-10-28T20:00:00Z");
 
 const refused = (status: number, detail: string) =>
@@ -104,6 +107,7 @@ describe("write tools the api-client would replay", () => {
 
   describe.each(NO_ANSWER)("after %s", (_name, noAnswer) => {
     it("cancel_reservation doesn't turn a committed cancel into a refusal", async () => {
+      vi.spyOn(api.reservations, "get").mockResolvedValue(BOOKED as never);
       fetchMock
         .mockImplementationOnce(noAnswer)
         .mockResolvedValue(refused(409, "Invalid status transition: CANCELLED to CANCELLED"));
@@ -115,6 +119,7 @@ describe("write tools the api-client would replay", () => {
     });
 
     it("cancel_reservation doesn't report its own in-flight attempt as a refusal", async () => {
+      vi.spyOn(api.reservations, "get").mockResolvedValue(BOOKED as never);
       fetchMock
         .mockImplementationOnce(noAnswer)
         .mockResolvedValue(
@@ -162,6 +167,7 @@ describe("write tools the api-client would replay", () => {
   });
 
   it("still passes on a refusal the first attempt got", async () => {
+    vi.spyOn(api.reservations, "get").mockResolvedValue(BOOKED as never);
     fetchMock.mockResolvedValue(refused(409, "This booking is already seated."));
 
     const result = await run("cancel_reservation", { reservationId: "r1" });

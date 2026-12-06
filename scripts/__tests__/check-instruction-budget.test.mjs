@@ -22,7 +22,7 @@ describe("findBudgetViolations (docs-lane instruction budget, #8396)", () => {
   it("budgets CLAUDE.md, gotchas.md and the implement-queue profile", () => {
     expect(BUDGET_BYTES).toEqual({
       "CLAUDE.md": 9_000,
-      ".claude/rules/gotchas.md": 18_000,
+      ".claude/rules/gotchas.md": 8_000,
       ".claude/implement-queue.md": 14_999,
     });
   });
@@ -35,12 +35,12 @@ describe("findBudgetViolations (docs-lane instruction budget, #8396)", () => {
   });
 
   it("passes when both files are within budget", () => {
-    const root = fixture({ claude: 9_000, gotchas: 18_000 });
+    const root = fixture({ claude: 9_000, gotchas: 8_000 });
     expect(findBudgetViolations(root)).toEqual([]);
   });
 
   it("fails when gotchas.md is one byte over", () => {
-    const root = fixture({ claude: 100, gotchas: 18_001 });
+    const root = fixture({ claude: 100, gotchas: 8_001 });
     expect(findBudgetViolations(root)).toEqual([
       expect.stringContaining(".claude/rules/gotchas.md"),
     ]);

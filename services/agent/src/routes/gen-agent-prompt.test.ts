@@ -240,6 +240,26 @@ describe("buildAgentSystemPrompt", () => {
       expect(line).toMatch(/check_booking_time/);
     });
 
+    // #11017: these reads render as server-sent resource cards, so the model composes no view.
+    it("guest and deposit reads show as resource cards the model does not also compose", () => {
+      const line =
+        prompt.split("\n").find((l) => /search_guests, list_lapsing_guests/.test(l)) ?? "";
+      expect(line).toMatch(/get_deposit_status/);
+      expect(line).toMatch(/resource card by itself/);
+      expect(line).toMatch(/Never also render_component/);
+      expect(line).toMatch(/never repeat .*email, phone, notes or spend/i);
+      expect(line).toMatch(/payment or card detail/i);
+      expect(prompt).not.toMatch(/as GuestCards/);
+    });
+
+    // #11097: the deposit card carries no timestamps, so the prompt must not promise them.
+    it("does not tell the model to state when a deposit was held, captured, refunded or forfeited", () => {
+      const line = prompt.split("\n").find((l) => /Tell a booking's deposit status/.test(l)) ?? "";
+      expect(line).toMatch(/get_deposit_status/);
+      expect(line).not.toMatch(/when it was held/i);
+      expect(line).not.toMatch(/captured, refunded or forfeited/i);
+    });
+
     it("a guest's visit history as Timeline", () => {
       expect(lineFor("Timeline")).toMatch(/visit history/i);
     });
@@ -260,33 +280,34 @@ describe("buildAgentSystemPrompt", () => {
       expect(line).toMatch(/sold.out[^.]*Badge/i);
     });
 
+    // #11021: these reads render as server-sent resource cards, so the model composes no view.
+    it("venue settings and floor plan reads show as resource cards the model does not also compose", () => {
+      const line =
+        prompt.split("\n").find((l) => /list_floor_plans and get_venue_settings/.test(l)) ?? "";
+      expect(line).toMatch(/resource card by itself/);
+      expect(line).toMatch(/Never also render_component/);
+      expect(prompt).not.toMatch(/list_floor_plans.*as a DataList/);
+    });
+
     it("closures as a Table", () => {
       const lines = prompt.split("\n").filter((l) => showsAs(l, "Table"));
       expect(lines.some((l) => /list_closures/.test(l))).toBe(true);
     });
 
-    // #11065: these reads draw their own read-only card, so the model must not compose a second view.
-    it("leaves the seven card-backed reads to the app's own card", () => {
-      const tools = [
-        "list_tonight_changes",
-        "list_waitlist",
-        "search_guests",
-        "list_lapsing_guests",
-        "get_deposit_status",
-        "get_venue_settings",
-        "list_floor_plans",
-      ];
-      const line =
-        prompt.split("\n").find((l) => /shows their result as a card by itself/.test(l)) ?? "";
-      for (const tool of tools) expect(line).toContain(tool);
-      expect(line).toMatch(/Never call render_component/);
-      expect(line).toMatch(/never repeat .*email, phone, notes or spend/i);
-      expect(line).toMatch(/payment or card detail/i);
-      for (const l of prompt.split("\n")) {
-        if (l === line) continue;
-        const names = tools.some((tool) => l.includes(tool));
-        expect(names && /shows? (them |it )?as/.test(l)).toBe(false);
-      }
+    // #11065: the waitlist renders as a server-sent resource card, so the model composes no view.
+    it("the waitlist shows as a resource card the model does not also compose", () => {
+      const line = prompt.split("\n").find((l) => /^list_waitlist:/.test(l)) ?? "";
+      expect(line).toMatch(/resource card by itself/);
+      expect(line).toMatch(/Never also render_component/);
+      expect(prompt).not.toMatch(/list_closures and list_waitlist/);
+    });
+
+    // #11020: list_tonight_changes renders as a server-sent resource card, so the model composes no view.
+    it("tonight's changes show as a resource card the model does not also compose", () => {
+      const line = prompt.split("\n").find((l) => /^list_tonight_changes:/.test(l)) ?? "";
+      expect(line).toMatch(/resource card by itself/);
+      expect(line).toMatch(/Never also render_component/);
+      expect(prompt).not.toMatch(/list_tonight_changes and get_venue_settings/);
     });
 
     // A rename in the catalog must fail here, not leave the prompt naming nothing.

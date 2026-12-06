@@ -253,7 +253,7 @@ describe("hook seam", () => {
       expect(threw.status).toBe(2);
       expect(stdout).toContain(".claude/rules/gotchas.md");
       expect(stdout).toContain("18100");
-      expect(stdout).toContain("18000");
+      expect(stdout).toContain("8000");
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }
@@ -304,7 +304,7 @@ describe("hook seam", () => {
       expect(stdout).toBe("");
       expect(stderr).toContain(".claude/rules/gotchas.md");
       expect(stderr).toContain("18100");
-      expect(stderr).toContain("18000");
+      expect(stderr).toContain("8000");
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }

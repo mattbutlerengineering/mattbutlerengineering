@@ -9,51 +9,12 @@ export interface ReadCard {
 
 type CardBuilder = (output: Record<string, unknown>) => ReadCard | undefined;
 
-/** Longest label or value on a card; a longer one is cut with an ellipsis so the field list stays readable at 375px. */
-const MAX_TEXT = 200;
-/** Most rows a list card shows; the rest are counted in one closing row. */
-const MAX_ROWS = 10;
-
-const clip = (text: string): string =>
-  text.length <= MAX_TEXT ? text : `${text.slice(0, MAX_TEXT - 1)}…`;
-
 const textField = (field: string, label: string, value: string): FieldDescriptor => ({
   field,
   kind: "text",
-  label: clip(label),
-  value: clip(value),
+  label,
+  value,
 });
-
-const records = (value: unknown): Record<string, unknown>[] | undefined =>
-  Array.isArray(value)
-    ? value.filter((v): v is Record<string, unknown> => typeof v === "object" && v !== null)
-    : undefined;
-
-const str = (value: unknown): string | undefined =>
-  typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
-
-const num = (value: unknown): number | undefined =>
-  typeof value === "number" && Number.isFinite(value) ? value : undefined;
-
-const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
-
-const joined = (parts: readonly (string | undefined)[]): string =>
-  parts.filter((p): p is string => p !== undefined).join(", ");
-
-/** A list card: one row per entry up to `MAX_ROWS`, a closing row for the rest, a "none" row when empty. */
-function listCard(
-  title: string,
-  entries: readonly Record<string, unknown>[],
-  row: (entry: Record<string, unknown>, i: number) => FieldDescriptor,
-  none: FieldDescriptor,
-  hidden: (n: number) => string
-): ReadCard {
-  if (entries.length === 0) return { title, fields: [none] };
-  const fields = entries.slice(0, MAX_ROWS).map(row);
-  const extra = entries.length - MAX_ROWS;
-  if (extra > 0) fields.push(textField("more", "More", hidden(extra)));
-  return { title, fields };
-}
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
@@ -74,8 +35,10 @@ function tonightChangeDetail(entry: Record<string, unknown>): string {
 }
 
 function tonightChangesCard(output: Record<string, unknown>): ReadCard | undefined {
-  const entries = records(output.changes);
-  if (!entries) return undefined;
+  if (!Array.isArray(output.changes)) return undefined;
+  const entries = output.changes.filter(
+    (c): c is Record<string, unknown> => typeof c === "object" && c !== null
+  );
   const fields = entries.map((entry, i) => {
     const change = typeof entry.change === "string" ? entry.change : "";
     const label = Object.hasOwn(TONIGHT_CHANGE_OPTIONS, change)
@@ -96,155 +59,37 @@ function tonightChangesCard(output: Record<string, unknown>): ReadCard | undefin
   };
 }
 
-function waitlistCard(output: Record<string, unknown>): ReadCard | undefined {
-  const parties = records(output.parties);
-  if (!parties) return undefined;
-  return listCard(
-    "Waitlist",
-    parties,
-    (p, i) => {
-      const wait = num(p.quotedWaitMinutes);
-      const joinedAt = str(p.joinedAt);
-      const size = num(p.partySize);
-      const detail = joined([
-        size === undefined ? undefined : `Party of ${size}`,
-        p.status === "notified"
-          ? "table ready"
-          : wait === undefined
-            ? undefined
-            : `about ${wait} min`,
-        joinedAt === undefined ? undefined : `joined ${joinedAt}`,
-      ]);
-      return textField(`party-${i}`, str(p.guestName) ?? "Guest", detail || "Waiting");
-    },
-    textField("parties", "Waitlist", "Nobody is waiting"),
-    (n) => `${n} more not shown`
-  );
+const NOT_SET = "Not set";
+
+/** A venue setting or profile value in staff words; an unset value reads "Not set". */
+function settingValue(value: unknown): string {
+  if (value === true) return "Yes";
+  if (value === false) return "No";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string" && value !== "") {
+    return Object.hasOwn(VENUE_TYPE_OPTIONS, value)
+      ? VENUE_TYPE_OPTIONS[value as keyof typeof VENUE_TYPE_OPTIONS]
+      : value;
+  }
+  if (Array.isArray(value) && strings(value).length > 0) return strings(value).join(", ");
+  return NOT_SET;
 }
 
-/** At most this many guests show on a guest card, as the prompt always asked of the model. */
-const MAX_GUESTS = 5;
-
-/** Name, visits, risk and tags only: email, phone, notes and spend never reach a card. */
-function guestSearchCard(output: Record<string, unknown>): ReadCard | undefined {
-  const guests = records(output.guests);
-  if (!guests) return undefined;
-  if (guests.length === 0) {
-    return { title: "Guests", fields: [textField("guests", "Guests", "No guests matched")] };
-  }
-  const fields = guests.slice(0, MAX_GUESTS).map((g, i) => {
-    const visits = num(g.visitCount);
-    return textField(
-      `guest-${i}`,
-      str(g.name) ?? "Guest",
-      joined([
-        visits === undefined ? undefined : plural(visits, "visit"),
-        str(g.riskScore),
-        ...strings(g.tags),
-      ]) || "No details"
-    );
-  });
-  if (guests.length > MAX_GUESTS) {
-    fields.push(textField("more", "More", `${guests.length - MAX_GUESTS} more matched`));
-  }
-  return { title: "Guests", fields };
-}
-
-function lapsingGuestsCard(output: Record<string, unknown>): ReadCard | undefined {
-  const guests = records(output.guests);
-  if (!guests) return undefined;
-  return listCard(
-    "Lapsing guests",
-    guests,
-    (g, i) => {
-      const since = num(g.daysSinceLastVisit);
-      const overdue = num(g.daysOverdue);
-      const detail = joined([
-        since === undefined ? undefined : `Last visit ${plural(since, "day")} ago`,
-        overdue === undefined ? undefined : `${plural(overdue, "day")} overdue`,
-        str(g.lastWinBackAt) ? "win-back sent" : undefined,
-      ]);
-      return textField(`guest-${i}`, str(g.name) ?? "Guest", detail || "Lapsing");
-    },
-    textField("guests", "Lapsing guests", "No lapsing guests"),
-    (n) => `${n} more not shown`
-  );
-}
-
-const DEPOSIT_STATUS: Readonly<Record<string, string>> = {
-  pending: "Pending",
-  held: "Held",
-  applied: "Applied to the bill",
-  refunded: "Refunded",
-  partial_refunded: "Partly refunded",
-  forfeited: "Forfeited",
-  uncollectable: "Could not be collected",
-};
-
-/** Status and amount only: no payment or card detail leaves the tool. */
-function depositCard(output: Record<string, unknown>): ReadCard | undefined {
-  if (output.hasDeposit === false) {
-    return { title: "Deposit", fields: [textField("status", "Deposit", "No deposit")] };
-  }
-  const status = typeof output.status === "string" ? output.status : "";
-  if (!Object.hasOwn(DEPOSIT_STATUS, status)) return undefined;
-  const fields = [textField("status", "Status", DEPOSIT_STATUS[status]!)];
-  const cents = num(output.amountCents);
-  const currency = str(output.currency);
-  if (cents !== undefined && currency !== undefined) {
-    fields.push(
-      textField("amount", "Amount", `${(cents / 100).toFixed(2)} ${currency.toUpperCase()}`)
-    );
-  }
-  const refund = num(output.refundAmountCents);
-  if (refund !== undefined && currency !== undefined) {
-    // A refunded status already says it went back; a forfeited one is money still owed.
-    const label =
-      status === "refunded" || status === "partial_refunded" ? "Refund" : "Owed back to guest";
-    fields.push(
-      textField("refund", label, `${(refund / 100).toFixed(2)} ${currency.toUpperCase()}`)
-    );
-  }
-  return { title: "Deposit", fields };
-}
-
-type SettingFormat = (value: unknown) => string | undefined;
-
-const yesNo: SettingFormat = (v) => (typeof v === "boolean" ? (v ? "Yes" : "No") : undefined);
-const onOff: SettingFormat = (v) => (typeof v === "boolean" ? (v ? "On" : "Off") : undefined);
-const count: SettingFormat = (v) => (num(v) === undefined ? undefined : String(v));
-const minutes: SettingFormat = (v) => (num(v) === undefined ? undefined : `${v} min`);
-const list: SettingFormat = (v) => {
-  const items = strings(v);
-  return items.length === 0 ? undefined : items.join(", ");
-};
-
-const venueType: SettingFormat = (v) => {
-  const type = str(v);
-  if (type === undefined) return undefined;
-  return Object.hasOwn(VENUE_TYPE_OPTIONS, type)
-    ? VENUE_TYPE_OPTIONS[type as keyof typeof VENUE_TYPE_OPTIONS]
-    : type;
-};
-
-/** Each booking setting and profile value the read returns, in the words staff use. An unset one is skipped. */
-const VENUE_SETTING_ROWS: readonly (readonly [
-  "settings" | "profile",
-  string,
-  string,
-  SettingFormat,
-])[] = [
-  ["settings", "maxPartySize", "Largest party", count],
-  ["settings", "phone", "Phone for large parties", str],
-  ["settings", "defaultReservationDuration", "Booking length", minutes],
-  ["settings", "requirePhone", "Phone required", yesNo],
-  ["settings", "requireEmail", "Email required", yesNo],
-  ["settings", "confirmationEmailEnabled", "Confirmation emails", onOff],
-  ["settings", "reminderEmailEnabled", "Reminder emails", onOff],
-  ["profile", "type", "Type", venueType],
-  ["profile", "cuisines", "Cuisines", list],
-  ["profile", "website", "Website", str],
-  ["profile", "description", "Description", str],
+/** The get_venue_settings keys in display order, with the staff label the write cards use. */
+const VENUE_SETTING_LABELS: readonly (readonly [string, string])[] = [
+  ["maxPartySize", "Largest party"],
+  ["phone", "Phone for larger parties"],
+  ["defaultReservationDuration", "Booking length (minutes)"],
+  ["requirePhone", "Require a phone number"],
+  ["requireEmail", "Require an email"],
+  ["confirmationEmailEnabled", "Send confirmation emails"],
+  ["reminderEmailEnabled", "Send reminder emails"],
+];
+const VENUE_PROFILE_LABELS: readonly (readonly [string, string])[] = [
+  ["type", "Type"],
+  ["cuisines", "Cuisines"],
+  ["website", "Website"],
+  ["description", "Description"],
 ];
 
 const bag = (value: unknown): Record<string, unknown> =>
@@ -253,38 +98,44 @@ const bag = (value: unknown): Record<string, unknown> =>
     : {};
 
 function venueSettingsCard(output: Record<string, unknown>): ReadCard | undefined {
-  const name = str(output.name);
-  if (name === undefined || typeof output.settings !== "object" || output.settings === null) {
-    return undefined;
-  }
-  const sources = { settings: bag(output.settings), profile: bag(output.profile) };
-  const fields = [textField("name", "Name", name)];
-  for (const [source, key, label, format] of VENUE_SETTING_ROWS) {
-    const value = format(sources[source][key]);
-    if (value !== undefined) fields.push(textField(key, label, value));
-  }
-  return { title: "Venue settings", fields };
+  if (typeof output.name !== "string" || typeof output.settings !== "object") return undefined;
+  const settings = bag(output.settings);
+  const profile = bag(output.profile);
+  return {
+    title: "Venue settings",
+    fields: [
+      textField("name", "Name", output.name),
+      ...VENUE_SETTING_LABELS.map(([key, label]) =>
+        textField(key, label, settingValue(settings[key]))
+      ),
+      ...VENUE_PROFILE_LABELS.map(([key, label]) =>
+        textField(key, label, settingValue(profile[key]))
+      ),
+    ],
+  };
 }
 
+const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 function floorPlansCard(output: Record<string, unknown>): ReadCard | undefined {
-  const plans = records(output.floorPlans);
-  if (!plans) return undefined;
-  return listCard(
-    "Floor plans",
-    plans,
-    (p, i) => {
-      const tables = num(p.tables);
-      const seats = num(p.capacity);
-      const detail = joined([
-        p.active === true ? "Active" : undefined,
-        tables === undefined ? undefined : plural(tables, "table"),
-        seats === undefined ? undefined : plural(seats, "seat"),
-      ]);
-      return textField(`plan-${i}`, str(p.name) ?? "Floor plan", detail || "No tables");
-    },
-    textField("plans", "Floor plans", "No floor plans yet"),
-    (n) => `${n} more not shown`
+  if (!Array.isArray(output.floorPlans)) return undefined;
+  const plans = output.floorPlans.filter(
+    (p): p is Record<string, unknown> => typeof p === "object" && p !== null
   );
+  const fields =
+    plans.length === 0
+      ? [textField("floorPlans", "Floor plans", "No floor plans")]
+      : plans.map((p, i) => {
+          const tables = typeof p.tables === "number" ? p.tables : 0;
+          const seats = typeof p.capacity === "number" ? p.capacity : 0;
+          const detail = [
+            p.active === true ? "Active" : "",
+            countOf(tables, "table", "tables"),
+            countOf(seats, "seat", "seats"),
+          ].filter((part) => part !== "");
+          return textField(`plan-${i}`, String(p.name ?? "Floor plan"), detail.join(", "));
+        });
+  return { title: "Floor plans", fields };
 }
 
 const RESERVATION_STATUS_WORDS: Readonly<Record<string, string>> = {
@@ -301,6 +152,11 @@ const TABLE_STATUS_WORDS: Readonly<Record<string, string>> = {
   DIRTY: "Needs bussing",
   READY: "Cleaned, ready to reset",
 };
+
+const records = (value: unknown): Record<string, unknown>[] | undefined =>
+  Array.isArray(value)
+    ? value.filter((v): v is Record<string, unknown> => typeof v === "object" && v !== null)
+    : undefined;
 
 const word = (words: Readonly<Record<string, string>>, status: unknown): string | undefined =>
   typeof status === "string" && Object.hasOwn(words, status) ? words[status] : undefined;
@@ -360,18 +216,163 @@ function tableStatusCard(output: Record<string, unknown>): ReadCard | undefined 
   };
 }
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Guests shown on one card; the rest are counted, not listed. */
+const GUEST_CARD_LIMIT = 5;
+
+/** One line per guest from only the fields chat may show: never email, phone, notes or spend. */
+function guestsCard(
+  title: string,
+  records_: Record<string, unknown>[],
+  detail: (g: Record<string, unknown>) => string
+): ReadCard {
+  if (records_.length === 0) {
+    return { title, fields: [textField("guests", title, "No guest matched")] };
+  }
+  const fields = records_
+    .slice(0, GUEST_CARD_LIMIT)
+    .map((g, i) => textField(`guest-${i}`, String(g.name ?? "Guest"), detail(g)));
+  const more = records_.length - GUEST_CARD_LIMIT;
+  if (more > 0) fields.push(textField("more", "More", `${more} more matched`));
+  return { title, fields };
+}
+
+function searchGuestsCard(output: Record<string, unknown>): ReadCard | undefined {
+  if (!Array.isArray(output.guests)) return undefined;
+  return guestsCard("Guests", records(output.guests) ?? [], (g) => {
+    const visits = typeof g.visitCount === "number" ? g.visitCount : 0;
+    const risk =
+      typeof g.riskScore === "string" || typeof g.riskScore === "number"
+        ? `risk ${g.riskScore}`
+        : undefined;
+    return [plural(visits, "visit", "visits"), risk, ...strings(g.tags)]
+      .filter((p): p is string => p !== undefined)
+      .join(", ");
+  });
+}
+
+function lapsingGuestsCard(output: Record<string, unknown>): ReadCard | undefined {
+  if (!Array.isArray(output.guests)) return undefined;
+  const card = guestsCard("Lapsing guests", records(output.guests) ?? [], (g) => {
+    const parts = [
+      typeof g.daysOverdue === "number" ? `${plural(g.daysOverdue, "day", "days")} overdue` : "",
+      typeof g.daysSinceLastVisit === "number"
+        ? `last visit ${plural(g.daysSinceLastVisit, "day", "days")} ago`
+        : "",
+      g.lastWinBackAt ? "win-back sent" : "",
+    ];
+    return parts.filter((p) => p !== "").join(", ");
+  });
+  return card.fields[0]?.field === "guests"
+    ? { title: card.title, fields: [textField("guests", "Guests", "No lapsing guests")] }
+    : card;
+}
+
+const DEPOSIT_STATUS_LABELS: Readonly<Record<string, string>> = {
+  pending: "Pending",
+  held: "Held",
+  applied: "Applied",
+  refunded: "Refunded",
+  partial_refunded: "Partially refunded",
+  forfeited: "Forfeited",
+  uncollectable: "Uncollectable",
+};
+
+function money(cents: number, currency: unknown): string {
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: typeof currency === "string" ? currency.toUpperCase() : "USD",
+    }).format(cents / 100);
+  } catch {
+    return `${(cents / 100).toFixed(2)} ${String(currency)}`;
+  }
+}
+
+function depositCard(output: Record<string, unknown>): ReadCard | undefined {
+  if (output.hasDeposit === false) {
+    return { title: "Deposit", fields: [textField("deposit", "Deposit", "No deposit")] };
+  }
+  if (output.hasDeposit !== true || typeof output.status !== "string") return undefined;
+  const fields = [
+    textField(
+      "status",
+      "Status",
+      Object.hasOwn(DEPOSIT_STATUS_LABELS, output.status)
+        ? DEPOSIT_STATUS_LABELS[output.status]!
+        : output.status
+    ),
+  ];
+  if (typeof output.amountCents === "number") {
+    fields.push(textField("amount", "Amount", money(output.amountCents, output.currency)));
+  }
+  if (typeof output.refundAmountCents === "number") {
+    fields.push(
+      textField(
+        "refund",
+        // A refunded status already says it is going back; "Owed back" would read as still unpaid.
+        output.status === "refunded" || output.status === "partial_refunded"
+          ? "Refund"
+          : "Owed back to guest",
+        money(output.refundAmountCents, output.currency)
+      )
+    );
+  }
+  return { title: "Deposit", fields };
+}
+
+/** Most waitlist rows a card shows; the rest are counted in one closing row. */
+const WAITLIST_CARD_LIMIT = 10;
+/** Longest waitlist name or detail on a card, so the list stays readable at 375px. */
+const WAITLIST_TEXT_LIMIT = 200;
+
+const clipped = (text: string): string =>
+  text.length <= WAITLIST_TEXT_LIMIT ? text : `${text.slice(0, WAITLIST_TEXT_LIMIT - 1)}…`;
+
+/** One line per waiting party: name, size, wait and joined time. No phone or notes leave the tool. */
+function waitlistCard(output: Record<string, unknown>): ReadCard | undefined {
+  const parties = records(output.parties);
+  if (!parties) return undefined;
+  if (parties.length === 0) {
+    return { title: "Waitlist", fields: [textField("parties", "Waitlist", "Nobody is waiting")] };
+  }
+  const fields = parties.slice(0, WAITLIST_CARD_LIMIT).map((p, i) => {
+    const wait = typeof p.quotedWaitMinutes === "number" ? p.quotedWaitMinutes : undefined;
+    const detail = [
+      typeof p.partySize === "number" ? `Party of ${p.partySize}` : undefined,
+      p.status === "notified"
+        ? "table ready"
+        : wait === undefined
+          ? undefined
+          : `about ${wait} min`,
+      typeof p.joinedAt === "string" && p.joinedAt !== "" ? `joined ${p.joinedAt}` : undefined,
+    ]
+      .filter((part): part is string => part !== undefined)
+      .join(", ");
+    return textField(
+      `party-${i}`,
+      clipped(String(p.guestName ?? "Guest")),
+      clipped(detail || "Waiting")
+    );
+  });
+  const more = parties.length - WAITLIST_CARD_LIMIT;
+  if (more > 0) fields.push(textField("more", "More", `${more} more not shown`));
+  return { title: "Waitlist", fields };
+}
+
 /** Read tools whose result renders as a resource card. A tool absent here keeps its model-composed view. */
 const READ_TOOL_CARDS: Readonly<Record<string, CardBuilder>> = {
   list_tonight_changes: tonightChangesCard,
   list_waitlist: waitlistCard,
-  search_guests: guestSearchCard,
-  list_lapsing_guests: lapsingGuestsCard,
-  get_deposit_status: depositCard,
   get_venue_settings: venueSettingsCard,
   list_floor_plans: floorPlansCard,
   lookup_reservation: reservationsCard,
   list_today_reservations: reservationsCard,
   get_table_status: tableStatusCard,
+  search_guests: searchGuestsCard,
+  list_lapsing_guests: lapsingGuestsCard,
+  get_deposit_status: depositCard,
 };
 
 /** The read-only card for a read tool's result; undefined for an unmapped tool or a failed or malformed result. */

@@ -34,6 +34,185 @@ describe("describeReadResult", () => {
     ]);
   });
 
+  describe("guest reads (#11017)", () => {
+    const guest = (over: Record<string, unknown>) => ({
+      name: "Ada Park",
+      email: "ada@example.com",
+      phone: "+15555550199",
+      notes: "secret note",
+      totalSpend: 900,
+      visitCount: 4,
+      riskScore: "low",
+      tags: ["VIP"],
+      ...over,
+    });
+
+    it("search_guests shows one line per guest and never contact, notes or spend", () => {
+      const card = describeReadResult("search_guests", {
+        guests: [guest({}), guest({ name: "Bo Lee", visitCount: 1, riskScore: "high", tags: [] })],
+      });
+      expect(card?.title).toBe("Guests");
+      expect(card?.fields.map((f) => [f.label, f.value])).toEqual([
+        ["Ada Park", "4 visits, risk low, VIP"],
+        ["Bo Lee", "1 visit, risk high"],
+      ]);
+      expect(JSON.stringify(card)).not.toMatch(/example\.com|5555550199|secret|900/);
+    });
+
+    it("search_guests shows five guests then says how many more matched", () => {
+      const guests = Array.from({ length: 7 }, (_, i) => guest({ name: `G${i}` }));
+      const card = describeReadResult("search_guests", { guests });
+      expect(card?.fields).toHaveLength(6);
+      expect(card?.fields[5]).toMatchObject({ label: "More", value: "2 more matched" });
+    });
+
+    it("search_guests says plainly when no guest matched", () => {
+      const card = describeReadResult("search_guests", { guests: [] });
+      expect(card?.fields).toEqual([
+        { field: "guests", kind: "text", label: "Guests", value: "No guest matched" },
+      ]);
+    });
+
+    it("list_lapsing_guests shows days overdue and win-back state, no contact", () => {
+      const card = describeReadResult("list_lapsing_guests", {
+        guests: [
+          {
+            name: "Ada Park",
+            daysSinceLastVisit: 90,
+            daysOverdue: 30,
+            lastWinBackAt: null,
+            winBackAttemptedAt: null,
+          },
+          {
+            name: "Bo Lee",
+            daysSinceLastVisit: 70,
+            daysOverdue: 10,
+            lastWinBackAt: "2026-12-01T10:00:00Z",
+            winBackAttemptedAt: null,
+          },
+        ],
+      });
+      expect(card?.title).toBe("Lapsing guests");
+      expect(card?.fields.map((f) => [f.label, f.value])).toEqual([
+        ["Ada Park", "30 days overdue, last visit 90 days ago"],
+        ["Bo Lee", "10 days overdue, last visit 70 days ago, win-back sent"],
+      ]);
+    });
+  });
+
+  describe("get_deposit_status (#11017)", () => {
+    it("shows status and amount, never timestamps or payment detail", () => {
+      const card = describeReadResult("get_deposit_status", {
+        hasDeposit: true,
+        status: "partial_refunded",
+        amountCents: 5000,
+        currency: "usd",
+        heldAt: "2026-12-01T10:00:00Z",
+        refundAmountCents: 2000,
+      });
+      expect(card?.title).toBe("Deposit");
+      expect(card?.fields.map((f) => [f.label, f.value])).toEqual([
+        ["Status", "Partially refunded"],
+        ["Amount", "$50.00"],
+        ["Refund", "$20.00"],
+      ]);
+    });
+
+    it.each([
+      ["refunded", "Refund"],
+      ["partial_refunded", "Refund"],
+      ["forfeited", "Owed back to guest"],
+    ])("labels the %s refund amount as %s", (status, label) => {
+      const card = describeReadResult("get_deposit_status", {
+        hasDeposit: true,
+        status,
+        amountCents: 5000,
+        currency: "usd",
+        refundAmountCents: 2000,
+      });
+      expect(card?.fields.at(-1)).toMatchObject({ label, value: "$20.00" });
+    });
+
+    it("says plainly when there is no deposit", () => {
+      const card = describeReadResult("get_deposit_status", { hasDeposit: false, note: "x" });
+      expect(card?.fields).toEqual([
+        { field: "deposit", kind: "text", label: "Deposit", value: "No deposit" },
+      ]);
+    });
+
+    it("makes no card for a reservation from another venue", () => {
+      expect(describeReadResult("get_deposit_status", { error: "not found" })).toBeUndefined();
+    });
+  });
+
+  describe("venue settings and floor plan reads (#11021)", () => {
+    it("get_venue_settings shows each setting and profile field in staff words", () => {
+      const card = describeReadResult("get_venue_settings", {
+        name: "Trattoria",
+        settings: {
+          maxPartySize: 8,
+          phone: null,
+          defaultReservationDuration: 90,
+          requirePhone: true,
+          requireEmail: false,
+          confirmationEmailEnabled: true,
+          reminderEmailEnabled: null,
+        },
+        profile: {
+          type: "fine_dining",
+          cuisines: ["Italian", "Wine bar"],
+          website: null,
+          description: "Pasta",
+        },
+      });
+      expect(card?.title).toBe("Venue settings");
+      expect(card?.fields.map((f) => [f.label, f.value])).toEqual([
+        ["Name", "Trattoria"],
+        ["Largest party", "8"],
+        ["Phone for larger parties", "Not set"],
+        ["Booking length (minutes)", "90"],
+        ["Require a phone number", "Yes"],
+        ["Require an email", "No"],
+        ["Send confirmation emails", "Yes"],
+        ["Send reminder emails", "Not set"],
+        ["Type", "Fine dining"],
+        ["Cuisines", "Italian, Wine bar"],
+        ["Website", "Not set"],
+        ["Description", "Pasta"],
+      ]);
+      expect(card?.fields.every((f) => f.kind === "text")).toBe(true);
+    });
+
+    it("list_floor_plans shows one line per plan with the active one marked", () => {
+      const card = describeReadResult("list_floor_plans", {
+        active: "Main",
+        floorPlans: [
+          { name: "Main", active: true, tables: 1, capacity: 4 },
+          { name: "Patio", active: false, tables: 10, capacity: 38 },
+        ],
+      });
+      expect(card?.title).toBe("Floor plans");
+      expect(card?.fields.map((f) => [f.label, f.value])).toEqual([
+        ["Main", "Active, 1 table, 4 seats"],
+        ["Patio", "10 tables, 38 seats"],
+      ]);
+    });
+
+    it("list_floor_plans says plainly when there are none", () => {
+      const card = describeReadResult("list_floor_plans", { active: null, floorPlans: [] });
+      expect(card?.fields).toEqual([
+        { field: "floorPlans", kind: "text", label: "Floor plans", value: "No floor plans" },
+      ]);
+    });
+
+    it("makes no card for a failed or malformed read", () => {
+      expect(describeReadResult("get_venue_settings", { error: "Couldn't read" })).toBeUndefined();
+      expect(describeReadResult("get_venue_settings", { name: "x" })).toBeUndefined();
+      expect(describeReadResult("list_floor_plans", { error: "Couldn't read" })).toBeUndefined();
+      expect(describeReadResult("list_floor_plans", {})).toBeUndefined();
+    });
+  });
+
   describe("reservation reads", () => {
     const rows = [
       {
@@ -131,18 +310,11 @@ describe("describeReadResult", () => {
           {
             guestName: "Ana",
             partySize: 4,
-            position: 1,
             quotedWaitMinutes: 20,
             status: "waiting",
             joinedAt: "6:40 PM",
           },
-          {
-            guestName: "Bo",
-            partySize: 2,
-            position: 2,
-            quotedWaitMinutes: null,
-            status: "notified",
-          },
+          { guestName: "Bo", partySize: 2, quotedWaitMinutes: null, status: "notified" },
         ],
       });
       expect(card?.title).toBe("Waitlist");
@@ -167,271 +339,18 @@ describe("describeReadResult", () => {
       expect(describeReadResult("list_waitlist", { error: "x" })).toBeUndefined();
       expect(describeReadResult("list_waitlist", { parties: "no" })).toBeUndefined();
     });
-  });
 
-  describe("search_guests", () => {
-    const guest = {
-      id: "g1",
-      venueId: "v1",
-      name: "Ana Diaz",
-      email: "ana@example.com",
-      phone: "+15551234567",
-      notes: "allergic to nuts",
-      lifetimeSpend: "1200.00",
-      visitCount: 7,
-      riskScore: "trusted",
-      tags: ["VIP", "Regular"],
-    };
-
-    it("shows name, visits, risk and tags, never contact details, notes or spend", () => {
-      const card = describeReadResult("search_guests", { guests: [guest] });
-      expect(card?.title).toBe("Guests");
-      expect(card?.fields).toEqual([
-        {
-          field: "guest-0",
-          kind: "text",
-          label: "Ana Diaz",
-          value: "7 visits, trusted, VIP, Regular",
-        },
-      ]);
-      const text = JSON.stringify(card);
-      for (const secret of ["ana@example.com", "5551234567", "nuts", "1200", "g1", "v1"]) {
-        expect(text).not.toContain(secret);
-      }
+    it("clips long names and caps a long list", () => {
+      const parties = Array.from({ length: 40 }, (_, i) => ({
+        guestName: "N".repeat(500) + i,
+        partySize: 2,
+        quotedWaitMinutes: 5,
+        status: "waiting",
+      }));
+      const card = describeReadResult("list_waitlist", { parties });
+      expect(card?.fields.length).toBe(11);
+      for (const f of card?.fields ?? []) expect(f.label.length).toBeLessThanOrEqual(200);
+      expect(card?.fields.at(-1)?.value).toBe("30 more not shown");
     });
-
-    it("shows at most five guests and says how many more matched", () => {
-      const guests = Array.from({ length: 8 }, (_, i) => ({ ...guest, name: `G${i}` }));
-      const card = describeReadResult("search_guests", { guests });
-      expect(card?.fields).toHaveLength(6);
-      expect(card?.fields.at(-1)).toEqual({
-        field: "more",
-        kind: "text",
-        label: "More",
-        value: "3 more matched",
-      });
-    });
-
-    it("says no one matched on an empty list", () => {
-      expect(describeReadResult("search_guests", { guests: [] })?.fields[0]?.value).toBe(
-        "No guests matched"
-      );
-    });
-  });
-
-  describe("list_lapsing_guests", () => {
-    it("shows each lapsing guest with days since the last visit and any win-back", () => {
-      const card = describeReadResult("list_lapsing_guests", {
-        guests: [
-          {
-            name: "Ana",
-            daysSinceLastVisit: 90,
-            daysOverdue: 30,
-            lastWinBackAt: null,
-            winBackAttemptedAt: null,
-          },
-          {
-            name: "Bo",
-            daysSinceLastVisit: 60,
-            daysOverdue: 5,
-            lastWinBackAt: "2026-12-01T10:00:00Z",
-            winBackAttemptedAt: null,
-          },
-        ],
-      });
-      expect(card?.title).toBe("Lapsing guests");
-      expect(card?.fields).toEqual([
-        {
-          field: "guest-0",
-          kind: "text",
-          label: "Ana",
-          value: "Last visit 90 days ago, 30 days overdue",
-        },
-        {
-          field: "guest-1",
-          kind: "text",
-          label: "Bo",
-          value: "Last visit 60 days ago, 5 days overdue, win-back sent",
-        },
-      ]);
-    });
-
-    it("says no one is lapsing on an empty list", () => {
-      expect(describeReadResult("list_lapsing_guests", { guests: [] })?.fields[0]?.value).toBe(
-        "No lapsing guests"
-      );
-    });
-  });
-
-  describe("get_deposit_status", () => {
-    it("shows status and amount, never a payment detail", () => {
-      const card = describeReadResult("get_deposit_status", {
-        hasDeposit: true,
-        status: "partial_refunded",
-        amountCents: 5000,
-        currency: "USD",
-        heldAt: "2026-12-01T10:00:00Z",
-        stripePaymentIntentId: "pi_secret",
-      });
-      expect(card?.title).toBe("Deposit");
-      expect(card?.fields).toEqual([
-        { field: "status", kind: "text", label: "Status", value: "Partly refunded" },
-        { field: "amount", kind: "text", label: "Amount", value: "50.00 USD" },
-      ]);
-      expect(JSON.stringify(card)).not.toContain("pi_secret");
-    });
-
-    it("says plainly when there is no deposit", () => {
-      expect(
-        describeReadResult("get_deposit_status", { hasDeposit: false, note: "x" })?.fields
-      ).toEqual([{ field: "status", kind: "text", label: "Deposit", value: "No deposit" }]);
-    });
-
-    it("makes no card for an unknown status", () => {
-      expect(describeReadResult("get_deposit_status", { hasDeposit: true })).toBeUndefined();
-    });
-
-    it.each([
-      ["refunded", "Refund"],
-      ["partial_refunded", "Refund"],
-      ["forfeited", "Owed back to guest"],
-    ])("labels the %s refund amount as %s", (status, label) => {
-      const card = describeReadResult("get_deposit_status", {
-        hasDeposit: true,
-        status,
-        amountCents: 5000,
-        currency: "usd",
-        refundAmountCents: 2000,
-      });
-      expect(card?.fields.at(-1)).toMatchObject({ label, value: "20.00 USD" });
-    });
-
-    it("makes no card for a reservation from another venue", () => {
-      expect(describeReadResult("get_deposit_status", { error: "not found" })).toBeUndefined();
-    });
-  });
-
-  describe("get_venue_settings", () => {
-    it("shows the name, booking settings and profile in staff words, skipping unset ones", () => {
-      const card = describeReadResult("get_venue_settings", {
-        name: "Trattoria",
-        settings: {
-          maxPartySize: 10,
-          phone: null,
-          defaultReservationDuration: 90,
-          requirePhone: true,
-          requireEmail: false,
-          confirmationEmailEnabled: true,
-          reminderEmailEnabled: null,
-        },
-        profile: {
-          type: "Italian",
-          cuisines: ["Pasta", "Pizza"],
-          website: null,
-          description: null,
-        },
-      });
-      expect(card?.title).toBe("Venue settings");
-      expect(card?.fields).toEqual([
-        { field: "name", kind: "text", label: "Name", value: "Trattoria" },
-        { field: "maxPartySize", kind: "text", label: "Largest party", value: "10" },
-        {
-          field: "defaultReservationDuration",
-          kind: "text",
-          label: "Booking length",
-          value: "90 min",
-        },
-        { field: "requirePhone", kind: "text", label: "Phone required", value: "Yes" },
-        { field: "requireEmail", kind: "text", label: "Email required", value: "No" },
-        {
-          field: "confirmationEmailEnabled",
-          kind: "text",
-          label: "Confirmation emails",
-          value: "On",
-        },
-        { field: "type", kind: "text", label: "Type", value: "Italian" },
-        { field: "cuisines", kind: "text", label: "Cuisines", value: "Pasta, Pizza" },
-      ]);
-    });
-
-    it("shows the profile type by its label, and makes no card without settings", () => {
-      const card = describeReadResult("get_venue_settings", {
-        name: "T",
-        settings: {},
-        profile: { type: "fine_dining" },
-      });
-      expect(card?.fields.find((f) => f.field === "type")?.value).toBe("Fine dining");
-      expect(describeReadResult("get_venue_settings", { name: "x" })).toBeUndefined();
-      expect(describeReadResult("get_venue_settings", { error: "Couldn't read" })).toBeUndefined();
-    });
-
-    it("clips a very long description so the field list stays readable", () => {
-      const card = describeReadResult("get_venue_settings", {
-        name: "T",
-        settings: {},
-        profile: { description: "x".repeat(5000) },
-      });
-      const value = card?.fields.find((f) => f.field === "description")?.value as string;
-      expect(value.length).toBeLessThanOrEqual(200);
-      expect(value.endsWith("…")).toBe(true);
-    });
-  });
-
-  describe("list_floor_plans", () => {
-    it("shows each plan with its tables and seats, the active one marked", () => {
-      const card = describeReadResult("list_floor_plans", {
-        active: "Main",
-        floorPlans: [
-          { name: "Main", active: true, tables: 12, capacity: 40 },
-          { name: "Patio", active: false, tables: 1, capacity: 2 },
-        ],
-      });
-      expect(card?.title).toBe("Floor plans");
-      expect(card?.fields).toEqual([
-        { field: "plan-0", kind: "text", label: "Main", value: "Active, 12 tables, 40 seats" },
-        { field: "plan-1", kind: "text", label: "Patio", value: "1 table, 2 seats" },
-      ]);
-    });
-
-    it("says there are no floor plans on an empty list", () => {
-      expect(
-        describeReadResult("list_floor_plans", { active: null, floorPlans: [] })?.fields[0]?.value
-      ).toBe("No floor plans yet");
-    });
-  });
-
-  it("clips very long names and caps a long list", () => {
-    const parties = Array.from({ length: 40 }, (_, i) => ({
-      guestName: "N".repeat(500) + i,
-      partySize: 2,
-      position: i,
-      quotedWaitMinutes: 5,
-      status: "waiting",
-    }));
-    const card = describeReadResult("list_waitlist", { parties });
-    expect(card?.fields.length).toBeLessThanOrEqual(11);
-    for (const f of card?.fields ?? []) expect(f.label.length).toBeLessThanOrEqual(200);
-    expect(card?.fields.at(-1)?.value).toBe("30 more not shown");
-  });
-
-  it("builds a card only from the output it is given, so another venue's data cannot enter", () => {
-    const own = describeReadResult("list_waitlist", {
-      parties: [
-        { guestName: "Own", partySize: 2, position: 1, quotedWaitMinutes: 5, status: "waiting" },
-      ],
-    });
-    const other = describeReadResult("list_waitlist", {
-      parties: [
-        {
-          guestName: "Other Venue",
-          partySize: 9,
-          position: 1,
-          quotedWaitMinutes: 5,
-          status: "waiting",
-        },
-      ],
-    });
-    expect(JSON.stringify(own)).not.toContain("Other Venue");
-    expect(JSON.stringify(other)).not.toContain("Own");
   });
 });
