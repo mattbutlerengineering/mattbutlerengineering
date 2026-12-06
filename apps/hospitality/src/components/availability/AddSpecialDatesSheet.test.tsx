@@ -498,6 +498,14 @@ describe("AddSpecialDatesSheet", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getAllByLabelText("Date")[0]));
   });
 
+  it("marks the invalid date field for assistive tech, not just a sibling alert", () => {
+    renderSheet();
+    fireEvent.click(primary());
+    const dateField = screen.getAllByLabelText("Date")[0]!;
+    expect(dateField).toHaveAttribute("aria-invalid", "true");
+    expect(dateField.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+  });
+
   it("keeps the catch-all message for a date that is set but not allowed", async () => {
     renderSheet();
     await pickDate(0, "2026-12-24");

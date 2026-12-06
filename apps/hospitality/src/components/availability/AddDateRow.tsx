@@ -71,6 +71,14 @@ export function AddDateRow(props: AddDateRowProps) {
           locale={format.locale}
           weekStartsOn={WEEK_STARTS_ON}
           onChange={(date) => chooseDate(date ?? "")}
+          error={invalid === "dateMissing" || invalid === "date"}
+          hint={
+            invalid === "dateMissing"
+              ? t("availabilitySpecial.add.dateMissing")
+              : invalid === "date"
+                ? t("availabilitySpecial.add.dateInvalid")
+                : undefined
+          }
         />
         {props.canRemove && (
           <Button
@@ -82,15 +90,6 @@ export function AddDateRow(props: AddDateRowProps) {
           </Button>
         )}
       </div>
-      {(invalid === "dateMissing" || invalid === "date") && (
-        <Text variant="caption" color="error" role="alert">
-          {t(
-            invalid === "dateMissing"
-              ? "availabilitySpecial.add.dateMissing"
-              : "availabilitySpecial.add.dateInvalid"
-          )}
-        </Text>
-      )}
       {onPhone ? (
         <RadioGroup
           label={t("availabilitySpecial.add.kindLabel", { n: index + 1 })}
