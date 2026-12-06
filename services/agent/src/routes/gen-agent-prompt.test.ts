@@ -274,20 +274,19 @@ describe("buildAgentSystemPrompt", () => {
       expect(line).toMatch(/sold.out[^.]*Badge/i);
     });
 
-    it("floor plans from list_floor_plans as a DataList with the active plan flagged", () => {
-      const line = prompt.split("\n").find((l) => /list_floor_plans.*as a DataList/.test(l)) ?? "";
-      expect(line).toMatch(/active[^.]*Badge/i);
+    // #11021: these reads render as server-sent resource cards, so the model composes no view.
+    it("venue settings and floor plan reads show as resource cards the model does not also compose", () => {
+      const line =
+        prompt.split("\n").find((l) => /list_floor_plans and get_venue_settings/.test(l)) ?? "";
+      expect(line).toMatch(/resource card by itself/);
+      expect(line).toMatch(/Never also render_component/);
+      expect(prompt).not.toMatch(/list_floor_plans.*as a DataList/);
     });
 
     it("closures and the waitlist as a Table", () => {
       const lines = prompt.split("\n").filter((l) => showsAs(l, "Table"));
       expect(lines.some((l) => /list_closures/.test(l))).toBe(true);
       expect(lines.some((l) => /list_waitlist/.test(l))).toBe(true);
-    });
-
-    it("venue settings as a DataList", () => {
-      const lines = prompt.split("\n").filter((l) => showsAs(l, "DataList"));
-      expect(lines.some((l) => /get_venue_settings/.test(l))).toBe(true);
     });
 
     // #11020: list_tonight_changes renders as a server-sent resource card, so the model composes no view.

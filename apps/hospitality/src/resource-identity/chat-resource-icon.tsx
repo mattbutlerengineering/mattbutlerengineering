@@ -33,6 +33,8 @@ const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   update_venue_settings: "venue",
   update_venue_profile: "venue",
   activate_floor_plan: "floorPlan",
+  get_venue_settings: "venue",
+  list_floor_plans: "floorPlan",
 };
 
 /** The sticker on a chat proposal or resource card. */
