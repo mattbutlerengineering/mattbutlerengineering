@@ -1,5 +1,15 @@
 # @mattbutlerengineering/rialto
 
+## 3.2.7
+
+### Patch Changes
+
+- [#11086](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11086) [`bd5818c`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/bd5818ce23afb5af272cdc456d8855f1c7971957) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Autocomplete now supports an `error` prop (matching Input/Select): it sets `aria-invalid` on the input and renders the hint as an alert region, so invalid-state errors are announced to assistive tech instead of only shown visually.
+
+- [#11048](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11048) [`d4be700`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d4be700cba139bd2555a72cef8f187fdb70edc2a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel renders a `ProposalCard` for a proposed write that has fields, sends the edited values on confirm, and shows a `ResourceCard` once saved. New `resourceIcon` prop for the card sticker.
+
+- [#11070](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11070) [`28e2b09`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/28e2b0981eb8553608ea600a63a115cb33e3ce5a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel keeps a placeholder reply when a card confirm only proposes a tool without fields, so a later cancel note is not dropped. Retry after a failed confirm keeps the replies about writes that already saved.
+
 ## 3.2.6
 
 ### Patch Changes
