@@ -289,8 +289,53 @@ describe("gen-agent wire contract (application/x-ndjson)", () => {
     expect(lines).toEqual([
       { type: "tool_status", tool: "check_availability", status: "running" },
       { type: "tool_status", tool: "check_availability", status: "complete" },
-      { $genError: expect.stringMatching(/without a UI/i) },
+      // Chat-specific copy (#11043): the factory's generic "no UI" message
+      // would misdescribe a failed chat reply as a failed UI generation.
+      { $genError: expect.stringMatching(/don't have an answer/i) },
     ]);
+  });
+
+  // #11043 regression: a confirmed write already mutated state by the time
+  // its tool_status:complete fires. The real /api/gen/agent wiring (its own
+  // createEventSerializer drops the write's action_request on the confirm
+  // resend, exactly like the propose/confirm handshake) must still treat that
+  // completion as real output, not a failure — unlike the read-only case above.
+  it("does NOT answer $genError for a successful confirmed write with no closing text", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({
+      fullStream: mockStream([
+        {
+          type: "tool-call",
+          toolCallId: "c1",
+          toolName: "seat_walk_in",
+          input: { partySize: 2, tableId: "t1" },
+        },
+        {
+          type: "tool-result",
+          toolCallId: "c1",
+          toolName: "seat_walk_in",
+          result: { reservation: { id: "r1" } },
+        },
+      ]),
+      usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+      providerMetadata: Promise.resolve({}),
+    } as never);
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/gen/agent",
+      payload: {
+        messages: [{ role: "user", content: "seat a walk-in of 2" }],
+        actionConfirm: {
+          actionId: "c1",
+          toolName: "seat_walk_in",
+          toolInput: { partySize: 2, tableId: "t1" },
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).not.toContain('"$genError"');
+    expect(res.body).toContain('"tool_status"');
   });
 
   it("action_request events are framed as NDJSON lines", async () => {

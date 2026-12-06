@@ -14,7 +14,7 @@ import {
   applyStreamHeaders,
 } from "./gen-stream.js";
 import { createSanitizedStream } from "@mbe/agent-core";
-import { createGenRunner, genRunnerSystemPrompt } from "./gen-runner.js";
+import { createGenRunner, genRunnerSystemPrompt, GEN_WRITE_TOOLS } from "./gen-runner.js";
 import {
   genCostMicroUsd,
   getGenDailyCeilingUsd,
@@ -73,6 +73,13 @@ export interface GenRouteConfig<TSchema extends z.ZodType> {
   readonly preflight?: (request: FastifyRequest, parsed: z.infer<TSchema>) => unknown[] | undefined;
   /** Called with each run's charged cost (actual, or worst case for a failed run). */
   readonly onRunCost?: (request: FastifyRequest, costMicroUsd: number) => void;
+  /**
+   * ndjson only: client-visible copy for the zero-output guard (replaces the
+   * default "Generation finished without a UI" line, which reads as
+   * UI-generation copy and does not fit a route that answers in prose, e.g.
+   * chat — #11043).
+   */
+  readonly noOutputMessage?: string;
   readonly getTools: (
     request: FastifyRequest,
     parsed: z.infer<TSchema>
@@ -96,9 +103,13 @@ function emptyOutputError(): Error & { statusCode: number } {
 /**
  * True for an event the user actually sees once the run ends: text, a
  * rendered element, a pending confirmation, a validated patch, or a denial.
- * `tool_status` only drives a transient "running" spinner — a run whose only
- * events are tool_status lines (a read tool that never answers) leaves
- * nothing on screen, so it must not count as output (#11033).
+ * `tool_status` only drives a transient "running" spinner EXCEPT for a write
+ * tool's own successful completion: that write already mutated state, so the
+ * client must be able to proceed (e.g. navigate) even with no closing
+ * sentence — treating it as "no output" would both mislabel an already-saved
+ * change as failed and invite a retry that double-submits it (#11043). A read
+ * tool's `tool_status` never carries that risk (nothing was saved), so a run
+ * whose only events are read tool_status lines still counts as no output.
  */
 function isVisibleGenEvent(event: GenStreamEvent): boolean {
   switch (event.type) {
@@ -110,20 +121,27 @@ function isVisibleGenEvent(event: GenStreamEvent): boolean {
     case "form_patch":
     case "permission_denied":
       return true;
+    case "tool_status":
+      return event.status === "complete" && !event.failed && GEN_WRITE_TOOLS.has(event.tool);
     default:
       return false;
   }
 }
 
-/** Client-visible copy for a run that already flushed keepalive bytes. Upstream text stays server-side. */
-function generationFailureMessage(err: unknown): string {
+/**
+ * Client-visible copy for a run that already flushed keepalive bytes.
+ * Upstream text stays server-side. `noOutputOverride` lets a route (e.g.
+ * chat, which answers in prose rather than generating a UI) replace the
+ * default "no UI" copy with wording that fits its own failure mode (#11043).
+ */
+function generationFailureMessage(err: unknown, noOutputOverride?: string): string {
   const cause = err instanceof Error && err.cause instanceof Error ? err.cause.message : "";
   const text = `${err instanceof Error ? err.message : ""} ${cause}`;
   if (text.includes("maxOutputTokens")) {
     return "This UI is too large to generate in one pass. Try fewer fields, then generate again.";
   }
   if (text.includes("no output")) {
-    return "Generation finished without a UI. Try a simpler description.";
+    return noOutputOverride ?? "Generation finished without a UI. Try a simpler description.";
   }
   const status = upstreamStatus(err);
   if (status === 429 || status === 503 || status === 529) {
@@ -564,7 +582,11 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 controller.error(toError(err));
                 return;
               }
-              end(JSON.stringify({ $genError: generationFailureMessage(err) }) + "\n");
+              end(
+                JSON.stringify({
+                  $genError: generationFailureMessage(err, config.noOutputMessage),
+                }) + "\n"
+              );
             } finally {
               clearInterval(pulse);
             }

@@ -136,7 +136,8 @@ export const GEN_WRITE_TOOL_NAMES = [
   "approve_autopilot_move",
 ] as const;
 
-const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
+/** Set form of {@link GEN_WRITE_TOOL_NAMES}, shared so callers never build their own copy. */
+export const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
 
 export type GenToolMap = Record<string, unknown>;
 export type GenEventCallback = (event: GenStreamEvent) => Promise<void>;
