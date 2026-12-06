@@ -51,6 +51,7 @@ import { SubnavSlotContext, type SubnavSlot } from "./availability/rail/subnav-s
 import { VenueSwitcher } from "./VenueSwitcher.js";
 import { PageIdentityScope } from "../resource-identity/PageIdentityScope.js";
 import { resourceForPath } from "../resource-identity/resource-for-path.js";
+import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
 import styles from "./DashboardLayout.module.css";
 
 /** Route segment -> catalog key for its breadcrumb / document-title label. */
@@ -516,6 +517,7 @@ function DashboardLayoutInner() {
                 requestContext={chatRequestContext}
                 suggestions={chatSuggestions}
                 describeAction={describeChatAction}
+                resourceIcon={chatResourceIcon}
               />
             </div>
           )}

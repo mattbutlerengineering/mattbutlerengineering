@@ -239,6 +239,10 @@ export interface RialtoMessages {
   readonly chatSuggestions: string;
   /** ChatPanel note under a reply whose proposed action the user cancelled. */
   readonly actionCancelled: string;
+  /** ChatPanel form error when a confirmed write was not reported as saved. */
+  readonly actionNotSaved: string;
+  /** ChatPanel reply text for a turn that only proposed a write. */
+  readonly actionProposed: string;
   /** Read-only chat field with no value. */
   readonly notSet: string;
   /** Read-only chat boolean field that is on. */
@@ -413,6 +417,8 @@ export const enUS: RialtoMessages = {
   stop: "Stop",
   chatSuggestions: "Suggested questions",
   actionCancelled: "Cancelled. Nothing was changed.",
+  actionNotSaved: "Couldn’t confirm the save. Check before trying again.",
+  actionProposed: "Proposed for your confirmation.",
   notSet: "Not set",
   yes: "Yes",
   no: "No",
