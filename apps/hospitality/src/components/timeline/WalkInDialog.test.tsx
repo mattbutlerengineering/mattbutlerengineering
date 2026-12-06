@@ -506,6 +506,25 @@ describe("WalkInDialog", () => {
       expect(document.activeElement).not.toBe(trigger);
       document.body.removeChild(trigger);
     });
+
+    // The cases above call `onClose` but never unmount the dialog (it's the page's job to stop
+    // rendering it), so they can't tell `returnFocus={false}` apart from the rialto default: either
+    // way nothing restores focus while the dialog stays mounted. This unmounts it directly — the
+    // one case that actually exercises the prop (#11038).
+    it("does not restore focus to the opener when the dialog unmounts (returnFocus={false})", async () => {
+      const trigger = document.createElement("button");
+      document.body.appendChild(trigger);
+      trigger.focus();
+
+      const { unmount } = render(<WalkInDialog {...defaultProps} />);
+      unmount();
+
+      // The rialto default schedules its restore via requestAnimationFrame; give that frame a
+      // chance to run so a regression here would actually be observed.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      expect(document.activeElement).not.toBe(trigger);
+      document.body.removeChild(trigger);
+    });
   });
 
   describe("while a save is in flight (#8029)", () => {
