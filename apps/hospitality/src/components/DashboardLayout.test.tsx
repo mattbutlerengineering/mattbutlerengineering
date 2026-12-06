@@ -101,8 +101,12 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ),
   CommandPalette: () => <div data-testid="command-palette" />,
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  ChatPanel: (props: { onClose: () => void }) => (
+  ChatPanel: (props: {
+    onClose: () => void;
+    resourceIcon?: (action: { toolName: string }) => React.ReactNode;
+  }) => (
     <div data-testid="chat-panel">
+      {props.resourceIcon?.({ toolName: "create_reservation" })}
       <button onClick={props.onClose}>Close chat</button>
       Chat Panel Content
     </div>
@@ -791,6 +795,9 @@ describe("DashboardLayout", () => {
 
     await user.click(chatNav);
     expect(screen.getByTestId("chat-panel")).toBeInTheDocument();
+    expect(
+      screen.getByTestId("chat-panel").querySelector('[data-resource="reservation"]')
+    ).not.toBeNull();
 
     await user.click(screen.getByText("Close chat"));
 

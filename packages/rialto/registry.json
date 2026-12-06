@@ -1,5 +1,5 @@
 {
-  "version": "3.2.5",
+  "version": "3.2.6",
   "components": [
     {
       "name": "Accordion",
@@ -855,6 +855,12 @@
           "type": "((action: PendingAction) => ActionDescription) | undefined",
           "required": false,
           "description": "Presents a pending write in the confirm bar (e.g. a table's name instead of\nits id). Defaults to the tool name and raw input."
+        },
+        {
+          "name": "resourceIcon",
+          "type": "((action: PendingAction) => ReactNode) | undefined",
+          "required": false,
+          "description": "The resource sticker shown on a proposal or resource card."
         }
       ],
       "slots": []

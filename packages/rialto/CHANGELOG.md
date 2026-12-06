@@ -1,5 +1,17 @@
 # @mattbutlerengineering/rialto
 
+## 3.2.6
+
+### Patch Changes
+
+- [#11047](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11047) [`212d0d5`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/212d0d506121a9235f1f4cb34363a5a03be5533e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Chat field errors now describe the control itself and are announced. "Not set", "Yes", "No" and date and time formatting follow the Rialto locale. `DatePicker` and `TimePicker` accept `error` and `hint`; `Checkbox` accepts `aria-describedby` and `aria-invalid`.
+
+- [#11029](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11029) [`4adbdb2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/4adbdb28e74aad3ff9af6135fbd2243d1720179c) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Chat gets one field widget per field kind, each with an edit and a read mode.
+
+- [#11042](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11042) [`30d5b65`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/30d5b65ff1dde6a97e68341026806ed9a2417802) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add `ProposalCard` (editable fields with Confirm, Cancel, per-field and form errors, pending state) and `ResourceCard` (read-only fields) for chat resources. Both take an `icon` slot.
+
+- [#11036](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11036) [`78b57dd`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/78b57dd3132ef73816c3bde85594614a197c100e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Dialog takes `returnFocus={false}` for callers that place focus themselves on close.
+
 ## 3.2.5
 
 ### Patch Changes

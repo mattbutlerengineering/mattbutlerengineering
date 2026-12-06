@@ -7,3 +7,50 @@ export interface DomainContextSchema {
 export interface DomainContext {
   schemas: DomainContextSchema[];
 }
+
+export interface ChatMessageElement {
+  id: string;
+  type: string;
+  props?: Record<string, unknown>;
+  children?: string[];
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+  elements?: ChatMessageElement[];
+  /** A local outcome shown under the message (e.g. a cancelled action). */
+  note?: string;
+}
+
+/**
+ * Wire shape of one field of a proposal. Mirrors `FieldDescriptor` in @mbe/types;
+ * rialto may not import @mbe/* (lib-external.test.ts), so the shape is restated here.
+ */
+export interface FieldDescriptor {
+  field: string;
+  kind:
+    | "text"
+    | "longText"
+    | "number"
+    | "money"
+    | "boolean"
+    | "date"
+    | "time"
+    | "partySize"
+    | "table"
+    | "days"
+    | "tags"
+    | "select";
+  label: string;
+  value?: unknown;
+  options?: { value: string; label: string }[];
+  error?: string;
+}
+
+export interface PendingAction {
+  actionId: string;
+  toolName: string;
+  toolInput: Record<string, unknown>;
+  fields?: FieldDescriptor[];
+}

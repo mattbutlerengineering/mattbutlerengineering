@@ -24,11 +24,13 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     registry,
     requestContext,
     suggestions,
+    resourceIcon,
   }: {
     standalone?: boolean;
     registry?: object;
     requestContext?: Record<string, unknown>;
     suggestions?: readonly string[];
+    resourceIcon?: (action: { toolName: string }) => React.ReactNode;
   }) => (
     <div
       data-testid="chat-panel"
@@ -38,6 +40,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       data-suggestions={JSON.stringify(suggestions)}
     >
       Chat Panel
+      {resourceIcon?.({ toolName: "create_reservation" })}
     </div>
   ),
 }));
@@ -99,6 +102,18 @@ describe("ChatPage", () => {
     );
 
     expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-has-registry", "true");
+  });
+
+  it("fills the resource sticker slot", () => {
+    render(
+      <MemoryRouter>
+        <ChatPage />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByTestId("chat-panel").querySelector('[data-resource="reservation"]')
+    ).not.toBeNull();
   });
 
   it("renders a page heading", () => {

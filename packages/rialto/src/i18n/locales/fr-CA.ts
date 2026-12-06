@@ -90,6 +90,8 @@ export const frCA: RialtoMessages = {
   stop: "Arrêter",
   chatSuggestions: "Questions suggérées",
   actionCancelled: "Annulé. Rien n’a été modifié.",
+  actionNotSaved: "Impossible de confirmer l’enregistrement. Vérifiez avant de réessayer.",
+  actionProposed: "Proposé pour votre confirmation.",
   notSet: "Non défini",
   yes: "Oui",
   no: "Non",
