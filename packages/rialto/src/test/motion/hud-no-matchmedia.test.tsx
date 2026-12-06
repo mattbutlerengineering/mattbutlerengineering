@@ -27,8 +27,21 @@ import { Card } from "../../components/Card/Card";
 const original = window.matchMedia;
 
 beforeAll(() => {
-  // @ts-expect-error — removing a DOM API is the situation under test.
-  delete window.matchMedia;
+  // Assigned, not `delete`d: `src/test/setup.ts` installs `matchMedia` with
+  // `Object.defineProperty(..., { writable: true })` and no `configurable`, so
+  // the property is writable but NOT configurable. A fresh jsdom per test file
+  // hides that today, because nothing else ever touches the property. Under a
+  // pool that builds jsdom once per worker (`vmThreads`, which
+  // `apps/rialto-web` already runs) the same window outlives this file and
+  // `delete window.matchMedia` throws "Cannot delete property 'matchMedia' of
+  // [object Window]", while assignment keeps working.
+  //
+  // This is the same mechanism `stubMatchMedia()` in `src/test/match-media.ts`
+  // uses. The assertion is unchanged: every guard in rialto's source reads
+  // `typeof window.matchMedia === "function"` (`providers/useDeviceContext.ts`,
+  // `hooks/useThemeState.ts`), so a writable property holding `undefined` is
+  // the same situation for the code under test as an absent one.
+  window.matchMedia = undefined as unknown as typeof window.matchMedia;
 });
 
 afterAll(() => {
