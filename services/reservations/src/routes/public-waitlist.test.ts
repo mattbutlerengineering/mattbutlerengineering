@@ -233,6 +233,17 @@ describe("POST /public/v1/venues/:slug/waitlist", () => {
     expect(waitlistService.create).not.toHaveBeenCalled();
   });
 
+  it("returns 400 when guestName is only spaces", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/public/v1/venues/the-oak-table/waitlist",
+      payload: { ...validPayload, guestName: "   " },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(waitlistService.create).not.toHaveBeenCalled();
+  });
+
   it("contract: live response validates against the shared WaitlistJoinResult Zod schema", async () => {
     const res = await app.inject({
       method: "POST",

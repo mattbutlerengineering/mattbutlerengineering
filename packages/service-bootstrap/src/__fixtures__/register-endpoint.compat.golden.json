@@ -1077,7 +1077,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": true,
-    "requestSha256": "ee3d02f1811ef55733a71d032c88042173af2da09b81fb83e2e96cceb13ae586",
+    "requestSha256": "bbc99a2abecb90bb83497cb559794d2befd3eca0f13a5996e9119963d969c88a",
     "responseSha256": "1a1ffa29e1efb78d609bd81aac664ba6d85383cf241f9cc35df5943cb4a0188c"
   },
   "waitlistEndpoints.list": {
