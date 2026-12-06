@@ -322,6 +322,14 @@ function depositCard(output: Record<string, unknown>): ReadCard | undefined {
   return { title: "Deposit", fields };
 }
 
+/** Most parties one waitlist card lists; the rest are counted in one closing row. */
+const WAITLIST_MAX_ROWS = 10;
+/** Longest name or detail on a waitlist row; longer is cut with an ellipsis so it fits at 375px. */
+const WAITLIST_MAX_TEXT = 200;
+
+const clip = (text: string): string =>
+  text.length <= WAITLIST_MAX_TEXT ? text : `${text.slice(0, WAITLIST_MAX_TEXT - 1)}…`;
+
 const WAITLIST_STATUS_WORDS: Readonly<Record<string, string>> = {
   waiting: "waiting",
   notified: "table ready (told)",
@@ -341,15 +349,24 @@ function waitlistCard(output: Record<string, unknown>): ReadCard | undefined {
       word(WAITLIST_STATUS_WORDS, row.status),
       typeof row.joinedAt === "string" ? `joined ${row.joinedAt}` : undefined,
     ];
+    const name =
+      typeof row.guestName === "string" && row.guestName !== "" ? row.guestName : "Party";
     return textField(
       `party-${i}`,
-      typeof row.guestName === "string" && row.guestName !== "" ? row.guestName : "Party",
-      parts.filter((p): p is string => p !== undefined).join(", ")
+      clip(name),
+      clip(parts.filter((p): p is string => p !== undefined).join(", "))
     );
   });
+  if (fields.length === 0) {
+    return { title: "Waitlist", fields: [textField("parties", "Waitlist", "Nobody is waiting")] };
+  }
+  const extra = fields.length - WAITLIST_MAX_ROWS;
   return {
     title: "Waitlist",
-    fields: fields.length === 0 ? [textField("parties", "Waitlist", "Nobody is waiting")] : fields,
+    fields:
+      extra > 0
+        ? [...fields.slice(0, WAITLIST_MAX_ROWS), textField("more", "More", `${extra} more`)]
+        : fields,
   };
 }
 
