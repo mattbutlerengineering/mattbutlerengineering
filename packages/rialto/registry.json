@@ -3958,6 +3958,12 @@
           "type": "boolean | undefined",
           "required": false,
           "description": "True while the confirmed write is in flight."
+        },
+        {
+          "name": "editable",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "False shows the fields read-only (a single-record action such as reopening); Confirm and Cancel stay. Default true."
         }
       ],
       "slots": []
