@@ -2,7 +2,8 @@
 
 /**
  * Byte budget for the instruction files every Claude Code session loads
- * (root CLAUDE.md and the unscoped `.claude/rules/*.md`). Single source of
+ * (root CLAUDE.md and the unscoped `.claude/rules/*.md`), plus the
+ * implement-queue profile each queue session reads whole. Single source of
  * truth for the limits: the vitest guard (`__tests__/instruction-budget.test.mjs`)
  * and the docs-only CI lane both import / run this module.
  *
@@ -31,6 +32,9 @@ const RULES_DIR = ".claude/rules";
 export const BUDGET_BYTES = {
   "CLAUDE.md": 9_000,
   ".claude/rules/gotchas.md": 18_000,
+  // Not auto-loaded, but every implement-queue session reads it whole, so it
+  // stays under 15,000 B (#11005). History: docs/agents/implement-queue-history.md.
+  ".claude/implement-queue.md": 14_999,
 };
 
 export const hasPathsFrontmatter = (text) => /^---\r?\n(?:.*\r?\n)*?paths:/.test(text);
@@ -71,9 +75,9 @@ if (isMain) {
       name: "Instruction budget",
       findings: findBudgetViolations(),
       formatFinding: (line) => `  ${line}`,
-      passMessage: "PASS: CLAUDE.md and .claude/rules/gotchas.md are within their byte budgets.",
+      passMessage: "PASS: budgeted instruction files are within their byte budgets.",
       failMessage:
-        "FAIL: always-loaded instruction files exceed their budget. Compress an entry or move it to a path-scoped gotchas-*.md sibling; do not raise the ceiling:",
+        "FAIL: instruction files exceed their budget. Compress an entry or move it to a path-scoped gotchas-*.md sibling (queue profile: move history to docs/agents/implement-queue-history.md); do not raise the ceiling:",
     })
   );
 }

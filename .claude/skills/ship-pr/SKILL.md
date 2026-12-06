@@ -58,7 +58,7 @@ pull_request`), then run `gh pr ready <N>`. A same-second ready leaves
    One JSON line: `{fastPath, reviewers, holdForHuman, reason}`. It folds in
    the agent-core build-freshness check (rebuilding the dist if needed) and
    fails closed — no fast path, every specialist — when the dist cannot be
-   trusted; see `.claude/implement-queue.md` § fast-path for the precedence.
+   trusted; see `docs/agents/implement-queue-history.md` for the precedence.
    Exit 0 is any decision; exit 1 means `gh` could not fetch the PR, so
    stop and report it. Keep the JSON for step 4. Step 3's
    `scripts/ci-gate-status.mjs` is independent of it.
