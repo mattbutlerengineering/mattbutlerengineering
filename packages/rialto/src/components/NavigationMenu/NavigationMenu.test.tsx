@@ -363,7 +363,6 @@ describe("NavigationMenu", () => {
 
   describe("keyboard focus stays inside the open dropdown", () => {
     const CLOSE_DELAY_PLUS = 400;
-    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
     it("keeps the panel open and focus on the menuitem after ArrowDown past CLOSE_DELAY", async () => {
       const user = userEvent.setup();
@@ -373,13 +372,21 @@ describe("NavigationMenu", () => {
       await waitFor(() => expect(screen.getByRole("menu")).toBeInTheDocument(), { timeout: 1000 });
 
       await user.keyboard("{ArrowDown}");
-      await act(() => sleep(CLOSE_DELAY_PLUS));
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      await act(() => {
+        vi.advanceTimersByTime(CLOSE_DELAY_PLUS);
+      });
+      vi.useRealTimers();
 
       expect(screen.getByRole("menu")).toBeInTheDocument();
       expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Widgets" }));
 
       await user.keyboard("{ArrowDown}");
-      await act(() => sleep(CLOSE_DELAY_PLUS));
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      await act(() => {
+        vi.advanceTimersByTime(CLOSE_DELAY_PLUS);
+      });
+      vi.useRealTimers();
       expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Gadgets" }));
       await user.keyboard("{Home}");
       expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Widgets" }));
