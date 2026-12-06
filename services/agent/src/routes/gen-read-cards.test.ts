@@ -337,6 +337,40 @@ describe("describeReadResult", () => {
       ]);
     });
 
+    it("shows ten parties then counts the rest in one closing row", () => {
+      const parties = Array.from({ length: 40 }, (_, i) => ({
+        guestName: `Party ${i}`,
+        partySize: 2,
+        status: "waiting",
+      }));
+      const fields = describeReadResult("list_waitlist", { parties })?.fields ?? [];
+      expect(fields).toHaveLength(11);
+      expect(fields[9]?.label).toBe("Party 9");
+      expect(fields[10]).toEqual({ field: "more", kind: "text", label: "More", value: "30 more" });
+    });
+
+    it("cuts a very long name at 200 characters", () => {
+      const fields =
+        describeReadResult("list_waitlist", {
+          parties: [{ guestName: "x".repeat(500), partySize: 2, status: "waiting" }],
+        })?.fields ?? [];
+      expect(fields[0]?.label).toHaveLength(200);
+      expect(fields[0]?.label.endsWith("…")).toBe(true);
+    });
+
+    it("leaves an unknown status out and calls a nameless party 'Party'", () => {
+      const fields =
+        describeReadResult("list_waitlist", {
+          parties: [{ partySize: 3, status: "seated-elsewhere", quotedWaitMinutes: 10 }],
+        })?.fields ?? [];
+      expect(fields[0]).toEqual({
+        field: "party-0",
+        kind: "text",
+        label: "Party",
+        value: "party of 3, quoted 10 min",
+      });
+    });
+
     it("makes no card for a failed or malformed read", () => {
       expect(describeReadResult("list_waitlist", { error: "Couldn't read" })).toBeUndefined();
       expect(describeReadResult("list_waitlist", { parties: "x" })).toBeUndefined();
