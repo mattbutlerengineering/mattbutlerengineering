@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { ResourceId } from "./registry.js";
 import { ResourceChip } from "./ResourceChip.js";
 
-/** The resource each chat write tool with a proposal card changes. */
+/** The resource each chat write tool with a proposal card changes, and each read tool with a resource card shows. */
 const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   create_reservation: "reservation",
   update_table_status: "table",
@@ -19,6 +19,7 @@ const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   close_dates: "closure",
   close_repeating_days: "closure",
   reopen_closure: "closure",
+  list_tonight_changes: "availability",
   change_tonight_availability: "availability",
   end_tonight_change: "availability",
   undo_availability_change: "availability",

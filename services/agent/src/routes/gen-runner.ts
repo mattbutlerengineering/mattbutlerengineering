@@ -1,5 +1,5 @@
 import { Output, streamText, stepCountIs } from "ai";
-import type { ActionRequestEvent } from "@mbe/types";
+import type { ActionRequestEvent, ResourceCardEvent } from "@mbe/types";
 import { genLanguageModel, genProviderOptions, type GenProviderId } from "./gen-provider.js";
 // Permission policy sourced from agent-core — not duplicated here (security requirement)
 import { GEN_BLOCKED_TOOLS, genIsBashCommandBlocked } from "@mbe/agent-core";
@@ -8,6 +8,7 @@ import { PROPOSE_PATCH_TOOL } from "./gen-onboarding-tools.js";
 import { completeJsonElements } from "./gen-json-elements.js";
 import { catalog } from "@mbe/rialto-catalog/catalog";
 import { describeFields } from "./gen-field-descriptors.js";
+import { describeReadResult } from "./gen-read-cards.js";
 import {
   createComponentCallScrubber,
   createRestatementFilter,
@@ -50,6 +51,7 @@ export type GenStreamEvent =
   | { readonly type: "text"; readonly content: string }
   | { readonly type: "element"; readonly element: unknown }
   | Readonly<ActionRequestEvent>
+  | Readonly<ResourceCardEvent>
   | {
       readonly type: "tool_status";
       readonly tool: string;
@@ -296,6 +298,15 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
               toolName: event.toolName,
               toolInput: input,
               ...(fields ? { fields } : {}),
+            });
+          }
+          const card = describeReadResult(event.toolName, event.output);
+          if (card) {
+            await onEvent({
+              type: "resource_card",
+              cardId: event.toolCallId,
+              toolName: event.toolName,
+              ...card,
             });
           }
           await onEvent({
