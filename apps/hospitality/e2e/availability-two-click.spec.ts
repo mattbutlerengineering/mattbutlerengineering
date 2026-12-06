@@ -9,7 +9,6 @@ import { buildAvailabilityRail } from "../src/components/availability/rail/avail
  * The destinations come from the rail definition, so a new rail item is covered automatically.
  */
 
-const MAX_CLICKS = 2;
 const VIEWPORTS = [
   { name: "1280x720", size: { width: 1280, height: 720 }, drawer: false },
   { name: "375x812", size: { width: 375, height: 812 }, drawer: true },
@@ -47,24 +46,22 @@ test.describe("Availability two-click reach (#9944)", () => {
 
   for (const viewport of VIEWPORTS) {
     for (const destination of DESTINATIONS) {
-      test(`${destination.id} is at most ${MAX_CLICKS} clicks away at ${viewport.name}`, async ({
+      test(`${destination.id} is at most two clicks away at ${viewport.name}`, async ({
         mockedPage: page,
       }) => {
         await page.setViewportSize(viewport.size);
         await page.goto("availability");
-        const path = destination.to.split("?")[0]!;
-        let clicks = 0;
-        if (viewport.drawer) {
-          await page.getByRole("button", { name: "Open sidebar" }).click();
-          clicks += 1;
-        }
         const link = rail(page).locator(`a[href$="${destination.to}"]`).first();
+        // The click budget: on a phone the drawer is the first click, the link the second. A
+        // destination hidden behind any further expand is not visible here, so this fails.
+        if (viewport.drawer) {
+          await expect(link).not.toBeInViewport();
+          await page.getByRole("button", { name: "Open sidebar" }).click();
+        }
         await link.scrollIntoViewIfNeeded();
         await expect(link).toBeVisible();
         await link.click();
-        clicks += 1;
-        await expect(page).toHaveURL(new RegExp(`${path.replace(/\//g, "\\/")}(\\?.*)?$`));
-        expect(clicks).toBeLessThanOrEqual(MAX_CLICKS);
+        await expect(page).toHaveURL((url) => (url.pathname + url.search).endsWith(destination.to));
       });
     }
   }
