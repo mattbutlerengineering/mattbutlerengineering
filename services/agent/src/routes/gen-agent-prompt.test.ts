@@ -295,10 +295,17 @@ describe("buildAgentSystemPrompt", () => {
       expect(lines.some((l) => /list_waitlist/.test(l))).toBe(true);
     });
 
-    it("tonight's changes and venue settings as a DataList", () => {
+    it("venue settings as a DataList", () => {
       const lines = prompt.split("\n").filter((l) => showsAs(l, "DataList"));
-      expect(lines.some((l) => /list_tonight_changes/.test(l))).toBe(true);
       expect(lines.some((l) => /get_venue_settings/.test(l))).toBe(true);
+    });
+
+    // #11020: list_tonight_changes renders as a server-sent resource card, so the model composes no view.
+    it("tonight's changes show as a resource card the model does not also compose", () => {
+      const line = prompt.split("\n").find((l) => /^list_tonight_changes:/.test(l)) ?? "";
+      expect(line).toMatch(/resource card by itself/);
+      expect(line).toMatch(/Never also render_component/);
+      expect(prompt).not.toMatch(/list_tonight_changes and get_venue_settings/);
     });
 
     it("a deposit as a Card with a status Badge, never repeating payment details", () => {
