@@ -16,29 +16,27 @@ import { pathToFileURL } from "node:url";
 import { parseSegments } from "./cat-output-guard.mjs";
 
 const HEREDOC_BODY = /<<-?[ \t]*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)??[ \t]*\2(?=\n|$)/g;
-// Words that may precede the program name.
-const PREFIX = /^(?:\w+=\S*|time|timeout|npx|then|do|else|!|\{|\d+[smh]?)$/;
-const RUNNER_ARG = /^(?:vitest|test|build|typecheck)$/;
-const INSTALLS = new Set(["install", "i", "bootstrap:worktree"]);
-const EDITS_DEPENDENCIES = new Set(["add", "remove"]);
-
-function programAndArgs(words) {
-  const unwrapped = words.map((word) => word.replace(/^(?:\w+=)?\$?\(+|\)+$/g, ""));
-  const start = unwrapped.findIndex((word) => word && !PREFIX.test(word));
-  return start === -1 ? [""] : unwrapped.slice(start);
-}
+// Programs that only read or print their arguments, so a runner named there never runs.
+const READERS = new Set(
+  "awk cat echo find gh git grep head jq ls printf rg sed tail wc which".split(" ")
+);
+// Fails closed: any other command that names a runner counts, however it wraps it.
+const RUNNER =
+  /(?<![\w.-])vitest(?![\w.])|(?<!\S)(?:pnpm|npm|turbo)\s(?:.*[\s'"])?(?:test|build|typecheck|t)(?![\w./-])/s;
+const INSTALL =
+  /^(?:pnpm)(?:\s+(?:--dir|-C|--filter)\s+\S+|\s+-\S+)*(?:\s+run)?\s+(?:install|i|bootstrap:worktree)(?!\S)/;
+const DEPENDENCY_QUERY = /^pnpm(?:\s+--?\S+(?:\s+[^-\s]\S*)?)*?\s+(?:add|remove|why)(?!\S)/;
+// Subshell parens and `x=$(` ahead of the program name.
+const OPENERS = /^(?:(?:\w+=)?\$?\(+\s*|\{\s+)+/;
 
 export function needsNodeModules(command) {
   const code = command.replace(HEREDOC_BODY, "<<$2$3");
   for (const { words } of parseSegments(code)) {
-    const [program, ...args] = programAndArgs(words);
-    const name = program.split("/").pop();
-    if (name === "pnpm" && args.some((arg) => INSTALLS.has(arg))) return false;
-    if (name === "vitest") return true;
-    const isRunner = name === "turbo" || name === "pnpm";
-    if (isRunner && !EDITS_DEPENDENCIES.has(args[0]) && args.some((a) => RUNNER_ARG.test(a))) {
-      return true;
-    }
+    const segment = words.join(" ").replace(OPENERS, "");
+    const program = segment.split(/\s/)[0].split("/").pop();
+    if (INSTALL.test(segment)) return false;
+    if (READERS.has(program) || DEPENDENCY_QUERY.test(segment)) continue;
+    if (RUNNER.test(segment)) return true;
   }
   return false;
 }
