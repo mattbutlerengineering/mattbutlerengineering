@@ -321,4 +321,29 @@ describe("Autocomplete — caret keys", () => {
     await user.keyboard("{Enter}");
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
+
+  describe("validation / error state", () => {
+    it("applies aria-invalid when error is true", () => {
+      render(<Autocomplete label="Fruit" options={options} error />);
+      expect(screen.getByLabelText("Fruit")).toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("does not apply aria-invalid when error is false", () => {
+      render(<Autocomplete label="Fruit" options={options} />);
+      expect(screen.getByLabelText("Fruit")).not.toHaveAttribute("aria-invalid");
+    });
+
+    it("announces the error hint via an alert region associated with the input", () => {
+      render(<Autocomplete label="Fruit" options={options} error hint="Pick a valid fruit" />);
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent("Pick a valid fruit");
+      const input = screen.getByLabelText("Fruit");
+      expect(input.getAttribute("aria-describedby")).toBe(alert.id);
+    });
+
+    it("does not render an alert region for the plain (non-error) hint", () => {
+      render(<Autocomplete label="Fruit" options={options} hint="Pick your favorite" />);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+  });
 });
