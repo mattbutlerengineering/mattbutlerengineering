@@ -88,6 +88,19 @@ describe("navigateAfterConfirm", () => {
     expect(navigate).toHaveBeenCalledExactlyOnceWith("/timeline?selected=res_9");
   });
 
+  it("stays on the chat page so the saved card is seen (#11050)", async () => {
+    const navigate = vi.fn();
+    const stream = navigateAfterConfirm(
+      () => lines(complete("close_dates")),
+      navigate,
+      () => "/chat"
+    );
+
+    await drain(stream({ url: "/agent", body: confirm("close_dates") }));
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("does not navigate for an ordinary message", async () => {
     const navigate = vi.fn();
     const stream = navigateAfterConfirm(
