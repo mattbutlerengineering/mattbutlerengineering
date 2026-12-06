@@ -42,6 +42,10 @@ export interface TimePickerProps {
   isTimeDisabled?: (time: string) => boolean;
   /** BCP-47 locale for the formatted trigger value and slot labels. */
   locale?: string;
+  /** Helper or error text rendered below the field; it describes the input. */
+  hint?: string;
+  /** Marks the field invalid and announces `hint` as an alert. */
+  error?: boolean;
   /** Label rendered above the trigger input. */
   label?: string;
   /** Placeholder shown on the trigger input when no time is selected. */
@@ -67,6 +71,8 @@ export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function T
     placement = "bottom",
     id,
     className,
+    hint,
+    error,
   },
   ref
 ) {
@@ -91,6 +97,8 @@ export const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(function T
       value={display}
       placeholder={placeholder}
       readOnly
+      error={error}
+      hint={hint}
       role="combobox"
       endIcon={<Clock size={16} />}
       aria-label={label ? undefined : messages.chooseTime}

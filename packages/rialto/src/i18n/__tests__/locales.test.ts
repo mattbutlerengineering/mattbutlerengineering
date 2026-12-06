@@ -17,8 +17,11 @@ describe("Rialto locale modules", () => {
   it.each([
     ["esMX", esMX],
     ["frCA", frCA],
-  ] as const)("%s translates every entry", (_name, messages) => {
+  ] as const)("%s translates every entry", (name, messages) => {
+    // Words a locale genuinely spells like English.
+    const sameWord = name === "esMX" ? ["no"] : [];
     for (const key of Object.keys(enUS) as (keyof RialtoMessages)[]) {
+      if (sameWord.includes(key)) continue;
       expect(messages[key]).not.toBe(enUS[key]);
     }
   });
