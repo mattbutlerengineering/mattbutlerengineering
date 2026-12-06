@@ -5,6 +5,8 @@ import { streamNDJSON } from "@mbe/api-client/streaming";
 import type { ChatStreamFn } from "@mattbutlerengineering/rialto";
 import { chatActionDestination } from "../constants/chatActionDestination.js";
 
+const CHAT_PATH = "/chat";
+
 interface ConfirmedAction {
   readonly toolName: string;
   readonly toolInput: unknown;
@@ -76,7 +78,10 @@ export function navigateAfterConfirm(
     }
     if (!action || !completed || refused) return;
     const destination = chatActionDestination(action.toolName, action.toolInput);
-    if (destination && destination !== currentPath()) navigate(destination);
+    // The chat page shows the saved ResourceCard; leaving it would unmount the card (#11050).
+    const here = currentPath();
+    if (here === CHAT_PATH || here.startsWith(`${CHAT_PATH}?`)) return;
+    if (destination && destination !== here) navigate(destination);
   };
 }
 
