@@ -39,3 +39,8 @@ never updated.
 The lessons themselves re-verified as still relevant. `scripts/check-memory-refs.mjs`
 (added by this review) now fails on a dangling `feeds_back_into` so this class
 of drift cannot sit unnoticed for five months again.
+
+## Verification 2026-12-05 (monthly review, #10906)
+
+`scripts/acmm/audit.js` above is now `plugins/acmm/scripts/audit.js`. The lesson is promoted: root
+`CLAUDE.md` states it as "Trust live output".

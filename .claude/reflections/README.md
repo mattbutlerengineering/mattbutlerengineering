@@ -55,5 +55,5 @@ Whoever writes a reflection scans this directory and cross-references entries wi
 ## Retention policy
 
 - Reflections are never deleted; they form the long-term knowledge base.
-- Reflections older than 6 months are considered "historical" and are loaded only when explicitly queried, not at session start.
-- Active reflections (< 6 months) are scanned at session start for relevant context.
+- Reflections older than 6 months are considered "historical".
+- No hook loads reflections at session start; promote a lasting lesson into `.claude/rules/gotchas*.md`.
