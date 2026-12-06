@@ -2192,6 +2192,13 @@
       "slots": []
     },
     {
+      "name": "FieldDescriptor",
+      "description": "Wire shape of one field of a proposal. Mirrors `FieldDescriptor` in",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "FileUpload",
       "description": "A labelled file picker with a drop zone and a removable file list, for\ndocuments (menus as PDF, CSV imports) or several files at once. Uploading\nitself is the consumer's job; this reports the accepted `File[]`.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -3868,6 +3875,58 @@
       ]
     },
     {
+      "name": "ProposalCard",
+      "description": "A proposed write: editable fields with Confirm and Cancel. Edits are held here,\nkeyed by field, so give each proposal its own `key`.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "fields",
+          "type": "readonly FieldDescriptor[]",
+          "required": true
+        },
+        {
+          "name": "onConfirm",
+          "type": "(values: Record<string, unknown>) => void",
+          "required": true,
+          "description": "Receives every field that has a value, edits applied. Untrusted until the server re-validates it."
+        },
+        {
+          "name": "onCancel",
+          "type": "() => void",
+          "required": true
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Resource sticker shown beside the title."
+        },
+        {
+          "name": "errors",
+          "type": "Readonly<Record<string, string>> | undefined",
+          "required": false,
+          "description": "Messages keyed by field. A key matching no field is shown as a form error."
+        },
+        {
+          "name": "formError",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "pending",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "True while the confirmed write is in flight."
+        }
+      ],
+      "slots": []
+    },
+    {
       "name": "Radio",
       "description": "Single radio button with an animated dot indicator and optional description.\nTypically used inside a `RadioGroup`, which auto-injects `name`, `checked`, and `onCheckedChange`.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -4029,6 +4088,30 @@
       "description": "One booking row in a `ReservationList`.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
+      "slots": []
+    },
+    {
+      "name": "ResourceCard",
+      "description": "A saved or looked-up resource in chat: its fields, read-only.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "fields",
+          "type": "readonly FieldDescriptor[]",
+          "required": true
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Resource sticker shown beside the title."
+        }
+      ],
       "slots": []
     },
     {
