@@ -2,6 +2,7 @@
 import { useTranslation } from "react-i18next";
 import { Text } from "@mattbutlerengineering/rialto";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { ChipBeside } from "../../resource-identity/ChipBeside.js";
 import type { QuickSetupDraft, ServiceDraft } from "./quick-setup-draft.js";
 import { useQuickSetupLineId, useWeekdayName } from "./quick-setup-field-helpers.js";
 import { serviceLineText } from "./quick-setup-line.js";
@@ -45,9 +46,11 @@ export function ServiceLineHeader({
     >
       {/* The visible text is the name; the hidden separators make it read "Lunch, 11:30 AM–3:00 PM · Every day". */}
       <span className={styles.text}>
-        <Text as="span" variant="body" className={styles.name}>
-          {text.name}
-        </Text>
+        <ChipBeside resource="service">
+          <Text as="span" variant="body" className={styles.name}>
+            {text.name}
+          </Text>
+        </ChipBeside>
         {text.summary !== "" && (
           <>
             <span className={styles.visuallyHidden}>,</span>{" "}

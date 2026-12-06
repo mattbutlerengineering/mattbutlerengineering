@@ -85,6 +85,13 @@ describe("QuickSetupForm collapsible lines", () => {
     expect(header(LUNCH).getAttribute("aria-controls")).toBeTruthy();
   });
 
+  it("leads each service line with the Service sticker", () => {
+    render(<Harness initial={week()} collapsible />);
+    for (const name of [LUNCH, DINNER]) {
+      expect(header(name).querySelector('svg[data-resource="service"]')).not.toBeNull();
+    }
+  });
+
   it("opens one service and closes the other when a second is pressed", () => {
     render(<Harness initial={week()} collapsible />);
     fireEvent.click(header(LUNCH));
@@ -112,7 +119,7 @@ describe("QuickSetupForm collapsible lines", () => {
     const dinner = screen.getByRole("button", { name: /^Dinner, 5:00 PM–10:00 PM · Every day/ });
     expect(dinner.getAttribute("aria-expanded")).toBe("true");
     expect(within(dinner).getByText("Choose a time.")).toBeTruthy();
-    expect(dinner.querySelector("svg")).toBeNull();
+    expect(dinner.querySelector("svg:not([data-resource])")).toBeNull();
     // Lunch has no problem and stays closed.
     expect(header(LUNCH).getAttribute("aria-expanded")).toBe("false");
 
