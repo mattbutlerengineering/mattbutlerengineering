@@ -39,7 +39,7 @@ function joinContinuations(command) {
   );
 }
 
-function parseSegments(command) {
+export function parseSegments(command) {
   const segments = [];
   let current = { words: [], piped: false, redirected: false };
   let isRedirectTarget = false;
