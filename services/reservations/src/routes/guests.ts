@@ -96,15 +96,21 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       const { query, tags, hasNotVisitedInDays } = request.query;
 
       // Anchored so parseInt can't turn "5abc" or "-5" into a false positive
-      // (same pattern as availability.ts's duration check).
-      if (hasNotVisitedInDays && !/^\d+$/.test(hasNotVisitedInDays)) {
+      // (same pattern as availability.ts's duration check). Capped well under
+      // the ~100M-day range Date can represent: guest.ts's search() subtracts
+      // this value from today via cutoffDate.setDate(), and an uncapped huge
+      // value overflows that into an Invalid Date instead of a clean 400.
+      if (
+        hasNotVisitedInDays &&
+        (!/^\d+$/.test(hasNotVisitedInDays) || parseInt(hasNotVisitedInDays, 10) > 36500)
+      ) {
         return reply
           .code(400)
           .send(
             createProblemDetails(
               400,
               "Bad Request",
-              "Invalid hasNotVisitedInDays. Must be a non-negative integer."
+              "Invalid hasNotVisitedInDays. Must be a non-negative integer no greater than 36500."
             )
           );
       }

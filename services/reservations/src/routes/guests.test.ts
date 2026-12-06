@@ -326,6 +326,22 @@ describe("Guest Routes", () => {
       expect(response.statusCode).toBe(400);
       expect(guestService.search).not.toHaveBeenCalled();
     });
+
+    it("rejects an oversized hasNotVisitedInDays instead of overflowing the cutoff date", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/v1/guests/search?venueId=venue-123&hasNotVisitedInDays=100020794",
+        headers: { "x-auth-bypass": "true" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(guestService.search).not.toHaveBeenCalled();
+    });
   });
 
   describe("GET /v1/guests/segments", () => {
