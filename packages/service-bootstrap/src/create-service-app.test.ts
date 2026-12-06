@@ -5,6 +5,7 @@ import type * as ObservabilityModule from "./observability/index.js";
 import {
   createServiceApp,
   validateCorsOrigins,
+  resolveCorsOrigins,
   type ServiceAppConfig,
 } from "./create-service-app.js";
 
@@ -639,6 +640,42 @@ describe("validateCorsOrigins", () => {
   it("returns empty array for empty input", () => {
     const result = validateCorsOrigins([]);
     expect(result).toEqual([]);
+  });
+});
+
+describe("resolveCorsOrigins", () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+  const originalCorsOrigins = process.env.CORS_ORIGINS;
+
+  afterEach(() => {
+    process.env.NODE_ENV = originalNodeEnv;
+    if (originalCorsOrigins === undefined) delete process.env.CORS_ORIGINS;
+    else process.env.CORS_ORIGINS = originalCorsOrigins;
+  });
+
+  it("returns the built-in prod origins when CORS_ORIGINS is unset", () => {
+    delete process.env.CORS_ORIGINS;
+    expect(resolveCorsOrigins()).toEqual([
+      "https://mattbutlerengineering.com",
+      "https://hospitality.mattbutlerengineering.com",
+      "https://gen.mattbutlerengineering.com",
+      "https://eat-sheet.com",
+    ]);
+  });
+
+  it("prefers a valid CORS_ORIGINS over the defaults", () => {
+    process.env.CORS_ORIGINS = "https://mattbutlerengineering.com";
+    expect(resolveCorsOrigins()).toEqual(["https://mattbutlerengineering.com"]);
+  });
+
+  it("falls back to defaults when every CORS_ORIGINS entry is rejected", () => {
+    process.env.CORS_ORIGINS = "https://evil.com";
+    expect(resolveCorsOrigins()).toEqual([
+      "https://mattbutlerengineering.com",
+      "https://hospitality.mattbutlerengineering.com",
+      "https://gen.mattbutlerengineering.com",
+      "https://eat-sheet.com",
+    ]);
   });
 });
 

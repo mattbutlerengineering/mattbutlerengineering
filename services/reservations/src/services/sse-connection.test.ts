@@ -25,11 +25,12 @@ function makeRawMock() {
 
 type RawMock = ReturnType<typeof makeRawMock>;
 
-function makeRequestMock() {
+function makeRequestMock(headers: Record<string, string | undefined> = {}) {
   return {
     ip: "10.0.0.1",
     raw: { on: vi.fn() },
     log: { info: vi.fn(), warn: vi.fn() },
+    headers,
   };
 }
 
@@ -87,6 +88,40 @@ describe("SseConnection", () => {
         expect.objectContaining({ "Content-Type": "text/event-stream" })
       );
       expect(raw.written.join("")).toContain("event: connected");
+      conn.teardown();
+    });
+
+    it("reflects Access-Control-Allow-Origin when the request's Origin is allowed (#security)", () => {
+      const raw = makeRawMock();
+      const conn = makeConn(
+        raw,
+        makeRequestMock({ origin: "https://hospitality.mattbutlerengineering.com" })
+      );
+
+      expect(raw.writeHead).toHaveBeenCalledWith(
+        200,
+        expect.objectContaining({
+          "Access-Control-Allow-Origin": "https://hospitality.mattbutlerengineering.com",
+        })
+      );
+      conn.teardown();
+    });
+
+    it("omits Access-Control-Allow-Origin for a disallowed Origin, never falling back to a wildcard", () => {
+      const raw = makeRawMock();
+      const conn = makeConn(raw, makeRequestMock({ origin: "https://evil.com" }));
+
+      const headers = raw.writeHead.mock.calls[0]?.[1] as Record<string, unknown>;
+      expect(headers["Access-Control-Allow-Origin"]).toBeUndefined();
+      conn.teardown();
+    });
+
+    it("omits Access-Control-Allow-Origin when the request carries no Origin header", () => {
+      const raw = makeRawMock();
+      const conn = makeConn(raw, makeRequestMock());
+
+      const headers = raw.writeHead.mock.calls[0]?.[1] as Record<string, unknown>;
+      expect(headers["Access-Control-Allow-Origin"]).toBeUndefined();
       conn.teardown();
     });
 
