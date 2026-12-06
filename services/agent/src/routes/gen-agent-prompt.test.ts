@@ -240,18 +240,16 @@ describe("buildAgentSystemPrompt", () => {
       expect(line).toMatch(/check_booking_time/);
     });
 
-    it("guests from search_guests as GuestCards, at most five, without private details", () => {
-      const line = lineFor("GuestCards");
-      expect(line).toMatch(/search_guests/);
-      expect(line).toMatch(/at most five/i);
-      expect(line).toMatch(/how many more matched/i);
-      expect(line).toMatch(/never .*email, phone, notes or spend/i);
-    });
-
-    it("maps a guest row's visitCount and riskScore onto the card's visits and risk", () => {
-      const line = lineFor("GuestCards");
-      expect(line).toMatch(/visitCount as visits/);
-      expect(line).toMatch(/riskScore[^.]*as risk/);
+    // #11017: these reads render as server-sent resource cards, so the model composes no view.
+    it("guest and deposit reads show as resource cards the model does not also compose", () => {
+      const line =
+        prompt.split("\n").find((l) => /search_guests, list_lapsing_guests/.test(l)) ?? "";
+      expect(line).toMatch(/get_deposit_status/);
+      expect(line).toMatch(/resource card by itself/);
+      expect(line).toMatch(/Never also render_component/);
+      expect(line).toMatch(/never repeat .*email, phone, notes or spend/i);
+      expect(line).toMatch(/payment or card detail/i);
+      expect(prompt).not.toMatch(/as GuestCards/);
     });
 
     it("a guest's visit history as Timeline", () => {
@@ -295,19 +293,6 @@ describe("buildAgentSystemPrompt", () => {
       expect(line).toMatch(/resource card by itself/);
       expect(line).toMatch(/Never also render_component/);
       expect(prompt).not.toMatch(/list_tonight_changes and get_venue_settings/);
-    });
-
-    it("a deposit as a Card with a status Badge, never repeating payment details", () => {
-      const line = prompt.split("\n").find((l) => /get_deposit_status.*as a Card/.test(l)) ?? "";
-      expect(line).toMatch(/status[^.]*Badge/i);
-      expect(line).toMatch(/never [^.]*payment or card detail/i);
-    });
-
-    it("lapsing guests from list_lapsing_guests as GuestCards, keeping the privacy rule", () => {
-      const line =
-        prompt.split("\n").find((l) => showsAs(l, "GuestCards") && /list_lapsing_guests/.test(l)) ??
-        "";
-      expect(line).toMatch(/never [^.]*email, phone, notes or spend/i);
     });
 
     // A rename in the catalog must fail here, not leave the prompt naming nothing.
