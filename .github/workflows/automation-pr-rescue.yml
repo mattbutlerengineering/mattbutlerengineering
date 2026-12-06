@@ -62,7 +62,7 @@ on:
 # GitHub keeps only ONE pending run per group and a newer one replaces it, so
 # tier-only runs get their own group and cannot drop a pending full run.
 concurrency:
-  group: automation-pr-rescue-${{ github.event_name == 'workflow_run' && 'tier' || 'full' }}
+  group: automation-pr-rescue-${{ github.event_name != 'workflow_run' && 'full' || github.event.workflow_run.event == 'push' && format('skip-{0}', github.run_id) || 'tier' }}
   cancel-in-progress: false
 
 permissions:

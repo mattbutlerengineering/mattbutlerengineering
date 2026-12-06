@@ -890,7 +890,7 @@ describe("pass-selection CLI wiring", () => {
     );
     // GitHub keeps one pending run per group, so the two pass sets need two groups.
     expect(workflow).toContain(
-      "group: automation-pr-rescue-${{ github.event_name == 'workflow_run' && 'tier' || 'full' }}"
+      "group: automation-pr-rescue-${{ github.event_name != 'workflow_run' && 'full' || github.event.workflow_run.event == 'push' && format('skip-{0}', github.run_id) || 'tier' }}"
     );
     expect(workflow).toContain(
       "if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'push'"
