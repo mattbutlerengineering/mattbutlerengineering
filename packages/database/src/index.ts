@@ -52,6 +52,15 @@ const MAX_SLOW_QUERIES = 10;
  * the default leaves headroom for a rolling deploy or a migration job (#9963).
  */
 const DEFAULT_CONNECTION_LIMIT = "3";
+
+/**
+ * The pool cap for this process (`PRISMA_CONNECTION_LIMIT`, default 3). Callers
+ * that fan out queries read it here so their concurrency never exceeds the pool.
+ */
+export function resolveConnectionLimit(): number {
+  return parseInt(process.env.PRISMA_CONNECTION_LIMIT ?? DEFAULT_CONNECTION_LIMIT, 10);
+}
+
 /** Release idle connections back to the pooler instead of holding them. */
 const POOL_IDLE_TIMEOUT_MS = 10_000;
 /** Fail a connection checkout instead of waiting forever (pg default 0). */
@@ -111,10 +120,7 @@ export function createDatabase<T extends PrismaLike>(
   PrismaClient: PrismaConstructor,
   databaseUrl?: string
 ): DatabaseInstance<T> {
-  const connectionLimit = parseInt(
-    process.env.PRISMA_CONNECTION_LIMIT ?? DEFAULT_CONNECTION_LIMIT,
-    10
-  );
+  const connectionLimit = resolveConnectionLimit();
   const poolUtilizationThreshold = 0.8;
   const url = databaseUrl ?? process.env.DATABASE_URL;
 
