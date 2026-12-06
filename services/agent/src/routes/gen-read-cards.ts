@@ -1,5 +1,5 @@
 import type { FieldDescriptor } from "@mbe/types";
-import { TONIGHT_CHANGE_OPTIONS } from "./gen-field-descriptors.js";
+import { TONIGHT_CHANGE_OPTIONS, VENUE_TYPE_OPTIONS } from "./gen-field-descriptors.js";
 
 /** A read tool's result as a read-only resource card: a title and display fields. */
 export interface ReadCard {
@@ -59,9 +59,90 @@ function tonightChangesCard(output: Record<string, unknown>): ReadCard | undefin
   };
 }
 
+const NOT_SET = "Not set";
+
+/** A venue setting or profile value in staff words; an unset value reads "Not set". */
+function settingValue(value: unknown): string {
+  if (value === true) return "Yes";
+  if (value === false) return "No";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string" && value !== "") {
+    return Object.hasOwn(VENUE_TYPE_OPTIONS, value)
+      ? VENUE_TYPE_OPTIONS[value as keyof typeof VENUE_TYPE_OPTIONS]
+      : value;
+  }
+  if (Array.isArray(value) && strings(value).length > 0) return strings(value).join(", ");
+  return NOT_SET;
+}
+
+/** The get_venue_settings keys in display order, with the staff label the write cards use. */
+const VENUE_SETTING_LABELS: readonly (readonly [string, string])[] = [
+  ["maxPartySize", "Largest party"],
+  ["phone", "Phone for larger parties"],
+  ["defaultReservationDuration", "Booking length (minutes)"],
+  ["requirePhone", "Require a phone number"],
+  ["requireEmail", "Require an email"],
+  ["confirmationEmailEnabled", "Send confirmation emails"],
+  ["reminderEmailEnabled", "Send reminder emails"],
+];
+const VENUE_PROFILE_LABELS: readonly (readonly [string, string])[] = [
+  ["type", "Type"],
+  ["cuisines", "Cuisines"],
+  ["website", "Website"],
+  ["description", "Description"],
+];
+
+const bag = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+function venueSettingsCard(output: Record<string, unknown>): ReadCard | undefined {
+  if (typeof output.name !== "string" || typeof output.settings !== "object") return undefined;
+  const settings = bag(output.settings);
+  const profile = bag(output.profile);
+  return {
+    title: "Venue settings",
+    fields: [
+      textField("name", "Name", output.name),
+      ...VENUE_SETTING_LABELS.map(([key, label]) =>
+        textField(key, label, settingValue(settings[key]))
+      ),
+      ...VENUE_PROFILE_LABELS.map(([key, label]) =>
+        textField(key, label, settingValue(profile[key]))
+      ),
+    ],
+  };
+}
+
+const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function floorPlansCard(output: Record<string, unknown>): ReadCard | undefined {
+  if (!Array.isArray(output.floorPlans)) return undefined;
+  const plans = output.floorPlans.filter(
+    (p): p is Record<string, unknown> => typeof p === "object" && p !== null
+  );
+  const fields =
+    plans.length === 0
+      ? [textField("floorPlans", "Floor plans", "No floor plans")]
+      : plans.map((p, i) => {
+          const tables = typeof p.tables === "number" ? p.tables : 0;
+          const seats = typeof p.capacity === "number" ? p.capacity : 0;
+          const detail = [
+            p.active === true ? "Active" : "",
+            countOf(tables, "table", "tables"),
+            countOf(seats, "seat", "seats"),
+          ].filter((part) => part !== "");
+          return textField(`plan-${i}`, String(p.name ?? "Floor plan"), detail.join(", "));
+        });
+  return { title: "Floor plans", fields };
+}
+
 /** Read tools whose result renders as a resource card. A tool absent here keeps its model-composed view. */
 const READ_TOOL_CARDS: Readonly<Record<string, CardBuilder>> = {
   list_tonight_changes: tonightChangesCard,
+  get_venue_settings: venueSettingsCard,
+  list_floor_plans: floorPlansCard,
 };
 
 /** The read-only card for a read tool's result; undefined for an unmapped tool or a failed or malformed result. */
