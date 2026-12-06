@@ -800,6 +800,25 @@ describe("WaitlistPage", () => {
       });
     });
 
+    it("adds a party larger than the 8 presets via the other-party-size input", async () => {
+      const mutateAsync = vi.fn().mockResolvedValue(makeEntry());
+      mockMutationHooks({ create: { mutateAsync } });
+      renderPage();
+
+      fillForm();
+      fireEvent.change(screen.getByLabelText("Other party size"), { target: { value: "12" } });
+      fireEvent.click(screen.getByRole("button", { name: "Add to Waitlist" }));
+
+      await waitFor(() => {
+        expect(mutateAsync).toHaveBeenCalledWith({
+          venueId: "venue-abc",
+          partySize: 12,
+          guestName: "Smith",
+          guestPhone: "555-123-4567",
+        });
+      });
+    });
+
     it("rejects an invalid phone number client-side without calling create", async () => {
       const mutateAsync = vi.fn().mockResolvedValue(makeEntry());
       mockMutationHooks({ create: { mutateAsync } });

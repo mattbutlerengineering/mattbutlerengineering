@@ -1507,6 +1507,7 @@
       "phoneRequired": "Guest phone is required.",
       "phoneInvalid": "Enter a valid phone number.",
       "partySize": "Party Size",
+      "partySizeOther": "Other party size",
       "submit": "Add to Waitlist",
       "adding": "Adding…",
       "notAdded": "Not added.",

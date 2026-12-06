@@ -1541,6 +1541,7 @@
       "phoneRequired": "El teléfono del cliente es obligatorio.",
       "phoneInvalid": "Ingresa un número de teléfono válido.",
       "partySize": "Comensales",
+      "partySizeOther": "Otro tamaño del grupo",
       "submit": "Agregar a la lista de espera",
       "adding": "Agregando…",
       "notAdded": "No se agregó.",
