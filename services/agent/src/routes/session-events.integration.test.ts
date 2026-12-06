@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { AgentSessionEvent } from "@mbe/types";
 import { buildBugFixFixture } from "@mbe/agent-core/testing";
@@ -83,7 +83,13 @@ function tick(): Promise<void> {
 describe("Session Events SSE Integration", () => {
   let app: FastifyInstance;
 
-  beforeEach(async () => {
+  // buildApp() is a cold Fastify bootstrap (plugin registration, schema
+  // compilation) repeated per test bought nothing here: every test in this
+  // describe uses the identical config, and the route's session-event
+  // emitter is already a process-wide singleton (session-event-emitter.ts),
+  // not per-app state — so sharing one app across tests changes no test's
+  // isolation.
+  beforeAll(async () => {
     process.env.AUTH_AUTHORITY = "https://test.auth0.com";
     process.env.AUTH_AUDIENCE = "https://api.test.com";
     process.env.AUTH_BYPASS_IN_TESTS = "true";
@@ -91,8 +97,11 @@ describe("Session Events SSE Integration", () => {
     await app.ready();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
+  });
+
+  afterEach(() => {
     vi.clearAllMocks();
   });
 
