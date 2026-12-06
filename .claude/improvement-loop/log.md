@@ -1,40 +1,3 @@
-## 2026-11-20 — mbe-evening
-
-### Metrics
-
-| Metric                                                  | Value                                                                  | Status          |
-| ------------------------------------------------------- | ---------------------------------------------------------------------- | --------------- |
-| Created (7d, audit+ci-fix)                              | 26                                                                     | -               |
-| Closed (7d, audit+ci-fix)                               | 26                                                                     | -               |
-| Closure Rate                                            | 100%                                                                   | Green           |
-| Time-to-Close                                           | 14.4h                                                                  | Green           |
-| Agent Success                                           | 0/0 (no open has-pr or agent-failed issues)                            | n/a             |
-| CI Pass (main, last 20 runs)                            | 16/16 non-skipped = 100%                                               | Green           |
-| Queue (ready)                                           | 0                                                                      | Green           |
-| Stale (ready >7d)                                       | 0                                                                      | Green           |
-| Blocked (agent-failed)                                  | 0                                                                      | Green           |
-| Skipped (agent-skip)                                    | 0                                                                      | Green           |
-| Reverts (7d)                                            | 0                                                                      | Green           |
-| Daily/7d Spend (attributed, agent-spend sessions.jsonl) | $0 attributed                                                          | -               |
-| Queue-worker cost (metrics/queue-telemetry.jsonl, 7d)   | cost unknown (18 sessions, 2,241,149 tokens, 37 rows with no cost_usd) | unknown, not $0 |
-
-### Patterns
-
-- **implement-queue iteration this run found nothing to do.** 0 `ready` issues, 0 `in-progress` (no other queue session active), 0 `has-pr`, 0 `agent-failed`. Main green (no failed runs in `gh run list --branch main --limit 5`). The sole open PR (#9191, `chore: record production health metrics`) is foreign to this queue — no `Closes #N`, no linked issue carrying an in-progress/has-pr/needs-review/agent-failed/stealable label — so it was left untouched.
-- `node scripts/reconcile-issue-states.mjs check` found exactly one stateless issue, #8691 (`availability: one editor for a date's hours...`). Not promoted: its own body says "Epic-sized on purpose: run `/decompose` on this issue" and "Not labelled `ready`" — a blind worker shouldn't take it as-is.
-- Worktree reaper dry run: 0 worktrees in `.claude/worktrees/` to examine, nothing eligible, nothing retained — clean.
-- 7-day issue throughput is strong (26/26 closed, 14.4h average) and CI on main is fully green — no systemic pattern to flag, no new `meta-improvement` issue filed.
-- Agent-spend attribution shows $0 over 7d from `.claude/agent-spend/sessions.jsonl` (`mbe agent run`/`eval` sessions) despite 47 lines present — worth a human glance if that's unexpected, but out of scope for an automated write-up here. Queue-worker cost is separately unknown (not zero) per the `agentCost` sensor — `cost_usd` was never populated on those 18 sessions' telemetry rows.
-
-### Recommendations
-
-- Nothing actionable from this run — queue is empty and healthy. Consider running `/decompose` on #8691 so it can re-enter the ready pool as right-sized child issues.
-- No change to thresholds or circuit breaker proposed.
-
-### Skipped Issues
-
-0 `agent-skip` issues open — nothing to manually review.
-
 ## 2026-11-20
 
 **queueEfficiency:** composite 0.953 (baseline n/a) — healthy
@@ -1310,3 +1273,14 @@ None (0 agent-skip).
 ### Skipped Issues
 
 0 skipped after max retries.
+
+## 2026-12-06
+
+**queueEfficiency:** composite 0.933 (baseline n/a) — healthy
+**Difficulty distribution:** size:m:19, size:l:11, size:s:46, size:xs:31, size:xl:3
+**Issues filed:** 0
+**review_coverage watch:** 0.591 (n=110), still above #10536's 0.583 recovery floor but sliding back down from Dec 5's 0.676 (trail: 0.758 → 0.723 → 0.591). The sensor's own `isRealRegression` check did not flag this run (`regressions: []`), so no new issue filed and #10536 left open rather than closed — its AC#1 ("stops declining") isn't yet true even though AC#2's floor is still cleared. Worth a look if the next run shows it below 0.583.
+
+**context:** median 139k tokens/worker, n=10 (prior 157k, -11%) · prompt 127 KB. Biggest prompt file: the skill's own `SKILL.md` (21.4 KB). Biggest worker row: PR #10990 at 369,963 tokens (`feat(agent): localized localDateTime for chat prose, drop post-tool restatements (F35)` — 14 files, 553 additions, a cross-cutting change touching many call sites, not an outlier worth investigating).
+
+**tooling:** nothing new. Checked `worktree.sparsePaths`/`PostCompact` (both old, v2.1.76, and apply to the CLI `--worktree` flag / `EnterWorktree` tool, not the Agent-tool `isolation: "worktree"` mechanism this queue's workers actually use) and the December 2026 third-party-reported 400K auto-compaction change (nothing specific to queue workers or worktrees). No qualifying finding this run.
