@@ -64,13 +64,17 @@ describe("createWalkInChatAdapter", () => {
     });
   });
 
-  it.each(["12", "0", "2.5", "x"])("rejects a party of %s: walk-ins hold at most 8", async (v) => {
+  it.each(["0", "2.5", "x"])("rejects a party of %s: not a positive whole number", async (v) => {
     const { adapter } = setup();
     const out = await adapter.validate(patch({ partySize: v }), { draft: DRAFT });
-    expect(out).toEqual({
-      kind: "rejected",
-      errors: { partySize: expect.stringContaining("at most 8") },
-    });
+    expect(out.kind).toBe("rejected");
+    if (out.kind === "rejected") expect(out.errors.partySize).toBeDefined();
+  });
+
+  it("applies a party size larger than the dialog's preset buttons (#11031-party-size)", async () => {
+    const { adapter } = setup();
+    const out = await adapter.validate(patch({ partySize: "12" }), { draft: DRAFT });
+    expect(out.kind).toBe("applied");
   });
 
   it("applies a table that fits the patched party", async () => {

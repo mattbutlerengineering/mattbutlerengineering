@@ -39,6 +39,10 @@
   gap: var(--rialto-space-xs);
 }
 
+.partySizeOther {
+  inline-size: 6rem;
+}
+
 /* NF INCLUSIVE: 44 px targets on tablets and any coarse pointer (ux.md Screen 3). */
 @media (pointer: coarse), (max-width: 1024px) {
   .partySizeRow > button {

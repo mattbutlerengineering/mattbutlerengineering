@@ -15,7 +15,7 @@ import type { FormPatchOutcome } from "../form-chat/form-chat-stream.js";
  * times the dialog suggests). A failed lookup fails closed: no time is filled.
  */
 
-const PARTY_SIZES = { min: 1, max: 8 };
+const PARTY_SIZES = { min: 1 };
 const OCCASIONS = ["birthday", "anniversary", "business", "date_night", "other", "none"];
 const SEATINGS = ["booth", "patio", "bar", "window", "quiet", "no_preference"];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -71,7 +71,7 @@ function shapeErrors(
   const errors: Errors = {};
   const size = Number(merged.partySize);
   if (data.partySize !== undefined) {
-    const ok = Number.isInteger(size) && size >= PARTY_SIZES.min && size <= PARTY_SIZES.max;
+    const ok = Number.isInteger(size) && size >= PARTY_SIZES.min;
     if (!ok) errors.partySize = b.t("formChat.newReservation.partySize");
   }
   if (data.date !== undefined && !isRealDay(data.date)) {

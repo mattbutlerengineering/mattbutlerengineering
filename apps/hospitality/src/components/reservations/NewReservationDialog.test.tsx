@@ -155,6 +155,19 @@ describe("NewReservationDialog", () => {
     expect(trigger).toHaveTextContent("Table 1 (seats 2)");
   });
 
+  it("accepts a party size larger than the preset buttons (#11031-party-size)", () => {
+    render(<NewReservationDialog {...defaultProps} />);
+
+    fireEvent.change(screen.getByLabelText(/other party size/i), { target: { value: "12" } });
+
+    expect(screen.getByText(/no tables available for a party of 12/i)).toBeDefined();
+    for (const size of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      expect(screen.getByRole("button", { name: String(size) }).getAttribute("aria-pressed")).toBe(
+        "false"
+      );
+    }
+  });
+
   it("should exclude inactive tables from the table select", () => {
     render(<NewReservationDialog {...defaultProps} />);
 

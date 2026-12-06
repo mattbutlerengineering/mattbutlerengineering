@@ -198,6 +198,19 @@ describe("WalkInDialog", () => {
     expect(trigger).toHaveTextContent("Table 1 (seats 2)");
   });
 
+  it("accepts a party size larger than the preset buttons (#11031-party-size)", () => {
+    render(<WalkInDialog {...defaultProps} />);
+
+    fireEvent.change(screen.getByLabelText(/other party size/i), { target: { value: "12" } });
+
+    expect(screen.getByText(/nothing free for a party of 12/i)).toBeDefined();
+    for (const size of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      expect(screen.getByRole("button", { name: String(size) }).getAttribute("aria-pressed")).toBe(
+        "false"
+      );
+    }
+  });
+
   it("should update table selection when party size changes", () => {
     render(<WalkInDialog {...defaultProps} />);
 
