@@ -1,5 +1,11 @@
 # @mattbutlerengineering/rialto
 
+## 3.2.8
+
+### Patch Changes
+
+- [#11072](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11072) [`51dcd93`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/51dcd93288f447d5ffbb31ecf07403b82faba431) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel renders a `resource_card` stream event as a read-only ResourceCard with the resource sticker, so a read tool's result shows as fixed fields the server derived instead of a model-composed view.
+
 ## 3.2.7
 
 ### Patch Changes
