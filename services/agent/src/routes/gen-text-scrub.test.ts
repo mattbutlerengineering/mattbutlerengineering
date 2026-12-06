@@ -178,6 +178,46 @@ describe("createRestatementFilter", () => {
     });
   });
 
+  // #11010: punctuation inside a mid-sentence quote or bracket does not make the
+  // lowercase tail a sentence of its own.
+  it.each([
+    'The sign says "Hurry!" only Monday, October 26 is open this week.',
+    "The banner (new!) only Monday, October 26 is open this week.",
+  ])("keeps a mid-sentence tail: %s", (text) => {
+    expect(steps([PRE], [text])[1]).toBe(text);
+    expect(steps([PRE], [...text])[1]).toBe(text);
+  });
+
+  it("still drops a lowercase repeat after a quote that ends its line", () => {
+    expect(steps([PRE], ['He said "done."\n' + PRE.toLowerCase()])[1]).toBe('He said "done."\n');
+  });
+
+  it("still drops a repeat after a mid-sentence tail ends", () => {
+    const kept = 'The sign says "Hurry!" so book soon. ';
+    expect(steps([PRE], [kept + PRE])[1]).toBe(kept);
+  });
+
+  // #11010: markdown in the earlier sentence must not hide a plain-text repeat.
+  it.each([
+    "Only **Monday, October 26** is open this week.",
+    "**Only Monday, October 26 is open this week.**",
+    "Only _Monday_, October 26 is `open` this week.",
+    "Only ~~Monday~~, October 26 is *open* this week.",
+  ])("drops a plain-text repeat of %s", (earlier) => {
+    expect(steps([earlier], [PRE])[1]).toBe("");
+    expect(steps([earlier], [...PRE])[1]).toBe("");
+  });
+
+  it("still drops a repeat that keeps the same markdown", () => {
+    const marked = "Only **Monday, October 26** is open this week.";
+    expect(steps([marked], [marked])[1]).toBe("");
+  });
+
+  it("keeps underscores inside a word", () => {
+    const text = "Set the guest_count field before saving.";
+    expect(steps(["Set the guestcount field before saving."], [text])[1]).toBe(text);
+  });
+
   it("releases a sentence that starts like the pre-tool one but diverges", () => {
     expect(steps([PRE], ["Only Monday, October 26 has a late seating."])).toEqual([
       PRE,

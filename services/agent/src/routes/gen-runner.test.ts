@@ -451,7 +451,8 @@ describe("createGenRunner", () => {
       [`\n\n${OPEN} Bye.`, "\n\nBye."],
       [`${OPEN}\n`, ""],
       [`\n\n${OPEN}`, ""],
-      ["\n\nPick a time.", "\n\n\n\nPick a time."],
+      ["\n\nPick a time.", "\n\nPick a time."],
+      ["\nPick a time.", "\n\nPick a time."],
     ])("appends only visible text for a later step %j (#10991)", async (later, appended) => {
       for (const chunks of [[later], [...later]]) {
         vi.mocked(streamText).mockReturnValueOnce({
@@ -473,6 +474,37 @@ describe("createGenRunner", () => {
         const text = events.map((e) => (e.type === "text" ? e.content : "")).join("");
         expect(text).toBe(OPEN + appended);
       }
+    });
+
+    // #11010: breaks already in the text count toward the step separator.
+    it.each([
+      [[`Here you go.\n\n${OPEN}`], ["Bye."], "Here you go.\n\nBye."],
+      [[`Here you go.\n${OPEN}`], ["Bye."], "Here you go.\n\nBye."],
+      [["Here you go.\n\n"], ["\n\nBye."], "Here you go.\n\nBye."],
+      [["Here you go."], ["\n", "\n", "Bye."], "Here you go.\n\nBye."],
+      [["Here you go.\n"], ["    indented()"], "Here you go.\n\n    indented()"],
+      [["Here you go."], ["\n\n    indented()"], "Here you go.\n\n    indented()"],
+    ])("separates steps %j and %j with one blank line", async (first, later, expected) => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          // An earlier step with the restated sentence, so the filter is active.
+          { type: "text-delta", text: OPEN },
+          { type: "finish-step", finishReason: "tool-calls" },
+          ...first.map((text) => ({ type: "text-delta", text })),
+          { type: "finish-step", finishReason: "tool-calls" },
+          ...later.map((text) => ({ type: "text-delta", text })),
+        ]),
+        usage: Promise.resolve({ inputTokens: 10, outputTokens: 5 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "hi" }], {}, async (event) => {
+        events.push(event);
+      });
+
+      const text = events.map((e) => (e.type === "text" ? e.content : "")).join("");
+      expect(text).toBe(`${OPEN}\n\n${expected}`);
     });
 
     it("keeps raw component-call text out of the reply (F36)", async () => {
