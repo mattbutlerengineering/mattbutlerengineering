@@ -205,6 +205,71 @@ describe("ChatPanel proposals", () => {
     expect(stream).toHaveBeenCalledTimes(1);
   });
 
+  it("never says a refused save changed nothing, on screen or to the model", async () => {
+    stream
+      .mockReturnValueOnce(lines({ type: "text", content: "Ready?" }, proposal("a1", "Ada")))
+      .mockReturnValueOnce(lines(REFUSED))
+      .mockReturnValueOnce(lines({ type: "text", content: "Ok." }));
+    renderPanel();
+    const user = await say("book Ada");
+    await user.click(confirmButton());
+
+    await say("next");
+
+    expect(screen.queryByText(/nothing was changed/i)).not.toBeInTheDocument();
+    expect(JSON.stringify(bodyOf(2).messages)).not.toMatch(/nothing was changed/i);
+    expect(JSON.stringify(bodyOf(2).messages)).toMatch(/Guest: Ada\. Couldn’t confirm the save/);
+  });
+
+  it("never says a dropped save changed nothing", async () => {
+    stream
+      .mockReturnValueOnce(lines({ type: "text", content: "Ready?" }, proposal("a1", "Ada")))
+      .mockImplementationOnce(failing)
+      .mockReturnValueOnce(lines({ type: "text", content: "Ok." }));
+    renderPanel();
+    const user = await say("book Ada");
+    await user.click(confirmButton());
+
+    await say("next");
+
+    expect(JSON.stringify(bodyOf(2).messages)).not.toMatch(/nothing was changed/i);
+    expect(screen.getByText(NOT_SAVED)).toBeInTheDocument();
+  });
+
+  it("notes a cancel on the proposing reply, naming it, after a sibling saved", async () => {
+    stream
+      .mockReturnValueOnce(
+        lines({ type: "text", content: "Both?" }, proposal("a1", "Ada"), proposal("a2", "Bob"))
+      )
+      .mockReturnValueOnce(lines(SAVED, { type: "text", content: "Booked Ada." }));
+    renderPanel();
+    const user = await say("book both");
+    await user.click(screen.getAllByRole("button", { name: /confirm action/i })[0]!);
+
+    await user.click(screen.getByRole("button", { name: /cancel action/i }));
+
+    const note = screen.getByText(/nothing was changed/i);
+    expect(note).toHaveTextContent("Guest: Bob.");
+    expect(note.parentElement).toHaveTextContent("Both?");
+    expect(note.parentElement).not.toHaveTextContent("Booked Ada.");
+  });
+
+  it("disables the confirm bar while a card's write is in flight", async () => {
+    const bar = { type: "action_request", actionId: "b1", toolName: "seat", toolInput: {} };
+    stream.mockReturnValueOnce(lines(proposal("a1", "Ada"), bar)).mockImplementationOnce(() => ({
+      [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>(() => {}) }),
+    }));
+    renderPanel();
+    const user = await say("book and seat");
+    const [cardConfirm, barConfirm] = screen.getAllByRole("button", { name: /confirm action/i });
+
+    await user.click(cardConfirm!);
+    expect(barConfirm).toBeDisabled();
+    await user.click(barConfirm!);
+
+    expect(stream).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps the text confirm bar for a tool without fields", async () => {
     stream.mockReturnValueOnce(
       lines({ type: "action_request", actionId: "b1", toolName: "seat", toolInput: { table: "3" } })

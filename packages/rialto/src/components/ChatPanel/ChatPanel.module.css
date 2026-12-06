@@ -213,6 +213,11 @@
   cursor: pointer;
 }
 
+.confirmButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .cancelButton {
   background: transparent;
   color: var(--rialto-text-secondary);

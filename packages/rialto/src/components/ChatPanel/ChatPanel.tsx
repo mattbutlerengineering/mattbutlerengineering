@@ -304,6 +304,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             <button
               className={styles.confirmButton}
               onClick={() => void confirmAction()}
+              // Confirming now would abort the write or reply in flight.
+              disabled={isStreaming}
               aria-label={t.confirmAction}
             >
               {t.confirm}

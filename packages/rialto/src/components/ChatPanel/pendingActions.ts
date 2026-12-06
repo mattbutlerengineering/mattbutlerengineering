@@ -1,10 +1,14 @@
-import type { FieldDescriptor, PendingAction } from "./useChatStream.js";
+import type { ChatMessage, FieldDescriptor, PendingAction } from "./types.js";
 
 /** A write awaiting the user's answer, with what is needed to confirm it. */
 export interface PendingEntry {
   action: PendingAction;
   /** Context of the request that proposed it: a confirm runs there, even after a venue switch. */
   context: Readonly<Record<string, unknown>> | undefined;
+  /** Index of the reply that proposed it. */
+  at: number;
+  /** The write as last confirmed. Once set, it may have run: never call it unchanged. */
+  attempted?: PendingAction;
   /** Set when a confirmed write was not reported as saved. */
   formError?: string;
 }
@@ -23,6 +27,34 @@ export interface SavedAction {
 export function addPending(entries: PendingEntry[], entry: PendingEntry): PendingEntry[] {
   const kept = entry.action.fields ? entries : entries.filter((e) => e.action.fields);
   return [...kept, entry];
+}
+
+/**
+ * What to record when a pending write is dropped. A proposal is named by its
+ * first value, so the note cannot be read as being about a sibling.
+ */
+export function abandonNote(
+  { action, attempted }: PendingEntry,
+  notes: { actionCancelled: string; actionNotSaved: string }
+): string {
+  const note = attempted ? notes.actionNotSaved : notes.actionCancelled;
+  const first = (attempted ?? action).fields?.find(
+    ({ value }) => typeof value === "number" || (typeof value === "string" && value !== "")
+  );
+  return first ? `${first.label}: ${String(first.value)}. ${note}` : note;
+}
+
+/** `messages` with `note` added to the reply at `index`, if there is a reply there. */
+export function withNoteOnReply(
+  messages: ChatMessage[],
+  index: number,
+  note: string
+): ChatMessage[] {
+  return messages.map((message, i) =>
+    i === index && message.role === "assistant"
+      ? { ...message, note: message.note ? `${message.note} ${note}` : note }
+      : message
+  );
 }
 
 export function removePending(entries: PendingEntry[], actionId: string): PendingEntry[] {

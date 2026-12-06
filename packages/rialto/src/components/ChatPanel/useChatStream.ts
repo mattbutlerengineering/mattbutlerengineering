@@ -1,79 +1,35 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import type { DomainContext } from "./types.js";
+import type {
+  ChatMessage,
+  ChatMessageElement,
+  DomainContext,
+  FieldDescriptor,
+  PendingAction,
+} from "./types.js";
 import {
+  abandonNote,
   addPending,
   isAlreadyPending,
   removePending,
   replacePending,
   withFormError,
+  withNoteOnReply,
   withValues,
   type PendingEntry,
   type SavedAction,
 } from "./pendingActions.js";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
-export interface ChatMessageElement {
-  id: string;
-  type: string;
-  props?: Record<string, unknown>;
-  children?: string[];
-}
-
-export interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-  elements?: ChatMessageElement[];
-  /** A local outcome shown under the message (e.g. a cancelled action). */
-  note?: string;
-}
-
 /**
  * The text the server sees for a message. A note rides along with its message
  * so the model learns the outcome (e.g. that the user cancelled), without
  * inventing a turn the server's strict user/assistant alternation would reject.
  */
-/** `messages` with `note` on the last reply, if the last message is a reply. */
-function withNoteOnLastReply(messages: ChatMessage[], note: string): ChatMessage[] {
-  const last = messages.at(-1);
-  if (last?.role !== "assistant") return messages;
-  return [...messages.slice(0, -1), { ...last, note }];
-}
-
 function toWireMessage(m: ChatMessage): { role: ChatMessage["role"]; content: string } {
   return { role: m.role, content: m.note ? `${m.content}\n\n${m.note}` : m.content };
 }
 
-/**
- * Wire shape of one field of a proposal. Mirrors `FieldDescriptor` in @mbe/types;
- * rialto may not import @mbe/* (lib-external.test.ts), so the shape is restated here.
- */
-export interface FieldDescriptor {
-  field: string;
-  kind:
-    | "text"
-    | "longText"
-    | "number"
-    | "money"
-    | "boolean"
-    | "date"
-    | "time"
-    | "partySize"
-    | "table"
-    | "days"
-    | "tags"
-    | "select";
-  label: string;
-  value?: unknown;
-  options?: { value: string; label: string }[];
-  error?: string;
-}
-
-export interface PendingAction {
-  actionId: string;
-  toolName: string;
-  toolInput: Record<string, unknown>;
-  fields?: FieldDescriptor[];
-}
+export type { ChatMessage, ChatMessageElement, FieldDescriptor, PendingAction };
 
 export interface PermissionDenial {
   toolName: string;
@@ -248,7 +204,9 @@ export function useChatStream({
           if (watcher?.onLine(line)) continue;
           const proposed = toPendingAction(line);
           if (proposed) {
-            setEntries((prev) => addPending(prev, { action: proposed, context }));
+            setEntries((prev) =>
+              addPending(prev, { action: proposed, context, at: baseMessages.length })
+            );
           } else if (line.type === "text" && line.content) {
             assistantContent += line.content;
             const msg: ChatMessage = { role: "assistant", content: assistantContent };
@@ -299,14 +257,15 @@ export function useChatStream({
   const send = useCallback(
     async (content: string): Promise<void> => {
       const userMessage: ChatMessage = { role: "user", content };
-      // Typing past a pending confirm abandons it: record that on the reply
-      // that proposed it (still the last message), so the card never outlives
-      // its turn and the model hears the outcome.
-      const pending = entriesRef.current.length > 0;
-      if (pending) setEntries([]);
-      const base = pending
-        ? withNoteOnLastReply(messagesRef.current, t.actionCancelled)
-        : messagesRef.current;
+      // Typing past a pending write abandons it: record that on the reply that
+      // proposed it, so the card never outlives its turn and the model hears the
+      // outcome.
+      const abandoned = entriesRef.current;
+      if (abandoned.length > 0) setEntries([]);
+      const base = abandoned.reduce(
+        (list, entry) => withNoteOnReply(list, entry.at, abandonNote(entry, t)),
+        messagesRef.current
+      );
       const updatedMessages = [...base, userMessage];
       setMessages(updatedMessages);
 
@@ -328,7 +287,10 @@ export function useChatStream({
             const isReask =
               proposed.toolName === toolName && proposed.fields?.some((f) => f.error !== undefined);
             if (isReask) settled = true;
-            const next = { action: proposed, context: entry.context };
+            // A re-ask stays an attempted write, on the reply that first proposed it.
+            const next: PendingEntry = isReask
+              ? { ...entry, action: proposed, attempted: confirmed, formError: undefined }
+              : { action: proposed, context: entry.context, at: after };
             setEntries((prev) => {
               if (isReask) return replacePending(prev, actionId, next);
               return isAlreadyPending(prev, proposed) ? prev : addPending(prev, next);
@@ -370,7 +332,11 @@ export function useChatStream({
       // A proposal card stays until the save is reported; the confirm bar closes now.
       setEntries((prev) =>
         confirmed.fields
-          ? withFormError(prev, confirmed.actionId, undefined)
+          ? replacePending(prev, confirmed.actionId, {
+              ...entry,
+              attempted: confirmed,
+              formError: undefined,
+            })
           : removePending(prev, confirmed.actionId)
       );
 
@@ -399,11 +365,8 @@ export function useChatStream({
           : current.find((e) => e.action.actionId === actionId);
       if (!entry) return;
       setEntries((prev) => removePending(prev, entry.action.actionId));
-      // After an unconfirmed save, "nothing was changed" may be untrue: add no note.
-      if (entry.formError) return;
       // Mark the proposing reply, so the UI and the next request both say so.
-      // It is the last message: send() abandons a pending confirm before adding a turn.
-      setMessages((prev) => withNoteOnLastReply(prev, t.actionCancelled));
+      setMessages((prev) => withNoteOnReply(prev, entry.at, abandonNote(entry, t)));
     },
     [t]
   );
