@@ -481,7 +481,9 @@ test.describe("Availability hub: Regular hours", () => {
     // PRD 11: leaving with a draft asks first, and Keep editing keeps it.
     await page.getByRole("link", { name: "Edit Regular hours" }).click();
     await page.getByRole("button", { name: "Add another service" }).click();
-    await page.getByRole("link", { name: "Back to Availability" }).click();
+    // The way back is the breadcrumb (#10781), not a header link.
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+    await crumbs.getByRole("button", { name: "Availability" }).click();
     const prompt = page.getByRole("alertdialog", { name: "Discard your changes?" });
     await expect(prompt).toBeVisible();
     await prompt.getByRole("button", { name: "Keep editing" }).click();

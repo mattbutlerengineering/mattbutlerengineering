@@ -463,7 +463,9 @@ test.describe("Setup hierarchy: the layered Availability page", () => {
 
   test("(c) Tonight is one click from the Timeline header", async ({ mockedPage: page }) => {
     await page.goto("timeline");
-    await page.getByRole("button", { name: /^Tonight(?!'s)/ }).click();
+    // Scoped: the sidebar has a "Tonight" section button of its own.
+    const header = page.getByTestId("date-navigation");
+    await header.getByRole("button", { name: /^Tonight/ }).click();
     await expect(page.getByRole("button", { name: "Apply", exact: true }).first()).toBeVisible();
   });
 
