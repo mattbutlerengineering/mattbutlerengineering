@@ -466,7 +466,7 @@ export const UpdateVenueBodySchema = z
 export const CreateWaitlistBodySchema = z.object({
   venueId: z.string(),
   partySize: z.number().int().min(1),
-  guestName: z.string(),
+  guestName: z.string().regex(/\S/),
   guestPhone: z.string(),
   avgTurnTimeMinutes: z.number().int().min(1).optional(),
 });
@@ -575,6 +575,6 @@ export const PublicUnsubscribeQuerySchema = z.object({
 export const PublicWaitlistBodySchema = z.object({
   venueId: z.string(),
   partySize: z.number().int().min(1),
-  guestName: z.string(),
+  guestName: z.string().regex(/\S/),
   guestPhone: z.string(),
 });
