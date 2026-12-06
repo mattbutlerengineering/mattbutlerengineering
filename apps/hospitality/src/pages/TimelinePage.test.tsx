@@ -2348,6 +2348,76 @@ describe("TimelinePage", () => {
     });
   });
 
+  // ── The walk-in is dated today, so on another day its block never renders: focus goes back to
+  // where the dialog was opened from. The dialog itself restores nothing (`returnFocus={false}`). ──
+
+  describe("Seat now while viewing another day returns focus to the opener", () => {
+    const OTHER_DAY = "2026-05-10";
+    // The data hook only returns the viewed day's reservations, so the walk-in is never in them.
+    const showOtherDay = (reservations: Reservation[]) =>
+      vi.mocked(useTimelineData).mockReturnValue(makeTimelineData({ reservations }));
+    const seatNow = async () => {
+      fireEvent.click(await waitFor(() => screen.getByTestId("walkin-confirm")));
+      await waitFor(() => expect(screen.queryByTestId("walkin-dialog")).toBeNull());
+    };
+
+    it("focuses the toolbar Walk-in button that opened the dialog", async () => {
+      showOtherDay([makeReservation({ date: OTHER_DAY })]);
+      renderPage([`/timeline?date=${OTHER_DAY}`]);
+      const walkIn = await waitFor(() => screen.getByRole("button", { name: "Walk-in" }));
+      fireEvent.click(walkIn);
+      await seatNow();
+      await waitFor(() => expect(document.activeElement).toBe(walkIn));
+    });
+
+    it("focuses the quiet-night CTA that opened the dialog", async () => {
+      showOtherDay([]);
+      renderPage([`/timeline?date=${OTHER_DAY}`]);
+      const quiet = await waitFor(() => screen.getByTestId("timeline-empty-night"));
+      const cta = within(quiet).getByRole("button", { name: "Walk-in (quiet night)" });
+      cta.focus(); // the CTA passes no opener, so the page captures whatever holds focus
+      fireEvent.click(cta);
+      await seatNow();
+      await waitFor(() => expect(document.activeElement).toBe(cta));
+    });
+
+    it("focuses the toolbar Walk-in button after a URL-opened dialog", async () => {
+      showOtherDay([]);
+      renderPage([`/timeline?date=${OTHER_DAY}&walkin=true`]);
+      await seatNow();
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole("button", { name: "Walk-in" }))
+      );
+    });
+
+    const desktopMatchMedia = vi.mocked(window.matchMedia).getMockImplementation();
+    afterEach(() => {
+      if (desktopMatchMedia) vi.mocked(window.matchMedia).mockImplementation(desktopMatchMedia);
+    });
+
+    it("focuses the button on a phone, where no drawer opens for the walk-in", async () => {
+      vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+        matches: query === "(max-width: 767px)",
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+      showOtherDay([makeReservation({ date: OTHER_DAY })]);
+      renderPage([`/timeline?date=${OTHER_DAY}`]);
+      fireEvent.click(await waitFor(() => screen.getByTestId("res-r1")));
+      await waitFor(() => screen.getByTestId("drawer"));
+      const walkIn = screen.getByRole("button", { name: "Walk-in" });
+      fireEvent.click(walkIn);
+      await seatNow();
+      await waitFor(() => expect(document.activeElement).toBe(walkIn));
+      expect(screen.queryByTestId("drawer")).toBeNull();
+    });
+  });
+
   // ── #8029: a response decides what to do from the page as it is when the response arrives ──
 
   describe("a late response never touches another party's surface (#8029)", () => {

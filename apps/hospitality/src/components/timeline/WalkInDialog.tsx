@@ -174,8 +174,9 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
   return (
     <Dialog
       open
-      // The page places focus on every close path (`useFocusAfter`). The Dialog's own restore lands a
-      // frame later: on the toolbar button before a slow block renders, or out of the palette.
+      // The page places focus after Seat now and `onClose` (`useFocusAfter`); an unmount without
+      // either is not covered. The Dialog's own restore lands a frame later: on the toolbar button
+      // before a slow block renders, or out of the palette.
       returnFocus={false}
       onClose={dismiss}
       title={t("timeline.walkInDialog.title")}
