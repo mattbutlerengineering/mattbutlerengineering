@@ -83,7 +83,7 @@
       "guestMessage": "Guest message"
     },
     "newReservation": {
-      "partySize": "Party size must be a whole number from 1 to 8.",
+      "partySize": "Party size must be a positive whole number.",
       "date": "The date must look like 2026-12-04.",
       "startTime": "The time must be a 24-hour time like 19:00.",
       "tableUnavailable": "That table is not free for a party of {{size}}.",
@@ -101,7 +101,7 @@
       "discarded": "Cancelled the edit: the changes made from chat were discarded."
     },
     "walkIn": {
-      "partySize": "Walk-ins hold at most {{max}}: the party size must be a whole number from 1 to {{max}}.",
+      "partySize": "Party size must be a positive whole number.",
       "noTableFits": "No table seats a party of {{size}} right now, so I left the table empty.",
       "tableUnavailable": "That table is not free for a party of {{size}}.",
       "notAnOption": "That is not an option on this form.",
@@ -1099,6 +1099,7 @@
     "walkInDialog": {
       "title": "Seat walk-in",
       "partySize": "Party size",
+      "partySizeOther": "Other party size",
       "nothingFree": "Nothing free for a party of {{size}} right now. Try a smaller party, or mark a table Available.",
       "table": "Table",
       "tableOption": "{{name}} (seats {{capacity}})",
@@ -1286,6 +1287,7 @@
     "startTimeRequired": "Start time is required.",
     "calendarHint": "Books {{when}}",
     "partySize": "Party Size",
+    "partySizeOther": "Other party size",
     "noTables": "No tables available for a party of {{size}}.",
     "table": "Table",
     "tableOption": "{{name}} (seats {{capacity}})",

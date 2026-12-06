@@ -84,7 +84,7 @@
       "guestMessage": "Message aux clients"
     },
     "newReservation": {
-      "partySize": "La taille du groupe doit être un nombre entier de 1 à 8.",
+      "partySize": "La taille du groupe doit être un nombre entier positif.",
       "date": "La date doit ressembler à 2026-12-04.",
       "startTime": "L'heure doit être au format 24 heures, comme 19:00.",
       "tableUnavailable": "Cette table n'est pas libre pour un groupe de {{size}}.",
@@ -102,7 +102,7 @@
       "discarded": "Modification annulée : les changements faits par le clavardage ont été abandonnés."
     },
     "walkIn": {
-      "partySize": "Les clients sans réservation sont limités à {{max}} : la taille du groupe doit être un nombre entier de 1 à {{max}}.",
+      "partySize": "La taille du groupe doit être un nombre entier positif.",
       "noTableFits": "Aucune table n'accueille un groupe de {{size}} en ce moment, alors j'ai laissé la table vide.",
       "tableUnavailable": "Cette table n'est pas libre pour un groupe de {{size}}.",
       "notAnOption": "Ce n'est pas une option dans ce formulaire.",
@@ -1124,6 +1124,7 @@
     "walkInDialog": {
       "title": "Installer un client sans réservation",
       "partySize": "Taille du groupe",
+      "partySizeOther": "Autre taille du groupe",
       "nothingFree": "Rien de libre pour un groupe de {{size}} en ce moment. Essayez un groupe plus petit ou marquez une table comme disponible.",
       "table": "Table",
       "tableOption": "{{name}} ({{capacity}} places)",
@@ -1313,6 +1314,7 @@
     "startTimeRequired": "L’heure de début est obligatoire.",
     "calendarHint": "Réservé pour {{when}}",
     "partySize": "Convives",
+    "partySizeOther": "Autre nombre de convives",
     "noTables": "Aucune table disponible pour {{size}} convives.",
     "table": "Table",
     "tableOption": "{{name}} ({{capacity}} places)",
