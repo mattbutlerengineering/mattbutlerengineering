@@ -7,6 +7,9 @@ const action = (toolName: string) => ({ actionId: "a1", toolName, toolInput: {} 
 describe("chatResourceIcon", () => {
   it.each([
     ["create_reservation", "reservation"],
+    ["lookup_reservation", "reservation"],
+    ["list_today_reservations", "reservation"],
+    ["get_table_status", "table"],
     ["update_table_status", "table"],
     ["add_guest", "guest"],
     ["update_guest", "guest"],

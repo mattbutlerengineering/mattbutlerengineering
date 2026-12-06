@@ -59,9 +59,66 @@ function tonightChangesCard(output: Record<string, unknown>): ReadCard | undefin
   };
 }
 
+const objects = (value: unknown): Record<string, unknown>[] =>
+  Array.isArray(value)
+    ? value.filter((v): v is Record<string, unknown> => typeof v === "object" && v !== null)
+    : [];
+
+const plainStatus = (status: unknown): string | undefined =>
+  typeof status === "string" ? status.toLowerCase().replaceAll("_", " ") : undefined;
+
+/** `reservations` as one row per booking: guest, then time, party, status and table. Never contact details or notes. */
+function reservationsCard(output: Record<string, unknown>): ReadCard | undefined {
+  if (!Array.isArray(output.reservations)) return undefined;
+  const fields = objects(output.reservations).map((r, i) => {
+    const table = r.table as { name?: unknown } | null | undefined;
+    const parts = [
+      typeof r.localTime === "string" ? r.localTime : undefined,
+      typeof r.partySize === "number" ? `party of ${r.partySize}` : undefined,
+      plainStatus(r.status),
+      typeof table?.name === "string" ? table.name : undefined,
+    ];
+    const guest = typeof r.guestName === "string" && r.guestName !== "" ? r.guestName : "Walk-in";
+    return textField(`reservation-${i}`, guest, parts.filter((p) => p !== undefined).join(", "));
+  });
+  return {
+    title: "Reservations",
+    fields:
+      fields.length === 0 ? [textField("reservations", "Reservations", "None found")] : fields,
+  };
+}
+
+const TABLE_STATUS_WORDS: Readonly<Record<string, string>> = {
+  AVAILABLE: "Available",
+  OCCUPIED: "Occupied",
+  DIRTY: "Needs bussing",
+  READY: "Cleaned, ready to reset",
+};
+
+/** `tables` as one row per table: its status in staff words and its seats. */
+function tablesCard(output: Record<string, unknown>): ReadCard | undefined {
+  if (!Array.isArray(output.tables)) return undefined;
+  const fields = objects(output.tables).map((t, i) => {
+    const status = typeof t.status === "string" ? t.status : "";
+    const parts = [
+      Object.hasOwn(TABLE_STATUS_WORDS, status) ? TABLE_STATUS_WORDS[status] : undefined,
+      typeof t.capacity === "number" ? `seats ${t.capacity}` : undefined,
+    ];
+    const name = typeof t.name === "string" ? t.name : "Table";
+    return textField(`table-${i}`, name, parts.filter((p) => p !== undefined).join(", "));
+  });
+  return {
+    title: "Tables",
+    fields: fields.length === 0 ? [textField("tables", "Tables", "None found")] : fields,
+  };
+}
+
 /** Read tools whose result renders as a resource card. A tool absent here keeps its model-composed view. */
 const READ_TOOL_CARDS: Readonly<Record<string, CardBuilder>> = {
   list_tonight_changes: tonightChangesCard,
+  list_today_reservations: reservationsCard,
+  lookup_reservation: reservationsCard,
+  get_table_status: tablesCard,
 };
 
 /** The read-only card for a read tool's result; undefined for an unmapped tool or a failed or malformed result. */

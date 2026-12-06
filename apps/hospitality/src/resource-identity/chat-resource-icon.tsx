@@ -5,6 +5,9 @@ import { ResourceChip } from "./ResourceChip.js";
 /** The resource each chat write tool with a proposal card changes, and each read tool with a resource card shows. */
 const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   create_reservation: "reservation",
+  lookup_reservation: "reservation",
+  list_today_reservations: "reservation",
+  get_table_status: "table",
   update_table_status: "table",
   add_guest: "guest",
   update_guest: "guest",
