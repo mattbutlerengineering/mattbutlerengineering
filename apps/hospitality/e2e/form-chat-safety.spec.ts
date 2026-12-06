@@ -26,8 +26,9 @@ const PATCHES: Record<
   FormUnderTest["id"],
   { good: Record<string, string>; bad: Record<string, string> }
 > = {
-  newReservation: { good: { partySize: "5" }, bad: { partySize: "12" } },
-  walkIn: { good: { partySize: "6" }, bad: { partySize: "12" } },
+  // #11055 dropped both forms' party-size cap of 8, so 12 is now accepted; 0 still isn't.
+  newReservation: { good: { partySize: "5" }, bad: { partySize: "0" } },
+  walkIn: { good: { partySize: "6" }, bad: { partySize: "0" } },
   editReservation: { good: { notes: "Nut allergy" }, bad: { partySize: "0" } },
   guest: { good: { phone: "555 0142" }, bad: { email: "not-an-email" } },
   bookingRules: { good: { noticeHours: "2" }, bad: { daysAhead: "900" } },
