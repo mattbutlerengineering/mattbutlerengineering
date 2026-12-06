@@ -34,6 +34,102 @@ describe("describeReadResult", () => {
     ]);
   });
 
+  describe("guest reads (#11017)", () => {
+    const guest = (over: Record<string, unknown>) => ({
+      name: "Ada Park",
+      email: "ada@example.com",
+      phone: "+15555550199",
+      notes: "secret note",
+      totalSpend: 900,
+      visitCount: 4,
+      riskScore: "low",
+      tags: ["VIP"],
+      ...over,
+    });
+
+    it("search_guests shows one line per guest and never contact, notes or spend", () => {
+      const card = describeReadResult("search_guests", {
+        guests: [guest({}), guest({ name: "Bo Lee", visitCount: 1, riskScore: "high", tags: [] })],
+      });
+      expect(card?.title).toBe("Guests");
+      expect(card?.fields.map((f) => [f.label, f.value])).toEqual([
+        ["Ada Park", "4 visits, risk low, VIP"],
+        ["Bo Lee", "1 visit, risk high"],
+      ]);
+      expect(JSON.stringify(card)).not.toMatch(/example\.com|5555550199|secret|900/);
+    });
+
+    it("search_guests shows five guests then says how many more matched", () => {
+      const guests = Array.from({ length: 7 }, (_, i) => guest({ name: `G${i}` }));
+      const card = describeReadResult("search_guests", { guests });
+      expect(card?.fields).toHaveLength(6);
+      expect(card?.fields[5]).toMatchObject({ label: "More", value: "2 more matched" });
+    });
+
+    it("search_guests says plainly when no guest matched", () => {
+      const card = describeReadResult("search_guests", { guests: [] });
+      expect(card?.fields).toEqual([
+        { field: "guests", kind: "text", label: "Guests", value: "No guest matched" },
+      ]);
+    });
+
+    it("list_lapsing_guests shows days overdue and win-back state, no contact", () => {
+      const card = describeReadResult("list_lapsing_guests", {
+        guests: [
+          {
+            name: "Ada Park",
+            daysSinceLastVisit: 90,
+            daysOverdue: 30,
+            lastWinBackAt: null,
+            winBackAttemptedAt: null,
+          },
+          {
+            name: "Bo Lee",
+            daysSinceLastVisit: 70,
+            daysOverdue: 10,
+            lastWinBackAt: "2026-12-01T10:00:00Z",
+            winBackAttemptedAt: null,
+          },
+        ],
+      });
+      expect(card?.title).toBe("Lapsing guests");
+      expect(card?.fields.map((f) => [f.label, f.value])).toEqual([
+        ["Ada Park", "30 days overdue, last visit 90 days ago"],
+        ["Bo Lee", "10 days overdue, last visit 70 days ago, win-back sent"],
+      ]);
+    });
+  });
+
+  describe("get_deposit_status (#11017)", () => {
+    it("shows status and amount, never timestamps or payment detail", () => {
+      const card = describeReadResult("get_deposit_status", {
+        hasDeposit: true,
+        status: "partial_refunded",
+        amountCents: 5000,
+        currency: "usd",
+        heldAt: "2026-12-01T10:00:00Z",
+        refundAmountCents: 2000,
+      });
+      expect(card?.title).toBe("Deposit");
+      expect(card?.fields.map((f) => [f.label, f.value])).toEqual([
+        ["Status", "Partially refunded"],
+        ["Amount", "$50.00"],
+        ["Owed back to guest", "$20.00"],
+      ]);
+    });
+
+    it("says plainly when there is no deposit", () => {
+      const card = describeReadResult("get_deposit_status", { hasDeposit: false, note: "x" });
+      expect(card?.fields).toEqual([
+        { field: "deposit", kind: "text", label: "Deposit", value: "No deposit" },
+      ]);
+    });
+
+    it("makes no card for a reservation from another venue", () => {
+      expect(describeReadResult("get_deposit_status", { error: "not found" })).toBeUndefined();
+    });
+  });
+
   it("makes no card for a failed read, an unmapped tool, or a malformed result", () => {
     expect(describeReadResult("list_tonight_changes", { error: "Couldn't read" })).toBeUndefined();
     expect(describeReadResult("list_closures", { changes: [] })).toBeUndefined();
