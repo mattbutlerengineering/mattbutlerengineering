@@ -138,6 +138,8 @@ export function useChatStream({
   const requestContextRef = useRef(requestContext);
   const messagesRef = useRef(messages);
   const entriesRef = useRef(entries);
+  // Indexes of the replies that followed a saved write (each saved action's `after`).
+  const savedAfterRef = useRef(new Set<number>());
   const lastRequestRef = useRef<{
     body: Record<string, unknown>;
     baseMessages: ChatMessage[];
@@ -182,11 +184,19 @@ export function useChatStream({
       const { actionConfirm: _confirmed, ...replayBody } = body;
       // Without the confirmation the server appends, a confirm's messages can end on
       // a reply, which the model would continue. Replay from the last user turn.
+      // Replies about writes that already saved stay, merged into one assistant turn.
       const lastUser = baseMessages.map((m) => m.role).lastIndexOf("user");
+      const savedReplies = baseMessages
+        .filter((m, i) => i > lastUser && savedAfterRef.current.has(i) && m.role === "assistant")
+        .map((m) => toWireMessage(m).content);
+      const replayMessages = [
+        ...baseMessages.slice(0, lastUser + 1).map(toWireMessage),
+        ...(savedReplies.length > 0
+          ? [{ role: "assistant" as const, content: savedReplies.join("\n\n") }]
+          : []),
+      ];
       lastRequestRef.current = {
-        body: _confirmed
-          ? { ...replayBody, messages: baseMessages.slice(0, lastUser + 1).map(toWireMessage) }
-          : replayBody,
+        body: _confirmed ? { ...replayBody, messages: replayMessages } : replayBody,
         baseMessages,
       };
       setIsStreaming(true);
@@ -220,7 +230,10 @@ export function useChatStream({
           const line = raw as NDJSONLine;
           if (watcher?.onLine(line)) {
             // A re-ask keeps its first reply; any other proposal belongs to this one.
-            if (line.fields?.every((f) => f.error === undefined)) proposedHere = true;
+            // A proposal without fields has no errors to re-ask about.
+            if (!line.fields || line.fields.every((f) => f.error === undefined)) {
+              proposedHere = true;
+            }
             continue;
           }
           const proposed = toPendingAction(line);
@@ -329,6 +342,7 @@ export function useChatStream({
           if (isSave && !settled && confirmed.fields) {
             settled = true;
             const action = { ...confirmed, fields: confirmed.fields };
+            savedAfterRef.current = new Set([...savedAfterRef.current, after]);
             setSaved((prev) => [...prev, { action, after }]);
             setEntries((prev) => removePending(prev, actionId));
           }
