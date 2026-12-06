@@ -91,11 +91,18 @@ export function checkMultiPerspectiveReview(cwd, _opts = {}) {
  * list actually cites real issue/PR numbers as evidence, not just that
  * CLAUDE.md exists (which every criterion routed through `path: "CLAUDE.md"`
  * passed identically, telling apart nothing).
+ *
+ * gotchas.md documents itself as having path-scoped siblings
+ * (`gotchas-<topic>.md`) that entries get "Moved verbatim ... to load only
+ * when matching files are read" — same format, same citations. Counting only
+ * the main file undercounts as soon as a trap moves to a sibling, so every
+ * `gotchas-*.md` next to it is read too.
  */
 const EVIDENCE_CITATION_THRESHOLD = 15;
 
 export function checkEvidenceAntipatterns(cwd, _opts = {}) {
-  const gotchasPath = join(cwd, ".claude", "rules", "gotchas.md");
+  const rulesDir = join(cwd, ".claude", "rules");
+  const gotchasPath = join(rulesDir, "gotchas.md");
   if (!existsSync(gotchasPath)) {
     return { passed: false, evidence: ".claude/rules/gotchas.md not found" };
   }
@@ -105,16 +112,32 @@ export function checkEvidenceAntipatterns(cwd, _opts = {}) {
   } catch {
     return { passed: false, evidence: ".claude/rules/gotchas.md unreadable" };
   }
+  let siblingNames;
+  try {
+    siblingNames = readdirSync(rulesDir).filter(
+      (name) => name.startsWith("gotchas-") && name.endsWith(".md")
+    );
+  } catch {
+    siblingNames = [];
+  }
+  for (const name of siblingNames) {
+    try {
+      content += "\n" + readFileSync(join(rulesDir, name), "utf-8");
+    } catch {
+      // Unreadable sibling: counted from the main file alone, not a hard failure.
+      continue;
+    }
+  }
   const citations = new Set((content.match(/#\d{3,6}\b/g) ?? []).map((m) => m));
   if (citations.size < EVIDENCE_CITATION_THRESHOLD) {
     return {
       passed: false,
-      evidence: `only ${citations.size} distinct issue/PR citations in gotchas.md — need ≥${EVIDENCE_CITATION_THRESHOLD}`,
+      evidence: `only ${citations.size} distinct issue/PR citations in gotchas.md and its gotchas-*.md siblings — need ≥${EVIDENCE_CITATION_THRESHOLD}`,
     };
   }
   return {
     passed: true,
-    evidence: `${citations.size} distinct issue/PR citations found in gotchas.md`,
+    evidence: `${citations.size} distinct issue/PR citations found in gotchas.md and its gotchas-*.md siblings`,
   };
 }
 
