@@ -207,27 +207,21 @@ describe("buildAgentSystemPrompt", () => {
     const lineFor = (element: string): string =>
       prompt.split("\n").find((line) => showsAs(line, element)) ?? "";
 
-    it("reservations from list_today_reservations or lookup_reservation as ReservationList", () => {
-      const line = lineFor("ReservationList");
-      expect(line).toMatch(/list_today_reservations/);
-      expect(line).toMatch(/lookup_reservation/);
-      expect(line).toMatch(/arrival order/i);
-      expect(line).toMatch(/localTime/);
-      expect(line).toMatch(/status .*as is/i);
-      expect(line).toMatch(/guestName as the guest/i);
-      expect(line).toMatch(/walk-in/i);
-      expect(line).toMatch(/tonight .*leave cancelled and no-show rows out/i);
+    // #11016: the app draws these reads as a resource card, so the model must not also compose a view.
+    const cardLine = prompt.split("\n").find((l) => /shows them as a card/i.test(l)) ?? "";
+
+    it("leaves reservation and table reads to the app's card, not render_component", () => {
+      for (const tool of ["list_today_reservations", "lookup_reservation", "get_table_status"]) {
+        expect(cardLine).toContain(tool);
+      }
+      expect(cardLine).toMatch(/do not call render_component/i);
+      expect(showsAs(cardLine, "ReservationList")).toBe(false);
+      expect(showsAs(cardLine, "StatusLED")).toBe(false);
     });
 
-    // Review of gen-ui-elements-2 (major 1): lookup_reservation spans dates, and
-    // localTime is a clock time only, so rows on two days read the same.
-    it("puts the date in each row's time when the rows span more than one date", () => {
-      expect(lineFor("ReservationList")).toMatch(/localTime[^.]*date[^.]*as is/i);
-    });
-
-    // #10979: prose above the list wrote the raw ISO date-time ("2026-11-03 at 21:15").
+    // #10979: prose wrote the raw ISO date-time ("2026-11-03 at 21:15").
     it("tells the model to quote each row's localDateTime in prose, never the ISO startTime", () => {
-      expect(lineFor("ReservationList")).toMatch(
+      expect(cardLine).toMatch(
         /reply text[^.]*quote[^.]*localDateTime as is[^.]*never[^.]*startTime/i
       );
     });
@@ -264,10 +258,6 @@ describe("buildAgentSystemPrompt", () => {
       expect(lineFor("Timeline")).toMatch(/visit history/i);
     });
 
-    it("table statuses from get_table_status as StatusLED", () => {
-      expect(lineFor("StatusLED")).toMatch(/get_table_status/);
-    });
-
     it("headline counts as Stat, tags as Tag, other lists as Table", () => {
       expect(lineFor("Stat")).toMatch(/counts/i);
       expect(lineFor("Tag")).toMatch(/dietary/i);
@@ -295,10 +285,17 @@ describe("buildAgentSystemPrompt", () => {
       expect(lines.some((l) => /list_waitlist/.test(l))).toBe(true);
     });
 
-    it("tonight's changes and venue settings as a DataList", () => {
+    it("venue settings as a DataList", () => {
       const lines = prompt.split("\n").filter((l) => showsAs(l, "DataList"));
-      expect(lines.some((l) => /list_tonight_changes/.test(l))).toBe(true);
       expect(lines.some((l) => /get_venue_settings/.test(l))).toBe(true);
+    });
+
+    // #11020: list_tonight_changes renders as a server-sent resource card, so the model composes no view.
+    it("tonight's changes show as a resource card the model does not also compose", () => {
+      const line = prompt.split("\n").find((l) => /^list_tonight_changes:/.test(l)) ?? "";
+      expect(line).toMatch(/resource card by itself/);
+      expect(line).toMatch(/Never also render_component/);
+      expect(prompt).not.toMatch(/list_tonight_changes and get_venue_settings/);
     });
 
     it("a deposit as a Card with a status Badge, never repeating payment details", () => {
