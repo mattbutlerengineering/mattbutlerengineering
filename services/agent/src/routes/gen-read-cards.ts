@@ -59,9 +59,90 @@ function tonightChangesCard(output: Record<string, unknown>): ReadCard | undefin
   };
 }
 
+const RESERVATION_STATUS_WORDS: Readonly<Record<string, string>> = {
+  PENDING: "Pending",
+  CONFIRMED: "Confirmed",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+  NO_SHOW: "No-show",
+};
+
+const TABLE_STATUS_WORDS: Readonly<Record<string, string>> = {
+  AVAILABLE: "Available",
+  OCCUPIED: "Occupied",
+  DIRTY: "Needs bussing",
+  READY: "Cleaned, ready to reset",
+};
+
+const records = (value: unknown): Record<string, unknown>[] | undefined =>
+  Array.isArray(value)
+    ? value.filter((v): v is Record<string, unknown> => typeof v === "object" && v !== null)
+    : undefined;
+
+const word = (words: Readonly<Record<string, string>>, status: unknown): string | undefined =>
+  typeof status === "string" && Object.hasOwn(words, status) ? words[status] : undefined;
+
+/**
+ * One booking as the words staff would say. Allowlist: guest name, time, party size, status and
+ * table only. Never an ID, email, phone or note.
+ */
+function reservationDetail(row: Record<string, unknown>): string {
+  const when = typeof row.localDateTime === "string" ? row.localDateTime : row.localTime;
+  const table = (row.table as { name?: unknown } | null | undefined)?.name;
+  const parts = [
+    typeof when === "string" ? when : undefined,
+    typeof row.partySize === "number" ? `party of ${row.partySize}` : undefined,
+    word(RESERVATION_STATUS_WORDS, row.status),
+    typeof table === "string" ? table : undefined,
+  ];
+  return parts.filter((p): p is string => p !== undefined).join(", ");
+}
+
+function reservationsCard(output: Record<string, unknown>): ReadCard | undefined {
+  const rows = records(output.reservations);
+  if (!rows) return undefined;
+  const fields = rows.map((row, i) =>
+    textField(
+      `reservation-${i}`,
+      typeof row.guestName === "string" && row.guestName !== "" ? row.guestName : "Walk-in",
+      reservationDetail(row)
+    )
+  );
+  return {
+    title: "Reservations",
+    fields:
+      fields.length === 0
+        ? [textField("reservations", "Reservations", "No reservations found")]
+        : fields,
+  };
+}
+
+function tableStatusCard(output: Record<string, unknown>): ReadCard | undefined {
+  const rows = records(output.tables);
+  if (!rows) return undefined;
+  const fields = rows.map((row, i) => {
+    const parts = [
+      word(TABLE_STATUS_WORDS, row.status),
+      typeof row.capacity === "number" ? `seats ${row.capacity}` : undefined,
+    ];
+    return textField(
+      `table-${i}`,
+      typeof row.name === "string" ? row.name : "Table",
+      parts.filter((p): p is string => p !== undefined).join(", ")
+    );
+  });
+  return {
+    title: "Table status",
+    fields: fields.length === 0 ? [textField("tables", "Tables", "No tables found")] : fields,
+  };
+}
+
 /** Read tools whose result renders as a resource card. A tool absent here keeps its model-composed view. */
 const READ_TOOL_CARDS: Readonly<Record<string, CardBuilder>> = {
   list_tonight_changes: tonightChangesCard,
+  lookup_reservation: reservationsCard,
+  list_today_reservations: reservationsCard,
+  get_table_status: tableStatusCard,
 };
 
 /** The read-only card for a read tool's result; undefined for an unmapped tool or a failed or malformed result. */
