@@ -557,6 +557,10 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/shipped/chat-resources-as-generative-ui-11022</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/shipped/dashboard-widget-load-failures-7180</loc>
     <priority>0.5</priority>
   </url>
