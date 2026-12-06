@@ -112,9 +112,7 @@ describe("IconButton", () => {
       const missingLabel = <IconButton icon={<StarIcon />} />;
       // A correctly-labelled instance type-checks without complaint.
       const labelled = <IconButton icon={<StarIcon />} aria-label="Favourite" />;
-      void missingLabel;
-      void labelled;
-      expect(true).toBe(true);
+      expect([missingLabel, labelled]).toHaveLength(2);
     });
   });
 });
