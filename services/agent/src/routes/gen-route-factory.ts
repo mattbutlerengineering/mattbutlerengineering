@@ -124,6 +124,7 @@ function isVisibleGenEvent(event: GenStreamEvent): boolean {
     case "text":
       return event.content.length > 0;
     case "element":
+    case "resource_card":
     case "action_request":
     case "onboarding_patch":
     case "form_patch":
