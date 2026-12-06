@@ -100,6 +100,14 @@ function emptyOutputError(): Error & { statusCode: number } {
   return toError(new Error("Generation completed with no output"));
 }
 
+const UNSURE_SAVE_MESSAGE =
+  "I couldn't confirm that change was saved. It may have been saved, so check before trying again.";
+
+/** No-output error for a run whose write could not confirm its save: warn instead of inviting a retry. */
+function unsureSaveError(): Error & { statusCode: number } {
+  return toError(new Error("Generation completed with no output: unconfirmed write"));
+}
+
 /**
  * True for an event the user actually sees once the run ends: text, a
  * rendered element, a pending confirmation, a validated patch, or a denial.
@@ -140,6 +148,7 @@ function generationFailureMessage(err: unknown, noOutputOverride?: string): stri
   if (text.includes("maxOutputTokens")) {
     return "This UI is too large to generate in one pass. Try fewer fields, then generate again.";
   }
+  if (text.includes("unconfirmed write")) return UNSURE_SAVE_MESSAGE;
   if (text.includes("no output")) {
     return noOutputOverride ?? "Generation finished without a UI. Try a simpler description.";
   }
@@ -509,6 +518,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
         const ndjsonStream = new ReadableStream({
           async start(controller) {
             let emitted = false;
+            let unsureSave = false;
             let sent = false;
             const lines: unknown[] = [];
             const write = (bytes: Uint8Array) => {
@@ -540,6 +550,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
                   const line = serializeEvent(event);
                   if (line === undefined) return;
                   if (isVisibleGenEvent(event)) emitted = true;
+                  if (event.type === "tool_status" && event.unsure) unsureSave = true;
                   markEmitted();
                   lines.push(line);
                   write(encoder.encode(JSON.stringify(line) + "\n"));
@@ -551,7 +562,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 await chargeIfUnreported("aborted");
                 return;
               }
-              if (!emitted) throw emptyOutputError();
+              if (!emitted) throw unsureSave ? unsureSaveError() : emptyOutputError();
               // Only a run that finished cleanly reaches here: errors and the
               // maxOutputTokens truncation both throw out of runner.run above.
               if (cacheKey) {

@@ -736,6 +736,55 @@ describe("createGenRoute factory", () => {
       expect(response.body).toContain('"$genError"');
     });
 
+    it("warns the change may have saved when a write's save is unconfirmed and no closing text follows", async () => {
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.empty,
+          costLogLabel: "test-empty cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 5,
+          noOutputMessage: "I don't have an answer for that yet. Try asking again or rephrasing.",
+          serializeEvent: dropConfirmedActionRequest,
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([
+          {
+            type: "tool-call",
+            toolCallId: "t1",
+            toolName: "create_reservation",
+            input: { partySize: 2 },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "t1",
+            toolName: "create_reservation",
+            output: {
+              error:
+                "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
+            },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.empty,
+        payload: { messages: [{ role: "user", content: "book a table for 2" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toMatch(/may have been saved/i);
+      expect(response.body).not.toContain("I don't have an answer");
+    });
+
     it("lets a route override the no-output message (#11043)", async () => {
       app = buildTestApp();
       await app.register(

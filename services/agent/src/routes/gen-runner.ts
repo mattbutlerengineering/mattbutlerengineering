@@ -25,6 +25,13 @@ function resultReportsFailure(output: unknown): boolean {
   );
 }
 
+/** The write tool could not confirm its save ("Couldn't confirm..." copy): the change may have gone through. */
+function resultReportsUnsureSave(output: unknown): boolean {
+  return (
+    resultReportsFailure(output) && /^Couldn't confirm/.test((output as { error: string }).error)
+  );
+}
+
 /** The per-field errors a write tool's gate returned for invalid edited input, if any. */
 function fieldErrorsOfResult(output: unknown): Record<string, string> | undefined {
   const errors = (output as { fieldErrors?: unknown } | null | undefined)?.fieldErrors;
@@ -45,6 +52,8 @@ export type GenStreamEvent =
       readonly status: "running" | "complete";
       /** Set on `complete` when the tool's own result reports a failure (`{ error }`), so a client does not treat the write as done. */
       readonly failed?: true;
+      /** Set with `failed` when the write's save could not be confirmed: it may have gone through. */
+      readonly unsure?: true;
     }
   | {
       /** A validated, client-applied onboarding patch (no server write); `patch` is `{ step, data }`. */
@@ -296,6 +305,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             tool: event.toolName,
             status: "complete",
             ...(resultReportsFailure(event.output) ? { failed: true as const } : {}),
+            ...(resultReportsUnsureSave(event.output) ? { unsure: true as const } : {}),
           });
         } else if (
           (event.type === "finish-step" || event.type === "finish") &&
