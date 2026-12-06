@@ -58,3 +58,4 @@
 {"date":"2026-12-05","timestamp":"2026-12-05T10:55:51.671Z","costUsd":0.3712622,"model":"claude-sonnet-5","adapter":"claude-cli","status":"succeeded","inputTokens":12,"outputTokens":1666,"numTurns":6}
 {"date":"2026-12-06","timestamp":"2026-12-06T02:30:10.412Z","costUsd":0.3447064,"model":"claude-sonnet-5","adapter":"claude-cli","status":"succeeded","inputTokens":10,"outputTokens":1245,"numTurns":5}
 {"date":"2026-12-06","timestamp":"2026-12-06T02:32:26.822Z","costUsd":0.17886180000000002,"model":"claude-sonnet-5","adapter":"claude-cli","status":"succeeded","inputTokens":8,"outputTokens":1370,"numTurns":5}
+{"date":"2026-12-06","timestamp":"2026-12-06T02:37:46.173Z","costUsd":0.47373930000000003,"model":"claude-sonnet-5","adapter":"claude-cli","status":"succeeded","inputTokens":26,"outputTokens":6286,"numTurns":13}
