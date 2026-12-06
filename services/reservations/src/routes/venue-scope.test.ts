@@ -586,6 +586,11 @@ describe("venueScoped — context isolation", () => {
 
   it("interleaved concurrent requests do not bleed", async () => {
     const gates: Record<string, () => void> = {};
+    const arrivedResolvers: Record<string, () => void> = {};
+    const arrived = {
+      [VENUE_A]: new Promise<void>((resolve) => (arrivedResolvers[VENUE_A] = resolve)),
+      [VENUE_B]: new Promise<void>((resolve) => (arrivedResolvers[VENUE_B] = resolve)),
+    };
     const a = await buildTestApp((app) => {
       app.get<{ Querystring: { venueId?: string } }>(
         "/slow",
@@ -593,6 +598,7 @@ describe("venueScoped — context isolation", () => {
           const before = getCurrentVenueId();
           await new Promise<void>((resolve) => {
             gates[scope.venueId] = resolve;
+            arrivedResolvers[scope.venueId]?.();
           });
           return { before, after: getCurrentVenueId() };
         })
@@ -601,7 +607,7 @@ describe("venueScoped — context isolation", () => {
     const headers = { "x-user": "admin" };
     const pA = a.inject({ url: `/slow?venueId=${VENUE_A}`, headers });
     const pB = a.inject({ url: `/slow?venueId=${VENUE_B}`, headers });
-    while (!gates[VENUE_A] || !gates[VENUE_B]) await sleep(1);
+    await Promise.all([arrived[VENUE_A], arrived[VENUE_B]]);
     gates[VENUE_B]!();
     gates[VENUE_A]!();
     const [rA, rB] = await Promise.all([pA, pB]);

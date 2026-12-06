@@ -1284,3 +1284,19 @@ None (0 agent-skip).
 **context:** median 139k tokens/worker, n=10 (prior 157k, -11%) · prompt 127 KB. Biggest prompt file: the skill's own `SKILL.md` (21.4 KB). Biggest worker row: PR #10990 at 369,963 tokens (`feat(agent): localized localDateTime for chat prose, drop post-tool restatements (F35)` — 14 files, 553 additions, a cross-cutting change touching many call sites, not an outlier worth investigating).
 
 **tooling:** nothing new. Checked `worktree.sparsePaths`/`PostCompact` (both old, v2.1.76, and apply to the CLI `--worktree` flag / `EnterWorktree` tool, not the Agent-tool `isolation: "worktree"` mechanism this queue's workers actually use) and the December 2026 third-party-reported 400K auto-compaction change (nothing specific to queue workers or worktrees). No qualifying finding this run.
+
+## 2026-12-06 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger` existed; merged `origin/main` a603b1e, no conflicts).
+- **Routes:** 40 due / 39 captured / 39 audited (marketing 1, rialto-web 38, hospitality 0). Unreachable: 34 `unreachable:auth` (hospitality), 1 `unreachable:build` (`rialto-web *`, no fixture). All three app builds and capture runs exited 0.
+- **Judge:** 39 routes judged, 0 unjudged, 0 dropped tells, 0 judged findings.
+- **Mechanical:** 0 findings (marketing `shipped/:slug` links `/gen/`, which is out of inventory, so no finding).
+- **Calibration stamp:** `failed`. The key for claude-opus-5-5 at rubric v3 was already failed (agreement 0.4, 3 inversions; pass mark 0.8 / 0). Rating pairs and record were skipped. Calibration was not re-run.
+- **Rubric migration:** `migrate --from 1 --to 3` and `--from 2 --to 3`: nothing re-keyed, nothing retired.
+- **Filing: stopped (second fire running).** `findings.mjs plan` exited 2. #10814 still carries the `ui-quality` label, the findings ledger does not know it, and its title is not a finding title. Escalation #10911 is still open, so the plan wrote no new escalation. To unblock filing, a human removes the `ui-quality` label from #10814 and then closes #10911. Issues created 0 / reopened 0 / commented 0. Seeds 0.
+- **Fix PRs:** none (filing stopped).
+- **P1 SLA:** skipped (filing stopped before step 6h). No P1 findings this fire.
+- **Coverage before this fire:** 100% (146/146).
+- **GitHub path:** `mcp__github__*` is retired. Every GitHub read and write went through `gh api` REST, which worked.
+- **Seen but not rubric tells (not filed):** on mobile 375px, the `demos/auth-flow` cookie banner text overlaps the page content, the `components/handshake` "API" station label overflows its card, and the `components/split-flap` board is clipped at its card edge.
+- No blocker, no pipeline bug.

@@ -25,6 +25,7 @@ export const generatedSchemas = {
   Autocomplete: z.object({
     label: z.string().max(40).optional(),
     hint: z.string().max(120).optional(),
+    error: z.boolean().optional(),
     options: z.array(z.object({ value: z.string(), label: z.string() })),
     value: z.string().optional(),
     emptyText: z.string().max(60).optional(),

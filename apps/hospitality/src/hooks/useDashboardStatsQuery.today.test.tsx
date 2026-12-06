@@ -3,8 +3,6 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-process.env.TZ = "America/Los_Angeles";
-
 const list = vi.fn();
 const listByVenueAndDate = vi.fn();
 
@@ -20,6 +18,9 @@ vi.mock("./useApiClient.js", () => ({
 }));
 
 import { useDashboardStatsQuery } from "./useDashboardStatsQuery.js";
+import { withTimeZone } from "../test/with-time-zone.js";
+
+withTimeZone("America/Los_Angeles");
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

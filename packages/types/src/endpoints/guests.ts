@@ -62,6 +62,7 @@ export const guestsEndpoints = {
     query: SearchGuestsQuerySchema,
     responses: {
       200: { description: "Search results", body: paginatedResponseSchema(GuestSchema) },
+      400: problem("hasNotVisitedInDays is not a non-negative integer"),
       401: authRequired,
     },
   }),

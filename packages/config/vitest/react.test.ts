@@ -168,6 +168,73 @@ describe("defineVitestConfig (react preset)", () => {
       expect(byName("node").test?.pool).toBeUndefined();
     });
 
+    describe("domPoolExclude", () => {
+      const withExclude = () =>
+        defineVitestConfig({
+          include: ["src/**/*.test.{ts,tsx}"],
+          domInclude: ["src/**/*.test.tsx", "src/needs-dom.test.ts"],
+          domPool: "vmThreads",
+          domPoolExclude: ["src/unforgeable.test.tsx"],
+          coverage: { include: ["src/**/*.tsx"], exclude: [], thresholds: { lines: 70 } },
+          extend: {
+            resolve: { alias: { "@": "/src" } },
+            test: { testTimeout: 15000, setupFiles: ["./src/test/setup.ts"] },
+          },
+        });
+      const named = (name: string) => {
+        const found = (withExclude().test?.projects ?? []).find(
+          (entry) => typeof entry === "object" && "test" in entry && entry.test?.name === name
+        );
+        if (!found || typeof found !== "object" || !("test" in found)) {
+          throw new Error(`no inline project named ${name}`);
+        }
+        return found;
+      };
+
+      it("runs the excluded globs in their own dom project on the default pool", () => {
+        const fallback = named("dom-default-pool");
+
+        expect(fallback.test?.pool).toBeUndefined();
+        expect(fallback.test?.environment).toBe("jsdom");
+        expect(fallback.test?.setupFiles).toEqual(["./src/test/setup.ts"]);
+        expect(fallback.test?.include).toEqual(["src/unforgeable.test.tsx"]);
+        expect(fallback.extends).toBe(false);
+        expect(fallback.test?.testTimeout).toBe(15000);
+      });
+
+      it("keeps them out of the pooled dom project, so no file runs twice", () => {
+        const dom = named("dom");
+
+        expect(dom.test?.pool).toBe("vmThreads");
+        expect(dom.test?.exclude).toEqual(expect.arrayContaining(["src/unforgeable.test.tsx"]));
+      });
+
+      it("still keeps every domInclude glob out of the node project", () => {
+        expect(named("node").test?.exclude).toEqual(
+          expect.arrayContaining([
+            "src/**/*.test.tsx",
+            "src/needs-dom.test.ts",
+            "src/unforgeable.test.tsx",
+          ])
+        );
+      });
+
+      it("adds no third project when omitted", () => {
+        expect((split().test?.projects ?? []).length).toBe(2);
+      });
+
+      it("refuses domPoolExclude without domPool, which would be a pointless split", () => {
+        expect(() =>
+          defineVitestConfig({
+            include: ["src/**/*.test.{ts,tsx}"],
+            domInclude: ["src/**/*.test.tsx"],
+            domPoolExclude: ["src/unforgeable.test.tsx"],
+            coverage: { include: ["src/**/*.tsx"], exclude: [], thresholds: { lines: 70 } },
+          })
+        ).toThrow(/domPoolExclude requires domPool/);
+      });
+    });
+
     it("refuses domPool without domInclude, rather than silently dropping it", () => {
       expect(() =>
         defineVitestConfig({

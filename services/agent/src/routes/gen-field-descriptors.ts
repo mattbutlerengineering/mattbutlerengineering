@@ -42,12 +42,18 @@ const WEEKDAY_OPTIONS = {
   Friday: "Friday",
   Saturday: "Saturday",
 } as const;
-const TONIGHT_CHANGE_OPTIONS = {
+export const TONIGHT_CHANGE_OPTIONS = {
   pause_online: "Pause online booking",
   close_early: "Close early",
   stop_window: "Stop a time window",
   block_tables: "Block tables",
   pacing: "Cap covers per slot",
+} as const;
+const VENUE_TYPE_OPTIONS = {
+  fine_dining: "Fine dining",
+  casual: "Casual",
+  bar: "Bar",
+  cafe: "Cafe",
 } as const;
 const HOURS_FIELDS = {
   opensAt: { kind: "time", label: "Opens" },
@@ -152,6 +158,23 @@ const WRITE_TOOL_FIELDS: FieldConfigs = {
     until: { label: "Paused through" },
   },
   resume_tables: { tables: { kind: "tags", label: "Tables" } },
+  update_venue_settings: {
+    maxPartySize: { kind: "partySize", label: "Largest party" },
+    phone: { label: "Phone for larger parties" },
+    defaultReservationDuration: { kind: "number", label: "Booking length (minutes)" },
+    requirePhone: { kind: "boolean", label: "Require a phone number" },
+    requireEmail: { kind: "boolean", label: "Require an email" },
+    confirmationEmailEnabled: { kind: "boolean", label: "Send confirmation emails" },
+    reminderEmailEnabled: { kind: "boolean", label: "Send reminder emails" },
+  },
+  update_venue_profile: {
+    name: { label: "Name" },
+    type: { label: "Type", options: VENUE_TYPE_OPTIONS },
+    cuisines: { kind: "tags", label: "Cuisines" },
+    website: { label: "Website" },
+    description: { kind: "longText", label: "Description" },
+  },
+  activate_floor_plan: { floorPlan: { label: "Floor plan" } },
   update_table_status: {
     table: { kind: "table", label: "Table" },
     status: {
@@ -159,6 +182,27 @@ const WRITE_TOOL_FIELDS: FieldConfigs = {
       options: { AVAILABLE: "Available", OCCUPIED: "Occupied", DIRTY: "Dirty", READY: "Ready" },
     },
   },
+  add_guest: {
+    name: { label: "Name" },
+    phone: { label: "Phone" },
+    email: { label: "Email" },
+    dietaryRestrictions: { kind: "tags", label: "Dietary restrictions" },
+  },
+  update_guest: {
+    guest: { label: "Guest" },
+    name: { label: "Name" },
+    phone: { label: "Phone" },
+    email: { label: "Email" },
+    addTags: { kind: "tags", label: "Add tags" },
+    removeTags: { kind: "tags", label: "Remove tags" },
+    dietaryRestrictions: { kind: "tags", label: "Dietary restrictions" },
+    notes: { kind: "longText", label: "Notes" },
+  },
+  add_guest_note: {
+    guest: { label: "Guest" },
+    text: { kind: "longText", label: "Note" },
+  },
+  send_win_back: { guest: { label: "Guest" } },
   add_to_waitlist: {
     guestName: { label: "Guest" },
     partySize: { kind: "partySize", label: "Party size" },

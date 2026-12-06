@@ -1,12 +1,13 @@
-// Device in New York, venue in Los Angeles: the forms speak the venue's wall clock and the API
-// speaks UTC instants.
-process.env.TZ = "America/New_York";
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { Reservation, Table } from "@mbe/types";
 import { NewReservationDialog } from "./NewReservationDialog.js";
 import { EditReservationDrawer } from "../timeline/EditReservationDrawer.js";
+import { withTimeZone } from "../../test/with-time-zone.js";
+
+// Device in New York, venue in Los Angeles: the forms speak the venue's wall clock and the API
+// speaks UTC instants.
+withTimeZone("America/New_York");
 
 // These suites test the forms themselves; the Fill with chat toggle is for signed-in staff, so they
 // render signed out (the chat has its own suite, NewReservationDialog.chat.test.tsx).

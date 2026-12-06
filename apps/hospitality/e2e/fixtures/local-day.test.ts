@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { localDay, onLocalDay } from "../local-day.js";
+import { withTimeZone } from "../../src/test/with-time-zone.js";
 
 // Pin the runner's zone so the local-vs-UTC day split is exercised on UTC CI as well as on a
-// Pacific laptop (Node re-reads TZ at runtime; vitest isolates each file in its own fork).
-process.env.TZ = "America/Los_Angeles";
+// Pacific laptop. Node re-reads TZ at runtime; `withTimeZone` undoes it after this file so the
+// zone cannot follow a shared worker into the next one.
+withTimeZone("America/Los_Angeles");
 
 // 22:30 Pacific on 2026-05-19 is 05:30Z on 2026-05-20 — a UTC slice answers tomorrow.
 const PACIFIC_EVENING = new Date("2026-05-20T05:30:00Z");

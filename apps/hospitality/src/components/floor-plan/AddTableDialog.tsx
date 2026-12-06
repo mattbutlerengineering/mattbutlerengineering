@@ -10,6 +10,7 @@ import {
   placeNewTable,
   type PlacedRect,
 } from "./floor-plan-geometry.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./AddTableDialog.module.css";
 
 const FORM_ID = "add-table-form";
@@ -78,7 +79,7 @@ export function AddTableDialog({
     try {
       await onSubmit(request);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("floorPlan.addTableDialog.createFailed"));
+      setError(describeApiError(err, t).detail);
     } finally {
       setIsSubmitting(false);
     }

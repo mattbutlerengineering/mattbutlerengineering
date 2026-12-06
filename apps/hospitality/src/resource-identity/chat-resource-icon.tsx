@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { ResourceId } from "./registry.js";
 import { ResourceChip } from "./ResourceChip.js";
 
-/** The resource each chat write tool with a proposal card changes. */
+/** The resource each chat write tool with a proposal card changes, and each read tool with a resource card shows. */
 const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   create_reservation: "reservation",
   update_table_status: "table",
@@ -12,6 +12,10 @@ const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   mark_no_show: "reservation",
   seat_walk_in: "reservation",
   approve_autopilot_move: "table",
+  add_guest: "guest",
+  update_guest: "guest",
+  add_guest_note: "guest",
+  send_win_back: "guest",
   add_to_waitlist: "waitlist",
   notify_waitlist_party: "waitlist",
   seat_waitlist_party: "waitlist",
@@ -21,6 +25,7 @@ const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   close_dates: "closure",
   close_repeating_days: "closure",
   reopen_closure: "closure",
+  list_tonight_changes: "availability",
   change_tonight_availability: "availability",
   end_tonight_change: "availability",
   undo_availability_change: "availability",
@@ -28,6 +33,9 @@ const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   resume_online_booking: "bookingWidget",
   pause_tables: "table",
   resume_tables: "table",
+  update_venue_settings: "venue",
+  update_venue_profile: "venue",
+  activate_floor_plan: "floorPlan",
 };
 
 /** The sticker on a chat proposal or resource card. */

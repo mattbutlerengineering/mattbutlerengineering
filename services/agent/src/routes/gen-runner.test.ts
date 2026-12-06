@@ -117,6 +117,46 @@ describe("createGenRunner", () => {
       });
     });
 
+    it("emits a resource_card with server-derived fields for a mapped read tool, before its complete status", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-result",
+            toolCallId: "call-rc",
+            toolName: "list_tonight_changes",
+            output: { changes: [{ change: "pacing", covers: 8 }], undoable: null },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "call-rc2",
+            toolName: "list_tonight_changes",
+            output: { error: "Couldn't read tonight's availability." },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "tonight?" }], {}, async (event) => {
+        events.push(event);
+      });
+
+      const cards = events.filter((e) => e.type === "resource_card");
+      expect(cards).toEqual([
+        {
+          type: "resource_card",
+          cardId: "call-rc",
+          toolName: "list_tonight_changes",
+          title: "Tonight's changes",
+          fields: [{ field: "change-0", kind: "text", label: "Cap covers per slot", value: "8" }],
+        },
+      ]);
+      expect(events.findIndex((e) => e.type === "resource_card")).toBeLessThan(
+        events.findIndex((e) => e.type === "tool_status")
+      );
+    });
+
     it("marks a tool_status complete as failed when the tool result carries an error (#10895)", async () => {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([

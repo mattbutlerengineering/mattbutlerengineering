@@ -130,11 +130,6 @@
   opacity: 0.7;
 }
 
-.errorText {
-  color: var(--rialto-error);
-  font-size: var(--rialto-text-sm);
-}
-
 /* ── Vertical progress rail (desktop brand panel) ──────────────
  * Hidden below 768px, where the condensed horizontal StepIndicator takes over
  * above the form instead.

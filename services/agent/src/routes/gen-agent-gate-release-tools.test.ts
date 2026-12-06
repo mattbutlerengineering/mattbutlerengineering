@@ -409,7 +409,7 @@ const WAITING = [{ id: "w1", guestName: "Ann", partySize: 2, status: "waiting", 
 const FREE_TABLE = {
   data: [{ id: "t1", tableNumber: "3", status: "AVAILABLE" }],
 };
-const ANN = { data: [{ id: "g1", name: "Ann" }] };
+const ANN = { data: [{ id: "g1", venueId: "v1", name: "Ann" }] };
 const SOUP_MENU = {
   id: "m1",
   name: "Lunch",
