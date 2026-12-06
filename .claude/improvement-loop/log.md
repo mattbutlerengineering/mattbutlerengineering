@@ -1,28 +1,3 @@
-## 2026-11-20
-
-**queueEfficiency:** composite 0.953 (baseline n/a) — healthy
-**Difficulty distribution:** size:s:34, size:xs:18, size:m:8, size:xl:7, size:l:3
-**Issues filed:** 0
-
-## 2026-11-20 — mbe-ui-quality
-
-- **State**: `state.mjs checkout` → `source: branch`, head `2ab12ac`, merged `origin/main` `ec9453b`, `resolved: []`. Ledger branch was identical to `origin/main` at start (prior ledger work already merged).
-- **Builds**: all green — `@mbe/cli...`, `@mattbutlerengineering/rialto`, and all three apps (marketing, rialto-web, hospitality). No `unreachable:build` rows.
-- **Routes**: 40 due / 40 captured / 40 audited (38 rialto-web, 2 hospitality public). 25 hospitality rows `unreachable:auth`, never captured. No marketing routes were due — its capture run skipped with "no marketing routes planned".
-- **Coverage before this fire**: 100% (136/136 covered, 0 uncovered, `provisional: false`).
-- **Browser**: resolved — `/opt/pw-browsers/chromium_headless_shell-1243/...`. No `blocker: no-browser`.
-- **Mechanical**: 0 findings. Verified non-vacuous: axe ran on all 40 routes with 0 violations across every impact level, and no route showed a page error, failed request or blank render. Several routes that previously carried axe findings (components/pagination, page-header, neon-sign, master-override, navigation-menu, scroll-area) are now clean.
-- **Judged**: 40 routes judged, **0 unjudged**, **0 dropped tells**. One finding: `rialto-web demos/drivers/:id — agent-built/gray-card-border` (P2) — stat tiles are 1px-bordered panels nested inside 1px-bordered cards, repeated by the Profile card wrapping a ruled table.
-- **Calibration stamp**: `stale`. `calibration-status` returned exit 3; `rate.mjs pairs --calibration` exited 2 — `docs/ui-quality/calibration.json` still has no labelled pairs (Verify-owned: Matt labels ≥ 10 pairs once). Logged, not retried. Re-queried status: still `stale`, so calibration could not clear and the fire proceeded to rating per the branch.
-- **Rating**: 10 pairs over 2 apps judged and recorded — hospitality 0.63, rialto-web 3.33.
-- **Filing**: plan exit 0, **no actions**. The one agent-built finding was dropped by the stale calibration gate (`calibration stale — 1 agent-built finding(s) dropped`) — intended behaviour, not a miss. Issues created: 0. Reopened: 0. Commented: 0. Adopted: 0.
-- **Issue state read**: all 37 findings-ledger issues carry the `ui-quality` label and are all closed; the full labelled listing (40, single page, no next page) adds only the three past escalation issues (#8959, #7908, #7477), all closed. No escalation issue is open and the plan opened none.
-- **Seeds**: 0 P2 overflow seeds appended to `docs/backlog.md`.
-- **Fix PR**: none — `fix_pr_candidate` was null and there were no actions to draw one from.
-- **P1 SLA**: 0 open `ui-quality:p1` issues; 0 breaches, 0 escalated.
-- **Observation outside the rubric (not filed, no tell covers it)**: at 375×812 the cookie-consent banner on rialto-web renders as a narrow transparent column overlapping page content — text wraps one word per line and its buttons sit on top of the page's own controls. Reproduced consistently on every rialto-web mobile capture (demos/auth-flow, demos/drivers, demos/drivers/:id, drivers/new, drivers/:id/edit, demos/layouts, demos/session-expired, demos/telemetry), so it is not a one-off animation frame. Rubric v1 has no judged tell for a mobile layout/overlap defect and the mechanical detectors do not see it, so no Finding was written. Raising it would need a human rubric bump (`rubric_version` + `tells_hash`). Also noted: at 375px the `components/navbar` demo escapes its "FULL NAVBAR (CONTAINED)" box, leaving that box empty.
-- **Pipeline bugs**: none. One input-shape stumble of my own: `p1-age.mjs` wants a bare JSON array for `--issues` (exit 2 on `{issues: [...]}`); re-run with `[]` succeeded.
-
 ## 2026-11-20 — mbe-weekly-improve
 
 **PR opened (step 2):** [#9200](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9200) — `fix(acmm): weekly improve 2026-11-20 — resolve active-criterion workflows by file name`. CI Gate green (8 success / 1 skipped / 0 failures), Auto Review found no issues, Codecov clean, classified `tier:standard` (T2). **Merged by the repo's own `Reviewed Merge` workflow at 15:31Z**, ~4 minutes after opening — this routine merged nothing (it is instructed not to); `reviewed-merge.yml` authors as the owner account via `AUTOMATION_PAT` and merges T2 PRs once review and CI are green. Flagging it only so the audit trail is unambiguous about who merged.
@@ -1299,4 +1274,16 @@ None (0 agent-skip).
 - **Coverage before this fire:** 100% (146/146).
 - **GitHub path:** `mcp__github__*` is retired. Every GitHub read and write went through `gh api` REST, which worked.
 - **Seen but not rubric tells (not filed):** on mobile 375px, the `demos/auth-flow` cookie banner text overlaps the page content, the `components/handshake` "API" station label overflows its card, and the `components/split-flap` board is clipped at its card edge.
+
+## 2026-12-06 — mbe-learning-loop
+
+**Sensors:** 19/19 available
+**Regressions:** 1 detected (`queueEfficiency.review_coverage_trend`: 0.758 → 0.723 → 0.49, high), 0 issues created
+**Verifications:** 5 checked, 3 verified (#11085, #11079, #11056), 0 failed/reopened, 2 skipped (#11107 too few CI runs since fix, #11105 no Lighthouse inventory)
+**AI issue feedback:** 7 categories collected, budgets unchanged (default 3 each)
+**Skill proposals:** 0 (not Friday — skill-extraction day is configurable, default Friday; today is Sunday)
+**Threshold notes:** 90-day false-positive rate (wontfix+rejected / total) across AI-created issues is 47.5% overall (ci-fix 70.4%, audit 63.6%, meta-improvement 14.8%, feature 23.3%) — above the 30% guard that would normally say "loosen thresholds." Not treating this as a tuning signal this fire: the window spans the Owner's 2026-11-27 "fix it, don't ticket it" policy (#9947), which likely closed a backlog of now-obsolete `ci-fix`/`audit` issues as `wontfix` en masse rather than reflecting miscalibrated detection — re-check once the 90-day window has rolled past that date. Fix-effectiveness rate (30d, verified/judged, skip excluded) is 72.2% (26/36) — healthy, no action.
+
+**review_coverage regression — de-duplicated, not fixed:** the one regression (above) is the same sensor+metric #10536 already tracks (open, `ready`+`meta-improvement`+`blocked`, waiting on verification since #10564's ENOBUFS fix). Confirmed #10564's fix is live on main (`GH_MAX_BUFFER_BYTES` in `scripts/collect-queue-telemetry-from-github.mjs`) and the Dec 5 `metrics-collectors.yml` run (id 47559503853) ran the collector clean. Root cause of _today's_ reading: `.metrics-data/queue-telemetry.jsonl`'s newest row is `claimed_at: 2026-12-06T01:15:47Z`; `metrics-collectors.yml` (cron `29 11 * * *`, the only writer of GitHub-backstop telemetry rows) has no run yet today (last run Dec 5 19:25 UTC) — ~8h past schedule but still inside the documented 12h GH-Actions-jitter tolerance, so `scheduled-workflow-health.mjs` correctly isn't flagging it. The ~60 PRs merged since 01:15 UTC (several `agent-authored`) have no telemetry row yet, which `review_coverage`'s denominator (all agent PRs merged in the trailing 7 days) counts as uncovered regardless. Same-day watch earlier today already caught this sliding (0.676 → 0.591, logged above under the plain `## 2026-12-06` entry) before it crossed the trend threshold; this fire is the read that crossed it. No fix PR opened — the two candidate causes (GH Actions scheduling jitter, and the backstop's inherent same-day lag) are both documented, accepted tradeoffs, not bugs; changing core `queueEfficiency` regression-detection logic on this evidence alone risked scope creep on a metric several other sensors depend on. Commented on #10536 with this evidence instead of filing a duplicate; left `blocked` as-is for the next fire or whenever `metrics-collectors.yml` next completes to re-check whether `review_coverage` recovers.
+
 - No blocker, no pipeline bug.
