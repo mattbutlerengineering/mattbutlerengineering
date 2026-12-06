@@ -16,6 +16,16 @@ export default defineVitestConfig({
     "src/components/_ambient/ambient-canvas.test.ts",
     "src/utils/feedback.test.ts",
   ],
+  // jsdom is built once per test file: 186 builds for 161-167s of worker time, 31-38%
+  // of this suite's tracked time, the largest single cost in CI's `Test (Node 22, rest)`
+  // leg. vmThreads builds it once per worker and keeps per-file isolation (#10009).
+  domPool: "vmThreads",
+  // ErrorBoundary.test.tsx stubs `window.location` to assert the refresh button calls
+  // `reload()`. Inside a vmThreads VM window `location` is a non-configurable accessor
+  // and `location.reload` is own, non-configurable and non-writable (WebIDL
+  // `[LegacyUnforgeable]`), so `defineProperty`, assignment and `vi.spyOn` all throw.
+  // It keeps the default pool and its assertion unchanged; everything else is pooled.
+  domPoolExclude: ["src/components/ErrorBoundary/ErrorBoundary.test.tsx"],
   coverage: {
     include: ["src/**/*.{ts,tsx}"],
     exclude: [
