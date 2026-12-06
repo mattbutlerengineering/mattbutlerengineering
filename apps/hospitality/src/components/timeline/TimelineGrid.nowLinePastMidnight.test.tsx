@@ -1,9 +1,10 @@
-process.env.TZ = "UTC";
-
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { Reservation, Table } from "@mbe/types";
 import { TimelineGrid } from "./TimelineGrid.js";
+import { withTimeZone } from "../../test/with-time-zone.js";
+
+withTimeZone("UTC");
 
 vi.mock("../../contexts/venue-context-object.js", () => ({
   useOptionalVenue: () => ({

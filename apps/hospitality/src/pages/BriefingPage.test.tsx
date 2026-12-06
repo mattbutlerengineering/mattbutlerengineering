@@ -19,10 +19,11 @@ import {
   TWO_LINE_DISPLAYED,
   TWO_LINE_NOTE,
 } from "../test/special-requests-fixtures.js";
+import { withTimeZone } from "../test/with-time-zone.js";
 
 // Pin the wall clock west of Greenwich: every evening booking here has already rolled to
 // tomorrow in UTC (17:00 Pacific = 00:00Z), the exact case audit A2 measured.
-process.env.TZ = "America/Los_Angeles";
+withTimeZone("America/Los_Angeles");
 
 const mockNavigate = vi.fn();
 vi.mock("react-router", async (importOriginal) => {

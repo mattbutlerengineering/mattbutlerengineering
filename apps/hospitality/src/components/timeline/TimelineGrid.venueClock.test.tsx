@@ -1,13 +1,14 @@
-// The viewer's device is in New York; the venue is in Los Angeles. Everything on the grid
-// (block position, hour columns, now-line position, and every label) must read the venue clock.
-process.env.TZ = "America/New_York";
-
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { Reservation, Table } from "@mbe/types";
 import { TimelineGrid } from "./TimelineGrid.js";
 import { TimelineMobileView } from "./TimelineMobileView.js";
 import { computeReservationLayout } from "./reservationLayout.js";
+import { withTimeZone } from "../../test/with-time-zone.js";
+
+// The viewer's device is in New York; the venue is in Los Angeles. Everything on the grid
+// (block position, hour columns, now-line position, and every label) must read the venue clock.
+withTimeZone("America/New_York");
 
 vi.mock("../../contexts/venue-context-object.js", () => ({
   useOptionalVenue: () => ({
