@@ -8,14 +8,14 @@ import { DatePicker } from "../DatePicker/DatePicker.js";
 import { TimePicker } from "../TimePicker/TimePicker.js";
 import { Select } from "../Select/Select.js";
 import { TagsInput } from "../TagsInput/TagsInput.js";
+import { useRialtoLocale, type RialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import type { FieldDescriptor } from "./useChatStream.js";
 import styles from "./FieldWidget.module.css";
 
 type FieldKind = FieldDescriptor["kind"];
 
-const EMPTY_TEXT = "Not set";
-const YES_TEXT = "Yes";
-const NO_TEXT = "No";
+/** Used when no provider names a locale, matching the en-US default messages. */
+const DEFAULT_LOCALE = "en-US";
 
 export interface FieldWidgetProps {
   descriptor: FieldDescriptor;
@@ -31,7 +31,7 @@ interface EditProps {
 
 interface Widget {
   edit: (props: EditProps) => ReactNode;
-  read: (descriptor: FieldDescriptor) => ReactNode;
+  read: (descriptor: FieldDescriptor, i18n: RialtoLocale) => ReactNode;
 }
 
 /* ── Value helpers ────────────────────────────── */
@@ -80,19 +80,19 @@ function dateParts(iso: string): [number, number, number] | null {
 }
 
 /** Formats in UTC from the date parts so the browser time zone never shifts the day. */
-function formatDate(iso: string): string {
+function formatDate(iso: string, locale: string): string {
   const parts = dateParts(iso);
   if (!parts) return iso;
   const [y, mo, d] = parts;
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(
+  return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(
     new Date(Date.UTC(y, mo - 1, d))
   );
 }
 
-function formatTime(hhmm: string): string {
+function formatTime(hhmm: string, locale: string): string {
   const m = /^(\d{2}):(\d{2})/.exec(hhmm);
   if (!m) return hhmm;
-  return new Intl.DateTimeFormat("en-US", { timeStyle: "short", timeZone: "UTC" }).format(
+  return new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: "UTC" }).format(
     new Date(Date.UTC(1970, 0, 1, Number(m[1]), Number(m[2])))
   );
 }
@@ -105,18 +105,29 @@ function optionLabel(descriptor: FieldDescriptor, value: string): string {
 
 function ErrorText({ id, error }: { id: string; error?: string }) {
   return error ? (
-    <p id={id} className={styles.error}>
+    <p id={id} className={styles.error} role="alert">
       {error}
     </p>
   ) : null;
 }
 
-/** Wraps controls that have no built-in error text so the message is still announced with the field. */
-function Edited({ descriptor, children }: { descriptor: FieldDescriptor; children: ReactNode }) {
+/** Aria props that make `error` the control's own description, for controls with no error text. */
+function errorProps(id: string, error?: string) {
+  return error ? { "aria-invalid": true, "aria-describedby": id } : {};
+}
+
+function BooleanEdit({ descriptor, onChange }: EditProps) {
   const errorId = useId();
   return (
-    <div className={styles.edit} aria-describedby={descriptor.error ? errorId : undefined}>
-      {children}
+    <div className={styles.edit}>
+      <Toggle
+        label={descriptor.label}
+        checked={descriptor.value === true}
+        onCheckedChange={onChange}
+        // axe reads only Toggle's first, hidden track label once the input is described.
+        aria-label={descriptor.label}
+        {...errorProps(errorId, descriptor.error)}
+      />
       <ErrorText id={errorId} error={descriptor.error} />
     </div>
   );
@@ -204,55 +215,46 @@ const moneyWidget: Widget = {
 };
 
 const booleanWidget: Widget = {
-  edit: ({ descriptor, onChange }) => (
-    <Edited descriptor={descriptor}>
-      <Toggle
-        label={descriptor.label}
-        checked={descriptor.value === true}
-        onCheckedChange={onChange}
-      />
-    </Edited>
-  ),
-  read: (d) => (d.value === true ? YES_TEXT : NO_TEXT),
+  edit: (props) => <BooleanEdit {...props} />,
+  read: (d, { messages }) => (d.value === true ? messages.yes : messages.no),
 };
 
 const dateWidget: Widget = {
   edit: ({ descriptor, onChange }) => (
-    <Edited descriptor={descriptor}>
-      <DatePicker
-        label={descriptor.label}
-        value={asString(descriptor.value) || null}
-        onChange={onChange}
-      />
-    </Edited>
+    <DatePicker
+      label={descriptor.label}
+      value={asString(descriptor.value) || null}
+      error={Boolean(descriptor.error)}
+      hint={descriptor.error}
+      onChange={onChange}
+    />
   ),
-  read: (d) => formatDate(asString(d.value)),
+  read: (d, { locale }) => formatDate(asString(d.value), locale ?? DEFAULT_LOCALE),
 };
 
 const timeWidget: Widget = {
   edit: ({ descriptor, onChange }) => (
-    <Edited descriptor={descriptor}>
-      <TimePicker
-        label={descriptor.label}
-        value={asString(descriptor.value) || null}
-        onChange={onChange}
-      />
-    </Edited>
+    <TimePicker
+      label={descriptor.label}
+      value={asString(descriptor.value) || null}
+      error={Boolean(descriptor.error)}
+      hint={descriptor.error}
+      onChange={onChange}
+    />
   ),
-  read: (d) => formatTime(asString(d.value)),
+  read: (d, { locale }) => formatTime(asString(d.value), locale ?? DEFAULT_LOCALE),
 };
 
 const selectWidget: Widget = {
   edit: ({ descriptor, onChange }) => (
-    <Edited descriptor={descriptor}>
-      <Select
-        label={descriptor.label}
-        options={descriptor.options ?? []}
-        value={asString(descriptor.value)}
-        error={Boolean(descriptor.error)}
-        onChange={onChange}
-      />
-    </Edited>
+    <Select
+      label={descriptor.label}
+      options={descriptor.options ?? []}
+      value={asString(descriptor.value)}
+      error={Boolean(descriptor.error)}
+      hint={descriptor.error}
+      onChange={onChange}
+    />
   ),
   read: (d) => optionLabel(d, asString(d.value)),
 };
@@ -261,13 +263,14 @@ function DaysEdit({ descriptor, onChange }: EditProps) {
   const errorId = useId();
   const selected = asStringArray(descriptor.value);
   return (
-    <fieldset className={styles.group} aria-describedby={descriptor.error ? errorId : undefined}>
+    <fieldset className={styles.group}>
       <legend className={styles.legend}>{descriptor.label}</legend>
       {(descriptor.options ?? []).map((option) => (
         <Checkbox
           key={option.value}
           label={option.label}
           checked={selected.includes(option.value)}
+          {...errorProps(errorId, descriptor.error)}
           onCheckedChange={(checked) =>
             onChange(
               checked
@@ -330,6 +333,7 @@ export const FIELD_WIDGETS: Record<FieldKind, Widget> = {
 
 /** Renders one proposal or resource field: an editable control, or a labelled read-only value. */
 export function FieldWidget({ descriptor, mode, onChange }: FieldWidgetProps) {
+  const i18n = useRialtoLocale();
   const widget = FIELD_WIDGETS[descriptor.kind];
   if (mode === "edit") {
     return <>{widget.edit({ descriptor, onChange: (value) => onChange?.(value) })}</>;
@@ -339,7 +343,7 @@ export function FieldWidget({ descriptor, mode, onChange }: FieldWidgetProps) {
     <div className={styles.row}>
       <dt className={styles.label}>{descriptor.label}</dt>
       <dd className={`${styles.value}${empty ? ` ${styles.empty}` : ""}`}>
-        {empty ? EMPTY_TEXT : widget.read(descriptor)}
+        {empty ? i18n.messages.notSet : widget.read(descriptor, i18n)}
       </dd>
     </div>
   );
