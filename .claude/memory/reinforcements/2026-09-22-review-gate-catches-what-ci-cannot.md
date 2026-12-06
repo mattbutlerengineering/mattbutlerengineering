@@ -37,8 +37,8 @@ sentence that was false, in a place that matters."
 
 The second one also shows the cheaper check that was available and not used: GitHub
 computes the linked-issue set itself, and `gh pr view <N> --json closingIssuesReferences`
-returns it. That is ground truth, and it is free. It is now recorded in memory as a
-mechanical pre-merge step — see [[feedback-squash-commit-closes-beats-pr-body]].
+returns it. That is ground truth, and it is free. It is now a mechanical pre-merge step in
+`.claude/rules/gotchas.md` § CI.
 
 ## How to apply
 

@@ -15,3 +15,7 @@ The dangerous property here is that nothing goes red. An absent rate limiter and
 The general lesson is that a route-level config which _replaces_ rather than _augments_ a service-wide default is a silent-downgrade hazard. It is normally harmless in this repo only because every other route keeps the default `onRequest` timing, so it swaps one limiter for an equivalent-or-stricter one at the same stage. The moment the timing moves, the unauthenticated surface below it is uncovered.
 
 Verifying this class requires probing the deployed service and comparing response headers between sibling routes. No local gate can see it.
+
+## Verification 2026-12-05 (monthly review, #10906)
+
+Archived: `.claude/rules/gotchas-fastify.md` holds both halves of the lesson.

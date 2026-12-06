@@ -90,3 +90,9 @@ run was cold, and the PR run, which also touched the lockfile, was not.
 ## Verification 2026-11 (monthly review)
 
 The "still has `\"vitest\": \"4.1.11\"`" statement above is stale: #5826 was re-landed as #6229 (`b096ab067`), and `tools/mutation-testing/package.json` now carries `"vitest": "catalog:"`. #5826 is closed. The analysis is kept as history.
+
+## Verification 2026-12-05 (monthly review, #10906)
+
+The first "proposed, not implemented" item is now live: `decideBaselineAction()` in
+`scripts/revert-watchdog.mjs` opens an issue without a revert when the failing test paths are
+disjoint from the culprit PR's changed files. The matching seed in `docs/backlog.md` is stale.

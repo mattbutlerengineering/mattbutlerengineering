@@ -1,5 +1,5 @@
 {
-  "version": "3.2.4",
+  "version": "3.2.5",
   "components": [
     {
       "name": "Accordion",
@@ -1772,6 +1772,12 @@
           "name": "className",
           "type": "string | undefined",
           "required": false
+        },
+        {
+          "name": "returnFocus",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Restore focus to the opener on close. Pass `false` only when the caller\nplaces focus itself on every close path. Default `true`."
         }
       ],
       "slots": [

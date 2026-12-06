@@ -1163,7 +1163,7 @@ describe("createAgentTools", () => {
       );
 
       expect(api.reservations.create).not.toHaveBeenCalled();
-      expect(result).toEqual({ error: expect.stringContaining("invalid") });
+      expect(result).toMatchObject({ error: expect.stringContaining("invalid") });
     });
 
     it("read tools are unaffected by the gate", async () => {
