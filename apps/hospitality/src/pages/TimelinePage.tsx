@@ -77,6 +77,7 @@ import {
   useDetailsSurface,
   useOnChange,
   walkInFocusTarget,
+  type SurfaceState,
 } from "./timeline-focus.js";
 import {
   cancelledSentence,
@@ -299,20 +300,23 @@ function LiveTimelinePage() {
     setShowWalkInDialog(true);
   };
 
-  const handleWalkInClose = () => {
-    const openedFromUrl = intent.walkIn;
-    closeWalkInDialog();
-    // A URL-opened dialog has no opener to restore; land focus where a click-open would have — the
-    // Walk-in button (ux.md Decision (d)). A click-opened dialog restores its own captured opener —
-    // the toolbar button or the quiet-night CTA (#5272) — on all three dismissal paths (Escape,
-    // Cancel, overlay-click all route through this one `onClose`). Under an open modal surface the
-    // toolbar is out of reach, so focus stays inside the surface instead (#8021).
+  // A URL-opened dialog has no opener to restore; land focus where a click-open would have — the
+  // Walk-in button (ux.md Decision (d)). A click-opened dialog restores its own captured opener —
+  // the toolbar button or the quiet-night CTA (#5272). Under an open modal surface the toolbar is
+  // out of reach, so focus stays inside the surface instead (#8021).
+  const walkInReturnTarget = (surface: SurfaceState) => {
     const button = walkInButtonRef.current;
-    const target = returnFocusTarget(
-      surfaceRef.current,
-      openedFromUrl ? null : walkInOpenerRef.current,
+    return returnFocusTarget(
+      surface,
+      intent.walkIn ? null : walkInOpenerRef.current,
       button ? { kind: "element", element: button } : null
     );
+  };
+
+  // Escape, Cancel and overlay-click all route through this one `onClose`.
+  const handleWalkInClose = () => {
+    closeWalkInDialog();
+    const target = walkInReturnTarget(surfaceRef.current);
     if (target) focusAfter(target);
   };
 
@@ -444,6 +448,13 @@ function LiveTimelinePage() {
     setSelectedIdState(created.id);
     closeWalkInDialog();
     announce(walkInSentence(created, tableName(created.tableId) ?? created.table?.name, t));
+    // A walk-in is dated today: on another day neither its block nor its surface ever renders.
+    // Selecting it closes any open surface, so there is no modal one to stay inside.
+    if (created.date !== selectedDate) {
+      const back = walkInReturnTarget({ ...surfaceRef.current, modal: false, changingForm: false });
+      if (back) focusAfter(back, UNLESS_COVERED);
+      return;
+    }
     // The new reservation opens in the details surface on phone and tablet; the block is behind it.
     focusAfter(walkInFocusTarget(viewport, created.id), {
       ...UNLESS_COVERED,

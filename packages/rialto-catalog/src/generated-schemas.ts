@@ -188,6 +188,7 @@ export const generatedSchemas = {
     description: z.string().max(120).optional(),
     footer: z.string().optional(),
     role: z.enum(["alertdialog", "dialog"]).optional(),
+    returnFocus: z.boolean().optional(),
   }),
   DisabledTooltip: z.object({
     disabled: z.boolean().optional(),

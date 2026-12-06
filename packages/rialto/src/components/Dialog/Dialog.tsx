@@ -43,10 +43,28 @@ export interface DialogProps {
    */
   role?: "dialog" | "alertdialog";
   className?: string;
+  /**
+   * Restore focus to the opener on close. Pass `false` only when the caller
+   * places focus itself on every close path. Default `true`.
+   */
+  returnFocus?: boolean;
 }
 
 export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
-  ({ open, onClose, title, description, children, footer, role = "dialog", className }, ref) => {
+  (
+    {
+      open,
+      onClose,
+      title,
+      description,
+      children,
+      footer,
+      role = "dialog",
+      className,
+      returnFocus = true,
+    },
+    ref
+  ) => {
     const parentLayer = useContext(DialogLayerContext);
     // Created up front so a nested dialog can portal into it on its first
     // render; the overlay's ref attaches it before any effect runs.
@@ -67,7 +85,7 @@ export const Dialog = forwardRef<HTMLDivElement, DialogProps>(
     const titleId = useId();
     const descriptionId = useId();
 
-    useReturnFocus(open);
+    useReturnFocus(open && returnFocus);
     useEscapeKey(onClose, open);
     useFocusTrap(panelRef, open);
 
