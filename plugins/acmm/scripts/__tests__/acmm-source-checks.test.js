@@ -296,6 +296,23 @@ describe("checkEvidenceAntipatterns", () => {
     assert.equal(result.passed, false);
     cleanup();
   });
+
+  test("citations split across gotchas.md and its path-scoped gotchas-*.md siblings still count", () => {
+    // gotchas.md documents the siblings as "Moved verbatim ... to load only
+    // when matching files are read" (same entry format, same citations) —
+    // a real split leaves the main file with only a few, with the rest in
+    // gotchas-<topic>.md. The criterion must count the whole family, not
+    // just the file it happened to be named after.
+    const { root, cleanup } = fixture();
+    const rulesDir = join(root, ".claude", "rules");
+    mkdirSync(rulesDir, { recursive: true });
+    writeFileSync(join(rulesDir, "gotchas.md"), "see #1000 #1001 #1002 #1003", "utf-8");
+    const siblingBody = Array.from({ length: 11 }, (_, i) => `see #${2000 + i}`).join(" ");
+    writeFileSync(join(rulesDir, "gotchas-ci-merge.md"), siblingBody, "utf-8");
+    const result = checkEvidenceAntipatterns(root);
+    assert.equal(result.passed, true);
+    cleanup();
+  });
 });
 
 describe("acmm:idempotent-workflows detection", () => {
