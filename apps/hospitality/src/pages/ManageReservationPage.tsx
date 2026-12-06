@@ -105,7 +105,6 @@ function ManageReservationPageContent() {
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [showChangeDialog, setShowChangeDialog] = useState(false);
   const [changed, setChanged] = useState(false);
-  const [mountedAt] = useState(() => Date.now());
   const specialRequestsId = useId();
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -246,7 +245,7 @@ function ManageReservationPageContent() {
   const cutoffHours = venue?.modificationCutoffHours ?? null;
   const pastCutoff =
     cutoffHours !== null &&
-    new Date(reservation.startTime).getTime() - mountedAt < cutoffHours * 3_600_000;
+    new Date(reservation.startTime).getTime() - now.getTime() < cutoffHours * 3_600_000;
   const canChange = canCancel && venue !== null && !pastCutoff;
   // ADR-029: `reservation.date` is the service day; "today" is read on the venue's clock, never
   // the browser's. Only a confirmed booking can send night-of signals, so only it gets the layout.
