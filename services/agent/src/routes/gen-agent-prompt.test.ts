@@ -260,6 +260,14 @@ describe("buildAgentSystemPrompt", () => {
       expect(line).not.toMatch(/captured, refunded or forfeited/i);
     });
 
+    it("list_waitlist shows as a resource card the model does not also compose (#11018)", () => {
+      const line = prompt.split("\n").find((l) => /^list_waitlist:/.test(l)) ?? "";
+      expect(line).toMatch(/resource card by itself/);
+      expect(line).toMatch(/Never also render_component/);
+      expect(line).toMatch(/phone number/);
+      expect(prompt).not.toMatch(/list_closures and list_waitlist/);
+    });
+
     it("a guest's visit history as Timeline", () => {
       expect(lineFor("Timeline")).toMatch(/visit history/i);
     });
@@ -289,10 +297,10 @@ describe("buildAgentSystemPrompt", () => {
       expect(prompt).not.toMatch(/list_floor_plans.*as a DataList/);
     });
 
-    it("closures and the waitlist as a Table", () => {
+    it("closures as a Table; the waitlist is a resource card, not a Table", () => {
       const lines = prompt.split("\n").filter((l) => showsAs(l, "Table"));
       expect(lines.some((l) => /list_closures/.test(l))).toBe(true);
-      expect(lines.some((l) => /list_waitlist/.test(l))).toBe(true);
+      expect(lines.some((l) => /list_waitlist/.test(l))).toBe(false);
     });
 
     // #11020: list_tonight_changes renders as a server-sent resource card, so the model composes no view.
