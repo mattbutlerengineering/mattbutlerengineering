@@ -4,6 +4,7 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { roomTemplateById } from "./room-templates.js";
 import { NewFloorPlanDialog } from "./NewFloorPlanDialog.js";
+import { ERROR_COPY } from "../../lib/describe-api-error.js";
 
 describe("NewFloorPlanDialog", () => {
   const defaultProps = {
@@ -111,15 +112,19 @@ describe("NewFloorPlanDialog", () => {
   });
 
   it("shows error when onCreate rejects", async () => {
-    defaultProps.onCreate.mockRejectedValue(new Error("Server error"));
+    defaultProps.onCreate.mockRejectedValue(
+      new Error("POST /api/v1/floor-plans failed: 500 Internal Server Error")
+    );
 
     render(<NewFloorPlanDialog {...defaultProps} />);
     await userEvent.type(screen.getByLabelText(/Name/), "Test Plan");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Server error")).toBeInTheDocument();
+      expect(screen.getByText(ERROR_COPY.unknown.detail)).toBeInTheDocument();
     });
+    expect(screen.queryByText(/POST .* failed/i)).not.toBeInTheDocument();
+    await waitFor(() => {});
   });
 
   it("shows generic error for non-Error rejections", async () => {
@@ -130,7 +135,7 @@ describe("NewFloorPlanDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Failed to create floor plan.")).toBeInTheDocument();
+      expect(screen.getByText(ERROR_COPY.unknown.detail)).toBeInTheDocument();
     });
   });
 
@@ -196,7 +201,7 @@ describe("NewFloorPlanDialog", () => {
     render(<NewFloorPlanDialog {...defaultProps} />);
     await userEvent.type(screen.getByLabelText(/Name/), "Test");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
-    expect(await screen.findByText("nope")).toBeInTheDocument();
+    expect(await screen.findByText(ERROR_COPY.unknown.detail)).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(defaultProps.onClose).not.toHaveBeenCalled();
   });

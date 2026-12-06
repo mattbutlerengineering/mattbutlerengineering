@@ -9,6 +9,7 @@ import {
   tableToFormValues,
   type TableDetailsFormValues,
 } from "./table-update.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./TableDetailsForm.module.css";
 
 /** The text fields react-hook-form owns; `isActive` and `sectionId` are Rialto controls. */
@@ -104,7 +105,7 @@ export function TableDetailsForm({
       setInitial(current);
       reset(current);
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : t("floorPlan.editor.saveTableFailed"));
+      setSubmitError(describeApiError(err, t).detail);
     } finally {
       setIsSubmitting(false);
     }
