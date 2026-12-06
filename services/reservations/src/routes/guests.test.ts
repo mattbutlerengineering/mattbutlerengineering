@@ -294,6 +294,38 @@ describe("Guest Routes", () => {
         hasNotVisitedInDays: 30,
       });
     });
+
+    it("rejects a non-numeric hasNotVisitedInDays instead of silently dropping the filter", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/v1/guests/search?venueId=venue-123&hasNotVisitedInDays=abc",
+        headers: { "x-auth-bypass": "true" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(guestService.search).not.toHaveBeenCalled();
+    });
+
+    it("rejects a negative hasNotVisitedInDays instead of filtering on a future cutoff", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/v1/guests/search?venueId=venue-123&hasNotVisitedInDays=-5",
+        headers: { "x-auth-bypass": "true" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(guestService.search).not.toHaveBeenCalled();
+    });
   });
 
   describe("GET /v1/guests/segments", () => {

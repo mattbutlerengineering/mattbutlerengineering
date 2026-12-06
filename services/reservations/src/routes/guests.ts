@@ -92,8 +92,23 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
       security: [{ bearerAuth: [] }],
     },
     preHandler: requireAuth,
-    handler: venueScoped({ venue: "query" }, async (request, _reply, { venueId }) => {
+    handler: venueScoped({ venue: "query" }, async (request, reply, { venueId }) => {
       const { query, tags, hasNotVisitedInDays } = request.query;
+
+      // Anchored so parseInt can't turn "5abc" or "-5" into a false positive
+      // (same pattern as availability.ts's duration check).
+      if (hasNotVisitedInDays && !/^\d+$/.test(hasNotVisitedInDays)) {
+        return reply
+          .code(400)
+          .send(
+            createProblemDetails(
+              400,
+              "Bad Request",
+              "Invalid hasNotVisitedInDays. Must be a non-negative integer."
+            )
+          );
+      }
+
       return guestService.search({
         venueId,
         query,
