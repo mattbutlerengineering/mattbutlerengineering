@@ -29,6 +29,27 @@ const WRITE_TOOL_FIELDS: FieldConfigs = {
       options: { AVAILABLE: "Available", OCCUPIED: "Occupied", DIRTY: "Dirty", READY: "Ready" },
     },
   },
+  add_guest: {
+    name: { label: "Name" },
+    phone: { label: "Phone" },
+    email: { label: "Email" },
+    dietaryRestrictions: { kind: "tags", label: "Dietary restrictions" },
+  },
+  update_guest: {
+    guest: { label: "Guest" },
+    name: { label: "Name" },
+    phone: { label: "Phone" },
+    email: { label: "Email" },
+    addTags: { kind: "tags", label: "Add tags" },
+    removeTags: { kind: "tags", label: "Remove tags" },
+    dietaryRestrictions: { kind: "tags", label: "Dietary restrictions" },
+    notes: { kind: "longText", label: "Notes" },
+  },
+  add_guest_note: {
+    guest: { label: "Guest" },
+    text: { kind: "longText", label: "Note" },
+  },
+  send_win_back: { guest: { label: "Guest" } },
 };
 
 function inferKind(fieldSchema: unknown): FieldKind {
