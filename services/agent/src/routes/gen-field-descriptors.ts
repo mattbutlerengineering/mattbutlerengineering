@@ -26,8 +26,68 @@ const CANCEL_REASON_OPTIONS = {
 
 export type FieldConfigs = Readonly<Record<string, Readonly<Record<string, FieldConfig>>>>;
 
+/** A waitlist party is named the way staff say it: guest name, and size when two share a name. */
+const WAITLIST_PARTY_FIELDS: Readonly<Record<string, FieldConfig>> = {
+  guestName: { label: "Guest" },
+  partySize: { kind: "partySize", label: "Party size" },
+};
+
+const SCOPE_OPTIONS = { whole_venue: "Whole venue", service: "One service" } as const;
+const WEEKDAY_OPTIONS = {
+  Sunday: "Sunday",
+  Monday: "Monday",
+  Tuesday: "Tuesday",
+  Wednesday: "Wednesday",
+  Thursday: "Thursday",
+  Friday: "Friday",
+  Saturday: "Saturday",
+} as const;
+const TONIGHT_CHANGE_OPTIONS = {
+  pause_online: "Pause online booking",
+  close_early: "Close early",
+  stop_window: "Stop a time window",
+  block_tables: "Block tables",
+  pacing: "Cap covers per slot",
+} as const;
+const HOURS_FIELDS = {
+  opensAt: { kind: "time", label: "Opens" },
+  lastSeating: { kind: "time", label: "Last seating" },
+  closesAt: { kind: "time", label: "Closes" },
+} as const;
+
 /** Write tools whose proposals render as editable fields. A tool absent here keeps the text confirm bar. */
 const WRITE_TOOL_FIELDS: FieldConfigs = {
+  set_regular_hours: {
+    service: { label: "Service" },
+    weekdays: { kind: "days", label: "Days", options: WEEKDAY_OPTIONS },
+    ...HOURS_FIELDS,
+  },
+  set_special_hours: {
+    date: { kind: "date", label: "Date" },
+    service: { label: "Service" },
+    ...HOURS_FIELDS,
+  },
+  close_dates: {
+    scope: { label: "Closing", options: SCOPE_OPTIONS },
+    service: { label: "Service" },
+    date: { kind: "date", label: "From" },
+    endDate: { kind: "date", label: "Through" },
+  },
+  close_repeating_days: {
+    scope: { label: "Closing", options: SCOPE_OPTIONS },
+    service: { label: "Service" },
+    weekdays: { kind: "days", label: "Days", options: WEEKDAY_OPTIONS },
+    from: { kind: "date", label: "From" },
+    to: { kind: "date", label: "Through" },
+  },
+  // `readAs` is the staleness token the model copies from list_closures: never shown or edited.
+  reopen_closure: {
+    scope: { label: "Reopening", options: SCOPE_OPTIONS },
+    service: { label: "Service" },
+    from: { kind: "date", label: "From" },
+    to: { label: "Through" },
+    tellCancelledGuests: { kind: "boolean", label: "Tell cancelled guests" },
+  },
   create_reservation: {
     guestName: { label: "Guest" },
     date: { kind: "date", label: "Date" },
@@ -67,6 +127,31 @@ const WRITE_TOOL_FIELDS: FieldConfigs = {
     party: { label: "Party", fixed: true },
     to: { label: "Move to", fixed: true },
   },
+  change_tonight_availability: {
+    change: { label: "Change", options: TONIGHT_CHANGE_OPTIONS },
+    closeAt: { kind: "time", label: "Close at" },
+    from: { kind: "time", label: "From" },
+    to: { kind: "time", label: "To" },
+    service: { label: "Service" },
+    tables: { kind: "tags", label: "Tables" },
+    covers: { kind: "number", label: "Covers per slot" },
+  },
+  end_tonight_change: {
+    change: { label: "Change to end", options: TONIGHT_CHANGE_OPTIONS },
+    from: { kind: "time", label: "Started at" },
+  },
+  // The summary is the staleness token the model copies from list_tonight_changes: shown, never edited.
+  undo_availability_change: { summary: { label: "Change to undo" } },
+  pause_online_booking: {
+    until: { label: "Paused through" },
+    message: { kind: "longText", label: "Message to guests" },
+  },
+  resume_online_booking: {},
+  pause_tables: {
+    tables: { kind: "tags", label: "Tables" },
+    until: { label: "Paused through" },
+  },
+  resume_tables: { tables: { kind: "tags", label: "Tables" } },
   update_table_status: {
     table: { kind: "table", label: "Table" },
     status: {
@@ -74,6 +159,14 @@ const WRITE_TOOL_FIELDS: FieldConfigs = {
       options: { AVAILABLE: "Available", OCCUPIED: "Occupied", DIRTY: "Dirty", READY: "Ready" },
     },
   },
+  add_to_waitlist: {
+    guestName: { label: "Guest" },
+    partySize: { kind: "partySize", label: "Party size" },
+    guestPhone: { label: "Phone" },
+  },
+  notify_waitlist_party: WAITLIST_PARTY_FIELDS,
+  remove_from_waitlist: WAITLIST_PARTY_FIELDS,
+  seat_waitlist_party: { ...WAITLIST_PARTY_FIELDS, table: { label: "Table" } },
 };
 
 function inferKind(fieldSchema: unknown): FieldKind {

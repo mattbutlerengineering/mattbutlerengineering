@@ -123,6 +123,9 @@ export const genAgentRoutes = createGenRoute({
   schema: GenAgentBodySchema,
   streamFormat: "ndjson",
   maxSteps: 5,
+  // Chat answers in prose, not a generated UI: the factory default ("no UI
+  // produced") reads like onboarding/form-fill copy here (#11043).
+  noOutputMessage: "I don't have an answer for that yet. Try asking again or rephrasing.",
   getSystemPrompt: genAgentSystemPrompt,
   toMessages: (parsed) =>
     parsed.actionConfirm
