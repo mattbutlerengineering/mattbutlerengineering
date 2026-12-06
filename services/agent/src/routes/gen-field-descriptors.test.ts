@@ -49,6 +49,106 @@ describe("describeFields", () => {
   });
 });
 
+describe("describeFields with looked-up context", () => {
+  const tableSchema = z.object({ table: z.string(), status: z.enum(["AVAILABLE", "DIRTY"]) });
+  const tableConfigs: FieldConfigs = {
+    demo: {
+      table: { kind: "table", label: "Table" },
+      status: { label: "Status", options: { AVAILABLE: "Available", DIRTY: "Dirty" } },
+    },
+  };
+
+  it("sends the venue's tables as the options of a table field", () => {
+    const options = [
+      { value: "T1", label: "T1" },
+      { value: "T2", label: "Window" },
+    ];
+    const fields = describeFields(
+      "demo",
+      tableSchema,
+      { table: "T2" },
+      tableConfigs,
+      {},
+      { options: { table: options } }
+    );
+    expect(fields?.[0]).toMatchObject({ field: "table", kind: "table", value: "T2", options });
+  });
+
+  it("lets a looked-up value replace the model's (a resolved table name)", () => {
+    const fields = describeFields(
+      "demo",
+      tableSchema,
+      { table: "window" },
+      tableConfigs,
+      {},
+      { values: { table: "Window" } }
+    );
+    expect(fields?.[0]?.value).toBe("Window");
+  });
+
+  it("shows a fixed field as a select holding only its own value", () => {
+    const configs: FieldConfigs = { demo: { id: { label: "Booking", fixed: true } } };
+    const fields = describeFields("demo", z.object({ id: z.string() }), { id: "r1" }, configs);
+    expect(fields).toEqual([
+      {
+        field: "id",
+        kind: "select",
+        label: "Booking",
+        value: "r1",
+        options: [{ value: "r1", label: "r1" }],
+      },
+    ]);
+  });
+
+  it("labels a fixed field from the lookup", () => {
+    const configs: FieldConfigs = { demo: { id: { label: "Booking", fixed: true } } };
+    const fields = describeFields(
+      "demo",
+      z.object({ id: z.string() }),
+      { id: "r1" },
+      configs,
+      {},
+      { options: { id: [{ value: "r1", label: "Okafor, party of 4" }] } }
+    );
+    expect(fields?.[0]?.options).toEqual([{ value: "r1", label: "Okafor, party of 4" }]);
+  });
+});
+
+describe("the configured write tools", () => {
+  it.each([
+    "create_reservation",
+    "modify_reservation",
+    "cancel_reservation",
+    "seat_reservation",
+    "mark_no_show",
+    "seat_walk_in",
+    "update_table_status",
+    "approve_autopilot_move",
+  ])("%s has a field for every input it offers", (name) => {
+    const shape = Object.fromEntries(
+      [
+        "reservationId",
+        "guestName",
+        "date",
+        "startTime",
+        "endTime",
+        "partySize",
+        "tableId",
+        "table",
+        "notes",
+        "note",
+        "reason",
+        "status",
+        "party",
+        "to",
+      ].map((key) => [key, z.any()])
+    );
+    const fields = describeFields(name, z.object(shape), {});
+    expect(fields?.length).toBeGreaterThan(0);
+    expect(fields?.some((f) => f.field === "venueId")).toBe(false);
+  });
+});
+
 describe("fieldErrorsOf", () => {
   it("maps zod issues to the first message per top-level field", () => {
     const parsed = schema.safeParse({ guestName: 3, partySize: "x", status: "DIRTY" });

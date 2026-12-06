@@ -902,27 +902,76 @@ describe("createAgentTools", () => {
   });
 
   describe("modify_reservation", () => {
-    it("calls api.reservations.update with id and changed fields", async () => {
-      const mockUpdated = { id: "r1", startTime: "20:00", partySize: 6 };
+    // 23:30-01:00 in Los Angeles on 2026-12-05: already the 6th in UTC.
+    const BOOKED = {
+      id: "r1",
+      venueId: "v1",
+      status: "CONFIRMED",
+      startTime: "2026-12-06T07:30:00.000Z",
+      endTime: "2026-12-06T09:00:00.000Z",
+      tableId: "t1",
+      partySize: 4,
+      notes: null,
+    };
+
+    beforeEach(() => {
+      api.reservations.get.mockResolvedValue(BOOKED);
+    });
+
+    it("sends only what changed, with times as venue-local instants", async () => {
+      const mockUpdated = { id: "r1", partySize: 6 };
       api.reservations.update.mockResolvedValue(mockUpdated);
+      const input = { reservationId: "r1", startTime: "20:00", endTime: "21:30", partySize: 6 };
+      const tools = createConfirmedTools("modify_reservation", input, "America/Los_Angeles");
 
-      const tools = createConfirmedTools("modify_reservation", {
-        reservationId: "r1",
-        startTime: "20:00",
-        partySize: 6,
-      });
-      const modifyReservationTool = tools.modify_reservation;
-      if (!modifyReservationTool) throw new Error("expected modify_reservation tool");
-      const result = await modifyReservationTool.execute!(
-        { reservationId: "r1", startTime: "20:00", partySize: 6 },
-        toolCtx
-      );
+      const result = await tools.modify_reservation!.execute!(input, toolCtx);
 
+      // No date given: the booking keeps its venue-local date (the 5th, not UTC's 6th).
       expect(api.reservations.update).toHaveBeenCalledWith("r1", {
-        startTime: "20:00",
+        startTime: "2026-12-06T04:00:00.000Z",
+        endTime: "2026-12-06T05:30:00.000Z",
         partySize: 6,
       });
       expect(result).toEqual({ reservation: mockUpdated });
+    });
+
+    it("does not resend the values the proposal prefilled unchanged", async () => {
+      api.reservations.update.mockResolvedValue({ id: "r1" });
+      const input = {
+        reservationId: "r1",
+        date: "2026-12-05",
+        startTime: "23:30",
+        endTime: "01:00",
+        partySize: 4,
+        tableId: "t1",
+        notes: "Window please",
+      };
+      const tools = createConfirmedTools("modify_reservation", input, "America/Los_Angeles");
+
+      await tools.modify_reservation!.execute!(input, toolCtx);
+
+      expect(api.reservations.update).toHaveBeenCalledWith("r1", { notes: "Window please" });
+    });
+
+    it("refuses a booking from another venue and writes nothing", async () => {
+      api.reservations.get.mockResolvedValue({ ...BOOKED, venueId: "v2" });
+      const input = { reservationId: "r1", partySize: 6 };
+      const tools = createConfirmedTools("modify_reservation", input);
+
+      const result = await tools.modify_reservation!.execute!(input, toolCtx);
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/isn't at this venue/) });
+      expect(api.reservations.update).not.toHaveBeenCalled();
+    });
+
+    it("refuses a time it can't read rather than sending it", async () => {
+      const input = { reservationId: "r1", startTime: "late" };
+      const tools = createConfirmedTools("modify_reservation", input);
+
+      const result = await tools.modify_reservation!.execute!(input, toolCtx);
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/can't be read/) });
+      expect(api.reservations.update).not.toHaveBeenCalled();
     });
 
     it("returns error on failure", async () => {
@@ -958,6 +1007,10 @@ describe("createAgentTools", () => {
   });
 
   describe("cancel_reservation", () => {
+    beforeEach(() => {
+      api.reservations.get.mockResolvedValue({ id: "r1", venueId: "v1", status: "CONFIRMED" });
+    });
+
     it("calls api.reservations.cancel with id", async () => {
       const mockCancelled = { id: "r1", status: "CANCELLED" };
       api.reservations.cancel.mockResolvedValue(mockCancelled);
@@ -1057,6 +1110,10 @@ describe("createAgentTools", () => {
   });
 
   describe("confirmation gate (write tools)", () => {
+    beforeEach(() => {
+      api.reservations.get.mockResolvedValue({ id: "r1", venueId: "v1", status: "CONFIRMED" });
+    });
+
     it("does not call the API for a write tool without a confirmed action", async () => {
       const tools = createAgentTools(log, api as never, { venueId: "v1" });
       const cancelTool = tools.cancel_reservation;

@@ -1,0 +1,158 @@
+import type { FieldOption } from "@mbe/types";
+import type { ProposalContext } from "./gen-field-descriptors.js";
+import { venueReservation } from "./gen-agent-timeline-tools.js";
+import {
+  localTimeIn,
+  resolveTable,
+  todayIn,
+  type ApiClient,
+  type NamedTable,
+} from "./gen-tool-support.js";
+
+/** The reservations API's page-size ceiling; a venue's tables fit in one page. */
+const TABLES_LIMIT = 100;
+
+/** Fields that hold a table's id, per tool. */
+const TABLE_ID_FIELDS: Readonly<Record<string, string>> = {
+  create_reservation: "tableId",
+  modify_reservation: "tableId",
+  seat_walk_in: "tableId",
+};
+/** Fields that hold a table as staff call it (name or number), per tool. */
+const TABLE_REF_FIELDS: Readonly<Record<string, string>> = {
+  update_table_status: "table",
+  seat_reservation: "table",
+};
+/** Tools that act on one existing booking. */
+const BOOKING_TOOLS: ReadonlySet<string> = new Set([
+  "modify_reservation",
+  "cancel_reservation",
+  "seat_reservation",
+  "mark_no_show",
+]);
+
+type Booking = Awaited<ReturnType<ApiClient["reservations"]["get"]>>;
+
+export type DescribeProposal = (
+  toolName: string,
+  input: unknown
+) => Promise<ProposalContext | undefined>;
+
+/** Each write tool carries the lookup its proposal card needs; the runner calls it, the model never sees it. */
+export function withProposalContext<T extends Record<string, object>>(
+  tools: T,
+  describeProposal: DescribeProposal,
+  writeTools: ReadonlySet<string>
+): T {
+  return Object.fromEntries(
+    Object.entries(tools).map(([name, definition]) => [
+      name,
+      writeTools.has(name) ? { ...definition, describeProposal } : definition,
+    ])
+  ) as T;
+}
+
+/** The result of `lookup`, or undefined when it fails: an unlabelled proposal beats none. */
+async function attempt<T>(lookup: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await lookup();
+  } catch {
+    return undefined; // the write itself checks the venue's tables and bookings again
+  }
+}
+
+async function listTables(api: ApiClient, venueId: string) {
+  return (await api.tables.list({ venueId, limit: TABLES_LIMIT })).data;
+}
+
+/** How staff name a table: its name, else its number. */
+function tableLabel(table: NamedTable): string {
+  return table.name ?? table.tableNumber ?? table.id;
+}
+
+function bookingLabel(booking: Booking, timeZone: string | undefined): string {
+  const time = localTimeIn(booking.startTime, timeZone);
+  return [
+    booking.guestName ?? "Guest",
+    `party of ${booking.partySize}`,
+    ...(time ? [time] : []),
+  ].join(", ");
+}
+
+/** The booking's own values, in the fields a modify proposes, in the venue's time zone. */
+function bookingValues(booking: Booking, timeZone: string | undefined): Record<string, unknown> {
+  const start = new Date(booking.startTime);
+  return {
+    ...(Number.isNaN(start.getTime()) ? {} : { date: todayIn(timeZone, start) }),
+    startTime: localTimeIn(booking.startTime, timeZone),
+    endTime: localTimeIn(booking.endTime, timeZone),
+    partySize: booking.partySize,
+    tableId: booking.tableId,
+    ...(booking.notes ? { notes: booking.notes } : {}),
+  };
+}
+
+function absentFrom(
+  input: Readonly<Record<string, unknown>>,
+  values: Readonly<Record<string, unknown>>
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(values).filter(([key, value]) => input[key] === undefined && value !== undefined)
+  );
+}
+
+/**
+ * Looks up what a write proposal's fields need and the model cannot know: the venue's
+ * tables for a table field, and a booking's own label (and, for a modify, its current
+ * values). A failed lookup yields a plainer proposal, never an error: the write is
+ * still checked when it runs.
+ */
+export function createProposalContext(
+  api: ApiClient,
+  { venueId, timeZone }: { readonly venueId: string | undefined; readonly timeZone?: string }
+): DescribeProposal {
+  return async (toolName, rawInput) => {
+    const idField = TABLE_ID_FIELDS[toolName];
+    const refField = TABLE_REF_FIELDS[toolName];
+    const isBookingTool = BOOKING_TOOLS.has(toolName);
+    if (!venueId || (!idField && !refField && !isBookingTool)) return undefined;
+    const input = (typeof rawInput === "object" && rawInput !== null ? rawInput : {}) as Record<
+      string,
+      unknown
+    >;
+    const options: Record<string, readonly FieldOption[]> = {};
+    let values: Record<string, unknown> = {};
+
+    const tables = idField || refField ? await attempt(() => listTables(api, venueId)) : undefined;
+    if (tables) {
+      if (idField) {
+        options[idField] = tables.map((t) => ({ value: t.id, label: tableLabel(t) }));
+      }
+      if (refField) {
+        options[refField] = tables.map((t) => ({ value: tableLabel(t), label: tableLabel(t) }));
+        const ref = input[refField];
+        const resolved = typeof ref === "string" ? resolveTable(tables, ref) : undefined;
+        if (resolved && "table" in resolved) values[refField] = tableLabel(resolved.table);
+      }
+    }
+
+    const reservationId = input["reservationId"];
+    const found =
+      isBookingTool && typeof reservationId === "string" && reservationId !== ""
+        ? await attempt(() => venueReservation(api, venueId, reservationId))
+        : undefined;
+    if (found && "reservation" in found) {
+      options["reservationId"] = [
+        { value: String(reservationId), label: bookingLabel(found.reservation, timeZone) },
+      ];
+      if (toolName === "modify_reservation") {
+        values = { ...values, ...absentFrom(input, bookingValues(found.reservation, timeZone)) };
+      }
+    }
+
+    return {
+      ...(Object.keys(options).length > 0 ? { options } : {}),
+      ...(Object.keys(values).length > 0 ? { values } : {}),
+    };
+  };
+}

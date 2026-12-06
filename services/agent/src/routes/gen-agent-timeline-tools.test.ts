@@ -306,7 +306,41 @@ describe("timeline chat tools", () => {
     });
   });
 
+  describe("a booking that can't be cancelled or marked", () => {
+    it("refuses to cancel a booking from another venue and writes nothing", async () => {
+      api.reservations.get.mockResolvedValue(reservation({ venueId: "v2" }));
+
+      const result = await run("cancel_reservation", { reservationId: "r1", reason: "other" });
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/isn't at this venue/) });
+      expect(api.reservations.cancel).not.toHaveBeenCalled();
+      expect(api.reservations.cancelWithReason).not.toHaveBeenCalled();
+    });
+
+    it("refuses to cancel a booking that is already cancelled", async () => {
+      api.reservations.get.mockResolvedValue(reservation({ status: "CANCELLED" }));
+
+      const result = await run("cancel_reservation", { reservationId: "r1" });
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/already cancelled/) });
+      expect(api.reservations.cancel).not.toHaveBeenCalled();
+    });
+
+    it("refuses to mark a cancelled booking a no-show", async () => {
+      api.reservations.get.mockResolvedValue(reservation({ status: "CANCELLED" }));
+
+      const result = await run("mark_no_show", { reservationId: "r1" });
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/already cancelled/) });
+      expect(api.reservations.markNoShow).not.toHaveBeenCalled();
+    });
+  });
+
   describe("cancel_reservation with a reason", () => {
+    beforeEach(() => {
+      api.reservations.get.mockResolvedValue(reservation());
+    });
+
     it("records the reason and note the user gave", async () => {
       api.reservations.cancelWithReason.mockResolvedValue(reservation({ status: "CANCELLED" }));
 

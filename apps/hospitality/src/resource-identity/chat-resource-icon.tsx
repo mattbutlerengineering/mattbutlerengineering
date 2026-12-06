@@ -6,6 +6,12 @@ import { ResourceChip } from "./ResourceChip.js";
 const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   create_reservation: "reservation",
   update_table_status: "table",
+  modify_reservation: "reservation",
+  cancel_reservation: "reservation",
+  seat_reservation: "reservation",
+  mark_no_show: "reservation",
+  seat_walk_in: "reservation",
+  approve_autopilot_move: "table",
   lookup_reservation: "reservation",
   list_today_reservations: "reservation",
   get_table_status: "table",
