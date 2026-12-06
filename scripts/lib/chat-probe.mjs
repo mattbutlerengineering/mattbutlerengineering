@@ -210,11 +210,13 @@ export function classifyReply(probe, reply) {
     if (match) failures.push({ code, detail: match[0].trim().slice(0, 120) });
   }
 
-  const hasElement = reply.events.some((e) => e?.type === "element");
+  // A resource_card (read-tool result, gen-runner.ts) is the rendered view, and the model
+  // adds no text alongside it, so it counts as an element and as content.
+  const hasElement = reply.events.some((e) => e?.type === "element" || e?.type === "resource_card");
   const hasConfirm = reply.events.some((e) => e?.type === "action_request");
 
   if (replyText.trim() === "" && !hasElement && !hasConfirm) {
-    failures.push({ code: "empty-reply", detail: "no text, element or confirmation" });
+    failures.push({ code: "empty-reply", detail: "no text, element, card or confirmation" });
   }
   if (probe.expect === "element" && !hasElement) {
     failures.push({ code: "missing-element", detail: "expected a rendered element" });
