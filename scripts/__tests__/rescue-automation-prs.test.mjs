@@ -23,6 +23,8 @@ import {
   selectPrsNeedingTierLabel,
   runTierLabelPass,
   MAX_TIER_LABEL_DISPATCHES,
+  selectedPasses,
+  ALL_PASSES,
 } from "../rescue-automation-prs.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -815,9 +817,10 @@ describe("runTierLabelPass", () => {
     const body = SOURCE.match(
       /export async function runTierLabelPass\([\s\S]*?\n {2}return \{ dispatched \};\n\}/
     )?.[0];
-    const wiring = SOURCE.match(
-      /const tierLabels = await runTierLabelPass\(\{[\s\S]*?\n {2}\}\);/
-    )?.[0];
+    // Anchored at the call, not at `const tierLabels =`: the pass-selection
+    // ternary in front of it names the pass ("tier-labels"), which would trip
+    // the /labels/ assertion below without being a `gh` call at all.
+    const wiring = SOURCE.match(/await runTierLabelPass\(\{[\s\S]*?\n {6}\}\);/)?.[0];
 
     expect(body).toBeTruthy();
     expect(wiring).toBeTruthy();
@@ -830,5 +833,53 @@ describe("runTierLabelPass", () => {
     // The only two `gh` verb pairs the wiring may use.
     expect(wiring).toMatch(/"pr", "list"/);
     expect(wiring).toMatch(/"workflow", "run", "tier-classifier\.yml"/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Pass selection (#10950): the tier-label fallback needs a cadence the other
+// passes must not share, because `runRescue`'s `update-branch` spends a CI run
+// per rescued PR.
+// ---------------------------------------------------------------------------
+
+describe("selectedPasses", () => {
+  it("runs every pass when --only is absent, so the cron keeps its behaviour", () => {
+    expect(selectedPasses([])).toEqual(new Set(ALL_PASSES));
+    expect([...ALL_PASSES]).toEqual(["rescue", "conductor", "gate-missing", "tier-labels"]);
+  });
+
+  it("narrows to one named pass", () => {
+    expect(selectedPasses(["--only=tier-labels"])).toEqual(new Set(["tier-labels"]));
+  });
+
+  it("accepts a comma-separated list", () => {
+    expect(selectedPasses(["--only=tier-labels,gate-missing"])).toEqual(
+      new Set(["tier-labels", "gate-missing"])
+    );
+  });
+
+  it("ignores unrelated argv entries such as --dry-run", () => {
+    expect(selectedPasses(["--dry-run", "--only=conductor"])).toEqual(new Set(["conductor"]));
+  });
+
+  it("throws on an unknown pass name rather than silently running nothing", () => {
+    expect(() => selectedPasses(["--only=tier-label"])).toThrow(/unknown pass "tier-label"/);
+  });
+
+  it("throws on an empty --only rather than treating it as every pass", () => {
+    expect(() => selectedPasses(["--only="])).toThrow(/--only needs at least one pass/);
+  });
+});
+
+describe("pass-selection CLI wiring", () => {
+  it("gates each pass on the selection and runs the tier pass under workflow_run", () => {
+    expect(SOURCE).toContain("selectedPasses(process.argv)");
+    const workflow = readFileSync(
+      resolve(__dirname, "../../.github/workflows/automation-pr-rescue.yml"),
+      "utf8"
+    );
+    // The cron keeps every pass; the per-CI trigger runs only the tier fallback.
+    expect(workflow).toContain("--only=tier-labels");
+    expect(workflow).toMatch(/workflow_run:/);
   });
 });
