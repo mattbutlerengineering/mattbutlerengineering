@@ -1,6 +1,146 @@
 {
-  "generatedAt": "2026-12-05T17:36:06.000Z",
+  "generatedAt": "2026-12-06T15:32:50.000Z",
   "features": [
+    {
+      "slug": "chat-resources-as-generative-ui-11022",
+      "title": "chat resources as generative UI",
+      "trackingIssue": 11022,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-05T19:40:47.000Z",
+      "lastMergedAt": "2026-12-06T15:32:50.000Z",
+      "wallClockHours": 20.8,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 11011,
+          "title": "[Feature] chat resources as generative UI [1/11]: field descriptor contract and one action_request type",
+          "prs": [
+            {
+              "number": 11026,
+              "title": "feat(types): field descriptor contract and one action_request type (mbe-feature-drain #11011)",
+              "mergedAt": "2026-12-05T19:40:47.000Z",
+              "mergeCommit": "558a6f793e4020b3281361acf993b45ad67d5009",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11012,
+          "title": "[Feature] chat resources as generative UI [2/11]: rialto field widgets per field kind",
+          "prs": [
+            {
+              "number": 11029,
+              "title": "feat(rialto): one chat field widget per field kind (mbe-feature-drain #11012)",
+              "mergedAt": "2026-12-06T01:05:29.000Z",
+              "mergeCommit": "4adbdb28e74aad3ff9af6135fbd2243d1720179c",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11013,
+          "title": "[Feature] chat resources as generative UI [3/11]: rialto ProposalCard and ResourceCard",
+          "prs": [
+            {
+              "number": 11042,
+              "title": "feat(rialto): chat ProposalCard and ResourceCard",
+              "mergedAt": "2026-12-06T01:38:18.000Z",
+              "mergeCommit": "30d5b65ff1dde6a97e68341026806ed9a2417802",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11014,
+          "title": "[Feature] chat resources as generative UI [4/11]: send field descriptors and re-validate edited confirm input",
+          "prs": [
+            {
+              "number": 11030,
+              "title": "feat(agent): field descriptors on action_request and per-field errors (mbe-feature-drain #11014)",
+              "mergedAt": "2026-12-05T20:48:19.000Z",
+              "mergeCommit": "a120700e334bee969fe981b38ab8e578fc87bc51",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11015,
+          "title": "[Feature] chat resources as generative UI [5/11]: ChatPanel renders ProposalCard and ResourceCard",
+          "prs": [
+            {
+              "number": 11048,
+              "title": "feat(rialto): ChatPanel renders ProposalCard and ResourceCard",
+              "mergedAt": "2026-12-06T06:07:16.000Z",
+              "mergeCommit": "d4be700cba139bd2555a72cef8f187fdb70edc2a",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11017,
+          "title": "[Feature] chat resources as generative UI [7/11]: guest proposal and resource cards",
+          "prs": [
+            {
+              "number": 11089,
+              "title": "feat(agent): guest and deposit reads render as resource cards (chat generative UI 7/11)",
+              "mergedAt": "2026-12-06T15:32:50.000Z",
+              "mergeCommit": "57bc7c56ec5cf7e632ab0eda1c34def77094c6d9",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11019,
+          "title": "[Feature] chat resources as generative UI [9/11]: hours and closures proposal and resource cards",
+          "prs": [
+            {
+              "number": 11062,
+              "title": "feat(agent): field descriptors and stickers for hours and closure writes",
+              "mergedAt": "2026-12-06T06:30:12.000Z",
+              "mergeCommit": "9f0c337f808f6267b3d3fe6f87108ab7464cce5c",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11020,
+          "title": "[Feature] chat resources as generative UI [10/11]: tonight's availability proposal and resource cards",
+          "prs": [
+            {
+              "number": 11090,
+              "title": "feat(agent): list_tonight_changes shows as a resource card (chat generative UI 10/11)",
+              "mergedAt": "2026-12-06T14:18:48.000Z",
+              "mergeCommit": "5b0bbc642d8f94f79b84374c3811133216fae36f",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11021,
+          "title": "[Feature] chat resources as generative UI [11/11]: venue settings and floor plan proposal and resource cards",
+          "prs": [
+            {
+              "number": 11091,
+              "title": "feat(agent): venue settings and floor plan reads render as resource cards (chat generative UI 11/11)",
+              "mergedAt": "2026-12-06T15:19:15.000Z",
+              "mergeCommit": "92ee471426fc15a72050475daf5436798b64c953",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "chat-reservation-replies-close-the-three-open-i18n-and-accuracy-gaps-10983",
       "title": "Chat reservation replies: close the three open i18n and accuracy gaps",
