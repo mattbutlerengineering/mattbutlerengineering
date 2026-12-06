@@ -10,6 +10,11 @@ const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   notify_waitlist_party: "waitlist",
   seat_waitlist_party: "waitlist",
   remove_from_waitlist: "waitlist",
+  set_regular_hours: "regularHours",
+  set_special_hours: "specialHours",
+  close_dates: "closure",
+  close_repeating_days: "closure",
+  reopen_closure: "closure",
 };
 
 /** The sticker on a chat proposal or resource card. */
