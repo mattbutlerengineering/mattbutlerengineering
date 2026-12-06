@@ -6,6 +6,11 @@ import { ResourceChip } from "./ResourceChip.js";
 const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   create_reservation: "reservation",
   update_table_status: "table",
+  set_regular_hours: "regularHours",
+  set_special_hours: "specialHours",
+  close_dates: "closure",
+  close_repeating_days: "closure",
+  reopen_closure: "closure",
 };
 
 /** The sticker on a chat proposal or resource card. */
