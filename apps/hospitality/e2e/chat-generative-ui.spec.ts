@@ -48,6 +48,8 @@ async function mockAgent(page: Page): Promise<AgentRequest[]> {
             { type: "text", content: "Maria is in the guest book." }
           )
         : ndjson(
+            { type: "tool_status", tool: "get_venue_settings", status: "running" },
+            { type: "tool_status", tool: "get_venue_settings", status: "complete" },
             { type: "text", content: "Here is what I would add." },
             {
               type: "resource_card",
@@ -69,13 +71,17 @@ async function mockAgent(page: Page): Promise<AgentRequest[]> {
   return requests;
 }
 
-/** Every request that is not a GET and not the agent stream: the chat must make none. */
-function recordOtherWrites(page: Page): string[] {
+const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/**
+ * Mutating requests to the REST API (`/api/v1/`) from now on: the chat must make none. Attach it
+ * after the page has booted, so boot-time POSTs (token refresh, analytics) are not counted.
+ */
+function recordApiWrites(page: Page): string[] {
   const writes: string[] = [];
   page.context().on("request", (request) => {
-    if (request.method() === "GET") return;
     const { pathname } = new URL(request.url());
-    if (pathname.endsWith("/api/gen/agent")) return;
+    if (!MUTATING.has(request.method()) || !pathname.includes("/api/v1/")) return;
     writes.push(`${request.method()} ${pathname}`);
   });
   return writes;
@@ -101,8 +107,8 @@ test.describe("Chat generative-UI cards", () => {
     mockedPage: page,
   }) => {
     const requests = await mockAgent(page);
-    const otherWrites = recordOtherWrites(page);
     await startChat(page);
+    const apiWrites = recordApiWrites(page);
 
     await tellTheChat(page, "Add Maria Garcia to the guest book");
 
@@ -127,8 +133,10 @@ test.describe("Chat generative-UI cards", () => {
     });
 
     // Saved: the same title is now a read-only card showing the edited value, with no inputs.
+    // `proposalCard` is a lazy locator: it re-resolves on every assertion, so once the proposal
+    // unmounts it finds the saved card that replaced it. A count of 1 would also be true of the
+    // old proposal, so the assertions below (no Confirm, no inputs, edited value) carry the proof.
     const saved = proposalCard(page);
-    await expect(saved).toHaveCount(1);
     await expect(saved.getByRole("button", { name: "Confirm action" })).toHaveCount(0);
     await expect(saved.getByRole("textbox")).toHaveCount(0);
     await expect(saved.getByText("555 0142", { exact: true })).toBeVisible();
@@ -137,7 +145,7 @@ test.describe("Chat generative-UI cards", () => {
     await expect(page).toHaveURL(/\/chat$/);
 
     // The chat itself writes nothing: the confirm goes through the agent stream only.
-    expect(otherWrites).toEqual([]);
+    expect(apiWrites).toEqual([]);
   });
 
   test("cancelling a proposal sends no confirm and leaves no saved card", async ({
