@@ -322,9 +322,50 @@ function depositCard(output: Record<string, unknown>): ReadCard | undefined {
   return { title: "Deposit", fields };
 }
 
+/** Waiting parties shown on one card; the rest are counted, not listed. */
+const WAITLIST_CARD_LIMIT = 10;
+
+/** One party as staff would say it. Allowlist: name, size, wait, joined time; never a phone number. */
+function waitlistDetail(p: Record<string, unknown>): string {
+  const parts = [
+    typeof p.partySize === "number" ? `Party of ${p.partySize}` : undefined,
+    p.status === "notified"
+      ? "table ready"
+      : typeof p.quotedWaitMinutes === "number"
+        ? `about ${p.quotedWaitMinutes} min`
+        : undefined,
+    typeof p.joinedAt === "string" ? `joined ${p.joinedAt}` : undefined,
+  ];
+  return parts.filter((part): part is string => part !== undefined).join(", ") || "Waiting";
+}
+
+function waitlistCard(output: Record<string, unknown>): ReadCard | undefined {
+  const parties = records(output.parties);
+  if (!parties) return undefined;
+  if (parties.length === 0) {
+    return {
+      title: "Waitlist",
+      fields: [textField("parties", "Waitlist", "Nobody is waiting")],
+    };
+  }
+  const fields = parties
+    .slice(0, WAITLIST_CARD_LIMIT)
+    .map((p, i) =>
+      textField(
+        `party-${i}`,
+        typeof p.guestName === "string" && p.guestName !== "" ? p.guestName : "Guest",
+        waitlistDetail(p)
+      )
+    );
+  const more = parties.length - WAITLIST_CARD_LIMIT;
+  if (more > 0) fields.push(textField("more", "More", `${more} more waiting`));
+  return { title: "Waitlist", fields };
+}
+
 /** Read tools whose result renders as a resource card. A tool absent here keeps its model-composed view. */
 const READ_TOOL_CARDS: Readonly<Record<string, CardBuilder>> = {
   list_tonight_changes: tonightChangesCard,
+  list_waitlist: waitlistCard,
   get_venue_settings: venueSettingsCard,
   list_floor_plans: floorPlansCard,
   lookup_reservation: reservationsCard,
