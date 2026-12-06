@@ -3,13 +3,14 @@ import { Elements, CardElement, useStripe, useElements } from "@stripe/react-str
 // "/pure" does not inject js.stripe.com on import; only loadStripe() does, at the payment step.
 import { loadStripe } from "@stripe/stripe-js/pure";
 import type { Stripe } from "@stripe/stripe-js";
-import { ApiClientError, type createApiClient } from "@mbe/api-client";
+import type { createApiClient } from "@mbe/api-client";
 import { Button, Alert, Text } from "@mattbutlerengineering/rialto";
 import type { DepositConfig } from "@mbe/types";
 import { quoteDeposit } from "@mbe/cancellation-policy";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { useDepositCancellationTerms } from "./formatDepositCancellationTerms.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./PaymentStep.module.css";
 
 export type BookingWidgetApiClient = ReturnType<typeof createApiClient>;
@@ -88,13 +89,7 @@ function CardForm({
         onSuccess(result.paymentIntent.id);
       }
     } catch (err) {
-      const message =
-        err instanceof ApiClientError
-          ? err.problemDetails.detail
-          : err instanceof Error
-            ? err.message
-            : t("bookingWidget.payment.failed");
-      setError(message);
+      setError(describeApiError(err, t).detail);
     } finally {
       setIsProcessing(false);
     }
