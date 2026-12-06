@@ -19,6 +19,8 @@ export interface ProposalCardProps {
   formError?: string;
   /** True while the confirmed write is in flight. */
   pending?: boolean;
+  /** False shows the fields read-only (a single-record action such as reopening); Confirm and Cancel stay. Default true. */
+  editable?: boolean;
 }
 
 function valuesOf(
@@ -49,7 +51,7 @@ function formErrorsOf(
  * keyed by field, so give each proposal its own `key`.
  */
 export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function ProposalCard(
-  { title, fields, onConfirm, onCancel, icon, errors, formError, pending = false },
+  { title, fields, onConfirm, onCancel, icon, errors, formError, pending = false, editable = true },
   ref
 ) {
   const { messages: t } = useRialtoLocale();
@@ -74,26 +76,36 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
   return (
     <section ref={ref} className={styles.card} aria-labelledby={titleId}>
       <CardHeader titleId={titleId} title={title} icon={icon} />
-      <fieldset className={styles.controls} disabled={pending}>
-        {fields.map((descriptor) => {
-          const { field } = descriptor;
-          return (
-            <FieldWidget
-              key={field}
-              mode="edit"
-              descriptor={{
-                ...descriptor,
-                value: field in edits ? edits[field] : descriptor.value,
-                error: errors?.[field] ?? descriptor.error,
-              }}
-              onChange={(value) => {
-                submitted.current = false;
-                setEdits((current) => ({ ...current, [field]: value }));
-              }}
-            />
-          );
-        })}
-      </fieldset>
+      {editable ? (
+        <fieldset className={styles.controls} disabled={pending}>
+          {fields.map((descriptor) => {
+            const { field } = descriptor;
+            return (
+              <FieldWidget
+                key={field}
+                mode="edit"
+                descriptor={{
+                  ...descriptor,
+                  value: field in edits ? edits[field] : descriptor.value,
+                  error: errors?.[field] ?? descriptor.error,
+                }}
+                onChange={(value) => {
+                  submitted.current = false;
+                  setEdits((current) => ({ ...current, [field]: value }));
+                }}
+              />
+            );
+          })}
+        </fieldset>
+      ) : (
+        fields.length > 0 && (
+          <dl className={styles.fields}>
+            {fields.map((descriptor) => (
+              <FieldWidget key={descriptor.field} mode="read" descriptor={descriptor} />
+            ))}
+          </dl>
+        )
+      )}
       {formErrors.length > 0 && (
         <div className={styles.formErrors} role="alert">
           {formErrors.map((message, i) => (
