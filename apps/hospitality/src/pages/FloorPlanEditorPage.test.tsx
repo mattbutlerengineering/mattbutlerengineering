@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { identityOf } from "../resource-identity/registry.js";
+import { ERROR_COPY } from "../lib/describe-api-error.js";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -867,7 +868,7 @@ describe("FloorPlanEditorPage", () => {
       renderPage();
 
       fireEvent.click(await screen.findByText("Pick tile for Patio"));
-      await waitFor(() => expect(screen.getByText("Floor save failed")).toBeDefined());
+      await waitFor(() => expect(screen.getByText(ERROR_COPY.unknown.detail)).toBeDefined());
       // The editor stays usable — this is an inline banner, not a replaced page.
       expect(screen.getByTestId("floor-plan-canvas")).toBeDefined();
     });
@@ -903,7 +904,7 @@ describe("FloorPlanEditorPage", () => {
       renderPage();
 
       fireEvent.click(await screen.findByText("Pick marble for room"));
-      await waitFor(() => expect(screen.getByText("Plan floor save failed")).toBeDefined());
+      await waitFor(() => expect(screen.getByText(ERROR_COPY.unknown.detail)).toBeDefined());
       expect(screen.getByTestId("floor-plan-canvas")).toBeDefined();
     });
 
@@ -1089,7 +1090,7 @@ describe("FloorPlanEditorPage", () => {
       fireEvent.click(within(dialog).getByText("Delete"));
 
       await waitFor(() => {
-        expect(screen.getByText("Delete failed")).toBeDefined();
+        expect(screen.getByText(ERROR_COPY.unknown.detail)).toBeDefined();
       });
     });
 
@@ -1103,7 +1104,7 @@ describe("FloorPlanEditorPage", () => {
       fireEvent.click(screen.getByText("Set as Active"));
 
       await waitFor(() => {
-        expect(screen.getByText("Activate failed")).toBeDefined();
+        expect(screen.getByText(ERROR_COPY.unknown.detail)).toBeDefined();
       });
     });
 
@@ -1131,7 +1132,7 @@ describe("FloorPlanEditorPage", () => {
 
       // (a) Error must be surfaced to the user
       await waitFor(() => {
-        expect(screen.getByText("Connection refused")).toBeDefined();
+        expect(screen.getByText(ERROR_COPY.unknown.detail)).toBeDefined();
       });
 
       // (b) Floor plan canvas must still be visible — layout changes not silently lost
@@ -1314,7 +1315,7 @@ describe("FloorPlanEditorPage", () => {
       expect(positionOf(200, 300)).toBeDefined();
 
       fireEvent.click(await screen.findByText("Save Changes"));
-      await screen.findByText("Connection refused");
+      await screen.findByText(ERROR_COPY.unknown.detail);
 
       expect(positionOf(100, 200)).toBeDefined();
     });
@@ -1373,7 +1374,7 @@ describe("FloorPlanEditorPage", () => {
       renderPage();
 
       fireEvent.click(await screen.findByText("Set as Active"));
-      await screen.findByText("Activate failed");
+      await screen.findByText(ERROR_COPY.unknown.detail);
 
       await selectAndMove("table-a");
 
@@ -1386,11 +1387,11 @@ describe("FloorPlanEditorPage", () => {
       renderPage();
 
       fireEvent.click(await screen.findByText("Set as Active"));
-      await screen.findByText("Activate failed");
+      await screen.findByText(ERROR_COPY.unknown.detail);
 
       fireEvent.click(screen.getByText("Retry"));
 
-      await waitFor(() => expect(screen.queryByText("Activate failed")).toBeNull());
+      await waitFor(() => expect(screen.queryByText(ERROR_COPY.unknown.detail)).toBeNull());
     });
   });
 });

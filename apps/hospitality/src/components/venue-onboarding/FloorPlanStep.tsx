@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, Button, ConfirmDialog } from "@mattbutlerengineering/rialto";
+import { ApiClientError } from "@mbe/api-client";
 import type { CreateTableRequest } from "@mbe/types";
 import { FloorPlanCanvas, AddTableDialog } from "../floor-plan/index.js";
 import { TemplateMiniPreview } from "../floor-plan/TemplateMiniPreview.js";
@@ -121,7 +122,13 @@ export function FloorPlanStep({
   const handleAddTableSubmit = useCallback(
     async (request: CreateTableRequest) => {
       if (findDuplicateName(draft.tables, request.name)) {
-        throw new Error(DUPLICATE_TABLE_NAME_MESSAGE);
+        // A 409 so the dialog's describeApiError shows this sentence, not the generic one.
+        throw new ApiClientError({
+          type: "about:blank",
+          title: "Conflict",
+          status: 409,
+          detail: DUPLICATE_TABLE_NAME_MESSAGE,
+        });
       }
       onAddTable(request);
       setAddDialogOpen(false);
