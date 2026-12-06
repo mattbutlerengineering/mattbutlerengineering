@@ -246,20 +246,6 @@ describe("buildAgentSystemPrompt", () => {
       expect(line).toMatch(/check_booking_time/);
     });
 
-    it("guests from search_guests as GuestCards, at most five, without private details", () => {
-      const line = lineFor("GuestCards");
-      expect(line).toMatch(/search_guests/);
-      expect(line).toMatch(/at most five/i);
-      expect(line).toMatch(/how many more matched/i);
-      expect(line).toMatch(/never .*email, phone, notes or spend/i);
-    });
-
-    it("maps a guest row's visitCount and riskScore onto the card's visits and risk", () => {
-      const line = lineFor("GuestCards");
-      expect(line).toMatch(/visitCount as visits/);
-      expect(line).toMatch(/riskScore[^.]*as risk/);
-    });
-
     it("a guest's visit history as Timeline", () => {
       expect(lineFor("Timeline")).toMatch(/visit history/i);
     });
@@ -284,34 +270,31 @@ describe("buildAgentSystemPrompt", () => {
       expect(line).toMatch(/sold.out[^.]*Badge/i);
     });
 
-    it("floor plans from list_floor_plans as a DataList with the active plan flagged", () => {
-      const line = prompt.split("\n").find((l) => /list_floor_plans.*as a DataList/.test(l)) ?? "";
-      expect(line).toMatch(/active[^.]*Badge/i);
-    });
-
-    it("closures and the waitlist as a Table", () => {
+    it("closures as a Table", () => {
       const lines = prompt.split("\n").filter((l) => showsAs(l, "Table"));
       expect(lines.some((l) => /list_closures/.test(l))).toBe(true);
-      expect(lines.some((l) => /list_waitlist/.test(l))).toBe(true);
     });
 
-    it("tonight's changes and venue settings as a DataList", () => {
-      const lines = prompt.split("\n").filter((l) => showsAs(l, "DataList"));
-      expect(lines.some((l) => /list_tonight_changes/.test(l))).toBe(true);
-      expect(lines.some((l) => /get_venue_settings/.test(l))).toBe(true);
-    });
-
-    it("a deposit as a Card with a status Badge, never repeating payment details", () => {
-      const line = prompt.split("\n").find((l) => /get_deposit_status.*as a Card/.test(l)) ?? "";
-      expect(line).toMatch(/status[^.]*Badge/i);
-      expect(line).toMatch(/never [^.]*payment or card detail/i);
-    });
-
-    it("lapsing guests from list_lapsing_guests as GuestCards, keeping the privacy rule", () => {
+    // #11065: these reads draw their own read-only card, so the model must not compose a second view.
+    it("leaves the seven card-backed reads to the app's own card", () => {
+      const tools = [
+        "list_tonight_changes",
+        "list_waitlist",
+        "search_guests",
+        "list_lapsing_guests",
+        "get_deposit_status",
+        "get_venue_settings",
+        "list_floor_plans",
+      ];
       const line =
-        prompt.split("\n").find((l) => showsAs(l, "GuestCards") && /list_lapsing_guests/.test(l)) ??
-        "";
-      expect(line).toMatch(/never [^.]*email, phone, notes or spend/i);
+        prompt.split("\n").find((l) => /shows their result as a card by itself/.test(l)) ?? "";
+      for (const tool of tools) expect(line).toContain(tool);
+      expect(line).toMatch(/Never call render_component/);
+      for (const l of prompt.split("\n")) {
+        if (l === line) continue;
+        const names = tools.some((tool) => l.includes(tool));
+        expect(names && /shows? (them |it )?as/.test(l)).toBe(false);
+      }
     });
 
     // A rename in the catalog must fail here, not leave the prompt naming nothing.
