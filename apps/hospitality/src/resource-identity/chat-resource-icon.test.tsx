@@ -17,6 +17,7 @@ describe("chatResourceIcon", () => {
     ["close_dates", "closure"],
     ["close_repeating_days", "closure"],
     ["reopen_closure", "closure"],
+    ["list_tonight_changes", "availability"],
     ["change_tonight_availability", "availability"],
     ["end_tonight_change", "availability"],
     ["undo_availability_change", "availability"],

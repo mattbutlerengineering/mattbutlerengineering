@@ -27,7 +27,7 @@ const WEEKDAY_OPTIONS = {
   Friday: "Friday",
   Saturday: "Saturday",
 } as const;
-const TONIGHT_CHANGE_OPTIONS = {
+export const TONIGHT_CHANGE_OPTIONS = {
   pause_online: "Pause online booking",
   close_early: "Close early",
   stop_window: "Stop a time window",

@@ -224,6 +224,20 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                 </div>
               )}
             </div>
+            {msg.cards?.map((card) => (
+              <div key={card.cardId} className={styles.card}>
+                <ResourceCard
+                  title={card.title}
+                  fields={card.fields}
+                  icon={resourceIcon?.({
+                    actionId: card.cardId,
+                    toolName: card.toolName,
+                    toolInput: {},
+                    fields: card.fields,
+                  })}
+                />
+              </div>
+            ))}
             {saved
               .filter(({ after }) => after === i + 1)
               .map(({ action }) => (
