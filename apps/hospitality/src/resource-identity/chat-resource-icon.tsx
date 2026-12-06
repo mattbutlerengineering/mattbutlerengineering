@@ -22,6 +22,7 @@ const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   search_guests: "guest",
   list_lapsing_guests: "guest",
   get_deposit_status: "deposit",
+  list_waitlist: "waitlist",
   add_to_waitlist: "waitlist",
   notify_waitlist_party: "waitlist",
   seat_waitlist_party: "waitlist",

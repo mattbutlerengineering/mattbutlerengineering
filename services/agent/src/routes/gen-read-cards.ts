@@ -322,6 +322,37 @@ function depositCard(output: Record<string, unknown>): ReadCard | undefined {
   return { title: "Deposit", fields };
 }
 
+const WAITLIST_STATUS_WORDS: Readonly<Record<string, string>> = {
+  waiting: "waiting",
+  notified: "table ready (told)",
+};
+
+/**
+ * One waiting party as the words staff would say. Allowlist: name, party size, quoted wait,
+ * status and join time only. Never a phone number, email or ID.
+ */
+function waitlistCard(output: Record<string, unknown>): ReadCard | undefined {
+  const rows = records(output.parties);
+  if (!rows) return undefined;
+  const fields = rows.map((row, i) => {
+    const parts = [
+      typeof row.partySize === "number" ? `party of ${row.partySize}` : undefined,
+      typeof row.quotedWaitMinutes === "number" ? `quoted ${row.quotedWaitMinutes} min` : undefined,
+      word(WAITLIST_STATUS_WORDS, row.status),
+      typeof row.joinedAt === "string" ? `joined ${row.joinedAt}` : undefined,
+    ];
+    return textField(
+      `party-${i}`,
+      typeof row.guestName === "string" && row.guestName !== "" ? row.guestName : "Party",
+      parts.filter((p): p is string => p !== undefined).join(", ")
+    );
+  });
+  return {
+    title: "Waitlist",
+    fields: fields.length === 0 ? [textField("parties", "Waitlist", "Nobody is waiting")] : fields,
+  };
+}
+
 /** Read tools whose result renders as a resource card. A tool absent here keeps its model-composed view. */
 const READ_TOOL_CARDS: Readonly<Record<string, CardBuilder>> = {
   list_tonight_changes: tonightChangesCard,
@@ -333,6 +364,7 @@ const READ_TOOL_CARDS: Readonly<Record<string, CardBuilder>> = {
   search_guests: searchGuestsCard,
   list_lapsing_guests: lapsingGuestsCard,
   get_deposit_status: depositCard,
+  list_waitlist: waitlistCard,
 };
 
 /** The read-only card for a read tool's result; undefined for an unmapped tool or a failed or malformed result. */

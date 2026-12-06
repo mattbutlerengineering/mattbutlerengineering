@@ -296,6 +296,53 @@ describe("describeReadResult", () => {
     });
   });
 
+  describe("list_waitlist", () => {
+    it("shows each party's size, quoted wait, status and join time, and nothing else", () => {
+      const card = describeReadResult("list_waitlist", {
+        parties: [
+          {
+            guestName: "Ana",
+            partySize: 4,
+            position: 1,
+            quotedWaitMinutes: 20,
+            status: "waiting",
+            joinedAt: "6:05 PM",
+            guestPhone: "+15550100",
+            guestEmail: "ana@example.com",
+          },
+          { guestName: "Bo", partySize: 1, position: 2, quotedWaitMinutes: 5, status: "notified" },
+        ],
+      });
+      expect(card?.title).toBe("Waitlist");
+      expect(card?.fields).toEqual([
+        {
+          field: "party-0",
+          kind: "text",
+          label: "Ana",
+          value: "party of 4, quoted 20 min, waiting, joined 6:05 PM",
+        },
+        {
+          field: "party-1",
+          kind: "text",
+          label: "Bo",
+          value: "party of 1, quoted 5 min, table ready (told)",
+        },
+      ]);
+      expect(JSON.stringify(card)).not.toMatch(/5550100|example\.com/);
+    });
+
+    it("says plainly when nobody is waiting", () => {
+      expect(describeReadResult("list_waitlist", { parties: [] })?.fields).toEqual([
+        { field: "parties", kind: "text", label: "Waitlist", value: "Nobody is waiting" },
+      ]);
+    });
+
+    it("makes no card for a failed or malformed read", () => {
+      expect(describeReadResult("list_waitlist", { error: "Couldn't read" })).toBeUndefined();
+      expect(describeReadResult("list_waitlist", { parties: "x" })).toBeUndefined();
+    });
+  });
+
   it("makes no card for a failed read, an unmapped tool, or a malformed result", () => {
     expect(describeReadResult("list_tonight_changes", { error: "Couldn't read" })).toBeUndefined();
     expect(describeReadResult("list_closures", { changes: [] })).toBeUndefined();
