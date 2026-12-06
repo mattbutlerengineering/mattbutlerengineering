@@ -17,6 +17,13 @@ describe("chatResourceIcon", () => {
     ["close_dates", "closure"],
     ["close_repeating_days", "closure"],
     ["reopen_closure", "closure"],
+    ["change_tonight_availability", "availability"],
+    ["end_tonight_change", "availability"],
+    ["undo_availability_change", "availability"],
+    ["pause_online_booking", "bookingWidget"],
+    ["resume_online_booking", "bookingWidget"],
+    ["pause_tables", "table"],
+    ["resume_tables", "table"],
   ])("draws the %s card with the %s sticker", (toolName, resource) => {
     const { container } = render(<>{chatResourceIcon(action(toolName))}</>);
     expect(container.querySelector("svg")).toHaveAttribute("data-resource", resource);

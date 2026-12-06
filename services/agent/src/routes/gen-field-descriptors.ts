@@ -27,6 +27,13 @@ const WEEKDAY_OPTIONS = {
   Friday: "Friday",
   Saturday: "Saturday",
 } as const;
+const TONIGHT_CHANGE_OPTIONS = {
+  pause_online: "Pause online booking",
+  close_early: "Close early",
+  stop_window: "Stop a time window",
+  block_tables: "Block tables",
+  pacing: "Cap covers per slot",
+} as const;
 const HOURS_FIELDS = {
   opensAt: { kind: "time", label: "Opens" },
   lastSeating: { kind: "time", label: "Last seating" },
@@ -75,6 +82,31 @@ const WRITE_TOOL_FIELDS: FieldConfigs = {
     tableId: { kind: "table", label: "Table" },
     notes: { kind: "longText", label: "Notes" },
   },
+  change_tonight_availability: {
+    change: { label: "Change", options: TONIGHT_CHANGE_OPTIONS },
+    closeAt: { kind: "time", label: "Close at" },
+    from: { kind: "time", label: "From" },
+    to: { kind: "time", label: "To" },
+    service: { label: "Service" },
+    tables: { kind: "tags", label: "Tables" },
+    covers: { kind: "number", label: "Covers per slot" },
+  },
+  end_tonight_change: {
+    change: { label: "Change to end", options: TONIGHT_CHANGE_OPTIONS },
+    from: { kind: "time", label: "Started at" },
+  },
+  // The summary is the staleness token the model copies from list_tonight_changes: shown, never edited.
+  undo_availability_change: { summary: { label: "Change to undo" } },
+  pause_online_booking: {
+    until: { label: "Paused through" },
+    message: { kind: "longText", label: "Message to guests" },
+  },
+  resume_online_booking: {},
+  pause_tables: {
+    tables: { kind: "tags", label: "Tables" },
+    until: { label: "Paused through" },
+  },
+  resume_tables: { tables: { kind: "tags", label: "Tables" } },
   update_table_status: {
     table: { label: "Table" },
     status: {
