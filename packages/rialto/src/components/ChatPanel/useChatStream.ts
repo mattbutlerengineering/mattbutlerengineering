@@ -182,7 +182,7 @@ export function useChatStream({
       const { actionConfirm: _confirmed, ...replayBody } = body;
       // Without the confirmation the server appends, a confirm's messages can end on
       // a reply, which the model would continue. Replay from the last user turn.
-      const lastUser = baseMessages.findLastIndex((m) => m.role === "user");
+      const lastUser = baseMessages.map((m) => m.role).lastIndexOf("user");
       lastRequestRef.current = {
         body: _confirmed
           ? { ...replayBody, messages: baseMessages.slice(0, lastUser + 1).map(toWireMessage) }

@@ -890,6 +890,18 @@
           "required": true
         },
         {
+          "name": "aria-describedby",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Id of external text, such as an error, that describes the checkbox."
+        },
+        {
+          "name": "aria-invalid",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Marks the checkbox as failing validation."
+        },
+        {
           "name": "checked",
           "type": "boolean | undefined",
           "required": false
@@ -1506,6 +1518,18 @@
           "type": "0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined",
           "required": false,
           "description": "First day of the week, 0 (Sunday) … 6. Defaults to the locale, then Monday."
+        },
+        {
+          "name": "hint",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Helper or error text rendered below the field; it describes the input."
+        },
+        {
+          "name": "error",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Marks the field invalid and announces `hint` as an alert."
         },
         {
           "name": "label",
@@ -5588,6 +5612,18 @@
           "type": "string | undefined",
           "required": false,
           "description": "BCP-47 locale for the formatted trigger value and slot labels."
+        },
+        {
+          "name": "hint",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Helper or error text rendered below the field; it describes the input."
+        },
+        {
+          "name": "error",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Marks the field invalid and announces `hint` as an alert."
         },
         {
           "name": "label",
