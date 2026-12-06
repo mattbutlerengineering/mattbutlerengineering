@@ -157,7 +157,14 @@ function depositCard(output: Record<string, unknown>): ReadCard | undefined {
   }
   if (typeof output.refundAmountCents === "number") {
     fields.push(
-      textField("refund", "Owed back to guest", money(output.refundAmountCents, output.currency))
+      textField(
+        "refund",
+        // A refunded status already says it is going back; "Owed back" would read as still unpaid.
+        output.status === "refunded" || output.status === "partial_refunded"
+          ? "Refund"
+          : "Owed back to guest",
+        money(output.refundAmountCents, output.currency)
+      )
     );
   }
   return { title: "Deposit", fields };

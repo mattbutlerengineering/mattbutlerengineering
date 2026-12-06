@@ -114,8 +114,23 @@ describe("describeReadResult", () => {
       expect(card?.fields.map((f) => [f.label, f.value])).toEqual([
         ["Status", "Partially refunded"],
         ["Amount", "$50.00"],
-        ["Owed back to guest", "$20.00"],
+        ["Refund", "$20.00"],
       ]);
+    });
+
+    it.each([
+      ["refunded", "Refund"],
+      ["partial_refunded", "Refund"],
+      ["forfeited", "Owed back to guest"],
+    ])("labels the %s refund amount as %s", (status, label) => {
+      const card = describeReadResult("get_deposit_status", {
+        hasDeposit: true,
+        status,
+        amountCents: 5000,
+        currency: "usd",
+        refundAmountCents: 2000,
+      });
+      expect(card?.fields.at(-1)).toMatchObject({ label, value: "$20.00" });
     });
 
     it("says plainly when there is no deposit", () => {
