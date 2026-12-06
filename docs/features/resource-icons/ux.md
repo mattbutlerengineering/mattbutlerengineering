@@ -132,6 +132,7 @@ Rules:
 - Anchors stay off the semantic hues (error red, warning amber, success olive) and off the accent gold, so an identity color never reads as status or as "selected".
 - Every identity color is a rialto token with a value per theme; the frame stroke and the glyph each meet 3:1 against the chip fill and the surface behind it, in light and dark, and the page tint carries no text (text stays on the primary text tokens).
 - Where hue tints a larger area (page header edge, card edge, table row marker), it is a 4px inline-start border plus the `-muted` fill at low strength, never a flat background; the chip sits inside that area, so shape travels with it.
+- Only rialto `Card` draws the 4px identity edge. Plain elements (services editor cards, Hub rows) keep the chip and `data-identity` and get no edge.
 - Under `prefers-contrast: more` the frame stroke thickens and the muted fill drops; under forced colors the frame keeps its shape in system colors, which is why shape is part of identity.
 - Escalation, if the hide-the-text test confirms a pair (2 or more testers): a fill pattern inside the chip (hatch or dots) for one of the pair. Not used otherwise.
 
