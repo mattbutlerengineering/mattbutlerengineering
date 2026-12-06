@@ -11,8 +11,55 @@ export interface FieldConfig {
 
 export type FieldConfigs = Readonly<Record<string, Readonly<Record<string, FieldConfig>>>>;
 
+const SCOPE_OPTIONS = { whole_venue: "Whole venue", service: "One service" } as const;
+const WEEKDAY_OPTIONS = {
+  Sunday: "Sunday",
+  Monday: "Monday",
+  Tuesday: "Tuesday",
+  Wednesday: "Wednesday",
+  Thursday: "Thursday",
+  Friday: "Friday",
+  Saturday: "Saturday",
+} as const;
+const HOURS_FIELDS = {
+  opensAt: { kind: "time", label: "Opens" },
+  lastSeating: { kind: "time", label: "Last seating" },
+  closesAt: { kind: "time", label: "Closes" },
+} as const;
+
 /** Write tools whose proposals render as editable fields. A tool absent here keeps the text confirm bar. */
 const WRITE_TOOL_FIELDS: FieldConfigs = {
+  set_regular_hours: {
+    service: { label: "Service" },
+    weekdays: { kind: "days", label: "Days", options: WEEKDAY_OPTIONS },
+    ...HOURS_FIELDS,
+  },
+  set_special_hours: {
+    date: { kind: "date", label: "Date" },
+    service: { label: "Service" },
+    ...HOURS_FIELDS,
+  },
+  close_dates: {
+    scope: { label: "Closing", options: SCOPE_OPTIONS },
+    service: { label: "Service" },
+    date: { kind: "date", label: "From" },
+    endDate: { kind: "date", label: "Through" },
+  },
+  close_repeating_days: {
+    scope: { label: "Closing", options: SCOPE_OPTIONS },
+    service: { label: "Service" },
+    weekdays: { kind: "days", label: "Days", options: WEEKDAY_OPTIONS },
+    from: { kind: "date", label: "From" },
+    to: { kind: "date", label: "Through" },
+  },
+  // `readAs` is the staleness token the model copies from list_closures: never shown or edited.
+  reopen_closure: {
+    scope: { label: "Reopening", options: SCOPE_OPTIONS },
+    service: { label: "Service" },
+    from: { kind: "date", label: "From" },
+    to: { label: "Through" },
+    tellCancelledGuests: { kind: "boolean", label: "Tell cancelled guests" },
+  },
   create_reservation: {
     guestName: { label: "Guest" },
     date: { kind: "date", label: "Date" },
