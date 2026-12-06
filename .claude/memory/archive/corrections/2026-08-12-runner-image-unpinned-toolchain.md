@@ -15,3 +15,8 @@ A deploy pipeline that shells out to a tool the runner image ships preinstalled 
 This generalises well beyond Pulumi. The same exposure exists for `terraform`, `aws`, `docker`, and any language toolchain installed via a system package manager. The fix pattern is always the same three parts: pin the version in the workflow, install it explicitly instead of trusting PATH, and add a test that reads the real workflow file and asserts the pin is present and exact. The test is the load-bearing part — a pin with nothing guarding it silently decays back to a float the next time someone edits the workflow.
 
 The pin landed in PR #4118 as a deliberate holding action, not a permanent fix: it freezes the CLI while the `@pulumi/pulumi` Node SDK that `infrastructure/pulumi` actually imports keeps moving forward, so the gap only widens with every future SDK bump.
+
+## Verification 2026-12-05 (monthly review, #10906)
+
+Archived: `.claude/rules/gotchas.md` § Pulumi / R2 state backend holds the rule, and
+`scripts/__tests__/pulumi-cli-pin.test.mjs` pins the case that caused it.

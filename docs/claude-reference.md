@@ -142,7 +142,7 @@ Four `.claude/` directories work together to capture agent learning across sessi
 
 **What reads it:**
 
-- Claude Code loads recent corrections at session start to bias against recurring mistakes
+- No hook loads it at session start; lessons reach sessions once promoted into `gotchas.md`
 
 **Structure:**
 Each file is named `YYYY-MM-DD-<slug>.md` with frontmatter:
@@ -172,7 +172,6 @@ Each file is named `YYYY-MM-DD-<slug>.md` with frontmatter:
 
 **What reads it:**
 
-- Claude Code loads active reflections (< 6 months old) at session start for context
 - Manual review to understand past debugging paths and architecture decisions
 
 **Distinction from memory:** Reflections are the analytical layer. A memory correction is raw ("user said X was wrong"). The reflection synthesizes it ("why that happened, what changed, what prevents recurrence").
