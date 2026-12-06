@@ -43,6 +43,10 @@
   margin-block-start: var(--rialto-space-xs);
 }
 
+.partySizeOther {
+  inline-size: 6rem;
+}
+
 /* Phone and tablet (the sidebar is still beside main at 768): guest info on the first line, the
    table picker and actions wrap onto their own line so nothing scrolls sideways (#10035). */
 @media (max-width: 1024px) {

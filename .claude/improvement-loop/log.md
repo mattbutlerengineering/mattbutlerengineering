@@ -1,62 +1,3 @@
-## 2026-11-19
-
-**queueEfficiency:** composite 0.938 (baseline n/a) — healthy
-**Difficulty distribution:** size:xs:19, size:s:32, size:m:11, size:xl:9, size:l:4
-**Issues filed:** 0
-
-## 2026-11-19 — mbe-ui-quality
-
-- **State:** `state.mjs checkout` exit 0, `source: branch` (`ui-quality/ledger` @ 8d5023b, merged `origin/main` 976679e, 0 conflicts resolved).
-- **Coverage before this fire:** 100% (136/136 reachable rows; 25 hospitality rows `unreachable:auth`).
-- **Routes:** 40 due, 40 captured, 40 audited (all `rialto-web`; marketing and hospitality had no due rows, so both capture runs skipped with "no routes planned"). Unjudged: 0. Dropped tells: 0.
-- **Browser:** resolved (`chromium_headless_shell-1243`). No `blocker: no-browser`.
-- **Mechanical detectors:** 0 findings.
-- **Judge:** all 40 routes judged clean against rubric v1's judged tells (both viewports read per route, 80 screenshots). No agent-built or semantic-a11y tells named.
-- **Calibration stamp:** `stale`. `calibration-status` returned exit 3; the one permitted calibration attempt hit `rate.mjs pairs --calibration` exit 2 — `docs/ui-quality/calibration.json` still has no labelled pairs (Verify-owned, awaiting Matt's one-time labelling of ≥ 10 pairs). Logged, not retried; the re-query returned exit 3 again, so the fire proceeded to rating with the `stale` stamp (agent-built findings stay suppressed by design).
-- **Rating:** 6 pairs judged, `rate.mjs record` → rialto-web 1.67.
-- **Filing:** plan produced **no actions** and 0 seeds. Issues created 0, reopened 0, commented 0. All 37 ledger issues fetched individually — every one closed; 40 `ui-quality`-labelled issues listed (single page, all closed), none unknown to the ledger, so no escalation issue. No rubric migration (all keys at r1, rubric_version 1).
-- **Fix PR:** none — no action carried `fix_pr_candidate`.
-- **P1 SLA:** 0 open `ui-quality:p1` issues; 0 breaches, 0 escalated.
-- **Pipeline bugs:** none. Steps (1)–(6) all ran.
-- **Net:** a clean no-finding fire — nothing new to file, nothing regressed.
-
-## 2026-11-20 — mbe-evening
-
-### Metrics
-
-| Metric                                                  | Value                                                                  | Status          |
-| ------------------------------------------------------- | ---------------------------------------------------------------------- | --------------- |
-| Created (7d, audit+ci-fix)                              | 26                                                                     | -               |
-| Closed (7d, audit+ci-fix)                               | 26                                                                     | -               |
-| Closure Rate                                            | 100%                                                                   | Green           |
-| Time-to-Close                                           | 14.4h                                                                  | Green           |
-| Agent Success                                           | 0/0 (no open has-pr or agent-failed issues)                            | n/a             |
-| CI Pass (main, last 20 runs)                            | 16/16 non-skipped = 100%                                               | Green           |
-| Queue (ready)                                           | 0                                                                      | Green           |
-| Stale (ready >7d)                                       | 0                                                                      | Green           |
-| Blocked (agent-failed)                                  | 0                                                                      | Green           |
-| Skipped (agent-skip)                                    | 0                                                                      | Green           |
-| Reverts (7d)                                            | 0                                                                      | Green           |
-| Daily/7d Spend (attributed, agent-spend sessions.jsonl) | $0 attributed                                                          | -               |
-| Queue-worker cost (metrics/queue-telemetry.jsonl, 7d)   | cost unknown (18 sessions, 2,241,149 tokens, 37 rows with no cost_usd) | unknown, not $0 |
-
-### Patterns
-
-- **implement-queue iteration this run found nothing to do.** 0 `ready` issues, 0 `in-progress` (no other queue session active), 0 `has-pr`, 0 `agent-failed`. Main green (no failed runs in `gh run list --branch main --limit 5`). The sole open PR (#9191, `chore: record production health metrics`) is foreign to this queue — no `Closes #N`, no linked issue carrying an in-progress/has-pr/needs-review/agent-failed/stealable label — so it was left untouched.
-- `node scripts/reconcile-issue-states.mjs check` found exactly one stateless issue, #8691 (`availability: one editor for a date's hours...`). Not promoted: its own body says "Epic-sized on purpose: run `/decompose` on this issue" and "Not labelled `ready`" — a blind worker shouldn't take it as-is.
-- Worktree reaper dry run: 0 worktrees in `.claude/worktrees/` to examine, nothing eligible, nothing retained — clean.
-- 7-day issue throughput is strong (26/26 closed, 14.4h average) and CI on main is fully green — no systemic pattern to flag, no new `meta-improvement` issue filed.
-- Agent-spend attribution shows $0 over 7d from `.claude/agent-spend/sessions.jsonl` (`mbe agent run`/`eval` sessions) despite 47 lines present — worth a human glance if that's unexpected, but out of scope for an automated write-up here. Queue-worker cost is separately unknown (not zero) per the `agentCost` sensor — `cost_usd` was never populated on those 18 sessions' telemetry rows.
-
-### Recommendations
-
-- Nothing actionable from this run — queue is empty and healthy. Consider running `/decompose` on #8691 so it can re-enter the ready pool as right-sized child issues.
-- No change to thresholds or circuit breaker proposed.
-
-### Skipped Issues
-
-0 `agent-skip` issues open — nothing to manually review.
-
 ## 2026-11-20
 
 **queueEfficiency:** composite 0.953 (baseline n/a) — healthy
@@ -1295,3 +1236,51 @@ None (0 agent-skip).
 **Sentry triage:** skipped — `mcp__sentry__whoami` still answers "Authorization Expired"; needs human re-authorization, tracked via #983.
 **Skill proposals:** n/a — Saturday; weekly session-log analysis runs Fridays.
 **Threshold notes:** auto-tuner (inside `verify-fixes.mjs`) found no adjustments needed. 30-day fix-effectiveness over non-skip verifications: 23/33 ≈ 70%, above the 50% floor. Feedback-derived rejection rates are all ≤5% except `sentry` (n=2, too small to be meaningful), well below the 30% loosen-trigger — no threshold changes recommended.
+
+## 2026-12-06 — mbe-evening
+
+### Metrics
+
+| Metric                                       | Value                                                                 | Status                            |
+| -------------------------------------------- | --------------------------------------------------------------------- | --------------------------------- |
+| Created (7d, audit+ci-fix)                   | 41                                                                    | -                                 |
+| Closed (7d, audit+ci-fix)                    | 36                                                                    | -                                 |
+| Closure Rate                                 | 87.8%                                                                 | Green (>80%)                      |
+| Time-to-Close (mean)                         | ~101.8h                                                               | Red (>72h) — see Patterns         |
+| Agent Success (merged/claimed, 7d telemetry) | 92/95 = 96.8%                                                         | Green (>70%)                      |
+| CI Pass (main, last 20 push runs)            | 19/20 = 95.0%                                                         | borderline (at the 95% line)      |
+| Queue (open `ready`)                         | 10                                                                    | Yellow (5-10)                     |
+| Stale (`ready`, by issue age >7d)            | 2 (#9834, #9704 — both precondition-gated by design, not neglected)   | contextual                        |
+| Blocked (`agent-failed`)                     | 0                                                                     | Green                             |
+| Skipped (`agent-skip`)                       | 0                                                                     | Green                             |
+| 7d Spend (attributed, `mbe agent run`)       | $0.37 (1 session)                                                     | Green                             |
+| Queue workers (7d, implement-queue)          | 14 sessions, 1,866,921 tokens, cost unknown (80 rows lack `cost_usd`) | n/a — not estimated, per the rule |
+| Reverts (7d)                                 | 0                                                                     | Green                             |
+| Meta-improvement backlog                     | 377 total, 4 open                                                     | Green                             |
+
+### Patterns
+
+- This evening's implement-queue iteration claimed 2 issues via the `promote` hook (all 10 standing `ready` issues were non-actionable: 6 are a dependency chain blocked on open #11015→#11013/#11014 "chat resources as generative UI", and 3 — #10536, #9834, #9704 — carry explicit human/precondition holds). #11038 (hospitality walk-in focus a11y) merged clean, reviewed 9/10. #11033 (chat-probe empty-reply regression) was flagged twice by the Owner's own review over a write-duplication risk the first fix missed; retry exhausted per policy, now `needs-review` and left for a human — the Owner is actively reviewing PRs in this repo in near-real-time tonight.
+- Time-to-close is pulled red almost entirely by long-lived precondition-gated issues (#9834 waiting on a 28-run green-CI streak, #9704 on a 14-day post-cutover window, #10536 needing manual root-cause review), not by agent throughput: telemetry shows 92 of 95 issues claimed this week were merged, most same-day.
+- CI pass rate on main sits exactly at the 95% threshold (1 red run in the last 20 push runs this week) — worth a glance, not yet a pattern.
+- #10536 (`queueEfficiency.review_coverage_trend` regression) is still open and `blocked`; per 2026-12-05's log entries its root-cause fix (#10564) already merged and the metric already recovered above baseline — this is the next `optimize-implement-queue` run's to verify and close if still true.
+
+### Recommendations
+
+- No new meta-improvement issue: nothing here is a fresh 3+ day pattern — #10536 is already tracked and awaiting the next optimize-implement-queue verification pass.
+- Nothing to auto-retry (`agent-failed` count is 0).
+
+### Skipped Issues
+
+0 skipped after max retries.
+
+## 2026-12-06
+
+**queueEfficiency:** composite 0.933 (baseline n/a) — healthy
+**Difficulty distribution:** size:m:19, size:l:11, size:s:46, size:xs:31, size:xl:3
+**Issues filed:** 0
+**review_coverage watch:** 0.591 (n=110), still above #10536's 0.583 recovery floor but sliding back down from Dec 5's 0.676 (trail: 0.758 → 0.723 → 0.591). The sensor's own `isRealRegression` check did not flag this run (`regressions: []`), so no new issue filed and #10536 left open rather than closed — its AC#1 ("stops declining") isn't yet true even though AC#2's floor is still cleared. Worth a look if the next run shows it below 0.583.
+
+**context:** median 139k tokens/worker, n=10 (prior 157k, -11%) · prompt 127 KB. Biggest prompt file: the skill's own `SKILL.md` (21.4 KB). Biggest worker row: PR #10990 at 369,963 tokens (`feat(agent): localized localDateTime for chat prose, drop post-tool restatements (F35)` — 14 files, 553 additions, a cross-cutting change touching many call sites, not an outlier worth investigating).
+
+**tooling:** nothing new. Checked `worktree.sparsePaths`/`PostCompact` (both old, v2.1.76, and apply to the CLI `--worktree` flag / `EnterWorktree` tool, not the Agent-tool `isolation: "worktree"` mechanism this queue's workers actually use) and the December 2026 third-party-reported 400K auto-compaction change (nothing specific to queue workers or worktrees). No qualifying finding this run.

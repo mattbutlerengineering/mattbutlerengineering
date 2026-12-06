@@ -800,6 +800,49 @@ describe("WaitlistPage", () => {
       });
     });
 
+    it("adds a party larger than the 8 presets via the other-party-size input", async () => {
+      const mutateAsync = vi.fn().mockResolvedValue(makeEntry());
+      mockMutationHooks({ create: { mutateAsync } });
+      renderPage();
+
+      fillForm();
+      fireEvent.change(screen.getByLabelText("Other party size"), { target: { value: "12" } });
+      fireEvent.click(screen.getByRole("button", { name: "Add to Waitlist" }));
+
+      await waitFor(() => {
+        expect(mutateAsync).toHaveBeenCalledWith({
+          venueId: "venue-abc",
+          partySize: 12,
+          guestName: "Smith",
+          guestPhone: "555-123-4567",
+        });
+      });
+    });
+
+    it("falls back to the default size when the other-size field is cleared", async () => {
+      const mutateAsync = vi.fn().mockResolvedValue(makeEntry());
+      mockMutationHooks({ create: { mutateAsync } });
+      renderPage();
+
+      fillForm();
+      const other = screen.getByLabelText("Other party size");
+      fireEvent.change(other, { target: { value: "12" } });
+      fireEvent.change(other, { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: "Add to Waitlist" }));
+
+      await waitFor(() => {
+        expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ partySize: 2 }));
+      });
+    });
+
+    it("disables Add to Waitlist while the other-size field holds an invalid size", () => {
+      renderPage();
+
+      fireEvent.change(screen.getByLabelText("Other party size"), { target: { value: "0" } });
+
+      expect(screen.getByRole("button", { name: "Add to Waitlist" })).toBeDisabled();
+    });
+
     it("rejects an invalid phone number client-side without calling create", async () => {
       const mutateAsync = vi.fn().mockResolvedValue(makeEntry());
       mockMutationHooks({ create: { mutateAsync } });

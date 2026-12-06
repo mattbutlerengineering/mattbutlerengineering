@@ -136,6 +136,10 @@ export function createComponentCallScrubber(options: ScrubberOptions = {}): Comp
 const MIN_RESTATED_WORDS = 4;
 /** Terminal punctuation, optionally followed by closing quotes, brackets or markdown. */
 const SENTENCE_END = /[.!?…]["'”’)\]*_~`]*$/;
+/** A sentence end closed by a quote or bracket, which may sit mid-sentence (`says "Hurry!" so`). */
+const QUOTED_END = /[.!?…][*_~`]*["'”’)\]]["'”’)\]*_~`]*$/;
+/** Emphasis, strike and code markers; an underscore inside a word is not one. */
+const MARKDOWN_MARKS = /\*+|~~|`+|(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu;
 /** Splits earlier text where the stream would see a boundary. */
 const SENTENCE_SPLIT = /(?<=[.!?…]["'”’)\]*_~`]*)\s+|\n+/;
 
@@ -148,10 +152,11 @@ function sentenceKey(text: string): string {
     .toLowerCase();
 }
 
+/** Each sentence is keyed as written and without markdown, so a plain-text repeat matches too. */
 function sentenceKeys(text: string): string[] {
   return text
     .split(SENTENCE_SPLIT)
-    .map(sentenceKey)
+    .flatMap((s) => [sentenceKey(s), sentenceKey(s.replace(MARKDOWN_MARKS, ""))])
     .filter((key) => key.split(" ").length >= MIN_RESTATED_WORDS);
 }
 
@@ -175,6 +180,8 @@ export function createRestatementFilter(): RestatementFilter {
   let sentence = "";
   let released = false;
   let skipSpace = false;
+  // The last boundary followed a quote or bracket on this line: a lowercase word continues it.
+  let afterQuote = false;
   // Line breaks already shown before a dropped sentence; those after it only top them up.
   let shownBreaks = 0;
   // A later step's leading whitespace, held until the step has visible output.
@@ -194,6 +201,7 @@ export function createRestatementFilter(): RestatementFilter {
     const dropped = !released && restates(sentence);
     const shown = released || dropped ? "" : sentence;
     skipSpace = dropped; // the space after a dropped sentence goes with it
+    afterQuote = QUOTED_END.test(sentence.trimEnd());
     if (dropped) {
       // With nothing shown yet, all the space around the dropped sentence goes too:
       // the caller separates steps itself.
@@ -220,10 +228,16 @@ export function createRestatementFilter(): RestatementFilter {
     const atBoundary = c === "\n" || (/\s/.test(c) && SENTENCE_END.test(sentence.trimEnd()));
     if (atBoundary && sentence.trim() !== "") {
       const shown = close();
+      if (c === "\n") afterQuote = false;
       return shown + (skipSpace ? afterDropped(c) : c);
     }
     // Space between sentences is not part of the next one, so dropping that one keeps it.
-    if (sentence === "" && /\s/.test(c)) return c;
+    if (sentence === "" && /\s/.test(c)) {
+      if (c === "\n") afterQuote = false;
+      return c;
+    }
+    // A mid-sentence tail is not a sentence, so it can never be dropped as one.
+    if (sentence === "" && afterQuote && /\p{Ll}/u.test(c)) released = true;
     sentence += c; // tracked even once released, so its end is seen as a boundary
     if (released) return c;
     if (couldRestate(sentence)) return "";
@@ -253,6 +267,7 @@ export function createRestatementFilter(): RestatementFilter {
     stepText = "";
     lead = "";
     skipSpace = false;
+    afterQuote = false;
     return out;
   };
 
@@ -264,5 +279,51 @@ export function createRestatementFilter(): RestatementFilter {
     },
     endStep,
     flush: endStep,
+  };
+}
+
+export interface StepJoiner {
+  /** The text to emit for `chunk`; empty while a new step has nothing visible yet. */
+  push(chunk: string): string;
+  /** Step boundary (a tool call): the next visible text starts a new paragraph. */
+  endStep(): void;
+}
+
+/**
+ * Joins the text of separate steps with one blank line (F29), counting the line
+ * breaks the previous step ended with and replacing the next step's own (#11010).
+ */
+export function createStepJoiner(): StepJoiner {
+  // Trailing whitespace of everything emitted so far.
+  let trailing = "";
+  let started = false;
+  let stepEnded = false;
+  // A new step's leading whitespace, held until the step has visible text.
+  let lead = "";
+
+  const emit = (out: string): string => {
+    const joined = trailing + out;
+    trailing = joined.slice(joined.trimEnd().length);
+    started = true;
+    stepEnded = false;
+    return out;
+  };
+
+  return {
+    push(chunk) {
+      if (chunk === "") return "";
+      if (!started || !stepEnded) return emit(chunk);
+      lead += chunk;
+      if (lead.trim() === "") return "";
+      // Blank lines go; the first visible line keeps its indentation.
+      const body = lead.replace(/^\s*\n/, "");
+      lead = "";
+      const breaks = trailing.split("\n").length - 1;
+      return emit("\n".repeat(Math.max(0, 2 - breaks)) + body);
+    },
+    endStep() {
+      stepEnded = true;
+      lead = "";
+    },
   };
 }

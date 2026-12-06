@@ -87,6 +87,10 @@ export interface DatePickerProps {
   locale?: string;
   /** First day of the week, 0 (Sunday) … 6. Defaults to the locale, then Monday. */
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  /** Helper or error text rendered below the field; it describes the input. */
+  hint?: string;
+  /** Marks the field invalid and announces `hint` as an alert. */
+  error?: boolean;
   /** Label rendered above the trigger input. */
   label?: string;
   /** Placeholder shown on the trigger input when no date is selected. */
@@ -114,6 +118,8 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
     placement = "bottom",
     id,
     className,
+    hint,
+    error,
   },
   ref
 ) {
@@ -154,8 +160,9 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
   const typing: InputProps = editable
     ? {
         autoComplete: "off",
-        error: typed.problem !== null,
-        hint: typed.problem ?? undefined,
+        // A problem with the typed text is newer than the caller's error.
+        error: typed.problem !== null || error,
+        hint: typed.problem ?? hint,
         onChange: (event) => typed.type(event.target.value),
         onBlur: typed.commit,
         onClick: (event) => event.stopPropagation(),
@@ -172,7 +179,7 @@ export const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(function D
           </button>
         ),
       }
-    : { readOnly: true, endIcon: <CalendarIcon size={16} /> };
+    : { readOnly: true, error, hint, endIcon: <CalendarIcon size={16} /> };
 
   const trigger = (
     <Input

@@ -1,5 +1,5 @@
 {
-  "version": "3.2.5",
+  "version": "3.2.6",
   "components": [
     {
       "name": "Accordion",
@@ -855,6 +855,12 @@
           "type": "((action: PendingAction) => ActionDescription) | undefined",
           "required": false,
           "description": "Presents a pending write in the confirm bar (e.g. a table's name instead of\nits id). Defaults to the tool name and raw input."
+        },
+        {
+          "name": "resourceIcon",
+          "type": "((action: PendingAction) => ReactNode) | undefined",
+          "required": false,
+          "description": "The resource sticker shown on a proposal or resource card."
         }
       ],
       "slots": []
@@ -882,6 +888,18 @@
           "name": "label",
           "type": "ReactNode",
           "required": true
+        },
+        {
+          "name": "aria-describedby",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Id of external text, such as an error, that describes the checkbox."
+        },
+        {
+          "name": "aria-invalid",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Marks the checkbox as failing validation."
         },
         {
           "name": "checked",
@@ -1500,6 +1518,18 @@
           "type": "0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined",
           "required": false,
           "description": "First day of the week, 0 (Sunday) … 6. Defaults to the locale, then Monday."
+        },
+        {
+          "name": "hint",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Helper or error text rendered below the field; it describes the input."
+        },
+        {
+          "name": "error",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Marks the field invalid and announces `hint` as an alert."
         },
         {
           "name": "label",
@@ -2187,6 +2217,13 @@
     },
     {
       "name": "FeedbackKind",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
+      "name": "FieldDescriptor",
+      "description": "Wire shape of one field of a proposal. Mirrors `FieldDescriptor` in",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -3868,6 +3905,58 @@
       ]
     },
     {
+      "name": "ProposalCard",
+      "description": "A proposed write: editable fields with Confirm and Cancel. Edits are held here,\nkeyed by field, so give each proposal its own `key`.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "fields",
+          "type": "readonly FieldDescriptor[]",
+          "required": true
+        },
+        {
+          "name": "onConfirm",
+          "type": "(values: Record<string, unknown>) => void",
+          "required": true,
+          "description": "Receives every field that has a value, edits applied. Untrusted until the server re-validates it."
+        },
+        {
+          "name": "onCancel",
+          "type": "() => void",
+          "required": true
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Resource sticker shown beside the title."
+        },
+        {
+          "name": "errors",
+          "type": "Readonly<Record<string, string>> | undefined",
+          "required": false,
+          "description": "Messages keyed by field. A key matching no field is shown as a form error."
+        },
+        {
+          "name": "formError",
+          "type": "string | undefined",
+          "required": false
+        },
+        {
+          "name": "pending",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "True while the confirmed write is in flight."
+        }
+      ],
+      "slots": []
+    },
+    {
       "name": "Radio",
       "description": "Single radio button with an animated dot indicator and optional description.\nTypically used inside a `RadioGroup`, which auto-injects `name`, `checked`, and `onCheckedChange`.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -4029,6 +4118,30 @@
       "description": "One booking row in a `ReservationList`.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
+      "slots": []
+    },
+    {
+      "name": "ResourceCard",
+      "description": "A saved or looked-up resource in chat: its fields, read-only.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "fields",
+          "type": "readonly FieldDescriptor[]",
+          "required": true
+        },
+        {
+          "name": "icon",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Resource sticker shown beside the title."
+        }
+      ],
       "slots": []
     },
     {
@@ -5499,6 +5612,18 @@
           "type": "string | undefined",
           "required": false,
           "description": "BCP-47 locale for the formatted trigger value and slot labels."
+        },
+        {
+          "name": "hint",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Helper or error text rendered below the field; it describes the input."
+        },
+        {
+          "name": "error",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Marks the field invalid and announces `hint` as an alert."
         },
         {
           "name": "label",

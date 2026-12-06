@@ -11,6 +11,7 @@ import {
   useDescribeChatAction,
 } from "../constants/copilotContext.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
+import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
 import styles from "./ChatPage.module.css";
 
 // Standalone mode never renders ChatPanel's own close control (that's a
@@ -42,6 +43,7 @@ export function ChatPage() {
         requestContext={requestContext}
         suggestions={suggestions}
         describeAction={describeAction}
+        resourceIcon={chatResourceIcon}
       />
     </div>
   );

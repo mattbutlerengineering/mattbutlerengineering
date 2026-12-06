@@ -185,6 +185,12 @@ describe("createNewReservationChatAdapter", () => {
     expect(out.kind).toBe("applied");
   });
 
+  it("applies a party size larger than the dialog's preset buttons (#11031-party-size)", async () => {
+    const { adapter } = setup();
+    const out = await adapter.validate(patch({ partySize: "12" }), { draft: DRAFT });
+    expect(out.kind).toBe("applied");
+  });
+
   it("rejects a guest the API cannot return", async () => {
     const { adapter } = setup({
       api: {
@@ -204,7 +210,7 @@ describe("createNewReservationChatAdapter", () => {
   });
 
   it.each([
-    ["a party of 9", { partySize: "9" }, "partySize"],
+    ["a party of 0", { partySize: "0" }, "partySize"],
     ["a malformed date", { date: "tomorrow" }, "date"],
     ["a malformed time", { startTime: "7pm" }, "startTime"],
     ["a table too small for the party", { partySize: "6", tableId: "t2" }, "tableId"],

@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useId, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Button, Dialog, Select, Stack, Text } from "@mattbutlerengineering/rialto";
+import { Button, Dialog, Input, Select, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { Guest, Occasion, SeatingPreference, Table, WalkInRequest } from "@mbe/types";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { LiveStatus } from "../LiveStatus.js";
@@ -52,6 +52,7 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
   // Guests the chat's validation resolved, so its commit can hand the same one to `handlePick`.
   const [chatGuestCache] = useState(() => new Map<string, Guest>());
   const [partySize, setPartySize] = useState(2);
+  const [otherPartySize, setOtherPartySize] = useState("");
   const [tableId, setTableId] = useState<string>(() => findBestTable(tables, 2));
   const [occasion, setOccasion] = useState<Occasion>("none");
   const [seatingPreference, setSeatingPreference] = useState<SeatingPreference>("no_preference");
@@ -244,13 +245,34 @@ export function WalkInDialog({ tables, venueId, onConfirm, onClose }: WalkInDial
                       variant={partySize === size ? "primary" : "secondary"}
                       size="md"
                       type="button"
-                      onClick={() => handlePartySizeChange(size)}
+                      onClick={() => {
+                        setOtherPartySize("");
+                        handlePartySizeChange(size);
+                      }}
                       disabled={isLoading}
                       aria-pressed={partySize === size}
                     >
                       {size}
                     </Button>
                   ))}
+                  <Input
+                    type="number"
+                    min={1}
+                    inputMode="numeric"
+                    aria-label={t("timeline.walkInDialog.partySizeOther")}
+                    placeholder={t("timeline.walkInDialog.partySizeOther")}
+                    value={otherPartySize}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setOtherPartySize(raw);
+                      const parsed = Number(raw);
+                      if (raw !== "" && Number.isInteger(parsed) && parsed >= 1) {
+                        handlePartySizeChange(parsed);
+                      }
+                    }}
+                    disabled={isLoading}
+                    className={styles.partySizeOther}
+                  />
                 </div>
               </FilledField>
 

@@ -198,6 +198,19 @@ describe("WalkInDialog", () => {
     expect(trigger).toHaveTextContent("Table 1 (seats 2)");
   });
 
+  it("accepts a party size larger than the preset buttons (#11031-party-size)", () => {
+    render(<WalkInDialog {...defaultProps} />);
+
+    fireEvent.change(screen.getByLabelText(/other party size/i), { target: { value: "12" } });
+
+    expect(screen.getByText(/nothing free for a party of 12/i)).toBeDefined();
+    for (const size of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      expect(screen.getByRole("button", { name: String(size) }).getAttribute("aria-pressed")).toBe(
+        "false"
+      );
+    }
+  });
+
   it("should update table selection when party size changes", () => {
     render(<WalkInDialog {...defaultProps} />);
 
@@ -503,6 +516,25 @@ describe("WalkInDialog", () => {
       close();
 
       expect(defaultProps.onClose).toHaveBeenCalledOnce();
+      expect(document.activeElement).not.toBe(trigger);
+      document.body.removeChild(trigger);
+    });
+
+    // The cases above call `onClose` but never unmount the dialog (it's the page's job to stop
+    // rendering it), so they can't tell `returnFocus={false}` apart from the rialto default: either
+    // way nothing restores focus while the dialog stays mounted. This unmounts it directly — the
+    // one case that actually exercises the prop (#11038).
+    it("does not restore focus to the opener when the dialog unmounts (returnFocus={false})", async () => {
+      const trigger = document.createElement("button");
+      document.body.appendChild(trigger);
+      trigger.focus();
+
+      const { unmount } = render(<WalkInDialog {...defaultProps} />);
+      unmount();
+
+      // The rialto default schedules its restore via requestAnimationFrame; give that frame a
+      // chance to run so a regression here would actually be observed.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       expect(document.activeElement).not.toBe(trigger);
       document.body.removeChild(trigger);
     });
