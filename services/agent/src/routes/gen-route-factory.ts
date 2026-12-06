@@ -93,6 +93,28 @@ function emptyOutputError(): Error & { statusCode: number } {
   return toError(new Error("Generation completed with no output"));
 }
 
+/**
+ * True for an event the user actually sees once the run ends: text, a
+ * rendered element, a pending confirmation, a validated patch, or a denial.
+ * `tool_status` only drives a transient "running" spinner — a run whose only
+ * events are tool_status lines (a read tool that never answers) leaves
+ * nothing on screen, so it must not count as output (#11033).
+ */
+function isVisibleGenEvent(event: GenStreamEvent): boolean {
+  switch (event.type) {
+    case "text":
+      return event.content.length > 0;
+    case "element":
+    case "action_request":
+    case "onboarding_patch":
+    case "form_patch":
+    case "permission_denied":
+      return true;
+    default:
+      return false;
+  }
+}
+
 /** Client-visible copy for a run that already flushed keepalive bytes. Upstream text stays server-side. */
 function generationFailureMessage(err: unknown): string {
   const cause = err instanceof Error && err.cause instanceof Error ? err.cause.message : "";
@@ -499,7 +521,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 async (event) => {
                   const line = serializeEvent(event);
                   if (line === undefined) return;
-                  emitted = true;
+                  if (isVisibleGenEvent(event)) emitted = true;
                   markEmitted();
                   lines.push(line);
                   write(encoder.encode(JSON.stringify(line) + "\n"));

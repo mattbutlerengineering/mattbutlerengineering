@@ -578,6 +578,56 @@ describe("createGenRoute factory", () => {
         }
       }
     );
+
+    // #11033: the daily chat probe found "Which tables are open right now?"
+    // coming back with no text, element or confirmation. A read tool's call
+    // only ever emits `tool_status` (a transient spinner, never shown once the
+    // run ends) — a run whose only events are tool_status lines must not
+    // close as a clean 200 with nothing for the user to see.
+    it("answers a 502/$genError, not a clean 200, when the only output is tool_status", async () => {
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.empty,
+          costLogLabel: "test-empty cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 5,
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([
+          {
+            type: "tool-call",
+            toolCallId: "t1",
+            toolName: "get_table_status",
+            input: {},
+          },
+          {
+            type: "tool-result",
+            toolCallId: "t1",
+            toolName: "get_table_status",
+            output: { tables: [] },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.empty,
+        payload: { messages: [{ role: "user", content: "Which tables are open right now?" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain('"tool_status"');
+      expect(response.body).toContain('"$genError"');
+      expect(response.body).toMatch(/without a UI/i);
+    });
   });
 
   describe("per-route runner and framing options", () => {

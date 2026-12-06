@@ -224,6 +224,9 @@ describe("gen-agent wire contract (application/x-ndjson)", () => {
           toolName: "check_availability",
           result: { slots: [] },
         },
+        // A final answer, so this run has real output beyond the tool_status
+        // pair (see the next test for the all-tool_status case, #11033).
+        { type: "text-delta", text: "No slots are open." },
       ]),
       usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
       providerMetadata: Promise.resolve({}),
@@ -243,6 +246,50 @@ describe("gen-agent wire contract (application/x-ndjson)", () => {
     expect(lines).toEqual([
       { type: "tool_status", tool: "check_availability", status: "running" },
       { type: "tool_status", tool: "check_availability", status: "complete" },
+      { type: "text", content: "No slots are open." },
+    ]);
+  });
+
+  // #11033: the daily chat probe found "Which tables are open right now?"
+  // coming back with no text, element or confirmation. A run whose only
+  // output is the tool_status pair (a read tool the model never answered
+  // from) must not close as a clean 200 with nothing for the user to see.
+  it("answers $genError, not a clean 200, when the only output is tool_status", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({
+      fullStream: mockStream([
+        {
+          type: "tool-call",
+          toolCallId: "c1",
+          toolName: "check_availability",
+          input: { venueId: "v1" },
+        },
+        {
+          type: "tool-result",
+          toolCallId: "c1",
+          toolName: "check_availability",
+          result: { slots: [] },
+        },
+      ]),
+      usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+      providerMetadata: Promise.resolve({}),
+    } as never);
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/gen/agent",
+      payload: { messages: [{ role: "user", content: "check" }] },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const lines = res.body
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+
+    expect(lines).toEqual([
+      { type: "tool_status", tool: "check_availability", status: "running" },
+      { type: "tool_status", tool: "check_availability", status: "complete" },
+      { $genError: expect.stringMatching(/without a UI/i) },
     ]);
   });
 
