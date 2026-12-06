@@ -90,8 +90,10 @@ esac
 # ---------------------------------------------------------------------------
 # Check 2: block test/build when node_modules is absent (bare worktree)
 # ---------------------------------------------------------------------------
+# The substring match only avoids starting Node for unrelated commands;
+# node-modules-guard.mjs decides whether the command runs one of these (#10970).
 case "$cmd" in
-  *"pnpm test"*|*"pnpm build"*|*"pnpm typecheck"*|*vitest*|*"turbo run test"*|*"turbo run build"*)
+  *test*|*build*|*typecheck*)
     # The tree the command runs in is the payload's `cwd`, NOT
     # $CLAUDE_PROJECT_DIR (the main checkout, whose node_modules exist — which
     # is why a bare worktree's `pnpm test` used to pass this check). The
@@ -100,7 +102,13 @@ case "$cmd" in
     root=""
     [[ -n "$tree" && -d "$tree" ]] && root=$(git -C "$tree" rev-parse --show-toplevel 2>/dev/null)
     [[ -n "$root" ]] || root="${CLAUDE_PROJECT_DIR:-$(pwd)}"
+    needs=0
     if [[ ! -d "$root/node_modules" ]]; then
+      node "$CLAUDE_PROJECT_DIR/scripts/node-modules-guard.mjs" --command "$cmd"
+      # Only 2 means "needs them"; a crashed or missing guard must not stop Bash.
+      needs=$?
+    fi
+    if [[ $needs -eq 2 ]]; then
       cat >&2 <<EOF
 BLOCK: node_modules missing at $root — this looks like a bare worktree checkout.
 Run 'pnpm install --frozen-lockfile' first (gotchas.md #1 recurring CI failure).
