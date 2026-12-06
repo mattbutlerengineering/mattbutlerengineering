@@ -40,11 +40,12 @@
   display: flex;
   gap: var(--rialto-space-xs);
   flex-wrap: wrap;
+  align-items: center;
   margin-block-start: var(--rialto-space-xs);
 }
 
 .partySizeOther {
-  inline-size: 6rem;
+  inline-size: 12rem;
 }
 
 /* Phone and tablet (the sidebar is still beside main at 768): guest info on the first line, the
