@@ -213,6 +213,53 @@ describe("describeReadResult", () => {
     });
   });
 
+  describe("list_waitlist (#11065)", () => {
+    it("shows each waiting party as one row: size, wait and joined time", () => {
+      const card = describeReadResult("list_waitlist", {
+        parties: [
+          {
+            guestName: "Ana",
+            partySize: 4,
+            position: 1,
+            quotedWaitMinutes: 20,
+            status: "waiting",
+            joinedAt: "6:40 PM",
+          },
+          {
+            guestName: "Bo",
+            partySize: 2,
+            position: 2,
+            quotedWaitMinutes: null,
+            status: "notified",
+            guestPhone: "+15550100",
+          },
+        ],
+      });
+      expect(card?.title).toBe("Waitlist");
+      expect(card?.fields).toEqual([
+        {
+          field: "party-0",
+          kind: "text",
+          label: "Ana",
+          value: "Party of 4, about 20 min, joined 6:40 PM",
+        },
+        { field: "party-1", kind: "text", label: "Bo", value: "Party of 2, table ready" },
+      ]);
+      expect(JSON.stringify(card)).not.toContain("5550100");
+    });
+
+    it("says nobody is waiting on an empty list", () => {
+      expect(describeReadResult("list_waitlist", { parties: [] })?.fields).toEqual([
+        { field: "parties", kind: "text", label: "Waitlist", value: "Nobody is waiting" },
+      ]);
+    });
+
+    it("makes no card for a failed or malformed result", () => {
+      expect(describeReadResult("list_waitlist", { error: "x" })).toBeUndefined();
+      expect(describeReadResult("list_waitlist", { parties: "no" })).toBeUndefined();
+    });
+  });
+
   describe("reservation reads", () => {
     const rows = [
       {

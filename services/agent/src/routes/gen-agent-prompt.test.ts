@@ -281,10 +281,17 @@ describe("buildAgentSystemPrompt", () => {
       expect(prompt).not.toMatch(/list_floor_plans.*as a DataList/);
     });
 
-    it("closures and the waitlist as a Table", () => {
+    it("closures as a Table", () => {
       const lines = prompt.split("\n").filter((l) => showsAs(l, "Table"));
       expect(lines.some((l) => /list_closures/.test(l))).toBe(true);
-      expect(lines.some((l) => /list_waitlist/.test(l))).toBe(true);
+      expect(lines.some((l) => /list_waitlist/.test(l))).toBe(false);
+    });
+
+    // #11065: list_waitlist renders as a server-sent resource card, so the model composes no view.
+    it("the waitlist shows as a resource card the model does not also compose", () => {
+      const line = prompt.split("\n").find((l) => /^list_waitlist:/.test(l)) ?? "";
+      expect(line).toMatch(/resource card by itself/);
+      expect(line).toMatch(/Never also render_component/);
     });
 
     // #11020: list_tonight_changes renders as a server-sent resource card, so the model composes no view.
