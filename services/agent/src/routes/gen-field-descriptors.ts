@@ -34,6 +34,12 @@ const TONIGHT_CHANGE_OPTIONS = {
   block_tables: "Block tables",
   pacing: "Cap covers per slot",
 } as const;
+const VENUE_TYPE_OPTIONS = {
+  fine_dining: "Fine dining",
+  casual: "Casual",
+  bar: "Bar",
+  cafe: "Cafe",
+} as const;
 const HOURS_FIELDS = {
   opensAt: { kind: "time", label: "Opens" },
   lastSeating: { kind: "time", label: "Last seating" },
@@ -107,6 +113,23 @@ const WRITE_TOOL_FIELDS: FieldConfigs = {
     until: { label: "Paused through" },
   },
   resume_tables: { tables: { kind: "tags", label: "Tables" } },
+  update_venue_settings: {
+    maxPartySize: { kind: "partySize", label: "Largest party" },
+    phone: { label: "Phone for larger parties" },
+    defaultReservationDuration: { kind: "number", label: "Booking length (minutes)" },
+    requirePhone: { kind: "boolean", label: "Require a phone number" },
+    requireEmail: { kind: "boolean", label: "Require an email" },
+    confirmationEmailEnabled: { kind: "boolean", label: "Send confirmation emails" },
+    reminderEmailEnabled: { kind: "boolean", label: "Send reminder emails" },
+  },
+  update_venue_profile: {
+    name: { label: "Name" },
+    type: { label: "Type", options: VENUE_TYPE_OPTIONS },
+    cuisines: { kind: "tags", label: "Cuisines" },
+    website: { label: "Website" },
+    description: { kind: "longText", label: "Description" },
+  },
+  activate_floor_plan: { floorPlan: { label: "Floor plan" } },
   update_table_status: {
     table: { label: "Table" },
     status: {

@@ -22,6 +22,9 @@ const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   resume_online_booking: "bookingWidget",
   pause_tables: "table",
   resume_tables: "table",
+  update_venue_settings: "venue",
+  update_venue_profile: "venue",
+  activate_floor_plan: "floorPlan",
 };
 
 /** The sticker on a chat proposal or resource card. */
