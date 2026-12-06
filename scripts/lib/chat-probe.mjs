@@ -27,6 +27,20 @@ export const F36_COST_CEILING_USD = 0.1;
 /** Conservative per-request estimate (a short single-turn chat with tool calls). */
 export const ESTIMATED_COST_PER_REQUEST_USD = 0.005;
 
+/**
+ * Gap between sent prompts (#11118): the production `GEMINI_API_KEY` is on
+ * Google's free tier, whose per-minute limit the unpaced probe trips midway
+ * through its 9 prompts (run 47438527740: the first two passed, the rest
+ * failed within ~50s). 15s keeps every set this module ships (9 or 20
+ * prompts) a few minutes under the workflow's 15-minute timeout.
+ */
+export const PROMPT_DELAY_MS = 15_000;
+
+/** @param {number} ms */
+async function defaultSleep(ms) {
+  if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /** @typedef {{ id: string, prompt: string, expect: "any" | "element" | "confirm" }} ProbePrompt */
 
 /** @type {ReadonlyArray<ProbePrompt>} */
@@ -298,6 +312,8 @@ export function buildRequestBody(probe, { venueId, timeZone }) {
  *   context: { venueId: string, timeZone: string },
  *   guard?: ReturnType<typeof createCostGuard>,
  *   prompts?: ReadonlyArray<ProbePrompt>,
+ *   delayMs?: number,
+ *   sleep?: (ms: number) => Promise<void>,
  * }} options
  */
 export async function runProbe({
@@ -305,14 +321,21 @@ export async function runProbe({
   context,
   guard = createCostGuard(),
   prompts = PROBE_PROMPTS,
+  delayMs = PROMPT_DELAY_MS,
+  sleep = defaultSleep,
 }) {
   const results = [];
   let skipped = 0;
+  let sentOne = false;
   for (const probe of prompts) {
     if (!guard.tryReserve()) {
       skipped += 1;
       continue;
     }
+    // No wait before the first sent prompt; only between successive sends,
+    // so a cost-guard-skipped prompt costs no extra wall-clock time.
+    if (sentOne) await sleep(delayMs);
+    sentOne = true;
     let reply;
     try {
       reply = await send(buildRequestBody(probe, context));
