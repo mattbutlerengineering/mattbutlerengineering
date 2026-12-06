@@ -28,6 +28,9 @@ describe("chatResourceIcon", () => {
     ["resume_online_booking", "bookingWidget"],
     ["pause_tables", "table"],
     ["resume_tables", "table"],
+    ["update_venue_settings", "venue"],
+    ["update_venue_profile", "venue"],
+    ["activate_floor_plan", "floorPlan"],
   ])("draws the %s card with the %s sticker", (toolName, resource) => {
     const { container } = render(<>{chatResourceIcon(action(toolName))}</>);
     expect(container.querySelector("svg")).toHaveAttribute("data-resource", resource);
