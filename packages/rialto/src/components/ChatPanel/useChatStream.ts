@@ -1,5 +1,15 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import type { DomainContext } from "./types.js";
+import {
+  addPending,
+  isAlreadyPending,
+  removePending,
+  replacePending,
+  withFormError,
+  withValues,
+  type PendingEntry,
+  type SavedAction,
+} from "./pendingActions.js";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
 export interface ChatMessageElement {
@@ -81,6 +91,25 @@ interface NDJSONLine {
   actionId?: string;
   toolName?: string;
   toolInput?: Record<string, unknown>;
+  failed?: boolean;
+}
+
+/** Lets a confirm watch its own reply for the outcome of the write. */
+interface StreamWatcher {
+  /** Return true to consume the line. */
+  onLine: (line: NDJSONLine) => boolean;
+  /** Called once the reply ends, however it ended. */
+  onEnd: () => void;
+}
+
+function toPendingAction(line: NDJSONLine): PendingAction | null {
+  if (line.type !== "action_request" || !line.actionId || !line.toolName) return null;
+  return {
+    actionId: line.actionId,
+    toolName: line.toolName,
+    toolInput: line.toolInput ?? {},
+    ...(line.fields ? { fields: line.fields } : {}),
+  };
 }
 
 /** A streaming request issued by the chat hook. */
@@ -113,7 +142,12 @@ export interface UseChatStreamReturn {
   messages: ChatMessage[];
   isStreaming: boolean;
   error: Error | null;
+  /** The write without fields (confirm bar) if there is one, else the newest proposal. */
   pendingAction: PendingAction | null;
+  /** Pending writes that have fields, each shown as its own card. */
+  proposals: PendingEntry[];
+  /** Proposals saved in this conversation. */
+  saved: SavedAction[];
   /** Name of the tool the server reports as currently running, if any. */
   activeTool: string | null;
   /** Tool calls the server refused during the current request. */
@@ -121,8 +155,9 @@ export interface UseChatStreamReturn {
   send: (content: string) => Promise<void>;
   stop: () => void;
   retry: () => Promise<void>;
-  confirmAction: () => Promise<void>;
-  cancelAction: () => void;
+  /** Confirms `actionId` (default: `pendingAction`) with any edited `values`. */
+  confirmAction: (actionId?: string, values?: Record<string, unknown>) => Promise<void>;
+  cancelAction: (actionId?: string) => void;
 }
 
 export function useChatStream({
@@ -135,7 +170,9 @@ export function useChatStream({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [entries, setEntries] = useState<PendingEntry[]>([]);
+  const [saved, setSaved] = useState<SavedAction[]>([]);
+  const pendingEntry = entries.find((e) => !e.action.fields) ?? entries.at(-1);
   const [activeTool, setActiveTool] = useState<string | null>(null);
   const [permissionDenials, setPermissionDenials] = useState<PermissionDenial[]>([]);
 
@@ -143,11 +180,8 @@ export function useChatStream({
   const getAccessTokenRef = useRef(getAccessToken);
   const streamRef = useRef(stream);
   const requestContextRef = useRef(requestContext);
-  // The context of the request that proposed the pending action: a confirm
-  // must run where the action was proposed, even if the host switched venue.
-  const pendingContextRef = useRef<Readonly<Record<string, unknown>> | undefined>(undefined);
   const messagesRef = useRef(messages);
-  const pendingActionRef = useRef(pendingAction);
+  const entriesRef = useRef(entries);
   const lastRequestRef = useRef<{
     body: Record<string, unknown>;
     baseMessages: ChatMessage[];
@@ -170,11 +204,15 @@ export function useChatStream({
   }, [messages]);
 
   useEffect(() => {
-    pendingActionRef.current = pendingAction;
-  }, [pendingAction]);
+    entriesRef.current = entries;
+  }, [entries]);
 
   const streamRequest = useCallback(
-    async (requestBody: Record<string, unknown>, baseMessages: ChatMessage[]): Promise<void> => {
+    async (
+      requestBody: Record<string, unknown>,
+      baseMessages: ChatMessage[],
+      watcher?: StreamWatcher
+    ): Promise<void> => {
       abortControllerRef.current?.abort();
       const context = requestContextRef.current;
       const body = { ...context, ...requestBody };
@@ -207,7 +245,11 @@ export function useChatStream({
 
         for await (const raw of lines) {
           const line = raw as NDJSONLine;
-          if (line.type === "text" && line.content) {
+          if (watcher?.onLine(line)) continue;
+          const proposed = toPendingAction(line);
+          if (proposed) {
+            setEntries((prev) => addPending(prev, { action: proposed, context }));
+          } else if (line.type === "text" && line.content) {
             assistantContent += line.content;
             const msg: ChatMessage = { role: "assistant", content: assistantContent };
             if (elements.length > 0) msg.elements = [...elements];
@@ -217,14 +259,6 @@ export function useChatStream({
             const msg: ChatMessage = { role: "assistant", content: assistantContent };
             if (elements.length > 0) msg.elements = [...elements];
             setMessages([...currentMessages, msg]);
-          } else if (line.type === "action_request" && line.actionId && line.toolName) {
-            pendingContextRef.current = context;
-            setPendingAction({
-              actionId: line.actionId,
-              toolName: line.toolName,
-              toolInput: line.toolInput ?? {},
-              ...(line.fields ? { fields: line.fields } : {}),
-            });
           } else if (line.type === "tool_status" && line.tool) {
             setActiveTool(line.status === "running" ? line.tool : null);
           } else if (line.type === "permission_denied" && line.toolName) {
@@ -252,8 +286,11 @@ export function useChatStream({
         }
 
         const caughtError = err instanceof Error ? err : new Error(String(err));
-        setError(caughtError);
+        // A confirm reports on its own card: the global Retry would re-ask the model.
+        if (!watcher) setError(caughtError);
         setIsStreaming(false);
+      } finally {
+        watcher?.onEnd();
       }
     },
     [api, t]
@@ -263,10 +300,10 @@ export function useChatStream({
     async (content: string): Promise<void> => {
       const userMessage: ChatMessage = { role: "user", content };
       // Typing past a pending confirm abandons it: record that on the reply
-      // that proposed it (still the last message), so the bar never outlives
+      // that proposed it (still the last message), so the card never outlives
       // its turn and the model hears the outcome.
-      const pending = pendingActionRef.current !== null;
-      if (pending) setPendingAction(null);
+      const pending = entriesRef.current.length > 0;
+      if (pending) setEntries([]);
       const base = pending
         ? withNoteOnLastReply(messagesRef.current, t.actionCancelled)
         : messagesRef.current;
@@ -278,35 +315,98 @@ export function useChatStream({
     [streamRequest, t]
   );
 
-  const confirmAction = useCallback(async (): Promise<void> => {
-    const action = pendingActionRef.current;
-    if (!action) return;
-
-    setPendingAction(null);
-
-    const currentMsgs = messagesRef.current;
-    await streamRequest(
-      {
-        ...pendingContextRef.current,
-        messages: currentMsgs.map(toWireMessage),
-        // The server executes exactly this toolName + toolInput (its confirmation
-        // gate ignores the model's re-derived input), so send what the user saw.
-        actionConfirm: {
-          actionId: action.actionId,
-          toolName: action.toolName,
-          toolInput: action.toolInput,
+  /** Follows a confirmed proposal until the server says whether it was written. */
+  const watchSave = useCallback(
+    (entry: PendingEntry, confirmed: PendingAction, after: number): StreamWatcher => {
+      const { actionId, toolName } = entry.action;
+      let settled = false;
+      return {
+        onLine: (line) => {
+          const proposed = toPendingAction(line);
+          if (proposed) {
+            // The same tool again with field errors is the re-ask for this card.
+            const isReask =
+              proposed.toolName === toolName && proposed.fields?.some((f) => f.error !== undefined);
+            if (isReask) settled = true;
+            const next = { action: proposed, context: entry.context };
+            setEntries((prev) => {
+              if (isReask) return replacePending(prev, actionId, next);
+              return isAlreadyPending(prev, proposed) ? prev : addPending(prev, next);
+            });
+            return true;
+          }
+          const isSave =
+            line.type === "tool_status" &&
+            line.tool === toolName &&
+            line.status === "complete" &&
+            !line.failed;
+          if (isSave && !settled && confirmed.fields) {
+            settled = true;
+            const action = { ...confirmed, fields: confirmed.fields };
+            setSaved((prev) => [...prev, { action, after }]);
+            setEntries((prev) => removePending(prev, actionId));
+          }
+          return false;
         },
-      },
-      currentMsgs
-    );
-  }, [streamRequest]);
+        onEnd: () => {
+          if (!settled) setEntries((prev) => withFormError(prev, actionId, t.actionNotSaved));
+        },
+      };
+    },
+    [t]
+  );
 
-  const cancelAction = useCallback(() => {
-    setPendingAction(null);
-    // Mark the proposing reply, so the UI and the next request both say so.
-    // It is the last message: send() abandons a pending confirm before adding a turn.
-    setMessages((prev) => withNoteOnLastReply(prev, t.actionCancelled));
-  }, [t]);
+  const confirmAction = useCallback(
+    async (actionId?: string, values: Record<string, unknown> = {}): Promise<void> => {
+      const current = entriesRef.current;
+      const entry =
+        actionId === undefined
+          ? (current.find((e) => !e.action.fields) ?? current.at(-1))
+          : current.find((e) => e.action.actionId === actionId);
+      if (!entry) return;
+
+      const confirmed = withValues(entry.action, values);
+      const { toolName, toolInput } = confirmed;
+      // A proposal card stays until the save is reported; the confirm bar closes now.
+      setEntries((prev) =>
+        confirmed.fields
+          ? withFormError(prev, confirmed.actionId, undefined)
+          : removePending(prev, confirmed.actionId)
+      );
+
+      const currentMsgs = messagesRef.current;
+      await streamRequest(
+        {
+          ...entry.context,
+          messages: currentMsgs.map(toWireMessage),
+          // The server executes exactly this toolName + toolInput (its confirmation
+          // gate ignores the model's re-derived input), so send what the user saw.
+          actionConfirm: { actionId: confirmed.actionId, toolName, toolInput },
+        },
+        currentMsgs,
+        confirmed.fields ? watchSave(entry, confirmed, currentMsgs.length) : undefined
+      );
+    },
+    [streamRequest, watchSave]
+  );
+
+  const cancelAction = useCallback(
+    (actionId?: string) => {
+      const current = entriesRef.current;
+      const entry =
+        actionId === undefined
+          ? (current.find((e) => !e.action.fields) ?? current.at(-1))
+          : current.find((e) => e.action.actionId === actionId);
+      if (!entry) return;
+      setEntries((prev) => removePending(prev, entry.action.actionId));
+      // After an unconfirmed save, "nothing was changed" may be untrue: add no note.
+      if (entry.formError) return;
+      // Mark the proposing reply, so the UI and the next request both say so.
+      // It is the last message: send() abandons a pending confirm before adding a turn.
+      setMessages((prev) => withNoteOnLastReply(prev, t.actionCancelled));
+    },
+    [t]
+  );
 
   const stop = useCallback(() => {
     abortControllerRef.current?.abort();
@@ -316,6 +416,8 @@ export function useChatStream({
   const retry = useCallback(async (): Promise<void> => {
     const last = lastRequestRef.current;
     if (!last) return;
+    // The replayed request proposes again.
+    setEntries([]);
     await streamRequest(last.body, last.baseMessages);
   }, [streamRequest]);
 
@@ -323,7 +425,9 @@ export function useChatStream({
     messages,
     isStreaming,
     error,
-    pendingAction,
+    pendingAction: pendingEntry?.action ?? null,
+    proposals: entries.filter((e) => e.action.fields),
+    saved,
     activeTool,
     permissionDenials,
     send,

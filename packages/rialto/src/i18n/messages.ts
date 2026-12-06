@@ -239,6 +239,8 @@ export interface RialtoMessages {
   readonly chatSuggestions: string;
   /** ChatPanel note under a reply whose proposed action the user cancelled. */
   readonly actionCancelled: string;
+  /** ChatPanel form error when a confirmed write was not reported as saved. */
+  readonly actionNotSaved: string;
   /** ChatPanel drawer title. */
   readonly chat: string;
   /** ChatPanel tool denial, rendered after the bold tool name. */
@@ -407,6 +409,7 @@ export const enUS: RialtoMessages = {
   stop: "Stop",
   chatSuggestions: "Suggested questions",
   actionCancelled: "Cancelled. Nothing was changed.",
+  actionNotSaved: "Couldn’t confirm the save. Check before trying again.",
   chat: "Chat",
   toolBlocked: (reason) => `was blocked: ${reason}`,
   reservation: "Reservation",

@@ -155,6 +155,13 @@
   text-transform: capitalize;
 }
 
+/* A proposal or resource card in the log: never squeezed by the flex column. */
+.card {
+  flex-shrink: 0;
+  min-inline-size: 0;
+  max-inline-size: min(100%, 44rem);
+}
+
 .confirmBar {
   display: flex;
   flex-direction: column;
