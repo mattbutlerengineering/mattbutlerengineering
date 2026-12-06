@@ -75,6 +75,21 @@ describe("ChatPanel read-mode resource cards", () => {
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["a null field", [null]],
+    ["a non-object field", ["text"]],
+    ["a field missing kind", [{ field: "a", label: "A" }]],
+    ["a field missing label", [{ field: "a", kind: "text" }]],
+    ["a field missing its key", [{ kind: "text", label: "A" }]],
+  ])("ignores a resource_card with %s without crashing", async (_name, fields) => {
+    await ask([
+      { type: "text", content: "Hi" },
+      { ...CARD, fields },
+    ]);
+    expect(await screen.findByText("Hi")).toBeInTheDocument();
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+  });
+
   it("fits a 375px width through the shared card surface (CSS source; jsdom has no layout)", () => {
     const css = readFileSync(join(__dirname, "ResourceCards.module.css"), "utf8");
     expect(css).toMatch(/overflow-wrap: anywhere/);

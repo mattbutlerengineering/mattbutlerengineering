@@ -54,6 +54,13 @@ interface NDJSONLine {
   failed?: boolean;
 }
 
+/** Wire data is untyped: a card field must carry the keys ResourceCard reads. */
+function isFieldDescriptor(f: unknown): f is FieldDescriptor {
+  if (typeof f !== "object" || f === null) return false;
+  const { field, kind, label } = f as Record<string, unknown>;
+  return typeof field === "string" && typeof kind === "string" && typeof label === "string";
+}
+
 /** Lets a confirm watch its own reply for the outcome of the write. */
 interface StreamWatcher {
   /** Return true to consume the line. */
@@ -270,7 +277,8 @@ export function useChatStream({
             line.cardId &&
             line.toolName &&
             line.title &&
-            Array.isArray(line.fields)
+            Array.isArray(line.fields) &&
+            line.fields.every(isFieldDescriptor)
           ) {
             cards.push({
               cardId: line.cardId,
