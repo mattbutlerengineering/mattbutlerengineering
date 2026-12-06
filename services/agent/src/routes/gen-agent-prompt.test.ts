@@ -252,6 +252,14 @@ describe("buildAgentSystemPrompt", () => {
       expect(prompt).not.toMatch(/as GuestCards/);
     });
 
+    // #11097: the deposit card carries no timestamps, so the prompt must not promise them.
+    it("does not tell the model to state when a deposit was held, captured, refunded or forfeited", () => {
+      const line = prompt.split("\n").find((l) => /Tell a booking's deposit status/.test(l)) ?? "";
+      expect(line).toMatch(/get_deposit_status/);
+      expect(line).not.toMatch(/when it was held/i);
+      expect(line).not.toMatch(/captured, refunded or forfeited/i);
+    });
+
     it("a guest's visit history as Timeline", () => {
       expect(lineFor("Timeline")).toMatch(/visit history/i);
     });
