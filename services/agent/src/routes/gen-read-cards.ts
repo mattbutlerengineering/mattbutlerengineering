@@ -1,5 +1,5 @@
 import type { FieldDescriptor } from "@mbe/types";
-import { TONIGHT_CHANGE_OPTIONS } from "./gen-field-descriptors.js";
+import { TONIGHT_CHANGE_OPTIONS, VENUE_TYPE_OPTIONS } from "./gen-field-descriptors.js";
 
 /** A read tool's result as a read-only resource card: a title and display fields. */
 export interface ReadCard {
@@ -196,6 +196,15 @@ function depositCard(output: Record<string, unknown>): ReadCard | undefined {
       textField("amount", "Amount", `${(cents / 100).toFixed(2)} ${currency.toUpperCase()}`)
     );
   }
+  const refund = num(output.refundAmountCents);
+  if (refund !== undefined && currency !== undefined) {
+    // A refunded status already says it went back; a forfeited one is money still owed.
+    const label =
+      status === "refunded" || status === "partial_refunded" ? "Refund" : "Owed back to guest";
+    fields.push(
+      textField("refund", label, `${(refund / 100).toFixed(2)} ${currency.toUpperCase()}`)
+    );
+  }
   return { title: "Deposit", fields };
 }
 
@@ -208,6 +217,14 @@ const minutes: SettingFormat = (v) => (num(v) === undefined ? undefined : `${v} 
 const list: SettingFormat = (v) => {
   const items = strings(v);
   return items.length === 0 ? undefined : items.join(", ");
+};
+
+const venueType: SettingFormat = (v) => {
+  const type = str(v);
+  if (type === undefined) return undefined;
+  return Object.hasOwn(VENUE_TYPE_OPTIONS, type)
+    ? VENUE_TYPE_OPTIONS[type as keyof typeof VENUE_TYPE_OPTIONS]
+    : type;
 };
 
 /** Each booking setting and profile value the read returns, in the words staff use. An unset one is skipped. */
@@ -224,7 +241,7 @@ const VENUE_SETTING_ROWS: readonly (readonly [
   ["settings", "requireEmail", "Email required", yesNo],
   ["settings", "confirmationEmailEnabled", "Confirmation emails", onOff],
   ["settings", "reminderEmailEnabled", "Reminder emails", onOff],
-  ["profile", "type", "Type", str],
+  ["profile", "type", "Type", venueType],
   ["profile", "cuisines", "Cuisines", list],
   ["profile", "website", "Website", str],
   ["profile", "description", "Description", str],
@@ -237,7 +254,9 @@ const bag = (value: unknown): Record<string, unknown> =>
 
 function venueSettingsCard(output: Record<string, unknown>): ReadCard | undefined {
   const name = str(output.name);
-  if (name === undefined) return undefined;
+  if (name === undefined || typeof output.settings !== "object" || output.settings === null) {
+    return undefined;
+  }
   const sources = { settings: bag(output.settings), profile: bag(output.profile) };
   const fields = [textField("name", "Name", name)];
   for (const [source, key, label, format] of VENUE_SETTING_ROWS) {

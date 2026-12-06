@@ -290,6 +290,25 @@ describe("describeReadResult", () => {
     it("makes no card for an unknown status", () => {
       expect(describeReadResult("get_deposit_status", { hasDeposit: true })).toBeUndefined();
     });
+
+    it.each([
+      ["refunded", "Refund"],
+      ["partial_refunded", "Refund"],
+      ["forfeited", "Owed back to guest"],
+    ])("labels the %s refund amount as %s", (status, label) => {
+      const card = describeReadResult("get_deposit_status", {
+        hasDeposit: true,
+        status,
+        amountCents: 5000,
+        currency: "usd",
+        refundAmountCents: 2000,
+      });
+      expect(card?.fields.at(-1)).toMatchObject({ label, value: "20.00 USD" });
+    });
+
+    it("makes no card for a reservation from another venue", () => {
+      expect(describeReadResult("get_deposit_status", { error: "not found" })).toBeUndefined();
+    });
   });
 
   describe("get_venue_settings", () => {
@@ -333,6 +352,17 @@ describe("describeReadResult", () => {
         { field: "type", kind: "text", label: "Type", value: "Italian" },
         { field: "cuisines", kind: "text", label: "Cuisines", value: "Pasta, Pizza" },
       ]);
+    });
+
+    it("shows the profile type by its label, and makes no card without settings", () => {
+      const card = describeReadResult("get_venue_settings", {
+        name: "T",
+        settings: {},
+        profile: { type: "fine_dining" },
+      });
+      expect(card?.fields.find((f) => f.field === "type")?.value).toBe("Fine dining");
+      expect(describeReadResult("get_venue_settings", { name: "x" })).toBeUndefined();
+      expect(describeReadResult("get_venue_settings", { error: "Couldn't read" })).toBeUndefined();
     });
 
     it("clips a very long description so the field list stays readable", () => {

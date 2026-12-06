@@ -34,7 +34,7 @@ export const TONIGHT_CHANGE_OPTIONS = {
   block_tables: "Block tables",
   pacing: "Cap covers per slot",
 } as const;
-const VENUE_TYPE_OPTIONS = {
+export const VENUE_TYPE_OPTIONS = {
   fine_dining: "Fine dining",
   casual: "Casual",
   bar: "Bar",

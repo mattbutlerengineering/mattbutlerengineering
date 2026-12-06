@@ -280,6 +280,8 @@ describe("buildAgentSystemPrompt", () => {
         prompt.split("\n").find((l) => /shows their result as a card by itself/.test(l)) ?? "";
       for (const tool of tools) expect(line).toContain(tool);
       expect(line).toMatch(/Never call render_component/);
+      expect(line).toMatch(/never repeat .*email, phone, notes or spend/i);
+      expect(line).toMatch(/payment or card detail/i);
       for (const l of prompt.split("\n")) {
         if (l === line) continue;
         const names = tools.some((tool) => l.includes(tool));
