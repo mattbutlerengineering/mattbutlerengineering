@@ -12,6 +12,7 @@ import { test, expect } from "./fixtures.js";
 const AGENT = "**/api/gen/agent";
 const ACTION_ID = "act-create-1";
 const PROPOSAL_TITLE = "Book a reservation";
+const LOOKUP_CARD_TITLE = "Tonight at a glance";
 
 const PROPOSED_INPUT = {
   guestName: "Ines Alvarez",
@@ -129,6 +130,77 @@ test.describe("Chat proposal card", () => {
     await expect(card.getByRole("textbox", { name: "Guest" })).toBeVisible();
     await expect(proposalCard(page)).toHaveCount(1);
     await expect(page.getByText("Ines Alvarez", { exact: true })).toHaveCount(0);
+  });
+
+  test("cancelling a proposal sends no confirm and removes the card", async ({
+    mockedPage: page,
+  }) => {
+    const confirms = await mockAgent(page, "saved");
+    await askForTheBooking(page);
+
+    const card = proposalCard(page);
+    await expect(card).toHaveCount(1);
+    await card.getByRole("button", { name: "Cancel action" }).click();
+
+    await expect(proposalCard(page)).toHaveCount(0);
+    expect(confirms).toEqual([]);
+  });
+
+  test("a lookup resource card renders beside the proposal", async ({ mockedPage: page }) => {
+    await page.route(AGENT, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/x-ndjson",
+        body: ndjson(
+          { type: "tool_status", tool: "get_venue_settings", status: "running" },
+          { type: "tool_status", tool: "get_venue_settings", status: "complete" },
+          {
+            type: "resource_card",
+            cardId: "call_e2e_lookup",
+            toolName: "get_venue_settings",
+            title: LOOKUP_CARD_TITLE,
+            fields: [{ field: "covers", kind: "number", label: "Covers", value: 42 }],
+          },
+          {
+            type: "action_request",
+            actionId: ACTION_ID,
+            toolName: "create_reservation",
+            toolInput: PROPOSED_INPUT,
+            fields: PROPOSED_FIELDS,
+          }
+        ),
+      })
+    );
+    await askForTheBooking(page);
+
+    await expect(proposalCard(page)).toHaveCount(1);
+    await expect(page.getByRole("region", { name: LOOKUP_CARD_TITLE })).toBeVisible();
+  });
+
+  test("confirming makes no REST write and the page stays on /chat", async ({
+    mockedPage: page,
+  }) => {
+    const confirms = await mockAgent(page, "saved");
+    await askForTheBooking(page);
+    const card = proposalCard(page);
+    await expect(card).toHaveCount(1);
+
+    // Attached after boot so token refresh and analytics POSTs are not counted.
+    const apiWrites: string[] = [];
+    page.context().on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (request.method() !== "GET" && pathname.includes("/api/v1/")) {
+        apiWrites.push(`${request.method()} ${pathname}`);
+      }
+    });
+
+    await card.getByRole("button", { name: "Confirm action" }).click();
+    await expect.poll(() => confirms.length).toBe(1);
+    await expect(proposalCard(page).getByRole("textbox")).toHaveCount(0);
+
+    // The confirm rides the agent stream only; the saved card survives (#11050).
+    expect(apiWrites).toEqual([]);
+    await expect(page).toHaveURL(/\/chat$/);
   });
 
   test("the proposal and the saved card do not overflow at 375px", async ({ mockedPage: page }) => {
