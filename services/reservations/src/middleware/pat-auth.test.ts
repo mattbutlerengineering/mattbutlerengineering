@@ -110,27 +110,45 @@ describe("personal access token bearer (#9664)", () => {
 
   describe("write scope (#9778)", () => {
     const WRITER = { authorization: "Bearer mbe_pat_writer" };
+    /** A table pause rule: valid against both `DateRuleSchema` and `isTablePauseRule`. */
+    const PAUSE_RULE = {
+      id: "rule-1",
+      kind: "closure",
+      targetKind: "tables",
+      tableIds: ["t1"],
+      startsOn: "2026-12-24",
+    };
+    // A body each route's own schema accepts, so a broken guard check (not the schema) is what
+    // the assertions below would catch; `{}` validates on none of these four routes, so it was
+    // masking the guard check behind a schema 400 before the guard ever ran.
     const ALLOWED = [
-      ["PATCH", "/api/v1/reservations/r1"],
-      ["POST", "/api/v1/venues/v1/closures/impact"],
-      ["POST", "/api/v1/venues/v1/closures"],
-      ["DELETE", "/api/v1/venues/v1/closures/rule-1"],
+      [
+        "PATCH",
+        "/api/v1/reservations/r1",
+        { startTime: "2026-12-01T19:00:00.000Z", tableId: "t2" },
+      ],
+      ["POST", "/api/v1/venues/v1/closures/impact", { rule: PAUSE_RULE }],
+      ["POST", "/api/v1/venues/v1/closures", { expectedVersion: 1, rule: PAUSE_RULE }],
+      ["DELETE", "/api/v1/venues/v1/closures/rule-1", { tellCancelledGuests: false }],
     ] as const;
-    const send = (method: string, url: string, headers: Record<string, string>) =>
-      app.inject({
-        method: method as "POST",
-        url,
-        headers,
-        payload: method === "DELETE" ? undefined : {},
-      });
+    const send = (
+      method: string,
+      url: string,
+      headers: Record<string, string>,
+      payload: Record<string, unknown> | undefined = method === "DELETE" ? undefined : {}
+    ) => app.inject({ method: method as "POST", url, headers, payload });
 
-    it.each(ALLOWED)("lets a write-scoped token past the guard on %s %s", async (method, url) => {
-      const res = await send(method, url, WRITER);
-      expect(res.body).not.toContain(READ_ONLY_TYPE);
-    });
+    it.each(ALLOWED)(
+      "lets a write-scoped token past the guard on %s %s",
+      async (method, url, body) => {
+        const res = await send(method, url, WRITER, body);
+        expect(res.statusCode).not.toBe(400);
+        expect(res.body).not.toContain(READ_ONLY_TYPE);
+      }
+    );
 
-    it.each(ALLOWED)("still refuses a read-only token on %s %s", async (method, url) => {
-      const res = await send(method, url, PAT);
+    it.each(ALLOWED)("still refuses a read-only token on %s %s", async (method, url, body) => {
+      const res = await send(method, url, PAT, body);
       expect(res.statusCode).toBe(403);
       expect(res.json().type).toBe(READ_ONLY_TYPE);
     });
