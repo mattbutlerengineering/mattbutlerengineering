@@ -187,6 +187,9 @@ function AddToWaitlistForm({
     }
   };
 
+  const otherSizeInvalid =
+    otherPartySize !== "" &&
+    !(Number.isInteger(Number(otherPartySize)) && Number(otherPartySize) >= 1);
   const validationMessage = errors.guestName?.message ?? errors.guestPhone?.message;
 
   return (
@@ -268,7 +271,8 @@ function AddToWaitlistForm({
                   const raw = e.target.value;
                   setOtherPartySize(raw);
                   const parsed = Number(raw);
-                  if (raw !== "" && Number.isInteger(parsed) && parsed >= 1) setPartySize(parsed);
+                  if (raw === "") setPartySize(2);
+                  else if (Number.isInteger(parsed) && parsed >= 1) setPartySize(parsed);
                 }}
                 disabled={isPending}
                 className={styles.partySizeOther}
@@ -280,6 +284,7 @@ function AddToWaitlistForm({
             variant="primary"
             type="submit"
             isLoading={isPending}
+            disabled={otherSizeInvalid}
             loadingText={t("waitlist.form.adding")}
             className={styles.submit}
           >
