@@ -8,6 +8,10 @@ describe("chatResourceIcon", () => {
   it.each([
     ["create_reservation", "reservation"],
     ["update_table_status", "table"],
+    ["add_to_waitlist", "waitlist"],
+    ["notify_waitlist_party", "waitlist"],
+    ["seat_waitlist_party", "waitlist"],
+    ["remove_from_waitlist", "waitlist"],
   ])("draws the %s card with the %s sticker", (toolName, resource) => {
     const { container } = render(<>{chatResourceIcon(action(toolName))}</>);
     expect(container.querySelector("svg")).toHaveAttribute("data-resource", resource);

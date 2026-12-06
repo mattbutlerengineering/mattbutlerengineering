@@ -241,6 +241,63 @@ describe("waitlist chat tools", () => {
     });
   });
 
+  describe("proposal-card edge cases (#11018)", () => {
+    it("refuses to seat a party already removed, creating no walk-in", async () => {
+      api.waitlist.list.mockResolvedValue([entry({ guestName: "Gone", status: "cancelled" })]);
+
+      const result = await run("seat_waitlist_party", { guestName: "Gone", table: "Patio 2" });
+
+      expect(result).toMatchObject({ error: expect.stringContaining("Gone") });
+      expect(api.reservations.walkIn).not.toHaveBeenCalled();
+      expect(api.waitlist.seat).not.toHaveBeenCalled();
+    });
+
+    it("sends one message when a confirmed notify is replayed", async () => {
+      api.waitlist.notify.mockResolvedValue(entry({ status: "notified" }));
+      const input = { guestName: "Lopez" };
+      const tools = createAgentTools(log, api as never, {
+        venueId: "v1",
+        confirmedAction: {
+          actionId: "call-1",
+          toolName: "notify_waitlist_party",
+          toolInput: input,
+        },
+      });
+
+      await tools.notify_waitlist_party!.execute!(input as never, toolCtx);
+      await tools.notify_waitlist_party!.execute!(input as never, toolCtx);
+
+      expect(api.waitlist.notify).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["notify_waitlist_party", { guestName: "Other" }],
+      ["seat_waitlist_party", { guestName: "Other", table: "Patio 2" }],
+      ["remove_from_waitlist", { guestName: "Other" }],
+    ])(
+      "%s refuses a party that is not on this venue's list and writes nothing",
+      async (name, input) => {
+        // The other venue's party never appears in this venue's list.
+        const result = await run(name, input);
+
+        expect(api.waitlist.list).toHaveBeenCalledWith("v1");
+        expect(result).toMatchObject({ error: expect.stringContaining("Other") });
+        expect(api.waitlist.notify).not.toHaveBeenCalled();
+        expect(api.waitlist.cancel).not.toHaveBeenCalled();
+        expect(api.reservations.walkIn).not.toHaveBeenCalled();
+      }
+    );
+
+    it("reports an unsure notify instead of a saved result", async () => {
+      api.waitlist.notify.mockRejectedValue(new Error("socket hang up"));
+
+      const result = await run("notify_waitlist_party", { guestName: "Lopez" });
+
+      expect(result).toMatchObject({ error: expect.any(String) });
+      expect(result).not.toMatchObject({ notified: true });
+    });
+  });
+
   describe("a write the server never answered (#8035)", () => {
     const NO_ANSWER = [
       ["a 502", () => problem(502)],

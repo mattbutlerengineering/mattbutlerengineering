@@ -6,6 +6,10 @@ import { ResourceChip } from "./ResourceChip.js";
 const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
   create_reservation: "reservation",
   update_table_status: "table",
+  add_to_waitlist: "waitlist",
+  notify_waitlist_party: "waitlist",
+  seat_waitlist_party: "waitlist",
+  remove_from_waitlist: "waitlist",
 };
 
 /** The sticker on a chat proposal or resource card. */

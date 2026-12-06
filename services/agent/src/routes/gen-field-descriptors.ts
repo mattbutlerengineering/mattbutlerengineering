@@ -11,6 +11,12 @@ export interface FieldConfig {
 
 export type FieldConfigs = Readonly<Record<string, Readonly<Record<string, FieldConfig>>>>;
 
+/** A waitlist party is named the way staff say it: guest name, and size when two share a name. */
+const WAITLIST_PARTY_FIELDS: Readonly<Record<string, FieldConfig>> = {
+  guestName: { label: "Guest" },
+  partySize: { kind: "partySize", label: "Party size" },
+};
+
 /** Write tools whose proposals render as editable fields. A tool absent here keeps the text confirm bar. */
 const WRITE_TOOL_FIELDS: FieldConfigs = {
   create_reservation: {
@@ -29,6 +35,14 @@ const WRITE_TOOL_FIELDS: FieldConfigs = {
       options: { AVAILABLE: "Available", OCCUPIED: "Occupied", DIRTY: "Dirty", READY: "Ready" },
     },
   },
+  add_to_waitlist: {
+    guestName: { label: "Guest" },
+    partySize: { kind: "partySize", label: "Party size" },
+    guestPhone: { label: "Phone" },
+  },
+  notify_waitlist_party: WAITLIST_PARTY_FIELDS,
+  remove_from_waitlist: WAITLIST_PARTY_FIELDS,
+  seat_waitlist_party: { ...WAITLIST_PARTY_FIELDS, table: { label: "Table" } },
 };
 
 function inferKind(fieldSchema: unknown): FieldKind {
