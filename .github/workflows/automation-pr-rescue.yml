@@ -29,9 +29,41 @@ name: Automation PR Rescue
 
 on:
   schedule:
-    # Every 30 minutes, matching merge-queue.yml's fallback cadence.
+    # Every 30 minutes, matching merge-queue.yml's fallback cadence. GitHub
+    # drops scheduled runs under load (gotchas-metrics.md): measured starts on
+    # 2026-12-04/05 were 6-9 h apart, not 30 min, so this cadence is a ceiling
+    # and not a floor. Every pass below tolerates that except the tier-label
+    # one, which is why that pass also rides `workflow_run`.
     - cron: "*/30 * * * *"
+  # #10950: `tier-classifier.yml`'s only automatic producer is
+  # `pull_request_target`, which has been 100% `startup_failure` since
+  # 2026-12-02T23:24Z, so the tier-label fallback added in #11032 is the only
+  # thing labelling PRs — and `reviewed-merge.mjs`'s merge guard fails closed
+  # without a `tier:*` label. On the dropped cron alone that fallback has hours
+  # of latency, which is hours in which no PR can merge. `workflow_run` is one
+  # of the event types still starting normally, and every PR produces a CI run,
+  # so this trigger gives the fallback a per-PR cadence. Only the tier-label
+  # pass runs here (`--only=tier-labels`): the other three each spend a CI run
+  # per PR they touch, and running those per CI completion would add CI load
+  # rather than remove it.
+  # `requested`, not `completed`: the event fires when the CI run is created
+  # rather than when it finishes, so the label is dispatched while CI is still
+  # running and is in place by the time the merge guard reads it, instead of a
+  # CI-length wait after it. A draft push also creates a CI run (only its jobs
+  # skip); the pass itself skips drafts. Pushes to main are filtered out below.
+  workflow_run:
+    workflows: ["CI"]
+    types: [requested]
   workflow_dispatch:
+
+# A dropped cron and a burst of CI completions can otherwise overlap, and two
+# concurrent passes would dispatch the same classifier twice. Queue rather than
+# cancel: a cancelled pass is a PR left unlabelled.
+# GitHub keeps only ONE pending run per group and a newer one replaces it, so
+# tier-only runs get their own group and cannot drop a pending full run.
+concurrency:
+  group: automation-pr-rescue-${{ github.event_name != 'workflow_run' && 'full' || github.event.workflow_run.event == 'push' && format('skip-{0}', github.run_id) || 'tier' }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -44,6 +76,7 @@ permissions:
 jobs:
   rescue:
     name: Rescue stale automation PRs
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -59,4 +92,8 @@ jobs:
           node-version: 22
 
       - name: Rescue stale automation/* PRs
-        run: node scripts/rescue-automation-prs.mjs
+        # On `workflow_run` only the tier-label fallback runs; the cron and a
+        # manual dispatch keep all four passes.
+        run: |
+          node scripts/rescue-automation-prs.mjs \
+            ${{ github.event_name == 'workflow_run' && '--only=tier-labels' || '' }}
