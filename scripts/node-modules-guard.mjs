@@ -23,19 +23,28 @@ const READERS = new Set(
 // Fails closed: any other command that names a runner counts, however it wraps it.
 const RUNNER =
   /(?<![\w.-])vitest(?![\w.])|(?<!\S)(?:pnpm|npm|turbo)\s(?:.*[\s'"])?(?:test|build|typecheck|t)(?![\w./-])/s;
-const INSTALL =
-  /^(?:pnpm)(?:\s+(?:--dir|-C|--filter)\s+\S+|\s+-\S+)*(?:\s+run)?\s+(?:install|i|bootstrap:worktree)(?!\S)/;
-const DEPENDENCY_QUERY = /^pnpm(?:\s+--?\S+(?:\s+[^-\s]\S*)?)*?\s+(?:add|remove|why)(?!\S)/;
+const INSTALLS = new Set(["install", "i", "bootstrap:worktree"]);
+const DEPENDENCY_QUERIES = new Set(["add", "remove", "why"]);
+const VALUE_FLAGS = new Set(["--dir", "-C", "--filter"]);
 // Subshell parens and `x=$(` ahead of the program name.
 const OPENERS = /^(?:(?:\w+=)?\$?\(+\s*|\{\s+)+/;
+
+/** pnpm's own subcommand, skipping its flags and `run`. A word, not a regex: no backtracking. */
+function pnpmSubcommand(segment) {
+  const [program, ...args] = segment.split(/\s+/);
+  if (program !== "pnpm") return "";
+  const isOption = (arg, i) => arg.startsWith("-") || arg === "run" || VALUE_FLAGS.has(args[i - 1]);
+  return args.find((arg, i) => !isOption(arg, i)) ?? "";
+}
 
 export function needsNodeModules(command) {
   const code = command.replace(HEREDOC_BODY, "<<$2$3");
   for (const { words } of parseSegments(code)) {
     const segment = words.join(" ").replace(OPENERS, "");
     const program = segment.split(/\s/)[0].split("/").pop();
-    if (INSTALL.test(segment)) return false;
-    if (READERS.has(program) || DEPENDENCY_QUERY.test(segment)) continue;
+    const subcommand = pnpmSubcommand(segment);
+    if (INSTALLS.has(subcommand)) return false;
+    if (READERS.has(program) || DEPENDENCY_QUERIES.has(subcommand)) continue;
     if (RUNNER.test(segment)) return true;
   }
   return false;
