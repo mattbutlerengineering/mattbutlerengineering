@@ -3,7 +3,11 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+
+const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
 import { fieldErrorsOf } from "./gen-field-descriptors.js";
+import { createProposalContext, withProposalContext } from "./gen-proposal-context.js";
+import { reservationChanges } from "./gen-reservation-changes.js";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
 import { createBriefingTools } from "./gen-agent-briefing-tools.js";
 import { createClosureTools } from "./gen-agent-closure-tools.js";
@@ -15,7 +19,7 @@ import { createFloorPlanTools } from "./gen-agent-floor-plan-tools.js";
 import { createMenuTools } from "./gen-agent-menu-tools.js";
 import { createMenuStructureTools } from "./gen-agent-menu-structure-tools.js";
 import { createWaitlistTools } from "./gen-agent-waitlist-tools.js";
-import { createTimelineTools } from "./gen-agent-timeline-tools.js";
+import { createTimelineTools, venueReservation } from "./gen-agent-timeline-tools.js";
 import { createDepositTools } from "./gen-agent-deposit-tools.js";
 import {
   NOT_EXECUTED,
@@ -631,21 +635,27 @@ export function createAgentTools(
         notes: z.string().optional().describe("Updated notes"),
       }),
       execute: async ({ reservationId, ...updates }) => {
+        if (!venueId) return notExecuted(NO_VENUE);
         // Field names only: notes are free text, and can say anything about a guest.
         log.info({ reservationId, fields: Object.keys(updates) }, "modify_reservation tool called");
+        let unsure: string | undefined;
         try {
-          const cleanUpdates = Object.fromEntries(
-            Object.entries(updates).filter(([, v]) => v !== undefined)
+          const found = await venueReservation(api, venueId, reservationId);
+          if ("error" in found) return notExecuted(found);
+          const changes = reservationChanges(
+            found.reservation,
+            updates,
+            timeZone,
+            reservationWindow,
+            UNREADABLE_TIME
           );
-          const reservation = await api.reservations.update(reservationId, cleanUpdates);
+          if ("error" in changes) return notExecuted(changes);
+          unsure = saveUnsure("lookup_reservation");
+          const reservation = await api.reservations.update(reservationId, changes.update);
           return { reservation };
         } catch (err) {
           log.error({ ...failureLog(err), reservationId }, "modify_reservation failed");
-          // The write is the tool's first call, so any failure may have saved.
-          return writeFailure(err, {
-            action: "modify the reservation",
-            unsure: saveUnsure("lookup_reservation"),
-          });
+          return writeFailure(err, { action: "modify the reservation", unsure });
         }
       },
     }),
@@ -728,5 +738,9 @@ export function createAgentTools(
     ...createDepositTools(log, api, { venueId }),
     ...createBriefingTools(log, api, { venueId, timeZone }),
   };
-  return gateWriteTools(tools, log, options.confirmedAction);
+  return withProposalContext(
+    gateWriteTools(tools, log, options.confirmedAction),
+    createProposalContext(api, { venueId, ...(timeZone ? { timeZone } : {}) }),
+    GEN_WRITE_TOOLS
+  );
 }

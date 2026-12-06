@@ -7,7 +7,8 @@ import { genSystemInstructions } from "./gen-stream.js";
 import { PROPOSE_PATCH_TOOL } from "./gen-onboarding-tools.js";
 import { completeJsonElements } from "./gen-json-elements.js";
 import { catalog } from "@mbe/rialto-catalog/catalog";
-import { describeFields } from "./gen-field-descriptors.js";
+import { describeFields, type ProposalContext } from "./gen-field-descriptors.js";
+import type { DescribeProposal } from "./gen-proposal-context.js";
 import {
   createComponentCallScrubber,
   createRestatementFilter,
@@ -19,6 +20,25 @@ const PATCH_TOOL_EVENTS: Readonly<Record<string, "onboarding_patch" | "form_patc
   [PROPOSE_PATCH_TOOL]: "onboarding_patch",
   propose_form_patch: "form_patch",
 };
+
+/**
+ * What a write tool looked up for its proposal (table options, a booking's label). A tool
+ * that can't look it up still gets its proposal: the write is checked again when it runs.
+ */
+async function proposalContextOf(
+  tools: Record<string, unknown>,
+  toolName: string,
+  input: unknown
+): Promise<ProposalContext | undefined> {
+  const describe = (tools[toolName] as { describeProposal?: DescribeProposal } | undefined)
+    ?.describeProposal;
+  if (!describe) return undefined;
+  try {
+    return await describe(toolName, input);
+  } catch {
+    return undefined;
+  }
+}
 
 /** A tool result shaped `{ error: string }`: the tool caught a failure and handed it to the model. */
 function resultReportsFailure(output: unknown): boolean {
@@ -278,7 +298,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
               (tools[event.toolName] as { inputSchema?: unknown } | undefined)?.inputSchema,
               input,
               undefined,
-              fieldErrors
+              fieldErrors,
+              await proposalContextOf(tools, event.toolName, input)
             );
             await onEvent({
               type: "action_request",
@@ -428,7 +449,10 @@ async function handleToolCall(
     const fields = describeFields(
       toolName,
       (tools[toolName] as { inputSchema?: unknown } | undefined)?.inputSchema,
-      input
+      input,
+      undefined,
+      {},
+      await proposalContextOf(tools, toolName, input)
     );
     await onEvent({
       type: "action_request",
