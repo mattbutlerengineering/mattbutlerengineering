@@ -94,6 +94,7 @@ export const esMX: RialtoMessages = {
   chatSuggestions: "Preguntas sugeridas",
   actionCancelled: "Cancelado. No se cambió nada.",
   actionNotSaved: "No pudimos confirmar que se guardó. Revisa antes de intentar de nuevo.",
+  actionProposed: "Propuesto para tu confirmación.",
   chat: "Conversación",
   toolBlocked: (reason) => `fue bloqueado: ${reason}`,
   reservation: "Reservación",

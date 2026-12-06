@@ -91,6 +91,7 @@ export const frCA: RialtoMessages = {
   chatSuggestions: "Questions suggérées",
   actionCancelled: "Annulé. Rien n’a été modifié.",
   actionNotSaved: "Impossible de confirmer l’enregistrement. Vérifiez avant de réessayer.",
+  actionProposed: "Proposé pour votre confirmation.",
   chat: "Clavardage",
   toolBlocked: (reason) => `a été bloqué : ${reason}`,
   reservation: "Réservation",

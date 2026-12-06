@@ -32,6 +32,7 @@ function proposal(actionId: string, guest: string, extra: Record<string, unknown
 const SAVED = { type: "tool_status", tool: "create_reservation", status: "complete" };
 const REFUSED = { ...SAVED, failed: true };
 const NOT_SAVED = /couldn’t confirm the save/i;
+const PROPOSED = /proposed for your confirmation/i;
 
 function renderPanel(resourceIcon?: (action: PendingAction) => React.ReactNode) {
   render(
@@ -252,6 +253,59 @@ describe("ChatPanel proposals", () => {
     expect(note).toHaveTextContent("Guest: Bob.");
     expect(note.parentElement).toHaveTextContent("Both?");
     expect(note.parentElement).not.toHaveTextContent("Booked Ada.");
+  });
+
+  it("keeps the warning for a proposal-only turn, on screen and for the model", async () => {
+    stream
+      .mockReturnValueOnce(lines(proposal("a1", "Ada")))
+      .mockImplementationOnce(failing)
+      .mockReturnValueOnce(lines({ type: "text", content: "Ok." }));
+    renderPanel();
+    const user = await say("book Ada");
+    await user.click(confirmButton());
+
+    await say("next");
+
+    expect(screen.getByText(NOT_SAVED).parentElement).toHaveTextContent(PROPOSED);
+    const wire = bodyOf(2).messages as { role: string; content: string }[];
+    expect(wire.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(wire[1]!.content).toMatch(PROPOSED);
+    expect(wire[1]!.content).toMatch(NOT_SAVED);
+  });
+
+  it("notes a cancelled proposal-only sibling under the proposal, not the success", async () => {
+    stream
+      .mockReturnValueOnce(lines(proposal("a1", "Ada"), proposal("a2", "Ada")))
+      .mockReturnValueOnce(lines(SAVED, { type: "text", content: "Booked Ada." }));
+    renderPanel();
+    const user = await say("book twice");
+    await user.click(screen.getAllByRole("button", { name: /confirm action/i })[0]!);
+
+    await user.click(screen.getByRole("button", { name: /cancel action/i }));
+
+    const holder = screen.getByText(/nothing was changed/i).parentElement;
+    expect(holder).toHaveTextContent(PROPOSED);
+    expect(holder).not.toHaveTextContent("Booked Ada.");
+  });
+
+  it("keeps an attempted card through Retry", async () => {
+    const bar = { type: "action_request", actionId: "b1", toolName: "seat", toolInput: {} };
+    stream
+      .mockReturnValueOnce(lines(proposal("a1", "Ada"), bar))
+      .mockReturnValueOnce(lines(REFUSED))
+      .mockImplementationOnce(failing)
+      .mockReturnValueOnce(lines({ type: "text", content: "Ok." }));
+    renderPanel();
+    const user = await say("book and seat");
+    const [cardConfirm] = screen.getAllByRole("button", { name: /confirm action/i });
+    await user.click(cardConfirm!);
+    const [, barConfirm] = screen.getAllByRole("button", { name: /confirm action/i });
+    await user.click(barConfirm!);
+
+    await user.click(screen.getByRole("button", { name: /try again/i }));
+
+    expect(guestInput()).toHaveValue("Ada");
+    expect(screen.getByText(NOT_SAVED)).toBeInTheDocument();
   });
 
   it("disables the confirm bar while a card's write is in flight", async () => {

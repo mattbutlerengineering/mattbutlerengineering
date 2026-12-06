@@ -180,7 +180,15 @@ export function useChatStream({
       // the write again. A retry re-asks the model; the gate holds the write
       // until the user confirms afresh.
       const { actionConfirm: _confirmed, ...replayBody } = body;
-      lastRequestRef.current = { body: replayBody, baseMessages };
+      // Without the confirmation the server appends, a confirm's messages can end on
+      // a reply, which the model would continue. Replay from the last user turn.
+      const lastUser = baseMessages.findLastIndex((m) => m.role === "user");
+      lastRequestRef.current = {
+        body: _confirmed
+          ? { ...replayBody, messages: baseMessages.slice(0, lastUser + 1).map(toWireMessage) }
+          : replayBody,
+        baseMessages,
+      };
       setIsStreaming(true);
       setError(null);
       setActiveTool(null);
@@ -189,6 +197,15 @@ export function useChatStream({
       let assistantContent = "";
       const elements: ChatMessageElement[] = [];
       const currentMessages = baseMessages;
+      let proposedHere = false;
+      // A turn that only proposes still needs a reply: notes about the write go
+      // on it, and the server's model rejects an empty assistant message.
+      const keepProposingTurn = () => {
+        if (!proposedHere || assistantContent) return;
+        const reply: ChatMessage = { role: "assistant", content: t.actionProposed };
+        if (elements.length > 0) reply.elements = [...elements];
+        setMessages([...currentMessages, reply]);
+      };
 
       try {
         const token = await Promise.resolve(getAccessTokenRef.current());
@@ -201,9 +218,14 @@ export function useChatStream({
 
         for await (const raw of lines) {
           const line = raw as NDJSONLine;
-          if (watcher?.onLine(line)) continue;
+          if (watcher?.onLine(line)) {
+            // A re-ask keeps its first reply; any other proposal belongs to this one.
+            if (line.fields?.every((f) => f.error === undefined)) proposedHere = true;
+            continue;
+          }
           const proposed = toPendingAction(line);
           if (proposed) {
+            proposedHere = true;
             setEntries((prev) =>
               addPending(prev, { action: proposed, context, at: baseMessages.length })
             );
@@ -233,10 +255,12 @@ export function useChatStream({
           if (elements.length > 0) msg.elements = [...elements];
           setMessages([...currentMessages, msg]);
         }
+        keepProposingTurn();
 
         setActiveTool(null);
         setIsStreaming(false);
       } catch (err) {
+        keepProposingTurn();
         setActiveTool(null);
         if (err instanceof Error && err.name === "AbortError") {
           setIsStreaming(false);
@@ -379,8 +403,8 @@ export function useChatStream({
   const retry = useCallback(async (): Promise<void> => {
     const last = lastRequestRef.current;
     if (!last) return;
-    // The replayed request proposes again.
-    setEntries([]);
+    // The replayed request proposes again. An attempted write stays: it may have run.
+    setEntries((prev) => prev.filter((e) => e.attempted));
     await streamRequest(last.body, last.baseMessages);
   }, [streamRequest]);
 

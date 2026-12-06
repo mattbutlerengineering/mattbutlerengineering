@@ -31,17 +31,20 @@ export function addPending(entries: PendingEntry[], entry: PendingEntry): Pendin
 
 /**
  * What to record when a pending write is dropped. A proposal is named by its
- * first value, so the note cannot be read as being about a sibling.
+ * values, so the note is less easily read as being about a sibling.
  */
 export function abandonNote(
   { action, attempted }: PendingEntry,
   notes: { actionCancelled: string; actionNotSaved: string }
 ): string {
   const note = attempted ? notes.actionNotSaved : notes.actionCancelled;
-  const first = (attempted ?? action).fields?.find(
-    ({ value }) => typeof value === "number" || (typeof value === "string" && value !== "")
-  );
-  return first ? `${first.label}: ${String(first.value)}. ${note}` : note;
+  const name = (attempted ?? action).fields
+    ?.filter(
+      ({ value }) => typeof value === "number" || (typeof value === "string" && value !== "")
+    )
+    .map(({ label, value }) => `${label}: ${String(value)}`)
+    .join(", ");
+  return name ? `${name}. ${note}` : note;
 }
 
 /** `messages` with `note` added to the reply at `index`, if there is a reply there. */
