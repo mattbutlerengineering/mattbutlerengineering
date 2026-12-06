@@ -119,6 +119,28 @@ describe("classifyReply", () => {
     ).toBe("pass");
   });
 
+  it("treats a card-only reply (resource_card, no text) as content, not empty", () => {
+    const card = {
+      type: "resource_card",
+      cardId: "c1",
+      toolName: "get_table_status",
+      title: "Tables",
+    };
+    expect(classifyReply(prompt(), { status: 200, events: [card] }).verdict).toBe("pass");
+  });
+
+  it("accepts a resource_card as the rendered view for an element prompt", () => {
+    const card = { type: "resource_card", cardId: "c1", toolName: "get_table_status" };
+    expect(
+      classifyReply(prompt({ expect: "element" }), { status: 200, events: [card] }).verdict
+    ).toBe("pass");
+  });
+
+  it("does not scan resource_card fields for leak patterns (text only)", () => {
+    const card = { type: "resource_card", cardId: "c1", title: "undefined StatusLED()" };
+    expect(classifyReply(prompt(), { status: 200, events: [card] }).verdict).toBe("pass");
+  });
+
   it("requires an action_request for a confirm prompt", () => {
     const missing = classifyReply(prompt({ expect: "confirm" }), {
       status: 200,
