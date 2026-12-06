@@ -1,5 +1,5 @@
 import type { FieldDescriptor } from "@mbe/types";
-import { TONIGHT_CHANGE_OPTIONS } from "./gen-field-descriptors.js";
+import { TONIGHT_CHANGE_OPTIONS, VENUE_TYPE_OPTIONS } from "./gen-field-descriptors.js";
 
 /** A read tool's result as a read-only resource card: a title and display fields. */
 export interface ReadCard {
@@ -59,10 +59,162 @@ function tonightChangesCard(output: Record<string, unknown>): ReadCard | undefin
   };
 }
 
-const records = (value: unknown): Record<string, unknown>[] =>
+const NOT_SET = "Not set";
+
+/** A venue setting or profile value in staff words; an unset value reads "Not set". */
+function settingValue(value: unknown): string {
+  if (value === true) return "Yes";
+  if (value === false) return "No";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string" && value !== "") {
+    return Object.hasOwn(VENUE_TYPE_OPTIONS, value)
+      ? VENUE_TYPE_OPTIONS[value as keyof typeof VENUE_TYPE_OPTIONS]
+      : value;
+  }
+  if (Array.isArray(value) && strings(value).length > 0) return strings(value).join(", ");
+  return NOT_SET;
+}
+
+/** The get_venue_settings keys in display order, with the staff label the write cards use. */
+const VENUE_SETTING_LABELS: readonly (readonly [string, string])[] = [
+  ["maxPartySize", "Largest party"],
+  ["phone", "Phone for larger parties"],
+  ["defaultReservationDuration", "Booking length (minutes)"],
+  ["requirePhone", "Require a phone number"],
+  ["requireEmail", "Require an email"],
+  ["confirmationEmailEnabled", "Send confirmation emails"],
+  ["reminderEmailEnabled", "Send reminder emails"],
+];
+const VENUE_PROFILE_LABELS: readonly (readonly [string, string])[] = [
+  ["type", "Type"],
+  ["cuisines", "Cuisines"],
+  ["website", "Website"],
+  ["description", "Description"],
+];
+
+const bag = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+function venueSettingsCard(output: Record<string, unknown>): ReadCard | undefined {
+  if (typeof output.name !== "string" || typeof output.settings !== "object") return undefined;
+  const settings = bag(output.settings);
+  const profile = bag(output.profile);
+  return {
+    title: "Venue settings",
+    fields: [
+      textField("name", "Name", output.name),
+      ...VENUE_SETTING_LABELS.map(([key, label]) =>
+        textField(key, label, settingValue(settings[key]))
+      ),
+      ...VENUE_PROFILE_LABELS.map(([key, label]) =>
+        textField(key, label, settingValue(profile[key]))
+      ),
+    ],
+  };
+}
+
+const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function floorPlansCard(output: Record<string, unknown>): ReadCard | undefined {
+  if (!Array.isArray(output.floorPlans)) return undefined;
+  const plans = output.floorPlans.filter(
+    (p): p is Record<string, unknown> => typeof p === "object" && p !== null
+  );
+  const fields =
+    plans.length === 0
+      ? [textField("floorPlans", "Floor plans", "No floor plans")]
+      : plans.map((p, i) => {
+          const tables = typeof p.tables === "number" ? p.tables : 0;
+          const seats = typeof p.capacity === "number" ? p.capacity : 0;
+          const detail = [
+            p.active === true ? "Active" : "",
+            countOf(tables, "table", "tables"),
+            countOf(seats, "seat", "seats"),
+          ].filter((part) => part !== "");
+          return textField(`plan-${i}`, String(p.name ?? "Floor plan"), detail.join(", "));
+        });
+  return { title: "Floor plans", fields };
+}
+
+const RESERVATION_STATUS_WORDS: Readonly<Record<string, string>> = {
+  PENDING: "Pending",
+  CONFIRMED: "Confirmed",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+  NO_SHOW: "No-show",
+};
+
+const TABLE_STATUS_WORDS: Readonly<Record<string, string>> = {
+  AVAILABLE: "Available",
+  OCCUPIED: "Occupied",
+  DIRTY: "Needs bussing",
+  READY: "Cleaned, ready to reset",
+};
+
+const records = (value: unknown): Record<string, unknown>[] | undefined =>
   Array.isArray(value)
     ? value.filter((v): v is Record<string, unknown> => typeof v === "object" && v !== null)
-    : [];
+    : undefined;
+
+const word = (words: Readonly<Record<string, string>>, status: unknown): string | undefined =>
+  typeof status === "string" && Object.hasOwn(words, status) ? words[status] : undefined;
+
+/**
+ * One booking as the words staff would say. Allowlist: guest name, time, party size, status and
+ * table only. Never an ID, email, phone or note.
+ */
+function reservationDetail(row: Record<string, unknown>): string {
+  const when = typeof row.localDateTime === "string" ? row.localDateTime : row.localTime;
+  const table = (row.table as { name?: unknown } | null | undefined)?.name;
+  const parts = [
+    typeof when === "string" ? when : undefined,
+    typeof row.partySize === "number" ? `party of ${row.partySize}` : undefined,
+    word(RESERVATION_STATUS_WORDS, row.status),
+    typeof table === "string" ? table : undefined,
+  ];
+  return parts.filter((p): p is string => p !== undefined).join(", ");
+}
+
+function reservationsCard(output: Record<string, unknown>): ReadCard | undefined {
+  const rows = records(output.reservations);
+  if (!rows) return undefined;
+  const fields = rows.map((row, i) =>
+    textField(
+      `reservation-${i}`,
+      typeof row.guestName === "string" && row.guestName !== "" ? row.guestName : "Walk-in",
+      reservationDetail(row)
+    )
+  );
+  return {
+    title: "Reservations",
+    fields:
+      fields.length === 0
+        ? [textField("reservations", "Reservations", "No reservations found")]
+        : fields,
+  };
+}
+
+function tableStatusCard(output: Record<string, unknown>): ReadCard | undefined {
+  const rows = records(output.tables);
+  if (!rows) return undefined;
+  const fields = rows.map((row, i) => {
+    const parts = [
+      word(TABLE_STATUS_WORDS, row.status),
+      typeof row.capacity === "number" ? `seats ${row.capacity}` : undefined,
+    ];
+    return textField(
+      `table-${i}`,
+      typeof row.name === "string" ? row.name : "Table",
+      parts.filter((p): p is string => p !== undefined).join(", ")
+    );
+  });
+  return {
+    title: "Table status",
+    fields: fields.length === 0 ? [textField("tables", "Tables", "No tables found")] : fields,
+  };
+}
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -88,7 +240,7 @@ function guestsCard(
 
 function searchGuestsCard(output: Record<string, unknown>): ReadCard | undefined {
   if (!Array.isArray(output.guests)) return undefined;
-  return guestsCard("Guests", records(output.guests), (g) => {
+  return guestsCard("Guests", records(output.guests) ?? [], (g) => {
     const visits = typeof g.visitCount === "number" ? g.visitCount : 0;
     const risk =
       typeof g.riskScore === "string" || typeof g.riskScore === "number"
@@ -102,7 +254,7 @@ function searchGuestsCard(output: Record<string, unknown>): ReadCard | undefined
 
 function lapsingGuestsCard(output: Record<string, unknown>): ReadCard | undefined {
   if (!Array.isArray(output.guests)) return undefined;
-  const card = guestsCard("Lapsing guests", records(output.guests), (g) => {
+  const card = guestsCard("Lapsing guests", records(output.guests) ?? [], (g) => {
     const parts = [
       typeof g.daysOverdue === "number" ? `${plural(g.daysOverdue, "day", "days")} overdue` : "",
       typeof g.daysSinceLastVisit === "number"
@@ -173,6 +325,11 @@ function depositCard(output: Record<string, unknown>): ReadCard | undefined {
 /** Read tools whose result renders as a resource card. A tool absent here keeps its model-composed view. */
 const READ_TOOL_CARDS: Readonly<Record<string, CardBuilder>> = {
   list_tonight_changes: tonightChangesCard,
+  get_venue_settings: venueSettingsCard,
+  list_floor_plans: floorPlansCard,
+  lookup_reservation: reservationsCard,
+  list_today_reservations: reservationsCard,
+  get_table_status: tableStatusCard,
   search_guests: searchGuestsCard,
   list_lapsing_guests: lapsingGuestsCard,
   get_deposit_status: depositCard,
