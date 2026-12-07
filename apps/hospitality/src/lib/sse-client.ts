@@ -9,7 +9,8 @@
  * stream endpoint requires a Bearer Authorization header.
  * `fetchEventSourceImpl` is called once per connection attempt; SseClient
  * owns all reconnect/backoff scheduling itself (the `onerror` handler always
- * throws to stop the library's own internal auto-retry loop).
+ * throws to stop the library's own internal auto-retry loop). A clean close
+ * (the server ends every stream after a maximum age) reconnects the same way.
  *
  * React-free. Accepts an injectable fetchEventSource implementation so tests
  * can exercise all behaviour without a live server.
@@ -39,7 +40,7 @@ export interface SseClientOptions {
   onError: (error: Error) => void;
   /** Called when the stream opens successfully. */
   onConnected?: () => void;
-  /** Called when the connection closes due to an error. */
+  /** Called when the connection drops: an error, or the server ending the stream. */
   onDisconnected?: () => void;
   /** Returns the current bearer token for the Authorization header, or null/undefined for none. */
   getAccessToken?: () => string | null | undefined;
@@ -116,11 +117,15 @@ export class SseClient {
           if (!this.options.eventTypes.includes(ev.event)) return;
           this.handleRawEvent(ev.event, ev.data);
         },
+        // Returning normally ends the library's attempt; throwing here would
+        // route into `onerror` and schedule a second reconnect.
+        onclose: () => {
+          if (controller.signal.aborted) return;
+          this.handleDrop();
+        },
         onerror: (err: unknown) => {
-          this.abortController = null;
           this.options.onError(err instanceof Error ? err : new Error("SSE connection error"));
-          this.options.onDisconnected();
-          this.scheduleReconnect();
+          this.handleDrop();
           throw new ConnectionClosed();
         },
       })
@@ -142,6 +147,12 @@ export class SseClient {
       return;
     }
     this.options.onEvent(type, payload);
+  }
+
+  private handleDrop(): void {
+    this.abortController = null;
+    this.options.onDisconnected();
+    this.scheduleReconnect();
   }
 
   private scheduleReconnect(): void {
