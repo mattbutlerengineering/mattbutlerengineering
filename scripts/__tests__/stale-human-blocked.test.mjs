@@ -597,15 +597,16 @@ describe("runStaleHumanBlocked metrics", () => {
     await runStaleHumanBlocked({
       listOpenIssues: async () => [issue],
       applyLabel: async (n) => order.push(`label:${n}`),
-      // The end-of-pass marker row carries no `issue`; this test is about the
-      // per-issue ordering, which its own suite above covers separately.
-      recordMetric: async (row) => {
-        if (row.issue !== undefined) order.push(`metric:${row.issue}`);
-      },
+      recordMetric: async (row) => order.push(`metric:${row.issue ?? "pass"}`),
       now: NOW,
     });
 
-    expect(order).toEqual(["metric:3253", "label:3253"]);
+    // The marker is written LAST, after every per-issue row. If it were
+    // hoisted above the loop, a throw mid-loop would leave a fresh marker and
+    // no issue rows, and the read side would answer `clean` ("nothing is
+    // stale") for a pass that found stale issues and failed to persist them —
+    // the #4274 false-all-clear, one step further out.
+    expect(order).toEqual(["metric:3253", "label:3253", "metric:pass"]);
   });
 
   it("records a row for an already-labeled issue too, marked labeled:false", async () => {
