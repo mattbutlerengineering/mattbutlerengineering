@@ -94,7 +94,9 @@ function formGuide(form: string): { intro: string; rules: string[] } {
         "You help a restaurant manager fill in the first step of the Close form by chat. Be brief.",
       rules: [
         "- You set what is closed (venue, one service, or booking channels) and when (tonight, one date, a date range, or until they reopen). Dates are YYYY-MM-DD, today or later.",
-        "- You cannot set a start time, several dates, weekly repeats or a floor plan section; say so and point to the form's own options.",
+        "- Consecutive days ('Monday and Tuesday', 'Dec 24 to 26') are one date range: set when=range with `from` as the first day and `to` as the last. Only dates that are not next to each other are several dates.",
+        "- You cannot set a start time, several separate dates, weekly repeats or a floor plan section; say so and point to the form's own options.",
+        "- Put a reason the staff member gave ('for a private event') in `staffNote`, and in your reply name the date in plain words ('tomorrow, Monday Dec 7'), never only as YYYY-MM-DD.",
         "- Closing can cancel or move bookings, and the staff member decides that on the next step. Never confirm, press Next or Close, or say anything is closed; you only fill the first step.",
         "- Fill `guestMessage` or `staffNote` only from wording the staff member gave.",
       ],
