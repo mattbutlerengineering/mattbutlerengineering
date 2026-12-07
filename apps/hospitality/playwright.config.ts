@@ -1,5 +1,35 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// `ubuntu-latest` is 4 vCPU on this public repo, and the vite dev server runs
+// in the same container, so nothing above this is reachable.
+const MAX_WORKERS = 4;
+
+/**
+ * How many Playwright workers this config may use, read from the workflow.
+ *
+ * Two workflows share this config with opposite isolation guarantees, so the
+ * count cannot be a constant:
+ *
+ * - `e2e.yml` runs it against a REAL backend, three shards on three runners,
+ *   each with its own postgres and services. Two workers there would put two
+ *   specs in one database, mutating the same venue's reservations. It sets
+ *   nothing, so it keeps one worker.
+ * - `e2e-screenshots.yml` runs it with NO backend, unsharded, on ONE runner:
+ *   its dev server answers `/api/v1/*` with ECONNREFUSED, so the specs are
+ *   `page.route`-mocked and share no database. There `871 tests using 1
+ *   worker` cost 47.8 minutes serially (run 47785241486) and, being a single
+ *   job, its runner minutes are its wall minutes.
+ *
+ * Anything that is not a positive integer falls back to one worker: Playwright
+ * reads a `NaN` as "use every core", which would starve the dev server.
+ * Pinned by `playwright-workers.test.ts`. Refs #10009.
+ */
+export function resolveE2eWorkers(): number {
+  const raw = process.env.HOSPITALITY_E2E_WORKERS ?? "";
+  if (!/^\d+$/.test(raw)) return 1;
+  return Math.min(Math.max(Number(raw), 1), MAX_WORKERS);
+}
+
 export default defineConfig({
   testDir: "./e2e",
   // journeys/ runs against the LIVE site and writes production data — it is
@@ -26,7 +56,9 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: 1,
+  // Parallelism stays at FILE level: `fullyParallel` is false above, so tests
+  // inside one spec still run serially in declaration order whatever this is.
+  workers: resolveE2eWorkers(),
   // In CI: emit GitHub-native annotations AND a JSON file for failure-rate
   // computation (scripts/e2e-failure-rate.mjs reads playwright-results.json).
   reporter: process.env.CI
