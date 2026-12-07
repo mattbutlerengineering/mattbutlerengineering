@@ -569,18 +569,17 @@ export function NewReservationDialog({
                 </FilledField>
               )}
 
-              <FilledField
-                filled={filled("occasion") || filled("seatingPreference")}
-                label={t("reservations.occasion.label")}
-              >
-                <OccasionSeatingFields
-                  occasion={occasion}
-                  seatingPreference={seatingPreference}
-                  onOccasionChange={setOccasion}
-                  onSeatingPreferenceChange={setSeatingPreference}
-                  disabled={isLoading}
-                />
-              </FilledField>
+              <OccasionSeatingFields
+                occasion={occasion}
+                seatingPreference={seatingPreference}
+                onOccasionChange={setOccasion}
+                onSeatingPreferenceChange={setSeatingPreference}
+                disabled={isLoading}
+                filled={{
+                  occasion: filled("occasion"),
+                  seatingPreference: filled("seatingPreference"),
+                }}
+              />
             </Stack>
           </Stack>
         </form>
