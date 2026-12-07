@@ -113,18 +113,14 @@ jobs:
       # Without these two the job compiled the app's whole workspace closure
       # from cold on every run, and no cache could have helped it: the build
       # was `pnpm --filter "$PKG..." build`, pnpm's own recursive runner, which
-      # never consults turbo. Routing the same closure through turbo
-      # (`pnpm build` is `turbo run build`) and restoring the entry `ci.yml`
-      # saves replays every unchanged package. The exact key never matches here
-      # (it carries `github.sha`), so the `restore-keys` prefix is what makes
-      # it hit. Keyed on task inputs and on turbo's declared `VITE_*`/`PUBLIC_*`
-      # env, so a package the diff changed still rebuilds, and `turbo.json`'s
-      # `build` declares `dist/**` as an output, so a replayed task still
-      # materialises the bundle `wrangler deploy --no-bundle` uploads. Measured
-      # on a 4-vCPU box: hospitality's closure 61.0s cold, 40.1s with the app's
-      # own source changed, 1.0s with it unchanged; marketing 36.3 → 17.9s;
-      # rialto-web 44.4 → 22.7s. Same root cause #10603 fixed in `e2e.yml` and
-      # #10606 in the visual and screenshot jobs. Pinned by
+      # never consults turbo. The exact key never matches here (it carries
+      # `github.sha`), so the `restore-keys` prefix is what makes it hit: it
+      # reads the default branch's entry. Keyed on task inputs and on turbo's
+      # declared `VITE_*`/`PUBLIC_*` env, so a package the diff changed still
+      # rebuilds. Measured on a 4-vCPU box, cold against the split below:
+      # hospitality 61.0s → 37.8s, marketing 36.3 → 16.4s, rialto-web
+      # 44.4 → 23.6s. Same root cause #10603 fixed in `e2e.yml` and #10606 in
+      # the visual and screenshot jobs. Pinned by
       # scripts/__tests__/preview-deploy-turbo-cache.test.mjs. Refs #10009.
       - name: Cache for Turbo
         uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
@@ -138,10 +134,24 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
-      - name: Build the app and its workspace closure
+      # `^...` is the closure WITHOUT the app, and the split is the whole
+      # safety argument. The app's own `dist/` is what the wrangler step
+      # uploads, and `@mbe/<app>#build`'s turbo inputs cover neither
+      # `index.html` nor `public/**`, which vite copies into `dist` — so a
+      # replayed app task would serve a bundle without the PR's change (a PR
+      # touching only `apps/marketing/public/sitemap.xml`, or adding a `<link>`
+      # to `index.html`, hashes identically). `rialto-web-e2e.yml`'s CSP build
+      # records the same decision; `e2e.yml` and `apps-visual.yml` cache the
+      # closure the same way and build the app separately.
+      - name: Build the app's workspace closure
         env:
           PKG: ${{ matrix.package }}
-        run: pnpm build --filter "$PKG..."
+        run: pnpm build --filter "$PKG^..."
+
+      - name: Build the app
+        env:
+          APP: ${{ matrix.app }}
+        run: pnpm --dir "apps/$APP" build
 
       - name: Deploy preview Worker
         id: deploy

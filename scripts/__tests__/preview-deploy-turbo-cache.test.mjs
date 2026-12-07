@@ -1,5 +1,5 @@
 /**
- * `preview-deploy.yml`'s `deploy-preview` job builds through turbo, with a cache.
+ * `preview-deploy.yml` caches the closure it builds and keeps the served bundle off turbo.
  *
  * It was the last `pnpm build`-with-no-turbo-cache site after #10603
  * (`e2e.yml`), #10606 (`apps-visual.yml`, `e2e-screenshots.yml`) and
@@ -7,36 +7,47 @@
  * `pnpm build` at all: `pnpm --filter "$PKG..." build` is pnpm's own recursive
  * runner, which never consults turbo. So the job compiled the app's whole
  * workspace closure from cold on every run, and no cache could have helped it
- * until the command went through turbo.
+ * until the closure went through turbo.
  *
  * Measured on CI over runs created 2026-11-30T00:00Z onward (7.93 days):
  * `Install and build` ran 253 times in `Deploy Preview (hospitality,
  * @mbe/hospitality)` at a median of 60s, 125 times in the marketing arm at
  * 35s and 91 times in the rialto-web arm at 44s — 49.7 runner-min a day.
  *
- * Measured locally on a 4-vCPU box (`pnpm build --filter "<pkg>..."`):
+ * Measured locally on a 4-vCPU box, cold against the split this file pins
+ * (`pnpm build --filter "<pkg>^..."` replayed, then `pnpm --dir apps/<app>
+ * build`):
  *
- *   hospitality  61.0s cold → 40.1s with the app's own source changed
- *                (10 of 11 tasks replayed) → 1.0s with it unchanged
- *   marketing    36.3s cold → 17.9s (4 of 5 replayed)
- *   rialto-web   44.4s cold → 22.7s (6 of 7 replayed)
+ *   hospitality  61.0s → 37.8s (0.8s closure replay + 37.0s app)
+ *   marketing    36.3s → 16.4s (0.9s + 15.5s)
+ *   rialto-web   44.4s → 23.6s (0.9s + 22.7s)
  *
  * Today's command, `pnpm --filter "@mbe/hospitality..." build`, measured 62.8s
  * on the same box — the same work as the cold turbo run, with nothing cached.
  *
- * Nothing about what gets deployed changes. turbo keys its cache on task
- * inputs and on the `VITE_*` / `PUBLIC_*` env the `build` task declares, so a
- * changed package — or a build carrying different `VITE_*` values — still
- * misses and still rebuilds; this step sets no such value, which is why the
- * entry `ci.yml` saves is the one it reads. And `turbo.json`'s `build`
- * declares `dist/**` as an output, so a replayed task still materialises the
- * bundle `wrangler deploy --no-bundle` uploads.
+ * **The app's own build must stay off turbo**, which is why the filter is
+ * `^...` and not `...`. `wrangler deploy --no-bundle` uploads `apps/<app>/dist`
+ * from disk, and `@mbe/<app>#build`'s turbo inputs do NOT include `index.html`
+ * or `public/**` (root `turbo.json` declares `src/**`, `package.json`,
+ * `tsconfig*.json`, `vite.config*.ts`, `prisma/schema.prisma`; the three
+ * per-app `turbo.json` files add only `scripts/**` and two `$TURBO_ROOT$`
+ * paths). vite copies both into `dist`, so a replayed app task would deploy a
+ * bundle without the PR's change — a PR touching only
+ * `apps/marketing/public/sitemap.xml` or an `index.html` `<link>` would hash
+ * identically and serve an older preview. `rialto-web-e2e.yml`'s CSP build
+ * records the same decision for the same reason, and `e2e.yml:232`,
+ * `apps-visual.yml:149` and `apps-visual.yml:316` all cache the closure with
+ * `^...` while building the app itself separately. This file pins that split so
+ * a later "simplification" to `...` cannot land.
+ *
+ * The closure IS safe to replay: turbo keys it on task inputs and on the
+ * `VITE_*` / `PUBLIC_*` env the `build` task declares, so a changed package —
+ * or a build carrying different `VITE_*` values — still misses and still
+ * rebuilds, and this job sets no such value.
  *
  * Refs #10009.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { getJob, getStep, jobRunText, loadWorkflow } from "../lib/workflow.mjs";
 
 const PD = loadWorkflow("preview-deploy.yml");
@@ -45,8 +56,8 @@ const JOB_ID = "deploy-preview";
 
 /**
  * Any invocation that builds, in any spelling (#10689): `pnpm build --filter
- * X`, `--filter=X`, `pnpm --filter X build`, `pnpm turbo run build` and
- * `npx turbo run build` all match.
+ * X`, `--filter=X`, `pnpm --filter X build`, `pnpm --dir X build`, `pnpm turbo
+ * run build` and `npx turbo run build` all match.
  */
 const BUILDS = /\b(?:pnpm|npx|yarn|turbo)\b[^\n]*\bbuild\b/;
 
@@ -56,9 +67,14 @@ const TURBO_ROUTED = /\b(?:pnpm build|(?:pnpm |npx )?turbo run build)\b/;
 /**
  * pnpm's recursive runner: it runs each package's own `build` script directly
  * and never consults turbo, so a restored `.turbo/cache` cannot help it. This
- * is the shape the job carried, and the reason its cache was missing.
+ * is the shape the job carried, and the reason its cache was missing. It does
+ * not match `pnpm --dir <path> build`, which runs ONE package's script and is
+ * what the app's own build must stay.
  */
 const PNPM_RECURSIVE_BUILD = /pnpm\s+(?:-r|--recursive|--filter[= ]\S+)(?:\s+\S+)*\s+build\b/;
+
+/** `pnpm --dir apps/<app> build` — one package's own script, never a turbo task. */
+const PNPM_DIR_APP_BUILD = /pnpm\s+--dir\s+["']?apps\/\S*?["']?\s+build\b/;
 
 const indexOfStep = (job, name) => job.steps.findIndex((s) => (s.name ?? "") === name);
 
@@ -68,7 +84,13 @@ const ciLocalCache = getStep(getJob(CI, "prepare"), "Restore turbo local cache")
 
 const job = getJob(PD, JOB_ID);
 
-describe("preview-deploy.yml builds through turbo, with a cache (#10009)", () => {
+/** Every `--filter` argument handed to a turbo-routed build in this job. */
+const turboBuildFilters = () =>
+  (jobRunText(job).match(/^[^\n]*\bpnpm build\b[^\n]*$/gm) ?? []).flatMap((line) =>
+    [...line.matchAll(/--filter[= ]['"]?([^'"\s]+)/g)].map((m) => m[1])
+  );
+
+describe("preview-deploy.yml caches the closure it builds (#10009)", () => {
   it("starts turbo's remote cache proxy", () => {
     const step = getStep(job, "Cache for Turbo");
     expect(step).not.toBeNull();
@@ -98,24 +120,49 @@ describe("preview-deploy.yml builds through turbo, with a cache (#10009)", () =>
     }
   });
 
-  it("routes the build through turbo, never pnpm's recursive runner", () => {
+  it("routes the closure through turbo, never pnpm's recursive runner", () => {
     const text = jobRunText(job);
     expect(text).toMatch(TURBO_ROUTED);
     expect(text).not.toMatch(PNPM_RECURSIVE_BUILD);
   });
 
-  it("sets no VITE_*/PUBLIC_* value on the build, so the cached entry is the one ci.yml saved", () => {
-    const build = job.steps.find((s) => BUILDS.test(s.run ?? ""));
-    const env = Object.keys(build.env ?? {});
-    expect(env.filter((k) => k.startsWith("VITE_") || k.startsWith("PUBLIC_"))).toEqual([]);
+  it("sets no VITE_*/PUBLIC_* value on any build, so the cached entry is a shared one", () => {
+    for (const step of job.steps.filter((s) => BUILDS.test(s.run ?? ""))) {
+      const env = Object.keys(step.env ?? {});
+      expect(env.filter((k) => k.startsWith("VITE_") || k.startsWith("PUBLIC_"))).toEqual([]);
+    }
+  });
+});
+
+describe("preview-deploy.yml keeps the served bundle off turbo (#10009)", () => {
+  // `wrangler deploy --no-bundle` uploads `apps/<app>/dist` from disk, and the
+  // app's turbo inputs cover neither `index.html` nor `public/**`, so a
+  // replayed app task would deploy a bundle without the PR's change. Same
+  // decision as `rialto-web-e2e.yml`'s CSP build.
+  it("filters every turbo build to the closure with `^...`, never the app itself", () => {
+    const filters = turboBuildFilters();
+    expect(filters.length).toBeGreaterThan(0);
+    for (const f of filters) expect(f).toMatch(/\^\.\.\.$/);
   });
 
-  it("keeps `dist/**` among the build task's turbo outputs, or a replay deploys nothing", () => {
-    // `wrangler deploy --no-bundle` uploads what is on disk, so a cache hit
-    // that restored no bundle would deploy a stale or empty preview.
-    const turbo = JSON.parse(
-      readFileSync(resolve(import.meta.dirname, "../../turbo.json"), "utf8")
-    );
-    expect(turbo.tasks.build.outputs).toContain("dist/**");
+  it("builds the app with `pnpm --dir`, which runs its own script", () => {
+    const text = jobRunText(job);
+    expect(text).toMatch(PNPM_DIR_APP_BUILD);
+  });
+
+  it("builds the app after the closure it depends on", () => {
+    const closure = job.steps.findIndex((s) => /\bpnpm build\b/.test(s.run ?? ""));
+    const app = job.steps.findIndex((s) => PNPM_DIR_APP_BUILD.test(s.run ?? ""));
+    expect(closure).toBeGreaterThan(-1);
+    expect(app).toBeGreaterThan(-1);
+    expect(closure).toBeLessThan(app);
+  });
+
+  it("deploys the app whose bundle it just built", () => {
+    // A mismatch between `matrix.app` here and in the wrangler step would
+    // upload one app's `dist/` under another app's config.
+    const text = jobRunText(job);
+    expect(text).toMatch(/pnpm\s+--dir\s+["']?apps\/\$\{?APP\}?["']?\s+build/);
+    expect(text).toMatch(/--config\s+["']?apps\/\$\{APP\}\/wrangler\.toml/);
   });
 });
