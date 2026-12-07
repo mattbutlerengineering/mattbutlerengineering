@@ -21,7 +21,7 @@ import {
  *
  * - `onboarding_patch` goes through `applyOnboardingPatch` with the wizard's current data. Only
  *   an `applied` result reaches `onApplied`; a `rejected` one becomes chat text; `malformed`
- *   (or a patch for another step than the request) is dropped and reported.
+ *   is dropped and reported. A patch for another step than the request's applies to that step.
  * - `onboarding_ceiling`, or any stream failure other than an abort, steps the chat aside via
  *   `onFallback` — the owner carries on with the form, so it is never shown as an error.
  *
@@ -57,15 +57,12 @@ interface ResponseState {
 export function createOnboardingChatStream(deps: OnboardingChatStreamDeps): ChatStreamFn {
   // `state.working` is a copy that every applied patch is merged into, so a second patch in the
   // same response builds on the first instead of on the wizard data from before the response.
-  function* handlePatch(
-    line: Record<string, unknown>,
-    step: unknown,
-    state: ResponseState
-  ): Generator<unknown> {
-    const patch = line.patch;
+  // A patch may target another step than the request's (#11223): one sentence can carry facts
+  // for two steps. It still passes that step's own validator, and lands only in the draft.
+  function* handlePatch(line: Record<string, unknown>, state: ResponseState): Generator<unknown> {
     const base = state.working ?? deps.getTarget();
-    const result = applyOnboardingPatch(base, patch);
-    if (result.kind === "malformed" || (isRecord(patch) && patch.step !== step)) {
+    const result = applyOnboardingPatch(base, line.patch);
+    if (result.kind === "malformed") {
       deps.onMalformed();
       return;
     }
@@ -87,7 +84,6 @@ export function createOnboardingChatStream(deps: OnboardingChatStreamDeps): Chat
 
   return async function* (request) {
     const trimmed = withTrimmedHistory(request);
-    const step = isRecord(trimmed.body) ? trimmed.body.step : undefined;
     const state: ResponseState = { working: null, textSeen: false };
     try {
       for await (const raw of deps.base(trimmed)) {
@@ -96,7 +92,7 @@ export function createOnboardingChatStream(deps: OnboardingChatStreamDeps): Chat
           return;
         }
         if (isRecord(raw) && raw.type === "onboarding_patch") {
-          yield* handlePatch(raw, step, state);
+          yield* handlePatch(raw, state);
           continue;
         }
         if (isRecord(raw) && raw.type === "text") state.textSeen = true;

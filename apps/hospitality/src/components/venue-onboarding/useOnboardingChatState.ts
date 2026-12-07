@@ -140,6 +140,9 @@ export function useOnboardingChatState({
   const onApplied = useCallback(
     (patch: AppliedPatch) => {
       setStepData(patch);
+      // Another step's patch (#11223) lands silently: marking it would replace this step's
+      // marks and announcement, and the chat's reply already says what it filled.
+      if (patch.step !== step) return;
       const items = itemsOf(patch, target, t, i18n.language);
       if (items.length === 0) return;
       setFilled({ step: patch.step, items });
@@ -152,7 +155,7 @@ export function useOnboardingChatState({
         })
       );
     },
-    [setStepData, target, announce, t, i18n.language]
+    [setStepData, step, target, announce, t, i18n.language]
   );
 
   const onFallback = useCallback(

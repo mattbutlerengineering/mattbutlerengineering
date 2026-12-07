@@ -108,7 +108,7 @@ export function createOnboardingTools(): ToolSet {
   return {
     [PROPOSE_PATCH_TOOL]: tool({
       description:
-        "Fill form fields on the current onboarding step with values the owner stated. Call at most once per turn, only with values the owner gave. Never guess.",
+        "Fill form fields on an onboarding step with values the owner stated: the current step, plus any other step the same message gives values for. Call at most once per step, all in the same reply, only with values the owner gave. Never guess.",
       inputSchema: z.object({
         step: z.enum(ONBOARDING_STEPS),
         data: z

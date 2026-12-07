@@ -69,7 +69,7 @@ function onboardingSystemPrompt(parsed: GenOnboardingBody): string {
     parsed.timeZone ? `Owner's browser time zone: ${parsed.timeZone}.` : "",
     parsed.locale ? `Reply in the owner's language (${parsed.locale}).` : "",
     "Rules:",
-    `- Take values only from the owner's own words, then call ${PROPOSE_PATCH_TOOL} for the current step. Call it at most once per turn.`,
+    `- Take values only from the owner's own words, then call ${PROPOSE_PATCH_TOOL} for the current step. If the same words also give values for another step, call it for that step too, in the same reply. Call it at most once per step.`,
     "- Never invent a value. If the words leave a field unclear or missing, ask ONE short question instead of guessing.",
     "- Leave fields the owner did not mention out of the patch; do not repeat values already in the form.",
     "- After the tool call, confirm in one short sentence what you filled in.",

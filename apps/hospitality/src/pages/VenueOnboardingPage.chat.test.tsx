@@ -512,3 +512,73 @@ describe("onboarding chat beside the form", () => {
     expect(screen.queryByText(/Currency: EUR/)).toBeNull();
   });
 });
+
+// #11223: one sentence spans two steps. The stub stands in for the model's one call, which
+// proposes one patch per step it has facts for; each passes its own step's validator.
+describe("one sentence fills hours and settings", () => {
+  const SENTENCE = "60-seat bistro open 5 to 10, Tuesday to Sunday";
+  const CROSS_STEP_REPLY = [
+    patchLine("hours", { opens: "17:00", closes: "22:00", days: "tue,wed,thu,fri,sat,sun" }),
+    patchLine("settings", { maxPartySize: "60" }),
+    { type: "text", content: "Filled your hours and largest party." },
+  ];
+
+  function spinValue(name: RegExp): string {
+    return (screen.getByRole("spinbutton", { name }) as HTMLInputElement).value;
+  }
+
+  function lastRequestDraft(): Record<string, string> {
+    const request = mockStream.mock.calls.at(-1)?.[0] as unknown as {
+      body: { draft: Record<string, string> };
+    };
+    return request.body.draft;
+  }
+
+  it("on the hours step: fills the hours card and the settings, leaving unmentioned fields alone", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    replyWith(...CROSS_STEP_REPLY);
+    renderPage();
+    goToHoursStep();
+
+    await say(SENTENCE);
+
+    const chat = screen.getByRole("region", { name: "Setup assistant" });
+    await waitFor(() => expect(within(chat).getByText(/Opens 17:00 · Closes 22:00/)).toBeTruthy());
+    // The sentence names no service, so the name stays as it was; the owner types one.
+    const serviceName = screen.getByRole("textbox", { name: "Service name" }) as HTMLInputElement;
+    expect(serviceName.value).toBe("");
+    fireEvent.change(serviceName, { target: { value: "Dinner" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(spinValue(/^Largest party/)).toBe("60");
+    expect(spinValue(/^Default Reservation Duration/)).toBe("90");
+    expect(spinValue(/^How far ahead/)).toBe("30");
+    expect(mockStream).toHaveBeenCalledTimes(1);
+    expect(mockApiClient.venues.getBySlug).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it("on the settings step: fills the settings and the hours, keeping the service name", async () => {
+    replyWith(...CROSS_STEP_REPLY);
+    renderPage();
+    goToSettingsStep();
+
+    await say(SENTENCE);
+
+    await waitFor(() => expect(spinValue(/^Largest party/)).toBe("60"));
+    expect(spinValue(/^Default Reservation Duration/)).toBe("90");
+    expect(spinValue(/^How far ahead/)).toBe("30");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    replyWith();
+    await say("anything else?");
+    await waitFor(() => expect(mockStream).toHaveBeenCalledTimes(2));
+    expect(lastRequestDraft()).toEqual({
+      serviceName: "Dinner",
+      opens: "17:00",
+      closes: "22:00",
+      lastSeating: expect.any(String),
+      days: "tue,wed,thu,fri,sat,sun",
+    });
+  });
+});
