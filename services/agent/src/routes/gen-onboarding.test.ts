@@ -188,6 +188,65 @@ describe("POST /api/gen/onboarding", () => {
     });
   });
 
+  // #11223: one sentence spans hours and settings. The stubbed model makes its one call and
+  // proposes one patch per step it has facts for; both stream, on either step.
+  it.each(["hours", "settings"])(
+    "streams an hours and a settings patch from one model call, on the %s step",
+    async (step) => {
+      const hours = { opens: "17:00", closes: "22:00", days: "tue,wed,thu,fri,sat,sun" };
+      const settings = { maxPartySize: "60" };
+      const call = (id: string, patch: { step: string; data: Record<string, string> }) => [
+        { type: "tool-call", toolCallId: id, toolName: "propose_onboarding_patch", input: patch },
+        {
+          type: "tool-result",
+          toolCallId: id,
+          toolName: "propose_onboarding_patch",
+          output: { ok: true, patch },
+        },
+      ];
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: iter([
+          ...call("t1", { step: "hours", data: hours }),
+          ...call("t2", { step: "settings", data: settings }),
+          { type: "text-delta", text: "Filled your hours and largest party." },
+        ]),
+      } as never);
+      const res = await app.inject({
+        method: "POST",
+        url: URL_,
+        payload: {
+          messages: [{ role: "user", content: "60-seat bistro open 5 to 10, Tuesday to Sunday" }],
+          step,
+          draft: {},
+        },
+      });
+      const patches = ndjson(res.body).filter(
+        (l) => (l as { type: string }).type === "onboarding_patch"
+      );
+      expect(patches).toEqual([
+        { type: "onboarding_patch", patch: { step: "hours", data: hours } },
+        { type: "onboarding_patch", patch: { step: "settings", data: settings } },
+      ]);
+      expect(streamText).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it("lets the prompt and tool fill another step in the same call, keeping one turn's bounds", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
+    await app.inject({ method: "POST", url: URL_, payload: { ...body, step: "hours" } });
+    const call = vi.mocked(streamText).mock.calls[0]![0] as {
+      tools: Record<string, { description: string }>;
+      instructions: unknown;
+      stopWhen: unknown;
+    };
+    const prompt = JSON.stringify(call.instructions);
+    expect(prompt).toContain("once per step");
+    expect(prompt).not.toContain("at most once per turn");
+    expect(call.tools.propose_onboarding_patch!.description).toContain("once per step");
+    expect(call.stopWhen).toEqual({ type: "stepCount", count: 2 });
+    expect(prompt.length).toBeLessThan(3000);
+  });
+
   it("does not stream a patch the tool rejected", async () => {
     vi.mocked(streamText).mockReturnValueOnce({
       fullStream: iter([
