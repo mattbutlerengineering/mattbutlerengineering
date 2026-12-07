@@ -410,6 +410,10 @@ export function useChatStream({
         if (next !== null && blocked) onQueueReturnedRef.current?.(next);
         if (next !== null && !blocked) {
           queuedTurn = [...finalMessages, { role: "user", content: next }];
+          // Streaming never pauses between the two turns, so keep the finished one now.
+          if (storageKey) {
+            saveConversation(storageKey, { conversationId, messages: finalMessages }, storeSource);
+          }
         } else {
           streamingRef.current = false;
           setIsStreaming(false);
@@ -436,7 +440,7 @@ export function useChatStream({
         await streamRequestRef.current?.({ messages: queuedTurn.map(toWireMessage) }, queuedTurn);
       }
     },
-    [api, t, conversationId, takeQueued, returnQueued]
+    [api, t, conversationId, takeQueued, returnQueued, storageKey, storeSource]
   );
 
   useEffect(() => {

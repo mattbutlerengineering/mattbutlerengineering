@@ -1001,6 +1001,44 @@ describe("useChatStream", () => {
       unmount();
     });
 
+    it("keeps a finished turn while the message queued behind it still streams", async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      async function* held(content: string): AsyncGenerator<{ type: string; content: string }> {
+        await gate;
+        yield { type: "text", content };
+      }
+      async function* never(): AsyncGenerator<{ type: string; content: string }> {
+        await new Promise(() => {});
+        yield { type: "text", content: "never sent" };
+      }
+      vi.mocked(streamNDJSON).mockReturnValueOnce(held("Six tables.")).mockReturnValueOnce(never());
+      const { result, unmount } = renderHook(() =>
+        useChatStream({ ...createMockProps(), storageKey: KEY })
+      );
+
+      await act(async () => {
+        void result.current.send("how many tables?");
+        await Promise.resolve();
+      });
+      await act(async () => {
+        await result.current.send("and free?");
+      });
+      await act(async () => {
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      unmount();
+
+      const reloaded = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      expect(reloaded.result.current.messages.map((m) => m.content)).toEqual([
+        "how many tables?",
+        "Six tables.",
+      ]);
+    });
+
     it("stores nothing without a storageKey", async () => {
       vi.mocked(streamNDJSON).mockReturnValueOnce(mockStream([{ type: "text", content: "ok" }]));
       const { result } = renderHook(() => useChatStream(createMockProps()));

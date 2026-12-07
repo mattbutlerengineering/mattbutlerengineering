@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
@@ -615,6 +617,13 @@ describe("ChatPanel", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Checking reservations");
     expect(screen.queryByText(/list today reservations/)).toBeNull();
+  });
+
+  it("keeps the host's capitals in the running tool line", () => {
+    const css = readFileSync(join(__dirname, "ChatPanel.module.css"), "utf8");
+    const rule = /\.toolStatus\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(rule).not.toBe("");
+    expect(rule).not.toContain("text-transform");
   });
 
   it("offers New chat once there is a conversation, and it starts one over", async () => {

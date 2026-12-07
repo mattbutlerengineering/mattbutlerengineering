@@ -188,7 +188,6 @@
   border-radius: var(--rialto-radius-round);
   padding: var(--rialto-space-2xs) var(--rialto-space-sm);
   font-size: var(--rialto-text-xs);
-  text-transform: capitalize;
 }
 
 /* A proposal or resource card in the log: never squeezed by the flex column. */
