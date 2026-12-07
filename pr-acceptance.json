@@ -158,5 +158,13 @@
     "merged": 602,
     "rejected": 8,
     "acceptance_rate": 0.99
+  },
+  {
+    "date": "2026-12-07",
+    "window_days": 30,
+    "total_ai_prs": 665,
+    "merged": 648,
+    "rejected": 17,
+    "acceptance_rate": 0.97
   }
 ]
