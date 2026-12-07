@@ -1,40 +1,3 @@
-## 2026-11-20 — mbe-weekly-improve
-
-**PR opened (step 2):** [#9200](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9200) — `fix(acmm): weekly improve 2026-11-20 — resolve active-criterion workflows by file name`. CI Gate green (8 success / 1 skipped / 0 failures), Auto Review found no issues, Codecov clean, classified `tier:standard` (T2). **Merged by the repo's own `Reviewed Merge` workflow at 15:31Z**, ~4 minutes after opening — this routine merged nothing (it is instructed not to); `reviewed-merge.yml` authors as the owner account via `AUTOMATION_PAT` and merges T2 PRs once review and CI are green. Flagging it only so the audit trail is unambiguous about who merged.
-
-### Finding implemented
-
-- **`isWorkflowActive` fed `gh run list --workflow=` a repo-relative path, and the Actions API wants a file name.** Every `active` criterion stores `.github/workflows/<file>.yml`; passing it through percent-encodes the slashes, so the API answers `HTTP 404: workflow .github/workflows/nightly-compliance.yml not found on the default branch (.../actions/workflows/.github%2Fworkflows%2F...)`. The bare `catch` turns that into `degraded: "gh CLI unavailable or error"`, so a malformed argument was indistinguishable from a missing binary.
-- **Effect: the audit understated the repo's own maturity by two levels in cloud sessions.** Measured on the same commit — CCR session before: 63/84 detected, 9 unverifiable, **L3**. After: 70/84, 2 unverifiable, **L5**. GitHub Actions (`state.json`): 71 detected, L5. All 8 affected `active` criteria (`nightly-compliance`, `instruction-sync-gate`, `instruction-rot-detection`, `claude-md-auto-sync`, `periodic-reflection`, `auto-issue-gen`, `production-feedback`, `auto-rollback`) are detected in Actions and read unverifiable in-session. `CLAUDE.md`'s key principle tells routines to trust this live output for actionable decisions, so the misreading was load-bearing, and it also suppressed `--apply`'s next-level gap filing (two criteria printed as "status unknown — not filed").
-- Fix is `basename()` on the argument, pinned by two tests (path form, basename form). Verified no false-positive risk: only one `active` criterion uses a non-workflow pattern (`docs/acmm/auto-rollback.md`) and its basename matches no workflow. `basename()` is a no-op on the bare names the function is also called with, so Actions behaviour is unchanged.
-- **Why it stayed green for so long:** every pre-existing test passed a bare basename (`"ci.yml"`, `"auto-rollback.yml"`) while every real criterion passes a path. Green in tests, 404ing in production.
-
-### Issues filed (step 3)
-
-- [#9201](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/9201) `ready` — `isWorkflowActive` collapses every gh failure into one reason; this is the detector that hid #9200. Criteria require a verbatim-captured stderr fixture per the #6312 rule, and explicitly forbid flipping the 404 case from `degraded` to `active: false` without a recorded decision (that would turn a never-run workflow into `--apply` issue traffic).
-- [#9202](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/9202) `ready` — `checkGhAvailable()` probes with `gh auth status`, the exact signal `gotchas.md` warns is misleading in CCR (#5958). Measured here: `gh auth status` exit 1, `gh api repos/...` exit 0. Consequence: the audit runs read-only (`state: read-only: gh unavailable`) and skips `--apply` in every cloud session. The issue requires the PR to also settle the state-write side effect, since a truthful probe starts writing `state.json` from ephemeral checkouts.
-- [#9203](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/9203) `ready` — a shallow cloud checkout makes `check-rialto-changeset` fail closed, leaving `pnpm repo-audit` permanently red (34/35) for an environmental reason. **Already drained and merged the same hour as [#9206](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9206)** (`fix(scripts): attribute check-rialto-changeset base failures and report BLOCKED in repo-audit`).
-
-### Weekly eval checkpoint (step 4)
-
-**Exit 0** — a genuine scored run, `nonRunCount: 0`, not `suiteDidNotRun`. Row appended to `metrics/eval-reports.jsonl` (24 → 25) and committed unedited in [#9207](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/9207) (`chore(metrics): eval baseline 2026-11-20`, labelled `has-pr`).
-
-- `total 5 · passRate 0.80 · meanScore 0.95 · meanTurns 11.2 · stuckCount 0 · meanCostUsd 0.400` (`costBasis: api-equivalent` — the CLI's API-equivalent figure, not billed spend; subscription login, so plan quota).
-- **Flat against 2026-11-13** (passRate 0.80, meanScore 0.95). Both rows are post-judge-wiring (#6846) and so directly comparable — no slow-drift regression, no regression issue filed.
-- One task failed: `eval-dep-bump-js-yaml`, score 0.75, judge fail at 4 turns.
-- `eval-new-route-user-preferences` scored `passed: true` / `judgeResult.passed: true` **while carrying** a `sessionErrors` entry, verbatim: `Evaluation failed: The diff adds the requested route with correct path, authentication, and core business logic, but introduces correctness issues with schema-implementation mismatch and undocumented behavior. The route includes an 'emailVerified' check that returns 403, but this response is neither documented in the Fastify schema nor covered by tests. This creates a gap between what the schema declares and what the code actually does.` Two signals disagreeing on one task. Row committed as produced, not edited to resolve it; noted on #9207 as a measurement question worth its own issue if it recurs.
-- Agent-spend telemetry: 5 rows appended to `.claude/agent-spend/sessions.jsonl` (47 → 52), committed here rather than lost with the ephemeral checkout. These are the first non-zero `mbe agent eval` cost rows in a while — the 2026-11-19 entry flagged $0 over 7d across 47 lines as "worth a human glance", and this run's rows should make that attribution non-zero.
-
-### Environmental notes (not findings against any diff)
-
-- A first `pnpm typecheck` / `pnpm lint` run failed in `@mbe/site-nav` and `@mbe/hospitality-sidenav` with `File '@mbe/config/typescript/node' not found` plus `node_modules missing` — an incomplete install in this checkout, cleared by `pnpm install --frozen-lockfile`. After that: lint 49/49 (0 errors, 285 pre-existing hospitality warnings), typecheck 49/49, acmm 567/567, prettier clean, `check-adr` + `check-deps` clean.
-- Running `pnpm lint` and `pnpm typecheck` as parallel `Bash` calls made two turbo instances race on the same `@mbe/availability:build` hash and both reported spurious failures. Serial re-runs were clean. Worth remembering before reading a parallel-lane red as real.
-
-### Recommendations
-
-- #9201 and #9202 are the same subsystem as this week's fix and are the highest-value remaining work: both are about the ACMM audit misreporting its own confidence. #9202 in particular still leaves every cloud run of the audit read-only and unable to file gap issues.
-- The `passed: true` + `sessionErrors` disagreement on `eval-new-route-user-preferences` is the one new measurement-integrity smell this week. Left unfiled deliberately (single occurrence); file it if 2026-11-27 shows it again.
-
 ## 2026-11-20
 
 **Sensors:** 17/18 available (e2eStability not available). Status: ⚠️ 1 regression. acmm L5 71/84, ciHealth 100% (10/10), mutationScore 99.07% PASS, flakyTests 0/14141, queueEfficiency composite 0.964.
@@ -1287,3 +1250,46 @@ None (0 agent-skip).
 **review_coverage regression — de-duplicated, not fixed:** the one regression (above) is the same sensor+metric #10536 already tracks (open, `ready`+`meta-improvement`+`blocked`, waiting on verification since #10564's ENOBUFS fix). Confirmed #10564's fix is live on main (`GH_MAX_BUFFER_BYTES` in `scripts/collect-queue-telemetry-from-github.mjs`) and the Dec 5 `metrics-collectors.yml` run (id 47559503853) ran the collector clean. Root cause of _today's_ reading: `.metrics-data/queue-telemetry.jsonl`'s newest row is `claimed_at: 2026-12-06T01:15:47Z`; `metrics-collectors.yml` (cron `29 11 * * *`, the only writer of GitHub-backstop telemetry rows) has no run yet today (last run Dec 5 19:25 UTC) — ~8h past schedule but still inside the documented 12h GH-Actions-jitter tolerance, so `scheduled-workflow-health.mjs` correctly isn't flagging it. The ~60 PRs merged since 01:15 UTC (several `agent-authored`) have no telemetry row yet, which `review_coverage`'s denominator (all agent PRs merged in the trailing 7 days) counts as uncovered regardless. Same-day watch earlier today already caught this sliding (0.676 → 0.591, logged above under the plain `## 2026-12-06` entry) before it crossed the trend threshold; this fire is the read that crossed it. No fix PR opened — the two candidate causes (GH Actions scheduling jitter, and the backstop's inherent same-day lag) are both documented, accepted tradeoffs, not bugs; changing core `queueEfficiency` regression-detection logic on this evidence alone risked scope creep on a metric several other sensors depend on. Commented on #10536 with this evidence instead of filing a duplicate; left `blocked` as-is for the next fire or whenever `metrics-collectors.yml` next completes to re-check whether `review_coverage` recovers.
 
 - No blocker, no pipeline bug.
+
+## 2026-12-07 — mbe-evening
+
+### Metrics
+
+| Metric                                       | Value                                                                  | Status                            |
+| -------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------- |
+| Created (7d, audit+ci-fix)                   | 40                                                                     | -                                 |
+| Closed (7d, audit+ci-fix)                    | 43                                                                     | -                                 |
+| Closure Rate                                 | 108%                                                                   | Green (>80%)                      |
+| Time-to-Close (mean)                         | ~45.9h                                                                 | Yellow (24-72h)                   |
+| Agent Success (open `has-pr`/`agent-failed`) | n/a — 0 of each currently open                                         | nothing stuck                     |
+| CI Pass (main, last 20 push runs)            | 11/11 = 100% (9 `skipped` excluded from the denominator, 0 `failure`)  | Green (>95%)                      |
+| Queue (open `ready`)                         | 4 (#10684, #10536, #9834, #9704)                                       | Green (<5), but see Patterns      |
+| Stale (`ready`, by issue age >7d)            | 3 (#10536 8d, #9834 10d, #9704 12d) — all precondition-gated by design | contextual                        |
+| Blocked (`agent-failed`)                     | 0                                                                      | Green                             |
+| Skipped (`agent-skip`)                       | 0                                                                      | Green                             |
+| 7d Spend (attributed, `mbe agent run`)       | $1.37 (4 sessions)                                                     | Green                             |
+| Queue workers (7d, implement-queue)          | 14 sessions, 1,866,921 tokens, cost unknown (74 rows lack `cost_usd`)  | n/a — not estimated, per the rule |
+| Reverts (7d)                                 | 0                                                                      | Green                             |
+| Meta-improvement backlog                     | 4 open (#11155, #11111, #10817, #10536)                                | Green                             |
+
+### Patterns
+
+- Tonight's implement-queue iteration (Phase 0–4) claimed **0** issues: all 4 standing `ready` issues are non-actionable. `node scripts/filter-actionable-ready.mjs check` mechanically reported all four as `actionable` (its `PRECONDITION_RE` only matches the literal phrase "needs the Owner's go"), so each was checked by hand against its own body text instead of trusting that output alone:
+  - **#10684** — the body itself carries an unresolved "Open decision (Owner)" between two tooltip designs; not implementable until the Owner picks one.
+  - **#10536** — the `queueEfficiency.review_coverage_trend` regression; its own acceptance criteria say it is verified by the _next optimize-implement-queue run_ (tonight's Step 3), not by a generic worker. Already tracked as `meta-improvement`, so no duplicate needed.
+  - **#9834** — precondition is 28 consecutive `success` Hospitality E2E runs since 2026-11-26 07:27 UTC. Measured directly: the most recent ~40 PR-triggered `e2e.yml` runs (through 2026-11-27) show a mix of `failure`/`cancelled`/`action_required` with no unbroken green streak — precondition clearly unmet.
+  - **#9704** — precondition is 14 days after #9701/#9702 close with no "regenerate visual baselines" PR opened. Both closed 2026-11-26T02:1x Z; today is only ~11 of the required 14 days in.
+  - This is the same three (#10536/#9834/#9704) correctly held on 2026-12-06 as well — a stable, understood hold, not a fresh pattern or a worker failure. The script's narrow regex is a known scope gap (its own docstring only claims the one phrasing), not filed as a fix tonight since it changed nothing about tonight's correct outcome.
+- One stale `in-progress` leak found and reconciled during Phase 0: **#11139** had a 16h-old **draft** PR (#11142, CI Gate `failure`, no activity since 2026-12-06T23:27Z) and no newer worker on it. Transitioned `in-progress` → `needs-review` per the Phase 2 outcome table, with an explanatory comment; left the draft PR as-is for a human or a fresh worker.
+- **#11143** (`automation/visual-baseline-regen/hospitality`, based on #11142's branch) is a foreign, explicitly `needs-review`/never-auto-merge baseline PR from a different automation — reported only, not gated or touched.
+- Main is green: `CI Gate` = `success` on the current head (`f99f57f`, PR #11157, an unrelated `mbe-weekly-retro` docs merge that landed mid-run).
+- No workers dispatched, nothing to gate, nothing to merge, nothing to reap, queue telemetry unchanged (`metrics-data.mjs push` reported "Nothing to push").
+
+### Recommendations
+
+- No new meta-improvement issue: nothing here is a fresh 3+ day pattern — #10536 is already tracked and awaiting tonight's optimize-implement-queue verification pass; #9834/#9704 are time-gated by design and will clear on their own schedule.
+- Nothing to auto-retry (`agent-failed` count is 0).
+
+### Skipped Issues
+
+0 skipped after max retries.
