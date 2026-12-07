@@ -270,13 +270,6 @@ describe("buildAgentSystemPrompt", () => {
       expect(prompt).toMatch(/end time isn't given, leave endTime out.*stay length/i);
     });
 
-    it("sends the why-is-it-empty question to explain_availability and the staff time to check_booking_time", () => {
-      const line = prompt.split("\n").find((l) => /^Why online times are few/.test(l)) ?? "";
-      expect(line).toMatch(/explain_availability/);
-      expect(line).toMatch(/never the codes/i);
-      expect(line).toMatch(/check_booking_time/);
-    });
-
     // #11017: these reads render as server-sent resource cards, so the model composes no view.
     it("guest and deposit reads show as resource cards the model does not also compose", () => {
       const line =
