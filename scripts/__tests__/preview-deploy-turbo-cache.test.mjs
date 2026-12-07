@@ -1,13 +1,20 @@
 /**
  * `preview-deploy.yml` caches the closure it builds and keeps the served bundle off turbo.
  *
- * It was the last `pnpm build`-with-no-turbo-cache site after #10603
- * (`e2e.yml`), #10606 (`apps-visual.yml`, `e2e-screenshots.yml`) and
- * `rialto-web-e2e.yml`, and it was missed because its build was not spelled
- * `pnpm build` at all: `pnpm --filter "$PKG..." build` is pnpm's own recursive
- * runner, which never consults turbo. So the job compiled the app's whole
- * workspace closure from cold on every run, and no cache could have helped it
- * until the closure went through turbo.
+ * It was the last PULL-REQUEST-triggered `pnpm build` site without the turbo
+ * cache, after #10603 (`e2e.yml`), #10606 (`apps-visual.yml`,
+ * `e2e-screenshots.yml`) and `rialto-web-e2e.yml` — not the last site in the
+ * repo. Still uncached on other triggers, and deliberately out of scope here:
+ * `deploy-static.yml` (lines 197, 281 and 344, push to main, and the same
+ * served-artifact hazard as below applies to all three), `lighthouse.yml`,
+ * `visual-noise-floor.yml`, `acmm-regression.yml`, `mutation-testing.yml` and
+ * `e2e-cross-branch-red.yml`.
+ *
+ * This one was missed because its build was not spelled `pnpm build` at all:
+ * `pnpm --filter "$PKG..." build` is pnpm's own recursive runner, which never
+ * consults turbo. So the job compiled the app's whole workspace closure from
+ * cold on every run, and no cache could have helped it until the closure went
+ * through turbo.
  *
  * Measured on CI over runs created 2026-11-30T00:00Z onward (7.93 days):
  * `Install and build` ran 253 times in `Deploy Preview (hospitality,
