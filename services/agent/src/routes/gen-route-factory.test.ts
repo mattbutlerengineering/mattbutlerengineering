@@ -131,6 +131,7 @@ async function* mockStream<T>(items: T[]): AsyncGenerator<T> {
 }
 
 const ChatSchema = z.object({
+  venueId: z.string().optional(),
   messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() })),
 });
 
@@ -234,6 +235,19 @@ describe("createGenRoute factory", () => {
           functionId: "test-chat cost log",
           conversationId: CONVERSATION_ID,
         }),
+        expect.any(Function)
+      );
+    });
+
+    it("tags the span with the venue the route's body names", async () => {
+      await app.inject({
+        method: "POST",
+        url: TEST_PATH.chat,
+        payload: { venueId: "venue-7", messages: [{ role: "user", content: "hi" }] },
+      });
+
+      expect(withGenRunSpan).toHaveBeenCalledWith(
+        expect.objectContaining({ venueId: "venue-7" }),
         expect.any(Function)
       );
     });

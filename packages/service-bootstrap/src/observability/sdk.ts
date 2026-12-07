@@ -14,6 +14,7 @@ import {
   SEMRESATTRS_DEPLOYMENT_ENVIRONMENT,
 } from "@opentelemetry/semantic-conventions";
 import { LangfuseSpanProcessor } from "@langfuse/otel";
+import { shouldExportToLangfuse } from "./langfuse-span-filter.js";
 import { resolveTelemetryPlan } from "./otel-config.js";
 import { resolveBuildInfo } from "@mbe/sentry";
 
@@ -110,7 +111,7 @@ export function initTelemetry(config: OtelConfig): NodeSDK {
 
   const spanProcessors: SpanProcessor[] = [];
   if (!isDisabled && process.env.LANGFUSE_PUBLIC_KEY) {
-    spanProcessors.push(new LangfuseSpanProcessor());
+    spanProcessors.push(new LangfuseSpanProcessor({ shouldExportSpan: shouldExportToLangfuse }));
     // NodeSDK ignores `traceExporter` once `spanProcessors` is supplied
     // (sdk.js:202), so with Langfuse on the OTLP export must ride in the list
     // or Grafana loses every trace (#11170).

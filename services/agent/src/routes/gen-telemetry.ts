@@ -45,6 +45,8 @@ export function registerGenTelemetry(): void {
   registerTelemetry(new OpenTelemetry());
 }
 
+// This scope name is on the Langfuse export allowlist in
+// packages/service-bootstrap/src/observability/langfuse-span-filter.ts; keep them equal.
 const tracer = trace.getTracer("mbe-agent-gen");
 
 /**
