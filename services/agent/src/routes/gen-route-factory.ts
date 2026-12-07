@@ -15,6 +15,7 @@ import {
 } from "./gen-stream.js";
 import { createSanitizedStream } from "@mbe/agent-core";
 import { createGenRunner, genRunnerSystemPrompt, GEN_WRITE_TOOLS } from "./gen-runner.js";
+import { conversationIdFromBody, venueIdOf, withGenRunSpan } from "./gen-telemetry.js";
 import {
   genCostMicroUsd,
   getGenDailyCeilingUsd,
@@ -302,6 +303,8 @@ export function createGenRoute<TSchema extends z.ZodType>(
         }
 
         const parsed = parseResult.data;
+        // Optional and best-effort: a missing or malformed id only loses the grouping.
+        const conversationId = conversationIdFromBody(request.body);
 
         const preflightLines =
           streamFormat === "ndjson" ? config.preflight?.(request, parsed) : undefined;
@@ -401,6 +404,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
             provider,
             modelId,
             maxOutputTokens: GEN_MAX_OUTPUT_TOKENS,
+            telemetryFunctionId: costLogLabel,
             maxSteps,
             toolChoice: config.toolChoice,
             failOnToolError: config.failOnToolError,
@@ -433,31 +437,41 @@ export function createGenRoute<TSchema extends z.ZodType>(
             onEvent: (event: GenStreamEvent) => Promise<void>,
             signal?: AbortSignal
           ) {
-            let emittedEvent = false;
-            const trackEvent: (event: GenStreamEvent) => Promise<void> = async (event) => {
-              emittedEvent = true;
-              await onEvent(event);
-            };
-            activeProvider = GEN_PROVIDER;
-            try {
-              await primaryRunner.run(inputMessages, inputTools, trackEvent, signal);
-            } catch (err) {
-              if (!fallbackRunner || emittedEvent || signal?.aborted) throw err;
-              if (!usageReported) {
-                // The failed primary may have consumed tokens without an onFinish callback.
-                const failedCost = failedGenCostMicroUsd(GEN_PROVIDER);
-                config.onRunCost?.(request, failedCost);
-                await trackGenSpend(failedCost, request.log);
+            await withGenRunSpan(
+              {
+                functionId: costLogLabel,
+                conversationId,
+                userId: request.user?.id,
+                venueId: venueIdOf(parsed),
+              },
+              async () => {
+                let emittedEvent = false;
+                const trackEvent: (event: GenStreamEvent) => Promise<void> = async (event) => {
+                  emittedEvent = true;
+                  await onEvent(event);
+                };
+                activeProvider = GEN_PROVIDER;
+                try {
+                  await primaryRunner.run(inputMessages, inputTools, trackEvent, signal);
+                } catch (err) {
+                  if (!fallbackRunner || emittedEvent || signal?.aborted) throw err;
+                  if (!usageReported) {
+                    // The failed primary may have consumed tokens without an onFinish callback.
+                    const failedCost = failedGenCostMicroUsd(GEN_PROVIDER);
+                    config.onRunCost?.(request, failedCost);
+                    await trackGenSpend(failedCost, request.log);
+                  }
+                  activeProvider = fallbackProvider!;
+                  // A primary onFinish without output must not suppress charging the fallback attempt.
+                  usageReported = false;
+                  request.log.warn(
+                    { err, primaryProvider: GEN_PROVIDER, fallbackProvider },
+                    "gen primary failed before first event; trying fallback"
+                  );
+                  await fallbackRunner.run(inputMessages, inputTools, trackEvent, signal);
+                }
               }
-              activeProvider = fallbackProvider!;
-              // A primary onFinish without output must not suppress charging the fallback attempt.
-              usageReported = false;
-              request.log.warn(
-                { err, primaryProvider: GEN_PROVIDER, fallbackProvider },
-                "gen primary failed before first event; trying fallback"
-              );
-              await fallbackRunner.run(inputMessages, inputTools, trackEvent, signal);
-            }
+            );
           },
         };
 

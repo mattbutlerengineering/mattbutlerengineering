@@ -143,6 +143,9 @@ export function useChatStream({
   const [activeTool, setActiveTool] = useState<string | null>(null);
   const [permissionDenials, setPermissionDenials] = useState<PermissionDenial[]>([]);
 
+  // One id per mounted chat, sent on every turn so the server can group them (#11168).
+  const [conversationId] = useState(() => crypto.randomUUID());
+
   const abortControllerRef = useRef<AbortController | null>(null);
   const getAccessTokenRef = useRef(getAccessToken);
   const streamRef = useRef(stream);
@@ -184,7 +187,7 @@ export function useChatStream({
     ): Promise<void> => {
       abortControllerRef.current?.abort();
       const context = requestContextRef.current;
-      const body = { ...context, ...requestBody };
+      const body: Record<string, unknown> = { ...context, conversationId, ...requestBody };
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
@@ -327,7 +330,7 @@ export function useChatStream({
         watcher?.onEnd();
       }
     },
-    [api, t]
+    [api, t, conversationId]
   );
 
   const send = useCallback(

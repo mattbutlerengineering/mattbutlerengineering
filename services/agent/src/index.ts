@@ -15,6 +15,9 @@ await startServiceServer({
     const { cancelSession } = await import("./services/session-executor.js");
     const { setServiceLogger } = await import("./services/logger.js");
     const { DEFAULT_HEARTBEAT_CONFIG } = await import("@mbe/agent-core");
+    const { registerGenTelemetry } = await import("./routes/gen-telemetry.js");
+    // After the OTel SDK has started, so AI SDK spans reach Langfuse (#11168).
+    registerGenTelemetry();
     const fastify = await buildApp();
     // Wire the real structured logger before the server accepts any requests —
     // session-executor.ts and session.ts fall back to console.error otherwise.

@@ -14,6 +14,12 @@ vi.mock("@ai-sdk/anthropic", () => ({
   anthropic: vi.fn(() => ({ provider: "anthropic", modelId: "claude-haiku-4.5" })),
 }));
 
+// Keep the real id parser; make the run span a pass-through we can assert on.
+vi.mock("./gen-telemetry.js", async (importActual) => {
+  const actual = await importActual<Record<string, unknown>>();
+  return { ...actual, withGenRunSpan: vi.fn((_telemetry: unknown, run: () => unknown) => run()) };
+});
+
 // Partial mock: keep real GEN_MODEL_ID/applyStreamHeaders, spy on logGenCost so we can
 // assert the exact cost-log label flows through from each route's config.
 vi.mock("./gen-stream.js", async (importActual) => {
@@ -111,6 +117,7 @@ import { requireAuth } from "@mbe/auth/fastify";
 import { createGenRoute } from "./gen-route-factory.js";
 import type { GenStreamEvent } from "./gen-runner.js";
 import { logGenCost } from "./gen-stream.js";
+import { withGenRunSpan } from "./gen-telemetry.js";
 import { getCachedSpec, putCachedSpec } from "../services/gen-spec-cache.js";
 import {
   getGenSpendToday,
@@ -124,6 +131,7 @@ async function* mockStream<T>(items: T[]): AsyncGenerator<T> {
 }
 
 const ChatSchema = z.object({
+  venueId: z.string().optional(),
   messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() })),
 });
 
@@ -187,6 +195,92 @@ describe("createGenRoute factory", () => {
       });
 
       expect(response.statusCode).toBe(400);
+    });
+  });
+
+  describe("conversation tracing", () => {
+    const CONVERSATION_ID = "3f1c2a52-6a52-4d7e-9a53-0d2f4b8f1a10";
+
+    beforeEach(async () => {
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.chat,
+          costLogLabel: "test-chat cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "text",
+          maxSteps: 1,
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([{ type: "text-delta", text: "x" }]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+    });
+
+    it("runs the turn in a span tagged with the client's conversationId", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.chat,
+        payload: { conversationId: CONVERSATION_ID, messages: [{ role: "user", content: "hi" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(withGenRunSpan).toHaveBeenCalledWith(
+        expect.objectContaining({
+          functionId: "test-chat cost log",
+          conversationId: CONVERSATION_ID,
+        }),
+        expect.any(Function)
+      );
+    });
+
+    it("tags the span with the venue the route's body names", async () => {
+      await app.inject({
+        method: "POST",
+        url: TEST_PATH.chat,
+        payload: { venueId: "venue-7", messages: [{ role: "user", content: "hi" }] },
+      });
+
+      expect(withGenRunSpan).toHaveBeenCalledWith(
+        expect.objectContaining({ venueId: "venue-7" }),
+        expect.any(Function)
+      );
+    });
+
+    it("names the model call so Langfuse can tell routes apart", async () => {
+      vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
+      await app.inject({
+        method: "POST",
+        url: TEST_PATH.chat,
+        payload: { conversationId: CONVERSATION_ID, messages: [{ role: "user", content: "hi" }] },
+      });
+
+      const call = vi.mocked(streamText).mock.calls[0]![0] as Record<string, unknown>;
+      expect(call.telemetry).toEqual({
+        functionId: "test-chat cost log",
+        recordInputs: false,
+        recordOutputs: false,
+      });
+      vi.unstubAllEnvs();
+    });
+
+    it("still answers when the conversationId is malformed", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.chat,
+        payload: { conversationId: "not-a-uuid", messages: [{ role: "user", content: "hi" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(withGenRunSpan).toHaveBeenCalledWith(
+        expect.objectContaining({ conversationId: undefined }),
+        expect.any(Function)
+      );
     });
   });
 

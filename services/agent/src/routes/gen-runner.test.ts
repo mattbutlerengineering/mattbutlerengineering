@@ -67,6 +67,42 @@ describe("createGenRunner", () => {
       expect(call.tools).toMatchObject({ test_tool: mockTool });
     });
 
+    it("names the run for telemetry when a functionId is configured", async () => {
+      vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      await createGenRunner({ ...baseConfig, telemetryFunctionId: "form-fill" }).run(
+        [{ role: "user", content: "test" }],
+        {},
+        async () => {}
+      );
+
+      const call = vi.mocked(streamText).mock.calls[0]![0] as Record<string, unknown>;
+      expect(call.telemetry).toEqual({
+        functionId: "form-fill",
+        recordInputs: false,
+        recordOutputs: false,
+      });
+    });
+
+    it("turns recording off even when no functionId is configured", async () => {
+      vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      await runner.run([{ role: "user", content: "test" }], {}, async () => {});
+
+      const call = vi.mocked(streamText).mock.calls[0]![0] as Record<string, unknown>;
+      expect(call.telemetry).toMatchObject({ recordInputs: false, recordOutputs: false });
+    });
+
     it("passes stopWhen to streamText", async () => {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([]),
