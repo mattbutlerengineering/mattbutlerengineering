@@ -10,6 +10,7 @@ import { z } from "zod";
 import { createAgentTools } from "./gen-agent-tools.js";
 import { agentApiOrigin } from "./gen-agent.js";
 import { refusalOf, type ApiClient } from "./gen-tool-support.js";
+import { captureMcpToolError } from "./mcp-sentry.js";
 import { registerWriteTools } from "./mcp-write-tools.js";
 
 /**
@@ -77,6 +78,7 @@ function createMcpServer(
           venues: data.map((v) => ({ id: v.id, name: v.name, ianaTimezone: v.ianaTimezone })),
         });
       } catch (err) {
+        captureMcpToolError(err, "list_venues");
         const refusal = refusalOf(err);
         return text({ error: refusal?.detail ?? "Couldn't read your venues right now." }, true);
       }
@@ -101,6 +103,7 @@ function createMcpServer(
         try {
           timeZone = (await api.venues.get(venueId)).ianaTimezone;
         } catch (err) {
+          captureMcpToolError(err, name, venueId);
           const refusal = refusalOf(err);
           if (refusal) return text({ error: refusal.detail }, true);
           return text({ error: "Couldn't reach the venue right now. Try again shortly." }, true);

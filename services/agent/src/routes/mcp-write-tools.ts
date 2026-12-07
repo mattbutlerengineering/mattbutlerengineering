@@ -17,6 +17,7 @@ import {
   spanText,
 } from "./gen-agent-closure-support.js";
 import { refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
+import { captureMcpToolError } from "./mcp-sentry.js";
 import { signConfirm, verifyConfirm } from "./mcp-confirm.js";
 
 /**
@@ -237,6 +238,7 @@ async function handle(name: WriteToolName, deps: WriteToolDeps, args: Record<str
   try {
     timeZone = (await deps.api.venues.get(venueId)).ianaTimezone;
   } catch (err) {
+    captureMcpToolError(err, name, venueId);
     return json(failure(err, "reach the venue"), true);
   }
   const ctx: Ctx = { api: deps.createApi({ "Mbe-Tool": name }), venueId, timeZone };
