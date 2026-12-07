@@ -201,6 +201,29 @@ describe("AvailabilityClient", () => {
     });
   });
 
+  describe("getVenueAvailability (signed-in, venue-scoped, full envelope)", () => {
+    it("returns the slots plus closure and bookingPaused from the staff route", async () => {
+      const body = {
+        data: [],
+        closure: { message: "Closed for a private event" },
+        bookingPaused: { message: "Booking is paused" },
+      };
+      mockFetch.mockResolvedValueOnce(jsonResponse(body));
+
+      const result = await new AvailabilityClient(makeApiClient()).getVenueAvailability("v1", {
+        date: "2026-06-01",
+        partySize: 2,
+      });
+
+      const [url] = mockFetch.mock.calls[0]!;
+      const parsed = new URL(url as string);
+      expect(parsed.pathname).toBe("/api/v1/availability/v1");
+      expect(parsed.searchParams.get("date")).toBe("2026-06-01");
+      expect(parsed.searchParams.get("partySize")).toBe("2");
+      expect(result).toEqual(body);
+    });
+  });
+
   describe("getClosedDates (public, slug-scoped)", () => {
     it("requests the dates listing for the range and returns the closed dates", async () => {
       const closed = [{ date: "2026-12-24", closure: { message: "Closed" } }];

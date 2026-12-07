@@ -141,7 +141,7 @@ function withLocalTimes<T extends object>(
   );
 }
 
-type PublicAvailability = Awaited<ReturnType<ApiClient["availability"]["getPublicAvailability"]>>;
+type PublicAvailability = Awaited<ReturnType<ApiClient["availability"]["getVenueAvailability"]>>;
 
 /**
  * Availability is unknown, which is not the same as closed: the model must
@@ -314,7 +314,10 @@ function availabilityResult(
   date: string,
   timeZone: string | undefined
 ) {
-  const slots = response.data.map((slot) => withLocalTime(slot, "time", timeZone));
+  // The signed-in route lists full slots too; the model is shown open times only.
+  const slots = response.data
+    .filter((slot) => slot.available !== false)
+    .map((slot) => withLocalTime(slot, "time", timeZone));
   const { closure, bookingPaused } = response;
   return {
     slots,
@@ -459,9 +462,12 @@ export function createAgentTools(
         if (!venueId) return NO_VENUE;
         log.info({ venueId, date, partySize }, "check_availability tool called");
         try {
-          // The public endpoint is slug-scoped and already carries closures and pauses.
-          const { slug } = await api.venues.get(venueId);
-          const response = await api.availability.getPublicAvailability(slug, { date, partySize });
+          // The signed-in route carries closures and pauses, and unlike the public
+          // one it never writes lost demand or shares the guest rate limit.
+          const response = await api.availability.getVenueAvailability(venueId, {
+            date,
+            partySize,
+          });
           return availabilityResult(response, date, timeZone);
         } catch (err) {
           log.error({ err, venueId, date, partySize }, "check_availability failed");

@@ -20,7 +20,7 @@ function createMockLogger(): FastifyBaseLogger {
 function createMockApiClient() {
   return {
     availability: {
-      getPublicAvailability: vi.fn(),
+      getVenueAvailability: vi.fn(),
     },
     venues: {
       get: vi.fn(),
@@ -84,25 +84,38 @@ describe("createAgentTools", () => {
       return tools.check_availability!.execute!(input, toolCtx);
     }
 
-    it("asks the public availability endpoint for the venue's slug", async () => {
+    it("asks the signed-in availability endpoint for the venue id", async () => {
       const mockSlots = [
         { time: "18:00", available: true },
         { time: "19:00", available: true },
       ];
-      api.availability.getPublicAvailability.mockResolvedValue({ data: mockSlots });
+      api.availability.getVenueAvailability.mockResolvedValue({ data: mockSlots });
 
       const result = await checkAvailability({ date: "2026-05-18", partySize: 4 });
 
-      expect(api.venues.get).toHaveBeenCalledWith("v1");
-      expect(api.availability.getPublicAvailability).toHaveBeenCalledWith("joes-bistro", {
+      expect(api.venues.get).not.toHaveBeenCalled();
+      expect(api.availability.getVenueAvailability).toHaveBeenCalledWith("v1", {
         date: "2026-05-18",
         partySize: 4,
       });
       expect(result).toEqual({ slots: mockSlots });
     });
 
+    it("lists only the open slots, never the full ones", async () => {
+      api.availability.getVenueAvailability.mockResolvedValue({
+        data: [
+          { time: "18:00", available: true },
+          { time: "19:00", available: false },
+        ],
+      });
+
+      const result = await checkAvailability();
+
+      expect(result).toEqual({ slots: [{ time: "18:00", available: true }] });
+    });
+
     it("reports a closed date with the venue's message", async () => {
-      api.availability.getPublicAvailability.mockResolvedValue({
+      api.availability.getVenueAvailability.mockResolvedValue({
         data: [],
         closure: { message: "Closed for a private event" },
       });
@@ -118,7 +131,7 @@ describe("createAgentTools", () => {
     });
 
     it("reports paused online booking with the message and phone", async () => {
-      api.availability.getPublicAvailability.mockResolvedValue({
+      api.availability.getVenueAvailability.mockResolvedValue({
         data: [],
         bookingPaused: { message: "Online booking is paused", phone: "555-0100" },
       });
@@ -133,7 +146,7 @@ describe("createAgentTools", () => {
     });
 
     it("says an empty online list is not the staff verdict, with no closure or pause", async () => {
-      api.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+      api.availability.getVenueAvailability.mockResolvedValue({ data: [] });
 
       const result = await checkAvailability();
 
@@ -144,7 +157,7 @@ describe("createAgentTools", () => {
     });
 
     it("names the real reasons an online list can be empty and the tool that says which", async () => {
-      api.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+      api.availability.getVenueAvailability.mockResolvedValue({ data: [] });
 
       const { note } = (await checkAvailability()) as { note: string };
 
@@ -158,9 +171,7 @@ describe("createAgentTools", () => {
     });
 
     it("reports availability unknown, never closed, on a 5xx", async () => {
-      api.availability.getPublicAvailability.mockRejectedValue(
-        new Error("503 Service Unavailable")
-      );
+      api.availability.getVenueAvailability.mockRejectedValue(new Error("503 Service Unavailable"));
 
       const result = await checkAvailability();
 
@@ -173,21 +184,11 @@ describe("createAgentTools", () => {
     });
 
     it("reports availability unknown on a timeout", async () => {
-      api.availability.getPublicAvailability.mockRejectedValue(
+      api.availability.getVenueAvailability.mockRejectedValue(
         new DOMException("The operation timed out.", "TimeoutError")
       );
 
       expect(await checkAvailability()).toMatchObject({ unknown: true });
-    });
-
-    it("reports availability unknown, never closed, when the venue lookup fails", async () => {
-      api.venues.get.mockRejectedValue(new Error("boom"));
-
-      const result = await checkAvailability();
-
-      expect(result).toMatchObject({ unknown: true });
-      expect(result).not.toHaveProperty("closed");
-      expect(api.availability.getPublicAvailability).not.toHaveBeenCalled();
     });
   });
 
@@ -210,14 +211,14 @@ describe("createAgentTools", () => {
     });
 
     it("names the online channel so the model does not read it as the staff verdict", async () => {
-      api.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+      api.availability.getVenueAvailability.mockResolvedValue({ data: [] });
       const tools = createAgentTools(log, api as never, { venueId: "v1" });
       expect(tools.check_availability!.description).toMatch(/online/i);
       expect(tools.check_availability!.description).toMatch(/check_booking_time/);
     });
 
     it("reports a 400 as a rejected request, not as 'couldn't check'", async () => {
-      api.availability.getPublicAvailability.mockRejectedValue(
+      api.availability.getVenueAvailability.mockRejectedValue(
         problem(400, { detail: "partySize must be at least 1" })
       );
       const tools = createAgentTools(log, api as never, { venueId: "v1" });
@@ -232,7 +233,7 @@ describe("createAgentTools", () => {
     });
 
     it("keeps the unknown fallback for a 5xx ProblemDetails", async () => {
-      api.availability.getPublicAvailability.mockRejectedValue(problem(503));
+      api.availability.getVenueAvailability.mockRejectedValue(problem(503));
       const tools = createAgentTools(log, api as never, { venueId: "v1" });
 
       const result = await tools.check_availability!.execute!(
@@ -1435,15 +1436,14 @@ describe("createAgentTools", () => {
 
     it("scopes read tools to the session venue", async () => {
       api.venues.get.mockResolvedValue({ slug: "venue-one" });
-      api.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+      api.availability.getVenueAvailability.mockResolvedValue({ data: [] });
       api.guests.search.mockResolvedValue({ data: [] });
       const tools = createAgentTools(log, api as never, { venueId: "venue-1" });
 
       await tools.check_availability!.execute!({ date: "2026-05-18", partySize: 4 }, toolCtx);
       await tools.search_guests!.execute!({ query: "Lopez" }, toolCtx);
 
-      expect(api.venues.get).toHaveBeenCalledWith("venue-1");
-      expect(api.availability.getPublicAvailability).toHaveBeenCalledWith("venue-one", {
+      expect(api.availability.getVenueAvailability).toHaveBeenCalledWith("venue-1", {
         date: "2026-05-18",
         partySize: 4,
       });
@@ -1716,7 +1716,7 @@ describe("createAgentTools", () => {
 
     it("check_availability adds the venue-local HH:mm to each slot", async () => {
       api.venues.get.mockResolvedValue({ slug: "v" });
-      api.availability.getPublicAvailability.mockResolvedValue({
+      api.availability.getVenueAvailability.mockResolvedValue({
         data: [{ time: "2026-05-18T19:30:00.000Z", available: true }],
       });
       const result = await run("check_availability", { date: "2026-05-18", partySize: 2 }, LA);
@@ -1814,7 +1814,7 @@ describe("createAgentTools", () => {
       const reservation = { id: "r1", startTime: "not a time" };
       api.reservations.list.mockResolvedValue(page([reservation]));
       api.venues.get.mockResolvedValue({ slug: "v" });
-      api.availability.getPublicAvailability.mockResolvedValue({
+      api.availability.getVenueAvailability.mockResolvedValue({
         data: [{ time: "soon", available: true }],
       });
 

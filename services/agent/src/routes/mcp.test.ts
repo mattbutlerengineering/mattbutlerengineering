@@ -27,7 +27,7 @@ function createMockApi() {
       }),
     },
     availability: {
-      getPublicAvailability: vi.fn(async () => ({ data: [{ time: "2026-12-01T23:00:00.000Z" }] })),
+      getVenueAvailability: vi.fn(async () => ({ data: [{ time: "2026-12-01T23:00:00.000Z" }] })),
       traceDay: vi.fn(async () => ({
         serviceDate: "2026-12-01",
         partySize: 2,
@@ -163,7 +163,7 @@ describe("remote MCP endpoint", () => {
       arguments: { venueId: "v1", date: "2026-12-01", partySize: 2 },
     });
     expect(result.isError).toBeFalsy();
-    expect(api.availability.getPublicAvailability).toHaveBeenCalledWith("bar-uno", {
+    expect(api.availability.getVenueAvailability).toHaveBeenCalledWith("v1", {
       date: "2026-12-01",
       partySize: 2,
     });
