@@ -32,24 +32,13 @@ jobs:
           SINCE=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -v-7d +%Y-%m-%dT%H:%M:%SZ)
           echo "since=$SINCE" >> "$GITHUB_OUTPUT"
 
-          # Collect recently modified reflection and memory files via git log
-          REFLECTION_FILES=""
-          MEMORY_FILES=""
-          DOCS_REFLECTION_FILES=""
-
-          if [ -d ".claude/reflections" ]; then
-            REFLECTION_FILES=$(git log --since="$SINCE" --name-only --pretty=format: -- '.claude/reflections/*.md' | sort -u | grep -v '^$' || true)
-          fi
-
-          if [ -d ".claude/memory" ]; then
-            MEMORY_FILES=$(git log --since="$SINCE" --name-only --pretty=format: -- '.claude/memory/*.md' | sort -u | grep -v '^$' || true)
-          fi
-
-          if [ -d "docs/reflections" ]; then
-            DOCS_REFLECTION_FILES=$(git log --since="$SINCE" --name-only --pretty=format: -- 'docs/reflections/*.md' | sort -u | grep -v '^$' || true)
-          fi
-
-          ALL_FILES=$(printf '%s\n%s\n%s' "$REFLECTION_FILES" "$MEMORY_FILES" "$DOCS_REFLECTION_FILES" | grep -v '^$' | sort -u || true)
+          # Only entries ADDED in the window are new learnings. Edits and renames
+          # into the archive are upkeep of old ones, and READMEs describe the
+          # directory (#11311).
+          ALL_FILES=$(git log --since="$SINCE" -M --diff-filter=A --name-only --pretty=format: -- \
+            '.claude/reflections/*.md' '.claude/memory/*.md' 'docs/reflections/*.md' \
+            ':(exclude,glob)**/README.md' ':(exclude).claude/memory/archive' \
+            | sort -u | grep -v '^$' || true)
 
           if [ -z "$ALL_FILES" ]; then
             echo "No new reflections or memory entries found since $SINCE"
@@ -92,12 +81,10 @@ jobs:
           fi
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.summary.outputs.has_learnings == 'true'
         with:
           node-version-file: ".nvmrc"
 
       - name: Check if CLAUDE.md references are current
-        if: steps.summary.outputs.has_learnings == 'true'
         id: drift
         run: |
           DRIFT_ITEMS=""
