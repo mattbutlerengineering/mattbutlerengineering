@@ -444,6 +444,36 @@ describe("createGenRunner", () => {
       expect(JSON.stringify(events)).toContain("Nothing was proposed");
     });
 
+    it("adds no notice when a rejected call is followed by a clarifying question", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-call",
+            toolCallId: "call-14",
+            toolName: "cancel_reservation",
+            input: { guestName: "Okafor" },
+          },
+          { type: "text-delta", text: "Which booking do you mean?" },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const tools = {
+        cancel_reservation: {
+          inputSchema: z.object({ guestName: z.string() }),
+          describeProposal: vi.fn().mockResolvedValue({ rejected: "Not a booking." }),
+        },
+      };
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "x" }], tools, async (event) => {
+        events.push(event);
+      });
+
+      expect(JSON.stringify(events)).toContain("Which booking do you mean?");
+      expect(JSON.stringify(events)).not.toContain("Nothing was proposed");
+    });
+
     it("re-asks with per-field errors when a confirmed write's edited input is invalid", async () => {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([

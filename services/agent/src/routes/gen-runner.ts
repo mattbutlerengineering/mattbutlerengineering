@@ -315,8 +315,9 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             trackingRender && event.toolName === "render_component" ? renderEmitted : 0;
           callInputs.set(event.toolCallId, event.input);
           const rejected = await handleToolCall(event, onEvent, already, tools);
-          if (GEN_WRITE_TOOLS.has(event.toolName)) {
-            deadEnd.writeCall(event.invalid === true || rejected);
+          // A rejected call is not a dropped one: the model was told why and may just ask.
+          if (GEN_WRITE_TOOLS.has(event.toolName) && !rejected) {
+            deadEnd.writeCall(event.invalid === true);
           }
           if (event.toolName === "render_component") trackingRender = false;
         } else if (event.type === "tool-result") {
