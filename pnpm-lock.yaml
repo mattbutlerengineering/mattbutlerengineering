@@ -1382,7 +1382,7 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@opentelemetry/api':
-        specifier: ^1.9.1
+        specifier: 1.9.1
         version: 1.9.1
       '@prisma/adapter-pg':
         specifier: ^7.10.1
