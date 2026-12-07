@@ -315,7 +315,7 @@ function availabilityResult(
     slots,
     ...(slots.length === 0 && !closure && !bookingPaused
       ? {
-          note: "This online list is empty, but that is not the staff verdict: a service that takes phone bookings only shows no online slots. Do not say the day is full. Ask the user which time they want and check it with check_booking_time.",
+          note: "This online list is empty, but that is not the staff verdict. It can be empty because the day has a phone-only service, the party is larger than the online limit, no table seats the party (tables are never combined), the time is outside the booking window, or every time is full or at the pacing limit. Do not say the day is full. Call explain_availability to see which reason applies, and check the time the user wants with check_booking_time.",
         }
       : {}),
     ...(closure

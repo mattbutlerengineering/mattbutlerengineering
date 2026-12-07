@@ -143,6 +143,20 @@ describe("createAgentTools", () => {
       });
     });
 
+    it("names the real reasons an online list can be empty and the tool that says which", async () => {
+      api.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+
+      const { note } = (await checkAvailability()) as { note: string };
+
+      expect(note).toMatch(/phone-only service/i);
+      expect(note).toMatch(/party.*larger.*online limit/i);
+      expect(note).toMatch(/no table.*seats/i);
+      expect(note).toMatch(/booking window/i);
+      expect(note).toMatch(/full or at the pacing limit/i);
+      expect(note).toMatch(/explain_availability/);
+      expect(note).toMatch(/do not say the day is full/i);
+    });
+
     it("reports availability unknown, never closed, on a 5xx", async () => {
       api.availability.getPublicAvailability.mockRejectedValue(
         new Error("503 Service Unavailable")
