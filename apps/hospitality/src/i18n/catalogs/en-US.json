@@ -542,6 +542,7 @@
       "chat": "Chat"
     },
     "venuesNotLoaded": "Venues not loaded.",
+    "floorPlansNotLoaded": "Floor plans not loaded.",
     "searchPlaceholder": "Search pages and actions...",
     "openSidebar": "Open sidebar",
     "closeSidebar": "Close sidebar",

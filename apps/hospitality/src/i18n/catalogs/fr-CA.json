@@ -551,6 +551,7 @@
       "chat": "Clavardage"
     },
     "venuesNotLoaded": "Les établissements n'ont pas été chargés.",
+    "floorPlansNotLoaded": "Les plans de salle n'ont pas été chargés.",
     "searchPlaceholder": "Rechercher des pages et des actions...",
     "openSidebar": "Ouvrir la barre latérale",
     "closeSidebar": "Fermer la barre latérale",

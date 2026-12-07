@@ -112,6 +112,12 @@ export interface ChatPanelProps {
   domainContext: DomainContext;
   getAccessToken: () => string | null | Promise<string | null>;
   standalone?: boolean;
+  /**
+   * Whether the drawer shows. Closing it this way (rather than hiding or
+   * unmounting the panel) releases the focus trap and scroll lock while the
+   * conversation and drafts are kept. Ignored when `standalone`. Default true.
+   */
+  open?: boolean;
   registry?: ComponentRegistry;
   /** Extra fields merged into every request body (e.g. the selected venue). */
   requestContext?: Readonly<Record<string, unknown>>;
@@ -134,6 +140,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     domainContext,
     getAccessToken,
     standalone,
+    open = true,
     registry,
     requestContext,
     suggestions,
@@ -166,6 +173,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   });
 
   const [inputValue, setInputValue] = useState("");
+  // Held here because a closed drawer unmounts the proposal cards.
+  const [proposalEdits, setProposalEdits] = useState<
+    Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  >({});
   const messagesRef = useRef<HTMLDivElement>(null);
   const { reduced } = useMotionPreset();
 
@@ -173,7 +184,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   useEffect(() => {
     const log = messagesRef.current;
     log?.scrollTo?.({ top: log.scrollHeight, behavior: reduced ? "auto" : "smooth" });
-  }, [messages, activeTool, pendingAction, proposals.length, saved.length, error, reduced]);
+  }, [messages, activeTool, pendingAction, proposals.length, saved.length, error, reduced, open]);
 
   const awaitingReply = isStreaming && !activeTool && messages.at(-1)?.role !== "assistant";
   const showSuggestions = messages.length === 0 && !isStreaming && (suggestions?.length ?? 0) > 0;
@@ -259,6 +270,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               icon={resourceIcon?.(action)}
               formError={formError}
               pending={isStreaming}
+              initialEdits={proposalEdits[action.actionId]}
+              onEditsChange={(edits) =>
+                setProposalEdits((current) => ({ ...current, [action.actionId]: edits }))
+              }
               // `pending` rises in this click (confirmAction sets it before awaiting) and falls
               // when the reply ends, which re-arms Confirm even after an identical failure.
               onConfirm={(values) => void confirmAction(action.actionId, values)}
@@ -371,7 +386,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   }
 
   return (
-    <Drawer ref={ref} open={true} onClose={onClose} title={t.chat} side="right">
+    <Drawer ref={ref} open={open} onClose={onClose} title={t.chat} side="right">
       {content}
     </Drawer>
   );

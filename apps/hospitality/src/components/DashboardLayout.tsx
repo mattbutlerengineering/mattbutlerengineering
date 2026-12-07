@@ -369,6 +369,18 @@ function DashboardLayoutInner() {
     );
   }
 
+  if (readiness.loadError) {
+    const { detail, raw } = describeApiError(readiness.loadError.error);
+    return (
+      <ErrorRetryBanner
+        title={t("layout.floorPlansNotLoaded")}
+        error={detail}
+        details={raw}
+        onRetry={readiness.loadError.retry}
+      />
+    );
+  }
+
   if (isLoadingGate) {
     return <LoadingPage />;
   }
@@ -503,11 +515,9 @@ function DashboardLayoutInner() {
           </div>
 
           {chatMounted && (
-            <div
-              data-chat-wrapper=""
-              style={{ display: chatOpen ? undefined : "none", zIndex: "var(--rialto-z-overlay)" }}
-            >
+            <div data-chat-wrapper="" style={{ zIndex: "var(--rialto-z-overlay)" }}>
               <ChatPanel
+                open={chatOpen}
                 onClose={() => setChatOpen(false)}
                 api="/api/gen/agent"
                 stream={chatStream}

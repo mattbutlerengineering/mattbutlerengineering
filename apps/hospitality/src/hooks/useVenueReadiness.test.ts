@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { computeReadiness, useVenueReadiness } from "./useVenueReadiness.js";
@@ -271,6 +271,33 @@ describe("useVenueReadiness", () => {
     });
     expect(result.current.status).not.toBe("setup");
     expect(result.current.completedSteps).toHaveLength(0);
+    await waitFor(() => expect(result.current.loadError?.error.message).toBe("Network error"));
+  });
+
+  it("keeps the cached readiness when a refetch fails (#11236)", async () => {
+    mockList.mockResolvedValueOnce({ data: [] });
+    mockList.mockRejectedValue(new Error("Network error"));
+
+    vi.mocked(useVenue).mockReturnValue({
+      selectedVenue: VENUE_WITH_HOURS,
+      selectedVenueId: "venue-1",
+      isLoading: false,
+    } as any);
+    vi.mocked(useAuth).mockReturnValue({ accessToken: "tok" } as any);
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useVenueReadiness(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client }, children),
+    });
+    await waitFor(() => expect(result.current.status).toBe("setup"));
+
+    await act(() => client.refetchQueries({ queryKey: ["floorPlans"] }));
+    expect(mockList).toHaveBeenCalledTimes(2);
+
+    // An empty cached list is still data: "setup" stands, with no load error.
+    expect(result.current.status).toBe("setup");
+    expect(result.current.loadError).toBeUndefined();
   });
 
   it("skips duplicate fetches for same venueId", async () => {

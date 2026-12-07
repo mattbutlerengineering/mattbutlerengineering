@@ -83,6 +83,7 @@ export const generatedSchemas = {
   ChatPanel: z.object({
     api: z.string(),
     standalone: z.boolean().optional(),
+    open: z.boolean().optional(),
   }),
   Checkbox: z.object({
     label: z.string().max(80).optional(),

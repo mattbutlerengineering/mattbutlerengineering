@@ -12,6 +12,8 @@ export interface VenueReadiness {
   completedSteps: readonly SetupStep[];
   nextStep: SetupStep | null;
   progress: number; // 0–100
+  /** Set when the floor plans never loaded: readiness is unknown until `retry` succeeds. */
+  loadError?: { error: Error; retry: () => void };
 }
 
 const STEP_ORDER: readonly SetupStep[] = ["onboarding", "operating-hours", "floor-plan"];
@@ -27,11 +29,11 @@ const LOADING: VenueReadiness = {
  * Pure function that computes readiness from venue data and floor plans.
  * Can be unit tested independently from React.
  *
- * `isError` distinguishes a *failed* floor-plan fetch from a genuinely *empty*
- * one: on error we cannot tell "setup" from "operational", so we return the
- * indeterminate loading state rather than falsely reporting "setup" (which
- * would bounce the user to /setup). An empty list, by contrast, legitimately
- * means the floor-plan gate is unmet.
+ * `isError` distinguishes a floor-plan fetch that *failed with nothing cached*
+ * from a genuinely *empty* one: on error we cannot tell "setup" from
+ * "operational", so we return the indeterminate loading state rather than
+ * falsely reporting "setup" (which would bounce the user to /setup). An empty
+ * list, by contrast, legitimately means the floor-plan gate is unmet.
  */
 export function computeReadiness(
   venue: Venue | null,
@@ -86,13 +88,18 @@ export function useVenueReadiness(): VenueReadiness {
   // Compose the shared react-query floor-plans hook instead of a bespoke effect.
   // The query is keyed by venueId, so switching venues fetches fresh data and
   // in-flight requests for stale venues are ignored by react-query.
-  const { data: floorPlans, error } = useFloorPlans({
+  const {
+    data: floorPlans,
+    error,
+    refetch,
+  } = useFloorPlans({
     venueId: selectedVenueId,
     limit: 10,
     enabled,
   });
 
-  const isError = error !== null;
+  // A failed refetch keeps the cached floor plans, so it changes nothing here.
+  const isError = error !== null && floorPlans === undefined;
 
   const readiness = useMemo(
     () => computeReadiness(selectedVenue, floorPlans ?? [], isError),
@@ -110,6 +117,10 @@ export function useVenueReadiness(): VenueReadiness {
   const awaitingFloorPlans = enabled && floorPlans === undefined && !isError;
   if (awaitingFloorPlans) {
     return LOADING;
+  }
+
+  if (selectedVenue && isError) {
+    return { ...readiness, loadError: { error, retry: () => void refetch() } };
   }
 
   return readiness;
