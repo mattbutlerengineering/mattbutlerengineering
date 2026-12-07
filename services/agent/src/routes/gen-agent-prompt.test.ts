@@ -196,6 +196,16 @@ describe("buildAgentSystemPrompt", () => {
       expect(prompt).toMatch(/dates in plain words[^.]*never[^.]*YYYY-MM-DD/i);
     });
 
+    // #11183: replies ended after an empty card, or said "available" with no table, count or date.
+    it("requires one closing sentence that states the result with its numbers", () => {
+      expect(prompt).toMatch(/ending with one that states the result with its numbers/i);
+    });
+
+    // #11183: "(See the rendered menu above)" pointed at a panel instead of answering.
+    it("forbids pointing at a panel as above or below", () => {
+      expect(prompt).toMatch(/never[^.]*(above|below)/i);
+    });
+
     // Chat batch 14 (es-MX): prose times came back as 24-hour "21:15".
     it("asks for times on a 12-hour clock in the user's language, never 24-hour", () => {
       expect(prompt).toMatch(
