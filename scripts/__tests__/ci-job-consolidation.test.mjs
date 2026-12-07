@@ -92,7 +92,7 @@ describe("ci.yml job consolidation (#10010)", () => {
       "report-health",
     ];
     const always = Object.keys(CI.jobs).filter((id) => !conditional.includes(id));
-    // prepare, static-checks, build, test (3 matrix legs), ci-gate
+    // prepare, static-checks, build, test (2 matrix legs), ci-gate
     expect(always.sort()).toEqual(["build", "ci-gate", "prepare", "static-checks", "test"]);
     const legs = CI.jobs.test.strategy.matrix.leg.length;
     expect(always.length - 1 + legs).toBeLessThanOrEqual(7);
