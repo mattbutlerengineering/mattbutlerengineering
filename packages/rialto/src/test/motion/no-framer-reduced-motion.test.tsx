@@ -27,6 +27,11 @@ import { Ember } from "../../components/Ember/Ember";
 import { Handshake } from "../../components/Handshake/Handshake";
 import { NeonSign } from "../../components/NeonSign/NeonSign";
 import { PaperFold } from "../../components/PaperFold/PaperFold";
+import { PaperTicket } from "../../components/PaperTicket/PaperTicket";
+import { PaperStamp } from "../../components/PaperStamp/PaperStamp";
+import { PaperEnvelope } from "../../components/PaperEnvelope/PaperEnvelope";
+import { StickerPeel } from "../../components/StickerPeel/StickerPeel";
+import { PaperLoader } from "../../components/PaperLoader/PaperLoader";
 import { SilkFlow } from "../../components/SilkFlow/SilkFlow";
 import { SplitFlap } from "../../components/SplitFlap/SplitFlap";
 import { WatchLoader } from "../../components/WatchLoader/WatchLoader";
@@ -57,6 +62,11 @@ const RENDERS: ReadonlyArray<readonly [string, () => void]> = [
         </PaperFold>
       ),
   ],
+  ["PaperTicket", () => render(<PaperTicket stub="a">b</PaperTicket>)],
+  ["PaperStamp", () => render(<PaperStamp>a</PaperStamp>)],
+  ["PaperEnvelope", () => render(<PaperEnvelope>a</PaperEnvelope>)],
+  ["StickerPeel", () => render(<StickerPeel>a</StickerPeel>)],
+  ["PaperLoader", () => render(<PaperLoader aria-label="x" />)],
   ["SilkFlow", () => render(<SilkFlow />)],
   ["SplitFlap", () => render(<SplitFlap value="AB" aria-label="x" />)],
   ["WatchLoader", () => render(<WatchLoader aria-label="x" />)],
