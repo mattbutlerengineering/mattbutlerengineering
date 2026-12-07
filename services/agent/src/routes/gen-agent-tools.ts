@@ -10,6 +10,7 @@ import { fieldErrorsOf } from "./gen-field-descriptors.js";
 import { createProposalContext, withProposalContext } from "./gen-proposal-context.js";
 import { reservationChanges } from "./gen-reservation-changes.js";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
+import { createExplainAvailabilityTools } from "./gen-agent-explain-availability-tool.js";
 import { createBriefingTools } from "./gen-agent-briefing-tools.js";
 import { createClosureTools } from "./gen-agent-closure-tools.js";
 import { createPauseTools } from "./gen-agent-pause-tools.js";
@@ -792,6 +793,7 @@ export function createAgentTools(
     }),
 
     ...createAvailabilityTools(log, api, { venueId, timeZone }),
+    ...createExplainAvailabilityTools(log, api, { venueId }),
     ...createClosureTools(log, api, { venueId, timeZone }),
     ...createPauseTools(log, api, { venueId, timeZone }),
     ...createSettingsTools(log, api, { venueId }),
