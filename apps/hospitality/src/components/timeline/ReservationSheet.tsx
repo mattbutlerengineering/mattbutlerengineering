@@ -5,6 +5,7 @@ import type { Reservation, Table } from "@mbe/types";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
 import { GuestCard } from "../crm/GuestCard.js";
 import {
+  dietaryRestrictionText,
   getSegmentLabel,
   getSegmentVariant,
   isAllergyTag,
@@ -148,7 +149,9 @@ export function ReservationSheet({
             </Badge>
             {allergies.map((restriction) => (
               <Tag key={restriction} variant="error">
-                {t("timeline.sheet.allergy", { restriction })}
+                {t("timeline.sheet.allergy", {
+                  restriction: dietaryRestrictionText(restriction, t),
+                })}
               </Tag>
             ))}
           </Stack>

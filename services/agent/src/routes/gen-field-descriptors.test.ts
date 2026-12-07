@@ -156,3 +156,47 @@ describe("fieldErrorsOf", () => {
     expect(Object.keys(fieldErrorsOf(parsed.error)).sort()).toEqual(["guestName", "partySize"]);
   });
 });
+
+describe("describeFields for a Tonight change", () => {
+  const tonight = z.object({
+    change: z.enum(["pause_online", "close_early", "stop_window", "block_tables", "pacing"]),
+    closeAt: z.string().optional(),
+    from: z.string().optional(),
+    to: z.string().optional(),
+    service: z.string().optional(),
+    tables: z.array(z.string()).optional(),
+    covers: z.number().optional(),
+  });
+  const names = (input: unknown, errors: Record<string, string> = {}) =>
+    describeFields("change_tonight_availability", tonight, input, undefined, errors)?.map(
+      (f) => f.field
+    );
+
+  it("shows only the change picker for pausing online booking", () => {
+    expect(names({ change: "pause_online" })).toEqual(["change"]);
+  });
+
+  it("shows only the fields the chosen change takes", () => {
+    expect(names({ change: "close_early", closeAt: "21:00" })).toEqual([
+      "change",
+      "closeAt",
+      "service",
+    ]);
+    expect(names({ change: "stop_window", from: "18:00", to: "19:00" })).toEqual([
+      "change",
+      "from",
+      "to",
+    ]);
+    expect(names({ change: "block_tables", tables: ["T1"] })).toEqual([
+      "change",
+      "from",
+      "to",
+      "tables",
+    ]);
+    expect(names({ change: "pacing", covers: 10 })).toEqual(["change", "covers"]);
+  });
+
+  it("keeps a field that carries an error, whatever the change", () => {
+    expect(names({ change: "pause_online" }, { covers: "Not used" })).toContain("covers");
+  });
+});

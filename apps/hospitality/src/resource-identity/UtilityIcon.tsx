@@ -11,14 +11,14 @@ const CONCEPT_BY_NAV_ID: Readonly<Record<string, string>> = {
   night: "chart",
   timeline: "checklist",
   home: "home",
-  menus: "folder",
+  menus: "utensils",
   profile: "user",
   settings: "settings",
-  terminology: "file-text",
-  admin: "users",
+  terminology: "book-open",
+  admin: "shield-check",
   chat: "message",
   signout: "logout",
-  "action-toggle-theme": "settings",
+  "action-toggle-theme": "theme",
 };
 
 const FALLBACK_CONCEPT = "file";
