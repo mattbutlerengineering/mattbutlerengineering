@@ -1618,7 +1618,7 @@
       "dateHint": "Elige una fecha a partir de hoy para ver los horarios disponibles."
     },
     "timeSlot": {
-      "loading": "Buscando horarios disponibles",
+      "loading": "Un momento",
       "changeSearch": "← Cambiar fecha o número de personas",
       "noHoursStaffHeading": "No hay horario habitual configurado",
       "noHoursStaffDescription": "Este restaurante aún no tiene un horario habitual configurado, así que los clientes no pueden ver disponibilidad ni reservar una mesa.",

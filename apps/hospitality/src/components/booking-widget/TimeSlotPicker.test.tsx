@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { TimeSlotPicker } from "./TimeSlotPicker.js";
 import type { TimeSlot } from "@mbe/types";
 
@@ -71,9 +71,12 @@ describe("TimeSlotPicker", () => {
     partySize: 2,
   };
 
-  it("renders a named paper loader while loading (#11273)", () => {
+  it("announces a busy status with a paper loader while loading (#11273)", () => {
     render(<TimeSlotPicker {...defaultProps} isLoading={true} />);
-    expect(screen.getByRole("img", { name: "Finding open times" })).toBeDefined();
+    // Neutral wording: this state also covers holding the tapped time.
+    const status = screen.getByRole("status", { name: "One moment" });
+    expect(status.getAttribute("aria-busy")).toBe("true");
+    expect(within(status).getByRole("img", { name: "One moment" })).toBeDefined();
   });
 
   it("renders error alert when error is present", () => {

@@ -1582,7 +1582,7 @@
       "dateHint": "Choose a date from today onward to see available times."
     },
     "timeSlot": {
-      "loading": "Finding open times",
+      "loading": "One moment",
       "changeSearch": "← Change date or party size",
       "noHoursStaffHeading": "No regular hours set",
       "noHoursStaffDescription": "This venue doesn't have regular hours yet, so guests can't see availability or book a table.",

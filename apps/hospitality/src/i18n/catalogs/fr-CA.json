@@ -1618,7 +1618,7 @@
       "dateHint": "Choisissez une date à partir d’aujourd’hui pour voir les heures disponibles."
     },
     "timeSlot": {
-      "loading": "Recherche des heures libres",
+      "loading": "Un instant",
       "changeSearch": "← Changer la date ou le nombre de personnes",
       "noHoursStaffHeading": "Aucune heure habituelle définie",
       "noHoursStaffDescription": "Cet établissement n’a pas encore d’heures habituelles, donc les clients ne peuvent ni voir les disponibilités ni réserver une table.",

@@ -141,7 +141,12 @@ export function TimeSlotPicker({
 
   if (isLoading) {
     return (
-      <div className={styles.loadingContainer}>
+      <div
+        className={styles.loadingContainer}
+        role="status"
+        aria-busy="true"
+        aria-label={t("bookingWidget.timeSlot.loading")}
+      >
         <PaperLoader aria-label={t("bookingWidget.timeSlot.loading")} size="lg" />
       </div>
     );
