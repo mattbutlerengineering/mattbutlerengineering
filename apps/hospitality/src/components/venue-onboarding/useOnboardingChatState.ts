@@ -8,6 +8,7 @@ import type { SettingsData } from "./SettingsStep.js";
 import type { LocationTimeData } from "./LocationTimeStep.js";
 import type { OnboardingChatStep } from "./onboarding-chat-types.js";
 import type { AppliedPatch, FallbackReason } from "./onboarding-chat-stream.js";
+import type { OnboardingPatchResult } from "./onboarding-chat-patch.js";
 import { parseDays, weekdayLabel } from "./onboarding-chat-patch-hours.js";
 import {
   onboardingDraftOf,
@@ -36,10 +37,42 @@ const FIELD_LABEL_KEYS = {
   roomSize: "onboarding.chat.fields.roomSize",
 } as const;
 
+const STEP_LABEL_KEYS = {
+  locationTime: "onboarding.steps.location.label",
+  hours: "onboarding.steps.hours.label",
+  settings: "onboarding.steps.settings.label",
+  floorPlan: "onboarding.steps.floorPlan.label",
+} as const satisfies Record<OnboardingChatStep, string>;
+
 export type ChatField = keyof typeof FIELD_LABEL_KEYS;
 
 function isChatField(field: string): field is ChatField {
   return field in FIELD_LABEL_KEYS;
+}
+
+/** A field's label in the active locale; an unknown key is shown as it is. */
+function fieldLabel(field: string, t: TFunction): string {
+  return isChatField(field) ? t(FIELD_LABEL_KEYS[field]) : field;
+}
+
+/**
+ * What the chat says when a patch is rejected. A rejection for another step than the one on
+ * screen (#11233) names that step and the fields, not "this step".
+ */
+export function describeOnboardingRejection(
+  t: TFunction,
+  current: OnboardingChatStep,
+  result: Extract<OnboardingPatchResult, { kind: "rejected" }>
+): string {
+  const errors = Object.values(result.errors).join("; ");
+  if (result.step === current) return t("onboarding.chat.rejected", { errors });
+  return t("onboarding.chat.rejectedOtherStep", {
+    step: t(STEP_LABEL_KEYS[result.step]),
+    fields: Object.keys(result.errors)
+      .map((field) => fieldLabel(field, t))
+      .join(", "),
+    errors,
+  });
 }
 
 /** One field the chat filled, with the value it was given. */
@@ -140,11 +173,22 @@ export function useOnboardingChatState({
   const onApplied = useCallback(
     (patch: AppliedPatch) => {
       setStepData(patch);
-      // Another step's patch (#11223) lands silently: marking it would replace this step's
-      // marks and announcement, and the chat's reply already says what it filled.
-      if (patch.step !== step) return;
       const items = itemsOf(patch, target, t, i18n.language);
       if (items.length === 0) return;
+      // Another step's patch (#11223) is announced with its step and fields (#11233), but not
+      // marked: marks would replace this step's, and the form for that step isn't on screen.
+      if (patch.step !== step) {
+        announce(
+          t("onboarding.chat.filledOtherAnnouncement", {
+            step: t(STEP_LABEL_KEYS[patch.step]),
+            fields: formatFieldList(
+              items.map((item) => t(FIELD_LABEL_KEYS[item.field])),
+              i18n.language
+            ),
+          })
+        );
+        return;
+      }
       setFilled({ step: patch.step, items });
       announce(
         t("onboarding.chat.filledAnnouncement", {
