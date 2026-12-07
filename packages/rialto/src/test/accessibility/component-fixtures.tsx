@@ -73,6 +73,9 @@ import { PaperStamp } from "../../components/PaperStamp/PaperStamp";
 import { PaperEnvelope } from "../../components/PaperEnvelope/PaperEnvelope";
 import { StickerPeel } from "../../components/StickerPeel/StickerPeel";
 import { PaperLoader } from "../../components/PaperLoader/PaperLoader";
+import { PaperReceipt } from "../../components/PaperReceipt/PaperReceipt";
+import { PaperPlane } from "../../components/PaperPlane/PaperPlane";
+import { PaperTear } from "../../components/PaperTear/PaperTear";
 import { Heading } from "../../components/Heading/Heading";
 import { Hero } from "../../components/Hero/Hero";
 import { HoverCard } from "../../components/HoverCard/HoverCard";
@@ -194,6 +197,9 @@ export type BarrelExportName =
   | "PaperEnvelope"
   | "StickerPeel"
   | "PaperLoader"
+  | "PaperReceipt"
+  | "PaperPlane"
+  | "PaperTear"
   | "Heading"
   | "Hero"
   | "HoverCard"
@@ -619,6 +625,15 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
   },
   PaperLoader: {
     element: <PaperLoader aria-label="Loading" />,
+  },
+  PaperReceipt: {
+    element: <PaperReceipt>84 covers</PaperReceipt>,
+  },
+  PaperPlane: {
+    element: <PaperPlane>Sent</PaperPlane>,
+  },
+  PaperTear: {
+    element: <PaperTear lower="Missing">404</PaperTear>,
   },
   PaperFold: {
     element: (

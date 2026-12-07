@@ -220,6 +220,24 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
     heading: "PaperLoader",
     category: "Data Display",
   },
+  {
+    id: "paper-receipt",
+    label: "Paper Receipt",
+    heading: "PaperReceipt",
+    category: "Data Display",
+  },
+  {
+    id: "paper-plane",
+    label: "Paper Plane",
+    heading: "PaperPlane",
+    category: "Data Display",
+  },
+  {
+    id: "paper-tear",
+    label: "Paper Tear",
+    heading: "PaperTear",
+    category: "Data Display",
+  },
   // ── Navigation ──────────────────────────────────────────────────────────
   { id: "tabs", label: "Tabs", category: "Navigation" },
   { id: "breadcrumb", label: "Breadcrumb", category: "Navigation" },

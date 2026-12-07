@@ -32,6 +32,9 @@ import { PaperStamp } from "../../components/PaperStamp/PaperStamp";
 import { PaperEnvelope } from "../../components/PaperEnvelope/PaperEnvelope";
 import { StickerPeel } from "../../components/StickerPeel/StickerPeel";
 import { PaperLoader } from "../../components/PaperLoader/PaperLoader";
+import { PaperReceipt } from "../../components/PaperReceipt/PaperReceipt";
+import { PaperPlane } from "../../components/PaperPlane/PaperPlane";
+import { PaperTear } from "../../components/PaperTear/PaperTear";
 import { SilkFlow } from "../../components/SilkFlow/SilkFlow";
 import { SplitFlap } from "../../components/SplitFlap/SplitFlap";
 import { WatchLoader } from "../../components/WatchLoader/WatchLoader";
@@ -67,6 +70,9 @@ const RENDERS: ReadonlyArray<readonly [string, () => void]> = [
   ["PaperEnvelope", () => render(<PaperEnvelope>a</PaperEnvelope>)],
   ["StickerPeel", () => render(<StickerPeel>a</StickerPeel>)],
   ["PaperLoader", () => render(<PaperLoader aria-label="x" />)],
+  ["PaperReceipt", () => render(<PaperReceipt>a</PaperReceipt>)],
+  ["PaperPlane", () => render(<PaperPlane />)],
+  ["PaperTear", () => render(<PaperTear lower="b">a</PaperTear>)],
   ["SilkFlow", () => render(<SilkFlow />)],
   ["SplitFlap", () => render(<SplitFlap value="AB" aria-label="x" />)],
   ["WatchLoader", () => render(<WatchLoader aria-label="x" />)],

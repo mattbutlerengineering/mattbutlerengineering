@@ -1,0 +1,56 @@
+/* ── PaperReceipt ────────────────────────────────────────────────────────
+   A slot, then a sheet that slides down out of it. The feed clips the sheet
+   until it arrives. Only transform moves.
+   ─────────────────────────────────────────────────────────────────────── */
+
+.paperReceipt {
+  --paperreceipt-tooth: var(--rialto-space-md);
+
+  inline-size: 100%;
+  font-family: var(--rialto-font-sans);
+  color: var(--rialto-text-primary);
+}
+
+.slot {
+  block-size: var(--rialto-space-xs);
+  border-radius: var(--rialto-space-xs);
+  background: var(--rialto-border);
+}
+
+.feed {
+  overflow: hidden;
+  padding-inline: var(--rialto-space-sm);
+  padding-block-end: var(--rialto-space-xs);
+  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--rialto-text-primary) 18%, transparent));
+}
+
+.sheet {
+  composes: sheet from "../../styles/paper.module.css";
+}
+
+.paperReceipt .sheet {
+  box-sizing: border-box;
+  padding: var(--rialto-space-lg);
+  padding-block-end: calc(var(--rialto-space-lg) + var(--paperreceipt-tooth));
+  overflow-wrap: anywhere;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% /
+    var(--paperreceipt-tooth) 100%;
+  transition: transform var(--rialto-duration-cinematic) var(--rialto-ease-precision);
+}
+
+/* First appearance: begin inside the slot so the receipt prints on mount. */
+@starting-style {
+  .paperReceipt .sheet {
+    transform: translateY(-100%);
+  }
+}
+
+.paperReceipt.reduced .sheet {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paperReceipt .sheet {
+    transition: none;
+  }
+}

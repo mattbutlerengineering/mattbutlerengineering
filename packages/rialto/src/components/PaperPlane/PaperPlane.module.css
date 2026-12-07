@@ -1,0 +1,67 @@
+/* ── PaperPlane ──────────────────────────────────────────────────────────
+   Three folded faces in one SVG. The flight is a single keyframe run that
+   ends at the resting pose. Only transform and opacity move.
+   ─────────────────────────────────────────────────────────────────────── */
+
+.paperPlane {
+  /* Which way the plane flies; mirrored under RTL. */
+  --paperplane-dir: 1;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+  text-align: center;
+  font-family: var(--rialto-font-sans);
+  color: var(--rialto-text-primary);
+}
+
+[dir="rtl"] .paperPlane:not([dir="ltr"]),
+.paperPlane[dir="rtl"] {
+  --paperplane-dir: -1;
+}
+
+.plane {
+  inline-size: 4rem;
+  overflow: visible;
+  stroke: var(--rialto-text-secondary);
+  stroke-linejoin: round;
+  transform: scaleX(var(--paperplane-dir));
+  animation: paperplane-send var(--rialto-duration-cinematic) var(--rialto-ease-precision) both;
+}
+
+.wing {
+  fill: var(--rialto-surface-elevated);
+}
+
+.fold,
+.keel {
+  fill: color-mix(in srgb, var(--rialto-text-primary) 14%, var(--rialto-surface-elevated));
+}
+
+@keyframes paperplane-send {
+  0% {
+    opacity: 0;
+    transform: scaleX(var(--paperplane-dir)) translate(-4rem, 1.5rem) rotate(12deg);
+  }
+
+  40% {
+    opacity: 1;
+    transform: scaleX(var(--paperplane-dir)) translate(1.5rem, 0.25rem) rotate(-14deg);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scaleX(var(--paperplane-dir));
+  }
+}
+
+.paperPlane.reduced .plane {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paperPlane .plane {
+    animation: none;
+  }
+}
