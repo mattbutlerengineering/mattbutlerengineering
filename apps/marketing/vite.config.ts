@@ -51,7 +51,9 @@ export default defineConfig({
     react(),
     routeHtmlPlugin(ROUTE_META),
     VitePWA({
-      injectRegister: "script-defer",
+      // Registered in src/main.tsx via registerServiceWorker, which handles a failed
+      // fetch of sw.js; the injected registerSW.js did not.
+      injectRegister: false,
       registerType: "autoUpdate",
       scope: "/",
       includeAssets: ["favicon.svg", "favicon.ico", "apple-touch-icon.png", "robots.txt"],

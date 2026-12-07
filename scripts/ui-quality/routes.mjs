@@ -115,9 +115,13 @@ function dynamicImportSpecifier(ts, node) {
   return found;
 }
 
+/** Calls that wrap a dynamic page import: React's `lazy` and marketing's `lazyPage`. */
+const LAZY_WRAPPERS = new Set(["lazy", "lazyPage"]);
+
 /**
  * identifier → module specifier, for static imports and `lazy(() => import(…))`
- * consts. Other bindings are absent — they are not component modules.
+ * (or `lazyPage(() => import(…), "Name")`) consts. Other bindings are absent —
+ * they are not component modules.
  */
 function componentModules(ts, sourceFile) {
   const map = new Map();
@@ -138,7 +142,7 @@ function componentModules(ts, sourceFile) {
           init &&
           ts.isCallExpression(init) &&
           ts.isIdentifier(init.expression) &&
-          init.expression.text === "lazy"
+          LAZY_WRAPPERS.has(init.expression.text)
         ) {
           const spec = dynamicImportSpecifier(ts, init);
           if (spec) map.set(decl.name.text, spec);

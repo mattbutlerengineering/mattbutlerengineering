@@ -28,8 +28,15 @@ vi.mock("../../contexts/venue-context-object.js", () => ({
   useOptionalVenue: () => (venueState.venue ? { selectedVenue: venueState.venue } : null),
 }));
 
+const adminState = vi.hoisted(() => ({ isAdmin: true }));
+
+vi.mock("../../hooks/useIsAdmin.js", () => ({
+  useIsAdmin: () => adminState.isAdmin,
+}));
+
 beforeEach(() => {
   venueState.venue = null;
+  adminState.isAdmin = true;
 });
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -335,6 +342,23 @@ describe("StaffDepositSection", () => {
     expect(screen.getByTestId("amount-input")).toBeDefined();
     fireEvent.click(screen.getByText("Cancel"));
     expect(screen.queryByTestId("amount-input")).toBeNull();
+  });
+
+  describe("non-admin staff (Sentry HOSPITALITY-17)", () => {
+    // POST /api/v1/deposits stays admin-only (it moves money), so offering the
+    // button to a manager only produced a 403 warning in Sentry.
+    it("offers no collect-deposit prompt when there is no deposit", () => {
+      adminState.isAdmin = false;
+      const { container } = renderSection();
+      expect(screen.queryByText("+ Collect Deposit")).toBeNull();
+      expect(container.firstChild).toBeNull();
+    });
+
+    it("still shows an existing deposit's status", () => {
+      adminState.isAdmin = false;
+      renderSection({ existingDeposit: mockDeposit });
+      expect(screen.getByText(/Authorized/)).toBeDefined();
+    });
   });
 
   describe("deposit lookup state (#5725 LOW-4)", () => {

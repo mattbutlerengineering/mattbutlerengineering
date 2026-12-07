@@ -31,6 +31,8 @@ vi.mock("../hooks/useCancellationQuote.js", () => ({
 }));
 // Block transitive resolution of packages unavailable in this worktree environment
 vi.mock("../hooks/useApiClient.js", () => ({ useApiClient: vi.fn() }));
+// StaffDepositSection reads the admin gate; this page renders without an AuthProvider.
+vi.mock("../hooks/useIsAdmin.js", () => ({ useIsAdmin: () => true }));
 vi.mock("../hooks/useReservations.js", () => ({
   useReservations: vi.fn(),
   RESERVATIONS_QUERY_KEY: "reservations",

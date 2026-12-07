@@ -12,6 +12,7 @@ import {
   majorToMinorUnits,
 } from "../../utils/format.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { useIsAdmin } from "../../hooks/useIsAdmin.js";
 import styles from "./StaffDepositSection.module.css";
 
 interface StaffDepositSectionProps {
@@ -48,6 +49,7 @@ export function StaffDepositSection({
   const { t } = useTranslation();
   const createDeposit = useCreateDeposit();
   const fmt = useVenueFormat();
+  const isAdmin = useIsAdmin();
   const [amountInput, setAmountInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -174,6 +176,12 @@ export function StaffDepositSection({
         </div>
       </div>
     );
+  }
+
+  // Creating a deposit moves money, so the server keeps it admin-only. Offering
+  // the button to anyone else only produced a 403 (Sentry HOSPITALITY-17).
+  if (!isAdmin) {
+    return null;
   }
 
   return (
