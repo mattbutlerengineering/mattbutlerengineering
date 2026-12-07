@@ -14,6 +14,8 @@ export default defineVitestConfig({
     "src/components/factory/factory-scene.test.ts",
     "src/utils/preload-reload.test.ts",
   ],
+  // jsdom is built once per worker instead of once per dom test file (#10158, #10009).
+  domPool: "vmThreads",
   coverage: {
     include: ["src/**/*.ts", "src/**/*.tsx", "pwa/**/*.ts"],
     exclude: ["src/**/*.test.{ts,tsx}", "pwa/**/*.test.ts", "src/main.tsx", "src/vite-env.d.ts"],
