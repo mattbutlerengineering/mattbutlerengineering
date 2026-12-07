@@ -1,12 +1,3 @@
-## 2026-11-20
-
-**Sensors:** 17/18 available (e2eStability not available). Status: ⚠️ 1 regression. acmm L5 71/84, ciHealth 100% (10/10), mutationScore 99.07% PASS, flakyTests 0/14141, queueEfficiency composite 0.964.
-**Regressions:** 1 detected, 1 issue created (#9236: metricsFreshness.sdlcSpeed stale +14.8d, medium — collector has silently stopped writing; no open duplicate found via `search/issues`)
-**Verifications:** 5 checked (48h window), 1 verified (#9220 ACMM audit trail, L5 71/84), 0 failed/reopened, 4 skipped (#9216/#9215/#9209 — no CI runs to compare against; #9196 — no Lighthouse inventory)
-**AI issue feedback:** 8 categories updated (90d window). agent-failed 100% rejected (n=1, noise, budget halved to 1); acmm 33% rejected (n=3); ci-fix 17%, audit 16%, feature 4%, sentry/meta-improvement/dependencies 0% — none newly crossed the 40% halving line this run beyond agent-failed.
-**Skill proposals:** 0 (Friday, but all 3 `.claude/session-logs/*.json` entries had empty `session_id`/`branch` — just git-diff snapshots from today, not enough distinct sessions to mine a repeated-workflow pattern)
-**Threshold notes:** auto-tuner applied 1 adjustment (acmm: 1.783 → 1.812, headroom). 30-day verification log: 115/124 entries are confidence=skip (93% — same no-egress/no-Lighthouse-inventory gap noted previously); of the 9 determinable entries, 8 verified / 1 failed (88.9% effectiveness) — above the 50% threshold but thin (n=9). `verifications.jsonl` has no wontfix/invalid field, so the skill's literal false-positive-rate formula isn't computable from it directly; as a proxy, the 90d AI-issue-feedback file's (rejected+wontfix)/total across all categories is 91/200 = 45.5%, above the 30% loosen-threshold note line — worth a human look at whether categories like `ci-fix` (63% not-accepted incl. wontfix) and `feature` (58%) are too liberal, though wontfix often reflects stale/superseded issues rather than bad detection.
-
 ## 2026-11-21
 
 **queueEfficiency:** composite 0.976 (baseline n/a) — healthy
@@ -1293,3 +1284,17 @@ None (0 agent-skip).
 ### Skipped Issues
 
 0 skipped after max retries.
+
+## 2026-12-07
+
+**queueEfficiency:** composite 0.903 (baseline n/a) — 1 regression(s) detected
+**Difficulty distribution:** size:s:45, size:xs:35, size:m:20, size:l:9, size:xl:1
+**Issues filed:** 0
+**Regressions:**
+
+- review_coverage_trend: 0.582 (was 0.723, Δ-0.141) [medium]
+
+**review_coverage regression — root-caused and fixed, per `fix-protocol.md` (Owner's "fix it, don't ticket it", #9947):** `isRealRegression()` on the properly merged sensor object (the per-sensor `collect()` output's own `regressions` field was empty — `baseline` is always `null` under the live reader, per the code comment at `sensors-registry.mjs`'s `detectRegression` — so the finding only shows up in `sensor-report.mjs`'s top-level `regressions[]`, not `sensors.queueEfficiency.regressions`; merging the two before calling `isRealRegression()` is what made it return `true`) confirmed this is real, not difficulty-explained (the metric isn't `composite`, so the xl-dominance guard never applies to it). Root cause, found by hand: `reviewCoverage()`'s denominator is every `isAgentPr()` merged PR regardless of driver, but the review gate it measures only ever applied to a PR naming a closing issue (implement-queue's worker brief requires one `Closes #<N>` per PR). Of 108 agent-authored PRs merged in the trailing 7 days, 17 carried no telemetry row after excluding same-day lag and bookkeeping/dependabot noise; #11061 and #11066 — both merged, both agent-authored — name no closing issue at all (one explicitly: "must not close it"), so they were permanently uncovered by construction, not by a review-process failure, mechanically dragging the ratio down as more such PRs (direct feature-build sessions, chat-generative-UI incremental work) merge.
+Fix: [#11167](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11167) — `reviewCoverage()` now filters `windowPrs` to ones `extractClosedIssue(pr.body)` can resolve before computing the denominator (reusing the backstop collector's own existing predicate); every other sub-metric still sees the full `windowPrs`. Threaded `body` through `readMergedAiPrsPaged`'s `gh pr list --json` fields so the filter has data in production. TDD: new test RED first (0.5 vs expected 1), two exact-field-string test assertions updated to match. Gates: `pnpm lint` clean, full `@mbe/scripts` suite 439 files/8063 tests pass, `regen --check` clean. Reviewed independently (score 8/10, pass) — the reviewer rebuilt the diff in a disposable worktree, ran the real test files (200/200), and hand-reverted just the source file to confirm genuine RED before restoring it; one non-blocking gap noted (the all-non-gatable-PRs edge case is correct by inspection but untested). `reviewed-merge: <head> PASS 8/10` posted; `reviewed-merge.yml` merges it once `CI Gate` is green on that SHA — not merged by this routine. Async eval triggered per Step 5 (fire-and-forget, not awaited).
+**Context budget (Step 3b):** median 139k tokens/worker, n=10 (prior 191k, -27%) · prompt 126 KB. Biggest prompt file: the skill's own `SKILL.md` (20.7 KB, unchanged). Biggest worker row: PR #10990 at 369,963 tokens (already investigated and explained on 2026-12-06 — a 14-file cross-cutting change, not a new outlier). Not regressed.
+**Tooling (Step 3c):** nothing new. Checked the official changelog, subagents/worktrees, compaction, and skill progressive disclosure/tool search — third-party coverage only, mostly already-known items (`worktree.baseRef`/`sparsePaths`, a 20-subagent concurrency cap, auto-compact near 400K on 1M models) that don't name a concrete, measurable effect on this queue's own setup (`max_workers: 3`, well under any cap; workers run far below the compaction threshold per the context-budget read above). Also checked whether the cloud session's `gh pr list`/GraphQL 403 has a shipped fix — found only bug reports, no changelog entry; irrelevant here regardless, since `gh api` REST already covers every call this routine makes.
