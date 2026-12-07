@@ -56,6 +56,34 @@
   white-space: pre-wrap;
 }
 
+/* A reply's markdown: paragraphs and lists stack with one gap and carry no outer margin, so
+   the bubble's own padding is the only space around them. */
+.markdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.markdown p,
+.markdown ul,
+.markdown ol {
+  margin: 0;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-inline-start: var(--rialto-space-lg);
+}
+
+.markdown strong {
+  font-weight: 500;
+}
+
+.markdown code {
+  font-family: var(--rialto-font-mono);
+  font-size: var(--rialto-text-sm);
+}
+
 .messageNote {
   display: block;
   margin-block-start: var(--rialto-space-xs);

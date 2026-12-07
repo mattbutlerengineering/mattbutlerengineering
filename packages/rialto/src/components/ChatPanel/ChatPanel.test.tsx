@@ -136,6 +136,23 @@ describe("ChatPanel", () => {
     </div>
   );
 
+  it("renders markdown in an assistant reply and leaves a user message as typed", () => {
+    mockHookReturn = {
+      ...mockHookReturn,
+      messages: [
+        { role: "user", content: "is **T5** free?" },
+        { role: "assistant", content: "Table **T5** is occupied.\n- B1 is free\n- B2 is free" },
+      ],
+    };
+    const { container } = render(<ChatPanel {...defaultProps} />);
+    expect(screen.getByText("is **T5** free?")).toBeInTheDocument();
+    expect(container.ownerDocument.querySelector("strong")).toHaveTextContent("T5");
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "B1 is free",
+      "B2 is free",
+    ]);
+  });
+
   it("invokes registry components with json-render's ComponentRenderProps contract", () => {
     const registry = { Card: ContractCard };
 

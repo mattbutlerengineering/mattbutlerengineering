@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { MessageMarkdown } from "./MessageMarkdown.js";
 import { ProposalCard } from "./ProposalCard.js";
 import { ResourceCard } from "./ResourceCard.js";
 import { Drawer } from "../Drawer/Drawer.js";
@@ -227,7 +228,14 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         {messages.map((msg, i) => (
           <Fragment key={i}>
             <div className={msg.role === "user" ? styles.userMessage : styles.assistantMessage}>
-              {msg.content && <span className={styles.messageText}>{msg.content}</span>}
+              {msg.content &&
+                (msg.role === "assistant" ? (
+                  <div className={styles.messageText}>
+                    <MessageMarkdown text={msg.content} />
+                  </div>
+                ) : (
+                  <span className={styles.messageText}>{msg.content}</span>
+                ))}
               {msg.note && <span className={styles.messageNote}>{msg.note}</span>}
               {msg.elements && msg.elements.length > 0 && (
                 <div className={styles.elements} data-testid="chat-elements">
