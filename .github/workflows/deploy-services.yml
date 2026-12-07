@@ -264,6 +264,8 @@ jobs:
           SENTRY_DSN_USERS_API: ${{ secrets.SENTRY_DSN_USERS_API }}
           SENTRY_DSN_RESERVATIONS_API: ${{ secrets.SENTRY_DSN_RESERVATIONS_API }}
           SENTRY_DSN_AGENT_API: ${{ secrets.SENTRY_DSN_AGENT_API }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
         run: |
           APP_ID=$(doctl apps list --format ID,Spec.Name --no-header | grep mattbutlerengineering-api | awk '{print $1}')
           if [ -z "$APP_ID" ]; then
@@ -319,6 +321,16 @@ jobs:
           yq -i '(.services[] | select(.name == "agent-api").envs) |=
               (map(select(.key != "SENTRY_DSN")) +
               [{"key":"SENTRY_DSN","value":strenv(SENTRY_DSN_AGENT_API),"type":"SECRET"}])' /tmp/spec.yaml
+
+          # Upsert the Langfuse keys into agent-api so chat turns are traced (#11168).
+          # Optional: skipped until the Owner sets both secrets (#11169), and the
+          # service reads an unset key as "tracing off".
+          if [ -n "${LANGFUSE_PUBLIC_KEY}" ] && [ -n "${LANGFUSE_SECRET_KEY}" ]; then
+            yq -i '(.services[] | select(.name == "agent-api").envs) |=
+              (map(select(.key != "LANGFUSE_PUBLIC_KEY" and .key != "LANGFUSE_SECRET_KEY")) +
+              [{"key":"LANGFUSE_PUBLIC_KEY","value":strenv(LANGFUSE_PUBLIC_KEY),"type":"SECRET"},
+               {"key":"LANGFUSE_SECRET_KEY","value":strenv(LANGFUSE_SECRET_KEY),"type":"SECRET"}])' /tmp/spec.yaml
+          fi
 
           echo "Updating app spec with deploy metadata"
           doctl apps update "$APP_ID" --spec /tmp/spec.yaml
