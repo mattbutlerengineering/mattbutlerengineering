@@ -39,7 +39,7 @@ export const PaperEnvelope = forwardRef<HTMLDivElement, PaperEnvelopeProps>(
         </div>
         <div className={styles.pocket}>
           <div className={styles.flap} aria-hidden="true" />
-          {front}
+          <div className={styles.front}>{front}</div>
         </div>
       </div>
     );

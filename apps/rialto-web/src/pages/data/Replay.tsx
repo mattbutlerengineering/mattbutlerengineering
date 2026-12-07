@@ -7,7 +7,9 @@ export function Replay({ children }: { children: ReactNode }) {
 
   return (
     <Stack gap="lg" align="center">
-      <div key={run}>{children}</div>
+      <div key={run} style={{ inlineSize: "100%", textAlign: "center" }}>
+        {children}
+      </div>
       <Button size="sm" variant="secondary" onClick={() => setRun((value) => value + 1)}>
         Replay
       </Button>

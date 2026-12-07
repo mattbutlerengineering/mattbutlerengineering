@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createRef } from "react";
 import { render, screen } from "@testing-library/react";
 import { PaperEnvelope } from "./PaperEnvelope";
@@ -32,5 +34,17 @@ describe("PaperEnvelope", () => {
     expect(ref.current).toBe(container.firstElementChild);
     expect(ref.current).toHaveClass("custom");
     expect(ref.current).toHaveAttribute("data-reduced-motion", "true");
+  });
+
+  it("never lets the decorative flap take clicks from the letter", () => {
+    const css = readFileSync(resolve(__dirname, "PaperEnvelope.module.css"), "utf8");
+    expect(css).toMatch(/\.flap \{[^}]*pointer-events: none;/);
+  });
+
+  it("keeps the front printed above the closed flap", () => {
+    render(<PaperEnvelope front={<span>For you</span>}>x</PaperEnvelope>);
+    expect(screen.getByText("For you").parentElement!.className).toMatch(/front/);
+    const css = readFileSync(resolve(__dirname, "PaperEnvelope.module.css"), "utf8");
+    expect(css).toMatch(/\.front \{[^}]*z-index: 1;/);
   });
 });

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createRef } from "react";
 import { render, screen } from "@testing-library/react";
 import { PaperStamp } from "./PaperStamp";
@@ -32,5 +34,12 @@ describe("PaperStamp", () => {
     const { container } = render(<PaperStamp ref={ref}>Ok</PaperStamp>);
     expect(ref.current).toBe(container.firstElementChild);
     expect(ref.current).toHaveAttribute("data-reduced-motion", "true");
+  });
+
+  it("keeps patchy ink dense enough to read", () => {
+    const css = readFileSync(resolve(__dirname, "PaperStamp.module.css"), "utf8");
+    const alphas = [...css.matchAll(/rgb\(0 0 0 \/ ([\d.]+)\)/g)].map((m) => Number(m[1]));
+    expect(alphas.length).toBeGreaterThan(0);
+    expect(Math.min(...alphas)).toBeGreaterThanOrEqual(0.85);
   });
 });

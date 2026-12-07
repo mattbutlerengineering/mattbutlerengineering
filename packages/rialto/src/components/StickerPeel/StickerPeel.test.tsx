@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createRef } from "react";
 import { render, screen } from "@testing-library/react";
 import { StickerPeel } from "./StickerPeel";
@@ -31,5 +33,10 @@ describe("StickerPeel", () => {
     expect(ref.current).toBe(container.firstElementChild);
     expect(ref.current).toHaveClass("custom");
     expect(ref.current).toHaveAttribute("data-reduced-motion", "true");
+  });
+
+  it("mirrors the curled corner when dir=rtl is on its own root", () => {
+    const css = readFileSync(resolve(__dirname, "StickerPeel.module.css"), "utf8");
+    expect(css).toContain('.stickerPeel[dir="rtl"]::after');
   });
 });

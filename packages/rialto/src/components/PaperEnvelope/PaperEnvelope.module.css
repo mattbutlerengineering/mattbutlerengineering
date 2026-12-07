@@ -15,7 +15,6 @@
   margin-inline: auto;
   /* Clips only the bottom edge, where the tucked letter would show. */
   clip-path: inset(-100% -2rem 0 -2rem);
-  perspective: 40rem;
   text-align: center;
   font-family: var(--rialto-font-sans);
   color: var(--rialto-text-primary);
@@ -64,15 +63,22 @@
   background-color: var(--rialto-surface-tinted);
   filter: brightness(0.96);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
+  /* Decorative: swung open it still overlaps the letter. */
+  pointer-events: none;
   transform-origin: center top;
   transition:
     transform var(--rialto-duration-scene) var(--rialto-ease-precision),
     opacity var(--rialto-duration-scene) var(--rialto-ease-smooth);
 }
 
+.front {
+  position: relative;
+  z-index: 1;
+}
+
 /* Open: the flap has swung back behind the letter. */
 .paperEnvelope[data-open="true"] .flap {
-  transform: rotateX(180deg);
+  transform: perspective(40rem) rotateX(180deg);
   opacity: 0;
 }
 

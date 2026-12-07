@@ -9,7 +9,6 @@
 
   position: relative;
   display: inline-flex;
-  perspective: 20rem;
 }
 
 [dir="rtl"] .stickerPeel,
@@ -35,7 +34,8 @@
   );
 }
 
-[dir="rtl"] .stickerPeel::after {
+[dir="rtl"] .stickerPeel::after,
+.stickerPeel[dir="rtl"]::after {
   transform: scaleX(-1);
 }
 
@@ -50,11 +50,13 @@
 @keyframes land {
   0% {
     opacity: 0;
-    transform: rotate(calc(var(--stickerpeel-dir) * -14deg)) rotateX(35deg) scale(1.35);
+    transform: perspective(20rem) rotate(calc(var(--stickerpeel-dir) * -14deg)) rotateX(35deg)
+      scale(1.35);
   }
   60% {
     opacity: 1;
-    transform: rotate(calc(var(--stickerpeel-dir) * 3deg)) rotateX(0deg) scale(0.95);
+    transform: perspective(20rem) rotate(calc(var(--stickerpeel-dir) * 3deg)) rotateX(0deg)
+      scale(0.95);
   }
   100% {
     opacity: 1;

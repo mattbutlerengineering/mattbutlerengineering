@@ -14,10 +14,10 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
   transform: rotate(var(--paperstamp-tilt));
-  /* Patchy ink: never below 70% so the label stays legible. */
+  /* Patchy ink: never below 85% so the label stays legible. */
   mask-image:
-    radial-gradient(circle at 20% 30%, rgb(0 0 0 / 0.7), black 30%),
-    radial-gradient(circle at 75% 70%, rgb(0 0 0 / 0.75), black 25%);
+    radial-gradient(circle at 20% 30%, rgb(0 0 0 / 0.85), black 30%),
+    radial-gradient(circle at 75% 70%, rgb(0 0 0 / 0.88), black 25%);
   mask-composite: intersect;
   animation: press var(--rialto-duration-scene) var(--rialto-ease-precision)
     var(--rialto-duration-slow) both;
@@ -28,11 +28,12 @@
 }
 
 .accent {
-  color: var(--rialto-accent);
+  /* Mixed toward the text color: raw accent is too faint for thinned ink. */
+  color: color-mix(in srgb, var(--rialto-accent) 70%, var(--rialto-text-primary));
 }
 
 .danger {
-  color: var(--rialto-error);
+  color: color-mix(in srgb, var(--rialto-error) 70%, var(--rialto-text-primary));
 }
 
 @keyframes press {
