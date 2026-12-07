@@ -215,6 +215,7 @@ jobs:
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
 
       - name: Build library packages
         if: steps.filter.outputs.has_code == 'true'
@@ -384,17 +385,39 @@ jobs:
         # globalDependencies entry, i.e. the change that invalidated every
         # task. It is NOT one any more (#10009): a lockfile commit now
         # rotates only the packages whose resolutions moved, plus
-        # @mbe/scripts, which reads the lockfile as data. So this key is
-        # now more pessimistic than it needs to be — it discards a
-        # directory that is still largely valid. Narrowing it is a separate
-        # change and needs its own before/after measurement; it is tracked
-        # on the #10009 ledger rather than done here.
+        # @mbe/scripts, which reads the lockfile as data. Measured by
+        # perturbing ONE package's resolved dependency in pnpm-lock.yaml:
+        # 6 of 165 task hashes rotate (@mbe/marketing's five plus
+        # @mbe/scripts#test:coverage), 159 do not. So a lockfile commit left
+        # ~96% of this directory valid while the lockfile-hashed key threw
+        # away 100% of it — matching no key at all, since no earlier run has
+        # that hash. Over 2026-11-30..12-07 that hit 11 of 487 PR runs and
+        # cost +7418 runner-seconds (17.2 runner-min/day): a lockfile change
+        # roughly doubled a run, as scripts/vitest.config.mjs's testTimeout
+        # comment independently records.
+        #
+        # Fixed by APPENDING a lockfile-independent fallback below, not by
+        # narrowing the key. actions/cache tries restore-keys in order and
+        # takes the newest match, so the lockfile-scoped prefix stays first
+        # and every same-lockfile run behaves exactly as before; only the
+        # runs that used to start cold reach the fallback. The save key still
+        # carries the lockfile hash, which keeps each generation's lineage —
+        # and so this directory's growth — bounded as it is today.
+        #
+        # Staleness is impossible either way: `.turbo/cache` is content-
+        # addressed by turbo's own task hash, and turbo replays an entry only
+        # when that hash matches. The perturbation above shows the affected
+        # package's hash rotating, so an entry built against other
+        # resolutions can never be served for them. The GitHub cache key is
+        # transport only; turbo's hash is the correctness authority.
+        # Pinned by scripts/__tests__/ci-turbo-cache.test.mjs.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
 
       # #10009: one turbo invocation, not `pnpm lint` then `pnpm typecheck`.
       # Both task graphs end in a long single-package tail (the big apps), so
@@ -692,6 +715,7 @@ jobs:
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
 
       - name: Check rialto exports map is in sync
         run: pnpm --filter @mattbutlerengineering/rialto exports:check
@@ -1142,6 +1166,7 @@ jobs:
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
 
       - name: Run tests with coverage
         # #4519 added `--concurrency=2` after that PR's Test job timed out
