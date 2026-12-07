@@ -1,0 +1,97 @@
+/* ── PaperTicket ─────────────────────────────────────────────────────────
+   Body over stub, joined by a perforation with a punched notch at each end.
+   Only transform moves.
+   ─────────────────────────────────────────────────────────────────────── */
+
+.paperTicket {
+  --paperticket-notch: var(--rialto-space-sm);
+  /* Which way the torn stub leans; mirrored under RTL. */
+  --paperticket-dir: 1;
+
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: 22rem;
+  margin-inline: auto;
+  /* Room for the stub to drop into, so nothing below it is covered. */
+  padding-block-end: var(--rialto-space-md);
+  text-align: center;
+  font-family: var(--rialto-font-sans);
+  color: var(--rialto-text-primary);
+}
+
+[dir="rtl"] .paperTicket,
+.paperTicket[dir="rtl"] {
+  --paperticket-dir: -1;
+}
+
+.body,
+.stub {
+  box-sizing: border-box;
+  padding: var(--rialto-space-lg);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--rialto-border);
+  mask-composite: intersect;
+}
+
+.body {
+  composes: sheet from "../../styles/paper.module.css";
+}
+
+.stub {
+  composes: sheet from "../../styles/paper.module.css";
+}
+
+.paperTicket .body {
+  border-block-end: 1px dashed var(--rialto-border);
+  mask-image:
+    radial-gradient(
+      circle at 0 100%,
+      transparent var(--paperticket-notch),
+      black var(--paperticket-notch)
+    ),
+    radial-gradient(
+      circle at 100% 100%,
+      transparent var(--paperticket-notch),
+      black var(--paperticket-notch)
+    );
+}
+
+.paperTicket .stub {
+  border-block-start: 1px dashed var(--rialto-border);
+  mask-image:
+    radial-gradient(
+      circle at 0 0,
+      transparent var(--paperticket-notch),
+      black var(--paperticket-notch)
+    ),
+    radial-gradient(
+      circle at 100% 0,
+      transparent var(--paperticket-notch),
+      black var(--paperticket-notch)
+    );
+  transform-origin: center top;
+  transition: transform var(--rialto-duration-scene) var(--rialto-ease-precision)
+    var(--rialto-duration-scene);
+}
+
+.paperTicket[data-torn="true"] .stub {
+  transform: translateY(var(--rialto-space-sm)) rotate(calc(var(--paperticket-dir) * 2deg));
+}
+
+/* First appearance: begin attached so the stub tears on mount. */
+@starting-style {
+  .paperTicket[data-torn="true"] .stub {
+    transform: none;
+  }
+}
+
+.paperTicket.reduced .stub {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paperTicket .stub {
+    transition: none;
+  }
+}

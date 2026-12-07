@@ -1,0 +1,85 @@
+/* ── StickerPeel ─────────────────────────────────────────────────────────
+   The child lands from a lifted, tilted pose while a curled corner flattens.
+   Only transform and opacity move.
+   ─────────────────────────────────────────────────────────────────────── */
+
+.stickerPeel {
+  /* Which way the sticker leans as it lands; mirrored under RTL. */
+  --stickerpeel-dir: 1;
+
+  position: relative;
+  display: inline-flex;
+  perspective: 20rem;
+}
+
+[dir="rtl"] .stickerPeel,
+.stickerPeel[dir="rtl"] {
+  --stickerpeel-dir: -1;
+}
+
+/* The curled corner: invisible at rest. */
+.stickerPeel::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: 35%;
+  block-size: 35%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    225deg,
+    transparent 50%,
+    var(--rialto-surface-elevated) 50%,
+    var(--rialto-surface-tinted)
+  );
+}
+
+[dir="rtl"] .stickerPeel::after {
+  transform: scaleX(-1);
+}
+
+.stickerPeel[data-play="true"] {
+  animation: land var(--rialto-duration-scene) var(--rialto-ease-precision) both;
+}
+
+.stickerPeel[data-play="true"]::after {
+  animation: flatten var(--rialto-duration-scene) var(--rialto-ease-smooth) both;
+}
+
+@keyframes land {
+  0% {
+    opacity: 0;
+    transform: rotate(calc(var(--stickerpeel-dir) * -14deg)) rotateX(35deg) scale(1.35);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(calc(var(--stickerpeel-dir) * 3deg)) rotateX(0deg) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes flatten {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.stickerPeel.reduced,
+.stickerPeel.reduced::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stickerPeel[data-play="true"],
+  .stickerPeel[data-play="true"]::after {
+    animation: none;
+  }
+}

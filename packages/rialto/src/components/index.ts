@@ -119,3 +119,8 @@ export * from "./TapeChart";
 
 // ── Providers ──────────────────────────────────
 export * from "../providers";
+export * from "./PaperTicket";
+export * from "./PaperStamp";
+export * from "./PaperEnvelope";
+export * from "./StickerPeel";
+export * from "./PaperLoader";

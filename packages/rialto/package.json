@@ -302,9 +302,25 @@
       "types": "./dist/lib/components/Pagination/index.d.ts",
       "import": "./dist/lib/components/Pagination/index.js"
     },
+    "./PaperEnvelope": {
+      "types": "./dist/lib/components/PaperEnvelope/index.d.ts",
+      "import": "./dist/lib/components/PaperEnvelope/index.js"
+    },
     "./PaperFold": {
       "types": "./dist/lib/components/PaperFold/index.d.ts",
       "import": "./dist/lib/components/PaperFold/index.js"
+    },
+    "./PaperLoader": {
+      "types": "./dist/lib/components/PaperLoader/index.d.ts",
+      "import": "./dist/lib/components/PaperLoader/index.js"
+    },
+    "./PaperStamp": {
+      "types": "./dist/lib/components/PaperStamp/index.d.ts",
+      "import": "./dist/lib/components/PaperStamp/index.js"
+    },
+    "./PaperTicket": {
+      "types": "./dist/lib/components/PaperTicket/index.d.ts",
+      "import": "./dist/lib/components/PaperTicket/index.js"
     },
     "./PinInput": {
       "types": "./dist/lib/components/PinInput/index.d.ts",
@@ -377,6 +393,10 @@
     "./Steps": {
       "types": "./dist/lib/components/Steps/index.d.ts",
       "import": "./dist/lib/components/Steps/index.js"
+    },
+    "./StickerPeel": {
+      "types": "./dist/lib/components/StickerPeel/index.d.ts",
+      "import": "./dist/lib/components/StickerPeel/index.js"
     },
     "./Table": {
       "types": "./dist/lib/components/Table/index.d.ts",

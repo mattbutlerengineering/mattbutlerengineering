@@ -1,0 +1,35 @@
+import { createRef } from "react";
+import { render, screen } from "@testing-library/react";
+import { StickerPeel } from "./StickerPeel";
+
+describe("StickerPeel", () => {
+  it("renders its child and adds no semantics", () => {
+    const { container } = render(
+      <StickerPeel>
+        <img src="/s.svg" alt="Sticker" />
+      </StickerPeel>
+    );
+    expect(screen.getByRole("img", { name: "Sticker" })).toBeInTheDocument();
+    expect(container.firstElementChild).not.toHaveAttribute("role");
+    expect(container.firstElementChild).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("plays by default and can be held still", () => {
+    const { container, rerender } = render(<StickerPeel>s</StickerPeel>);
+    expect(container.firstElementChild).toHaveAttribute("data-play", "true");
+    rerender(<StickerPeel play={false}>s</StickerPeel>);
+    expect(container.firstElementChild).toHaveAttribute("data-play", "false");
+  });
+
+  it("marks reduced motion and forwards ref and className", () => {
+    const ref = createRef<HTMLSpanElement>();
+    const { container } = render(
+      <StickerPeel ref={ref} className="custom">
+        s
+      </StickerPeel>
+    );
+    expect(ref.current).toBe(container.firstElementChild);
+    expect(ref.current).toHaveClass("custom");
+    expect(ref.current).toHaveAttribute("data-reduced-motion", "true");
+  });
+});
