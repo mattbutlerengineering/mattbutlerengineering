@@ -111,6 +111,7 @@ export * from "./Constellation";
 export * from "./WatchLoader";
 export * from "./VisuallyHidden";
 export * from "./Handshake";
+export * from "./PaperFold";
 export * from "./NeonSign";
 
 // ── Hospitality specialty ──────────────────────
