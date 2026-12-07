@@ -35,6 +35,12 @@ describe("AddGuestFormSchema", () => {
       AddGuestFormSchema.safeParse({ name: "Ana", email: "", phone: "(((()))", notes: "" }).success
     ).toBe(false);
   });
+
+  it("rejects a phone with fewer than 7 digits, even if punctuation pads it out", () => {
+    expect(
+      AddGuestFormSchema.safeParse({ name: "Ana", email: "", phone: "-------1", notes: "" }).success
+    ).toBe(false);
+  });
 });
 
 describe("hasGuestContact", () => {
