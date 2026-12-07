@@ -895,14 +895,28 @@ describe("createGenRunner", () => {
       } as never);
       await createGenRunner(config).run([{ role: "user", content: "hi" }], {}, async () => {});
       const call = vi.mocked(streamText).mock.calls[0]![0] as {
-        prepareStep?: (o: { stepNumber: number }) => unknown;
+        prepareStep?: (o: { stepNumber: number; steps?: unknown[] }) => unknown;
       };
       return call.prepareStep;
     }
 
-    it("forces a text answer (no tools) on the final step", async () => {
+    const readStep = { text: "", toolCalls: [{ toolName: "check_availability" }] };
+
+    it("forces a text answer (no tools) on the final step after only read steps", async () => {
       const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
-      expect(prepareStep?.({ stepNumber: 4 })).toEqual({ toolChoice: "none" });
+      const steps = [readStep, readStep, readStep, readStep];
+      expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({ toolChoice: "none" });
+    });
+
+    it.each([
+      ["a write call", { text: "", toolCalls: [{ toolName: "create_reservation" }] }],
+      ["a form patch", { text: "", toolCalls: [{ toolName: "propose_form_patch" }] }],
+      ["a render call", { text: "", toolCalls: [{ toolName: "render_component" }] }],
+      ["text", { text: "Here you go.", toolCalls: [] }],
+    ])("leaves the final step alone after a visible step (%s)", async (_label, visible) => {
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
+      const steps = [readStep, visible, readStep, readStep];
+      expect(prepareStep?.({ stepNumber: 4, steps })).toBeUndefined();
     });
 
     it("leaves earlier steps untouched", async () => {
