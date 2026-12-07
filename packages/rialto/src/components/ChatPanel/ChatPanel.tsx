@@ -250,7 +250,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   const content = (
     <div className={styles.body}>
-      {messages.length > 0 && (
+      {storageKey && messages.length > 0 && (
         <div className={styles.toolbar}>
           <button type="button" className={styles.newChat} onClick={handleNewChat}>
             {t.newChat}

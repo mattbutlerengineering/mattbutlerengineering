@@ -65,4 +65,13 @@ describe("MessageMarkdown", () => {
     expect(container).toHaveTextContent("2 * 3 is 6 and **open");
     expect(container.querySelector("strong")).toBeNull();
   });
+
+  it("keeps the numbers of a numbered list broken by blank or nested lines", () => {
+    const { container } = render(
+      <MessageMarkdown text={"1. Smith\n\n2. Jones\n   - party of 4\n3. Lee"} />
+    );
+
+    const starts = [...container.querySelectorAll("ol")].map((list) => list.start);
+    expect(starts).toEqual([1, 2, 3]);
+  });
 });

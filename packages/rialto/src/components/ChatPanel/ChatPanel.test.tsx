@@ -635,11 +635,18 @@ describe("ChatPanel", () => {
         { role: "assistant", content: "Hello." },
       ],
     };
-    render(<ChatPanel {...defaultProps} />);
+    render(<ChatPanel {...defaultProps} storageKey="chat:test" />);
 
     await user.click(screen.getByRole("button", { name: "New chat" }));
 
     expect(mockReset).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no New chat in a chat that keeps nothing, such as a form's", () => {
+    mockHookReturn = { ...mockHookReturn, messages: [{ role: "user", content: "hi" }] };
+    render(<ChatPanel {...defaultProps} />);
+
+    expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
   });
 
   it("does not offer New chat on an empty conversation", () => {

@@ -223,22 +223,52 @@ export function useChatStream({
     saveConversation(storageKey, { conversationId, messages: settled }, storeSource);
   }, [storageKey, isStreaming, messages, conversationId, storeSource]);
 
+  const dropConversation = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    streamingRef.current = false;
+    queuedRef.current = null;
+    savedAfterRef.current = new Set();
+    lastRequestRef.current = null;
+    syncedRef.current = null;
+    setQueued(null);
+    setIsStreaming(false);
+    setMessages([]);
+    setEntries([]);
+    setSaved([]);
+    setError(null);
+    setActiveTool(null);
+    setPermissionDenials([]);
+    setConversationId(crypto.randomUUID());
+  }, []);
+
   // Another chat with the same key finished a turn or started over: show what it shows.
   useEffect(() => {
     if (!storageKey) return undefined;
     return subscribeToConversation(storageKey, storeSource, () => {
-      // A reply in flight here wins; its own save follows when it ends.
-      if (streamingRef.current) return;
       const latest = loadConversation(storageKey);
-      const next = latest?.messages ?? [];
+      // Started over elsewhere: a reply in flight here belongs to the old conversation.
+      if (latest === null) return dropConversation();
+      // Otherwise a reply in flight here wins; its own save follows when it ends.
+      if (streamingRef.current) return;
+      const next = latest.messages;
       syncedRef.current = next;
       setMessages(next);
-      setConversationId(latest?.conversationId ?? crypto.randomUUID());
+      setConversationId(latest.conversationId);
       setEntries([]);
       setSaved([]);
       setError(null);
     });
-  }, [storageKey, storeSource]);
+  }, [storageKey, storeSource, dropConversation]);
+
+  // A chat that is gone sends nothing more. The reply in flight is left to finish:
+  // aborting it could cancel a confirmed write.
+  useEffect(
+    () => () => {
+      queuedRef.current = null;
+    },
+    []
+  );
 
   const takeQueued = useCallback((): string | null => {
     const content = queuedRef.current;
@@ -395,6 +425,8 @@ export function useChatStream({
           }
         }
 
+        if (abortControllerRef.current === null) return;
+
         const replied = assistantContent !== "" || elements.length > 0 || cards.length > 0;
         const finalMessages = replied
           ? [...currentMessages, withExtras({ role: "assistant", content: assistantContent })]
@@ -419,6 +451,8 @@ export function useChatStream({
           setIsStreaming(false);
         }
       } catch (err) {
+        // New chat dropped this conversation: nothing of it comes back.
+        if (abortControllerRef.current === null) return;
         keepProposingTurn();
         // A stopped reply can end after the next one began: that one owns the state now.
         if (abortControllerRef.current !== controller) return;
@@ -580,24 +614,9 @@ export function useChatStream({
   }, [returnQueued]);
 
   const reset = useCallback(() => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-    streamingRef.current = false;
-    queuedRef.current = null;
-    savedAfterRef.current = new Set();
-    lastRequestRef.current = null;
-    syncedRef.current = null;
-    setQueued(null);
-    setIsStreaming(false);
-    setMessages([]);
-    setEntries([]);
-    setSaved([]);
-    setError(null);
-    setActiveTool(null);
-    setPermissionDenials([]);
-    setConversationId(crypto.randomUUID());
+    dropConversation();
     if (storageKey) clearConversation(storageKey, storeSource);
-  }, [storageKey, storeSource]);
+  }, [dropConversation, storageKey, storeSource]);
 
   const retry = useCallback(async (): Promise<void> => {
     const last = lastRequestRef.current;

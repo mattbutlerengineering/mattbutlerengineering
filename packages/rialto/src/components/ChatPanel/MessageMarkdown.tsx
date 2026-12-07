@@ -11,10 +11,10 @@ import styles from "./ChatPanel.module.css";
 type Block =
   | { kind: "paragraph"; lines: string[] }
   | { kind: "heading"; text: string }
-  | { kind: "list"; ordered: boolean; items: string[] };
+  | { kind: "list"; ordered: boolean; start: number; items: string[] };
 
 const BULLET = /^\s*[-*]\s+(.*)$/;
-const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
+const NUMBERED = /^\s*(\d+)[.)]\s+(.*)$/;
 const HEADING = /^\s*#{1,6}\s+(.*)$/;
 // Bold, inline code, then italic. Italic must hug its words, so "2 * 3" stays text.
 const INLINE = /(\*\*[^*\n]+?\*\*|`[^`\n]+`|\*[^*\s](?:[^*\n]*?[^*\s])?\*)/;
@@ -26,11 +26,13 @@ function appendLine(blocks: readonly Block[], line: string): Block[] {
   const item = bullet ?? numbered;
   if (item) {
     const ordered = numbered !== null;
-    const text = item[1] ?? "";
+    const text = item[ordered ? 2 : 1] ?? "";
     if (last?.kind === "list" && last.ordered === ordered) {
       return [...blocks.slice(0, -1), { ...last, items: [...last.items, text] }];
     }
-    return [...blocks, { kind: "list", ordered, items: [text] }];
+    // A blank or nested line splits a numbered list: carry its number across.
+    const start = Number(numbered?.[1] ?? 1);
+    return [...blocks, { kind: "list", ordered, start, items: [text] }];
   }
   const heading = HEADING.exec(line);
   if (heading) return [...blocks, { kind: "heading", text: heading[1] ?? "" }];
@@ -78,13 +80,13 @@ export function MessageMarkdown({ text }: MessageMarkdownProps) {
     <div className={styles.markdown}>
       {toBlocks(text).map((block, i) => {
         if (block.kind === "list") {
-          const List = block.ordered ? "ol" : "ul";
-          return (
-            <List key={i}>
-              {block.items.map((item, j) => (
-                <li key={j}>{renderInline(item)}</li>
-              ))}
-            </List>
+          const items = block.items.map((item, j) => <li key={j}>{renderInline(item)}</li>);
+          return block.ordered ? (
+            <ol key={i} start={block.start}>
+              {items}
+            </ol>
+          ) : (
+            <ul key={i}>{items}</ul>
           );
         }
         if (block.kind === "heading") {

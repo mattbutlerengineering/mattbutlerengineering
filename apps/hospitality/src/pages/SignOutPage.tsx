@@ -18,7 +18,7 @@ import styles from "./SignOutPage.module.css";
  */
 export function SignOutPage() {
   const { t } = useTranslation();
-  // Every sign-out passes through this screen, so the kept chats end with the session.
+  // Signing out ends the kept chats; App clears them too when it renders signed out.
   useEffect(clearChatConversations, []);
   const stations = [t("auth.stations.browser"), t("auth.stations.identity")] as const;
   return (
