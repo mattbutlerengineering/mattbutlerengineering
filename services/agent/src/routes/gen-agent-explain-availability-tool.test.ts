@@ -75,11 +75,22 @@ function build(traceDay = vi.fn().mockResolvedValue(trace), venueId: string | nu
   });
   return {
     traceDay,
+    tool: tools.explain_availability!,
     run: (input: Record<string, unknown>) => tools.explain_availability!.execute!(input, toolCtx),
   };
 }
 
 describe("explain_availability", () => {
+  it("teaches how times are decided, next to the tool that reports them", () => {
+    const { description } = build().tool;
+
+    expect(description).toMatch(/stay length/i);
+    expect(description).toMatch(/tables are never combined/i);
+    expect(description).toMatch(/pacing/i);
+    expect(description).toMatch(/booking window/i);
+    expect(description).toMatch(/staff phone bookings do not/i);
+  });
+
   it("traces the selected venue for the date and party", async () => {
     const { traceDay, run } = build();
 

@@ -436,7 +436,7 @@ export function createAgentTools(
     // venueId never comes from the model: it is the app's selected venue.
     check_availability: tool({
       description:
-        "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by.",
+        "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability.",
       inputSchema: z.object({
         date: z.string().describe("Date in YYYY-MM-DD format"),
         partySize: z.number().describe("Number of guests"),

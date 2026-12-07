@@ -78,7 +78,7 @@ export function createExplainAvailabilityTools(
   return {
     explain_availability: tool({
       description:
-        "Explain a date's online booking times for a party: every candidate time, whether it is open, and for each closed one the first rule that removed it (closure, paused booking, too soon or too far ahead, no table that seats the party, tables taken, or pacing), plus the day's schedule, closure and Tonight layers. Use it to say WHY check_availability shows few or no slots. Read-only, and the online view only: confirm a specific time for staff with check_booking_time.",
+        "Explain a date's online booking times for a party: every candidate time, whether it is open, and for each closed one the first rule that removed it (closure, paused booking, too soon or too far ahead, no table that seats the party, tables taken, or pacing), plus the day's schedule, closure and Tonight layers. Use it to say WHY check_availability shows few or no slots. How times are decided: a booking holds its table for the venue's stay length, longer for bigger parties; one table must seat the whole party and tables are never combined; pacing caps how many covers may start in a time window; online guests also face the booking window (how soon and how far ahead) and a party-size limit, and staff phone bookings do not. Read-only, and the online view only: confirm a specific time for staff with check_booking_time.",
       inputSchema: z.object({
         date: z.string().describe("Date in YYYY-MM-DD format"),
         partySize: z.number().describe(`Number of guests, 1 to ${TRACE_PARTY_MAX}`),
