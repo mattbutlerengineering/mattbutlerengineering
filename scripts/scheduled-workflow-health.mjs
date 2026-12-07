@@ -1015,8 +1015,11 @@ export const DEFAULT_FLAPPING_RATE_PCT = 40;
  * `insufficient-history` above and `classifyRunRecency`'s
  * `undeterminable`).
  *
+ * `recovered` means the whole sample is at or above `ratePct` but its newest
+ * `minSample` usable runs are not.
+ *
  * @param {{runs: Array<{conclusion?: string|null}>, minSample?: number, ratePct?: number}} args
- * @returns {{status: "healthy"|"flapping"|"insufficient-sample", failureRatePct: number|null, sample: number, failureCount: number}}
+ * @returns {{status: "healthy"|"flapping"|"recovered"|"insufficient-sample", failureRatePct: number|null, sample: number, failureCount: number}}
  */
 export function classifyFailureRate({
   runs,
@@ -1041,14 +1044,20 @@ export function classifyFailureRate({
     };
   }
 
-  const failureCount = usable.filter((run) => run.conclusion === "failure").length;
-  const failureRatePct = Math.round((failureCount / usable.length) * 1000) / 10;
+  const countFailures = (list) => list.filter((run) => run.conclusion === "failure").length;
+  const toPct = (list) => Math.round((countFailures(list) / list.length) * 1000) / 10;
+  const failureRatePct = toPct(usable);
+  // Runs are newest first. The full window has no age limit, so a fixed
+  // workflow keeps its old red block for days; the newest `minSample` runs
+  // must still be at the rate, or a closed issue is reopened daily (#11109).
+  const isRecent = toPct(usable.slice(0, effectiveMinSample)) >= effectiveRatePct;
+  const isAboveRate = failureRatePct >= effectiveRatePct;
 
   return {
-    status: failureRatePct >= effectiveRatePct ? "flapping" : "healthy",
+    status: !isAboveRate ? "healthy" : isRecent ? "flapping" : "recovered",
     failureRatePct,
     sample: usable.length,
-    failureCount,
+    failureCount: countFailures(usable),
   };
 }
 
@@ -1141,6 +1150,13 @@ export function runWorkflowFailureRateCheck({
   return workflows.map((workflow) => {
     const runs = getRuns(runLookupRef(workflow));
     const rate = classifyFailureRate({ runs, minSample, ratePct });
+
+    if (rate.status === "recovered") {
+      // Logged, not silent: this is a suppressed detection (as `awaiting-rerun`).
+      log(
+        `${workflow.name}: ${rate.failureRatePct}% failures over ${rate.sample} runs, but the newest runs are below ${ratePct}% — recovered, not filing.`
+      );
+    }
 
     if (rate.status !== "flapping") {
       return { workflow: workflow.name, status: rate.status };
@@ -1422,7 +1438,7 @@ function main() {
   // Separate top-level keys, not merged into `results`: `results` entries
   // use the failing-streak status enum, `recency` entries use a disjoint one
   // (fresh/overdue/never-ran/undeterminable), and `rate` entries use its own
-  // (healthy/flapping/insufficient-sample) — keeping them apart prevents any
+  // (healthy/flapping/recovered/insufficient-sample) — keeping them apart prevents any
   // consumer from accidentally treating one status set as another.
   process.stdout.write(
     `${JSON.stringify({ results, recency: recencyResults, rate: rateResults }, null, 2)}\n`

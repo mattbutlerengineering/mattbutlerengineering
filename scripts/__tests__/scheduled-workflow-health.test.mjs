@@ -1897,6 +1897,69 @@ describe("classifyFailureRate", () => {
   });
 });
 
+// #11109: the sample is the last N runs however old they are, so a workflow
+// that was red for days and then fixed stays above the rate for as long as the
+// red block is in the window, and the daily check reopens the closed issue.
+describe("classifyFailureRate — recovered workflow (#11109)", () => {
+  const runsOf = (conclusion, length) => Array.from({ length }, () => ({ conclusion }));
+  // e2e-screenshots.yml at the 2026-12-07T21:35Z reopen, newest first: 15
+  // green, one red, 8 green, then the old red block.
+  const E2E_SCREENSHOTS_AT_REOPEN = [
+    ...runsOf("success", 15),
+    ...runsOf("failure", 1),
+    ...runsOf("success", 8),
+    ...runsOf("failure", 52),
+  ];
+
+  it("reports recovered when the newest runs are below the rate the full window is above", () => {
+    const rate = classifyFailureRate({ runs: E2E_SCREENSHOTS_AT_REOPEN });
+    expect(rate.status).toBe("recovered");
+    expect(rate.sample).toBe(76);
+    expect(rate.failureCount).toBe(53);
+  });
+
+  it("stays flapping when the newest runs are still at the rate", () => {
+    const failuresInNewest = (DEFAULT_FLAPPING_MIN_SAMPLE * DEFAULT_FLAPPING_RATE_PCT) / 100;
+    const runs = [
+      ...runsOf("success", DEFAULT_FLAPPING_MIN_SAMPLE - failuresInNewest),
+      ...runsOf("failure", failuresInNewest),
+      ...runsOf("failure", 40),
+    ];
+    expect(classifyFailureRate({ runs }).status).toBe("flapping");
+  });
+
+  it("does not let cancelled, skipped or unfinished runs count as newer evidence", () => {
+    const runs = [
+      ...runsOf("cancelled", 10),
+      ...runsOf("skipped", 10),
+      ...runsOf(null, 5),
+      ...runsOf("failure", DEFAULT_FLAPPING_MIN_SAMPLE),
+    ];
+    expect(classifyFailureRate({ runs }).status).toBe("flapping");
+  });
+
+  it("neither files nor reopens an issue for a recovered workflow, and says why", () => {
+    const writes = [];
+    const logs = [];
+
+    const results = runWorkflowFailureRateCheck({
+      workflows: [{ name: "E2E Screenshots", path: ".github/workflows/e2e-screenshots.yml" }],
+      getRuns: () => E2E_SCREENSHOTS_AT_REOPEN,
+      searchCiFixIssues: () => [
+        { number: 11109, title: "ci-fix: E2E Screenshots is flapping at 80.3% failures" },
+      ],
+      getIssueState: () => "closed",
+      createIssue: () => writes.push("create"),
+      reopenIssue: () => writes.push("reopen"),
+      log: (msg) => logs.push(msg),
+    });
+
+    expect(writes).toEqual([]);
+    expect(results).toEqual([{ workflow: "E2E Screenshots", status: "recovered" }]);
+    expect(logs).toEqual([expect.stringContaining("E2E Screenshots")]);
+  });
+});
+
 // Real measured history (#8066): apps-visual.yml on `main`, 2026-10-25 ->
 // 2026-11-01 — 87 of 156 runs red (56%), evenly interleaved via a
 // Bresenham-style distribution so no 3-run streak ever sits at the head

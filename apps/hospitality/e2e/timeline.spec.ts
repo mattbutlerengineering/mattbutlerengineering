@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
+import { pinClock } from "./helpers/pin-clock.js";
 import { localDay } from "./local-day.js";
 import { SERVER_ERROR_BODY } from "./problem-details.js";
 // Screenshots saved to e2e/screenshots/{spec}-{state}.png on test run
@@ -38,7 +39,8 @@ test.describe("CF-2: Timeline loads and displays reservations", () => {
     // The mock re-dates fixtures to the runner's local day and the app filters on the
     // browser-local day; both must agree at 23:30, when the UTC date has already rolled
     // over west of Greenwich (P01 mock half, audit A1). Fix the browser clock before load.
-    await mockedPage.clock.setFixedTime(new Date(`${localDay()}T23:30:00`));
+    // `pinClock`, not `setFixedTime`: past midnight, 23:30 today is past the session's expiry.
+    await pinClock(mockedPage, new Date(`${localDay()}T23:30:00`));
     await mockedPage.goto("timeline");
 
     await expect(mockedPage.getByTestId("timeline-grid")).toBeVisible();
