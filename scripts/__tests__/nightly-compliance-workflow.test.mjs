@@ -2,12 +2,17 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadWorkflow } from "../lib/workflow.mjs";
+import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
 const SCRIPTS_DIR = resolve(ROOT, "scripts");
 const WORKFLOW = loadWorkflow("nightly-compliance.yml");
+/** `ci.yml`'s step, so this file's cache key cannot drift away from it. */
+const ciLocalCache = getStep(
+  getJob(loadWorkflow("ci.yml"), "prepare"),
+  "Restore turbo local cache"
+);
 
 /**
  * One named step from the parsed workflow (scripts/lib/workflow.mjs, #6393).
@@ -56,6 +61,21 @@ describe("nightly-compliance.yml job budget (#8376)", () => {
       (s) => /actions\/cache@/.test(s.uses ?? "") && s.with?.path === ".turbo/cache"
     );
     expect(restore).toBeDefined();
+  });
+
+  it("restores it on ci.yml's key, fallback included (#10009)", () => {
+    // This was the one of the 18 `.turbo/cache` sites that no test pinned to
+    // ci.yml: removing its restore-keys fallback left all 66 turbo-cache
+    // assertions green, while every other workflow file failed 1-3. The four
+    // sibling consistency tests (cli-build-turbo-cache, e2e-turbo-cache,
+    // rialto-web-e2e-turbo-cache, visual-screenshot-turbo-cache) assert this
+    // same equality for the other 17 sites.
+    const restore = job.steps.find(
+      (s) => /actions\/cache@/.test(s.uses ?? "") && s.with?.path === ".turbo/cache"
+    );
+    expect(restore).toBeDefined();
+    expect(restore.with.key).toBe(ciLocalCache.with.key);
+    expect(restore.with["restore-keys"]).toBe(ciLocalCache.with["restore-keys"]);
   });
 
   it("budgets the job above the measured 17-21 min passing run (20 min was a knife-edge)", () => {

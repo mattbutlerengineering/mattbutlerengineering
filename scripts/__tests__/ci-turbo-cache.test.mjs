@@ -17,12 +17,13 @@ const PARSED = loadWorkflow("ci.yml");
  * turbo-orchestrated job, keyed on the `pnpm-lock.yaml` hash. That key dates
  * from when the lockfile was a turbo `globalDependencies` entry, i.e. the
  * change that invalidated every task; it is no longer one (#10009). The
- * measurement that key was waiting on is done: perturbing ONE package's
- * resolved dependency in `pnpm-lock.yaml` rotates 6 of 165 task hashes
- * (`@mbe/marketing`'s five, plus `@mbe/scripts#test:coverage`, which reads
- * the lockfile as data) and leaves 159 untouched. So a lockfile change leaves
- * ~96% of `.turbo/cache` valid, while a key that carries the lockfile hash
- * discarded all of it. The lockfile-scoped restore-key stays FIRST, so
+ * measurement that key was waiting on is done. How much of `.turbo/cache`
+ * survives a lockfile change depends on what moved, measured by perturbing
+ * `pnpm-lock.yaml` and diffing `turbo ... --dry=json` hashes over 165 tasks:
+ * a leaf package (`apps/marketing`'s own dep) rotates 6 and leaves ~96%
+ * valid; a shared internal package (`packages/types`) rotates 61, ~63%; a
+ * repo-wide toolchain bump (eslint) rotates 130, ~21%. Even the worst beats
+ * the key, which discarded 100%. The lockfile-scoped restore-key stays FIRST, so
  * same-lockfile runs are unaffected; a lockfile-independent fallback is
  * appended for the runs that would otherwise start cold. Staleness is
  * impossible either way: turbo replays an entry only when the task hash
@@ -77,7 +78,7 @@ describe("ci.yml turbo caching (local + remote)", () => {
       expect(keyLine).toMatch(/github\.sha/);
     });
 
-    it(`${job} job's restore-keys let a PR reuse a prior run's cache, scoped to the lockfile hash`, () => {
+    it(`${job} job's restore-keys let a PR reuse a prior run's cache`, () => {
       expect(step?.with["restore-keys"]).toBeDefined();
     });
 
@@ -94,9 +95,12 @@ describe("ci.yml turbo caching (local + remote)", () => {
 
       // ...and a lockfile-independent fallback must follow it. Without one, a
       // lockfile commit matches no key at all and the job starts from an empty
-      // .turbo/cache even though a measured 159 of 165 task hashes are
-      // unchanged. Measured cost of that cold start over 2026-11-30..12-07:
-      // 11 of 487 PR runs, +7418 runner-seconds (17.2 runner-min/day).
+      // .turbo/cache even though most task hashes are unchanged (159 of 165
+      // for a leaf-package bump, 35 of 165 for a repo-wide toolchain one).
+      // Measured cost over 2026-11-30..12-07, summing the five turbo jobs'
+      // runner-seconds per run: the 9 runs first to use their lockfile blob
+      // averaged 1442.9s against 719.1s for the other 376 — +723.8s each,
+      // +6514s, 15.1 runner-min/day.
       expect(restoreKeys.length).toBeGreaterThanOrEqual(2);
       const fallback = restoreKeys[restoreKeys.length - 1];
       expect(fallback).not.toMatch(/hashFiles/);
