@@ -111,7 +111,15 @@ describe("the Playwright install script does not wait out a dead apt mirror", ()
  * `npx`/`sudo` on PATH and both boxes scaled to 2s. No network, no apt and no
  * browser download: the stubs record their calls and return each case's codes.
  */
-describe("the Playwright install script's behaviour, exercised with stubs", () => {
+// macOS ships no GNU `timeout`, so the script exits 127 on its first command
+// there (#11280). It only runs on Linux runners, so skip on a Mac without
+// coreutils. The platform check keeps Linux CI from ever skipping: a missing
+// `timeout` there fails these tests.
+const NO_TIMEOUT_ON_MAC =
+  process.platform === "darwin" && spawnSync("timeout", ["--version"]).error !== undefined;
+const describeBehaviour = describe.skipIf(NO_TIMEOUT_ON_MAC);
+
+describeBehaviour("the Playwright install script's behaviour, exercised with stubs", () => {
   const scale = (src) =>
     src
       .replace(/timeout -k 10 300/g, "timeout -k 2 2")

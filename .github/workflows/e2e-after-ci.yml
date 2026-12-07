@@ -44,9 +44,15 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: write
+      pull-requests: read
     steps:
       # The branch name and PR fields are attacker-influenced strings: they reach
       # the shell through env vars only, never interpolated into the script.
+      #
+      # Re-running an old CI run fires this again with that run's old SHA. The
+      # dispatch would run the branch tip, report on the old SHA, and cancel the
+      # current head's E2E (one concurrency group per PR), so only the SHA that
+      # is still an open PR's head is dispatched (#11280).
       - name: Dispatch e2e.yml on the PR branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,7 +60,16 @@ jobs:
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          OWNER: ${{ github.repository_owner }}
         run: |
+          set -euo pipefail
+          PR_HEAD=$(gh api -X GET "/repos/$REPO/pulls" \
+            -f state=open -f head="$OWNER:$HEAD_BRANCH" \
+            --jq '.[0].head.sha // empty')
+          if [ "$PR_HEAD" != "$HEAD_SHA" ]; then
+            echo "::notice::$HEAD_SHA is no longer an open PR's head; not dispatching E2E."
+            exit 0
+          fi
           if gh workflow run e2e.yml --repo "$REPO" --ref "$HEAD_BRANCH" \
             -f pr_number="$PR_NUMBER" -f head_sha="$HEAD_SHA"; then
             echo "Dispatched e2e.yml on $HEAD_BRANCH @ $HEAD_SHA"
