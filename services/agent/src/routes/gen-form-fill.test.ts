@@ -301,6 +301,28 @@ describe("POST /api/gen/form-fill", () => {
     expect(prompt).not.toContain("search_guests");
   });
 
+  // #11185: "Monday and Tuesday" was read as several dates and nothing but one date was filled.
+  it("tells the close form that consecutive days are one range, and where the reason goes", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
+    await app.inject({
+      method: "POST",
+      url: URL_,
+      payload: {
+        ...body,
+        form: "closeVenue",
+        tables: [],
+        draft: { what: "venue", service: "", when: "date", date: "" },
+        messages: [{ role: "user", content: "Close next Monday and Tuesday for a private event" }],
+      },
+    });
+    const call = vi.mocked(streamText).mock.calls[0]![0] as { instructions: unknown };
+    const prompt = JSON.stringify(call.instructions);
+    expect(prompt).toContain("Consecutive days");
+    expect(prompt).toContain("when=range");
+    expect(prompt).toContain("`staffNote`");
+    expect(prompt).toContain("name the date in plain words");
+  });
+
   it.each(["regularHours", "seasonalHours"])(
     "prompts the %s form with the read-only services summary and its own rules",
     async (form) => {
