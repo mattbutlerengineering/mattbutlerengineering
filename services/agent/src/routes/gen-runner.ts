@@ -1,4 +1,5 @@
 import { Output, streamText, stepCountIs } from "ai";
+import { createDeadEndConfirmGuard, NOTHING_PROPOSED_NOTICE } from "./gen-dead-end-confirm.js";
 import type { ActionRequestEvent, ResourceCardEvent } from "@mbe/types";
 import { genLanguageModel, genProviderOptions, type GenProviderId } from "./gen-provider.js";
 // Permission policy sourced from agent-core — not duplicated here (security requirement)
@@ -251,8 +252,11 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       const restatements = createRestatementFilter();
       // F29: each step's text starts on its own paragraph.
       const joiner = createStepJoiner();
+      // #11178: a "confirm or cancel" reply with no proposal behind it.
+      const deadEnd = createDeadEndConfirmGuard();
       const emitText = async (clean: string) => {
         const content = joiner.push(clean);
+        deadEnd.text(content);
         if (content !== "") await onEvent({ type: "text", content });
       };
       // Gemini sometimes answers a forced call with several parallel calls that
@@ -301,6 +305,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           const already =
             trackingRender && event.toolName === "render_component" ? renderEmitted : 0;
           callInputs.set(event.toolCallId, event.input);
+          if (GEN_WRITE_TOOLS.has(event.toolName)) deadEnd.writeCall(event.invalid === true);
           await handleToolCall(event, onEvent, already, tools);
           if (event.toolName === "render_component") trackingRender = false;
         } else if (event.type === "tool-result") {
@@ -375,6 +380,9 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         }
       }
       await emitText(restatements.push(scrubber.flush()) + restatements.flush());
+      if (deadEnd.deadEnded()) {
+        await onEvent({ type: "text", content: `\n\n${NOTHING_PROPOSED_NOTICE}` });
+      }
       // A tool call arrives whole or as a tool-error; JSON text can stop
       // mid-document on a stop other than `length`. The elements seen so far
       // must not pass (and be cached) as the whole tree. No text at all is

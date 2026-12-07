@@ -456,6 +456,86 @@ describe("createGenRunner", () => {
     });
   });
 
+  // #11178: "please confirm or cancel" with no card leaves staff nothing to click.
+  describe("a confirmation ask with no proposal card", () => {
+    const ASK = "I have prepared to mark the Pizza Rolls as sold out. Please confirm or cancel.";
+
+    async function runWith(parts: unknown[]): Promise<GenStreamEvent[]> {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable(parts),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "86 the Pizza Rolls" }], {}, async (event) => {
+        events.push(event);
+      });
+      return events;
+    }
+
+    const texts = (events: GenStreamEvent[]) =>
+      events.flatMap((e) => (e.type === "text" ? [e.content] : [])).join("");
+
+    it("tells staff to retry when the reply asks to confirm but no write was proposed", async () => {
+      const events = await runWith([{ type: "text-delta", text: ASK }]);
+      expect(texts(events)).toContain("Nothing was proposed");
+    });
+
+    it("tells staff to retry when the write call was invalid and dropped", async () => {
+      const events = await runWith([
+        {
+          type: "tool-call",
+          toolCallId: "c1",
+          toolName: "set_menu_item_availability",
+          input: { availability: "86" },
+          invalid: true,
+          error: new Error("bad availability"),
+        },
+        { type: "text-delta", text: "Done preparing that." },
+      ]);
+      expect(texts(events)).toContain("Nothing was proposed");
+    });
+
+    it("stays quiet when the write was proposed with a card", async () => {
+      const events = await runWith([
+        {
+          type: "tool-call",
+          toolCallId: "c2",
+          toolName: "set_menu_item_availability",
+          input: { menu: "Summer", item: "Pizza Rolls", availability: "sold_out" },
+        },
+        { type: "text-delta", text: ASK },
+      ]);
+      expect(events.some((e) => e.type === "action_request")).toBe(true);
+      expect(texts(events)).not.toContain("Nothing was proposed");
+    });
+
+    it("stays quiet when an invalid call was retried into a valid one", async () => {
+      const events = await runWith([
+        {
+          type: "tool-call",
+          toolCallId: "c3",
+          toolName: "set_menu_item_availability",
+          input: { availability: "86" },
+          invalid: true,
+          error: new Error("bad availability"),
+        },
+        {
+          type: "tool-call",
+          toolCallId: "c4",
+          toolName: "set_menu_item_availability",
+          input: { menu: "Summer", item: "Pizza Rolls", availability: "sold_out" },
+        },
+      ]);
+      expect(texts(events)).not.toContain("Nothing was proposed");
+    });
+
+    it("stays quiet for an ordinary reply", async () => {
+      const events = await runWith([{ type: "text-delta", text: "Tonight is quiet." }]);
+      expect(texts(events)).not.toContain("Nothing was proposed");
+    });
+  });
+
   describe("permission denial", () => {
     it("emits permission_denied for blocked tool names", async () => {
       vi.mocked(streamText).mockReturnValueOnce({
