@@ -5228,6 +5228,18 @@
           "description": "Called with the full tag list after every add or remove"
         },
         {
+          "name": "draft",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Controlled text typed but not yet committed as a tag. Pair with `onDraftChange` to keep it across a remount."
+        },
+        {
+          "name": "onDraftChange",
+          "type": "((draft: string) => void) | undefined",
+          "required": false,
+          "description": "Called with the uncommitted text after every keystroke and after each commit clears it"
+        },
+        {
           "name": "maxTags",
           "type": "number | undefined",
           "required": false,

@@ -515,6 +515,7 @@ export const generatedSchemas = {
   TagsInput: z.object({
     label: z.string().max(40),
     defaultValue: z.array(z.string()).optional(),
+    draft: z.string().optional(),
     maxTags: z.number().optional(),
     allowDuplicates: z.boolean().optional(),
     placeholder: z.string().max(60).optional(),
