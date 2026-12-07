@@ -27,6 +27,12 @@ export default defineConfig({
   // leave this config passing green over zero tests forever.
   testIgnore: [],
   testMatch: "**/csp.spec.ts",
+  // Spreading baseConfig would carry its env-driven worker count in here too.
+  // This suite runs in the SAME job as the functional step, which sets that
+  // variable, and nothing has measured these 4 specs against one
+  // `vite preview` on two workers — so it is pinned, not inherited.
+  // Pinned by playwright-workers.test.ts.
+  workers: 1,
   use: { ...baseConfig.use, baseURL: BASE_URL },
   webServer: {
     // `pnpm exec vite preview`, never `pnpm preview -- --port`: the `preview`
