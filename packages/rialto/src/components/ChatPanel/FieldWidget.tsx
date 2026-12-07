@@ -22,11 +22,16 @@ export interface FieldWidgetProps {
   mode: "edit" | "read";
   /** Called with the new value in edit mode. The value is untrusted until the server re-validates it. */
   onChange?: (value: unknown) => void;
+  /** Text typed into a tags field but not yet committed as a tag. Lets the host keep it across a remount. */
+  draft?: string;
+  onDraftChange?: (draft: string) => void;
 }
 
 interface EditProps {
   descriptor: FieldDescriptor;
   onChange: (value: unknown) => void;
+  draft?: string;
+  onDraftChange?: (draft: string) => void;
 }
 
 interface Widget {
@@ -303,10 +308,12 @@ const daysWidget: Widget = {
 };
 
 const tagsWidget: Widget = {
-  edit: ({ descriptor, onChange }) => (
+  edit: ({ descriptor, onChange, draft, onDraftChange }) => (
     <TagsInput
       label={descriptor.label}
       value={asStringArray(descriptor.value)}
+      draft={draft}
+      onDraftChange={onDraftChange}
       error={Boolean(descriptor.error)}
       hint={descriptor.error}
       onValueChange={onChange}
@@ -332,11 +339,21 @@ export const FIELD_WIDGETS: Record<FieldKind, Widget> = {
 };
 
 /** Renders one proposal or resource field: an editable control, or a labelled read-only value. */
-export function FieldWidget({ descriptor, mode, onChange }: FieldWidgetProps) {
+export function FieldWidget({
+  descriptor,
+  mode,
+  onChange,
+  draft,
+  onDraftChange,
+}: FieldWidgetProps) {
   const i18n = useRialtoLocale();
   const widget = FIELD_WIDGETS[descriptor.kind];
   if (mode === "edit") {
-    return <>{widget.edit({ descriptor, onChange: (value) => onChange?.(value) })}</>;
+    return (
+      <>
+        {widget.edit({ descriptor, onChange: (value) => onChange?.(value), draft, onDraftChange })}
+      </>
+    );
   }
   const empty = isEmpty(descriptor.value);
   return (

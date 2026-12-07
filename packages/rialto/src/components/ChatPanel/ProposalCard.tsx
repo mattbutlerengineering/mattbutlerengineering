@@ -27,6 +27,9 @@ export interface ProposalCardProps {
   onEditsChange?: (edits: Readonly<Record<string, unknown>>) => void;
 }
 
+/** Where a field's uncommitted tag text lives in `edits`. Not a field, so `valuesOf` never submits it. */
+const draftKey = (field: string) => `${field}:draft`;
+
 function valuesOf(
   fields: readonly FieldDescriptor[],
   edits: Readonly<Record<string, unknown>>
@@ -73,6 +76,14 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
   const { messages: t } = useRialtoLocale();
   const titleId = useId();
   const [edits, setEdits] = useState<Readonly<Record<string, unknown>>>(() => initialEdits ?? {});
+  // Latest edits, so two edits in one event (a tag commit also clears its draft) both land.
+  const latestEdits = useRef(edits);
+  const patchEdits = (patch: Readonly<Record<string, unknown>>) => {
+    const next = { ...latestEdits.current, ...patch };
+    latestEdits.current = next;
+    setEdits(next);
+    onEditsChange?.(next);
+  };
   // A ref, not state: the second click of a double click can land before a re-render.
   const submitted = useRef(false);
 
@@ -105,11 +116,15 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
                   value: field in edits ? edits[field] : descriptor.value,
                   error: errors?.[field] ?? descriptor.error,
                 }}
+                draft={
+                  typeof edits[draftKey(field)] === "string"
+                    ? (edits[draftKey(field)] as string)
+                    : undefined
+                }
+                onDraftChange={(draft) => patchEdits({ [draftKey(field)]: draft })}
                 onChange={(value) => {
                   submitted.current = false;
-                  const next = { ...edits, [field]: value };
-                  setEdits(next);
-                  onEditsChange?.(next);
+                  patchEdits({ [field]: value });
                 }}
               />
             );

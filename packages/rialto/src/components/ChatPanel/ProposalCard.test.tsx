@@ -50,6 +50,16 @@ describe("ProposalCard", () => {
     expect(onConfirm).toHaveBeenCalledWith({ guestName: "Ada", partySize: 6 });
   });
 
+  it("confirms a tag committed with Enter and never submits the uncommitted draft", async () => {
+    const { onConfirm } = renderCard({
+      fields: [{ field: "diet", kind: "tags", label: "Dietary notes", value: ["vegan"] }],
+    });
+    const tags = screen.getByRole("textbox", { name: "Dietary notes" });
+    await userEvent.type(tags, "nuts{Enter}gl");
+    await userEvent.click(confirmButton());
+    expect(onConfirm).toHaveBeenCalledWith({ diet: ["vegan", "nuts"] });
+  });
+
   it("submits once on a double click", async () => {
     const { onConfirm } = renderCard();
     await userEvent.dblClick(confirmButton());

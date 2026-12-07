@@ -110,4 +110,27 @@ describe("ChatPanel open prop", () => {
 
     expect(screen.getByRole("textbox", { name: "Guest" })).toHaveValue("Grace");
   });
+
+  it("keeps uncommitted tag text in a proposed write across close and reopen", async () => {
+    stream.mockReturnValueOnce(
+      lines({
+        type: "action_request",
+        actionId: "a1",
+        toolName: "update_guest",
+        toolInput: { notes: ["vegan"] },
+        fields: [{ field: "notes", kind: "tags", label: "Dietary notes", value: ["vegan"] }],
+      })
+    );
+    const user = userEvent.setup();
+    render(<Host />);
+    await openPanel(user);
+    await user.type(input(), "update Ada{Enter}");
+    const tags = await screen.findByRole("textbox", { name: "Dietary notes" });
+    await user.type(tags, "nut al");
+
+    await closePanel(user);
+    await openPanel(user);
+
+    expect(screen.getByRole("textbox", { name: "Dietary notes" })).toHaveValue("nut al");
+  });
 });
