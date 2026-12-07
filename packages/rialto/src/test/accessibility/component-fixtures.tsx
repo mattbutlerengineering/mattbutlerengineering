@@ -67,6 +67,7 @@ import { FormField } from "../../components/FormField/FormField";
 import { GlobalNav } from "../../components/GlobalNav/GlobalNav";
 import { GuestCards } from "../../components/GuestCards/GuestCards";
 import { Handshake } from "../../components/Handshake/Handshake";
+import { PaperFold } from "../../components/PaperFold/PaperFold";
 import { Heading } from "../../components/Heading/Heading";
 import { Hero } from "../../components/Hero/Hero";
 import { HoverCard } from "../../components/HoverCard/HoverCard";
@@ -182,6 +183,7 @@ export type BarrelExportName =
   | "GlobalNav"
   | "GuestCards"
   | "Handshake"
+  | "PaperFold"
   | "Heading"
   | "Hero"
   | "HoverCard"
@@ -592,6 +594,13 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
 
   Handshake: {
     element: <Handshake aria-label="Verifying sign-in" stations={["Browser", "Identity"]} />,
+  },
+  PaperFold: {
+    element: (
+      <PaperFold start="Starters" end="Desserts" cover="Menu">
+        Mains
+      </PaperFold>
+    ),
   },
   Heading: {
     element: <Heading>Title</Heading>,

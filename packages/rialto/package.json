@@ -302,6 +302,10 @@
       "types": "./dist/lib/components/Pagination/index.d.ts",
       "import": "./dist/lib/components/Pagination/index.js"
     },
+    "./PaperFold": {
+      "types": "./dist/lib/components/PaperFold/index.d.ts",
+      "import": "./dist/lib/components/PaperFold/index.js"
+    },
     "./PinInput": {
       "types": "./dist/lib/components/PinInput/index.d.ts",
       "import": "./dist/lib/components/PinInput/index.js"

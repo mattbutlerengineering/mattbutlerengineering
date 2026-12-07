@@ -189,6 +189,7 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
   { id: "handshake", label: "Handshake", category: "Data Display" },
   { id: "neon-sign", label: "Neon Sign", category: "Data Display" },
   { id: "tape-chart", label: "Tape Chart", category: "Data Display" },
+  { id: "paper-fold", label: "Paper Fold", heading: "PaperFold", category: "Data Display" },
   // ── Navigation ──────────────────────────────────────────────────────────
   { id: "tabs", label: "Tabs", category: "Navigation" },
   { id: "breadcrumb", label: "Breadcrumb", category: "Navigation" },

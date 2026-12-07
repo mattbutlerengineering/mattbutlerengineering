@@ -33,10 +33,10 @@ If a surface is both frequent and a candidate for delight, the frequency wins.
 
 Rialto uses a productive and expressive split (as in Carbon), mapped onto the motion presets and the duration tokens.
 
-| Tier           | Where                                                                       | Tokens and presets (resolve through `useMotionPreset()`)                                                                                                                       |
-| -------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Productive** | Staff tools: hospitality dashboard, floor, tables, forms, menus, data views | `precision` (150ms, `[0.2, 0, 0, 1]`), `--rialto-duration-fast\|standard\|slow`, `--rialto-ease-precision`. Opacity, colour and small (under 16px) transform only.             |
-| **Expressive** | Marketing, guest-facing booking moments, celebrations, Gen UI streaming     | `spring`, `springGentle`, `springTilt`, `staggerReveal`, `boop`, and the signature instruments (FlipDot, NeonSign, SplitFlap, Handshake, SilkFlow, Contour, Ember, Champagne). |
+| Tier           | Where                                                                       | Tokens and presets (resolve through `useMotionPreset()`)                                                                                                                                  |
+| -------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Productive** | Staff tools: hospitality dashboard, floor, tables, forms, menus, data views | `precision` (150ms, `[0.2, 0, 0, 1]`), `--rialto-duration-fast\|standard\|slow`, `--rialto-ease-precision`. Opacity, colour and small (under 16px) transform only.                        |
+| **Expressive** | Marketing, guest-facing booking moments, celebrations, Gen UI streaming     | `spring`, `springGentle`, `springTilt`, `staggerReveal`, `boop`, and the signature instruments (FlipDot, NeonSign, SplitFlap, Handshake, PaperFold, SilkFlow, Contour, Ember, Champagne). |
 
 Staff-facing views are productive by default. Any view may use expressive motion, and several expressive elements may run together ([ADR-033](../../../docs/adr/ADR-033-expressive-motion-and-atmosphere-repo-wide.md)), within the [frequency budget](#2-frequency-budget) and the [restraint rules](#5-restraint-rules): a 100+/day action stays still however expressive the view around it is.
 
