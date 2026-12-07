@@ -11,6 +11,7 @@ import { catalog } from "@mbe/rialto-catalog/catalog";
 import { describeFields, type ProposalContext } from "./gen-field-descriptors.js";
 import type { DescribeProposal } from "./gen-proposal-context.js";
 import { describeReadResult } from "./gen-read-cards.js";
+import { genTelemetryOptions } from "./gen-telemetry.js";
 import {
   createComponentCallScrubber,
   createRestatementFilter,
@@ -130,7 +131,7 @@ export interface GenRunnerConfig {
    * Leave unset for any runner where maxSteps > 1.
    */
   readonly failOnToolError?: boolean;
-  /** Names the run in AI SDK telemetry (Langfuse, #11168). Omit to attach no telemetry settings. */
+  /** Names the run in AI SDK telemetry (Langfuse, #11168). */
   readonly telemetryFunctionId?: string;
 }
 
@@ -241,9 +242,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             : undefined,
         maxOutputTokens: config.maxOutputTokens,
         providerOptions: genProviderOptions(config.provider ?? "anthropic"),
-        telemetry: config.telemetryFunctionId
-          ? { functionId: config.telemetryFunctionId }
-          : undefined,
+        telemetry: genTelemetryOptions(config.telemetryFunctionId),
         onFinish: config.onFinish
           ? async ({ usage, providerMetadata, finishReason }) => {
               await config.onFinish!({ usage, providerMetadata, finishReason });

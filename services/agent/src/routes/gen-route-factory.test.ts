@@ -253,6 +253,7 @@ describe("createGenRoute factory", () => {
     });
 
     it("names the model call so Langfuse can tell routes apart", async () => {
+      vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
       await app.inject({
         method: "POST",
         url: TEST_PATH.chat,
@@ -260,7 +261,12 @@ describe("createGenRoute factory", () => {
       });
 
       const call = vi.mocked(streamText).mock.calls[0]![0] as Record<string, unknown>;
-      expect(call.telemetry).toEqual({ functionId: "test-chat cost log" });
+      expect(call.telemetry).toEqual({
+        functionId: "test-chat cost log",
+        recordInputs: false,
+        recordOutputs: false,
+      });
+      vi.unstubAllEnvs();
     });
 
     it("still answers when the conversationId is malformed", async () => {

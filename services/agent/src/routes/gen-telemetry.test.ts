@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { span, startActiveSpan, registerTelemetry } = vi.hoisted(() => {
   const span = {
@@ -25,6 +25,7 @@ vi.mock("@ai-sdk/otel", () => ({ OpenTelemetry: class OpenTelemetry {} }));
 
 import {
   conversationIdFromBody,
+  genTelemetryOptions,
   registerGenTelemetry,
   venueIdOf,
   withGenRunSpan,
@@ -48,8 +49,50 @@ describe("conversationIdFromBody", () => {
   });
 });
 
+// Chat text can hold guest names and phone numbers, and spans also go to the OTLP
+// endpoint (Grafana), so without Langfuse nothing may record it.
+describe("genTelemetryOptions", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("records no prompt or response text without Langfuse keys", () => {
+    vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
+
+    expect(genTelemetryOptions("form-fill")).toEqual({
+      functionId: "form-fill",
+      recordInputs: false,
+      recordOutputs: false,
+    });
+  });
+
+  it("records prompt and response text when Langfuse is enabled", () => {
+    vi.stubEnv("LANGFUSE_PUBLIC_KEY", "pk-lf-test");
+
+    expect(genTelemetryOptions("form-fill")).toEqual({
+      functionId: "form-fill",
+      recordInputs: true,
+      recordOutputs: true,
+    });
+  });
+
+  it("still turns recording off for a call with no functionId", () => {
+    vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
+
+    expect(genTelemetryOptions()).toMatchObject({ recordInputs: false, recordOutputs: false });
+  });
+});
+
 describe("registerGenTelemetry", () => {
-  it("registers the OpenTelemetry integration once", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  // Provider and tool errors can quote chat text, and the record flags do not cover them.
+  it("does not register the integration without Langfuse keys", () => {
+    vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
+    registerGenTelemetry();
+    expect(registerTelemetry).not.toHaveBeenCalled();
+  });
+
+  it("registers the OpenTelemetry integration once when Langfuse is enabled", () => {
+    vi.stubEnv("LANGFUSE_PUBLIC_KEY", "pk-lf-test");
     registerGenTelemetry();
     registerGenTelemetry();
     expect(registerTelemetry).toHaveBeenCalledTimes(1);
@@ -73,6 +116,7 @@ describe("venueIdOf", () => {
 
 describe("withGenRunSpan", () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.unstubAllEnvs());
 
   it("tags the run span with Langfuse session and user ids", async () => {
     const result = await withGenRunSpan(
@@ -109,7 +153,23 @@ describe("withGenRunSpan", () => {
     expect(keys).not.toContain("langfuse.session.id");
   });
 
+  it("marks the span failed without the error text when Langfuse is off", async () => {
+    vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
+    const boom = new Error("Value: guest Ada, 555-0100");
+
+    await expect(
+      withGenRunSpan({ functionId: "form-fill" }, async () => {
+        throw boom;
+      })
+    ).rejects.toBe(boom);
+
+    expect(span.recordException).not.toHaveBeenCalled();
+    expect(span.setStatus).toHaveBeenCalledWith({ code: 2 });
+    expect(span.end).toHaveBeenCalledTimes(1);
+  });
+
   it("records the error, ends the span and rethrows", async () => {
+    vi.stubEnv("LANGFUSE_PUBLIC_KEY", "pk-lf-test");
     const boom = new Error("model down");
 
     await expect(

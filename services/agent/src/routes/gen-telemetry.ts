@@ -6,8 +6,24 @@ import { z } from "zod";
 /**
  * Chat tracing for Langfuse (#11168). Spans reach Langfuse through the
  * LangfuseSpanProcessor that service-bootstrap installs when LANGFUSE_PUBLIC_KEY
- * is set. With no keys the global tracer is a no-op, so none of this costs anything.
+ * is set.
+ *
+ * Privacy: the tracer is NOT a no-op without Langfuse. With OTEL_EXPORTER_OTLP_ENDPOINT
+ * set, spans still go to that endpoint (Grafana). So without LANGFUSE_PUBLIC_KEY the AI
+ * SDK integration is not registered, record flags are off and error text is left off
+ * the run span; the run span itself (ids and form name) is still exported. With the
+ * key set, prompt and response text goes to Langfuse AND to the OTLP endpoint if set.
  */
+
+function isLangfuseEnabled(): boolean {
+  return Boolean(process.env.LANGFUSE_PUBLIC_KEY);
+}
+
+/** AI SDK telemetry settings for one model call. Both record flags default to on, so always send them. */
+export function genTelemetryOptions(functionId?: string) {
+  const record = isLangfuseEnabled();
+  return { functionId, recordInputs: record, recordOutputs: record };
+}
 
 export interface GenRunTelemetry {
   /** Names the run in Langfuse, e.g. the route's cost-log label. */
@@ -38,9 +54,9 @@ export function venueIdOf(parsed: unknown): string | undefined {
 
 let registered = false;
 
-/** Makes every AI SDK call emit OpenTelemetry spans. Safe to call more than once. */
+/** With Langfuse on, makes every AI SDK call emit OpenTelemetry spans. Safe to call more than once. */
 export function registerGenTelemetry(): void {
-  if (registered) return;
+  if (registered || !isLangfuseEnabled()) return;
   registered = true;
   registerTelemetry(new OpenTelemetry());
 }
@@ -65,7 +81,10 @@ export function withGenRunSpan<T>(telemetry: GenRunTelemetry, run: () => Promise
     try {
       return await run();
     } catch (err) {
-      span.recordException(err instanceof Error ? err : new Error(String(err)));
+      // Provider and tool errors can quote chat text, so only Langfuse setups get it.
+      if (isLangfuseEnabled()) {
+        span.recordException(err instanceof Error ? err : new Error(String(err)));
+      }
       span.setStatus({ code: SpanStatusCode.ERROR });
       throw err;
     } finally {
