@@ -15,6 +15,8 @@ export interface GenRunTelemetry {
   /** Groups the turns of one chat into one Langfuse session. */
   readonly conversationId?: string;
   readonly userId?: string;
+  /** The venue the turn ran for, when the route's body names one. */
+  readonly venueId?: string;
 }
 
 const ConversationIdSchema = z.object({ conversationId: z.uuid() });
@@ -26,6 +28,12 @@ const ConversationIdSchema = z.object({ conversationId: z.uuid() });
 export function conversationIdFromBody(body: unknown): string | undefined {
   const result = ConversationIdSchema.safeParse(body);
   return result.success ? result.data.conversationId : undefined;
+}
+
+/** The venue id a route's parsed body carries, if any; routes without one have no venue to tag. */
+export function venueIdOf(parsed: unknown): string | undefined {
+  const venueId = (parsed as { venueId?: unknown } | null)?.venueId;
+  return typeof venueId === "string" && venueId !== "" ? venueId : undefined;
 }
 
 let registered = false;
@@ -49,6 +57,9 @@ export function withGenRunSpan<T>(telemetry: GenRunTelemetry, run: () => Promise
       span.setAttribute("langfuse.session.id", telemetry.conversationId);
     }
     if (telemetry.userId) span.setAttribute("langfuse.user.id", telemetry.userId);
+    // Lets a turn be filtered by form and venue in Langfuse.
+    span.setAttribute("langfuse.trace.metadata.form", telemetry.functionId);
+    if (telemetry.venueId) span.setAttribute("langfuse.trace.metadata.venueId", telemetry.venueId);
     try {
       return await run();
     } catch (err) {

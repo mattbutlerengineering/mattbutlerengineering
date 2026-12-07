@@ -15,7 +15,7 @@ import {
 } from "./gen-stream.js";
 import { createSanitizedStream } from "@mbe/agent-core";
 import { createGenRunner, genRunnerSystemPrompt, GEN_WRITE_TOOLS } from "./gen-runner.js";
-import { conversationIdFromBody, withGenRunSpan } from "./gen-telemetry.js";
+import { conversationIdFromBody, venueIdOf, withGenRunSpan } from "./gen-telemetry.js";
 import {
   genCostMicroUsd,
   getGenDailyCeilingUsd,
@@ -438,7 +438,12 @@ export function createGenRoute<TSchema extends z.ZodType>(
             signal?: AbortSignal
           ) {
             await withGenRunSpan(
-              { functionId: costLogLabel, conversationId, userId: request.user?.id },
+              {
+                functionId: costLogLabel,
+                conversationId,
+                userId: request.user?.id,
+                venueId: venueIdOf(parsed),
+              },
               async () => {
                 let emittedEvent = false;
                 const trackEvent: (event: GenStreamEvent) => Promise<void> = async (event) => {

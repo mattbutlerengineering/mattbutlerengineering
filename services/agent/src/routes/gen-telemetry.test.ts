@@ -23,7 +23,12 @@ vi.mock("@opentelemetry/api", () => ({
 vi.mock("ai", () => ({ registerTelemetry }));
 vi.mock("@ai-sdk/otel", () => ({ OpenTelemetry: class OpenTelemetry {} }));
 
-import { conversationIdFromBody, registerGenTelemetry, withGenRunSpan } from "./gen-telemetry.js";
+import {
+  conversationIdFromBody,
+  registerGenTelemetry,
+  venueIdOf,
+  withGenRunSpan,
+} from "./gen-telemetry.js";
 
 const UUID = "3f1c2a52-6a52-4d7e-9a53-0d2f4b8f1a10";
 
@@ -51,6 +56,21 @@ describe("registerGenTelemetry", () => {
   });
 });
 
+describe("venueIdOf", () => {
+  it("reads a venue id from the parsed body", () => {
+    expect(venueIdOf({ venueId: "venue-1", messages: [] })).toBe("venue-1");
+  });
+
+  it.each([
+    ["missing", {}],
+    ["empty", { venueId: "" }],
+    ["not a string", { venueId: 3 }],
+    ["null body", null],
+  ])("returns undefined when the venue id is %s", (_name, body) => {
+    expect(venueIdOf(body)).toBeUndefined();
+  });
+});
+
 describe("withGenRunSpan", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -65,6 +85,21 @@ describe("withGenRunSpan", () => {
     expect(span.setAttribute).toHaveBeenCalledWith("langfuse.session.id", UUID);
     expect(span.setAttribute).toHaveBeenCalledWith("langfuse.user.id", "user-1");
     expect(span.end).toHaveBeenCalledTimes(1);
+  });
+
+  it("records the form and venue as Langfuse trace metadata so a turn can be filtered (#11168)", async () => {
+    await withGenRunSpan({ functionId: "form-fill", venueId: "venue-1" }, async () => undefined);
+
+    expect(span.setAttribute).toHaveBeenCalledWith("langfuse.trace.metadata.form", "form-fill");
+    expect(span.setAttribute).toHaveBeenCalledWith("langfuse.trace.metadata.venueId", "venue-1");
+  });
+
+  it("omits the venue metadata when the route has none", async () => {
+    await withGenRunSpan({ functionId: "form-fill" }, async () => undefined);
+
+    const keys = span.setAttribute.mock.calls.map((c) => c[0]);
+    expect(keys).toContain("langfuse.trace.metadata.form");
+    expect(keys).not.toContain("langfuse.trace.metadata.venueId");
   });
 
   it("omits the session id when the client sent none", async () => {
