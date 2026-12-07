@@ -873,6 +873,12 @@
           "type": "((action: PendingAction) => ReactNode) | undefined",
           "required": false,
           "description": "The resource sticker shown on a proposal or resource card."
+        },
+        {
+          "name": "describeTool",
+          "type": "((toolName: string) => string) | undefined",
+          "required": false,
+          "description": "What to show while a tool runs (e.g. \"Checking reservations\"). Defaults to\nthe tool name with its underscores as spaces."
         }
       ],
       "slots": []

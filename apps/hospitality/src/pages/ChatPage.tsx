@@ -10,6 +10,7 @@ import {
   useChatSuggestions,
   useDescribeChatAction,
 } from "../constants/copilotContext.js";
+import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
 import styles from "./ChatPage.module.css";
@@ -25,6 +26,7 @@ export function ChatPage() {
   const requestContext = useChatRequestContext();
   const suggestions = useChatSuggestions();
   const describeAction = useDescribeChatAction();
+  const describeTool = useDescribeChatTool();
   const chatStream = useRefreshingChatStream();
 
   const getAccessToken = useCallback(() => accessToken, [accessToken]);
@@ -44,6 +46,7 @@ export function ChatPage() {
         suggestions={suggestions}
         describeAction={describeAction}
         resourceIcon={chatResourceIcon}
+        describeTool={describeTool}
       />
     </div>
   );

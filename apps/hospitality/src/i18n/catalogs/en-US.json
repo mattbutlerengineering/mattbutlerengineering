@@ -1904,6 +1904,17 @@
   },
   "chat": {
     "title": "Chat",
+    "tools": {
+      "reservations": "Checking reservations",
+      "availability": "Checking availability",
+      "guests": "Looking up guests",
+      "tables": "Checking tables",
+      "waitlist": "Checking the waitlist",
+      "menu": "Reading the menu",
+      "preparing": "Preparing the change",
+      "showing": "Putting it on screen",
+      "lookup": "Looking that up"
+    },
     "suggestions": {
       "tonight": "How does tonight look?",
       "openTables": "Which tables are open right now?",

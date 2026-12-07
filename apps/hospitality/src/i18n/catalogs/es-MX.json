@@ -1944,6 +1944,17 @@
   },
   "chat": {
     "title": "Chat",
+    "tools": {
+      "reservations": "Revisando reservas",
+      "availability": "Revisando disponibilidad",
+      "guests": "Buscando clientes",
+      "tables": "Revisando mesas",
+      "waitlist": "Revisando la lista de espera",
+      "menu": "Leyendo el menú",
+      "preparing": "Preparando el cambio",
+      "showing": "Poniéndolo en pantalla",
+      "lookup": "Buscando eso"
+    },
     "suggestions": {
       "tonight": "¿Cómo pinta la noche de hoy?",
       "openTables": "¿Qué mesas están libres ahora?",

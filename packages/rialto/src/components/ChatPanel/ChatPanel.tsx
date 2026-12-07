@@ -105,6 +105,10 @@ function describeRawAction(action: PendingAction): ActionDescription {
   };
 }
 
+function describeRawTool(toolName: string): string {
+  return toolName.replace(/_/g, " ");
+}
+
 export interface ChatPanelProps {
   onClose: () => void;
   api: string;
@@ -131,6 +135,11 @@ export interface ChatPanelProps {
   describeAction?: (action: PendingAction) => ActionDescription;
   /** The resource sticker shown on a proposal or resource card. */
   resourceIcon?: (action: PendingAction) => ReactNode;
+  /**
+   * What to show while a tool runs (e.g. "Checking reservations"). Defaults to
+   * the tool name with its underscores as spaces.
+   */
+  describeTool?: (toolName: string) => string;
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -147,6 +156,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     suggestions,
     describeAction = describeRawAction,
     resourceIcon,
+    describeTool = describeRawTool,
   },
   ref
 ) {
@@ -321,7 +331,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         {activeTool && (
           <div className={styles.toolStatus} role="status">
             <span className={styles.dot} aria-hidden />
-            {activeTool.replace(/_/g, " ")}...
+            {describeTool(activeTool)}...
           </div>
         )}
         {permissionDenials.map((denial, i) => (

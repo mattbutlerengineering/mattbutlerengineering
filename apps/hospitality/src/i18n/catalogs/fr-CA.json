@@ -1944,6 +1944,17 @@
   },
   "chat": {
     "title": "Clavardage",
+    "tools": {
+      "reservations": "Vérification des réservations",
+      "availability": "Vérification des disponibilités",
+      "guests": "Recherche de clients",
+      "tables": "Vérification des tables",
+      "waitlist": "Vérification de la liste d’attente",
+      "menu": "Lecture du menu",
+      "preparing": "Préparation du changement",
+      "showing": "Affichage à l’écran",
+      "lookup": "Recherche en cours"
+    },
     "suggestions": {
       "tonight": "De quoi a l’air la soirée?",
       "openTables": "Quelles tables sont libres en ce moment?",

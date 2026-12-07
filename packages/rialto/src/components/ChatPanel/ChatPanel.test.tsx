@@ -594,6 +594,26 @@ describe("ChatPanel", () => {
     expect(results).toHaveNoViolations();
   });
 
+  it("shows the host's wording for a running tool instead of the tool name", () => {
+    mockHookReturn = {
+      ...mockHookReturn,
+      isStreaming: true,
+      activeTool: "list_today_reservations",
+      messages: [{ role: "user", content: "tonight?" }],
+    };
+    render(
+      <ChatPanel
+        {...defaultProps}
+        describeTool={(tool) =>
+          tool === "list_today_reservations" ? "Checking reservations" : tool
+        }
+      />
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("Checking reservations");
+    expect(screen.queryByText(/list today reservations/)).toBeNull();
+  });
+
   it("hands a message typed while a reply streams to send, which queues it", async () => {
     const user = userEvent.setup();
     mockHookReturn = {
