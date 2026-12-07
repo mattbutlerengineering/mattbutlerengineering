@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router";
 import type { ReactNode } from "react";
 import { App } from "./App.js";
@@ -12,6 +12,14 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Skeleton: () => <div />,
 }));
+
+// Page bodies are out of scope here: only the head tags are under test.
+vi.mock("./pages/NotFoundPage", () => ({ NotFoundPage: () => null }));
+vi.mock("./pages/StatusPage", () => ({ StatusPage: () => null }));
+vi.mock("./pages/MetricsPage", () => ({ MetricsPage: () => null }));
+vi.mock("./pages/AcmmPage", () => ({ AcmmPage: () => null }));
+vi.mock("./pages/AiHealthPage", () => ({ AiHealthPage: () => null }));
+vi.mock("./pages/ShippedIndexPage", () => ({ ShippedIndexPage: () => null }));
 
 const DEFAULT_TITLE = "Matt Butler Engineering";
 const ORIGIN = "https://mattbutlerengineering.com";
@@ -196,6 +204,15 @@ describe("marketing route metadata", () => {
     expect(document.title).toBe(DEFAULT_TITLE);
     expect(canonicalHref()).toBe(`${ORIGIN}/`);
   });
+
+  it.each(["acmm", "ai-health", "metrics", "shipped", "status"])(
+    "serves /%s.html as the clean route, not the noindex 404 (#10828)",
+    async (name) => {
+      renderAt(`/${name}.html`);
+      await waitFor(() => expect(canonicalHref()).toBe(`${ORIGIN}/${name}`));
+      expect(metaContent('meta[name="robots"]')).toBe("index, follow");
+    }
+  );
 
   it("restores an indexable canonical after leaving the 404", () => {
     let go: (to: string) => void = () => undefined;
