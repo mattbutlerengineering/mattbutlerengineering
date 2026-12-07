@@ -100,6 +100,15 @@ describe("createWalkInChatAdapter", () => {
     }
   });
 
+  it("rejects an archived (inactive, still AVAILABLE) table as a candidate (#11194)", async () => {
+    const archived = { ...table("t4-old", 4), isActive: false } as unknown as Table;
+    const { adapter } = setup({ tables: [archived] });
+    const out = await adapter.validate(patch({ partySize: "4", tableId: "t4-old" }), {
+      draft: DRAFT,
+    });
+    expect(out.kind).toBe("rejected");
+  });
+
   it("judges a table patch against the party in the draft it lands on", async () => {
     const { adapter } = setup();
     const handEdited = { ...DRAFT, partySize: "4", tableId: "t4" };
