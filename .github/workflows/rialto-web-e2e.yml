@@ -342,7 +342,24 @@ jobs:
           fi
           echo "Functional specs (${#specs[@]}):"
           printf '  %s\n' "${specs[@]}"
-          pnpm exec playwright test --config apps/rialto-web/playwright.config.ts "${specs[@]}"
+          # `--workers=2`, against the config's `workers: 1`. These 227 tests
+          # only READ a vite dev server that serves a module graph: no backend,
+          # no database, no spec disk write and no `storageState`, and the
+          # config already declares `fullyParallel: true`, so every test here is
+          # asserted independent. This is a single unsharded job, so halving its
+          # wall time halves its runner minutes (#10009): measured 398s -> 208s.
+          #
+          # The count lives on THIS COMMAND, not in the config and not in a
+          # step `env:`. A CLI flag binds to one `playwright test` invocation,
+          # so it cannot reach the CSP step below (which shares this job), the
+          # `visual` job, the noise-floor and ui-quality configs, or a local
+          # run — every one of those keeps the config's `workers: 1` by
+          # construction rather than by a pin each. Editing
+          # apps/rialto-web/playwright.config.ts instead would also trip
+          # check-visual-tolerance-change.mjs, which treats that file as a
+          # whole-file tolerance surface and demands baseline updates with it.
+          # Pinned by scripts/__tests__/rialto-web-e2e-workers.test.mjs.
+          pnpm exec playwright test --workers=2 --config apps/rialto-web/playwright.config.ts "${specs[@]}"
       - name: Build rialto-web (the CSP suite runs against built output)
         # Runs even if the functional step failed (#8890); see the header.
         if: ${{ !cancelled() }}
