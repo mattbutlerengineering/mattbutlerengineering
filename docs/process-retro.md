@@ -57,9 +57,12 @@ manifest: **11 alive, 2 late, 1 pending** — and, importantly, **0
 fire the 15th).
 
 **Two routines produced nothing all week.** Both missed their only scheduled
-fire, 2026-12-04, and neither is credited for it — the detector's own enum
-still reads `late` only because `late` means "one period missed", and a second
-missed period is a week away:
+fire, 2026-12-04, and neither is credited for it. The `late` in the table
+below is the label the detector gave **at the 00:15Z read**: `late` meant "one
+period missed" and a second missed period was a week away. #11152 landed at
+00:39:55Z, four minutes before this entry was committed, and changed exactly
+that — both now classify **`dark`** (see Top 3 item 2). Treat the column as a
+snapshot of the gap, not of today's behaviour:
 
 | Routine              | Cadence       | Last artifact                                                                                                                                    | Age | Status |
 | -------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --- | ------ |
@@ -109,8 +112,9 @@ at 12-05T16:56Z — 2 minutes after the failure that caused it — and closed
 18:01Z; the script now keys on the workflow **file**, and 12-06T16:53Z was
 green. Resolved, verified, no action.
 
-**The Actions half otherwise ran clean**, every scheduled run in the window
-`success`:
+**The four Actions-half workflows below otherwise ran clean**, every scheduled
+run in the window `success`. This is not a fleet-wide claim — `Chat Probe`
+failed 6 scheduled runs in the same window (see Recurring causes):
 
 - `drift-fix.yml` — succeeded 12-01 … 12-06 (6 runs, **no run on 11-30**)
 - `metrics-collectors.yml` — succeeded 12-01 … 12-06 (6 runs, **no run on 11-30**)
@@ -164,7 +168,7 @@ Membership from the label query (`ready-for-human`, `needs-review`, `blocked`,
 | [#10962](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10962) | 12-05 | `feature`, `blocked`                          | unknown |
 | [#10817](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10817) | 12-01 | `meta-improvement`, `ready-for-human`         | unknown |
 | [#10775](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10775) | 12-01 | `priority:high`, `ready-for-human`            | unknown |
-| [#10684](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10684) | 11-30 | `enhancement`, `feature`, `blocked`           | unknown |
+| [#10684](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10684) | 11-30 | `enhancement`, `ready`, `feature`, `blocked`  | unknown |
 | [#10536](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10536) | 11-29 | `ready`, `meta-improvement`, `blocked`        | unknown |
 | [#10476](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10476) | 11-28 | `ready-for-human`                             | unknown |
 | [#9834](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/9834)   | 11-27 | `ready`, `blocked`                            | unknown |
@@ -225,7 +229,7 @@ both already open, so no duplicate `ready` issue was filed.
 
 **The documented review hand-off is not the path that merges things.** This
 retro's own fix PR, [#11148](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11148),
-**merged 9 minutes after it opened — at 12-07T00:31:20Z, while its mandated
+**merged 4 min 52 s after it opened — at 12-07T00:31:20Z, while its mandated
 `reviewer` pass was still running.** `fix-protocol.md` §3's sequence (verdict
 comment → `reviewed-merge:` + `reviewed` label → `reviewed-merge.yml` merges on
 a green `CI Gate`) never ran for it. That is not an isolated slip: with
@@ -233,10 +237,11 @@ a green `CI Gate`) never ran for it. That is not an isolated slip: with
 all**, so the merges that are happening come from the Owner account plus the
 `workflow_dispatch` tier workaround. `mbe-evening`'s 12-05 log recorded the same
 class from the other direction — a queue PR sitting gate-eligible for ~2 days,
-then merged by hand with `reviewer_verdict` recorded as `error`. It happened **twice out of
-twice**: the follow-up,
-[#11151](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11151),
-also merged before its own review returned (pass, 9/10). Both verdicts were
+then merged by hand with `reviewer_verdict` recorded as `error`. It happened **three times out of three**:
+[#11151](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11151)
+merged 4 min 18 s after opening (pass, 9/10), and **this entry's own PR
+#11156 merged 4 min 35 s after opening**, before the fact-check that produced
+the Corrections below had returned. Both verdicts were
 posted to the merged PRs after the fact so the audit trail and the
 `queueEfficiency` review-coverage sensor are not missing them, and #11148's two
 findings shipped as #11151 rather than as a push to a merged PR's branch
@@ -250,29 +255,31 @@ not process.
 
 Measured by hand, what the sensor does not cover:
 
-- **43** distinct PR branches went red on `ci.yml` at least once before merging
-  (~16% of the 272 merged); **65** had at least one failed gating workflow of
-  any kind (~24%).
-- **Reverts and follow-ups within 48 h: 3 of 272 (1.1%)** — #10923
-  (auto-rollback of agent commit `7e31915`), #10733 (revert of #10689 to fix a
-  broken `main`), and #11046 (follow-ups from the #11036 review). Healthy.
+- **44** distinct PR branches went red on `ci.yml` at least once before
+  merging (~15% of the 303 merged). The same 44 covers any failed _gating_
+  workflow (CI, Secret Scan, ai-attribution, CodeQL, Auto Review, auto-label);
+  **147** branches had a failed run of any kind, advisory suites included.
+- **Reverts and follow-ups within 48 h: 2 of 303 (0.7%)** — #10923
+  (auto-rollback of agent commit `7e31915`, merged) and #11046 (follow-ups
+  from the #11036 review). #10733 (`revert: #10689`) is **not** counted: it
+  closed unmerged 11 minutes after opening. Healthy.
 - **Slowest PR: #10908, 91 hours.** Red on the reviewed SHA
   (`service-bootstrap` registration test), then the outage swallowed 2.5 days
   of it, then re-reviewed and merged. Not a review-capacity problem.
 
 ### Recurring causes
 
-**429 failed runs out of 2500** in the window. Grouped by cause, not count:
+**430 runs concluded `failure`** in the window. Grouped by cause, not count:
 
-| Cause                                                                                                                                                       | Runs    | Documented?                                                |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------- |
-| Hospitality/app E2E + visual flake (`E2E Tests` 127, `E2E Screenshots` 58, `Apps Visual Regression` 55, `Rialto Web E2E` 22, `Rialto Visual Regression` 12) | **274** | Yes — owned by #9834                                       |
-| `changeset-release/main` bot-origin runs failing with **zero jobs**                                                                                         | **72**  | **No**                                                     |
-| `pull_request_target` startup failures (counted separately, see Escalations)                                                                                | 100/100 | Yes — #10950                                               |
-| `Chat Probe` on `main`                                                                                                                                      | 8       | Was #10937, closed `not_planned` 12-06 — **still failing** |
-| `Scheduled Workflow Health` ambiguous workflow name                                                                                                         | 5       | Fixed, #10999                                              |
-| `Routine Liveness` `gh` ENOBUFS                                                                                                                             | 4       | Fixed, #11114                                              |
-| `CI` on `main`                                                                                                                                              | 5       | —                                                          |
+| Cause                                                                                                                                                                                                       | Runs         | Documented?                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------- |
+| Hospitality/app E2E + visual flake (`E2E Tests` 127, `E2E Screenshots` 58, `Apps Visual Regression` 55, `Rialto Web E2E` 22, `Rialto Visual Regression` 12, **less the 9 double-counted in the row below**) | **265**      | Yes — owned by #9834                                       |
+| `changeset-release/main` bot-origin runs failing with **zero jobs**                                                                                                                                         | **72 of 73** | **No**                                                     |
+| `pull_request_target` `startup_failure` — a different conclusion, so **not** part of the 430                                                                                                                | **1,269**    | Yes — #10950                                               |
+| `Chat Probe` on `main`                                                                                                                                                                                      | 8            | Was #10937, closed `not_planned` 12-06 — **still failing** |
+| `Scheduled Workflow Health` ambiguous workflow name                                                                                                                                                         | 5            | Fixed, #10999                                              |
+| `Routine Liveness` `gh` ENOBUFS                                                                                                                                                                             | 4            | Fixed, #11114                                              |
+| `CI` on `main`                                                                                                                                                                                              | 5            | —                                                          |
 
 **`Chat Probe` is the week's second near-duplicate-issue engine.** It filed
 **7 `audit` issues in 7 days** — #10778, #10915, #10939, #10946, #11033,
@@ -305,10 +312,14 @@ consecutive green PR runs; still unmet. **Owned and not re-filed.**
 `changeset-release/main` spawns ~8 runs that end `failure` with
 `jobs.total_count == 0` — no jobs scheduled, so no logs: `CI`, `ai-attribution`,
 `Secret Scan`, `Auto Review`, `CodeQL`, `PR Preview Deploy`, `Deploy Storybook`,
-`Rialto Visual Regression`, all at the same second on the same SHA. 72 failures
-in 7 days — **17% of every failure in the window** — plus 11 runs parked at
-`action_required`. It has bitten on every release-PR push for the whole window
-(8 on 11-30, 8 on 12-01, 8 on 12-02, 23 on 12-05, 24 on 12-06) and appears
+`Rialto Visual Regression`, all at the same second on the same SHA. A full
+census of all 73 failures on that branch gives **72 zero-job and 1 real** —
+run 47277845694 (`CI`, 12-04T05:59Z) has 12 jobs and is a genuine failure, so
+the branch is not uniformly noise. The 72 are **17% of the window's 430
+`failure` runs**, but only ~2.6% of its ~16,575 runs. A further **32 runs** on
+that branch sat at `action_required`, which is how the 12-03 and 12-04 pushes
+failed instead. Zero-job failures per day run 8 on 11-30, 8 on 12-01, 8 on
+12-02, 1 on 12-04, 23 on 12-05 and 24 on 12-06, and the class appears
 nowhere in `.claude/rules/`. The signature is now documented in the
 `needs-review` PR linked under Top 3; the cause is a repo setting, so it is
 also **Escalated**. It costs no runner minutes (zero jobs) — it costs the
@@ -316,18 +327,18 @@ fidelity of every failure signal that reads run conclusions.
 
 ### Throughput
 
-|                      | This window | Prior window (2026-11-30 retro) |
-| -------------------- | ----------- | ------------------------------- |
-| Issues filed         | 181         | 555                             |
-| Issues closed        | 175         | 544                             |
-| PRs created / merged | 320 / 272   | — / 653                         |
-| Reverts              | 2           | 1                               |
+|                      | This window   | Prior window (2026-11-30 retro) |
+| -------------------- | ------------- | ------------------------------- |
+| Issues filed         | 181           | 555                             |
+| Issues closed        | 175           | 544                             |
+| PRs created / merged | 320 / **303** | — / 653                         |
+| Reverts merged       | **1**         | 1                               |
 
 **The backlog is flat** — 181 filed against 175 closed, net +6, with **37 open
 issues** and a `ready` queue of **5**. That is a healthy steady state, not a
 growing debt.
 
-Throughput is nonetheless **~40–45% of the prior week's**, and the daily shape
+Throughput is nonetheless **~46% of the prior week's**, and the daily shape
 says why it is the outage rather than a slowdown:
 
 |              | 11-30 | 12-01 | 12-02 | 12-03 | 12-04 | 12-05 | 12-06 |
@@ -360,7 +371,13 @@ no trend is claimed.
    routine past period + 12 h (reconciled against
    `DEFAULT_OVERDUE_TOLERANCE_HOURS`, as the issue asked) classifies `dark`
    through the existing dedup/auto-close path, daily routines and the
-   fleet-late path unchanged, and 7 d 40 min still reads `late`.
+   fleet-late path unchanged, and 7 d 40 min still reads `late`. **#11152
+   merged at 12-07T00:39:56Z and the gap is verified closed**: with
+   `WEEKLY_OVERDUE_TOLERANCE_HOURS = 12` live on `main`, re-running
+   `node scripts/routine-liveness.mjs --dry-run` reports `mbe-weekly-improve`
+   and `mbe-doc-rot` as **`dark` / `would-create`** instead of silent `late`,
+   so the next scheduled pass files a finding for each. The case that exposed
+   the gap is the case that now trips it.
    Filing rather than fixing was deliberate — the tolerance is a judgment call
    and a wrong one makes the fleet's only watchdog noisy — and writing the
    criteria out properly is what let another routine finish it in minutes.
@@ -387,8 +404,11 @@ change a repo setting or grant a token scope.
    privileged/bot-token run classes failing before any job is scheduled, while
    ordinary `pull_request` runs succeed. Fresh evidence was added to the issue
    this run, including the correction that merges _are_ now flowing via a
-   `workflow_dispatch` workaround (35 success, 13 cancelled) that **no cloud
-   routine can use** — it needs `actions: write`.
+   `workflow_dispatch` workaround that **no cloud routine can use** — it needs
+   `actions: write`. Measured over the window: `tier-classifier.yml` saw
+   **196** `pull_request_target` `startup_failure` runs against **104**
+   successful and **25** cancelled `workflow_dispatch` runs;
+   `reviewed-merge.yml` saw **98** startup failures.
 2. **`main`'s `strict` flag cannot be read by any automation here.** Both the
    sensor and a direct `gh api` call get `403 Resource not accessible by
 integration`; `main-strictness.mjs` answers `true` only by failing closed.
@@ -432,6 +452,49 @@ two routines missing from `docs/scheduled-tasks.md`'s catalog **table** —
 at 52 and 30 PRs, which have prose sections at lines 611 and 635 and
 `scripts/routines/*.json` fragments but no catalog row. That is documentation
 rot and belongs to `mbe-doc-rot`.
+
+### Corrections (2026-12-07, after this entry merged)
+
+This entry was fact-checked by the `reviewer` subagent **after** PR #11156 had
+already merged (4 min 35 s after opening — see Friction). It returned
+**flag, 4/10** with six numbers wrong. Every one is corrected in place above
+and re-verified here against primary sources; the wrong values are kept below
+so the record shows what was published.
+
+**One methodology error caused four of the six.** `GET /actions/runs`
+`total_count` **caps at 2500** — it returns exactly 2500 for a single day and
+for a whole calendar year alike — and a single `per_page=100` page is not a
+total. I read both as measurements. That is the same class of mistake this
+routine exists to catch: an artifact of the instrument reported as a reading.
+Now in `.claude/rules/gotchas-ci-merge.md` via #11154.
+
+| Claim as published                                                     | Correct, re-measured                                                              | How                                                                                                                        |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| "429 failed runs out of **2500**" (implying a 17% window failure rate) | 430 `failure` runs of **~16,575** — **~2.6%**                                     | `total_count` summed over 6-hour sub-ranges, none saturating                                                               |
+| PRs merged **272**                                                     | **303**                                                                           | `search/issues?q=type:pr merged:2026-11-30..2026-12-06`; 272 was `collect-sdlc-speed.mjs`'s **sample size** (143+112+7+10) |
+| `pull_request_target` **"100/100"**                                    | **1,269** in the window; **1,315 of 1,315** for 12-03..12-07                      | a 100-run page was reported as a class size                                                                                |
+| `action_required` **11**                                               | **32**, all on `changeset-release/main`                                           | `status=action_required` `total_count`                                                                                     |
+| dispatch workaround **35 success / 13 cancelled**                      | **104 / 25**; plus 196 `tier-classifier` and 98 `reviewed-merge` startup failures | per-workflow `total_count`, not one page                                                                                   |
+| #11148 merged **9 minutes** after opening                              | **4 min 52 s** (00:26:28Z → 00:31:20Z)                                            | 9 min was open → verdict comment                                                                                           |
+
+Five further quality defects, also corrected above: the 274-run flake cluster
+double-counted 9 `Rialto Visual Regression` runs that are also in the 72
+(**265** disjoint); the zero-job claim was generalised from a biased
+`head -14` sample, when a full census of all 73 gives **72 zero-job and 1
+real** (run 47277845694, `CI`, 12 jobs); the "Reverts 2" row counted #10733,
+which **closed unmerged**, so only **1** revert merged; #10684's `ready` label
+was dropped from the Blockers table; and "the Actions half otherwise ran
+clean" read as fleet-wide when `Chat Probe` failed 6 scheduled runs.
+
+Two figures were **not** confirmed. The reviewer reported `tier-classifier`'s
+`pull_request_target` startup failures as 478 and the flake cluster as 266; my
+own re-measurement gives **196** and **265**. Where we disagreed I used my
+measurement, not its number.
+
+What held up unchanged: the entire `mainStrict` section, the Actions-half
+dailies, the stale-detector reproduction, the routine-liveness artifacts and
+11/2/1 split, every per-day PR and issue count, the prior-window quote, the
+sdlcSpeed baselines, and all eight escalation asks.
 
 ---
 
