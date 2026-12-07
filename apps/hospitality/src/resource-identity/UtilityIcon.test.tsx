@@ -38,6 +38,10 @@ describe("UtilityIcon", () => {
   it.each([
     ["chat", "message"],
     ["signout", "logout"],
+    ["menus", "utensils"],
+    ["terminology", "book-open"],
+    ["admin", "shield-check"],
+    ["action-toggle-theme", "theme"],
   ])("draws the %s item with the %s icon, not the file fallback", (navId, concept) => {
     const paths = (ui: ReactElement) => render(ui).container.querySelector("svg")?.innerHTML;
     const Expected = getIcon(concept);

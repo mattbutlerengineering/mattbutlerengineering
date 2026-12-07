@@ -581,7 +581,11 @@ describe("createAgentTools", () => {
       if (!getTableStatusTool) throw new Error("expected get_table_status tool");
       const result = await getTableStatusTool.execute!({ venueId: "v1" }, toolCtx);
 
-      expect(api.tables.list).toHaveBeenCalledWith({ venueId: "v1", limit: 100 });
+      expect(api.tables.list).toHaveBeenCalledWith({
+        venueId: "v1",
+        limit: 100,
+        activeOnly: true,
+      });
       expect(result).toEqual({ tables: mockTables.data });
     });
 
@@ -604,7 +608,11 @@ describe("createAgentTools", () => {
       if (!getTableStatusTool) throw new Error("expected get_table_status tool");
       const result = await getTableStatusTool.execute!({ venueId: "v1", tableNumber: 5 }, toolCtx);
 
-      expect(api.tables.list).toHaveBeenCalledWith({ venueId: "v1", limit: 100 });
+      expect(api.tables.list).toHaveBeenCalledWith({
+        venueId: "v1",
+        limit: 100,
+        activeOnly: true,
+      });
       expect(result).toEqual({ tables: mockTables.data });
     });
 

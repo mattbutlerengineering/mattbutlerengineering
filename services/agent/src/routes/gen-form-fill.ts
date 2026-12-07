@@ -9,6 +9,8 @@ import {
 } from "./gen-form-fill-tools.js";
 import { isTimeZone } from "./gen-onboarding-tools.js";
 import { agentApiOrigin } from "./gen-agent.js";
+import { weekdayIn } from "./gen-agent-prompt.js";
+import { todayIn } from "./gen-tool-support.js";
 // eslint-disable-next-line no-restricted-imports -- the lookups call the reservation API on behalf of the authenticated user
 import { createApiClient } from "@mbe/api-client";
 
@@ -147,11 +149,15 @@ function formFillSystemPrompt(parsed: GenFormFillBody): string {
     guide.intro,
     `Form: ${parsed.form}. Form now: ${draft || "(nothing yet)"}.`,
     parsed.date ? `Service day on the form: ${parsed.date}.` : "",
+    parsed.timeZone
+      ? `Today is ${weekdayIn(parsed.timeZone, new Date())}, ${todayIn(parsed.timeZone)} (${parsed.timeZone}).`
+      : "",
     parsed.timeZone ? `Venue time zone: ${parsed.timeZone}.` : "",
     tables ? `Tables (id=name): ${tables}.` : "",
     parsed.locale ? `Reply in the user's language (${parsed.locale}).` : "",
     "Rules:",
     `- Take values only from the staff member's own words, then call ${PROPOSE_FORM_PATCH_TOOL} for this form. Call it at most once per turn.`,
+    "- Resolve a weekday name ('Friday') to the next upcoming such day from today, never a past date; 'tomorrow' and 'tonight' likewise. Dates are YYYY-MM-DD.",
     "- Never invent a value. If the words leave a field unclear or missing, ask ONE short question instead of guessing.",
     "- Leave fields the staff member did not mention out of the patch; do not repeat values already in the form.",
     ...guide.rules,

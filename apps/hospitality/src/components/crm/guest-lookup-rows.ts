@@ -6,7 +6,7 @@
 import type { TFunction } from "i18next";
 import type { Guest } from "@mbe/types";
 import { defaultT } from "../../i18n/default-t.js";
-import { isAllergyTag } from "./guest-signals.js";
+import { isAllergyTag, dietaryRestrictionText } from "./guest-signals.js";
 
 /** "linked" attaches the profile (reservation, walk-in); "recognised" only prefills (waitlist, Q3). */
 export type GuestLookupMode = "linked" | "recognised";
@@ -47,6 +47,8 @@ export function pickAnnouncement(
     .join(", ");
   const allergies = (guest.dietaryRestrictions ?? []).filter(isAllergyTag);
   const allergyClause =
-    allergies.length > 0 ? ` ${t("crm.allergyList", { list: allergies.join(", ") })}` : "";
+    allergies.length > 0
+      ? ` ${t("crm.allergyList", { list: allergies.map((r) => dietaryRestrictionText(r, t)).join(", ") })}`
+      : "";
   return `${stripTitle(mode, guest.name, t)} — ${history}.${allergyClause}`;
 }
