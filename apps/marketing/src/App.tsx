@@ -11,6 +11,8 @@ import styles from "./App.module.css";
 const HomePage = lazyPage(() => import("./pages/HomePage"), "HomePage");
 const StatusPage = lazyPage(() => import("./pages/StatusPage"), "StatusPage");
 const NotFoundPage = lazyPage(() => import("./pages/NotFoundPage"), "NotFoundPage");
+
+const HTML_ALIASES = ["status", "metrics", "acmm", "ai-health", "shipped"] as const;
 const MetricsPage = lazyPage(() => import("./pages/MetricsPage"), "MetricsPage");
 const AcmmPage = lazyPage(() => import("./pages/AcmmPage"), "AcmmPage");
 const AiHealthPage = lazyPage(() => import("./pages/AiHealthPage"), "AiHealthPage");
@@ -86,6 +88,14 @@ export function App({ theme, onThemeToggle }: AppProps) {
               }
             />
             <Route path="/index.html" element={<Navigate to="/" replace />} />
+            {/* Prerendered shells (acmm.html, ...) are audited by file name: same page as the clean URL. */}
+            {HTML_ALIASES.map((name) => (
+              <Route
+                key={name}
+                path={`/${name}.html`}
+                element={<Navigate to={`/${name}`} replace />}
+              />
+            ))}
             <Route path="/status" element={<StatusPage />} />
             <Route path="/weekly" element={<Navigate to="/" replace />} />
             <Route path="/metrics" element={<MetricsPage />} />
