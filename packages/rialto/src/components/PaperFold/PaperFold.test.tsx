@@ -1,6 +1,20 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createRef } from "react";
 import { render, screen } from "@testing-library/react";
 import { PaperFold } from "./PaperFold";
+import styles from "./PaperFold.module.css";
+
+/** jsdom applies no CSS module, so match the sheet's mirrored-swing selectors by hand. */
+function swingsMirrored(root: Element) {
+  const css = readFileSync(resolve(__dirname, "PaperFold.module.css"), "utf8");
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g);
+  return [...rules]
+    .filter(([, , body]) => /--paperfold-dir:\s*-1\s*;/.test(body!))
+    .some(([, selector]) =>
+      root.matches(selector!.trim().replaceAll(".paperFold", `.${styles.paperFold}`))
+    );
+}
 
 const panel = (container: HTMLElement, name: string) =>
   container.querySelector(`[data-panel="${name}"]`)!;
@@ -73,6 +87,27 @@ describe("PaperFold", () => {
     expect(ref.current).toBe(container.firstElementChild);
     expect(ref.current).toHaveClass("custom");
     expect(ref.current).toHaveAttribute("aria-label", "Menu");
+  });
+
+  it("mirrors the swing when dir=rtl is on its own root", () => {
+    const { container } = renderFold({ dir: "rtl" });
+    expect(swingsMirrored(container.firstElementChild!)).toBe(true);
+  });
+
+  it("mirrors the swing when dir=rtl is on an ancestor", () => {
+    const { container } = render(
+      <div dir="rtl">
+        <PaperFold start="a" end="b">
+          c
+        </PaperFold>
+      </div>
+    );
+    expect(swingsMirrored(container.firstElementChild!.firstElementChild!)).toBe(true);
+  });
+
+  it("does not mirror the swing without rtl", () => {
+    const { container } = renderFold();
+    expect(swingsMirrored(container.firstElementChild!)).toBe(false);
   });
 
   it("marks reduced-motion state on the root", () => {
