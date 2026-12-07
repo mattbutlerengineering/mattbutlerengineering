@@ -995,13 +995,13 @@ describe("createGenRunner", () => {
     // #11132: stepCountIs(N) stops the loop after N steps. If every step ends in
     // a tool call (check_availability retries), the run emits no text and the
     // route answers with noOutputMessage. The last step must answer in text.
-    async function prepareStepOf(config: GenRunnerConfig) {
+    async function prepareStepOf(config: GenRunnerConfig, tools: Record<string, unknown> = {}) {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([]),
         usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
         providerMetadata: Promise.resolve({}),
       } as never);
-      await createGenRunner(config).run([{ role: "user", content: "hi" }], {}, async () => {});
+      await createGenRunner(config).run([{ role: "user", content: "hi" }], tools, async () => {});
       const call = vi.mocked(streamText).mock.calls[0]![0] as {
         prepareStep?: (o: { stepNumber: number; steps?: unknown[] }) => unknown;
       };
@@ -1025,6 +1025,27 @@ describe("createGenRunner", () => {
       const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
       const steps = [readStep, step, readStep, readStep];
       expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({ toolChoice: "none" });
+    });
+
+    // A first proposal may still land on the last step after panels, text and reads:
+    // the step keeps only write/patch tools, so it can propose or answer, not read.
+    it("keeps only write and patch tools on the final step, so a first proposal still goes through", async () => {
+      const tools = {
+        check_availability: {},
+        render_component: {},
+        modify_reservation: {},
+        propose_form_patch: {},
+      };
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 }, tools);
+      const steps = [
+        { text: "Let me look.", toolCalls: [{ toolName: "check_availability" }] },
+        { text: "", toolCalls: [{ toolName: "render_component" }] },
+        readStep,
+        readStep,
+      ];
+      expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({
+        activeTools: ["modify_reservation", "propose_form_patch"],
+      });
     });
 
     it.each([
