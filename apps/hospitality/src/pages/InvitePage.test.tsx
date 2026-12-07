@@ -17,6 +17,11 @@ vi.mock("../utils/ics.js", async (importOriginal) => {
   };
 });
 
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  PaperPlane: () => <div data-testid="paper-plane" />,
+}));
+
 const mockParams: { token?: string } = {};
 const mockSearchParams = new URLSearchParams();
 vi.mock("react-router", () => ({
@@ -118,6 +123,8 @@ describe("InvitePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "I'm in" }));
 
     await waitFor(() => expect(screen.getByText("Jo")).toBeDefined());
+    // The reply flies off as a paper plane (#11298).
+    expect(screen.getByTestId("paper-plane")).toBeDefined();
     const [url, options] = mockFetch.mock.calls[1]!;
     expect(new URL(url as string, "http://localhost").pathname).toBe(
       "/public/v1/invites/venue_1.secret/rsvp"
@@ -165,6 +172,7 @@ describe("InvitePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "I'm in" }));
 
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/no spots left/i));
+    expect(screen.queryByTestId("paper-plane")).toBeNull();
   });
 
   it("renders the ended state on 410", async () => {
