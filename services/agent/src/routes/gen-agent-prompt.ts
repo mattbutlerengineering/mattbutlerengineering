@@ -86,7 +86,7 @@ export function chatComponentReference(catalogPrompt: string): string {
   return catalogPrompt.slice(start, end);
 }
 
-function weekdayIn(timeZone: string, now: Date): string {
+export function weekdayIn(timeZone: string, now: Date): string {
   return new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long" }).format(now);
 }
 
