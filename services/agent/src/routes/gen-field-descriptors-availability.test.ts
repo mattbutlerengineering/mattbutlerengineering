@@ -23,7 +23,7 @@ const kinds = (name: string, input: unknown) =>
   Object.fromEntries(fieldsOf(name, input).map((f) => [f.field, f.kind]));
 
 describe("availability and pause field descriptors", () => {
-  it("change_tonight_availability: change is a select of the five kinds, times are time fields", () => {
+  it("change_tonight_availability: change is a select of the five kinds, each shows only its own fields", () => {
     const input = { change: "close_early", closeAt: "22:00", service: "Dinner" };
     const fields = fieldsOf("change_tonight_availability", input);
     expect(fields.find((f) => f.field === "change")?.options?.map((o) => o.value)).toEqual([
@@ -33,13 +33,19 @@ describe("availability and pause field descriptors", () => {
       "block_tables",
       "pacing",
     ]);
-    expect(kinds("change_tonight_availability", input)).toMatchObject({
+    expect(kinds("change_tonight_availability", input)).toEqual({
       change: "select",
       closeAt: "time",
+      service: "text",
+    });
+    expect(kinds("change_tonight_availability", { change: "block_tables" })).toEqual({
+      change: "select",
       from: "time",
       to: "time",
-      service: "text",
       tables: "tags",
+    });
+    expect(kinds("change_tonight_availability", { change: "pacing" })).toEqual({
+      change: "select",
       covers: "number",
     });
     expect(fields.find((f) => f.field === "closeAt")?.value).toBe("22:00");

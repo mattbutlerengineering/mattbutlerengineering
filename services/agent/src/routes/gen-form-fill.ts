@@ -9,6 +9,8 @@ import {
 } from "./gen-form-fill-tools.js";
 import { isTimeZone } from "./gen-onboarding-tools.js";
 import { agentApiOrigin } from "./gen-agent.js";
+import { weekdayIn } from "./gen-agent-prompt.js";
+import { todayIn } from "./gen-tool-support.js";
 // eslint-disable-next-line no-restricted-imports -- the lookups call the reservation API on behalf of the authenticated user
 import { createApiClient } from "@mbe/api-client";
 
@@ -92,7 +94,9 @@ function formGuide(form: string): { intro: string; rules: string[] } {
         "You help a restaurant manager fill in the first step of the Close form by chat. Be brief.",
       rules: [
         "- You set what is closed (venue, one service, or booking channels) and when (tonight, one date, a date range, or until they reopen). Dates are YYYY-MM-DD, today or later.",
-        "- You cannot set a start time, several dates, weekly repeats or a floor plan section; say so and point to the form's own options.",
+        "- Consecutive days ('Monday and Tuesday', 'Dec 24 to 26') are one date range: set when=range with `from` as the first day and `to` as the last. Only dates that are not next to each other are several dates.",
+        "- You cannot set a start time, several separate dates, weekly repeats or a floor plan section; say so and point to the form's own options.",
+        "- Put a reason the staff member gave ('for a private event') in `staffNote`, and in your reply name the date in plain words ('tomorrow, Monday Dec 7'), never only as YYYY-MM-DD.",
         "- Closing can cancel or move bookings, and the staff member decides that on the next step. Never confirm, press Next or Close, or say anything is closed; you only fill the first step.",
         "- Fill `guestMessage` or `staffNote` only from wording the staff member gave.",
       ],
@@ -147,11 +151,15 @@ function formFillSystemPrompt(parsed: GenFormFillBody): string {
     guide.intro,
     `Form: ${parsed.form}. Form now: ${draft || "(nothing yet)"}.`,
     parsed.date ? `Service day on the form: ${parsed.date}.` : "",
+    parsed.timeZone
+      ? `Today is ${weekdayIn(parsed.timeZone, new Date())}, ${todayIn(parsed.timeZone)} (${parsed.timeZone}).`
+      : "",
     parsed.timeZone ? `Venue time zone: ${parsed.timeZone}.` : "",
     tables ? `Tables (id=name): ${tables}.` : "",
     parsed.locale ? `Reply in the user's language (${parsed.locale}).` : "",
     "Rules:",
     `- Take values only from the staff member's own words, then call ${PROPOSE_FORM_PATCH_TOOL} for this form. Call it at most once per turn.`,
+    "- Resolve a weekday name ('Friday') to the next upcoming such day from today, never a past date; 'tomorrow' and 'tonight' likewise. Dates are YYYY-MM-DD.",
     "- Never invent a value. If the words leave a field unclear or missing, ask ONE short question instead of guessing.",
     "- Leave fields the staff member did not mention out of the patch; do not repeat values already in the form.",
     ...guide.rules,

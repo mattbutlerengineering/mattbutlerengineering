@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type * as AuthFastify from "@mbe/auth/fastify";
 import { buildApp } from "../app.js";
@@ -21,7 +21,9 @@ describe("handler fail-closed backstop when requireAuth leaves request.user unse
   let app: FastifyInstance;
   const originalEnv = process.env;
 
-  beforeEach(async () => {
+  // One app per file: both cases hit the same unauthenticated app with no
+  // per-test state to reset (see closures.test.ts for the same pattern).
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
@@ -32,7 +34,7 @@ describe("handler fail-closed backstop when requireAuth leaves request.user unse
     await app.ready();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
     process.env = originalEnv;
   });

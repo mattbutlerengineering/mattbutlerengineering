@@ -19,6 +19,21 @@ describe("buildAgentSystemPrompt", () => {
     expect(prompt).not.toContain("2026-10-25");
   });
 
+  it("limits the assistant to restaurant work and redirects anything else briefly", () => {
+    const prompt = buildAgentSystemPrompt({
+      venueId: "venue-1",
+      timeZone: "America/Los_Angeles",
+      now: NOW,
+      catalogPrompt: "CATALOG",
+    });
+    const scope = prompt.split("\n").find((line) => /Stay on the restaurant's work/.test(line));
+
+    expect(scope).toBeDefined();
+    expect(scope).toMatch(/reservations, tables, guests/);
+    expect(scope).toMatch(/one short sentence/);
+    expect(scope).toMatch(/no tool/i);
+  });
+
   it("tells the model the venue is already selected and never to ask for ids", () => {
     const prompt = buildAgentSystemPrompt({
       venueId: "venue-1",
@@ -179,6 +194,16 @@ describe("buildAgentSystemPrompt", () => {
     // Chat batch 13: prose bullets listed raw YYYY-MM-DD dates.
     it("asks for dates in plain words in the user's language, never as YYYY-MM-DD", () => {
       expect(prompt).toMatch(/dates in plain words[^.]*never[^.]*YYYY-MM-DD/i);
+    });
+
+    // #11183: replies ended after an empty card, or said "available" with no table, count or date.
+    it("requires one closing sentence that states the result with its numbers", () => {
+      expect(prompt).toMatch(/ending with one that states the result with its numbers/i);
+    });
+
+    // #11183: "(See the rendered menu above)" pointed at a panel instead of answering.
+    it("forbids pointing at a panel as above or below", () => {
+      expect(prompt).toMatch(/never[^.]*(above|below)/i);
     });
 
     // Chat batch 14 (es-MX): prose times came back as 24-hour "21:15".
