@@ -597,7 +597,11 @@ describe("runStaleHumanBlocked metrics", () => {
     await runStaleHumanBlocked({
       listOpenIssues: async () => [issue],
       applyLabel: async (n) => order.push(`label:${n}`),
-      recordMetric: async (row) => order.push(`metric:${row.issue}`),
+      // The end-of-pass marker row carries no `issue`; this test is about the
+      // per-issue ordering, which its own suite above covers separately.
+      recordMetric: async (row) => {
+        if (row.issue !== undefined) order.push(`metric:${row.issue}`);
+      },
       now: NOW,
     });
 
@@ -622,7 +626,7 @@ describe("runStaleHumanBlocked metrics", () => {
       now: NOW,
     });
 
-    expect(rows).toEqual([
+    expect(rows.filter((row) => !row.pass)).toEqual([
       {
         issue: 3277,
         last_human_touch_at: new Date(NOW - 40 * DAY).toISOString(),
@@ -723,5 +727,62 @@ describe("constants", () => {
     expect(ISSUE_JSON_FIELDS).toContain("state");
     expect(ISSUE_JSON_FIELDS).toContain("updatedAt");
     expect(ISSUE_JSON_FIELDS).toContain("labels");
+  });
+});
+
+/**
+ * A clean pass wrote nothing at all, so the read side could not tell three
+ * quiet weeks from a dead collector (mbe-weekly-retro, 2026-12-07: the newest
+ * `detected_at` was 22 days old after the 11-22, 11-29 and 12-06 passes each
+ * considered real candidates and found none stale). One marker row per
+ * completed pass dates the run itself.
+ */
+describe("runStaleHumanBlocked — clean-pass marker", () => {
+  const makeDeps = (issues) => ({
+    listOpenIssues: vi.fn(async () => issues),
+    applyLabel: vi.fn(async () => {}),
+  });
+
+  it("records a pass marker when no issue is stale", async () => {
+    const issues = [makeIssue({ number: 5001, createdAt: at(1 * DAY) })];
+    const deps = makeDeps(issues);
+    const recordMetric = vi.fn(async () => {});
+    const result = await runStaleHumanBlocked({ ...deps, now: NOW, recordMetric });
+
+    expect(result.stale).toEqual([]);
+    expect(recordMetric).toHaveBeenCalledTimes(1);
+    const row = recordMetric.mock.calls[0][0];
+    expect(row.pass).toBe(true);
+    expect(row.stale).toBe(0);
+    expect(row.considered).toBe(1);
+    expect(row.issue).toBeUndefined();
+    expect(Date.parse(row.detected_at)).toBe(NOW);
+  });
+
+  it("records the marker alongside the stale rows, never instead of them", async () => {
+    const issues = [
+      makeIssue({ number: 3322, createdAt: at(30 * DAY) }),
+      makeIssue({ number: 5001, createdAt: at(1 * DAY) }),
+    ];
+    const deps = makeDeps(issues);
+    const recordMetric = vi.fn(async () => {});
+    const result = await runStaleHumanBlocked({ ...deps, now: NOW, recordMetric });
+
+    expect(result.stale).toEqual([3322]);
+    const rows = recordMetric.mock.calls.map(([r]) => r);
+    expect(rows.filter((r) => r.issue === 3322)).toHaveLength(1);
+    const markers = rows.filter((r) => r.pass === true);
+    expect(markers).toHaveLength(1);
+    expect(markers[0].stale).toBe(1);
+    expect(markers[0].considered).toBe(2);
+  });
+
+  it("writes no marker on --dry-run, which is a read", async () => {
+    const issues = [makeIssue({ number: 5001, createdAt: at(1 * DAY) })];
+    const deps = makeDeps(issues);
+    const recordMetric = vi.fn(async () => {});
+    await runStaleHumanBlocked({ ...deps, now: NOW, recordMetric, dryRun: true });
+
+    expect(recordMetric).not.toHaveBeenCalled();
   });
 });
