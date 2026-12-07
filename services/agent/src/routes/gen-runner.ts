@@ -220,15 +220,22 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         toolChoice: jsonRender ? undefined : config.toolChoice,
         output: jsonRender ? Output.json() : undefined,
         stopWhen: stepCountIs(config.maxSteps),
-        // #11132: if every step so far was a silent read, the last step must answer
-        // in text (stepCountIs would otherwise end the run empty); after any visible
-        // step, leave it alone so a final write/propose call is not dropped.
+        // #11132/#11183: unless a step proposed a write/patch, the last step must answer
+        // in text (stepCountIs would otherwise end the run on panels or reads with no
+        // closing sentence); after a proposal, leave it alone so a final call is not dropped.
         prepareStep:
           config.maxSteps > 1 && !config.toolChoice
-            ? ({ stepNumber, steps }) =>
-                stepNumber === config.maxSteps - 1 && !steps.some(stepShowedOutput)
-                  ? { toolChoice: "none" as const }
-                  : undefined
+            ? ({ stepNumber, steps }) => {
+                if (stepNumber !== config.maxSteps - 1 || steps.some(stepShowedOutput)) {
+                  return undefined;
+                }
+                // Only proposals stay on offer: the model may still propose a write on
+                // this step or answer in text, but cannot spend it on reads or panels.
+                const proposalTools = Object.keys(tools).filter(isProposalTool);
+                return proposalTools.length > 0
+                  ? { activeTools: proposalTools }
+                  : { toolChoice: "none" as const };
+              }
             : undefined,
         maxOutputTokens: config.maxOutputTokens,
         providerOptions: genProviderOptions(config.provider ?? "anthropic"),
@@ -399,20 +406,20 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
   };
 }
 
-/** True when a finished step produced text or a write / patch / render call the user sees. */
+/**
+ * True when a finished step proposed a write or patch: its confirm bar is the turn's
+ * answer, so the last step must stay free to finish it. Panels (render calls) and an
+ * opening sentence are not an answer (#11183), so they do not count.
+ */
 function stepShowedOutput(step: {
-  readonly text: string;
   readonly toolCalls: ReadonlyArray<{ readonly toolName: string }>;
 }): boolean {
-  return (
-    step.text.trim() !== "" ||
-    step.toolCalls.some(
-      (call) =>
-        GEN_WRITE_TOOLS.has(call.toolName) ||
-        call.toolName === "render_component" ||
-        call.toolName in PATCH_TOOL_EVENTS
-    )
-  );
+  return step.toolCalls.some((call) => isProposalTool(call.toolName));
+}
+
+/** A write tool or a no-write patch tool: the calls whose result is a confirm bar or a patch. */
+function isProposalTool(toolName: string): boolean {
+  return GEN_WRITE_TOOLS.has(toolName) || toolName in PATCH_TOOL_EVENTS;
 }
 
 /** Catalog component names, for scrubbing one-hump calls like `Calendar(`. Test mocks may omit them. */
