@@ -30,12 +30,6 @@ export const DETECTOR_PERIOD_DAYS = 7;
 export const DEFAULT_TOLERANCE_DAYS = 2;
 
 /**
- * @param {{ rows: unknown, openIssues?: number[], nowMs: number, toleranceDays?: number }} input
- *   `rows` null/undefined means the file does not exist.
- * @returns {{ verdict: "fresh"|"clean"|"stale"|"empty"|"all-closed"|"missing", usable: boolean,
- *   detectedAt: string|null, ordered: object[], unknown: {issue:number, age:"unknown"}[] }}
- */
-/**
  * Pure: is this row a clean-pass marker rather than a stale-issue row?
  *
  * The detector appends one marker per completed pass (`pass: true`, no
@@ -48,6 +42,15 @@ export function isPassMarker(row) {
   return Boolean(row) && row.pass === true && row.issue === undefined;
 }
 
+/**
+ * @param {{ rows: unknown, openIssues?: number[], nowMs: number, toleranceDays?: number }} input
+ *   `rows` null/undefined means the file does not exist.
+ * @returns {{ verdict: "fresh"|"clean"|"stale"|"empty"|"all-closed"|"missing", usable: boolean,
+ *   detectedAt: string|null, ordered: object[], unknown: {issue:number, age:"unknown"}[],
+ *   considered?: number }}
+ *   `considered` is present only on the `clean` verdict: how many open
+ *   candidates the pass measured before finding none of them stale.
+ */
 export function classifyLatestBatch({
   rows,
   openIssues = [],
