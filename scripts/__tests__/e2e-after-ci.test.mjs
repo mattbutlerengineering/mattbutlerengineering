@@ -63,13 +63,21 @@ describe("e2e-after-ci.yml dispatcher", () => {
 describe("e2e-after-ci.yml exempt job (required Hospitality E2E status, #9834)", () => {
   const exempt = getJob(DISPATCHER, "exempt");
 
-  it("covers exactly the PRs the dispatcher skips: forks and Dependabot", () => {
-    expect(exempt.if).toContain("github.event.workflow_run.conclusion == 'success'");
-    expect(exempt.if).toContain("github.event.workflow_run.event == 'pull_request'");
-    expect(exempt.if).toContain(
-      "github.event.workflow_run.head_repository.full_name != github.repository"
+  it("covers exactly the PRs the dispatcher skips: forks, Dependabot, dispatched CI", () => {
+    expect(exempt.if.replace(/\s+/g, " ").trim()).toBe(
+      "github.event.workflow_run.conclusion == 'success' && " +
+        "(github.event.workflow_run.event == 'workflow_dispatch' || " +
+        "(github.event.workflow_run.event == 'pull_request' && " +
+        "(github.event.workflow_run.head_repository.full_name != github.repository || " +
+        "github.event.workflow_run.actor.login == 'dependabot[bot]')))"
     );
-    expect(exempt.if).toContain("github.event.workflow_run.actor.login == 'dependabot[bot]'");
+  });
+
+  it("never overwrites a Hospitality E2E status already on the SHA", () => {
+    const run = jobRunText(exempt);
+    expect(run).toContain("/commits/$HEAD_SHA/statuses");
+    expect(run.indexOf("exit 0")).toBeGreaterThan(-1);
+    expect(run.indexOf("exit 0")).toBeLessThan(run.indexOf("-X POST"));
   });
 
   it("publishes a success `Hospitality E2E` status on the head SHA", () => {
