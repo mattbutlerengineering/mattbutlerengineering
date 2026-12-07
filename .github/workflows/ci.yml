@@ -706,12 +706,14 @@ jobs:
         # (Pull and create vary by several seconds run to run, so read the
         # health wait, not the step total.)
         #
-        # Postgres itself is ready in 1.60s — the before-job's own container
-        # dump carries `2026-12-07 06:50:46.844 UTC [1] LOG: database system is
-        # ready to accept connections`, against `docker start` returning at
-        # 06:50:45.242. So the 14.50s was almost entirely waiting for
-        # permission to look: docker cannot run the first probe until one
-        # interval has elapsed.
+        # Postgres itself is ready in about a second. The before-job's own
+        # container dump carries `2026-12-07 06:50:46.844 UTC [1] LOG: database
+        # system is ready to accept connections` against the container first
+        # reporting `Up` at 06:50:45.242 — 1.60s. (Cite the pid 1 line, not the
+        # pid 48 one 0.5s earlier: that is initdb's temporary bootstrap server,
+        # not the real one.) The after-job reads 0.91s the same way. So almost
+        # all of the 14.50s was waiting for permission to look: docker cannot
+        # run the first probe until one interval has elapsed.
         #
         # Why 5s and not 2s. The runner polls `docker inspect` on its own
         # backoff, which quantises the health wait to roughly {0, 2.1, 6.3,

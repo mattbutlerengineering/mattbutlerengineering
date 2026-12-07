@@ -134,7 +134,9 @@ jobs:
         # within 5s instead of 10s. Measured on ci.yml's `build` job, whose
         # postgres service is byte-identical to this one: same job, same image,
         # health wait 14.50s at 10s/5 (job 146454310590) against 6.34s at 5s/10
-        # (job 146472364257), with postgres itself ready in 1.60s either way.
+        # (job 146472364257). Postgres itself was ready in about a second in
+        # both — 1.60s in the 10s/5 job, 0.91s in the 5s/10 one — so almost all
+        # of either wait was the probe interval, not startup.
         #
         # This job mounts TWO containers, so it waits on the slower of them and
         # takes the probe-granularity saving once, not twice. Its own first
