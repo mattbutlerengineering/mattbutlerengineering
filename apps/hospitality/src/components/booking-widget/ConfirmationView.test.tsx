@@ -52,6 +52,15 @@ vi.mock("@mattbutlerengineering/rialto", () => {
     }: { children?: React.ReactNode; as?: React.ElementType } & Record<string, unknown>) => (
       <Tag {...forwarded(props)}>{children}</Tag>
     ),
+    PaperTicket: ({ children, stub }: { children: React.ReactNode; stub: React.ReactNode }) => (
+      <div data-testid="paper-ticket">
+        <div>{children}</div>
+        <div data-testid="paper-ticket-stub">{stub}</div>
+      </div>
+    ),
+    PaperStamp: ({ children }: { children: React.ReactNode }) => (
+      <span data-testid="paper-stamp">{children}</span>
+    ),
     Stack: ({ children, ...props }: { children?: React.ReactNode } & Record<string, unknown>) => (
       <div {...forwarded(props)}>{children}</div>
     ),
@@ -132,6 +141,20 @@ describe("ConfirmationView", () => {
     render(<ConfirmationView reservation={makeReservation()} onNewBooking={mockOnNewBooking} />);
     // Last 8 chars of "res-abcd1234" uppercased = "BCD1234" ... actually "ABCD1234"
     expect(screen.getByText("ABCD1234")).toBeDefined();
+  });
+
+  it("hands over a stamped paper ticket with the confirmation number on its stub (#11273)", () => {
+    render(
+      <ConfirmationView
+        reservation={makeReservation()}
+        onNewBooking={mockOnNewBooking}
+        venueConfig={makeVenueConfig()}
+      />
+    );
+    const ticket = within(screen.getByTestId("paper-ticket"));
+    expect(ticket.getByText("The Rialto Grill")).toBeDefined();
+    expect(ticket.getByTestId("paper-stamp").textContent).toBe("Confirmed");
+    expect(screen.getByTestId("paper-ticket-stub").textContent).toContain("ABCD1234");
   });
 
   it("displays the reservation time in the venue's timezone, not the device's (#4976)", () => {

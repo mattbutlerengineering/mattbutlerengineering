@@ -2,8 +2,7 @@ import type { TimeSlot, BookingPaused } from "@mbe/types";
 import {
   Button,
   Alert,
-  Skeleton,
-  SkeletonGroup,
+  PaperLoader,
   EmptyState,
   Heading,
   Text,
@@ -55,7 +54,6 @@ export interface TimeSlotPickerProps {
   phone?: string;
 }
 
-const SKELETON_SLOT_COUNT = 8;
 /** How many nearby times a mid-booking closure offers (ux.md F9.5). */
 const MAX_ALTERNATIVES = 3;
 
@@ -143,13 +141,9 @@ export function TimeSlotPicker({
 
   if (isLoading) {
     return (
-      <SkeletonGroup className={styles.loadingContainer}>
-        <div className={styles.slotGrid}>
-          {Array.from({ length: SKELETON_SLOT_COUNT }, (_, i) => (
-            <Skeleton key={i} variant="rect" width="100%" height={38} />
-          ))}
-        </div>
-      </SkeletonGroup>
+      <div className={styles.loadingContainer}>
+        <PaperLoader aria-label={t("bookingWidget.timeSlot.loading")} size="lg" />
+      </div>
     );
   }
 

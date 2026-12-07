@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import { ApiClientError } from "@mbe/api-client";
 import { PartyInviteCard } from "./PartyInviteCard.js";
+import enUS from "../../i18n/catalogs/en-US.json";
 
 const createManagedInvite = vi.fn();
 const getManagedInviteSummary = vi.fn();
@@ -115,5 +116,14 @@ describe("PartyInviteCard", () => {
     );
     await waitFor(() => expect(getManagedInviteSummary).toHaveBeenCalled());
     expect((await axe(container, AXE_OPTIONS)).violations).toEqual([]);
+  });
+});
+
+describe("PartyInviteCard envelope", () => {
+  it("delivers the invite hint in an open envelope (#11273)", () => {
+    const { container } = render(<PartyInviteCard token="tok" />);
+    expect(container.querySelector('[data-open="true"]')?.textContent).toContain(
+      enUS.partyInvite.hint
+    );
   });
 });

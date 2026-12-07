@@ -1618,6 +1618,7 @@
       "dateHint": "Choisissez une date à partir d’aujourd’hui pour voir les heures disponibles."
     },
     "timeSlot": {
+      "loading": "Recherche des heures libres",
       "changeSearch": "← Changer la date ou le nombre de personnes",
       "noHoursStaffHeading": "Aucune heure habituelle définie",
       "noHoursStaffDescription": "Cet établissement n’a pas encore d’heures habituelles, donc les clients ne peuvent ni voir les disponibilités ni réserver une table.",
@@ -1684,6 +1685,7 @@
     "cancellationTerms_many": "Annulation gratuite jusqu’à {{count}} d’heures avant votre réservation. Ensuite, des frais de {{lateFeePercent}} % ({{lateFee}}) s’appliquent. Si vous ne vous présentez pas à votre réservation, des frais de non-présentation de {{noShowFeePercent}} % ({{noShowFee}}) s’appliquent.",
     "cancellationTerms_other": "Annulation gratuite jusqu’à {{count}} heures avant votre réservation. Ensuite, des frais de {{lateFeePercent}} % ({{lateFee}}) s’appliquent. Si vous ne vous présentez pas à votre réservation, des frais de non-présentation de {{noShowFeePercent}} % ({{noShowFee}}) s’appliquent.",
     "confirmation": {
+      "stamp": "Confirmée",
       "title": "Réservation confirmée!",
       "subtitle": "Au plaisir de vous accueillir.",
       "detailsTitle": "Détails de la réservation",

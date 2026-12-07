@@ -1582,6 +1582,7 @@
       "dateHint": "Choose a date from today onward to see available times."
     },
     "timeSlot": {
+      "loading": "Finding open times",
       "changeSearch": "← Change date or party size",
       "noHoursStaffHeading": "No regular hours set",
       "noHoursStaffDescription": "This venue doesn't have regular hours yet, so guests can't see availability or book a table.",
@@ -1646,6 +1647,7 @@
     "cancellationTerms_one": "Free cancellation up to {{count}} hour before your reservation. After that, a {{lateFeePercent}}% fee ({{lateFee}}) applies. If you don't show up for your reservation, a {{noShowFeePercent}}% no-show fee ({{noShowFee}}) applies.",
     "cancellationTerms_other": "Free cancellation up to {{count}} hours before your reservation. After that, a {{lateFeePercent}}% fee ({{lateFee}}) applies. If you don't show up for your reservation, a {{noShowFeePercent}}% no-show fee ({{noShowFee}}) applies.",
     "confirmation": {
+      "stamp": "Confirmed",
       "title": "Reservation Confirmed!",
       "subtitle": "We look forward to seeing you.",
       "detailsTitle": "Reservation Details",

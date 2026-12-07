@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Button, Text, Heading } from "@mattbutlerengineering/rialto";
+import { Button, PaperTicket, Text, Heading } from "@mattbutlerengineering/rialto";
 import type { WaitlistStatus } from "@mbe/types";
 import styles from "./WaitlistConfirmationView.module.css";
 
@@ -59,11 +59,14 @@ export function WaitlistConfirmationView({
     <div className={styles.container}>
       <Heading className={styles.heading}>{t("bookingWidget.waitlist.added")}</Heading>
 
-      <div className={styles.details}>
-        <div className={styles.positionCard}>
-          <Text className={styles.positionLabel}>{t("bookingWidget.waitlist.position")}</Text>
-          <Text className={styles.positionNumber}>#{position}</Text>
-        </div>
+      <PaperTicket
+        stub={
+          <div className={styles.positionCard}>
+            <Text className={styles.positionLabel}>{t("bookingWidget.waitlist.position")}</Text>
+            <Text className={styles.positionNumber}>#{position}</Text>
+          </div>
+        }
+      >
         <div className={styles.waitCard}>
           <Text className={styles.waitLabel}>{t("bookingWidget.waitlist.estimatedWait")}</Text>
           <Text className={styles.waitTime}>
@@ -72,7 +75,7 @@ export function WaitlistConfirmationView({
               : t("bookingWidget.waitlist.waitMinutes", { minutes: estimatedWaitMinutes })}
           </Text>
         </div>
-      </div>
+      </PaperTicket>
 
       <Text className={styles.smsNote}>{t("bookingWidget.waitlist.smsNote")}</Text>
 

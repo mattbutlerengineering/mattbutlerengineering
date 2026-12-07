@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Button, Stack, Text } from "@mattbutlerengineering/rialto";
+import { Button, PaperStamp, PaperTicket, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { Reservation, PublicVenueConfig } from "@mbe/types";
 import { useTranslation } from "react-i18next";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
@@ -65,31 +65,6 @@ export function ConfirmationView({
 
   return (
     <div className={styles.container}>
-      {/* Success icon with animation */}
-      <div className={styles.iconWrapper}>
-        <div className={styles.accentBurst} aria-hidden="true">
-          <Text className={styles.burstDot} />
-          <Text className={styles.burstDot} />
-          <Text className={styles.burstDot} />
-          <Text className={styles.burstDot} />
-        </div>
-        <svg
-          className={styles.icon}
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <path
-            className={styles.checkPath}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M5 13l4 4L19 7"
-          />
-        </svg>
-      </div>
-
       <div>
         <Text variant="display" as="h2" align="center">
           {t("bookingWidget.confirmation.title")}
@@ -99,20 +74,31 @@ export function ConfirmationView({
         </Text>
       </div>
 
+      {/* The keepsake: a stamped ticket that tears its stub */}
+      <PaperTicket
+        stub={
+          <Stack gap="xs" align="center">
+            <Text variant="caption" color="secondary">
+              {t("bookingWidget.confirmation.confirmationNumber")}
+            </Text>
+            <Text variant="body" mono>
+              {reservation.id.slice(-8).toUpperCase()}
+            </Text>
+          </Stack>
+        }
+      >
+        <Stack gap="sm" align="center">
+          {venueConfig && <Text variant="label">{venueConfig.name}</Text>}
+          <PaperStamp>{t("bookingWidget.confirmation.stamp")}</PaperStamp>
+        </Stack>
+      </PaperTicket>
+
       {/* Reservation details */}
       <div className={styles.detailsCard}>
         <Text variant="label" as="h3" className={styles.detailsTitle}>
           {t("bookingWidget.confirmation.detailsTitle")}
         </Text>
         <dl className={styles.detailsList}>
-          <div className={styles.detailRow}>
-            <Text variant="caption" color="secondary" as="dt">
-              {t("bookingWidget.confirmation.confirmationNumber")}
-            </Text>
-            <Text variant="caption" as="dd" mono>
-              {reservation.id.slice(-8).toUpperCase()}
-            </Text>
-          </div>
           <div className={styles.detailRow}>
             <Text variant="caption" color="secondary" as="dt">
               {t("bookingWidget.confirmation.date")}
