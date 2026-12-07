@@ -187,6 +187,34 @@ describe("createGenRunner", () => {
       );
     });
 
+    it("shows one resource_card when a tool returns the same card twice in a turn (#11183)", async () => {
+      const output = { changes: [{ change: "pacing", covers: 8 }], undoable: null };
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          { type: "tool-result", toolCallId: "c1", toolName: "list_tonight_changes", output },
+          { type: "tool-result", toolCallId: "c2", toolName: "list_tonight_changes", output },
+          {
+            type: "tool-result",
+            toolCallId: "c3",
+            toolName: "list_tonight_changes",
+            output: { changes: [{ change: "pacing", covers: 10 }], undoable: null },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "tonight?" }], {}, async (event) => {
+        events.push(event);
+      });
+
+      const cards = events.filter((e) => e.type === "resource_card");
+      expect(cards.map((c) => (c as { cardId: string }).cardId)).toEqual(["c1", "c3"]);
+      // Every call still reports its own status.
+      expect(events.filter((e) => e.type === "tool_status")).toHaveLength(3);
+    });
+
     it("marks a tool_status complete as failed when the tool result carries an error (#10895)", async () => {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([
@@ -483,6 +511,86 @@ describe("createGenRunner", () => {
       });
 
       expect(events.some((event) => event.type === "action_request")).toBe(false);
+    });
+  });
+
+  // #11178: "please confirm or cancel" with no card leaves staff nothing to click.
+  describe("a confirmation ask with no proposal card", () => {
+    const ASK = "I have prepared to mark the Pizza Rolls as sold out. Please confirm or cancel.";
+
+    async function runWith(parts: unknown[]): Promise<GenStreamEvent[]> {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable(parts),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "86 the Pizza Rolls" }], {}, async (event) => {
+        events.push(event);
+      });
+      return events;
+    }
+
+    const texts = (events: GenStreamEvent[]) =>
+      events.flatMap((e) => (e.type === "text" ? [e.content] : [])).join("");
+
+    it("tells staff to retry when the reply asks to confirm but no write was proposed", async () => {
+      const events = await runWith([{ type: "text-delta", text: ASK }]);
+      expect(texts(events)).toContain("Nothing was proposed");
+    });
+
+    it("tells staff to retry when the write call was invalid and dropped", async () => {
+      const events = await runWith([
+        {
+          type: "tool-call",
+          toolCallId: "c1",
+          toolName: "set_menu_item_availability",
+          input: { availability: "86" },
+          invalid: true,
+          error: new Error("bad availability"),
+        },
+        { type: "text-delta", text: "Done preparing that." },
+      ]);
+      expect(texts(events)).toContain("Nothing was proposed");
+    });
+
+    it("stays quiet when the write was proposed with a card", async () => {
+      const events = await runWith([
+        {
+          type: "tool-call",
+          toolCallId: "c2",
+          toolName: "set_menu_item_availability",
+          input: { menu: "Summer", item: "Pizza Rolls", availability: "sold_out" },
+        },
+        { type: "text-delta", text: ASK },
+      ]);
+      expect(events.some((e) => e.type === "action_request")).toBe(true);
+      expect(texts(events)).not.toContain("Nothing was proposed");
+    });
+
+    it("stays quiet when an invalid call was retried into a valid one", async () => {
+      const events = await runWith([
+        {
+          type: "tool-call",
+          toolCallId: "c3",
+          toolName: "set_menu_item_availability",
+          input: { availability: "86" },
+          invalid: true,
+          error: new Error("bad availability"),
+        },
+        {
+          type: "tool-call",
+          toolCallId: "c4",
+          toolName: "set_menu_item_availability",
+          input: { menu: "Summer", item: "Pizza Rolls", availability: "sold_out" },
+        },
+      ]);
+      expect(texts(events)).not.toContain("Nothing was proposed");
+    });
+
+    it("stays quiet for an ordinary reply", async () => {
+      const events = await runWith([{ type: "text-delta", text: "Tonight is quiet." }]);
+      expect(texts(events)).not.toContain("Nothing was proposed");
     });
   });
 
@@ -917,13 +1025,13 @@ describe("createGenRunner", () => {
     // #11132: stepCountIs(N) stops the loop after N steps. If every step ends in
     // a tool call (check_availability retries), the run emits no text and the
     // route answers with noOutputMessage. The last step must answer in text.
-    async function prepareStepOf(config: GenRunnerConfig) {
+    async function prepareStepOf(config: GenRunnerConfig, tools: Record<string, unknown> = {}) {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([]),
         usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
         providerMetadata: Promise.resolve({}),
       } as never);
-      await createGenRunner(config).run([{ role: "user", content: "hi" }], {}, async () => {});
+      await createGenRunner(config).run([{ role: "user", content: "hi" }], tools, async () => {});
       const call = vi.mocked(streamText).mock.calls[0]![0] as {
         prepareStep?: (o: { stepNumber: number; steps?: unknown[] }) => unknown;
       };
@@ -938,12 +1046,42 @@ describe("createGenRunner", () => {
       expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({ toolChoice: "none" });
     });
 
+    // #11183: panels (render calls) and an opening sentence are not an answer;
+    // a turn that ends on them closes with no written result.
+    it.each([
+      ["a render call", { text: "", toolCalls: [{ toolName: "render_component" }] }],
+      ["an opening sentence", { text: "Let me check.", toolCalls: [] }],
+    ])("still forces the closing text after %s", async (_label, step) => {
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
+      const steps = [readStep, step, readStep, readStep];
+      expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({ toolChoice: "none" });
+    });
+
+    // A first proposal may still land on the last step after panels, text and reads:
+    // the step keeps only write/patch tools, so it can propose or answer, not read.
+    it("keeps only write and patch tools on the final step, so a first proposal still goes through", async () => {
+      const tools = {
+        check_availability: {},
+        render_component: {},
+        modify_reservation: {},
+        propose_form_patch: {},
+      };
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 }, tools);
+      const steps = [
+        { text: "Let me look.", toolCalls: [{ toolName: "check_availability" }] },
+        { text: "", toolCalls: [{ toolName: "render_component" }] },
+        readStep,
+        readStep,
+      ];
+      expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({
+        activeTools: ["modify_reservation", "propose_form_patch"],
+      });
+    });
+
     it.each([
       ["a write call", { text: "", toolCalls: [{ toolName: "create_reservation" }] }],
       ["a form patch", { text: "", toolCalls: [{ toolName: "propose_form_patch" }] }],
-      ["a render call", { text: "", toolCalls: [{ toolName: "render_component" }] }],
-      ["text", { text: "Here you go.", toolCalls: [] }],
-    ])("leaves the final step alone after a visible step (%s)", async (_label, visible) => {
+    ])("leaves the final step alone after a proposal step (%s)", async (_label, visible) => {
       const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
       const steps = [readStep, visible, readStep, readStep];
       expect(prepareStep?.({ stepNumber: 4, steps })).toBeUndefined();

@@ -1,4 +1,5 @@
 import { Output, streamText, stepCountIs } from "ai";
+import { createDeadEndConfirmGuard, NOTHING_PROPOSED_NOTICE } from "./gen-dead-end-confirm.js";
 import type { ActionRequestEvent, ResourceCardEvent } from "@mbe/types";
 import { genLanguageModel, genProviderOptions, type GenProviderId } from "./gen-provider.js";
 // Permission policy sourced from agent-core — not duplicated here (security requirement)
@@ -221,15 +222,22 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         toolChoice: jsonRender ? undefined : config.toolChoice,
         output: jsonRender ? Output.json() : undefined,
         stopWhen: stepCountIs(config.maxSteps),
-        // #11132: if every step so far was a silent read, the last step must answer
-        // in text (stepCountIs would otherwise end the run empty); after any visible
-        // step, leave it alone so a final write/propose call is not dropped.
+        // #11132/#11183: unless a step proposed a write/patch, the last step must answer
+        // in text (stepCountIs would otherwise end the run on panels or reads with no
+        // closing sentence); after a proposal, leave it alone so a final call is not dropped.
         prepareStep:
           config.maxSteps > 1 && !config.toolChoice
-            ? ({ stepNumber, steps }) =>
-                stepNumber === config.maxSteps - 1 && !steps.some(stepShowedOutput)
-                  ? { toolChoice: "none" as const }
-                  : undefined
+            ? ({ stepNumber, steps }) => {
+                if (stepNumber !== config.maxSteps - 1 || steps.some(stepShowedOutput)) {
+                  return undefined;
+                }
+                // Only proposals stay on offer: the model may still propose a write on
+                // this step or answer in text, but cannot spend it on reads or panels.
+                const proposalTools = Object.keys(tools).filter(isProposalTool);
+                return proposalTools.length > 0
+                  ? { activeTools: proposalTools }
+                  : { toolChoice: "none" as const };
+              }
             : undefined,
         maxOutputTokens: config.maxOutputTokens,
         providerOptions: genProviderOptions(config.provider ?? "anthropic"),
@@ -250,14 +258,19 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       let trackingRender = false;
       // Inputs of this run's tool calls, to re-ask a write with its edited values.
       const callInputs = new Map<string, unknown>();
+      // Cards already shown this run, so an identical repeat read adds no second panel.
+      const shownCards = new Set<string>();
       // F36: a model that writes a component call as prose must not show it.
       const scrubber = createComponentCallScrubber({ knownNames: catalogComponentNames() });
       // F35: a later step must not restate a sentence an earlier step already showed.
       const restatements = createRestatementFilter();
       // F29: each step's text starts on its own paragraph.
       const joiner = createStepJoiner();
+      // #11178: a "confirm or cancel" reply with no proposal behind it.
+      const deadEnd = createDeadEndConfirmGuard();
       const emitText = async (clean: string) => {
         const content = joiner.push(clean);
+        deadEnd.text(content);
         if (content !== "") await onEvent({ type: "text", content });
       };
       // Gemini sometimes answers a forced call with several parallel calls that
@@ -306,6 +319,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           const already =
             trackingRender && event.toolName === "render_component" ? renderEmitted : 0;
           callInputs.set(event.toolCallId, event.input);
+          if (GEN_WRITE_TOOLS.has(event.toolName)) deadEnd.writeCall(event.invalid === true);
           await handleToolCall(event, onEvent, already, tools);
           if (event.toolName === "render_component") trackingRender = false;
         } else if (event.type === "tool-result") {
@@ -337,7 +351,10 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             });
           }
           const card = describeReadResult(event.toolName, event.output);
-          if (card) {
+          // #11183: a model that repeats a read shows the same panel again; one is enough.
+          const cardKey = card ? `${event.toolName}:${JSON.stringify(card)}` : undefined;
+          if (card && cardKey !== undefined && !shownCards.has(cardKey)) {
+            shownCards.add(cardKey);
             await onEvent({
               type: "resource_card",
               cardId: event.toolCallId,
@@ -380,6 +397,9 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         }
       }
       await emitText(restatements.push(scrubber.flush()) + restatements.flush());
+      if (deadEnd.deadEnded()) {
+        await onEvent({ type: "text", content: `\n\n${NOTHING_PROPOSED_NOTICE}` });
+      }
       // A tool call arrives whole or as a tool-error; JSON text can stop
       // mid-document on a stop other than `length`. The elements seen so far
       // must not pass (and be cached) as the whole tree. No text at all is
@@ -391,20 +411,20 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
   };
 }
 
-/** True when a finished step produced text or a write / patch / render call the user sees. */
+/**
+ * True when a finished step proposed a write or patch: its confirm bar is the turn's
+ * answer, so the last step must stay free to finish it. Panels (render calls) and an
+ * opening sentence are not an answer (#11183), so they do not count.
+ */
 function stepShowedOutput(step: {
-  readonly text: string;
   readonly toolCalls: ReadonlyArray<{ readonly toolName: string }>;
 }): boolean {
-  return (
-    step.text.trim() !== "" ||
-    step.toolCalls.some(
-      (call) =>
-        GEN_WRITE_TOOLS.has(call.toolName) ||
-        call.toolName === "render_component" ||
-        call.toolName in PATCH_TOOL_EVENTS
-    )
-  );
+  return step.toolCalls.some((call) => isProposalTool(call.toolName));
+}
+
+/** A write tool or a no-write patch tool: the calls whose result is a confirm bar or a patch. */
+function isProposalTool(toolName: string): boolean {
+  return GEN_WRITE_TOOLS.has(toolName) || toolName in PATCH_TOOL_EVENTS;
 }
 
 /** Catalog component names, for scrubbing one-hump calls like `Calendar(`. Test mocks may omit them. */

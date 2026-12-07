@@ -203,6 +203,7 @@ jobs:
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
 
       # The app's and both services' workspace dependencies, not just rialto.
       # `@mbe/types` resolves its runtime export condition to `dist/`, so
@@ -590,6 +591,7 @@ jobs:
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
 
       - name: Build rialto (styles export requires dist/)
         run: pnpm build --filter @mattbutlerengineering/rialto
@@ -676,6 +678,7 @@ jobs:
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
 
       - name: Build rialto (styles export requires dist/)
         run: pnpm build --filter @mattbutlerengineering/rialto

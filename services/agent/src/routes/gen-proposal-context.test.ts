@@ -44,6 +44,52 @@ describe("createProposalContext", () => {
     ]);
   });
 
+  describe("table prefill", () => {
+    const fit = (id: string, over: Record<string, unknown> = {}) => ({
+      id,
+      name: id,
+      tableNumber: null,
+      capacity: 4,
+      minCovers: 1,
+      maxCovers: null,
+      isActive: true,
+      status: "AVAILABLE",
+      ...over,
+    });
+
+    async function prefill(tool: string, input: Record<string, unknown>, tables: unknown[]) {
+      const api = makeApi();
+      api.tables.list.mockResolvedValue({ data: tables });
+      return (await contextFor(api)(tool, input))?.values?.["tableId"];
+    }
+
+    it("pre-picks the smallest free, active table that fits a booking", async () => {
+      const tables = [
+        fit("big", { capacity: 8 }),
+        fit("archived", { capacity: 2, isActive: false }),
+        fit("small", { capacity: 2 }),
+        fit("mid", { capacity: 4 }),
+      ];
+      expect(await prefill("create_reservation", { partySize: 2 }, tables)).toBe("small");
+    });
+
+    it("pre-picks a seatable table for a walk-in, skipping dirty ones", async () => {
+      const tables = [fit("dirty", { capacity: 2, status: "DIRTY" }), fit("ok", { capacity: 4 })];
+      expect(await prefill("seat_walk_in", { partySize: 3 }, tables)).toBe("ok");
+    });
+
+    it("keeps a table the model already chose", async () => {
+      const api = makeApi();
+      api.tables.list.mockResolvedValue({ data: [fit("a")] });
+      const context = await contextFor(api)("create_reservation", { partySize: 2, tableId: "z" });
+      expect(context?.values?.["tableId"]).toBeUndefined();
+    });
+
+    it("leaves the table unset when none fits", async () => {
+      expect(await prefill("seat_walk_in", { partySize: 9 }, [fit("a")])).toBeUndefined();
+    });
+  });
+
   it("offers tables by name or number for update_table_status and resolves the model's reference", async () => {
     const context = await contextFor(makeApi())("update_table_status", {
       table: "window",

@@ -9,6 +9,11 @@ export interface FieldConfig {
   readonly options?: Readonly<Record<string, string>>;
   /** A value the user cannot meaningfully change (a record id): shown as a select holding only itself. */
   readonly fixed?: boolean;
+  /**
+   * Shown only while `field` holds one of `values` in the proposal (a Tonight change's
+   * Close at belongs to "close early" alone). A field with an error always shows.
+   */
+  readonly appliesTo?: { readonly field: string; readonly values: readonly string[] };
 }
 
 /** What the server looked up for one proposal: table lists, a booking's own label, prefilled values. */
@@ -135,12 +140,32 @@ const WRITE_TOOL_FIELDS: FieldConfigs = {
   },
   change_tonight_availability: {
     change: { label: "Change", options: TONIGHT_CHANGE_OPTIONS },
-    closeAt: { kind: "time", label: "Close at" },
-    from: { kind: "time", label: "From" },
-    to: { kind: "time", label: "To" },
-    service: { label: "Service" },
-    tables: { kind: "tags", label: "Tables" },
-    covers: { kind: "number", label: "Covers per slot" },
+    closeAt: {
+      kind: "time",
+      label: "Close at",
+      appliesTo: { field: "change", values: ["close_early"] },
+    },
+    from: {
+      kind: "time",
+      label: "From",
+      appliesTo: { field: "change", values: ["stop_window", "block_tables"] },
+    },
+    to: {
+      kind: "time",
+      label: "To",
+      appliesTo: { field: "change", values: ["stop_window", "block_tables"] },
+    },
+    service: { label: "Service", appliesTo: { field: "change", values: ["close_early"] } },
+    tables: {
+      kind: "tags",
+      label: "Tables",
+      appliesTo: { field: "change", values: ["block_tables"] },
+    },
+    covers: {
+      kind: "number",
+      label: "Covers per slot",
+      appliesTo: { field: "change", values: ["pacing"] },
+    },
   },
   end_tonight_change: {
     change: { label: "Change to end", options: TONIGHT_CHANGE_OPTIONS },
@@ -267,6 +292,17 @@ export function describeFields(
     const value = context.values && field in context.values ? context.values[field] : values[field];
     const options = optionsOf(fieldConfig, value, context.options?.[field]);
     const error = errors[field];
+    const { appliesTo } = fieldConfig;
+    const driver = appliesTo ? values[appliesTo.field] : undefined;
+    // Unknown driver (not yet chosen): show the field rather than hide what may be needed.
+    if (
+      appliesTo &&
+      error === undefined &&
+      typeof driver === "string" &&
+      !appliesTo.values.includes(driver)
+    ) {
+      continue;
+    }
     fields.push({
       field,
       kind: fieldConfig.kind ?? (options ? "select" : inferKind(shape[field])),

@@ -141,6 +141,7 @@ jobs:
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
 
       # No separate marketing `vite build`: the visual config's webServer builds
       # its own frozen bundle into dist/visual and nothing reads dist (#10532).
@@ -304,6 +305,7 @@ jobs:
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
 
       # Every workspace package hospitality imports, not just rialto. `@mbe/types`
       # and `@mbe/api-client` resolve their runtime export condition to `dist/`, so

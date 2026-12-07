@@ -143,6 +143,20 @@ describe("createAgentTools", () => {
       });
     });
 
+    it("names the real reasons an online list can be empty and the tool that says which", async () => {
+      api.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+
+      const { note } = (await checkAvailability()) as { note: string };
+
+      expect(note).toMatch(/phone-only service/i);
+      expect(note).toMatch(/party.*larger.*online limit/i);
+      expect(note).toMatch(/no table.*seats/i);
+      expect(note).toMatch(/booking window/i);
+      expect(note).toMatch(/full or at the pacing limit/i);
+      expect(note).toMatch(/explain_availability/);
+      expect(note).toMatch(/do not say the day is full/i);
+    });
+
     it("reports availability unknown, never closed, on a 5xx", async () => {
       api.availability.getPublicAvailability.mockRejectedValue(
         new Error("503 Service Unavailable")
@@ -244,6 +258,48 @@ describe("createAgentTools", () => {
 
     beforeEach(() => {
       (api.availability as Record<string, unknown>).checkBooking = vi.fn();
+      api.venues.get.mockResolvedValue({ id: "v1", slug: "joes-bistro", settings: null });
+    });
+
+    it("sends the engine's estimated end, so the check and create_reservation judge one stay", async () => {
+      const checkBooking = vi.fn().mockResolvedValue({ kind: "ok" });
+      (api.availability as Record<string, unknown>).checkBooking = checkBooking;
+      api.venues.get.mockResolvedValue({
+        id: "v1",
+        settings: { durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 60 }] },
+      });
+
+      const result = await checkBookingTime();
+
+      expect(checkBooking).toHaveBeenCalledWith(
+        "v1",
+        expect.objectContaining({
+          start: "2026-10-30T02:00:00.000Z",
+          end: "2026-10-30T03:00:00.000Z",
+        })
+      );
+      expect(result).toMatchObject({
+        judged: { date: "2026-10-29", startTime: "19:00", endTime: "20:00" },
+      });
+    });
+
+    it("sends the end the user gave instead of an estimate", async () => {
+      const checkBooking = vi.fn().mockResolvedValue({ kind: "ok" });
+      (api.availability as Record<string, unknown>).checkBooking = checkBooking;
+
+      await checkBookingTime({ endTime: "21:30" });
+
+      expect(checkBooking).toHaveBeenCalledWith(
+        "v1",
+        expect.objectContaining({ end: "2026-10-30T04:30:00.000Z" })
+      );
+      expect(api.venues.get).not.toHaveBeenCalled();
+    });
+
+    it("reports unknown when the venue's duration rules can't be read", async () => {
+      api.venues.get.mockRejectedValue(problem(502));
+
+      expect(await checkBookingTime()).toMatchObject({ unknown: true });
     });
 
     it("asks the phone-channel gate, the one create_reservation is judged by", async () => {
@@ -254,13 +310,14 @@ describe("createAgentTools", () => {
 
       expect(checkBooking).toHaveBeenCalledWith("v1", {
         start: "2026-10-30T02:00:00.000Z",
+        end: "2026-10-30T03:15:00.000Z",
         partySize: 2,
         channel: "phone",
         tableId: "t1",
       });
       expect(result).toEqual({
         bookable: true,
-        judged: { date: "2026-10-29", startTime: "19:00" },
+        judged: { date: "2026-10-29", startTime: "19:00", endTime: "20:15" },
       });
     });
 
@@ -292,6 +349,21 @@ describe("createAgentTools", () => {
         note: expect.stringMatching(/staff override.*reservation form/i),
       });
       expect(JSON.stringify(result)).not.toMatch(/book anyway/i);
+    });
+
+    it("passes the soft-limit codes through and says what each one means", async () => {
+      (api.availability as Record<string, unknown>).checkBooking = vi.fn().mockResolvedValue({
+        kind: "soft",
+        limits: ["pacing", "after_last_seating"],
+        message: "Over the pacing limit",
+      });
+
+      const result = (await checkBookingTime()) as { limits: string[]; note: string };
+
+      expect(result.limits).toEqual(["pacing", "after_last_seating"]);
+      expect(result.note).toMatch(/pacing: .*covers/i);
+      expect(result.note).toMatch(/after_last_seating: .*last seating/i);
+      expect(result.note).not.toMatch(/party_size:/);
     });
 
     it.each([
@@ -779,6 +851,48 @@ describe("createAgentTools", () => {
         venueId: "v1",
       });
       expect(result).toEqual({ reservation: mockReservation });
+    });
+
+    it("ends the booking by the venue's duration rules when no end time is given", async () => {
+      api.reservations.create.mockResolvedValue({ id: "r1" });
+      api.venues.get.mockResolvedValue({
+        id: "v1",
+        settings: { durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 60 }] },
+      });
+      const input = {
+        guestName: "Smith",
+        date: "2026-05-18",
+        startTime: "19:00",
+        partySize: 2,
+        tableId: "t1",
+      };
+      const tools = createConfirmedTools("create_reservation", input);
+
+      await tools.create_reservation!.execute!(input, toolCtx);
+
+      expect(api.reservations.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          startTime: "2026-05-18T19:00:00.000Z",
+          endTime: "2026-05-18T20:00:00.000Z",
+        })
+      );
+    });
+
+    it("books nothing when the duration rules can't be read for a missing end time", async () => {
+      api.venues.get.mockRejectedValue(problem(502));
+      const input = {
+        guestName: "Smith",
+        date: "2026-05-18",
+        startTime: "19:00",
+        partySize: 2,
+        tableId: "t1",
+      };
+      const tools = createConfirmedTools("create_reservation", input);
+
+      const result = await tools.create_reservation!.execute!(input, toolCtx);
+
+      expect(api.reservations.create).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ error: expect.stringMatching(/nothing was booked/i) });
     });
 
     it("sends the exact body CreateReservationBodySchema accepts, in the venue's zone", async () => {
