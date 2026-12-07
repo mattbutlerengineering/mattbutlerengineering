@@ -1,18 +1,27 @@
 name: E2E After CI
 
-# Starts the advisory E2E suites (e2e.yml) only after a push's CI run, and so
+# Starts the E2E suites (e2e.yml) only after a push's CI run, and so
 # its `CI Gate`, has passed (#10025, parent #10009: PR CI p90 under 15 min).
 # Before this, e2e.yml started shards on every push and took runner slots the
 # required ci.yml jobs were queued for.
 #
 # Security: `workflow_run` workflows run from the DEFAULT branch with secrets
 # and a write token, so this one must never check out, build or run PR code.
-# It has no checkout and does one thing: `gh workflow run e2e.yml --ref <branch>`.
+# It has no checkout. Its `dispatch` job runs `gh workflow run e2e.yml --ref <branch>`.
 # e2e.yml then runs as a plain `workflow_dispatch` on that branch, the same
 # secrets context as a push to a branch in this repo. Fork PRs are skipped
 # (`head_repository` must be this repo): e2e.yml has no `pull_request` trigger,
 # so a fork PR gets no advisory E2E. Dependabot PRs are skipped too: the
 # Dependabot secret scope is empty here (#5623).
+#
+# The `exempt` job gives fork and Dependabot PRs a success `Hospitality E2E`
+# status, so that status can become required on main (#9834, pending the
+# Owner's branch-protection change in #11259) without blocking them.
+#
+# Only `pull_request` CI runs are handled here. A CI run dispatched by
+# `GITHUB_TOKEN` (automation PRs such as changeset-release, drift-fix, revert)
+# fires no `workflow_run` at all, so ci.yml's own `e2e-dispatch` job starts
+# E2E for every dispatched CI run instead.
 #
 # No job here waits for CI: the trigger fires when CI has already completed.
 
@@ -56,3 +65,41 @@ jobs:
             # rebased. Warn rather than add a red check.
             echo "::warning::Could not dispatch e2e.yml on $HEAD_BRANCH. Its e2e.yml may predate the dispatch inputs; rebase onto main."
           fi
+
+  # `Hospitality E2E` is to become a required status on main (#9834; the
+  # Owner's branch-protection change is #11259). Fork and Dependabot PRs are
+  # never dispatched above (no secrets), so without this job a required status
+  # would stay missing and they could never merge. They get a success status
+  # that says E2E did not run. Statuses attach to a SHA, so if that SHA already
+  # has a `Hospitality E2E` status (say, a failure) this posts nothing rather
+  # than mask it. `statuses: write` includes the read the lookup needs. No
+  # checkout: the API calls read only the head SHA, passed through env.
+  exempt:
+    name: Publish exempt Hospitality E2E status
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      (github.event.workflow_run.head_repository.full_name != github.repository ||
+      github.event.workflow_run.actor.login == 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Publish Hospitality E2E exempt status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          EXISTING=$(gh api --paginate "/repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" \
+            --jq '.[] | select(.context == "Hospitality E2E") | .state')
+          if [ -n "$EXISTING" ]; then
+            echo "Hospitality E2E status already on $HEAD_SHA; posting nothing."
+            exit 0
+          fi
+          gh api -X POST "/repos/$REPO/statuses/$HEAD_SHA" \
+            -f state=success \
+            -f context="Hospitality E2E" \
+            -f description="Hospitality E2E skipped: fork or Dependabot PR has no secrets"

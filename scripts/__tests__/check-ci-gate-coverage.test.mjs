@@ -228,9 +228,10 @@ describe("the real repository ci.yml", () => {
     expect(extractJobNeeds(content, "ci-gate")).toContain("a11y-attribution");
   });
 
-  it("report-health is the only advisory job, and it names a reason", () => {
-    expect(Object.keys(ADVISORY_JOBS)).toEqual(["report-health"]);
+  it("report-health and e2e-dispatch are the only advisory jobs, each with a reason", () => {
+    expect(Object.keys(ADVISORY_JOBS)).toEqual(["report-health", "e2e-dispatch"]);
     expect(ADVISORY_JOBS["report-health"]).toBeTruthy();
+    expect(ADVISORY_JOBS["e2e-dispatch"]).toBeTruthy();
   });
 });
 
