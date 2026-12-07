@@ -145,7 +145,7 @@ export function HomePage() {
           />
         )}
 
-        {isLoading ? <StatsLoading /> : <StatRow stats={stats} />}
+        {isLoading ? <StatsLoading /> : !loadFailure && <StatRow stats={stats} />}
 
         <div className={styles.actionsRow}>
           <Button variant="secondary" size="sm" onClick={() => navigate("/timeline?walkin=true")}>
@@ -167,7 +167,7 @@ export function HomePage() {
         </div>
 
         <div className={styles.contentGrid}>
-          <ReservationList reservations={reservations} isLoading={isLoading} />
+          {!loadFailure && <ReservationList reservations={reservations} isLoading={isLoading} />}
           <ActivityFeed events={feedEvents} isConnected={isConnected} />
         </div>
 
@@ -185,7 +185,7 @@ export function HomePage() {
           {sendWinBackFailure && (
             <ErrorRetryBanner title={sendWinBackFailure.title} error={sendWinBackFailure.detail} />
           )}
-          {!isLoading && (
+          {!isLoading && !loadFailure && (
             <DepositExposureWidget
               depositAtRiskCount={stats.depositAtRiskCount}
               noShowExposureCents={stats.noShowExposureCents}
