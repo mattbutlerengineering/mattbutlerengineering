@@ -25,6 +25,11 @@ describe("createGuestFormSchema", () => {
     const result = createGuestFormSchema(t).safeParse({ ...valid, name: "" });
     expect(result.error?.issues[0]?.message).toBe("crm.drawer.nameRequired");
   });
+
+  it("rejects a punctuation-heavy phone with only one digit", () => {
+    const result = createGuestFormSchema(t).safeParse({ ...valid, phone: "-------1" });
+    expect(result.success).toBe(false);
+  });
 });
 
 describe("DIETARY_RESTRICTION_OPTIONS", () => {

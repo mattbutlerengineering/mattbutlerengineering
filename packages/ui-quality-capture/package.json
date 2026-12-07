@@ -19,11 +19,11 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.65.1"
+    "@axe-core/playwright": "^4.14.1"
   },
   "devDependencies": {
     "@mbe/config": "workspace:*",
+    "@playwright/test": "^1.65.2",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "typescript": "catalog:",

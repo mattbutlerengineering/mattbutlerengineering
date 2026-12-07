@@ -15,6 +15,7 @@ const job = getJob(CI, "e2e-dispatch");
 
 const FAKE_GH = `#!/usr/bin/env bash
 echo "$*" >> "$GH_LOG"
+[ "$1" = "workflow" ] && exit 0
 filter=""
 path=""
 method=GET
@@ -40,7 +41,7 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function runStep(name, env) {
+function runStep(name, env, fromJob = job) {
   const dir = mkdtempSync(join(tmpdir(), "e2e-dispatch-"));
   dirs.push(dir);
   const gh = join(dir, "gh");
@@ -50,7 +51,7 @@ function runStep(name, env) {
   const output = join(dir, "output");
   writeFileSync(log, "");
   writeFileSync(output, "");
-  execFileSync("bash", ["-e", "-c", getStep(job, name).run], {
+  execFileSync("bash", ["-e", "-c", getStep(fromJob, name).run], {
     env: {
       PATH: `${dir}:${process.env.PATH}`,
       GH_LOG: log,
@@ -83,6 +84,36 @@ describe("a late dispatched CI run on an older SHA (#11272 case 2)", () => {
 
   it("compares against the SHA this run executed", () => {
     expect(getStep(job, "Find the open PR into main").env.HEAD_SHA).toBe("${{ github.sha }}");
+  });
+});
+
+describe("a re-run of an old pull_request CI run (#11280)", () => {
+  const afterCi = getJob(loadWorkflow("e2e-after-ci.yml"), "dispatch");
+  const STEP = "Dispatch e2e.yml on the PR branch";
+  const calls = (pulls) =>
+    runStep(
+      STEP,
+      { HEAD_BRANCH: "feature", HEAD_SHA: "new", PR_NUMBER: "7", PULLS: JSON.stringify(pulls) },
+      afterCi
+    ).calls;
+
+  it("dispatches when the run's SHA is still the PR head", () => {
+    expect(calls([{ number: 7, head: { sha: "new" } }])).toContain("workflow run e2e.yml");
+  });
+
+  it("dispatches nothing when the PR head has moved", () => {
+    expect(calls([{ number: 7, head: { sha: "newer" } }])).not.toContain("workflow run");
+  });
+
+  it("dispatches nothing when the branch has no open PR", () => {
+    expect(calls([])).not.toContain("workflow run");
+  });
+
+  it("looks up open PRs by this repo's branch, whatever the base", () => {
+    const found = calls([]);
+    expect(found).toContain("state=open -f head=owner:feature");
+    expect(found).not.toContain("base=");
+    expect(getStep(afterCi, STEP).env.OWNER).toBe("${{ github.repository_owner }}");
   });
 });
 
