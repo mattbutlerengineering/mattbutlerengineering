@@ -10,7 +10,7 @@ import {
   useChatSuggestions,
   useDescribeChatAction,
 } from "../constants/copilotContext.js";
-import { useChatStorageKey } from "../constants/chatStorageKey.js";
+import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";

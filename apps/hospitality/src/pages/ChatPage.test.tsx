@@ -14,7 +14,7 @@ vi.mock("../constants/copilotContext.js", () => ({
   useDescribeChatAction: () => () => ({ title: "", details: [] }),
 }));
 
-vi.mock("../constants/chatStorageKey.js", () => ({
+vi.mock("../hooks/useChatStorageKey.js", () => ({
   useChatStorageKey: () => "mbe-hospitality-chat:auth0|u1:venue-1",
 }));
 

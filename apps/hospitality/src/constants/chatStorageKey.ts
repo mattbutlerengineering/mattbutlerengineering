@@ -1,10 +1,10 @@
-import { useAuth } from "@mbe/auth/react";
-import { useVenue } from "../contexts/VenueContext.js";
-
 /**
  * Where the staff chat keeps its conversation for the life of the tab. One
  * conversation per signed-in user and venue: the drawer and the /chat page use
  * the same key, so they show the same conversation.
+ *
+ * No hooks here: the sign-out screen imports this file, and it loads before the
+ * signed-in app, so venue and auth hooks must stay out of its import graph (#9976).
  */
 
 const PREFIX = "mbe-hospitality-chat:";
@@ -14,12 +14,6 @@ export function chatStorageKey(
   venueId: string | undefined
 ): string | undefined {
   return userId && venueId ? `${PREFIX}${userId}:${venueId}` : undefined;
-}
-
-export function useChatStorageKey(): string | undefined {
-  const { user } = useAuth();
-  const { selectedVenue } = useVenue();
-  return chatStorageKey(user?.id, selectedVenue?.id);
 }
 
 function storedChatKeys(): string[] {
