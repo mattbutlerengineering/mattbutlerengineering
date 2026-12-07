@@ -129,11 +129,20 @@ jobs:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
           POSTGRES_DB: test
+        # #10009: interval 5s / retries 10 rather than 10s / 5 — same 50s
+        # deadline for a slow container, but the runner notices a ready one
+        # within 5s instead of 10s. Measured on ci.yml's `build` job, which
+        # shares this postgres:15 shape: `Initialize containers` p50 21s at
+        # 10s/5 against backup-verify.yml's p50 13s at 5s/10. This workflow's
+        # own saving was not measured (it is not a PR `ci.yml` job), but the
+        # mechanism is the same and matching the other two postgres services
+        # keeps the three from drifting. Pinned by
+        # scripts/__tests__/ci-service-health-probe.test.mjs.
         options: >-
           --health-cmd pg_isready
-          --health-interval 10s
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
         ports:
           - 5432:5432
 
@@ -144,11 +153,14 @@ jobs:
       # and ioredis retries :6379 forever, flooding the event loop (issue #3309).
       redis:
         image: redis:7
+        # Same 5s/10 as the postgres service above, for the same reason and
+        # with the same unchanged 50s deadline (#10009). Redis is ready far
+        # faster than postgres, so the 10s interval was pure waiting.
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 10s
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
         ports:
           - 6379:6379
 
