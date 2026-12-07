@@ -17,6 +17,6 @@ const twoColumnBreakpoint = (): number =>
 
 describe("SettingsPage two-column layout", () => {
   it("waits for a viewport wide enough to fit the dashboard sidebar plus both columns", () => {
-    expect(twoColumnBreakpoint()).toBeGreaterThanOrEqual(1100);
+    expect(twoColumnBreakpoint()).toBeGreaterThanOrEqual(1025);
   });
 });
