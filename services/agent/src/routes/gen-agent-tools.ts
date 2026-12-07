@@ -532,7 +532,8 @@ export function createAgentTools(
         if (!venueId) return NO_VENUE;
         log.info({ venueId }, "get_table_status tool called");
         try {
-          const result = await api.tables.list({ venueId, limit: TABLES_LIMIT });
+          // Bookable tables only: an archived plan's tables stay in the unfiltered list (#11181).
+          const result = await api.tables.list({ venueId, limit: TABLES_LIMIT, activeOnly: true });
           return { tables: result.data };
         } catch (err) {
           log.error({ err, venueId }, "get_table_status failed");

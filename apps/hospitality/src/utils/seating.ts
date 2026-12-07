@@ -26,11 +26,16 @@ export function canSeat(
   return isSeatableStatus(reservation) && (table === undefined || tableAcceptsParty(table));
 }
 
-/** Tables the party can be sat at now and that are big enough, smallest fit first. */
+/**
+ * Tables the party can be sat at now and that are big enough, smallest fit first. Inactive tables
+ * (an archived floor plan's, renamed "<name> (archived)") are never offered (#11181).
+ */
 export function tablesThatFit<
-  T extends Pick<Table, "status" | "capacity" | "minCovers" | "maxCovers">,
+  T extends Pick<Table, "status" | "capacity" | "minCovers" | "maxCovers" | "isActive">,
 >(tables: readonly T[], partySize: number): T[] {
   return tables
-    .filter((table) => tableAcceptsParty(table) && partyFitsTable(table, partySize))
+    .filter(
+      (table) => table.isActive && tableAcceptsParty(table) && partyFitsTable(table, partySize)
+    )
     .sort((a, b) => a.capacity - b.capacity);
 }
