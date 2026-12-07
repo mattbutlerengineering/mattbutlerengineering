@@ -317,8 +317,11 @@ export function reviewCoverage(windowPrs, windowRows) {
   const gatablePrs = windowPrs.filter((pr) => extractClosedIssue(pr.body) != null);
   const gatablePrNumbers = new Set(gatablePrs.map((pr) => pr.number));
   const gatableRows = windowRows.filter((r) => gatablePrNumbers.has(r.pr_number));
-  const reviewed = gatableRows.filter((r) => REAL_VERDICTS.has(r.reviewer_verdict)).length;
-  const unmeasured = gatableRows.filter(isUnmeasuredVerdictRow).length;
+  // Distinct PRs, not rows: a batch PR closing several issues writes one row
+  // per issue and must count once (#11231).
+  const distinctPrs = (rows) => new Set(rows.map((r) => r.pr_number)).size;
+  const reviewed = distinctPrs(gatableRows.filter((r) => REAL_VERDICTS.has(r.reviewer_verdict)));
+  const unmeasured = distinctPrs(gatableRows.filter(isUnmeasuredVerdictRow));
   const denominator = gatablePrs.length;
   const share = denominator === 0 ? null : Math.round((unmeasured / denominator) * 1000) / 1000;
   if (denominator === 0) return { coverage: null, n: 0, unmeasured, share };
