@@ -107,12 +107,41 @@ jobs:
           node-version: 22
           cache: "pnpm"
 
-      - name: Install and build
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Without these two the job compiled the app's whole workspace closure
+      # from cold on every run, and no cache could have helped it: the build
+      # was `pnpm --filter "$PKG..." build`, pnpm's own recursive runner, which
+      # never consults turbo. Routing the same closure through turbo
+      # (`pnpm build` is `turbo run build`) and restoring the entry `ci.yml`
+      # saves replays every unchanged package. The exact key never matches here
+      # (it carries `github.sha`), so the `restore-keys` prefix is what makes
+      # it hit. Keyed on task inputs and on turbo's declared `VITE_*`/`PUBLIC_*`
+      # env, so a package the diff changed still rebuilds, and `turbo.json`'s
+      # `build` declares `dist/**` as an output, so a replayed task still
+      # materialises the bundle `wrangler deploy --no-bundle` uploads. Measured
+      # on a 4-vCPU box: hospitality's closure 61.0s cold, 40.1s with the app's
+      # own source changed, 1.0s with it unchanged; marketing 36.3 → 17.9s;
+      # rialto-web 44.4 → 22.7s. Same root cause #10603 fixed in `e2e.yml` and
+      # #10606 in the visual and screenshot jobs. Pinned by
+      # scripts/__tests__/preview-deploy-turbo-cache.test.mjs. Refs #10009.
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+
+      - name: Restore turbo local cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
+
+      - name: Build the app and its workspace closure
         env:
           PKG: ${{ matrix.package }}
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm --filter "$PKG..." build
+        run: pnpm build --filter "$PKG..."
 
       - name: Deploy preview Worker
         id: deploy
