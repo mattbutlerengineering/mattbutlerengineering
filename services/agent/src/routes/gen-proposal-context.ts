@@ -24,20 +24,21 @@ const TABLE_REF_FIELDS: Readonly<Record<string, string>> = {
   update_table_status: "table",
   seat_reservation: "table",
 };
-/** Tools that act on one existing booking. */
-const BOOKING_TOOLS: ReadonlySet<string> = new Set([
+/**
+ * Tools that act on one existing booking. Their card is withheld when `reservationId`
+ * names no booking here (#11213, #11220).
+ */
+export const BOOKING_TOOLS: ReadonlySet<string> = new Set([
   "modify_reservation",
   "cancel_reservation",
   "seat_reservation",
   "mark_no_show",
 ]);
 
-/** Tools whose card is withheld when `reservationId` names no booking here (#11213). */
-export const REJECTABLE_PROPOSALS: ReadonlySet<string> = new Set(["modify_reservation"]);
 /** The API's answers for an id naming no booking: a non-admin gets 403, not 404. */
 const NOT_A_BOOKING_STATUSES: ReadonlySet<number> = new Set([403, 404]);
 const NOT_A_BOOKING =
-  "No saved booking has that reservationId (it may be a table id), so nothing was proposed. To change a saved booking, find it with lookup_reservation and use its id. A proposal the user has not confirmed is not saved: call the tool that proposed it (such as create_reservation) again with the new values.";
+  "No saved booking has that reservationId (it may be a table id), so nothing was proposed. For a saved booking, find it with lookup_reservation and use its id. A proposal the user has not confirmed is not saved, so there is nothing to cancel; to change it, call the tool that proposed it (such as create_reservation) again with the new values.";
 
 type Booking = Awaited<ReturnType<ApiClient["reservations"]["get"]>>;
 
@@ -206,22 +207,15 @@ export function createProposalContext(
       if (picked) values = { ...values, [idField]: picked.id };
     }
 
-    const reservationId = input["reservationId"];
-    const found =
-      isBookingTool && typeof reservationId === "string"
-        ? await lookUpBooking(api, venueId, reservationId)
-        : undefined;
-    if (
-      found &&
-      "error" in found &&
-      REJECTABLE_PROPOSALS.has(toolName) &&
-      toolName !== confirmedTool
-    ) {
+    // A missing id (optional on a cancel) is no booking either.
+    const reservationId = typeof input["reservationId"] === "string" ? input["reservationId"] : "";
+    const found = isBookingTool ? await lookUpBooking(api, venueId, reservationId) : undefined;
+    if (found && "error" in found && toolName !== confirmedTool) {
       return { rejected: found.error };
     }
     if (found && "reservation" in found) {
       options["reservationId"] = [
-        { value: String(reservationId), label: bookingLabel(found.reservation, timeZone) },
+        { value: reservationId, label: bookingLabel(found.reservation, timeZone) },
       ];
       if (toolName === "modify_reservation") {
         values = { ...values, ...absentFrom(input, bookingValues(found.reservation, timeZone)) };

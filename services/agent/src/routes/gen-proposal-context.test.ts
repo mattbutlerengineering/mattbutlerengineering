@@ -128,15 +128,6 @@ describe("createProposalContext", () => {
     expect(context?.values).not.toHaveProperty("startTime");
   });
 
-  it("gives another venue's booking no label and no prefill", async () => {
-    const context = await contextFor(makeApi({ ...RESERVATION, venueId: "v2" }))(
-      "cancel_reservation",
-      { reservationId: "r1" }
-    );
-    expect(context?.options?.["reservationId"]).toBeUndefined();
-    expect(context?.values).toBeUndefined();
-  });
-
   it("survives a failed lookup: the proposal still shows, unlabelled", async () => {
     const context = await contextFor(makeApi(new Error("down")))("mark_no_show", {
       reservationId: "r1",
@@ -183,6 +174,35 @@ describe("createProposalContext", () => {
       const context = await describeProposal("modify_reservation", { reservationId: "t2" });
       expect(context?.rejected).toBeUndefined();
     });
+  });
+
+  // #11220: the other tools that act on one booking get the same check.
+  describe.each(["cancel_reservation", "seat_reservation", "mark_no_show"])(
+    "%s of something that is not this venue's booking",
+    (tool) => {
+      const propose = (api: ReturnType<typeof makeApi>) =>
+        contextFor(api)(tool, { reservationId: "t2" });
+
+      it("rejects an unknown id", async () => {
+        const error = Object.assign(new Error("refused"), { problemDetails: { status: 403 } });
+        expect((await propose(makeApi(error)))?.rejected).toContain("lookup_reservation");
+      });
+
+      it("rejects another venue's booking", async () => {
+        const context = await propose(makeApi({ ...RESERVATION, venueId: "v2" }));
+        expect(context?.rejected).toContain("this venue");
+      });
+
+      it("keeps the proposal when the lookup itself fails", async () => {
+        expect((await propose(makeApi(new Error("down"))))?.rejected).toBeUndefined();
+      });
+    }
+  );
+
+  // cancel_reservation's id is optional, and its write refuses a call without one.
+  it("rejects a cancel that names a guest but no booking", async () => {
+    const context = await contextFor(makeApi())("cancel_reservation", { guestName: "Okafor" });
+    expect(context?.rejected).toContain("lookup_reservation");
   });
 
   it("has nothing to add for a tool it does not know", async () => {

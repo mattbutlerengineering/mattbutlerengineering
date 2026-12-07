@@ -1060,6 +1060,24 @@ describe("createAgentTools", () => {
       expect(api.reservations.update).not.toHaveBeenCalled();
     });
 
+    it.each(["cancel_reservation", "seat_reservation", "mark_no_show"])(
+      "tells the model why %s of a table id gets no confirmation (#11220)",
+      async (name) => {
+        api.reservations.get.mockRejectedValue(
+          Object.assign(new Error("refused"), { problemDetails: { status: 404 } })
+        );
+        api.tables.list.mockResolvedValue({ data: [] });
+        const tools = createAgentTools(log, api as never, { venueId: "v1" });
+
+        const result = await tools[name]!.execute!({ reservationId: "t1" }, toolCtx);
+
+        expect(result).toEqual({
+          proposalRejected: true,
+          error: expect.stringContaining("lookup_reservation"),
+        });
+      }
+    );
+
     it("still holds a real booking's modify for confirmation", async () => {
       api.tables.list.mockResolvedValue({ data: [] });
       const tools = createAgentTools(log, api as never, { venueId: "v1" });

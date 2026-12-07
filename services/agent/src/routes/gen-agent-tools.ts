@@ -8,7 +8,7 @@ import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
 import { fieldErrorsOf } from "./gen-field-descriptors.js";
 import {
-  REJECTABLE_PROPOSALS,
+  BOOKING_TOOLS,
   createProposalContext,
   withProposalContext,
   type DescribeProposal,
@@ -395,7 +395,7 @@ function gateWriteTools(
       execute: async (input: never, ctx: never) => {
         if (confirmedAction?.toolName !== name) {
           // A rejected proposal has no card (gen-runner), so the model is told why instead.
-          const rejected = REJECTABLE_PROPOSALS.has(name)
+          const rejected = BOOKING_TOOLS.has(name)
             ? (await describeProposal(name, input))?.rejected
             : undefined;
           if (rejected) {
