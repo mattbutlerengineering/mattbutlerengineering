@@ -2,6 +2,7 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
+import { estimateDuration } from "@mbe/availability";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 
 const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
@@ -233,6 +234,24 @@ function reservationWindow(
   return end ? { start, end } : undefined;
 }
 
+const MS_PER_MINUTE = 60_000;
+
+/**
+ * The booking's end when the user gave none: start plus the venue's own stay length for the
+ * party (its duration rules, else the engine's defaults). The availability check and the
+ * booking both use it, so they judge the same stay.
+ */
+async function estimatedEnd(
+  api: ApiClient,
+  venueId: string,
+  start: string,
+  partySize: number
+): Promise<string> {
+  const venue = await api.venues.get(venueId);
+  const minutes = estimateDuration(partySize, venue.settings);
+  return new Date(Date.parse(start) + minutes * MS_PER_MINUTE).toISOString();
+}
+
 /** Only a 422 gate refusal or 409 conflict is a final venue answer; anything else is an error to report. */
 const FINAL_REFUSAL_STATUSES: ReadonlySet<number> = new Set([409, 422]);
 
@@ -257,7 +276,7 @@ type BookingVerdict = Awaited<ReturnType<ApiClient["availability"]["checkBooking
 /** The phone-channel verdict as a tool result the model can state truthfully, echoing what was judged. */
 function bookingVerdictResult(
   verdict: BookingVerdict,
-  judged: { readonly date: string; readonly startTime: string }
+  judged: { readonly date: string; readonly startTime: string; readonly endTime: string }
 ) {
   if (verdict.kind === "ok") return { bookable: true, judged } as const;
   if (verdict.kind === "soft") {
@@ -435,23 +454,36 @@ export function createAgentTools(
         date: z.string().describe("Date in YYYY-MM-DD format"),
         startTime: z.string().describe("Start time in HH:MM format, venue-local"),
         partySize: z.number().describe("Number of guests"),
+        endTime: z
+          .string()
+          .optional()
+          .describe(
+            "End time in HH:MM format; omit it and the venue's stay length for this party size applies"
+          ),
         tableId: z.string().optional().describe("Table ID to check; omit to ask if any is free"),
       }),
-      execute: async ({ date, startTime, partySize, tableId }) => {
+      execute: async ({ date, startTime, endTime, partySize, tableId }) => {
         if (!venueId) return NO_VENUE;
         log.info({ venueId, date, startTime, partySize }, "check_booking_time tool called");
         const start = localToInstant(date, startTime, timeZone);
-        if (!start) {
+        const given = endTime ? reservationWindow(date, startTime, endTime, timeZone) : undefined;
+        if (!start || (endTime && !given)) {
           return { rejected: true, error: UNREADABLE_TIME };
         }
         try {
+          const end = given?.end ?? (await estimatedEnd(api, venueId, start, partySize));
           const verdict = await api.availability.checkBooking(venueId, {
             start,
+            end,
             partySize,
             channel: "phone",
             ...(tableId ? { tableId } : {}),
           });
-          return bookingVerdictResult(verdict, { date, startTime });
+          return bookingVerdictResult(verdict, {
+            date,
+            startTime,
+            endTime: localTimeIn(end, timeZone) ?? endTime ?? "",
+          });
         } catch (err) {
           log.error({ err, venueId, date, startTime, partySize }, "check_booking_time failed");
           const refusal = refusalOf(err);
@@ -593,7 +625,12 @@ export function createAgentTools(
         guestName: z.string().describe("Guest name"),
         date: z.string().describe("Date in YYYY-MM-DD format"),
         startTime: z.string().describe("Start time in HH:MM format"),
-        endTime: z.string().describe("End time in HH:MM format"),
+        endTime: z
+          .string()
+          .optional()
+          .describe(
+            "End time in HH:MM format; omit it and the venue's stay length for this party size applies"
+          ),
         partySize: z.number().describe("Number of guests"),
         tableId: z.string().describe("Table ID to reserve"),
         notes: z.string().optional().describe("Reservation notes"),
@@ -601,7 +638,26 @@ export function createAgentTools(
       execute: async ({ guestName, date, startTime, endTime, partySize, tableId, notes }) => {
         if (!venueId) return notExecuted(NO_VENUE);
         log.info({ venueId, date, startTime, partySize }, "create_reservation tool called");
-        const window = reservationWindow(date, startTime, endTime, timeZone);
+        let window: { start: string; end: string } | undefined;
+        if (endTime) {
+          window = reservationWindow(date, startTime, endTime, timeZone);
+        } else {
+          const start = localToInstant(date, startTime, timeZone);
+          if (start) {
+            try {
+              window = { start, end: await estimatedEnd(api, venueId, start, partySize) };
+            } catch (err) {
+              log.error(
+                { ...failureLog(err), venueId, date },
+                "create_reservation stay length failed"
+              );
+              return notExecuted({
+                error:
+                  "Couldn't read the venue's booking length, so nothing was booked. Try again, or give an end time.",
+              });
+            }
+          }
+        }
         if (!window) return notExecuted({ error: UNREADABLE_TIME });
         try {
           const reservation = await api.reservations.create({
