@@ -27,8 +27,9 @@ export function canSeat(
 }
 
 /**
- * Tables the party can be sat at now and that are big enough, smallest fit first. Inactive tables
- * (an archived floor plan's, renamed "<name> (archived)") are never offered (#11181).
+ * Tables the party can be sat at now and that are big enough, smallest fit first. An inactive
+ * table is never offered: a deleted floor plan with booking history is archived with its tables
+ * set inactive but still AVAILABLE, so status alone would let staff seat a party there.
  */
 export function tablesThatFit<
   T extends Pick<Table, "status" | "capacity" | "minCovers" | "maxCovers" | "isActive">,

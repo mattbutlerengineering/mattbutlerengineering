@@ -78,6 +78,12 @@ describe("tablesThatFit", () => {
     expect(tablesThatFit(tables, 3).map((t) => t.id)).toEqual(["c", "a"]);
   });
 
+  it("never offers an archived (inactive) table", () => {
+    const archived = makeTable({ id: "arch", name: "T4 (archived)", isActive: false });
+    const live = makeTable({ id: "live", isActive: true });
+    expect(tablesThatFit([archived, live], 3).map((t) => t.id)).toEqual(["live"]);
+  });
+
   it("never offers a 2-top with null maxCovers to a party of 12", () => {
     const twoTop = makeTable({ id: "two", capacity: 2, maxCovers: null });
     expect(tablesThatFit([twoTop], 12)).toEqual([]);
