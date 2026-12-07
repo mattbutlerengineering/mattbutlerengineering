@@ -227,12 +227,6 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
     category: "Data Display",
   },
   {
-    id: "paper-plane",
-    label: "Paper Plane",
-    heading: "PaperPlane",
-    category: "Data Display",
-  },
-  {
     id: "paper-tear",
     label: "Paper Tear",
     heading: "PaperTear",

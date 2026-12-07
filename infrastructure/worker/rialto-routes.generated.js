@@ -63,7 +63,6 @@ export const RIALTO_ROUTES = [
   "/components/paper-envelope",
   "/components/paper-fold",
   "/components/paper-loader",
-  "/components/paper-plane",
   "/components/paper-receipt",
   "/components/paper-stamp",
   "/components/paper-tear",

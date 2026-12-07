@@ -2,16 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import {
-  Alert,
-  Button,
-  Card,
-  EmptyState,
-  Input,
-  PaperPlane,
-  Stack,
-  Text,
-} from "@mattbutlerengineering/rialto";
+import { Alert, Button, Card, EmptyState, Input, Stack, Text } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type InviteData, type InviteRsvp } from "@mbe/api-client";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
@@ -251,7 +242,6 @@ function InvitePageContent() {
               autoComplete="given-name"
               onChange={(e) => setFirstName(e.target.value)}
             />
-            {message?.kind === "success" && <PaperPlane />}
             {message && (
               <Alert variant={message.kind === "error" ? "error" : "success"}>{message.text}</Alert>
             )}

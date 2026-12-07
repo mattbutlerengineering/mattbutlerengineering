@@ -3802,15 +3802,6 @@
       ]
     },
     {
-      "name": "PaperPlane",
-      "description": "A folded paper plane that swoops up and away once, for the moment something\nis sent. It comes to rest above the message.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": [
-        "children"
-      ]
-    },
-    {
       "name": "PaperReceipt",
       "description": "A receipt that feeds out of a printer slot and ends in a torn edge. For a\nclosing tally and other occasional summaries.",
       "importPath": "@mattbutlerengineering/rialto",

@@ -2,4 +2,4 @@
 "@mattbutlerengineering/rialto": minor
 ---
 
-Add `PaperReceipt`, `PaperPlane` and `PaperTear` to the paper family.
+Add `PaperReceipt` and `PaperTear` to the paper family.

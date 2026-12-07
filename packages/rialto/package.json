@@ -314,10 +314,6 @@
       "types": "./dist/lib/components/PaperLoader/index.d.ts",
       "import": "./dist/lib/components/PaperLoader/index.js"
     },
-    "./PaperPlane": {
-      "types": "./dist/lib/components/PaperPlane/index.d.ts",
-      "import": "./dist/lib/components/PaperPlane/index.js"
-    },
     "./PaperReceipt": {
       "types": "./dist/lib/components/PaperReceipt/index.d.ts",
       "import": "./dist/lib/components/PaperReceipt/index.js"
