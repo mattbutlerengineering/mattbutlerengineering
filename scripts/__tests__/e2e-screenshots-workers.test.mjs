@@ -59,4 +59,17 @@ describe("hospitality E2E worker count by workflow (#10009)", () => {
     // would keep one worker and no test would notice.
     expect(config).toContain(`process.env.${ENV_KEY}`);
   });
+
+  it("never passes --workers on an e2e.yml hospitality run command", () => {
+    // A CLI `--workers` overrides the config's worker count, so it would put
+    // two specs in one real-backend database whatever the config resolves (#11268).
+    const runs = Object.values(e2e.jobs ?? {}).flatMap((job) =>
+      (job.steps ?? []).map((step) => String(step.run ?? ""))
+    );
+    const hospitality = runs.filter(
+      (r) => r.includes("apps/hospitality") || r.includes("test:e2e")
+    );
+    expect(hospitality.length).toBeGreaterThan(0);
+    for (const cmd of hospitality) expect(cmd).not.toMatch(/--workers\b/);
+  });
 });

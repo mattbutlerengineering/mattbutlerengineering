@@ -89,4 +89,16 @@ describe("hospitality E2E worker count (#10009)", () => {
     process.env[KEY] = "64";
     expect(resolveE2eWorkers()).toBe(4);
   });
+
+  it("keeps the visual config on one worker even when the workflow raises the count", async () => {
+    // playwright.visual.config.ts spreads the base config, so it would inherit
+    // `HOSPITALITY_E2E_WORKERS` unless it pins `workers`. Two workers against
+    // one `vite preview` is pixel-baseline noise (#11268, follow-up to #11260).
+    vi.resetModules();
+    vi.stubEnv(KEY, "2");
+    const mod = (await import("./playwright.visual.config.js")) as {
+      default: { workers?: number };
+    };
+    expect(mod.default.workers).toBe(1);
+  });
 });
