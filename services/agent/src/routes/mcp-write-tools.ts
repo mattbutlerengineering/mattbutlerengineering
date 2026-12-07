@@ -98,6 +98,7 @@ async function previewModify({ api, venueId }: Ctx, input: Input): Promise<Previ
       },
     };
   } catch (err) {
+    captureMcpToolError(err, "modify_reservation", venueId);
     return failure(err, "read the reservation");
   }
 }
@@ -128,6 +129,7 @@ async function previewPause({ api, venueId, timeZone }: Ctx, input: Input): Prom
       },
     };
   } catch (err) {
+    captureMcpToolError(err, "pause_tables", venueId);
     return closureFailure(err, "Couldn't check the pause right now. Nothing was changed.");
   }
 }
@@ -145,6 +147,7 @@ async function previewResume({ api, venueId, timeZone }: Ctx, input: Input): Pro
       },
     };
   } catch (err) {
+    captureMcpToolError(err, "resume_tables", venueId);
     return closureFailure(err, "Couldn't read the pauses. Nothing was changed.");
   }
 }

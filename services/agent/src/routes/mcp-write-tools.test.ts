@@ -226,6 +226,46 @@ describe("mcp write tools", () => {
       });
     });
 
+    it("captures a failed reservation read while previewing a move", async () => {
+      const api = createMockApiClient();
+      const boom = new Error("reservations down");
+      api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+      api.reservations.get.mockRejectedValue(boom);
+      const handlers = registerHandlers(api);
+
+      const result = await handlers["modify_reservation"]!({
+        venueId: "venue-1",
+        reservationId: "res-1",
+        partySize: 4,
+      });
+
+      expect(result.isError).toBe(true);
+      expect(captureHandledError).toHaveBeenCalledWith(boom, {
+        tool: "modify_reservation",
+        venueId: "venue-1",
+      });
+    });
+
+    it.each(["pause_tables", "resume_tables"])(
+      "captures a failed table read while previewing %s",
+      async (tool) => {
+        const api = createMockApiClient();
+        const boom = new Error("tables down");
+        api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+        api.tables.list.mockRejectedValue(boom);
+        const handlers = registerHandlers(api);
+
+        const result = await handlers[tool]!({
+          venueId: "venue-1",
+          tables: ["T1"],
+          ...(tool === "pause_tables" ? { until: "2099-01-01" } : {}),
+        });
+
+        expect(result.isError).toBe(true);
+        expect(captureHandledError).toHaveBeenCalledWith(boom, { tool, venueId: "venue-1" });
+      }
+    );
+
     it("does not capture a refusal", async () => {
       const api = createMockApiClient();
       api.venues.get.mockRejectedValue(
