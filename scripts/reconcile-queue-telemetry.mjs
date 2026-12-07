@@ -7,7 +7,8 @@
  * merged/merged_at/ci_first_pass/rework_cycles are unknowable. This script is
  * the reconciliation pass those fields have always promised: for each
  * incomplete row, it asks GitHub (REST only) what became of the PR, joins the
- * cost ledgers, and rewrites the sink.
+ * cost ledgers, and rewrites the sink. The CLI first appends pending rows for
+ * merged agent PRs that have none (`runReconcile`).
  *
  * A row is "incomplete" when any reconcilable field (merged, merged_at,
  * ci_first_pass, reviewer_verdict, cost_usd, model_tier) is null and has no
@@ -40,8 +41,13 @@
  * Pure core with dependency injection, matching queue-telemetry-store.mjs.
  */
 
-import { readTelemetryRows, updateTelemetry, telemetryPath } from "./queue-telemetry-store.mjs";
+import { updateTelemetry, telemetryPath } from "./queue-telemetry-store.mjs";
 import { RECONCILABLE_FIELDS } from "./queue-telemetry-store.mjs";
+import {
+  appendMissingRows,
+  readMergedPrsRest,
+  sinceDate,
+} from "./collect-queue-telemetry-from-github.mjs";
 import { defaultFetchPrDetails, resolveHumanTouchReason } from "./backfill-human-touch-reasons.mjs";
 import { reconcileTelemetryRow } from "./reconcile-telemetry-row.mjs";
 import { fetchPrFacts } from "./lib/queue-telemetry-github-source.mjs";
@@ -184,12 +190,40 @@ export function reconcileTelemetry(
   return { rows, reconciled, calls };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  if (readTelemetryRows().length === 0) {
-    process.stdout.write("[reconcile-queue-telemetry] no telemetry rows — nothing to do\n");
-    process.exit(0);
-  }
+/** Matches the queueEfficiency sensor's current window. */
+const BACKFILL_DAYS = 7;
 
+/**
+ * Backfill, then reconcile. A PR merged since the last scheduled collector run
+ * has no row, so the evening sensor read it as unreviewed although its verdict
+ * comment was already posted (#10536). A failed listing is reported and never
+ * blocks reconciling the rows already there.
+ *
+ * @param {object} [opts] - `reconcileTelemetry` options, plus:
+ * @param {(since: string) => object[]} [opts.readPrs] - merged-PR reader
+ * @param {object} [opts.io] - the store's `root`/`readFile`/`writeFile` seam
+ */
+export function runReconcile({
+  readPrs = readMergedPrsRest,
+  io = {},
+  now = new Date(),
+  ...opts
+} = {}) {
+  let backfilled = 0;
+  let backfillError = null;
+  try {
+    backfilled = appendMissingRows(readPrs(sinceDate(BACKFILL_DAYS, now)), io).written;
+  } catch (err) {
+    backfillError = String(err?.message ?? err);
+  }
+  const { rows, removed, result } = updateTelemetry(
+    (current) => reconcileTelemetry(current, { ...opts, now }),
+    io
+  );
+  return { rows, removed, ...result, backfilled, backfillError };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
   // The store collapses the rewrite on the row key before writing, so this
   // rewrite cannot reintroduce the duplicates that #4223, #4572 and #4719
   // put in the file (32 rows).
@@ -201,20 +235,19 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const costIndex = loadCostIndex();
 
-  const { rows, removed, result } = updateTelemetry((current) => {
-    const {
-      rows: next,
-      reconciled,
-      calls,
-    } = reconcileTelemetry(current, {
-      fetchPr: defaultFetchPr,
-      fetchPrDetails: defaultFetchPrDetails,
-      costIndex,
-      maxCalls,
-    });
-    return { rows: next, reconciled, calls };
+  const { rows, removed, reconciled, calls, backfilled, backfillError } = runReconcile({
+    fetchPr: defaultFetchPr,
+    fetchPrDetails: defaultFetchPrDetails,
+    costIndex,
+    maxCalls,
   });
 
+  if (backfillError) {
+    process.stderr.write(
+      `[reconcile-queue-telemetry] backfill failed, merged PRs may lack rows: ${backfillError}\n`
+    );
+  }
+  process.stdout.write(`[reconcile-queue-telemetry] ${backfilled} missing row(s) backfilled\n`);
   if (removed > 0) {
     process.stdout.write(
       `[reconcile-queue-telemetry] collapsed ${removed} duplicate row(s) on (issue, pr)\n`
@@ -226,7 +259,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     return `${f} ${filled}/${unknown}/${rows.length - filled - unknown}`;
   });
   process.stdout.write(
-    `[reconcile-queue-telemetry] ${result.reconciled} row(s) reconciled (${result.calls} GitHub lookups) → ${telemetryPath()}\n` +
+    `[reconcile-queue-telemetry] ${reconciled} row(s) reconciled (${calls} GitHub lookups) → ${telemetryPath()}\n` +
       `[reconcile-queue-telemetry] filled/unknown/incomplete: ${counts.join(", ")}\n`
   );
 }
