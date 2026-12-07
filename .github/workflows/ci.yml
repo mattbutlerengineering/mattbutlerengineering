@@ -688,11 +688,57 @@ jobs:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
           POSTGRES_DB: test
+        # #10009: the interval is how long this job waits AFTER postgres is
+        # already serving before the runner is allowed to notice. At 10s,
+        # `Initialize containers` — step 2, which runs before any step of its
+        # own, so every second of it is serial dead time — read p50 21s over the
+        # 527 PR `ci.yml` runs of 2026-11-30..12-07 (n=420, min 18s, p90 24s),
+        # 20.5 runner-min/day.
+        #
+        # Measured on this job, before and after, same image and runner:
+        #
+        #   job 146454310590 (10s/5): pull 5.04s, create 5.48s, start 0.44s,
+        #                             health wait 14.50s, step 26s
+        #   job 146472364257 ( 5s/10): pull 4.60s, create 1.13s, start 0.26s,
+        #                             health wait  6.34s, step 13s
+        #
+        # The attributable change is the health wait: 14.50s -> 6.34s, -8.16s.
+        # (Pull and create vary by several seconds run to run, so read the
+        # health wait, not the step total.)
+        #
+        # Postgres itself is ready in about a second. The before-job's own
+        # container dump carries `2026-12-07 06:50:46.844 UTC [1] LOG: database
+        # system is ready to accept connections` against the container first
+        # reporting `Up` at 06:50:45.242 — 1.60s. (Cite the pid 1 line, not the
+        # pid 48 one 0.5s earlier: that is initdb's temporary bootstrap server,
+        # not the real one.) The after-job reads 0.91s the same way. So almost
+        # all of the 14.50s was waiting for permission to look: docker cannot
+        # run the first probe until one interval has elapsed.
+        #
+        # Why 5s and not 2s. The runner polls `docker inspect` on its own
+        # backoff, which quantises the health wait to roughly {0, 2.1, 6.3,
+        # 14.5}s after start. At 5s the probe passes at ~5s and the +6.34s poll
+        # catches it with 1.3s of slack. 2s would only win if the probe landed
+        # before the +2.07s poll, so it is worth about 4s more (~3.8
+        # runner-min/day) and is a follow-up with its own measurement, not a
+        # free upgrade. backup-verify.yml has run 5s/10 since it was written,
+        # which is where the values come from — but it is `postgres:16-alpine`
+        # with a `-U verify` probe, so it is a precedent, not a control.
+        #
+        # Retries rise 5 -> 10 in step with the interval so the deadline is
+        # unchanged: a slow container still gets interval x retries = 50s to
+        # pass, exactly as it did at 10s x 5. Shortening the interval alone
+        # would have cut that grace to 25s and turned a slow start into a failed
+        # job. The gate itself is untouched — `pg_isready` must still pass
+        # before any step runs. Pinned by
+        # scripts/__tests__/ci-service-health-probe.test.mjs, which asserts both
+        # halves (interval <= 5s AND interval x retries >= 50s) for every
+        # health-checked service container in every workflow.
         options: >-
           --health-cmd pg_isready
-          --health-interval 10s
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
         ports:
           - 5432:5432
 
