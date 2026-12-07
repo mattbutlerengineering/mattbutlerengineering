@@ -122,3 +122,56 @@ describe("classifyLatestBatch", () => {
     }
   });
 });
+
+/**
+ * A clean pass used to be byte-identical to a dead collector: the detector
+ * wrote rows only for stale issues, so three consecutive clean weeks left the
+ * newest `detected_at` 22 days old and the verdict read `stale` — "I cannot
+ * tell" — when the measured truth was "nothing is stale" (mbe-weekly-retro,
+ * 2026-12-07). A pass marker carries the run itself, so the two are distinct.
+ */
+describe("classifyLatestBatch — clean-pass marker", () => {
+  const MARKER_AT = "2026-12-06T22:24:11.000Z";
+  const marker = (considered) => ({ detected_at: MARKER_AT, considered, stale: 0, pass: true });
+
+  it("a fresh batch of only pass markers is clean, not all-closed", () => {
+    const v = classifyLatestBatch({
+      rows: [...ROWS, marker(27)],
+      openIssues: [10950, 10817],
+      nowMs: at("2026-12-07T00:30:00Z"),
+    });
+    expect(v.verdict).toBe("clean");
+    expect(v.usable).toBe(false);
+    expect(v.detectedAt).toBe(MARKER_AT);
+    expect(v.ordered).toEqual([]);
+    expect(v.considered).toBe(27);
+    // Nothing is stale, so there is nothing to report as age-unknown.
+    expect(v.unknown).toEqual([]);
+  });
+
+  it("a pass marker older than period + tolerance is still stale", () => {
+    const v = classifyLatestBatch({
+      rows: [marker(27)],
+      openIssues: [10950],
+      nowMs: at("2026-12-06T22:24:11.000Z") + 10 * DAY,
+    });
+    expect(v.verdict).toBe("stale");
+    expect(v.usable).toBe(false);
+    expect(v.unknown).toEqual([{ issue: 10950, age: "unknown" }]);
+  });
+
+  it("a marker alongside a still-open issue row keeps the fresh ordering", () => {
+    const v = classifyLatestBatch({
+      rows: [
+        { ...row(4111, 39), detected_at: MARKER_AT },
+        { ...row(3978, 30), detected_at: MARKER_AT },
+        marker(27),
+      ],
+      openIssues: [4111, 3978],
+      nowMs: at("2026-12-07T00:30:00Z"),
+    });
+    expect(v.verdict).toBe("fresh");
+    expect(v.usable).toBe(true);
+    expect(v.ordered.map((r) => r.issue)).toEqual([4111, 3978]);
+  });
+});
