@@ -62,20 +62,19 @@ jobs:
 
   # `Hospitality E2E` becomes a required status on main once the Owner sets it
   # (#9834, #11259). Fork and Dependabot PRs are never dispatched above (no
-  # secrets), and PRs whose CI was itself dispatched (GITHUB_TOKEN-authored PRs,
-  # reverts) arrive as `workflow_dispatch` runs, so none would ever get the
-  # status and a required one would block them. They get a success status that
-  # says E2E did not run. A status already on the SHA wins: statuses attach to a
-  # SHA, so this job must never overwrite a real result. No checkout; the head
-  # SHA reaches the shell through env.
+  # secrets), so without this job they would never get the status. Known gap:
+  # PRs whose CI is dispatched by github-actions[bot] (release, drift-fix) get
+  # no `workflow_run` event at all, so they are NOT covered here; that needs an
+  # Owner decision (see #11259). A status already on the SHA wins: statuses
+  # attach to a SHA, so this job must never overwrite a real result. No
+  # checkout; the head SHA reaches the shell through env.
   exempt:
     name: Publish exempt Hospitality E2E status
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
-      (github.event.workflow_run.event == 'workflow_dispatch' ||
-      (github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.event == 'pull_request' &&
       (github.event.workflow_run.head_repository.full_name != github.repository ||
-      github.event.workflow_run.actor.login == 'dependabot[bot]')))
+      github.event.workflow_run.actor.login == 'dependabot[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -96,4 +95,4 @@ jobs:
           gh api -X POST "/repos/$REPO/statuses/$HEAD_SHA" \
             -f state=success \
             -f context="Hospitality E2E" \
-            -f description="Hospitality E2E skipped: no secrets for this fork, Dependabot or dispatched-CI PR"
+            -f description="Hospitality E2E skipped: no secrets for this fork or Dependabot PR"

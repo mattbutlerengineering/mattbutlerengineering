@@ -63,13 +63,12 @@ describe("e2e-after-ci.yml dispatcher", () => {
 describe("e2e-after-ci.yml exempt job (required Hospitality E2E status, #9834)", () => {
   const exempt = getJob(DISPATCHER, "exempt");
 
-  it("covers exactly the PRs the dispatcher skips: forks, Dependabot, dispatched CI", () => {
+  it("covers exactly the PRs the dispatcher skips: forks and Dependabot", () => {
     expect(exempt.if.replace(/\s+/g, " ").trim()).toBe(
       "github.event.workflow_run.conclusion == 'success' && " +
-        "(github.event.workflow_run.event == 'workflow_dispatch' || " +
-        "(github.event.workflow_run.event == 'pull_request' && " +
+        "github.event.workflow_run.event == 'pull_request' && " +
         "(github.event.workflow_run.head_repository.full_name != github.repository || " +
-        "github.event.workflow_run.actor.login == 'dependabot[bot]')))"
+        "github.event.workflow_run.actor.login == 'dependabot[bot]')"
     );
   });
 
