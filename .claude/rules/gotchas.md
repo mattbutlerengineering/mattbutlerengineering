@@ -55,6 +55,7 @@
 ## Claude Code Remote / cloud sessions
 
 - **CCR sessions use `gh api` (REST): GraphQL-backed `gh issue`/`pr`/`label`/`search`/`repo` subcommands return HTTP 403** (#5958). Also: auto mode denies PR merges (`[Merge Without Review]`, #6125). Full table and rest: `gotchas-cloud-sessions.md`.
+- **Large MCP results land on disk, not in context**: an over-cap result is written to a file and the tool returns its path; read it with `jq`, don't re-query (full detail: `gotchas-cloud-sessions.md`).
 
 ## Deploy / static sites
 
