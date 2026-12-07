@@ -67,6 +67,36 @@ describe("createGenRunner", () => {
       expect(call.tools).toMatchObject({ test_tool: mockTool });
     });
 
+    it("names the run for telemetry when a functionId is configured", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      await createGenRunner({ ...baseConfig, telemetryFunctionId: "form-fill" }).run(
+        [{ role: "user", content: "test" }],
+        {},
+        async () => {}
+      );
+
+      const call = vi.mocked(streamText).mock.calls[0]![0] as Record<string, unknown>;
+      expect(call.telemetry).toEqual({ functionId: "form-fill" });
+    });
+
+    it("leaves telemetry settings off when no functionId is configured", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      await runner.run([{ role: "user", content: "test" }], {}, async () => {});
+
+      const call = vi.mocked(streamText).mock.calls[0]![0] as Record<string, unknown>;
+      expect(call.telemetry).toBeUndefined();
+    });
+
     it("passes stopWhen to streamText", async () => {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([]),

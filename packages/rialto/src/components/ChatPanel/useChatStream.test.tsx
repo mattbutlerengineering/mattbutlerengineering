@@ -49,6 +49,11 @@ function erroringStream<T>(error: Error): AsyncGenerator<T> {
   };
 }
 
+function conversationIdOfCall(index: number): string {
+  const body = vi.mocked(streamNDJSON).mock.calls[index]![0].body as { conversationId: string };
+  return body.conversationId;
+}
+
 describe("useChatStream", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -60,6 +65,43 @@ describe("useChatStream", () => {
     expect(result.current.messages).toEqual([]);
     expect(result.current.isStreaming).toBe(false);
     expect(result.current.error).toBeNull();
+  });
+
+  it("sends one conversationId on every turn of a chat", async () => {
+    vi.mocked(streamNDJSON)
+      .mockReturnValueOnce(mockStream([{ type: "text", content: "one" }]))
+      .mockReturnValueOnce(mockStream([{ type: "text", content: "two" }]));
+    const { result } = renderHook(() => useChatStream(createMockProps()));
+
+    await act(async () => {
+      await result.current.send("first");
+    });
+    await act(async () => {
+      await result.current.send("second");
+    });
+
+    const first = conversationIdOfCall(0);
+    const second = conversationIdOfCall(1);
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toBe(first);
+  });
+
+  it("starts a new conversationId for a new chat", async () => {
+    vi.mocked(streamNDJSON)
+      .mockReturnValueOnce(mockStream([{ type: "text", content: "a" }]))
+      .mockReturnValueOnce(mockStream([{ type: "text", content: "b" }]));
+
+    const ids: unknown[] = [];
+    for (const text of ["hello", "hello again"]) {
+      const { result, unmount } = renderHook(() => useChatStream(createMockProps()));
+      await act(async () => {
+        await result.current.send(text);
+      });
+      ids.push(conversationIdOfCall(vi.mocked(streamNDJSON).mock.calls.length - 1));
+      unmount();
+    }
+
+    expect(ids[0]).not.toBe(ids[1]);
   });
 
   it("merges requestContext into every request body", async () => {
@@ -78,6 +120,7 @@ describe("useChatStream", () => {
     expect(vi.mocked(streamNDJSON).mock.calls[0]![0].body).toEqual({
       venueId: "venue-1",
       timeZone: "America/Los_Angeles",
+      conversationId: expect.any(String),
       messages: [{ role: "user", content: "how does tonight look?" }],
     });
   });

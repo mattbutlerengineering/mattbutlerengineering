@@ -129,6 +129,8 @@ export interface GenRunnerConfig {
    * Leave unset for any runner where maxSteps > 1.
    */
   readonly failOnToolError?: boolean;
+  /** Names the run in AI SDK telemetry (Langfuse, #11168). Omit to attach no telemetry settings. */
+  readonly telemetryFunctionId?: string;
 }
 
 /** Tool names that require user confirmation before execution. */
@@ -231,6 +233,9 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             : undefined,
         maxOutputTokens: config.maxOutputTokens,
         providerOptions: genProviderOptions(config.provider ?? "anthropic"),
+        telemetry: config.telemetryFunctionId
+          ? { functionId: config.telemetryFunctionId }
+          : undefined,
         onFinish: config.onFinish
           ? async ({ usage, providerMetadata, finishReason }) => {
               await config.onFinish!({ usage, providerMetadata, finishReason });
