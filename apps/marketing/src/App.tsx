@@ -1,32 +1,21 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router";
 import { Footer, GlobalNav, Skeleton, Text } from "@mattbutlerengineering/rialto";
 import { globalNavProps, siteCopyright, siteFooterColumns } from "@mbe/site-nav";
 import { routeFallbackProps, useMainContentFocus } from "./main-content-focus";
 import { useScrollToTop } from "./use-scroll-to-top";
+import { lazyPage } from "./utils/lazy-page";
 import { useRouteMeta } from "./utils/route-meta";
 import styles from "./App.module.css";
 
-const HomePage = lazy(() => import("./pages/HomePage").then((m) => ({ default: m.HomePage })));
-const StatusPage = lazy(() =>
-  import("./pages/StatusPage").then((m) => ({ default: m.StatusPage }))
-);
-const NotFoundPage = lazy(() =>
-  import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage }))
-);
-const MetricsPage = lazy(() =>
-  import("./pages/MetricsPage").then((m) => ({ default: m.MetricsPage }))
-);
-const AcmmPage = lazy(() => import("./pages/AcmmPage").then((m) => ({ default: m.AcmmPage })));
-const AiHealthPage = lazy(() =>
-  import("./pages/AiHealthPage").then((m) => ({ default: m.AiHealthPage }))
-);
-const ShippedIndexPage = lazy(() =>
-  import("./pages/ShippedIndexPage").then((m) => ({ default: m.ShippedIndexPage }))
-);
-const ShippedStoryPage = lazy(() =>
-  import("./pages/ShippedStoryPage").then((m) => ({ default: m.ShippedStoryPage }))
-);
+const HomePage = lazyPage(() => import("./pages/HomePage"), "HomePage");
+const StatusPage = lazyPage(() => import("./pages/StatusPage"), "StatusPage");
+const NotFoundPage = lazyPage(() => import("./pages/NotFoundPage"), "NotFoundPage");
+const MetricsPage = lazyPage(() => import("./pages/MetricsPage"), "MetricsPage");
+const AcmmPage = lazyPage(() => import("./pages/AcmmPage"), "AcmmPage");
+const AiHealthPage = lazyPage(() => import("./pages/AiHealthPage"), "AiHealthPage");
+const ShippedIndexPage = lazyPage(() => import("./pages/ShippedIndexPage"), "ShippedIndexPage");
+const ShippedStoryPage = lazyPage(() => import("./pages/ShippedStoryPage"), "ShippedStoryPage");
 
 interface AppProps {
   theme: "light" | "dark";
