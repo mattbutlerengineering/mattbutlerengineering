@@ -25,6 +25,7 @@ import {
   riskText,
   segmentText,
   getRiskVariant,
+  dietaryRestrictionText,
 } from "./guest-signals.js";
 import styles from "./GuestCard.module.css";
 
@@ -168,7 +169,9 @@ export function GuestCard({ guestId, onEditProfile }: GuestCardProps) {
         {allergyRestrictions.length > 0 && (
           <div data-testid="allergy-warning-banner">
             <Alert variant="warning" title={t("crm.card.allergyAlert")}>
-              {allergyRestrictions.join(", ")}
+              {allergyRestrictions
+                .map((restriction) => dietaryRestrictionText(restriction, t))
+                .join(", ")}
             </Alert>
           </div>
         )}
@@ -183,7 +186,7 @@ export function GuestCard({ guestId, onEditProfile }: GuestCardProps) {
               </Text>
               <Stack direction="row" gap="xs" wrap>
                 {guest.dietaryRestrictions.map((restriction) => (
-                  <Tag key={restriction}>{restriction}</Tag>
+                  <Tag key={restriction}>{dietaryRestrictionText(restriction, t)}</Tag>
                 ))}
               </Stack>
             </Stack>

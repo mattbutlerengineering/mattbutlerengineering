@@ -1,11 +1,14 @@
 import { classifyGuestSegment } from "@mbe/types";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
+import { localeRuntime } from "../../i18n/runtime.js";
+import esMX from "../../i18n/catalogs/es-MX.json";
 import {
   ALLERGY_KEYWORDS,
   isAllergyTag,
   getSegmentLabel,
   getSegmentVariant,
   getRiskVariant,
+  dietaryRestrictionText,
 } from "./guest-signals.js";
 
 describe("guest-signals", () => {
@@ -85,6 +88,22 @@ describe("guest-signals", () => {
       ["trusted", "neutral"],
     ] as const)("%s → %s", (score, variant) => {
       expect(getRiskVariant(score)).toBe(variant);
+    });
+  });
+
+  describe("dietaryRestrictionText", () => {
+    afterEach(async () => {
+      await localeRuntime.i18n.changeLanguage("en-US");
+    });
+
+    it("translates a known dietary-restriction option through the catalog", async () => {
+      localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
+      await localeRuntime.i18n.changeLanguage("es-MX");
+      expect(dietaryRestrictionText("nut-free")).toBe("sin frutos secos");
+    });
+
+    it("passes free-text restrictions through unchanged (no catalog entry)", () => {
+      expect(dietaryRestrictionText("nut allergy")).toBe("nut allergy");
     });
   });
 });

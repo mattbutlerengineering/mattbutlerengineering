@@ -7,6 +7,7 @@
 import type { TFunction } from "i18next";
 import { classifyGuestSegment, type GuestRiskScore } from "@mbe/types";
 import { defaultT } from "../../i18n/default-t.js";
+import { DIETARY_RESTRICTION_OPTIONS } from "./guest-form-schema.js";
 
 /** Substrings that mark a dietary restriction as an allergy (ux.md Screen 1). */
 export const ALLERGY_KEYWORDS: readonly string[] = ["allergy", "nut", "shellfish", "dairy"];
@@ -51,4 +52,22 @@ export function riskText(score: GuestRiskScore, t: TFunction = defaultT): string
   if (score === "risky") return t("crm.risk.risky");
   if (score === "standard") return t("crm.risk.standard");
   return t("crm.risk.trusted");
+}
+
+type DietaryOption = (typeof DIETARY_RESTRICTION_OPTIONS)[number];
+
+function isDietaryOption(value: string): value is DietaryOption {
+  return (DIETARY_RESTRICTION_OPTIONS as readonly string[]).includes(value);
+}
+
+/**
+ * The displayed words for a dietary restriction. Only the drawer's preset options
+ * (`DIETARY_RESTRICTION_OPTIONS`) have a catalog entry — translate those, and pass
+ * anything else (free text from older or external data) through unchanged.
+ */
+export function dietaryRestrictionText(restriction: string, t: TFunction = defaultT): string {
+  if (isDietaryOption(restriction)) {
+    return t(`crm.drawer.dietaryOption.${restriction}`);
+  }
+  return restriction;
 }
