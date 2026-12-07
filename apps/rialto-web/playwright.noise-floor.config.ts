@@ -27,6 +27,13 @@ const PERTURBATION_CSS = fileURLToPath(
 
 export default defineConfig({
   ...baseConfig,
+  // This config measures a pixel noise floor, so it pins its own worker count
+  // rather than inheriting the base config's env-driven one — contention on the
+  // box the dev server runs on is exactly the noise it exists to measure.
+  // Its workflows set nothing today, so this is belt-and-braces, and it matches
+  // playwright.ui-quality.config.ts and playwright.csp.config.ts, which pin
+  // theirs for the same reason. Pinned by playwright-workers.test.ts.
+  workers: 1,
   // Deliberately NOT reset the way playwright.csp.config.ts resets it: this
   // config must enumerate exactly the production test set, csp.spec.ts
   // included in the ignore, so the measured snapshots are the production ones.

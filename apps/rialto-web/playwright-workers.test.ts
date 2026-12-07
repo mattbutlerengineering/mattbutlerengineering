@@ -1,7 +1,7 @@
 // #10009: `playwright.config.ts` is read by three callers with different
 // isolation needs, so the worker count is per-caller rather than global.
 //
-// The `functional` job of `rialto-web-e2e.yml` runs 20 specs (~117 tests)
+// The `functional` job of `rialto-web-e2e.yml` runs 20 specs (227 tests)
 // against ONE vite dev server that only SERVES a module graph — no database,
 // no backend, no spec disk writes, no `storageState`. Because it is a single
 // unsharded job, its runner minutes ARE its wall minutes, so the worker count
@@ -11,8 +11,13 @@
 // The `visual` job runs the SAME config over `visual.spec.ts`, comparing
 // screenshots pixel-for-pixel against a main-derived baseline. CPU contention
 // between two workers on the box the dev server also runs on is baseline
-// noise, so that job must stay on one worker. `playwright.csp.config.ts`
-// spreads this config and so would inherit the count; it pins its own.
+// noise, so that job must stay on one worker.
+//
+// Three further configs spread this one and so would inherit the count:
+// `playwright.csp.config.ts` (which runs in the SAME job as the functional
+// step), `playwright.noise-floor.config.ts` and
+// `playwright.ui-quality.config.ts`. Each pins `workers: 1` of its own, so the
+// env variable has exactly one consumer however it is later set.
 //
 // Unlike `apps/hospitality`, this suite ALREADY declares `fullyParallel: true`
 // — every test here is already asserted independent and schedulable, and one
@@ -98,16 +103,19 @@ describe("rialto-web E2E worker count (#10009)", () => {
     expect(config.fullyParallel).toBe(true);
   });
 
-  it("keeps the CSP config on one worker even when the functional step raises the count", async () => {
-    // playwright.csp.config.ts spreads this config, so it would inherit
-    // RIALTO_WEB_E2E_WORKERS unless it pins `workers`. That suite runs in the
-    // SAME job as the functional step, against built output under the real
-    // edge policy, and nothing measured it on two workers.
+  it.each([
+    // Each of these spreads the base config, so each would INHERIT the
+    // env-driven count unless it pins its own. The CSP suite runs in the same
+    // job as the functional step, which sets the variable; the other two only
+    // run from workflows that set nothing today, so their pins are
+    // belt-and-braces against the variable ever being set more widely.
+    ["./playwright.csp.config.js"],
+    ["./playwright.noise-floor.config.js"],
+    ["./playwright.ui-quality.config.js"],
+  ])("keeps %s on one worker even when the functional step raises the count", async (specifier) => {
     vi.resetModules();
     vi.stubEnv(KEY, "2");
-    const mod = (await import("./playwright.csp.config.js")) as {
-      default: { workers?: number };
-    };
+    const mod = (await import(specifier)) as { default: { workers?: number } };
     expect(mod.default.workers).toBe(1);
   });
 });
