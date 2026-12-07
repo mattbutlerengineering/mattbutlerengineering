@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Card, Stack, Text } from "@mattbutlerengineering/rialto";
+import { Alert, Button, Card, PaperEnvelope, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { ManagedInviteSummary } from "@mbe/api-client";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { appUrl } from "../../lib/host-brand.js";
@@ -81,9 +81,11 @@ export function PartyInviteCard({ token }: PartyInviteCardProps) {
         <Text as="h2" variant="label">
           {t("partyInvite.heading")}
         </Text>
-        <Text variant="body" color="secondary">
-          {t("partyInvite.hint")}
-        </Text>
+        <PaperEnvelope>
+          <Text variant="body" color="secondary">
+            {t("partyInvite.hint")}
+          </Text>
+        </PaperEnvelope>
         {summary?.invited && (
           <Text variant="body" className={styles.summary}>
             {t("partyInvite.summary", { confirmed: summary.confirmed, total: summary.partySize })}

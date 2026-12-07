@@ -19,6 +19,7 @@ vi.mock("../hooks/useRefreshingChatStream.js", () => ({
 }));
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  StickerPeel: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   ChatPanel: ({
     standalone,
     registry,

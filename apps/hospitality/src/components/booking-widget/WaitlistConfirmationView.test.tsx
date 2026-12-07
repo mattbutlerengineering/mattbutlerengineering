@@ -4,6 +4,12 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { WaitlistConfirmationView } from "./WaitlistConfirmationView.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  PaperTicket: ({ children, stub }: any) => (
+    <div data-testid="paper-ticket">
+      {children}
+      <div data-testid="paper-ticket-stub">{stub}</div>
+    </div>
+  ),
   Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
   Text: ({ children, className }: any) => <span className={className}>{children}</span>,
   Heading: ({ children, className }: any) => <h3 className={className}>{children}</h3>,
@@ -57,5 +63,13 @@ describe("WaitlistConfirmationView", () => {
       <WaitlistConfirmationView position={2} estimatedWaitMinutes={30} onNewBooking={vi.fn()} />
     );
     expect(screen.getByText(/SMS/i)).toBeDefined();
+  });
+
+  it("prints the queue position on a ticket stub (#11273)", () => {
+    render(
+      <WaitlistConfirmationView position={3} estimatedWaitMinutes={45} onNewBooking={vi.fn()} />
+    );
+    expect(screen.getByTestId("paper-ticket-stub").textContent).toContain("#3");
+    expect(screen.getByTestId("paper-ticket").textContent).toContain("45 min");
   });
 });

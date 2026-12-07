@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { StickerPeel } from "@mattbutlerengineering/rialto";
 import type { ResourceId } from "./registry.js";
 import { ResourceChip } from "./ResourceChip.js";
 
@@ -50,5 +51,9 @@ const TOOL_RESOURCES: Readonly<Record<string, ResourceId>> = {
 /** The sticker on a chat proposal or resource card. */
 export function chatResourceIcon({ toolName }: { toolName: string }): ReactElement | null {
   const resource = Object.hasOwn(TOOL_RESOURCES, toolName) ? TOOL_RESOURCES[toolName] : undefined;
-  return resource ? <ResourceChip resource={resource} /> : null;
+  return resource ? (
+    <StickerPeel>
+      <ResourceChip resource={resource} />
+    </StickerPeel>
+  ) : null;
 }

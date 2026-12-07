@@ -56,3 +56,12 @@ describe("chatResourceIcon", () => {
     expect(chatResourceIcon(action("constructor"))).toBeNull();
   });
 });
+
+describe("chatResourceIcon motion", () => {
+  it("peels the sticker onto the card (#11273)", () => {
+    const { container } = render(<>{chatResourceIcon(action("create_reservation"))}</>);
+    const peel = container.firstElementChild;
+    expect(peel).toHaveAttribute("data-play", "true");
+    expect(peel?.querySelector("svg")).not.toBeNull();
+  });
+});
