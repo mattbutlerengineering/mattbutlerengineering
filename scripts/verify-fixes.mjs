@@ -215,13 +215,26 @@ function isRecoveredIncident(newestFirst) {
 /**
  * @param {string} issueTitle
  * @param {VerifyDeps} deps
+ * @param {{ fixedAt?: string }} [opts]  ISO time the issue's fix landed (its
+ *   closedAt); a cached state.json snapshot older than this never saw the
+ *   fix, so a `passed: false` in it is not evidence the fix regressed (#11261).
  */
-export function verifyAcmm(issueTitle, deps) {
+export function verifyAcmm(issueTitle, deps, opts = {}) {
   const statePath = resolve(ROOT, ".claude", "acmm", "state.json");
   const state = safe(() => deps.readJson(statePath));
   // A read failure is data being unavailable, not evidence the fix
   // regressed — must abstain, not read as a definite "not verified".
   if (!state) return { verified: false, reason: "ACMM state not available", confidence: "skip" };
+
+  const fixedAtMs = opts.fixedAt ? Date.parse(opts.fixedAt) : Number.NaN;
+  const lastRunMs = state.lastRun ? Date.parse(state.lastRun) : Number.NaN;
+  if (!Number.isNaN(fixedAtMs) && !Number.isNaN(lastRunMs) && lastRunMs < fixedAtMs) {
+    return {
+      verified: false,
+      reason: `ACMM state snapshot (${state.lastRun}) predates the fix; cannot judge yet`,
+      confidence: "skip",
+    };
+  }
 
   const checks = state.checks ?? {};
   const criterionMatch = issueTitle.match(/acmm:([a-z0-9-]+)/i);
@@ -383,7 +396,8 @@ export function verifyIssue(issue, deps) {
   const labelNames = (issue.labels ?? []).map((l) => l.name);
 
   if (labelNames.includes("ci-fix")) return verifyCiFix(deps, { fixedAt: issue.closedAt });
-  if (labelNames.includes("acmm")) return verifyAcmm(issue.title, deps);
+  if (labelNames.includes("acmm"))
+    return verifyAcmm(issue.title, deps, { fixedAt: issue.closedAt });
   if (labelNames.includes("audit")) return verifyAudit(issue.title, issue.body, deps);
   if (labelNames.includes("sentry")) return verifySentry();
   if (labelNames.includes("security")) return verifySecurity();

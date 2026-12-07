@@ -383,6 +383,39 @@ describe("verifyAcmm", () => {
     expect(result.confidence).toBe("skip");
     expect(shouldActOnResult(result)).toBe(false);
   });
+
+  // #11261: the cached state.json can be a snapshot taken before the fix's PR
+  // merged. A criterion that reads `passed: false` in that snapshot is not
+  // evidence the fix regressed — the audit never saw it. Must abstain, not
+  // reopen, mirroring the #10738 temporal rule in verifyCiFix.
+  it("abstains when the cached ACMM state predates the issue's fix", () => {
+    const state = {
+      currentLevel: 3,
+      lastRun: "2026-12-07T14:49:30.484Z",
+      checks: { "acmm:foo-bar": { passed: false, evidence: "not found" } },
+    };
+    const result = verifyAcmm("fix acmm:foo-bar gap", depsWithJson(state), {
+      fixedAt: "2026-12-07T15:31:08.000Z",
+    });
+
+    expect(result.verified).toBe(false);
+    expect(result.confidence).toBe("skip");
+    expect(result.reason).toContain("predates");
+    expect(shouldActOnResult(result)).toBe(false);
+  });
+
+  it("still verifies a stale-snapshot pass as long as it postdates the fix", () => {
+    const state = {
+      currentLevel: 3,
+      lastRun: "2026-12-07T16:00:00.000Z",
+      checks: { "acmm:foo-bar": { passed: true, evidence: "found 3 files" } },
+    };
+    const result = verifyAcmm("fix acmm:foo-bar gap", depsWithJson(state), {
+      fixedAt: "2026-12-07T15:31:08.000Z",
+    });
+
+    expect(result.verified).toBe(true);
+  });
 });
 
 // ---------------------------------------------------------------------------
