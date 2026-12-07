@@ -219,6 +219,13 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         toolChoice: jsonRender ? undefined : config.toolChoice,
         output: jsonRender ? Output.json() : undefined,
         stopWhen: stepCountIs(config.maxSteps),
+        // #11132: stepCountIs stops after the last step even if it ended in a
+        // tool call, leaving a run with no text. Make the last step answer.
+        prepareStep:
+          config.maxSteps > 1 && !config.toolChoice
+            ? ({ stepNumber }) =>
+                stepNumber === config.maxSteps - 1 ? { toolChoice: "none" as const } : undefined
+            : undefined,
         maxOutputTokens: config.maxOutputTokens,
         providerOptions: genProviderOptions(config.provider ?? "anthropic"),
         onFinish: config.onFinish

@@ -883,6 +883,42 @@ describe("createGenRunner", () => {
 
       expect(stepCountIs).toHaveBeenCalledWith(3);
     });
+
+    // #11132: stepCountIs(N) stops the loop after N steps. If every step ends in
+    // a tool call (check_availability retries), the run emits no text and the
+    // route answers with noOutputMessage. The last step must answer in text.
+    async function prepareStepOf(config: GenRunnerConfig) {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      await createGenRunner(config).run([{ role: "user", content: "hi" }], {}, async () => {});
+      const call = vi.mocked(streamText).mock.calls[0]![0] as {
+        prepareStep?: (o: { stepNumber: number }) => unknown;
+      };
+      return call.prepareStep;
+    }
+
+    it("forces a text answer (no tools) on the final step", async () => {
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
+      expect(prepareStep?.({ stepNumber: 4 })).toEqual({ toolChoice: "none" });
+    });
+
+    it("leaves earlier steps untouched", async () => {
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
+      expect(prepareStep?.({ stepNumber: 3 })).toBeUndefined();
+    });
+
+    it("sets no guard for single-step or forced-tool runners", async () => {
+      expect(await prepareStepOf({ ...baseConfig, maxSteps: 1 })).toBeUndefined();
+      vi.clearAllMocks();
+      const forced = await prepareStepOf({
+        ...baseConfig,
+        toolChoice: { type: "tool", toolName: "render_component" },
+      });
+      expect(forced).toBeUndefined();
+    });
   });
 
   describe("toolChoice", () => {
