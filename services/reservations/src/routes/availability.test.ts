@@ -16,7 +16,7 @@ vi.mock("jose", () => ({
 // availability route no longer needs a vi.mock ring of sibling service modules to
 // register the app. Only the two services this route actually calls are faked.
 const availabilityService = {
-  generateTimeSlots: vi.fn(),
+  getDayAvailability: vi.fn(),
   getAvailableDates: vi.fn(),
   findBestTable: vi.fn(),
   estimateDuration: vi.fn(),
@@ -122,7 +122,9 @@ describe("Availability Routes", () => {
   describe("GET /v1/availability/:venueId", () => {
     it("should return time slots for a valid request", async () => {
       vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
-      vi.mocked(availabilityService.generateTimeSlots).mockResolvedValueOnce(mockTimeSlots);
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: mockTimeSlots,
+      });
 
       const response = await app.inject({
         method: "GET",
@@ -133,7 +135,7 @@ describe("Availability Routes", () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
       expect(body.data).toEqual(mockTimeSlots);
-      expect(availabilityService.generateTimeSlots).toHaveBeenCalledWith(
+      expect(availabilityService.getDayAvailability).toHaveBeenCalledWith(
         "venue-123",
         "2024-02-15",
         4,
@@ -141,9 +143,33 @@ describe("Availability Routes", () => {
       );
     });
 
+    it("returns the closure and bookingPaused notices next to data", async () => {
+      vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: [],
+        closure: { message: "Closed for a private event" },
+        bookingPaused: { message: "Online booking is paused", phone: "555-0100" },
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/v1/availability/venue-123?date=2024-02-15&partySize=4",
+        headers: { "x-auth-bypass": "true" },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(JSON.parse(response.body)).toEqual({
+        data: [],
+        closure: { message: "Closed for a private event" },
+        bookingPaused: { message: "Online booking is paused", phone: "555-0100" },
+      });
+    });
+
     it("should accept optional duration parameter", async () => {
       vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
-      vi.mocked(availabilityService.generateTimeSlots).mockResolvedValueOnce(mockTimeSlots);
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: mockTimeSlots,
+      });
 
       const response = await app.inject({
         method: "GET",
@@ -152,7 +178,7 @@ describe("Availability Routes", () => {
       });
 
       expect(response.statusCode).toBe(200);
-      expect(availabilityService.generateTimeSlots).toHaveBeenCalledWith(
+      expect(availabilityService.getDayAvailability).toHaveBeenCalledWith(
         "venue-123",
         "2024-02-15",
         4,
@@ -256,10 +282,12 @@ describe("Availability Routes", () => {
 
     it("pins the exact wire bodies of the slots 200 and 404", async () => {
       vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
-      vi.mocked(availabilityService.generateTimeSlots).mockResolvedValueOnce([
-        { ...mockTimeSlots[0]!, service: { id: "vs-dinner", name: "Dinner" } },
-        mockTimeSlots[2]!,
-      ]);
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: [
+          { ...mockTimeSlots[0]!, service: { id: "vs-dinner", name: "Dinner" } },
+          mockTimeSlots[2]!,
+        ],
+      });
       const ok = await app.inject({
         method: "GET",
         url: "/api/v1/availability/venue-123?date=2024-02-15&partySize=4",
@@ -371,7 +399,9 @@ describe("Availability Routes", () => {
 
     it("allows authenticated operator to GET /v1/availability/:venueId", async () => {
       vi.mocked(venueService.getById).mockResolvedValueOnce(mockVenue);
-      vi.mocked(availabilityService.generateTimeSlots).mockResolvedValueOnce(mockTimeSlots);
+      vi.mocked(availabilityService.getDayAvailability).mockResolvedValueOnce({
+        slots: mockTimeSlots,
+      });
 
       const response = await app.inject({
         method: "GET",
@@ -454,7 +484,7 @@ describe("availability — venue authorization (ADR-020)", () => {
     expect(response.statusCode).toBe(403);
     expect(JSON.parse(response.body)).toEqual(FORBIDDEN);
     expect(lookup).toHaveBeenCalledWith("auth0|operator", "venue-123");
-    expect(availabilityService.generateTimeSlots).not.toHaveBeenCalled();
+    expect(availabilityService.getDayAvailability).not.toHaveBeenCalled();
     expect(availabilityService.getAvailableDates).not.toHaveBeenCalled();
   });
 
@@ -462,7 +492,7 @@ describe("availability — venue authorization (ADR-020)", () => {
     const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(true);
     await buildAs(["staff"], lookup);
     vi.mocked(venueService.getById).mockResolvedValue(mockVenue);
-    vi.mocked(availabilityService.generateTimeSlots).mockResolvedValue(mockTimeSlots);
+    vi.mocked(availabilityService.getDayAvailability).mockResolvedValue({ slots: mockTimeSlots });
     vi.mocked(availabilityService.getAvailableDates).mockResolvedValue(mockDateAvailability);
 
     const slots = await get(SLOTS_URL);
@@ -478,7 +508,7 @@ describe("availability — venue authorization (ADR-020)", () => {
     const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
     await buildAs(["admin"], lookup);
     vi.mocked(venueService.getById).mockResolvedValue(mockVenue);
-    vi.mocked(availabilityService.generateTimeSlots).mockResolvedValue(mockTimeSlots);
+    vi.mocked(availabilityService.getDayAvailability).mockResolvedValue({ slots: mockTimeSlots });
 
     const response = await get(SLOTS_URL);
 

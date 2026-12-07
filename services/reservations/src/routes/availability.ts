@@ -56,14 +56,18 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
           );
       }
 
-      const slots = await availabilityService.generateTimeSlots(
+      const { slots, closure, bookingPaused } = await availabilityService.getDayAvailability(
         venueId,
         date,
         partySizeResult.value,
         durationNum
       );
 
-      return { data: slots };
+      return {
+        data: slots,
+        ...(closure ? { closure } : {}),
+        ...(bookingPaused ? { bookingPaused } : {}),
+      };
     }),
   });
 
