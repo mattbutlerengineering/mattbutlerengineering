@@ -7,7 +7,7 @@ name: E2E After CI
 #
 # Security: `workflow_run` workflows run from the DEFAULT branch with secrets
 # and a write token, so this one must never check out, build or run PR code.
-# It has no checkout and does one thing: `gh workflow run e2e.yml --ref <branch>`.
+# It has no checkout. Its `dispatch` job runs `gh workflow run e2e.yml --ref <branch>`.
 # e2e.yml then runs as a plain `workflow_dispatch` on that branch, the same
 # secrets context as a push to a branch in this repo. Fork PRs are skipped
 # (`head_repository` must be this repo): e2e.yml has no `pull_request` trigger,

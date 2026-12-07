@@ -106,7 +106,11 @@ describe("ci.yml e2e-dispatch job (dispatched CI runs, #9834)", () => {
   it("runs only after a green CI Gate on a dispatched run of a branch other than main", () => {
     expect(job.needs).toEqual(["ci-gate"]);
     expect(normalise(job.if)).toBe(
-      "github.event_name == 'workflow_dispatch' && " +
+      // `!cancelled()` replaces the implicit success(), which would skip this
+      // job whenever any ancestor of ci-gate was skipped (a11y-attribution
+      // always is on a dispatched run).
+      "!cancelled() && " +
+        "github.event_name == 'workflow_dispatch' && " +
         "needs.ci-gate.result == 'success' && " +
         "startsWith(github.ref, 'refs/heads/') && " +
         "github.ref != 'refs/heads/main'"

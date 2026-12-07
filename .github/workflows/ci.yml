@@ -1657,10 +1657,14 @@ jobs:
   # there, #5623): they get an exempt success status, unless the SHA already
   # has a `Hospitality E2E` status. No checkout: it runs no branch code, and
   # the branch name and SHA reach the shell through env only.
+  # `!cancelled()` in the `if:` is load-bearing: without a status-check
+  # function GitHub skips this job when any ancestor of ci-gate was skipped,
+  # which a11y-attribution always is on a dispatched run.
   e2e-dispatch:
     name: Dispatch E2E for a dispatched CI run
     needs: [ci-gate]
     if: >-
+      !cancelled() &&
       github.event_name == 'workflow_dispatch' &&
       needs.ci-gate.result == 'success' &&
       startsWith(github.ref, 'refs/heads/') &&
