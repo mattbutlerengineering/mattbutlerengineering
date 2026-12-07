@@ -161,6 +161,20 @@ describe("initTelemetry", () => {
     expect(sdkCall?.spanProcessors).toHaveLength(1);
   });
 
+  // #11168: without this filter Langfuse drops the gen run span that carries the session id.
+  it("gives LangfuseSpanProcessor the app's span filter", async () => {
+    process.env.LANGFUSE_PUBLIC_KEY = "pk-lf-test";
+    process.env.LANGFUSE_SECRET_KEY = "sk-lf-test";
+
+    const { initTelemetry } = await import("./sdk.js");
+    initTelemetry({ serviceName: "test-service" });
+
+    // Modules are reset per test, so compare what the passed filter does, not its identity.
+    const options = vi.mocked(LangfuseSpanProcessor).mock.calls[0]?.[0];
+    const genSpan = { instrumentationScope: { name: "mbe-agent-gen" }, attributes: {} };
+    expect(options?.shouldExportSpan?.({ otelSpan: genSpan as never })).toBe(true);
+  });
+
   it("does NOT add LangfuseSpanProcessor when LANGFUSE_PUBLIC_KEY is unset", async () => {
     delete process.env.LANGFUSE_PUBLIC_KEY;
 
