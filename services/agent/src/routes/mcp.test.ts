@@ -28,6 +28,22 @@ function createMockApi() {
     },
     availability: {
       getPublicAvailability: vi.fn(async () => ({ data: [{ time: "2026-12-01T23:00:00.000Z" }] })),
+      traceDay: vi.fn(async () => ({
+        serviceDate: "2026-12-01",
+        partySize: 2,
+        channel: "online",
+        basis: "current_rules",
+        day: { explanation: [] },
+        times: [
+          {
+            serviceId: "d",
+            serviceName: "Dinner",
+            minute: 1020,
+            time: "17:00",
+            outcome: "bookable",
+          },
+        ],
+      })),
     },
     reservations: {
       list: vi.fn(async () => ({
@@ -109,13 +125,14 @@ describe("remote MCP endpoint", () => {
     expect(res.headers.get("www-authenticate")).toMatch(/^Bearer/);
   });
 
-  it("lists exactly the four read tools plus list_venues, none of them writes", async () => {
+  it("lists exactly the five read tools plus list_venues, none of them writes", async () => {
     const client = await connect("mbe_pat_ok");
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual(
       [
         "check_availability",
+        "explain_availability",
         "list_today_reservations",
         "list_venues",
         "lookup_reservation",
@@ -150,6 +167,31 @@ describe("remote MCP endpoint", () => {
       date: "2026-12-01",
       partySize: 2,
     });
+    await client.close();
+  });
+
+  it("explain_availability happy path, traced for the venue", async () => {
+    const client = await connect("mbe_pat_ok");
+    const result = await client.callTool({
+      name: "explain_availability",
+      arguments: { venueId: "v1", date: "2026-12-01", partySize: 2 },
+    });
+    expect(result.isError).toBeFalsy();
+    expect(api.availability.traceDay).toHaveBeenCalledWith("v1", {
+      date: "2026-12-01",
+      partySize: 2,
+    });
+    await client.close();
+  });
+
+  it("tells the model check_booking_time is not available here", async () => {
+    const client = await connect("mbe_pat_ok");
+    const { tools } = await client.listTools();
+    for (const name of ["check_availability", "explain_availability"]) {
+      expect(tools.find((t) => t.name === name)?.description).toMatch(
+        /check_booking_time is not available over MCP/
+      );
+    }
     await client.close();
   });
 

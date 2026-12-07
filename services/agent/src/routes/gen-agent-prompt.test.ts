@@ -265,6 +265,11 @@ describe("buildAgentSystemPrompt", () => {
       expect(line).toMatch(/check_booking_time/);
     });
 
+    it("leaves the end time to the venue's stay length instead of a fixed two hours", () => {
+      expect(prompt).not.toMatch(/two hours after the start/i);
+      expect(prompt).toMatch(/end time isn't given, leave endTime out.*stay length/i);
+    });
+
     // #11017: these reads render as server-sent resource cards, so the model composes no view.
     it("guest and deposit reads show as resource cards the model does not also compose", () => {
       const line =

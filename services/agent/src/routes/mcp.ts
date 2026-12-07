@@ -23,10 +23,22 @@ import { registerWriteTools } from "./mcp-write-tools.js";
  */
 const VENUE_TOOL_NAMES = [
   "check_availability",
+  "explain_availability",
   "lookup_reservation",
   "search_guests",
   "list_today_reservations",
 ] as const;
+
+/**
+ * These tools point the model at `check_booking_time`, a POST that a read-only token
+ * can't send and a write token's allowlist doesn't include, so it isn't served here.
+ */
+const STAFF_CHECK_CAVEAT =
+  "check_booking_time is not available over MCP: say a specific time can't be confirmed here, and that staff can check it in the dashboard.";
+const NEEDS_STAFF_CHECK_CAVEAT: ReadonlySet<string> = new Set([
+  "check_availability",
+  "explain_availability",
+]);
 
 export const MCP_TOOL_NAMES = ["list_venues", ...VENUE_TOOL_NAMES] as const;
 
@@ -58,7 +70,7 @@ function text(value: unknown, isError = false) {
   };
 }
 
-/** A fresh MCP server over `api`: the five read tools, plus the write tools when `write` is given. */
+/** A fresh MCP server over `api`: the six read tools, plus the write tools when `write` is given. */
 function createMcpServer(
   api: ApiClient,
   log: FastifyBaseLogger,
@@ -94,7 +106,7 @@ function createMcpServer(
     server.registerTool(
       name,
       {
-        description: `${template.description ?? name} Takes the venueId from list_venues.`,
+        description: `${template.description ?? name} ${NEEDS_STAFF_CHECK_CAVEAT.has(name) ? `${STAFF_CHECK_CAVEAT} ` : ""}Takes the venueId from list_venues.`,
         inputSchema: { venueId: z.string().min(1).max(64), ...shape },
       },
       async (args: Record<string, unknown>) => {
