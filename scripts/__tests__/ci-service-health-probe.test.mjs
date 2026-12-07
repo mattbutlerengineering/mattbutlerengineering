@@ -42,7 +42,15 @@ function durationSeconds(options, flag) {
   return Number(match[1]) * SECONDS[match[2] ?? "s"];
 }
 
-/** Every `{ workflow, job, service, options }` that declares a health check. */
+/**
+ * Every `{ workflow, job, service, options }` that declares a health check.
+ *
+ * Keyed on ANY `--health-*` flag, not on `--health-cmd`: an image can carry its
+ * own Dockerfile `HEALTHCHECK`, so a service that sets only `--health-interval`
+ * is still health-checked and still pays the interval. Filtering on
+ * `--health-cmd` would let that service keep the dead time this rule removes
+ * while the suite stayed green.
+ */
 function healthCheckedServices() {
   const found = [];
   for (const file of listWorkflowFiles()) {
@@ -50,7 +58,7 @@ function healthCheckedServices() {
     for (const [jobId, job] of Object.entries(workflow.jobs)) {
       for (const [serviceId, service] of Object.entries(job.services ?? {})) {
         const options = service?.options ?? "";
-        if (!options.includes("--health-cmd")) continue;
+        if (!/--health-/.test(options)) continue;
         found.push({ file, jobId, serviceId, options });
       }
     }
@@ -60,13 +68,26 @@ function healthCheckedServices() {
 
 const SERVICES = healthCheckedServices();
 
+/**
+ * Every site, spelled out. An inequality floor cannot tell "a new service
+ * appeared" from "a service stopped being graded": at `>= 3` against 4 real
+ * sites, deleting e2e.yml's redis block left the suite green having silently
+ * stopped grading a site. Adding or removing a service container is a
+ * deliberate one-line edit here.
+ */
+const EXPECTED_SITES = [
+  "backup-verify.yml:verify-backup.postgres",
+  "ci.yml:build.postgres",
+  "e2e.yml:hospitality-e2e.postgres",
+  "e2e.yml:hospitality-e2e.redis",
+];
+const siteLabel = (s) => `${s.file}:${s.jobId}.${s.serviceId}`;
+
 describe("workflow service containers probe health promptly (#10009)", () => {
-  it("finds the health-checked service containers to grade", () => {
-    // Fails closed: an empty list would make every assertion below vacuous.
-    expect(SERVICES.length).toBeGreaterThanOrEqual(3);
-    expect(SERVICES.map((s) => `${s.file}:${s.jobId}.${s.serviceId}`)).toContain(
-      "ci.yml:build.postgres"
-    );
+  it("grades exactly the health-checked service containers this repo has", () => {
+    // Fails closed in both directions: a vacuous empty list, and a site that
+    // quietly stopped being enumerated.
+    expect(SERVICES.map(siteLabel).sort()).toEqual(EXPECTED_SITES);
   });
 
   it.each(SERVICES.map((s) => [`${s.file} ${s.jobId}.${s.serviceId}`, s]))(

@@ -693,17 +693,35 @@ jobs:
         # `Initialize containers` — step 2, which runs before any step of its
         # own, so every second of it is serial dead time — read p50 21s over the
         # 527 PR `ci.yml` runs of 2026-11-30..12-07 (n=420, min 18s, p90 24s),
-        # 20.5 runner-min/day. Walking job 146454310590's log, 14.5s of its 26s
-        # was the health wait (pull 5.0s, create 5.5s, start 0.4s): docker's
-        # first probe cannot fire until 10s after start, and the runner then
-        # polls on its own 2s/3s/8s backoff, so it saw "starting" three times
-        # before "healthy".
+        # 20.5 runner-min/day.
         #
-        # 5s/10 is NOT a guess: backup-verify.yml has run the same postgres:15
-        # at those values since it was written, and its `Initialize containers`
-        # reads p50 13s (n=12, min 10s, max 17s, mean 12.7s) against this job's
-        # 21s — a measured 8s, which is 7.6 runner-min/day here. 2s would
-        # probably save more, but nothing in this repo has measured it.
+        # Measured on this job, before and after, same image and runner:
+        #
+        #   job 146454310590 (10s/5): pull 5.04s, create 5.48s, start 0.44s,
+        #                             health wait 14.50s, step 26s
+        #   job 146472364257 ( 5s/10): pull 4.60s, create 1.13s, start 0.26s,
+        #                             health wait  6.34s, step 13s
+        #
+        # The attributable change is the health wait: 14.50s -> 6.34s, -8.16s.
+        # (Pull and create vary by several seconds run to run, so read the
+        # health wait, not the step total.)
+        #
+        # Postgres itself is ready in 1.60s — the before-job's own container
+        # dump carries `2026-12-07 06:50:46.844 UTC [1] LOG: database system is
+        # ready to accept connections`, against `docker start` returning at
+        # 06:50:45.242. So the 14.50s was almost entirely waiting for
+        # permission to look: docker cannot run the first probe until one
+        # interval has elapsed.
+        #
+        # Why 5s and not 2s. The runner polls `docker inspect` on its own
+        # backoff, which quantises the health wait to roughly {0, 2.1, 6.3,
+        # 14.5}s after start. At 5s the probe passes at ~5s and the +6.34s poll
+        # catches it with 1.3s of slack. 2s would only win if the probe landed
+        # before the +2.07s poll, so it is worth about 4s more (~3.8
+        # runner-min/day) and is a follow-up with its own measurement, not a
+        # free upgrade. backup-verify.yml has run 5s/10 since it was written,
+        # which is where the values come from — but it is `postgres:16-alpine`
+        # with a `-U verify` probe, so it is a precedent, not a control.
         #
         # Retries rise 5 -> 10 in step with the interval so the deadline is
         # unchanged: a slow container still gets interval x retries = 50s to

@@ -131,12 +131,16 @@ jobs:
           POSTGRES_DB: test
         # #10009: interval 5s / retries 10 rather than 10s / 5 — same 50s
         # deadline for a slow container, but the runner notices a ready one
-        # within 5s instead of 10s. Measured on ci.yml's `build` job, which
-        # shares this postgres:15 shape: `Initialize containers` p50 21s at
-        # 10s/5 against backup-verify.yml's p50 13s at 5s/10. This workflow's
-        # own saving was not measured (it is not a PR `ci.yml` job), but the
-        # mechanism is the same and matching the other two postgres services
-        # keeps the three from drifting. Pinned by
+        # within 5s instead of 10s. Measured on ci.yml's `build` job, whose
+        # postgres service is byte-identical to this one: same job, same image,
+        # health wait 14.50s at 10s/5 (job 146454310590) against 6.34s at 5s/10
+        # (job 146472364257), with postgres itself ready in 1.60s either way.
+        #
+        # This job mounts TWO containers, so it waits on the slower of them and
+        # takes the probe-granularity saving once, not twice. Its own first
+        # reading was 15s/21s/18s across the three shards against a 21-28s
+        # baseline (median 23s, n=24), i.e. directionally about -5s per shard
+        # at n=3 — a sighting, not a settled figure. Pinned by
         # scripts/__tests__/ci-service-health-probe.test.mjs.
         options: >-
           --health-cmd pg_isready
