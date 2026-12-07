@@ -21,10 +21,13 @@ const venue = {
 };
 
 vi.mock("../hooks/useApiClient.js", () => ({ useApiClient: () => api }));
+const venue2 = { ...venue, id: "v2", name: "Other Venue" };
+let venuesList = [venue];
 vi.mock("../contexts/VenueContext.js", () => ({
   VenueProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
   useVenue: () => ({
-    venues: [venue],
+    venues: venuesList,
+    setVenueId: vi.fn(),
     selectedVenueId: "v1",
     selectedVenue: venue,
     isLoading: false,
@@ -78,6 +81,7 @@ function renderLayout() {
 
 beforeEach(() => {
   list.mockReset();
+  venuesList = [venue];
 });
 
 describe("DashboardLayout when the floor-plans fetch fails", () => {
@@ -93,6 +97,15 @@ describe("DashboardLayout when the floor-plans fetch fails", () => {
 
     expect(await screen.findByTestId("dashboard-layout")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("lets a multi-venue user pick another venue from the error state (#11245)", async () => {
+    venuesList = [venue, venue2];
+    list.mockRejectedValue(new Error("GET /floor-plans failed: 500"));
+    renderLayout();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Floor plans not loaded.");
+    expect(screen.getByRole("button", { name: /Test Venue/ })).toBeInTheDocument();
   });
 
   it("keeps the app and typed input mounted when a refetch fails over cached data", async () => {
