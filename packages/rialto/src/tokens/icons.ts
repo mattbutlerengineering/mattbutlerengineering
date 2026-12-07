@@ -42,12 +42,16 @@ import {
   Image,
   Link2,
   Clipboard,
+  BookOpen,
+  Utensils,
   // User
   User,
   Users,
   UserPlus,
   Settings,
   LogOut,
+  ShieldCheck,
+  SunMoon,
   // Data
   Filter,
   ArrowUpDown,
@@ -211,6 +215,8 @@ export const iconVocabulary: readonly IconEntry[] = [
     icon: Clipboard,
     category: "content",
   },
+  { concept: "book-open", label: "Book", icon: BookOpen, category: "content" },
+  { concept: "utensils", label: "Utensils", icon: Utensils, category: "content" },
 
   // ── User ────────────────────────────────────
   { concept: "user", label: "User", icon: User, category: "user" },
@@ -218,6 +224,8 @@ export const iconVocabulary: readonly IconEntry[] = [
   { concept: "user-add", label: "Add User", icon: UserPlus, category: "user" },
   { concept: "settings", label: "Settings", icon: Settings, category: "user" },
   { concept: "logout", label: "Log Out", icon: LogOut, category: "user" },
+  { concept: "shield-check", label: "Admin", icon: ShieldCheck, category: "user" },
+  { concept: "theme", label: "Theme", icon: SunMoon, category: "user" },
 
   // ── Data ────────────────────────────────────
   { concept: "filter", label: "Filter", icon: Filter, category: "data" },

@@ -1,8 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { GuestCard } from "./GuestCard.js";
 import type { Guest, Reservation } from "@mbe/types";
 import { VenueContext, type VenueContextValue } from "../../contexts/venue-context-object.js";
+import { localeRuntime } from "../../i18n/runtime.js";
+import esMX from "../../i18n/catalogs/es-MX.json";
 
 // Mock scrollIntoView for JSDOM
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -249,6 +251,31 @@ describe("GuestCard", () => {
     it("does not render dietary section when null", () => {
       render(<GuestCard guestId="guest-1" />);
       expect(screen.queryByTestId("dietary-restrictions")).toBeNull();
+    });
+
+    describe("in es-MX", () => {
+      afterEach(async () => {
+        await localeRuntime.i18n.changeLanguage("en-US");
+      });
+
+      it("shows the localized label, not the raw slug, for a preset restriction", async () => {
+        localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
+        await localeRuntime.i18n.changeLanguage("es-MX");
+        mockUseGuest.mockReturnValue({
+          data: makeGuest({ dietaryRestrictions: ["nut-free"] }),
+          isLoading: false,
+          error: null,
+          refetch: vi.fn(),
+        });
+        render(<GuestCard guestId="guest-1" />);
+        expect(screen.getByTestId("allergy-warning-banner").textContent).toContain(
+          "sin frutos secos"
+        );
+        expect(screen.getByTestId("allergy-warning-banner").textContent).not.toContain("nut-free");
+        expect(screen.getByTestId("dietary-restrictions").textContent).toContain(
+          "sin frutos secos"
+        );
+      });
     });
   });
 
