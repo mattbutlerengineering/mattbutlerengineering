@@ -246,6 +246,6 @@ Moved from the root [CLAUDE.md § Continuous Improvement Loop](../CLAUDE.md#cont
 The Stripe test-mode-only rule stays in the root [CLAUDE.md § MCP Servers & Observability](../CLAUDE.md#mcp-servers--observability).
 
 - **Langfuse:** `/api/gen/*` chat turns traced when `LANGFUSE_PUBLIC_KEY` + `LANGFUSE_SECRET_KEY` are set; unset = zero overhead. Each turn is a `gen.<route>` span with prompt and response, grouped into a Langfuse session by the `conversationId` that rialto's `useChatStream` sends (#11168). Read sessions in the Langfuse UI or its public API (`/api/public/sessions`, `/api/public/traces`); no Langfuse MCP server is wired (the official one covers prompts, and community ones would hold the secret key).
-- **Sentry:** errors only (free plan, no tracing). Claude Code reads them through the user-level `sentry` MCP (`https://mcp.sentry.dev/mcp`, OAuth via `/mcp`).
+- **Sentry:** errors only (free plan, no tracing). Claude Code reads them through the user-level `sentry` MCP (`https://mcp.sentry.dev/mcp`, OAuth login).
 - **Semgrep:** CLI only (pre-commit + CI), no MCP server.
 - **Playwright:** shared browser tooling via `.mcp.json` for `/site-audit` and E2E.
