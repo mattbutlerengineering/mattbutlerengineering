@@ -321,7 +321,7 @@ describe("WeekChanges", () => {
       expect(await within(holidayRow()).findByText("Couldn't save.")).toBeTruthy();
       // Retry replaced the pressed Open as usual, so it takes focus.
       const retry = within(holidayRow()).getByRole("button", { name: "Retry" });
-      expect(retry).toHaveFocus();
+      await waitFor(() => expect(retry).toHaveFocus());
       fireEvent.click(retry);
       await waitFor(() => expect(setDecision).toHaveBeenCalledTimes(2));
       await waitFor(() => expect(within(holidayRow()).queryByText("Couldn't save.")).toBeNull());
