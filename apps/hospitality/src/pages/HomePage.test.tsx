@@ -397,6 +397,22 @@ describe("HomePage", () => {
     expect(screen.queryByTestId("deposit-exposure-widget")).toBeNull();
   });
 
+  it("keeps the last loaded stats and list beside the banner when a refetch fails (#11239)", () => {
+    const current = vi.mocked(useDashboardStatsQuery)();
+    vi.mocked(useDashboardStatsQuery).mockReturnValue({
+      ...current,
+      reservations: [{ id: "r1" }] as never,
+      isLoading: false,
+      error: serverError("GET", "/api/v1/reservations"),
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+    expect(screen.getByTestId("error-banner")).toBeDefined();
+    expect(screen.getByTestId("stat-row")).toBeDefined();
+    expect(screen.getByTestId("reservation-list")).toBeDefined();
+  });
+
   it("does not render error banner when there is no error", () => {
     renderPage();
     expect(screen.queryByTestId("error-banner")).toBeNull();
