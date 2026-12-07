@@ -343,11 +343,47 @@ export async function runStaleHumanBlocked({
     log(`labeled #${issue.number} ${READY_FOR_HUMAN_LABEL} (removed ${READY_LABEL})`);
   }
 
+  // One marker row per completed pass, written last so it dates a pass whose
+  // issue rows (if any) are already persisted. Without it a pass that found
+  // nothing wrote nothing, leaving the newest `detected_at` as old as the last
+  // pass that DID find something — so `stale-human-blocked-latest.mjs` read
+  // three clean weeks as `stale` ("I cannot tell") and mbe-weekly-retro's
+  // Pass 2 reported every human-blocked issue as age `unknown` when the
+  // measured answer was "none is stale". `--dry-run` is a read and writes none.
+  if (!dryRun) {
+    const marker = buildPassMarkerRow({
+      consideredCount: openCandidates.length,
+      staleCount: stale.length,
+      nowMs: now,
+    });
+    await recordMetric(marker);
+    recorded.push(marker);
+  }
+
   return {
     stale: stale.map((i) => i.number),
     labeled,
     recorded,
     considered: openCandidates.length,
+  };
+}
+
+/**
+ * Pure: the marker row recorded once per completed pass.
+ *
+ * It deliberately carries no `issue` field — that absence, with `pass: true`,
+ * is what `isPassMarker()` in `stale-human-blocked-latest.mjs` keys on, so a
+ * marker is never mistaken for an issue whose number happens to be missing.
+ *
+ * @param {{consideredCount:number, staleCount:number, nowMs:number}} input
+ * @returns {{detected_at:string, considered:number, stale:number, pass:true}}
+ */
+export function buildPassMarkerRow({ consideredCount, staleCount, nowMs }) {
+  return {
+    detected_at: new Date(nowMs).toISOString(),
+    considered: consideredCount,
+    stale: staleCount,
+    pass: true,
   };
 }
 
