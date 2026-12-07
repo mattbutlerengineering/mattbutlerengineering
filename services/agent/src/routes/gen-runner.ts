@@ -219,6 +219,16 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         toolChoice: jsonRender ? undefined : config.toolChoice,
         output: jsonRender ? Output.json() : undefined,
         stopWhen: stepCountIs(config.maxSteps),
+        // #11132: if every step so far was a silent read, the last step must answer
+        // in text (stepCountIs would otherwise end the run empty); after any visible
+        // step, leave it alone so a final write/propose call is not dropped.
+        prepareStep:
+          config.maxSteps > 1 && !config.toolChoice
+            ? ({ stepNumber, steps }) =>
+                stepNumber === config.maxSteps - 1 && !steps.some(stepShowedOutput)
+                  ? { toolChoice: "none" as const }
+                  : undefined
+            : undefined,
         maxOutputTokens: config.maxOutputTokens,
         providerOptions: genProviderOptions(config.provider ?? "anthropic"),
         onFinish: config.onFinish
@@ -374,6 +384,22 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       }
     },
   };
+}
+
+/** True when a finished step produced text or a write / patch / render call the user sees. */
+function stepShowedOutput(step: {
+  readonly text: string;
+  readonly toolCalls: ReadonlyArray<{ readonly toolName: string }>;
+}): boolean {
+  return (
+    step.text.trim() !== "" ||
+    step.toolCalls.some(
+      (call) =>
+        GEN_WRITE_TOOLS.has(call.toolName) ||
+        call.toolName === "render_component" ||
+        call.toolName in PATCH_TOOL_EVENTS
+    )
+  );
 }
 
 /** Catalog component names, for scrubbing one-hump calls like `Calendar(`. Test mocks may omit them. */
