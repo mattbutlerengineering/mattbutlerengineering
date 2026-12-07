@@ -91,6 +91,7 @@ export const esMX: RialtoMessages = {
   chatPlaceholder: "Pregunta sobre disponibilidad, reservaciones...",
   send: "Enviar",
   stop: "Detener",
+  chatQueued: "Se envía cuando termine la respuesta",
   chatSuggestions: "Preguntas sugeridas",
   actionCancelled: "Cancelado. No se cambió nada.",
   actionNotSaved: "No pudimos confirmar que se guardó. Revisa antes de intentar de nuevo.",

@@ -32,6 +32,14 @@
   line-height: var(--rialto-leading-normal);
 }
 
+/* A message waiting for the reply in flight: the person's chip, not yet lifted. */
+.queuedMessage {
+  composes: userMessage;
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed var(--rialto-border);
+}
+
 /* The assistant's reply: sits on the page. Its words get a quiet recessed bubble and any
    components it shows (reservations, guests, stats) stack below at full width, so a list is
    never squeezed inside a text bubble. */

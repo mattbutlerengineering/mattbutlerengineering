@@ -151,6 +151,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   ref
 ) {
   const { messages: t } = useRialtoLocale();
+  const [inputValue, setInputValue] = useState("");
+  // A queued message that was not sent goes back above anything typed since.
+  const handleQueueReturned = useCallback((content: string) => {
+    setInputValue((current) => (current.trim() ? `${content}\n${current}` : content));
+  }, []);
   const {
     messages,
     isStreaming,
@@ -158,6 +163,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     pendingAction,
     proposals,
     saved,
+    queued,
     activeTool,
     permissionDenials,
     send,
@@ -171,9 +177,9 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     domainContext,
     getAccessToken,
     requestContext,
+    onQueueReturned: handleQueueReturned,
   });
 
-  const [inputValue, setInputValue] = useState("");
   // Held here because a closed drawer unmounts the proposal cards.
   const [proposalEdits, setProposalEdits] = useState<
     Readonly<Record<string, Readonly<Record<string, unknown>>>>
@@ -185,18 +191,28 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   useEffect(() => {
     const log = messagesRef.current;
     log?.scrollTo?.({ top: log.scrollHeight, behavior: reduced ? "auto" : "smooth" });
-  }, [messages, activeTool, pendingAction, proposals.length, saved.length, error, reduced, open]);
+  }, [
+    messages,
+    activeTool,
+    pendingAction,
+    proposals.length,
+    saved.length,
+    queued,
+    error,
+    reduced,
+    open,
+  ]);
 
   const awaitingReply = isStreaming && !activeTool && messages.at(-1)?.role !== "assistant";
   const showSuggestions = messages.length === 0 && !isStreaming && (suggestions?.length ?? 0) > 0;
 
   const handleSubmit = useCallback(() => {
     const trimmed = inputValue.trim();
-    // Sending mid-stream would abort the reply in flight; Stop is the way to end it.
-    if (!trimmed || isStreaming) return;
+    if (!trimmed) return;
     setInputValue("");
-    send(trimmed);
-  }, [inputValue, isStreaming, send]);
+    // Mid-stream, send() queues the message until the reply in flight finishes.
+    void send(trimmed);
+  }, [inputValue, send]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -289,6 +305,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             />
           </div>
         ))}
+        {queued !== null && (
+          <div className={styles.queuedMessage}>
+            <span className={styles.messageText}>{queued}</span>
+            <span className={styles.messageNote}>{t.chatQueued}</span>
+          </div>
+        )}
         {awaitingReply && (
           <div className={styles.loading} role="status" aria-label={t.loading}>
             <span className={styles.dot} aria-hidden />

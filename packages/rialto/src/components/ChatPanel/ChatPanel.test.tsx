@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { vi, describe, it, expect, beforeEach } from "vitest";
-import type { UseChatStreamReturn } from "./useChatStream.js";
+import type { UseChatStreamOptions, UseChatStreamReturn } from "./useChatStream.js";
 
 const mockSend = vi.fn();
 const mockStop = vi.fn();
@@ -17,6 +17,7 @@ let mockHookReturn: UseChatStreamReturn = {
   pendingAction: null,
   proposals: [],
   saved: [],
+  queued: null,
   activeTool: null,
   permissionDenials: [],
   send: mockSend,
@@ -26,8 +27,13 @@ let mockHookReturn: UseChatStreamReturn = {
   cancelAction: mockCancelAction,
 };
 
+let lastHookOptions: UseChatStreamOptions | null = null;
+
 vi.mock("./useChatStream", () => ({
-  useChatStream: () => mockHookReturn,
+  useChatStream: (options: UseChatStreamOptions) => {
+    lastHookOptions = options;
+    return mockHookReturn;
+  },
 }));
 
 import { ChatPanel } from "./ChatPanel";
@@ -53,6 +59,7 @@ describe("ChatPanel", () => {
       pendingAction: null,
       proposals: [],
       saved: [],
+      queued: null,
       activeTool: null,
       permissionDenials: [],
       send: mockSend,
@@ -587,7 +594,7 @@ describe("ChatPanel", () => {
     expect(results).toHaveNoViolations();
   });
 
-  it("does not send on Enter while a reply is streaming", async () => {
+  it("hands a message typed while a reply streams to send, which queues it", async () => {
     const user = userEvent.setup();
     mockHookReturn = {
       ...mockHookReturn,
@@ -598,6 +605,42 @@ describe("ChatPanel", () => {
 
     await user.type(screen.getByRole("textbox"), "another{Enter}");
 
-    expect(mockSend).not.toHaveBeenCalled();
+    expect(mockSend).toHaveBeenCalledWith("another");
+    expect(screen.getByRole("textbox")).toHaveValue("");
+  });
+
+  it("shows a queued message with a note that it sends after the reply", () => {
+    mockHookReturn = {
+      ...mockHookReturn,
+      isStreaming: true,
+      messages: [{ role: "user", content: "hi" }],
+      queued: "and tomorrow?",
+    };
+    render(<ChatPanel {...defaultProps} />);
+
+    expect(screen.getByText("and tomorrow?")).toBeInTheDocument();
+    expect(screen.getByText("Sends when the reply finishes")).toBeInTheDocument();
+  });
+
+  it("puts a queued message that was not sent back in the input", () => {
+    render(<ChatPanel {...defaultProps} />);
+
+    act(() => {
+      lastHookOptions?.onQueueReturned?.("what about table 4?");
+    });
+
+    expect(screen.getByRole("textbox")).toHaveValue("what about table 4?");
+  });
+
+  it("keeps what the user has typed since when a queued message comes back", async () => {
+    const user = userEvent.setup();
+    render(<ChatPanel {...defaultProps} />);
+    await user.type(screen.getByRole("textbox"), "also");
+
+    act(() => {
+      lastHookOptions?.onQueueReturned?.("what about table 4?");
+    });
+
+    expect(screen.getByRole("textbox")).toHaveValue("what about table 4?\nalso");
   });
 });
