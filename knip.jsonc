@@ -63,9 +63,6 @@
         "src/setupTests.ts",
         "*.config.test.ts",
         "route-html.test.ts",
-        // Root-level because `rootDir` is `src` (see vitest.config.ts); listed
-        // here rather than discovered because "vitest": false below.
-        "playwright-workers.test.ts",
       ],
       // The vite/vitest config resolves the gitignored packages/rialto/dist/manifest.json
       // at load time; knip must run with no build, so skip the plugins' config loading

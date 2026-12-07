@@ -1,30 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// `ubuntu-latest` is 4 vCPU on a public repo, and the vite dev server shares
-// the box, so nothing above this is reachable.
-const MAX_WORKERS = 4;
-
-/**
- * The worker count for this config, read from the environment so that each
- * caller chooses its own.
- *
- * `rialto-web-e2e.yml`'s `functional` job sets it: 20 specs against a vite dev
- * server that only SERVES a module graph — no backend, no database, no spec
- * disk writes, no `storageState` — and it is a single unsharded job, so its
- * runner minutes are its wall minutes. Its `visual` job sets NOTHING and so
- * keeps one worker, because contention on the box the dev server runs on is
- * pixel-baseline noise. A local run sets nothing either.
- *
- * Anything that is not a positive integer falls back to 1: Playwright reads
- * `NaN` as "use every core", so an unexpanded `${{ }}` would oversubscribe the
- * runner. Pinned by playwright-workers.test.ts.
- */
-export function resolveRialtoWebWorkers(): number {
-  const raw = process.env.RIALTO_WEB_E2E_WORKERS ?? "";
-  if (!/^\d+$/.test(raw)) return 1;
-  return Math.min(Math.max(Number(raw), 1), MAX_WORKERS);
-}
-
 export default defineConfig({
   testDir: "./e2e",
   // csp.spec.ts belongs to playwright.csp.config.ts, which serves the built
@@ -36,7 +11,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: resolveRialtoWebWorkers(),
+  workers: 1,
   reporter: process.env.CI ? "github" : "list",
 
   expect: {

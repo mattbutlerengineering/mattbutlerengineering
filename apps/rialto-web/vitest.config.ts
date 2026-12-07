@@ -13,10 +13,6 @@ export default defineVitestConfig({
     "src/**/*.test.{ts,tsx}",
     "token-count.config.test.ts",
     "route-html.test.ts",
-    // Package root, not src/: `rootDir` is `src`, so a file under it cannot
-    // import the root-level playwright configs this test resolves. Same
-    // placement as apps/hospitality/playwright-workers.test.ts.
-    "playwright-workers.test.ts",
     "e2e/workflow-coverage.test.ts",
     "e2e/review-and-overlays.test.ts",
     "e2e/noise-floor-coverage.test.ts",
