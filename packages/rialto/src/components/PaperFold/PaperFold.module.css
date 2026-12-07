@@ -22,7 +22,8 @@
   color: var(--rialto-text-primary);
 }
 
-[dir="rtl"] .paperFold {
+[dir="rtl"] .paperFold,
+.paperFold[dir="rtl"] {
   --paperfold-dir: -1;
 }
 
