@@ -3049,5 +3049,10 @@ describe("TimelinePage", () => {
       const phoneBlock = css.match(/@media \(max-width: 768px\) \{([\s\S]*?)\n\}/);
       expect(phoneBlock?.[1] ?? "").not.toMatch(/\.sidebar/);
     });
+
+    it("wraps the date row and the stats row across the tablet band, so 768 px never scrolls sideways (#11238)", () => {
+      const tabletBlock = css.match(/@media \(max-width: 1024px\) \{([\s\S]*?)\n\}/);
+      expect(tabletBlock?.[1]).toMatch(/\.dateNav,\s*\.statsRow\s*\{[^}]*flex-wrap:\s*wrap/);
+    });
   });
 });
