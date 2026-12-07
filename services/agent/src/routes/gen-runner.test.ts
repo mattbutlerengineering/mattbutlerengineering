@@ -1016,12 +1016,21 @@ describe("createGenRunner", () => {
       expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({ toolChoice: "none" });
     });
 
+    // #11183: panels (render calls) and an opening sentence are not an answer;
+    // a turn that ends on them closes with no written result.
+    it.each([
+      ["a render call", { text: "", toolCalls: [{ toolName: "render_component" }] }],
+      ["an opening sentence", { text: "Let me check.", toolCalls: [] }],
+    ])("still forces the closing text after %s", async (_label, step) => {
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
+      const steps = [readStep, step, readStep, readStep];
+      expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({ toolChoice: "none" });
+    });
+
     it.each([
       ["a write call", { text: "", toolCalls: [{ toolName: "create_reservation" }] }],
       ["a form patch", { text: "", toolCalls: [{ toolName: "propose_form_patch" }] }],
-      ["a render call", { text: "", toolCalls: [{ toolName: "render_component" }] }],
-      ["text", { text: "Here you go.", toolCalls: [] }],
-    ])("leaves the final step alone after a visible step (%s)", async (_label, visible) => {
+    ])("leaves the final step alone after a proposal step (%s)", async (_label, visible) => {
       const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
       const steps = [readStep, visible, readStep, readStep];
       expect(prepareStep?.({ stepNumber: 4, steps })).toBeUndefined();
