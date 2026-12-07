@@ -190,6 +190,36 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
   { id: "neon-sign", label: "Neon Sign", category: "Data Display" },
   { id: "tape-chart", label: "Tape Chart", category: "Data Display" },
   { id: "paper-fold", label: "Paper Fold", heading: "PaperFold", category: "Data Display" },
+  {
+    id: "paper-ticket",
+    label: "Paper Ticket",
+    heading: "PaperTicket",
+    category: "Data Display",
+  },
+  {
+    id: "paper-stamp",
+    label: "Paper Stamp",
+    heading: "PaperStamp",
+    category: "Data Display",
+  },
+  {
+    id: "paper-envelope",
+    label: "Paper Envelope",
+    heading: "PaperEnvelope",
+    category: "Data Display",
+  },
+  {
+    id: "sticker-peel",
+    label: "Sticker Peel",
+    heading: "StickerPeel",
+    category: "Data Display",
+  },
+  {
+    id: "paper-loader",
+    label: "Paper Loader",
+    heading: "PaperLoader",
+    category: "Data Display",
+  },
   // ── Navigation ──────────────────────────────────────────────────────────
   { id: "tabs", label: "Tabs", category: "Navigation" },
   { id: "breadcrumb", label: "Breadcrumb", category: "Navigation" },
