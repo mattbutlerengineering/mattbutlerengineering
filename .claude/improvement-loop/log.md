@@ -1,47 +1,3 @@
-## 2026-11-21
-
-**queueEfficiency:** composite 0.976 (baseline n/a) — healthy
-**Difficulty distribution:** size:s:42, size:m:10, size:xs:23, size:xl:6, size:l:3
-**Issues filed:** 1
-
-## 2026-11-21 — mbe-evening
-
-### Metrics
-
-| Metric                            | Value                                                                                          | Status |
-| --------------------------------- | ---------------------------------------------------------------------------------------------- | ------ |
-| Created (7d, audit+ci-fix)        | 28 (16 audit + 12 ci-fix)                                                                      | -      |
-| Closed (7d, audit+ci-fix)         | 40 (21 audit + 19 ci-fix)                                                                      | -      |
-| Closure Rate                      | 143%                                                                                           | Green  |
-| Time-to-Close                     | mean 100.5h / median 6.6h (p90 205h, max 1891h)                                                | Yellow |
-| Agent Success                     | 1/1 open has-pr, 0 agent-failed                                                                | Green  |
-| CI Pass (main, last 20 push runs) | 5 success / 15 cancelled (superseded by rapid subsequent pushes, no failures) / 0 failure      | Green  |
-| Queue (ready)                     | 0                                                                                              | Green  |
-| Stale (ready >7d)                 | 0                                                                                              | Green  |
-| Blocked (agent-failed)            | 0                                                                                              | Green  |
-| Skipped (agent-skip)              | 0                                                                                              | Green  |
-| Daily Spend (attributed)          | $0 today / $2 (7d, agent-core sessions)                                                        | Green  |
-| 7d Spend                          | $2 attributed + 1,971,948 tokens across 16 queue-worker sessions, cost unknown (not estimated) | n/a    |
-| Cost/Issue (attributed only)      | ~$0.05 ($2 / 40 closed)                                                                        | Green  |
-
-### Patterns
-
-- Mean time-to-close (100.5h) is entirely an outlier effect, not a slowdown: median is 6.6h (in line with yesterday's 14.4h), but a long tail of very old issues (max ~1891h / ~79d) closed today pulls the mean up. One day of data — not yet a 3+ day pattern, so no meta-improvement issue filed for it; worth a second look tomorrow if the mean stays elevated.
-- CI "cancelled" runs (15/20 sampled push runs on main) are not failures: every one is superseded by a newer push in the same concurrency group at this repo's merge velocity (~291 PRs merged in 7d). The newest commit (4d715464) and every completed (non-cancelled) run in the sample succeeded — main's CI Gate check-run is green at HEAD.
-- implement-queue this iteration: only 1 `ready` issue existed (#9236, sdlcSpeed staleness). Root-caused and fixed (PR #9301, reviewer score 8/pass, CI green) but the merge call itself was denied by the session's auto-mode classifier (`[Merge Without Review]`, #6125) — parked for a human merge, not a review or CI failure. Same denial blocked this run's own telemetry PR (#9303). Neither counts against Agent Success or the circuit breaker.
-- 28 of 29 open PRs already carry `needs-review` (correctly held for a human) — a substantial human-review backlog exists, but it predates this run and isn't new; not actionable by this routine.
-- Stateless issue #9238 ("Metrics collection is stale or empty") overlaps the just-fixed #9236 (same sdlcSpeed root cause) plus a second, distinct concern (queue-telemetry cost coverage unmeasured) — not promoted to `ready` this iteration pending #9301 merging, to avoid a duplicate fix.
-
-### Recommendations
-
-- No action needed: all metrics green except the mean time-to-close outlier, which is explained and self-resolving (one-time backlog sweep, not a trend).
-- Re-judge #9238 once PR #9301 merges — likely splits into "already resolved" (sdlcSpeed half) + a possible new scoped issue for queue-telemetry cost coverage, or a straight promote if sdlcSpeed is dropped from its body.
-- Two PRs (#9301, #9303) are reviewed/green and parked on the merge-classifier denial — flag for the Owner to merge by hand, or run a session where the classifier allows `gh pr merge`.
-
-### Skipped Issues
-
-0 skipped after max retries (agent-skip label: empty).
-
 ## 2026-11-21 — mbe-ui-quality
 
 - **State**: `state.mjs checkout` → `source: branch`, head `b13009f9`, merged `origin/main` `23c8d1d1`, `resolved: []`.
@@ -1317,3 +1273,19 @@ Fix: [#11167](https://github.com/mattbutlerengineering/mattbutlerengineering/pul
 - **Seen but not rubric tells (not filed):** on mobile 375px, the `components/paper-fold` menu card wraps text one or two letters per line inside its panels ("St/ar/te/rs"); the `examples/pricing-table` capture shows blank space below the plan cards on both viewports.
 - **Owner action needed:** issue creation from this routine needs a permission rule that allows `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/issues`, or someone has to file the planned issue by hand.
 - No blocker, no pipeline bug.
+
+## 2026-12-07 — mbe-learning-loop
+
+**Sensors:** 18/19 available (queueEfficiency: query failed — `gh-client` REST network error on `GET /pulls/11176`, transient)
+**Regressions:** 0 detected (empty `regressions[]`, exit 0), 0 issues created
+**Verifications:** 5 checked, 4 verified, 1 false-reopen caught and fixed instead of left reopened
+**Skill proposals:** 0 (not Friday)
+**Threshold notes:** false-positive rate ≈9.9% (38/383 closed sensor-labelled issues in the trailing 30d with `state_reason=not_planned`) — well under the 30% loosen-threshold. Fix-effectiveness ≈73.2% excluding abstentions (30 verified / 41 judged; 98 of 139 verifications in the window abstained as `skip`) — above the 50% floor. The built-in auto-tuner (`verify-fixes.mjs`) independently reported "No threshold adjustments needed." No tuning changes made.
+
+**ACMM false-reopen — root-caused and fixed, per `fix-protocol.md` (Owner's "fix it, don't ticket it", #9947):** `verify-fixes.mjs` reopened #11261 even though its fix (PR #11265) had already merged. `verifyAcmm()` trusted a cached `.claude/acmm/state.json` snapshot (`lastRun` 14:49:30Z) that predates the fix's merge (15:31:08Z), so it still read the criterion as `passed: false` even though live `detect()` against the current `.claude/rules/gotchas.md` confirms it now passes. Same shape as #10738, already fixed in `verifyCiFix` — evidence collected before a fix landed is not evidence the fix regressed. Fix: threaded `issue.closedAt` into `verifyAcmm` as `opts.fixedAt` (mirroring the existing `verifyCiFix(deps, { fixedAt: issue.closedAt })` call site), abstain (`confidence: "skip"`) when `state.lastRun` predates the fix instead of reporting "still failing". TDD: RED on a test reproducing the exact #11261 timestamps, then GREEN; added a counter-test (a stale-looking snapshot that actually postdates the fix still verifies normally) so the guard can't just always skip when `fixedAt` is present. Gates: `pnpm lint` clean, full `scripts` suite 443/443 files, 8136/8136 tests. Reviewed independently (score 9/10, pass; confirmed the guard only gates the stale-data case and a genuine post-fix failure still surfaces as actionable, not swallowed). `reviewed-merge: 33c9964fb19c3a7311dc6bcff98718a190550509 PASS 9/10` posted, `reviewed` label added; [PR #11301](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11301) handed to `reviewed-merge.yml` — not merged by this routine. `Closes #11261`.
+
+**Also fixed this fire (data, no PR):** found a recurrence of the queue-telemetry duplicate-row issue (#5630/#6381 shape) while running the full `scripts` suite — 10 new duplicate `(issue, PR)` rows on the `metrics-data` branch sink, caused by the already-documented `reconcile-queue-telemetry.mjs` rewrite-vs-append race. Fixed with the existing `node scripts/check-queue-telemetry-dupes.mjs --fix` tool and pushed straight to `metrics-data` (`chore(metrics): dedupe queue telemetry`) per that tool's own instructions — no PR, since it's a data-only write on the orphan telemetry branch, not application code.
+
+**Sentry triage (Step 1b):** skipped — Sentry MCP server unavailable this fire (`CONNECT_TIMEOUT`).
+
+No other blocker, no pipeline bug.
