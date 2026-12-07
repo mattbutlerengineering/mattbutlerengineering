@@ -123,11 +123,38 @@ describe("classifyRoutineLiveness", () => {
     ];
     const result = classifyRoutineLiveness({
       signature: PR_TITLE_SIGNATURE,
-      periodDays: 7,
+      periodDays: 1,
       observedArtifacts,
       now,
     });
-    expect(result.status).toBe("late");
+    expect(result.status).toBe("dark");
+  });
+
+  describe("weekly missed fire (#11149)", () => {
+    const at = (ageHours) => new Date(new Date(now).getTime() - ageHours * 3600000).toISOString();
+    const run = (periodDays, ageHours) =>
+      classifyRoutineLiveness({
+        signature: PR_TITLE_SIGNATURE,
+        periodDays,
+        observedArtifacts: [
+          { type: "pr", title: "fix: weekly improve 2026-09-01", observedAt: at(ageHours) },
+        ],
+        now,
+      });
+
+    it("a periodDays: 7 routine 9 days old is dark (the 2026-12-04 case)", () => {
+      expect(run(7, 9 * 24).status).toBe("dark");
+    });
+    it("a weekly routine 7 d 40 min old is only late (inside the jitter tolerance)", () => {
+      expect(run(7, 7 * 24 + 40 / 60).status).toBe("late");
+    });
+    it("a daily routine 30 h old stays late and files nothing", () => {
+      expect(run(1, 30).status).toBe("late");
+    });
+    it("a weekly dark finding body says the fire was missed, not 2x period", () => {
+      const r = run(7, 9 * 24);
+      expect(r.reason).toMatch(/missed/i);
+    });
   });
 
   it("reports dark when no matching artifact exists at all", () => {
@@ -1460,14 +1487,14 @@ describe('observe: "latest-matching-commit" (ui-quality-loop re-entry 5)', () =>
   // routine's only matching PR was created 9 days ago and merged by a human
   // 2 days ago — `mergedAt` reads as recent, but the routine itself hasn't
   // fired since it opened the PR, so this must classify `late`, not `alive`.
-  it("a periodDays: 7 pr-title routine whose matching PR merged 2 days after a 9-day-old createdAt classifies late, not alive", () => {
+  it("a periodDays: 7 pr-title routine whose matching PR merged 2 days after a 9-day-old createdAt classifies dark (missed fire), not alive", () => {
     const staleCreated = { ...LEDGER_PR, createdAt: ago(9), mergedAt: ago(2) };
     const { observed } = observe([staleCreated], entryOf(BASE));
     expect(observed).toEqual([{ type: "pr", title: staleCreated.title, observedAt: ago(9) }]);
     expect(
       classifyRoutineLiveness({ signature: BASE, periodDays: 7, observedArtifacts: observed, now })
         .status
-    ).toBe("late");
+    ).toBe("dark");
   });
 
   it("opted in, a merged PR is dated by its own commits (branch may be deleted), never mergedAt", () => {

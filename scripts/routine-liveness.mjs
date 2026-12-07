@@ -115,6 +115,34 @@ export function parseHeartbeatLine(line) {
 }
 
 /**
+ * #11149: a routine with `periodDays >= WEEKLY_MIN_PERIOD_DAYS` makes its whole
+ * period's output in ONE fire, so `late` there means the fire did not happen and
+ * `dark` (2x period) is a week away. Past this tolerance such a routine is `dark`
+ * at once. 12 h, the same drift allowance as `DEFAULT_OVERDUE_TOLERANCE_HOURS` in
+ * `scheduled-workflow-health.mjs` (GitHub starts scheduled runs 5-7 h late under
+ * load): 7 d 40 min stays `late`, a 9-day gap files. Daily routines are untouched.
+ */
+export const WEEKLY_MIN_PERIOD_DAYS = 7;
+export const WEEKLY_OVERDUE_TOLERANCE_HOURS = 12;
+
+/** Pure: true when a weekly-or-slower routine's newest artifact is past period + tolerance. */
+function isWeeklyMissedFire(ageMs, period) {
+  return (
+    period >= WEEKLY_MIN_PERIOD_DAYS &&
+    ageMs > period * DAY_MS + WEEKLY_OVERDUE_TOLERANCE_HOURS * 3600000
+  );
+}
+
+/** Pure: the `dark` result for a weekly routine that missed its fire. */
+function weeklyMissedFireResult(artifact, ageMs, period) {
+  return {
+    status: "dark",
+    matched: artifact,
+    reason: `Missed fire: newest artifact is ${(ageMs / DAY_MS).toFixed(1)} days old, past the ${period}-day period + ${WEEKLY_OVERDUE_TOLERANCE_HOURS} h tolerance (#11149). The single fire that produces the period's output did not happen.`,
+  };
+}
+
+/**
  * Pure: classifies a heartbeat-signature routine from the NEWEST heartbeat
  * only (an old `ok` never masks a newer `error`). `ok`/`noop` -> alive (a
  * routine that found nothing to do is still alive), `throttled` -> its own
@@ -133,6 +161,7 @@ function classifyHeartbeat({ heartbeats, nowMs, periodMs, period, activatedAt })
   // #8067: a fresh `error` heartbeat proves the routine RAN and reported honestly;
   // it is blocked, not dark. The 2x-period age check above still runs first.
   if (artifact.state === "error") return { status: "blocked", matched: artifact };
+  if (isWeeklyMissedFire(ageMs, period)) return weeklyMissedFireResult(artifact, ageMs, period);
   if (ageMs > periodMs) return { status: "late", matched: artifact };
   return { status: artifact.state === "throttled" ? "throttled" : "alive", matched: artifact };
 }
@@ -221,6 +250,9 @@ export function classifyRoutineLiveness({
     return { status: "alive", matched: mostRecent.artifact };
   }
   if (mostRecent.ageMs <= periodMs * 2) {
+    if (isWeeklyMissedFire(mostRecent.ageMs, period)) {
+      return weeklyMissedFireResult(mostRecent.artifact, mostRecent.ageMs, period);
+    }
     return { status: "late", matched: mostRecent.artifact };
   }
   return { status: "dark", matched: mostRecent.artifact };
@@ -381,11 +413,13 @@ export function buildRoutineFindingBody({ name, triggerId, status, periodDays, r
   const reasonLine = reason ? `\n${reason}\n` : "";
 
   const summary =
-    status === "dark"
-      ? `Routine \`${name}\` produced no artifact matching its declared signature within ${periodDays * 2} days (expected period: ${periodDays} day(s)).`
-      : status === "blocked"
-        ? `Routine \`${name}\` ran this period but its newest heartbeat is \`error\` — it was blocked, not dark. A human needs to unblock it; no agent can fix this by re-investigating liveness.`
-        : `Routine \`${name}\` has no declared liveness signature — it cannot be verified as alive or dark.`;
+    status === "dark" && reason?.startsWith("Missed fire")
+      ? `Routine \`${name}\` missed its fire: its newest artifact is older than its ${periodDays}-day period (expected period: ${periodDays} day(s)).`
+      : status === "dark"
+        ? `Routine \`${name}\` produced no artifact matching its declared signature within ${periodDays * 2} days (expected period: ${periodDays} day(s)).`
+        : status === "blocked"
+          ? `Routine \`${name}\` ran this period but its newest heartbeat is \`error\` — it was blocked, not dark. A human needs to unblock it; no agent can fix this by re-investigating liveness.`
+          : `Routine \`${name}\` has no declared liveness signature — it cannot be verified as alive or dark.`;
 
   return `${summary}
 ${triggerLine}${matchedLine}${reasonLine}
@@ -795,7 +829,7 @@ function runLivenessPass({
       triggerId: entry.triggerId,
       status: result.status,
       periodDays: entry.periodDays,
-      reason: entry.unverifiableReason,
+      reason: entry.unverifiableReason ?? result.reason,
       matched: result.matched,
     });
     const labels = [
