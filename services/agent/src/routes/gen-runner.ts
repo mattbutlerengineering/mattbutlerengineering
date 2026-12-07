@@ -314,8 +314,10 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           const already =
             trackingRender && event.toolName === "render_component" ? renderEmitted : 0;
           callInputs.set(event.toolCallId, event.input);
-          if (GEN_WRITE_TOOLS.has(event.toolName)) deadEnd.writeCall(event.invalid === true);
-          await handleToolCall(event, onEvent, already, tools);
+          const rejected = await handleToolCall(event, onEvent, already, tools);
+          if (GEN_WRITE_TOOLS.has(event.toolName)) {
+            deadEnd.writeCall(event.invalid === true || rejected);
+          }
           if (event.toolName === "render_component") trackingRender = false;
         } else if (event.type === "tool-result") {
           const patchType = PATCH_TOOL_EVENTS[event.toolName];
@@ -412,9 +414,17 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
  * opening sentence are not an answer (#11183), so they do not count.
  */
 function stepShowedOutput(step: {
-  readonly toolCalls: ReadonlyArray<{ readonly toolName: string }>;
+  readonly toolCalls: ReadonlyArray<{ readonly toolName: string; readonly toolCallId?: string }>;
+  readonly toolResults?: ReadonlyArray<{ readonly toolCallId: string; readonly output?: unknown }>;
 }): boolean {
-  return step.toolCalls.some((call) => isProposalTool(call.toolName));
+  const rejected = new Set(
+    step.toolResults
+      ?.filter((r) => (r.output as { proposalRejected?: unknown } | null)?.proposalRejected)
+      .map((r) => r.toolCallId)
+  );
+  return step.toolCalls.some(
+    (call) => isProposalTool(call.toolName) && !rejected.has(call.toolCallId ?? "")
+  );
 }
 
 /** A write tool or a no-write patch tool: the calls whose result is a confirm bar or a patch. */
@@ -471,12 +481,13 @@ function toError(value: unknown): Error {
   return value instanceof Error ? value : new Error(String(value));
 }
 
+/** Emits what a tool call shows; true when it was a write whose proposal the tool rejected. */
 async function handleToolCall(
   event: { toolCallId: string; toolName: string; input: unknown; invalid?: boolean },
   onEvent: GenEventCallback,
   alreadyEmitted = 0,
   tools: GenToolMap = {}
-): Promise<void> {
+): Promise<boolean> {
   const { toolName, toolCallId, input } = event;
 
   // Permission check: blocked tool names (policy from agent-core)
@@ -486,7 +497,7 @@ async function handleToolCall(
       toolName,
       reason: `Tool "${toolName}" is not allowed in gen sessions`,
     });
-    return;
+    return false;
   }
 
   // Permission check: bash command patterns (policy from agent-core)
@@ -496,7 +507,7 @@ async function handleToolCall(
       const blockReason = genIsBashCommandBlocked(command);
       if (blockReason) {
         await onEvent({ type: "permission_denied", toolName, reason: blockReason });
-        return;
+        return false;
       }
     }
   }
@@ -507,20 +518,23 @@ async function handleToolCall(
     for (const element of (typedInput.elements ?? []).slice(alreadyEmitted)) {
       await onEvent({ type: "element", element });
     }
-    return;
+    return false;
   }
 
   // Write tools emit action_request (require user confirmation). A schema-invalid
   // call never executes, and the SDK resends its error to the model: no confirm bar.
+  // A rejected proposal gets none either: the tool's result tells the model why.
   if (GEN_WRITE_TOOLS.has(toolName)) {
-    if (event.invalid) return;
+    if (event.invalid) return false;
+    const context = await proposalContextOf(tools, toolName, input);
+    if (context?.rejected) return true;
     const fields = describeFields(
       toolName,
       (tools[toolName] as { inputSchema?: unknown } | undefined)?.inputSchema,
       input,
       undefined,
       {},
-      await proposalContextOf(tools, toolName, input)
+      context
     );
     await onEvent({
       type: "action_request",
@@ -529,9 +543,10 @@ async function handleToolCall(
       toolInput: input,
       ...(fields ? { fields } : {}),
     });
-    return;
+    return false;
   }
 
   // Read/status tools emit running status
   await onEvent({ type: "tool_status", tool: toolName, status: "running" });
+  return false;
 }

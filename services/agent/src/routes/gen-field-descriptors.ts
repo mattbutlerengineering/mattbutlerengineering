@@ -20,6 +20,8 @@ export interface FieldConfig {
 export interface ProposalContext {
   readonly options?: Readonly<Record<string, readonly FieldOption[]>>;
   readonly values?: Readonly<Record<string, unknown>>;
+  /** Why no card may be built for this call, worded for the model to act on. */
+  readonly rejected?: string;
 }
 
 const CANCEL_REASON_OPTIONS = {

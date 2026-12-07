@@ -413,6 +413,37 @@ describe("createGenRunner", () => {
       });
     });
 
+    // #11213: a rejected proposal gets no card, and a reply asking to confirm one is corrected.
+    it("builds no card for a proposal the tool rejects", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-call",
+            toolCallId: "call-13",
+            toolName: "modify_reservation",
+            input: { reservationId: "t1" },
+          },
+          { type: "text-delta", text: "Please confirm or cancel the change." },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const tools = {
+        modify_reservation: {
+          inputSchema: z.object({ reservationId: z.string() }),
+          describeProposal: vi.fn().mockResolvedValue({ rejected: "Not a booking." }),
+        },
+      };
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "x" }], tools, async (event) => {
+        events.push(event);
+      });
+
+      expect(events.some((event) => event.type === "action_request")).toBe(false);
+      expect(JSON.stringify(events)).toContain("Nothing was proposed");
+    });
+
     it("re-asks with per-field errors when a confirmed write's edited input is invalid", async () => {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([
@@ -1055,6 +1086,17 @@ describe("createGenRunner", () => {
       const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
       const steps = [readStep, visible, readStep, readStep];
       expect(prepareStep?.({ stepNumber: 4, steps })).toBeUndefined();
+    });
+
+    it("still forces the closing text after a proposal that was rejected (#11213)", async () => {
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
+      const rejected = {
+        text: "",
+        toolCalls: [{ toolName: "modify_reservation", toolCallId: "m1" }],
+        toolResults: [{ toolCallId: "m1", output: { proposalRejected: true, error: "no" } }],
+      };
+      const steps = [rejected, readStep, readStep, readStep];
+      expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({ toolChoice: "none" });
     });
 
     it("leaves earlier steps untouched", async () => {

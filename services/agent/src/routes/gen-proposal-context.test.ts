@@ -144,6 +144,47 @@ describe("createProposalContext", () => {
     expect(context?.options?.["reservationId"]).toBeUndefined();
   });
 
+  // #11213: the model once put a table id in reservationId, and staff got a card for it.
+  describe("a modify of something that is not this venue's booking", () => {
+    const refused = (status: number) =>
+      Object.assign(new Error("refused"), { problemDetails: { status } });
+    const modify = (api: ReturnType<typeof makeApi>, reservationId = "t2") =>
+      contextFor(api)("modify_reservation", { reservationId, partySize: 6 });
+
+    // A non-admin gets 403, not 404, for an id that resolves to no venue.
+    it.each([403, 404])("rejects an id the API answers with %i", async (status) => {
+      const context = await modify(makeApi(refused(status)));
+      expect(context?.rejected).toContain("lookup_reservation");
+      expect(context?.rejected).toContain("create_reservation");
+    });
+
+    it("rejects another venue's booking", async () => {
+      const context = await modify(makeApi({ ...RESERVATION, venueId: "v2" }), "r1");
+      expect(context?.rejected).toContain("this venue");
+    });
+
+    it("rejects an empty id", async () => {
+      expect((await modify(makeApi(), ""))?.rejected).toBeDefined();
+    });
+
+    it.each([
+      ["a network failure", new Error("down")],
+      ["an expired token", refused(401)],
+      ["a rate limit", refused(429)],
+    ])("keeps the proposal on %s", async (_name, error) => {
+      expect((await modify(makeApi(error)))?.rejected).toBeUndefined();
+    });
+
+    it("never rejects the tool being confirmed: the confirmed input is what runs", async () => {
+      const describeProposal = createProposalContext(makeApi(refused(404)) as never, {
+        venueId: "v1",
+        confirmedTool: "modify_reservation",
+      });
+      const context = await describeProposal("modify_reservation", { reservationId: "t2" });
+      expect(context?.rejected).toBeUndefined();
+    });
+  });
+
   it("has nothing to add for a tool it does not know", async () => {
     expect(await contextFor(makeApi())("close_dates", {})).toBeUndefined();
   });
