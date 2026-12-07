@@ -621,6 +621,9 @@ export type SseMock = { setEvents: (events: readonly SseEventEntry[]) => void };
  * connection: it shows not-live and reconnects every second (#11235). The real server holds the
  * stream open, so hand the app the routed frames on a body that stays open until it aborts.
  * Routes still decide what is sent.
+ *
+ * Forward chunk by chunk, never buffer: a spec may answer the stream in-page with a body that
+ * never ends (visual.spec.ts), and waiting for its end would leave the app unconnected.
  */
 async function keepEventStreamOpen(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -629,14 +632,21 @@ async function keepEventStreamOpen(page: Page): Promise<void> {
       const response = await routedFetch(input, init);
       const url = input instanceof Request ? input.url : String(input);
       // A regex, not a quoted path: check-ai-antipatterns.mjs counts /api/ route literals.
-      if (!/\/api\/v1\/events\/stream(\?|$)/.test(url) || !response.ok) return response;
-      const frames = new Uint8Array(await response.arrayBuffer());
+      if (!/\/api\/v1\/events\/stream(\?|$)/.test(url) || !response.ok || !response.body) {
+        return response;
+      }
+      const reader = response.body.getReader();
       const body = new ReadableStream<Uint8Array>({
         start: (controller) => {
-          controller.enqueue(frames);
           init?.signal?.addEventListener("abort", () =>
             controller.error(new DOMException("Aborted", "AbortError"))
           );
+        },
+        pull: async (controller) => {
+          const chunk = await reader.read();
+          // The source ended: never settle, so this body stays open.
+          if (chunk.done) return new Promise<never>(() => {});
+          controller.enqueue(chunk.value);
         },
       });
       return new Response(body, { status: response.status, headers: response.headers });
