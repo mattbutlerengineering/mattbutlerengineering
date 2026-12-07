@@ -4,7 +4,10 @@ import rateLimit from "@fastify/rate-limit";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+import { captureHandledError } from "@mbe/sentry/node";
 import { mcpRoutes, MCP_TOOL_NAMES, type McpApiFactory } from "./mcp.js";
+
+vi.mock("@mbe/sentry/node", () => ({ captureHandledError: vi.fn() }));
 
 function problem(status: number, detail = "Refused.") {
   return Object.assign(new Error(`${status} refused`), {
@@ -195,6 +198,51 @@ describe("remote MCP endpoint", () => {
     expect(JSON.stringify(result.content)).toContain("Not a member");
     expect(api.guests.search).not.toHaveBeenCalled();
     await client.close();
+  });
+
+  describe("Sentry capture (#11146)", () => {
+    beforeEach(() => {
+      vi.mocked(captureHandledError).mockClear();
+    });
+
+    it("captures an unexpected venue lookup failure with the tool and venue tags", async () => {
+      const boom = new Error("db down");
+      api.venues.get.mockRejectedValue(boom);
+      const client = await connect("mbe_pat_ok");
+      const result = await client.callTool({
+        name: "search_guests",
+        arguments: { venueId: "v1", query: "ana" },
+      });
+      expect(result.isError).toBe(true);
+      expect(captureHandledError).toHaveBeenCalledWith(boom, {
+        tool: "search_guests",
+        venueId: "v1",
+      });
+      await client.close();
+    });
+
+    it("captures a list_venues failure with the tool tag and no venue", async () => {
+      const boom = new Error("db down");
+      api.venues.list.mockImplementation(async (params?: { limit?: number }) => {
+        if (params?.limit === 100) throw boom;
+        return { data: [VENUE] };
+      });
+      const client = await connect("mbe_pat_ok");
+      const result = await client.callTool({ name: "list_venues", arguments: {} });
+      expect(result.isError).toBe(true);
+      expect(captureHandledError).toHaveBeenCalledWith(boom, { tool: "list_venues" });
+      await client.close();
+    });
+
+    it("does not capture a refusal such as a venue the user does not belong to", async () => {
+      const client = await connect("mbe_pat_ok");
+      await client.callTool({
+        name: "search_guests",
+        arguments: { venueId: "someone-elses", query: "ana" },
+      });
+      expect(captureHandledError).not.toHaveBeenCalled();
+      await client.close();
+    });
   });
 
   it("rate limits per token", async () => {
