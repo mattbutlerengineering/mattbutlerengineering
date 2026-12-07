@@ -1197,6 +1197,11 @@ describe("DepositService", () => {
         })
       );
       expect(result.status).toBe("partial_refunded");
+      // The invocation that itself just transitioned the row already knows
+      // nothing has been refunded yet — it must not spend a Stripe read
+      // confirming what it just caused (the H2 ground-truth check is for
+      // retries replaying a stale idempotency key, see "is re-entrant" below).
+      expect(mockStripe.findDepositRefund).not.toHaveBeenCalled();
     });
 
     it("throws if deposit not in held state", async () => {
@@ -1733,6 +1738,38 @@ describe("DepositService", () => {
 
       expect(mockStripe.capturePaymentIntent).toHaveBeenCalled();
       expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+    });
+
+    it("is re-entrant with a zero refund: replays the capture but never checks or calls the Stripe refund leg", async () => {
+      // A retry (already partial_refunded) with a 100%-fee refund must skip
+      // the whole refund branch up front — not merely end up not calling
+      // createPartialRefund after first spending a Stripe read on
+      // findDepositRefund, which a retry can't need: a zero refund has
+      // nothing to verify against ground truth.
+      const partialDeposit = makeDeposit({
+        status: "partial_refunded",
+        stripePaymentIntentId: "pi_test_123",
+        refundedAt: new Date(),
+      });
+      mockDepositDb.findUnique.mockResolvedValueOnce(partialDeposit);
+      mockStripe.retrievePaymentIntent.mockResolvedValueOnce({
+        id: "pi_test_123",
+        status: "requires_capture",
+      });
+      mockStripe.capturePaymentIntent.mockResolvedValueOnce({
+        id: "pi_test_123",
+        status: "succeeded",
+      });
+
+      const result = await depositService.refundPartial("dep-123", 0);
+
+      expect(mockStripe.capturePaymentIntent).toHaveBeenCalledWith(
+        "pi_test_123",
+        "dep-123:refundPartial"
+      );
+      expect(mockStripe.findDepositRefund).not.toHaveBeenCalled();
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+      expect(result.status).toBe("partial_refunded");
     });
   });
 
