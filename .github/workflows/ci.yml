@@ -1657,6 +1657,14 @@ jobs:
   # there, #5623): they get an exempt success status, unless the SHA already
   # has a `Hospitality E2E` status. No checkout: it runs no branch code, and
   # the branch name and SHA reach the shell through env only.
+  # #11272, pinned by scripts/__tests__/e2e-dispatch-guards.test.mjs:
+  # - A run whose SHA is no longer the PR head does nothing: its dispatch would
+  #   cancel the newer SHA's E2E (shared `e2e-<pr>` group).
+  # - A Dependabot branch with a person's commits gets no exempt success: that
+  #   person's push has a `pull_request` run, so e2e-after-ci.yml starts real E2E.
+  # - Accepted: a person-dispatched run plus a `pull_request` run on one SHA
+  #   dispatch E2E twice. It costs runner minutes only (the second run's statuses
+  #   land last), and a wrong "already started" skip would leave no status.
   # `!cancelled()` in the `if:` is load-bearing: without a status-check
   # function GitHub skips this job when any ancestor of ci-gate was skipped,
   # which a11y-attribution always is on a dispatched run.
@@ -1683,14 +1691,20 @@ jobs:
           REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
           BRANCH: ${{ github.ref_name }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          PR_NUMBER=$(gh api -X GET "/repos/$REPO/pulls" \
-            -f state=open -f base=main -f head="$OWNER:$BRANCH" --jq '.[0].number // empty')
-          echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          FOUND=$(gh api -X GET "/repos/$REPO/pulls" \
+            -f state=open -f base=main -f head="$OWNER:$BRANCH" \
+            --jq '.[0] // empty | "\(.number) \(.head.sha)"')
+          read -r PR_NUMBER PR_HEAD <<< "$FOUND"
           if [ -z "$PR_NUMBER" ]; then
             echo "No open PR into main for $BRANCH; no Hospitality E2E status needed."
+          elif [ "$PR_HEAD" != "$HEAD_SHA" ]; then
+            echo "::notice::PR #$PR_NUMBER moved past $HEAD_SHA; leaving E2E to the newer head."
+            PR_NUMBER=""
           fi
+          echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
       - name: Dispatch e2e.yml on the branch
         if: steps.pr.outputs.number != '' && !startsWith(github.ref, 'refs/heads/dependabot/')
         env:
@@ -1709,8 +1723,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
         run: |
           set -euo pipefail
+          # An unknown author (null) counts as a person: no exempt success.
+          PEOPLE=$(gh api --paginate "/repos/$REPO/pulls/$PR_NUMBER/commits?per_page=100" \
+            --jq '.[] | select(.author.type != "Bot") | .sha')
+          if [ -n "$PEOPLE" ]; then
+            echo "PR #$PR_NUMBER has a person's commits; posting nothing."
+            exit 0
+          fi
           EXISTING=$(gh api --paginate "/repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" \
             --jq '.[] | select(.context == "Hospitality E2E") | .state')
           if [ -n "$EXISTING" ]; then
