@@ -39,4 +39,11 @@ describe("StickerPeel", () => {
     const css = readFileSync(resolve(__dirname, "StickerPeel.module.css"), "utf8");
     expect(css).toContain('.stickerPeel[dir="rtl"]::after');
   });
+
+  it("lets an explicit dir=ltr beat an RTL ancestor", () => {
+    const css = readFileSync(resolve(__dirname, "StickerPeel.module.css"), "utf8");
+    const ancestorRules = css.match(/^\[dir="rtl"\] \.[^,{]+/gm) ?? [];
+    expect(ancestorRules.length).toBeGreaterThan(0);
+    for (const rule of ancestorRules) expect(rule).toContain(':not([dir="ltr"])');
+  });
 });

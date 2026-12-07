@@ -1646,3 +1646,78 @@ jobs:
           done
           echo "::error::Publish CI Gate commit status failed after 3 attempts"
           exit 1
+
+  # #9834: e2e-after-ci.yml starts E2E after a `pull_request` CI run, but a CI
+  # run dispatched by `GITHUB_TOKEN` (automation PRs: changeset-release,
+  # drift-fix, revert, visual-baseline-regen, ...) fires no `workflow_run`, so
+  # those PRs got no `Hospitality E2E` status (e.g. #11264). This job starts
+  # E2E for every dispatched CI run instead; e2e-after-ci.yml skips them.
+  # It runs only after a green CI Gate, never on main, and only for a branch
+  # with an open PR into main. Dependabot branches get no E2E (no secrets
+  # there, #5623): they get an exempt success status, unless the SHA already
+  # has a `Hospitality E2E` status. No checkout: it runs no branch code, and
+  # the branch name and SHA reach the shell through env only.
+  # `!cancelled()` in the `if:` is load-bearing: without a status-check
+  # function GitHub skips this job when any ancestor of ci-gate was skipped,
+  # which a11y-attribution always is on a dispatched run.
+  e2e-dispatch:
+    name: Dispatch E2E for a dispatched CI run
+    needs: [ci-gate]
+    if: >-
+      !cancelled() &&
+      github.event_name == 'workflow_dispatch' &&
+      needs.ci-gate.result == 'success' &&
+      startsWith(github.ref, 'refs/heads/') &&
+      github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+      statuses: write
+    steps:
+      - name: Find the open PR into main
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          PR_NUMBER=$(gh api -X GET "/repos/$REPO/pulls" \
+            -f state=open -f base=main -f head="$OWNER:$BRANCH" --jq '.[0].number // empty')
+          echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          if [ -z "$PR_NUMBER" ]; then
+            echo "No open PR into main for $BRANCH; no Hospitality E2E status needed."
+          fi
+      - name: Dispatch e2e.yml on the branch
+        if: steps.pr.outputs.number != '' && !startsWith(github.ref, 'refs/heads/dependabot/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          HEAD_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          gh workflow run e2e.yml --repo "$REPO" --ref "$BRANCH" \
+            -f pr_number="$PR_NUMBER" -f head_sha="$HEAD_SHA"
+          echo "Dispatched e2e.yml on $BRANCH @ $HEAD_SHA (PR #$PR_NUMBER)"
+      - name: Publish exempt Hospitality E2E status
+        if: steps.pr.outputs.number != '' && startsWith(github.ref, 'refs/heads/dependabot/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          EXISTING=$(gh api --paginate "/repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" \
+            --jq '.[] | select(.context == "Hospitality E2E") | .state')
+          if [ -n "$EXISTING" ]; then
+            echo "Hospitality E2E status already on $HEAD_SHA; posting nothing."
+            exit 0
+          fi
+          gh api -X POST "/repos/$REPO/statuses/$HEAD_SHA" \
+            -f state=success \
+            -f context="Hospitality E2E" \
+            -f description="Hospitality E2E skipped: Dependabot branch has no secrets"

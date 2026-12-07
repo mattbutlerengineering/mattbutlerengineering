@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createRef } from "react";
 import { render, screen } from "@testing-library/react";
 import { PaperLoader } from "./PaperLoader";
@@ -20,5 +22,12 @@ describe("PaperLoader", () => {
     render(<PaperLoader ref={ref} aria-label="x" className="custom" />);
     expect(ref.current).toHaveClass("custom");
     expect(ref.current).toHaveAttribute("data-reduced-motion", "true");
+  });
+
+  it("lets an explicit dir=ltr beat an RTL ancestor", () => {
+    const css = readFileSync(resolve(__dirname, "PaperLoader.module.css"), "utf8");
+    const ancestorRules = css.match(/^\[dir="rtl"\] \.[^,{]+/gm) ?? [];
+    expect(ancestorRules.length).toBeGreaterThan(0);
+    for (const rule of ancestorRules) expect(rule).toContain(':not([dir="ltr"])');
   });
 });

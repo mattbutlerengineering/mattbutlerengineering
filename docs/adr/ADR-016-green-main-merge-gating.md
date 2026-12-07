@@ -31,7 +31,7 @@ We also run advisory checks (patch-coverage delta, an environment-sensitive E2E 
 ### Required vs advisory checks
 
 - **`CI Gate`** is the only _required_ status check on `main`. It aggregates the authoritative jobs (build, test, lint, typecheck, Integrity, Architecture-Audit).
-- **`codecov/patch`** (patch-coverage delta) and **`Hospitality E2E`** (auth/booking-widget specs) are **advisory** — they surface signal but do not block merge. E2E is frequently red for environmental/auth-bypass reasons unrelated to the change under review.
+- **`codecov/patch`** (patch-coverage delta) and **`Hospitality E2E`** (auth/booking-widget specs) are **advisory** — they surface signal but do not block merge. (Update #9834: the Owner decided to require the `Hospitality E2E` status once set in branch protection; see `.claude/rules/gotchas.md` § CI.) E2E is frequently red for environmental/auth-bypass reasons unrelated to the change under review.
 - Merge decisions gate on `CI Gate` + the underlying build/test/lint/typecheck/Integrity/Architecture-Audit jobs, **not** on an all-green rollup. Required contexts are verified via `gh api repos/.../branches/main/protection/required_status_checks`.
 
 ### CI critical-path composition

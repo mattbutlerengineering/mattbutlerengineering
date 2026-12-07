@@ -512,15 +512,16 @@ eventSource.onmessage = (event) => {
 
 ### Error Codes
 
-| Code                       | HTTP | Description                            |
-| -------------------------- | ---- | -------------------------------------- |
-| `VENUE_NOT_FOUND`          | 404  | Venue doesn't exist                    |
-| `TABLE_NOT_AVAILABLE`      | 409  | Table already booked                   |
-| `TABLE_OCCUPIED`           | 409  | Table status prevents action           |
-| `RESERVATION_NOT_FOUND`    | 404  | Reservation doesn't exist              |
-| `HOLD_EXPIRED`             | 410  | Hold exceeded 5-minute timeout         |
-| `OUTSIDE_HOURS`            | 422  | Requested time outside operating hours |
-| `PARTY_SIZE_EXCEEDS_TABLE` | 422  | Party larger than table capacity       |
+| Code                    | HTTP | Description                            |
+| ----------------------- | ---- | -------------------------------------- |
+| `VENUE_NOT_FOUND`       | 404  | Venue doesn't exist                    |
+| `TABLE_NOT_AVAILABLE`   | 409  | Table already booked                   |
+| `TABLE_OCCUPIED`        | 409  | Table status prevents action           |
+| `RESERVATION_NOT_FOUND` | 404  | Reservation doesn't exist              |
+| `HOLD_EXPIRED`          | 410  | Hold exceeded 5-minute timeout         |
+| `OUTSIDE_HOURS`         | 422  | Requested time outside operating hours |
+
+A party that does not fit the table named by the caller, or already assigned to the reservation being edited (over its ceiling or under its minimum), gets a 422 with no `code` member; `PARTY_DOES_NOT_FIT` is internal to `assertBookable` and is not sent on the wire. When no table is named, hold creation picks only from tables the party fits (`findBestTable`).
 
 ### Standard Error Response
 

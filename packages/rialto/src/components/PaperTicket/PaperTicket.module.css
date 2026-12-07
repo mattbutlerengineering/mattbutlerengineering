@@ -20,7 +20,7 @@
   color: var(--rialto-text-primary);
 }
 
-[dir="rtl"] .paperTicket,
+[dir="rtl"] .paperTicket:not([dir="ltr"]),
 .paperTicket[dir="rtl"] {
   --paperticket-dir: -1;
 }

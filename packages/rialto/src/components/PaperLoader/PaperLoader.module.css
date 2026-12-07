@@ -16,7 +16,7 @@
   perspective: calc(var(--paperloader-size) * 4);
 }
 
-[dir="rtl"] .paperLoader,
+[dir="rtl"] .paperLoader:not([dir="ltr"]),
 .paperLoader[dir="rtl"] {
   --paperloader-dir: -1;
 }
@@ -59,7 +59,8 @@
   animation: fold-across var(--paperloader-cycle) var(--rialto-ease-smooth) infinite;
 }
 
-[dir="rtl"] .folding {
+[dir="rtl"] .paperLoader:not([dir="ltr"]) .folding,
+.paperLoader[dir="rtl"] .folding {
   transform-origin: left center;
 }
 

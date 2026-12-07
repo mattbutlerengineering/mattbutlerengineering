@@ -11,7 +11,7 @@
   display: inline-flex;
 }
 
-[dir="rtl"] .stickerPeel,
+[dir="rtl"] .stickerPeel:not([dir="ltr"]),
 .stickerPeel[dir="rtl"] {
   --stickerpeel-dir: -1;
 }
@@ -34,7 +34,7 @@
   );
 }
 
-[dir="rtl"] .stickerPeel::after,
+[dir="rtl"] .stickerPeel:not([dir="ltr"])::after,
 .stickerPeel[dir="rtl"]::after {
   transform: scaleX(-1);
 }
