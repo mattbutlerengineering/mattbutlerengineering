@@ -246,6 +246,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       let trackingRender = false;
       // Inputs of this run's tool calls, to re-ask a write with its edited values.
       const callInputs = new Map<string, unknown>();
+      // Cards already shown this run, so an identical repeat read adds no second panel.
+      const shownCards = new Set<string>();
       // F36: a model that writes a component call as prose must not show it.
       const scrubber = createComponentCallScrubber({ knownNames: catalogComponentNames() });
       // F35: a later step must not restate a sentence an earlier step already showed.
@@ -337,7 +339,10 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             });
           }
           const card = describeReadResult(event.toolName, event.output);
-          if (card) {
+          // #11183: a model that repeats a read shows the same panel again; one is enough.
+          const cardKey = card ? `${event.toolName}:${JSON.stringify(card)}` : undefined;
+          if (card && cardKey !== undefined && !shownCards.has(cardKey)) {
+            shownCards.add(cardKey);
             await onEvent({
               type: "resource_card",
               cardId: event.toolCallId,

@@ -157,6 +157,34 @@ describe("createGenRunner", () => {
       );
     });
 
+    it("shows one resource_card when a tool returns the same card twice in a turn (#11183)", async () => {
+      const output = { changes: [{ change: "pacing", covers: 8 }], undoable: null };
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          { type: "tool-result", toolCallId: "c1", toolName: "list_tonight_changes", output },
+          { type: "tool-result", toolCallId: "c2", toolName: "list_tonight_changes", output },
+          {
+            type: "tool-result",
+            toolCallId: "c3",
+            toolName: "list_tonight_changes",
+            output: { changes: [{ change: "pacing", covers: 10 }], undoable: null },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "tonight?" }], {}, async (event) => {
+        events.push(event);
+      });
+
+      const cards = events.filter((e) => e.type === "resource_card");
+      expect(cards.map((c) => (c as { cardId: string }).cardId)).toEqual(["c1", "c3"]);
+      // Every call still reports its own status.
+      expect(events.filter((e) => e.type === "tool_status")).toHaveLength(3);
+    });
+
     it("marks a tool_status complete as failed when the tool result carries an error (#10895)", async () => {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([
