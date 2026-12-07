@@ -8,7 +8,7 @@
   margin-block-start: var(--rialto-space-lg);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1025px) {
   .layout {
     grid-template-columns: 1fr 260px;
   }
