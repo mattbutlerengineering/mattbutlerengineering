@@ -12,7 +12,6 @@
   --paperfold-dir: 1;
   --paperfold-left: left;
   --paperfold-right: right;
-  --paperfold-grain: color-mix(in srgb, var(--rialto-text-primary) 3%, transparent);
   --paperfold-shade: color-mix(in srgb, var(--rialto-text-primary) 14%, transparent);
 
   display: grid;
@@ -49,6 +48,14 @@
 }
 
 /* ── Paper ───────────────────────────────────── */
+.face {
+  composes: sheet from "../../styles/paper.module.css";
+}
+
+.back {
+  composes: sheet from "../../styles/paper.module.css";
+}
+
 .face,
 .back {
   position: relative;
@@ -56,11 +63,6 @@
   min-inline-size: 0;
   padding: var(--paperfold-pad);
   overflow-wrap: anywhere;
-  background-color: var(--rialto-surface-elevated);
-  /* Paper grain: two faint hatchings at different pitches. */
-  background-image:
-    repeating-linear-gradient(35deg, var(--paperfold-grain) 0 1px, transparent 1px 4px),
-    repeating-linear-gradient(125deg, var(--paperfold-grain) 0 1px, transparent 1px 7px);
   box-shadow: var(--rialto-shadow-md);
 }
 
@@ -129,6 +131,10 @@
   place-content: center;
   text-align: center;
   transform: rotateY(180deg);
+}
+
+/* Two classes: must beat the shared sheet fill whatever the stylesheet order. */
+.paperFold .back {
   background-color: var(--rialto-surface-tinted);
 }
 

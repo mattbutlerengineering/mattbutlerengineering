@@ -68,6 +68,13 @@ import { GlobalNav } from "../../components/GlobalNav/GlobalNav";
 import { GuestCards } from "../../components/GuestCards/GuestCards";
 import { Handshake } from "../../components/Handshake/Handshake";
 import { PaperFold } from "../../components/PaperFold/PaperFold";
+import { PaperTicket } from "../../components/PaperTicket/PaperTicket";
+import { PaperStamp } from "../../components/PaperStamp/PaperStamp";
+import { PaperEnvelope } from "../../components/PaperEnvelope/PaperEnvelope";
+import { StickerPeel } from "../../components/StickerPeel/StickerPeel";
+import { PaperLoader } from "../../components/PaperLoader/PaperLoader";
+import { PaperReceipt } from "../../components/PaperReceipt/PaperReceipt";
+import { PaperTear } from "../../components/PaperTear/PaperTear";
 import { Heading } from "../../components/Heading/Heading";
 import { Hero } from "../../components/Hero/Hero";
 import { HoverCard } from "../../components/HoverCard/HoverCard";
@@ -184,6 +191,13 @@ export type BarrelExportName =
   | "GuestCards"
   | "Handshake"
   | "PaperFold"
+  | "PaperTicket"
+  | "PaperStamp"
+  | "PaperEnvelope"
+  | "StickerPeel"
+  | "PaperLoader"
+  | "PaperReceipt"
+  | "PaperTear"
   | "Heading"
   | "Hero"
   | "HoverCard"
@@ -594,6 +608,27 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
 
   Handshake: {
     element: <Handshake aria-label="Verifying sign-in" stations={["Browser", "Identity"]} />,
+  },
+  PaperTicket: {
+    element: <PaperTicket stub="No. 42">Table for two</PaperTicket>,
+  },
+  PaperStamp: {
+    element: <PaperStamp>Confirmed</PaperStamp>,
+  },
+  PaperEnvelope: {
+    element: <PaperEnvelope front="For you">Join us</PaperEnvelope>,
+  },
+  StickerPeel: {
+    element: <StickerPeel>Sticker</StickerPeel>,
+  },
+  PaperLoader: {
+    element: <PaperLoader aria-label="Loading" />,
+  },
+  PaperReceipt: {
+    element: <PaperReceipt>84 covers</PaperReceipt>,
+  },
+  PaperTear: {
+    element: <PaperTear lower="Missing">404</PaperTear>,
   },
   PaperFold: {
     element: (

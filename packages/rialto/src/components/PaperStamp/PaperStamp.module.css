@@ -1,0 +1,62 @@
+/* ── PaperStamp ──────────────────────────────────────────────────────────
+   A double-ruled ink impression. The mask thins the ink in patches.
+   Only transform and opacity move.
+   ─────────────────────────────────────────────────────────────────────── */
+
+.paperStamp {
+  display: inline-block;
+  padding: var(--rialto-space-xs) var(--rialto-space-md);
+  border: 4px double currentColor;
+  border-radius: var(--rialto-radius-default);
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-lg);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transform: rotate(var(--paperstamp-tilt));
+  /* Patchy ink: never below 85% so the label stays legible. */
+  mask-image:
+    radial-gradient(circle at 20% 30%, rgb(0 0 0 / 0.85), black 30%),
+    radial-gradient(circle at 75% 70%, rgb(0 0 0 / 0.88), black 25%);
+  mask-composite: intersect;
+  animation: press var(--rialto-duration-scene) var(--rialto-ease-precision)
+    var(--rialto-duration-slow) both;
+}
+
+.success {
+  color: var(--rialto-success);
+}
+
+.accent {
+  /* Mixed toward the text color: raw accent is too faint for thinned ink. */
+  color: color-mix(in srgb, var(--rialto-accent) 70%, var(--rialto-text-primary));
+}
+
+.danger {
+  color: color-mix(in srgb, var(--rialto-error) 70%, var(--rialto-text-primary));
+}
+
+@keyframes press {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--paperstamp-tilt)) scale(1.3);
+  }
+  55% {
+    opacity: 1;
+    transform: rotate(var(--paperstamp-tilt)) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(var(--paperstamp-tilt)) scale(1);
+  }
+}
+
+.paperStamp.reduced {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paperStamp {
+    animation: none;
+  }
+}

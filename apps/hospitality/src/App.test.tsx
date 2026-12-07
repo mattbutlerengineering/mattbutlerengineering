@@ -81,6 +81,12 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   // The standalone host's brand bar renders a ThemeToggle where GlobalNav has its own.
   ThemeToggle: () => <div data-testid="theme-toggle" />,
+  PaperTear: ({ children, lower }: { children: React.ReactNode; lower: React.ReactNode }) => (
+    <div>
+      {children}
+      {lower}
+    </div>
+  ),
   Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   Button: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => (
     <button onClick={onClick}>{children}</button>

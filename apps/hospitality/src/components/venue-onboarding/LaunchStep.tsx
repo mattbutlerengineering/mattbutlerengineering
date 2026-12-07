@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Stack, Text, Card, Button } from "@mattbutlerengineering/rialto";
+import { Stack, Text, Card, Button, PaperFold } from "@mattbutlerengineering/rialto";
 import type { BasicInfoData } from "./BasicInfoStep.js";
 import type { LocationTimeData } from "./LocationTimeStep.js";
 import type { SettingsData } from "./SettingsStep.js";
@@ -121,6 +121,32 @@ export function LaunchStep({
           </svg>
         </div>
         <Text variant="label">{celebrationCopy}</Text>
+        <PaperFold
+          size="sm"
+          role="group"
+          aria-label={basicInfo.name}
+          start={
+            <Stack gap="xs">
+              <Text variant="label">{t("onboarding.launch.tables")}</Text>
+              <Text variant="caption">{tableCount}</Text>
+            </Stack>
+          }
+          end={
+            <Stack gap="xs">
+              <Text variant="label">{t("onboarding.launch.settingsCard")}</Text>
+              <Text variant="caption">
+                {t("onboarding.launch.guests", {
+                  count: Number(settings.maxPartySize || DEFAULTS.maxPartySize),
+                })}
+              </Text>
+            </Stack>
+          }
+        >
+          <Stack gap="xs">
+            <Text variant="label">{basicInfo.name}</Text>
+            <Text variant="caption">{locationTime.ianaTimezone}</Text>
+          </Stack>
+        </PaperFold>
         {onRehearse && (
           <Button
             variant="ghost"

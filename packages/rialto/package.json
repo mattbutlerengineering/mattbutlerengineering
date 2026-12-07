@@ -302,9 +302,33 @@
       "types": "./dist/lib/components/Pagination/index.d.ts",
       "import": "./dist/lib/components/Pagination/index.js"
     },
+    "./PaperEnvelope": {
+      "types": "./dist/lib/components/PaperEnvelope/index.d.ts",
+      "import": "./dist/lib/components/PaperEnvelope/index.js"
+    },
     "./PaperFold": {
       "types": "./dist/lib/components/PaperFold/index.d.ts",
       "import": "./dist/lib/components/PaperFold/index.js"
+    },
+    "./PaperLoader": {
+      "types": "./dist/lib/components/PaperLoader/index.d.ts",
+      "import": "./dist/lib/components/PaperLoader/index.js"
+    },
+    "./PaperReceipt": {
+      "types": "./dist/lib/components/PaperReceipt/index.d.ts",
+      "import": "./dist/lib/components/PaperReceipt/index.js"
+    },
+    "./PaperStamp": {
+      "types": "./dist/lib/components/PaperStamp/index.d.ts",
+      "import": "./dist/lib/components/PaperStamp/index.js"
+    },
+    "./PaperTear": {
+      "types": "./dist/lib/components/PaperTear/index.d.ts",
+      "import": "./dist/lib/components/PaperTear/index.js"
+    },
+    "./PaperTicket": {
+      "types": "./dist/lib/components/PaperTicket/index.d.ts",
+      "import": "./dist/lib/components/PaperTicket/index.js"
     },
     "./PinInput": {
       "types": "./dist/lib/components/PinInput/index.d.ts",
@@ -377,6 +401,10 @@
     "./Steps": {
       "types": "./dist/lib/components/Steps/index.d.ts",
       "import": "./dist/lib/components/Steps/index.js"
+    },
+    "./StickerPeel": {
+      "types": "./dist/lib/components/StickerPeel/index.d.ts",
+      "import": "./dist/lib/components/StickerPeel/index.js"
     },
     "./Table": {
       "types": "./dist/lib/components/Table/index.d.ts",
@@ -495,7 +523,7 @@
   "devDependencies": {
     "@chromatic-com/storybook": "^5.6.1",
     "@mbe/config": "workspace:*",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@storybook/addon-a11y": "^11.0.2",
     "@storybook/addon-docs": "^11.0.2",
     "@storybook/addon-onboarding": "^11.0.2",
@@ -517,7 +545,7 @@
     "framer-motion": "catalog:",
     "jsdom": "catalog:",
     "lucide-react": "catalog:",
-    "playwright": "^1.65.1",
+    "playwright": "^1.65.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "storybook": "^11.0.2",

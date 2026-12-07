@@ -7,10 +7,12 @@ export function createGuestFormSchema(t: TFunction) {
     name: z.string().min(1, t("crm.drawer.nameRequired")),
     email: z.string().email(t("crm.drawer.invalidEmail")).or(z.literal("")),
     // Same pattern as AddGuestFormSchema (packages/types/src/schemas/guest-form.ts): at least
-    // one digit, so punctuation-only input like "-------" isn't accepted as a phone number.
+    // 7 digits, ignoring formatting characters, so punctuation-heavy input like "-------1"
+    // isn't accepted as a phone number.
     phone: z
       .string()
-      .regex(/^(?=.*\d)[+\d\s\-().]{7,}$/, t("crm.drawer.invalidPhone"))
+      .regex(/^[+\d\s\-().]*$/, t("crm.drawer.invalidPhone"))
+      .refine((value) => value.replace(/\D/g, "").length >= 7, t("crm.drawer.invalidPhone"))
       .or(z.literal("")),
     notes: z.string(),
   });

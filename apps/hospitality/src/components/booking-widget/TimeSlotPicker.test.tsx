@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { TimeSlotPicker } from "./TimeSlotPicker.js";
 import type { TimeSlot } from "@mbe/types";
 
@@ -22,10 +22,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       {actions}
     </div>
   ),
-  Skeleton: ({ variant, width, height }: any) => (
-    <div data-testid="skeleton" data-variant={variant} style={{ width, height }} />
-  ),
-  SkeletonGroup: ({ children }: any) => <div data-testid="skeleton-group">{children}</div>,
+  PaperLoader: (props: any) => <div role="img" aria-label={props["aria-label"]} />,
   EmptyState: ({ heading, description, action }: any) => (
     <div data-testid="empty-state">
       <span>{heading}</span>
@@ -74,11 +71,12 @@ describe("TimeSlotPicker", () => {
     partySize: 2,
   };
 
-  it("renders loading skeleton when isLoading is true", () => {
+  it("announces a busy status with a paper loader while loading (#11273)", () => {
     render(<TimeSlotPicker {...defaultProps} isLoading={true} />);
-    expect(screen.getByTestId("skeleton-group")).toBeDefined();
-    const skeletons = screen.getAllByTestId("skeleton");
-    expect(skeletons.length).toBe(8); // SKELETON_SLOT_COUNT
+    // Neutral wording: this state also covers holding the tapped time.
+    const status = screen.getByRole("status", { name: "One moment" });
+    expect(status.getAttribute("aria-busy")).toBe("true");
+    expect(within(status).getByRole("img", { name: "One moment" })).toBeDefined();
   });
 
   it("renders error alert when error is present", () => {
