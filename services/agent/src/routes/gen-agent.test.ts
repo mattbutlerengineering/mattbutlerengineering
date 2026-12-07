@@ -193,6 +193,7 @@ describe("POST /api/gen/agent", () => {
       "create_reservation",
       "end_tonight_change",
       "estimate_added_seating",
+      "explain_availability",
       "get_autopilot_suggestions",
       "get_briefing",
       "get_deposit_status",

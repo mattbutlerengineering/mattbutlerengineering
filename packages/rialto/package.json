@@ -1,6 +1,6 @@
 {
   "name": "@mattbutlerengineering/rialto",
-  "version": "3.2.6",
+  "version": "3.3.0",
   "type": "module",
   "main": "./dist/lib/rialto.js",
   "module": "./dist/lib/rialto.js",
@@ -301,6 +301,10 @@
     "./Pagination": {
       "types": "./dist/lib/components/Pagination/index.d.ts",
       "import": "./dist/lib/components/Pagination/index.js"
+    },
+    "./PaperFold": {
+      "types": "./dist/lib/components/PaperFold/index.d.ts",
+      "import": "./dist/lib/components/PaperFold/index.js"
     },
     "./PinInput": {
       "types": "./dist/lib/components/PinInput/index.d.ts",

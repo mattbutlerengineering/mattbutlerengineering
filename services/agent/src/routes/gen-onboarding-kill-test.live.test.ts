@@ -4,8 +4,15 @@
  * costs money. Auth, the database and the spend ledger are stubbed; the model,
  * the tool and the route are not. Run from services/agent:
  *
- *   RUN_ONBOARDING_KILL_TEST=1 ANTHROPIC_API_KEY=... pnpm exec vitest run \
- *     src/routes/gen-onboarding-kill-test.live.test.ts
+ *   RUN_ONBOARDING_KILL_TEST=1 GEN_PROVIDER=google GEMINI_API_KEY=... \
+ *     pnpm exec vitest run src/routes/gen-onboarding-kill-test.live.test.ts
+ *
+ * (Use ANTHROPIC_API_KEY=... and no GEN_PROVIDER for the Anthropic model.)
+ *
+ * The free Gemini tier allows 15 requests a minute, and one turn can make
+ * several model calls. The turns are paced `KILL_TEST_MIN_INTERVAL_MS` apart
+ * (default 8000). A rate-limited turn is retried three times after 45 s, then
+ * recorded `inconclusive`, and the decision is `incomplete` until it is rerun.
  *
  * It prints the markdown table and the decision for
  * docs/features/chat-first-hospitality/kill-test.md.
@@ -49,8 +56,11 @@ import { buildApp } from "../app.js";
 import { resetOnboardingSpendForTests } from "../services/gen-onboarding-ceiling.js";
 import { KILL_TEST_PHRASINGS } from "./gen-onboarding-kill-test.fixture.js";
 import {
+  createPacer,
   formatKillTestTable,
   killTestDecision,
+  minIntervalMs,
+  runKillTestTurn,
   scoreKillTestTurn,
   type KillTestTurn,
 } from "./gen-onboarding-kill-test.js";
@@ -76,30 +86,38 @@ describe.skipIf(!LIVE)("onboarding kill test (live model)", () => {
     await app.close();
   });
 
-  it("runs the ten phrasings and records the decision", { timeout: 300_000 }, async () => {
+  it("runs the ten phrasings and records the decision", { timeout: 1_800_000 }, async () => {
     const rows: Array<{
       phrasing: string;
       expected: (typeof KILL_TEST_PHRASINGS)[number]["expected"];
       turn: KillTestTurn;
     }> = [];
+    const pace = createPacer(minIntervalMs(process.env));
     for (const { phrasing, expected, ambiguous } of KILL_TEST_PHRASINGS) {
-      // Each phrasing is a fresh onboarding: the per-user ceiling must not end the run.
-      resetOnboardingSpendForTests();
-      const res = await app.inject({
-        method: "POST",
-        url: "/api/gen/onboarding",
-        payload: {
-          messages: [{ role: "user", content: phrasing }],
-          step: "locationTime",
-          draft: { ianaTimezone: "", currencyCode: "" },
+      await pace();
+      const turn = await runKillTestTurn(
+        async () => {
+          // Each attempt is a fresh onboarding: the per-user ceiling must not end the run.
+          resetOnboardingSpendForTests();
+          const res = await app.inject({
+            method: "POST",
+            url: "/api/gen/onboarding",
+            payload: {
+              messages: [{ role: "user", content: phrasing }],
+              step: "locationTime",
+              draft: { ianaTimezone: "", currencyCode: "" },
+            },
+          });
+          // A 429 is a rate limit, not a wrong patch: runKillTestTurn waits and retries it.
+          if (res.statusCode !== 429) expect(res.statusCode, res.body).toBe(200);
+          return {
+            statusCode: res.statusCode,
+            lines: res.statusCode === 200 ? ndjson(res.body) : [],
+          };
         },
-      });
-      expect(res.statusCode, res.body).toBe(200);
-      rows.push({
-        phrasing,
-        expected,
-        turn: scoreKillTestTurn(ndjson(res.body), expected, !!ambiguous),
-      });
+        (lines) => scoreKillTestTurn(lines, expected, !!ambiguous)
+      );
+      rows.push({ phrasing, expected, turn });
     }
     console.info(formatKillTestTable(rows));
     // A bad key or network error would read as ten rejections and a false "kill".
@@ -107,7 +125,9 @@ describe.skipIf(!LIVE)("onboarding kill test (live model)", () => {
     expect(failed, "turns failed to generate; fix the run before reading a decision").toBe(0);
     const verdict = killTestDecision(rows.map((r) => r.turn.outcome));
     console.info(
-      `Wrong or rejected: ${verdict.failures} of ${verdict.total}. Decision: ${verdict.decision}.`
+      verdict.decision === "incomplete"
+        ? `Decision: incomplete. ${verdict.inconclusive} of ${verdict.total} turns were rate limited and need a rerun.`
+        : `Wrong or rejected: ${verdict.failures} of ${verdict.total}. Decision: ${verdict.decision}.`
     );
   });
 });

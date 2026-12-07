@@ -7,8 +7,9 @@ import { ERROR_COPY } from "../../lib/describe-api-error.js";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
 import { addDays, venueDate } from "../../utils/service-day.js";
 import React from "react";
+import { withTimeZone } from "../../test/with-time-zone.js";
 
-process.env.TZ = "UTC";
+withTimeZone("UTC");
 
 // Computed relative to the real clock (not a fixed literal) — canProceed now
 // rejects a selected date before today (#4981), so a hardcoded past date

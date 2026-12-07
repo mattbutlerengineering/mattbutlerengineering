@@ -239,8 +239,8 @@ describe("docs/routines/mbe-ui-quality.md", () => {
     });
 
     it("6b fetches every ui-quality-labelled issue and 6c passes it as --labelled-issues", () => {
-      const search = at("label:ui-quality ");
-      expect(block.slice(search - 200, search)).toContain("mcp__github__search_issues");
+      const search = at("label:ui-quality'");
+      expect(block.slice(search - 200, search)).toContain("search/issues");
       for (const plan of of("findings", "plan")) {
         expect(plan.args).toContain("--labelled-issues .ui-quality/labelled-issues.json");
         expect(search).toBeLessThan(plan.index);
@@ -261,7 +261,7 @@ describe("docs/routines/mbe-ui-quality.md", () => {
     it("6c never blocks on a closed not_planned issue, and 6d executes `adopt`/`decline` as nothing", () => {
       const planStep = block.slice(at("c. Plan"), at("d. Execute"));
       expect(planStep).toContain(".ui-quality/findings.escalation.json");
-      expect(planStep).toMatch(/exactly that one issue with `mcp__github__create_issue`/);
+      expect(planStep).toMatch(/exactly that one issue with `gh api -X POST [^`]*\/issues /);
       expect(planStep).toMatch(/never search for or open another/);
       expect(planStep).toMatch(/adopt/);
       expect(planStep).toMatch(/not_planned.*never.*stop|never a stop either/);
@@ -301,7 +301,7 @@ describe("docs/routines/mbe-ui-quality.md", () => {
       expect(seven).toContain("chore(ui-quality): ledger <YYYY-MM-DD>");
       expect(seven).toMatch(/in place on `ui-quality\/ledger`/);
       expect(seven).toMatch(/never force/i);
-      expect(seven).toContain("mcp__github__list_pull_requests");
+      expect(seven).toContain("pulls?state=open&head=");
       expect(seven).toMatch(/only (if|when) no[^.]*open/);
       expect(seven).not.toMatch(/ledger-<YYYY-MM-DD>/);
     });
@@ -312,8 +312,10 @@ describe("docs/routines/mbe-ui-quality.md", () => {
     });
   });
 
-  it("never uses gh or the live site", () => {
-    expect(block).not.toMatch(/\bgh\s/);
+  it("uses gh only as `gh api` REST, never the live site", () => {
+    expect(block).not.toMatch(
+      /\bgh\s+(pr|issue|label|search|release|repo)\s+(list|view|edit|create|merge|checks)/
+    );
     expect(block).not.toMatch(/mattbutlerengineering\.com/);
   });
 

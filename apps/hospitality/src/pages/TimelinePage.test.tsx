@@ -31,6 +31,8 @@ vi.mock("../hooks/useCancellationQuote.js", () => ({
 }));
 // Block transitive resolution of packages unavailable in this worktree environment
 vi.mock("../hooks/useApiClient.js", () => ({ useApiClient: vi.fn() }));
+// StaffDepositSection reads the admin gate; this page renders without an AuthProvider.
+vi.mock("../hooks/useIsAdmin.js", () => ({ useIsAdmin: () => true }));
 vi.mock("../hooks/useReservations.js", () => ({
   useReservations: vi.fn(),
   RESERVATIONS_QUERY_KEY: "reservations",
@@ -3046,6 +3048,11 @@ describe("TimelinePage", () => {
       // The phone block keeps its compact header rules; the sidebar rule no longer lives there.
       const phoneBlock = css.match(/@media \(max-width: 768px\) \{([\s\S]*?)\n\}/);
       expect(phoneBlock?.[1] ?? "").not.toMatch(/\.sidebar/);
+    });
+
+    it("wraps the date row and the stats row across the tablet band, so 768 px never scrolls sideways (#11238)", () => {
+      const tabletBlock = css.match(/@media \(max-width: 1024px\) \{([\s\S]*?)\n\}/);
+      expect(tabletBlock?.[1]).toMatch(/\.dateNav,\s*\.statsRow\s*\{[^}]*flex-wrap:\s*wrap/);
     });
   });
 });

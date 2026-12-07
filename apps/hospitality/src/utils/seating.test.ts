@@ -21,6 +21,7 @@ function makeTable(overrides: Partial<Table> = {}): Table {
     minCovers: 1,
     maxCovers: null,
     status: "AVAILABLE",
+    isActive: true,
     ...overrides,
   } as Table;
 }
@@ -65,8 +66,22 @@ describe("tablesThatFit", () => {
     makeTable({ id: "e", capacity: 4, status: "DIRTY" }),
   ];
 
+  it("never offers an inactive (archived) table, even when it is AVAILABLE and big enough (#11181)", () => {
+    const withArchived = [
+      ...tables,
+      makeTable({ id: "z", name: "T4 (archived)", capacity: 3, isActive: false }),
+    ];
+    expect(tablesThatFit(withArchived, 3).map((t) => t.id)).toEqual(["c", "a"]);
+  });
+
   it("keeps seatable tables with enough capacity, smallest first", () => {
     expect(tablesThatFit(tables, 3).map((t) => t.id)).toEqual(["c", "a"]);
+  });
+
+  it("never offers an archived (inactive) table", () => {
+    const archived = makeTable({ id: "arch", name: "T4 (archived)", isActive: false });
+    const live = makeTable({ id: "live", isActive: true });
+    expect(tablesThatFit([archived, live], 3).map((t) => t.id)).toEqual(["live"]);
   });
 
   it("never offers a 2-top with null maxCovers to a party of 12", () => {

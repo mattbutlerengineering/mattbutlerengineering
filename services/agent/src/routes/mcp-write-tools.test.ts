@@ -1,6 +1,9 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
+import { captureHandledError } from "@mbe/sentry/node";
 import { registerWriteTools, type WriteToolDeps } from "./mcp-write-tools.js";
+
+vi.mock("@mbe/sentry/node", () => ({ captureHandledError: vi.fn() }));
 
 /**
  * `mcp-write-tools.ts` had no tests (#9781 shipped it untested): the only guard on
@@ -197,5 +200,84 @@ describe("mcp write tools", () => {
     expect(api.availability.createClosure).toHaveBeenCalledTimes(1);
     const [, closurePayload] = api.availability.createClosure.mock.calls[0]!;
     expect((closurePayload as { rule: { tableIds: string[] } }).rule.tableIds).toEqual(["t-1"]);
+  });
+
+  describe("Sentry capture (#11146)", () => {
+    beforeEach(() => {
+      vi.mocked(captureHandledError).mockClear();
+    });
+
+    it("captures an unexpected venue lookup failure with the tool and venue tags", async () => {
+      const api = createMockApiClient();
+      const boom = new Error("db down");
+      api.venues.get.mockRejectedValue(boom);
+      const handlers = registerHandlers(api);
+
+      const result = await handlers["pause_tables"]!({
+        venueId: "venue-1",
+        tables: ["T1"],
+        until: "2026-01-01",
+      });
+
+      expect(result.isError).toBe(true);
+      expect(captureHandledError).toHaveBeenCalledWith(boom, {
+        tool: "pause_tables",
+        venueId: "venue-1",
+      });
+    });
+
+    it("captures a failed reservation read while previewing a move", async () => {
+      const api = createMockApiClient();
+      const boom = new Error("reservations down");
+      api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+      api.reservations.get.mockRejectedValue(boom);
+      const handlers = registerHandlers(api);
+
+      const result = await handlers["modify_reservation"]!({
+        venueId: "venue-1",
+        reservationId: "res-1",
+        partySize: 4,
+      });
+
+      expect(result.isError).toBe(true);
+      expect(captureHandledError).toHaveBeenCalledWith(boom, {
+        tool: "modify_reservation",
+        venueId: "venue-1",
+      });
+    });
+
+    it.each(["pause_tables", "resume_tables"])(
+      "captures a failed table read while previewing %s",
+      async (tool) => {
+        const api = createMockApiClient();
+        const boom = new Error("tables down");
+        api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+        api.tables.list.mockRejectedValue(boom);
+        const handlers = registerHandlers(api);
+
+        const result = await handlers[tool]!({
+          venueId: "venue-1",
+          tables: ["T1"],
+          ...(tool === "pause_tables" ? { until: "2099-01-01" } : {}),
+        });
+
+        expect(result.isError).toBe(true);
+        expect(captureHandledError).toHaveBeenCalledWith(boom, { tool, venueId: "venue-1" });
+      }
+    );
+
+    it("does not capture a refusal", async () => {
+      const api = createMockApiClient();
+      api.venues.get.mockRejectedValue(
+        Object.assign(new Error("403"), {
+          problemDetails: { type: "about:blank", title: "Refused", status: 403, detail: "No." },
+        })
+      );
+      const handlers = registerHandlers(api);
+
+      await handlers["resume_tables"]!({ venueId: "venue-1", tables: ["T1"] });
+
+      expect(captureHandledError).not.toHaveBeenCalled();
+    });
   });
 });

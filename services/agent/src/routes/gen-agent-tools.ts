@@ -2,9 +2,20 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
+import { estimateDuration } from "@mbe/availability";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+
+const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
 import { fieldErrorsOf } from "./gen-field-descriptors.js";
+import {
+  BOOKING_TOOLS,
+  createProposalContext,
+  withProposalContext,
+  type DescribeProposal,
+} from "./gen-proposal-context.js";
+import { reservationChanges } from "./gen-reservation-changes.js";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
+import { createExplainAvailabilityTools } from "./gen-agent-explain-availability-tool.js";
 import { createBriefingTools } from "./gen-agent-briefing-tools.js";
 import { createClosureTools } from "./gen-agent-closure-tools.js";
 import { createPauseTools } from "./gen-agent-pause-tools.js";
@@ -15,7 +26,7 @@ import { createFloorPlanTools } from "./gen-agent-floor-plan-tools.js";
 import { createMenuTools } from "./gen-agent-menu-tools.js";
 import { createMenuStructureTools } from "./gen-agent-menu-structure-tools.js";
 import { createWaitlistTools } from "./gen-agent-waitlist-tools.js";
-import { createTimelineTools } from "./gen-agent-timeline-tools.js";
+import { createTimelineTools, venueReservation } from "./gen-agent-timeline-tools.js";
 import { createDepositTools } from "./gen-agent-deposit-tools.js";
 import {
   NOT_EXECUTED,
@@ -130,7 +141,7 @@ function withLocalTimes<T extends object>(
   );
 }
 
-type PublicAvailability = Awaited<ReturnType<ApiClient["availability"]["getPublicAvailability"]>>;
+type PublicAvailability = Awaited<ReturnType<ApiClient["availability"]["getVenueAvailability"]>>;
 
 /**
  * Availability is unknown, which is not the same as closed: the model must
@@ -229,6 +240,24 @@ function reservationWindow(
   return end ? { start, end } : undefined;
 }
 
+const MS_PER_MINUTE = 60_000;
+
+/**
+ * The booking's end when the user gave none: start plus the venue's own stay length for the
+ * party (its duration rules, else the engine's defaults). The availability check and the
+ * booking both use it, so they judge the same stay.
+ */
+async function estimatedEnd(
+  api: ApiClient,
+  venueId: string,
+  start: string,
+  partySize: number
+): Promise<string> {
+  const venue = await api.venues.get(venueId);
+  const minutes = estimateDuration(partySize, venue.settings);
+  return new Date(Date.parse(start) + minutes * MS_PER_MINUTE).toISOString();
+}
+
 /** Only a 422 gate refusal or 409 conflict is a final venue answer; anything else is an error to report. */
 const FINAL_REFUSAL_STATUSES: ReadonlySet<number> = new Set([409, 422]);
 
@@ -250,19 +279,30 @@ function createFailureResult(err: unknown) {
 
 type BookingVerdict = Awaited<ReturnType<ApiClient["availability"]["checkBooking"]>>;
 
+type SoftLimit = Extract<BookingVerdict, { kind: "soft" }>["limits"][number];
+
+/** What each soft limit means, in the words the model should relay. */
+const SOFT_LIMIT_MEANINGS: Record<SoftLimit, string> = {
+  party_size: "the party is larger than the venue's maximum party size",
+  pacing: "too many covers already start in this time window",
+  after_last_seating: "the time is after the service's last seating",
+};
+
 /** The phone-channel verdict as a tool result the model can state truthfully, echoing what was judged. */
 function bookingVerdictResult(
   verdict: BookingVerdict,
-  judged: { readonly date: string; readonly startTime: string }
+  judged: { readonly date: string; readonly startTime: string; readonly endTime: string }
 ) {
   if (verdict.kind === "ok") return { bookable: true, judged } as const;
   if (verdict.kind === "soft") {
+    const meanings = verdict.limits.map((limit) => `${limit}: ${SOFT_LIMIT_MEANINGS[limit]}`);
     return {
       bookable: false,
       softLimit: true,
+      limits: verdict.limits,
       message: verdict.message,
       judged,
-      note: "This time needs a staff override of a venue limit. You cannot override it: tell the user the limit and that staff can book it from the reservation form.",
+      note: `This time needs a staff override of a venue limit${meanings.length > 0 ? ` (${meanings.join("; ")})` : ""}. You cannot override it: tell the user the limit and that staff can book it from the reservation form.`,
     } as const;
   }
   return { bookable: false, reason: verdict.reason, message: verdict.message, judged } as const;
@@ -274,13 +314,16 @@ function availabilityResult(
   date: string,
   timeZone: string | undefined
 ) {
-  const slots = response.data.map((slot) => withLocalTime(slot, "time", timeZone));
+  // The signed-in route lists full slots too; the model is shown open times only.
+  const slots = response.data
+    .filter((slot) => slot.available !== false)
+    .map((slot) => withLocalTime(slot, "time", timeZone));
   const { closure, bookingPaused } = response;
   return {
     slots,
     ...(slots.length === 0 && !closure && !bookingPaused
       ? {
-          note: "This online list is empty, but that is not the staff verdict: a service that takes phone bookings only shows no online slots. Do not say the day is full. Ask the user which time they want and check it with check_booking_time.",
+          note: "This online list is empty, but that is not the staff verdict. It can be empty because the day has a phone-only service, the party is larger than the online limit, no table seats the party (tables are never combined), the time is outside the booking window, or every time is full or at the pacing limit. Do not say the day is full. Call explain_availability to see which reason applies, and check the time the user wants with check_booking_time.",
         }
       : {}),
     ...(closure
@@ -341,6 +384,7 @@ function releaseIfNotExecuted(result: unknown, release: () => void): unknown {
 function gateWriteTools(
   tools: ToolSet,
   log: FastifyBaseLogger,
+  describeProposal: DescribeProposal,
   confirmedAction?: ConfirmedAction
 ): ToolSet {
   let consumed = false;
@@ -351,8 +395,16 @@ function gateWriteTools(
     if (!original || !originalExecute) continue;
     gated[name] = {
       ...original,
-      execute: async (_input: never, ctx: never) => {
+      execute: async (input: never, ctx: never) => {
         if (confirmedAction?.toolName !== name) {
+          // A rejected proposal has no card (gen-runner), so the model is told why instead.
+          const rejected = BOOKING_TOOLS.has(name)
+            ? (await describeProposal(name, input))?.rejected
+            : undefined;
+          if (rejected) {
+            log.info({ toolName: name }, "write tool proposal rejected");
+            return { proposalRejected: true, error: rejected };
+          }
           log.info({ toolName: name }, "write tool call held for user confirmation");
           return CONFIRMATION_PENDING;
         }
@@ -401,7 +453,7 @@ export function createAgentTools(
     // venueId never comes from the model: it is the app's selected venue.
     check_availability: tool({
       description:
-        "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by.",
+        "List the time slots open to ONLINE guests on a date. This is the online booking widget's view only: a service that takes phone bookings only shows no slots here. Before telling staff a time can or cannot be booked, confirm it with check_booking_time, the same check create_reservation is judged by. To say why the list is short or empty, call explain_availability.",
       inputSchema: z.object({
         date: z.string().describe("Date in YYYY-MM-DD format"),
         partySize: z.number().describe("Number of guests"),
@@ -410,9 +462,12 @@ export function createAgentTools(
         if (!venueId) return NO_VENUE;
         log.info({ venueId, date, partySize }, "check_availability tool called");
         try {
-          // The public endpoint is slug-scoped and already carries closures and pauses.
-          const { slug } = await api.venues.get(venueId);
-          const response = await api.availability.getPublicAvailability(slug, { date, partySize });
+          // The signed-in route carries closures and pauses, and unlike the public
+          // one it never writes lost demand or shares the guest rate limit.
+          const response = await api.availability.getVenueAvailability(venueId, {
+            date,
+            partySize,
+          });
           return availabilityResult(response, date, timeZone);
         } catch (err) {
           log.error({ err, venueId, date, partySize }, "check_availability failed");
@@ -431,23 +486,36 @@ export function createAgentTools(
         date: z.string().describe("Date in YYYY-MM-DD format"),
         startTime: z.string().describe("Start time in HH:MM format, venue-local"),
         partySize: z.number().describe("Number of guests"),
+        endTime: z
+          .string()
+          .optional()
+          .describe(
+            "End time in HH:MM format; omit it and the venue's stay length for this party size applies"
+          ),
         tableId: z.string().optional().describe("Table ID to check; omit to ask if any is free"),
       }),
-      execute: async ({ date, startTime, partySize, tableId }) => {
+      execute: async ({ date, startTime, endTime, partySize, tableId }) => {
         if (!venueId) return NO_VENUE;
         log.info({ venueId, date, startTime, partySize }, "check_booking_time tool called");
         const start = localToInstant(date, startTime, timeZone);
-        if (!start) {
+        const given = endTime ? reservationWindow(date, startTime, endTime, timeZone) : undefined;
+        if (!start || (endTime && !given)) {
           return { rejected: true, error: UNREADABLE_TIME };
         }
         try {
+          const end = given?.end ?? (await estimatedEnd(api, venueId, start, partySize));
           const verdict = await api.availability.checkBooking(venueId, {
             start,
+            end,
             partySize,
             channel: "phone",
             ...(tableId ? { tableId } : {}),
           });
-          return bookingVerdictResult(verdict, { date, startTime });
+          return bookingVerdictResult(verdict, {
+            date,
+            startTime,
+            endTime: localTimeIn(end, timeZone) ?? endTime ?? "",
+          });
         } catch (err) {
           log.error({ err, venueId, date, startTime, partySize }, "check_booking_time failed");
           const refusal = refusalOf(err);
@@ -528,7 +596,9 @@ export function createAgentTools(
         if (!venueId) return NO_VENUE;
         log.info({ venueId }, "get_table_status tool called");
         try {
-          const result = await api.tables.list({ venueId, limit: TABLES_LIMIT });
+          // activeOnly: archived plans keep their tables (renamed "(archived)", inactive) so
+          // bookings keep a table; staff and the model must not see them as live.
+          const result = await api.tables.list({ venueId, limit: TABLES_LIMIT, activeOnly: true });
           return { tables: result.data };
         } catch (err) {
           log.error({ err, venueId }, "get_table_status failed");
@@ -589,7 +659,12 @@ export function createAgentTools(
         guestName: z.string().describe("Guest name"),
         date: z.string().describe("Date in YYYY-MM-DD format"),
         startTime: z.string().describe("Start time in HH:MM format"),
-        endTime: z.string().describe("End time in HH:MM format"),
+        endTime: z
+          .string()
+          .optional()
+          .describe(
+            "End time in HH:MM format; omit it and the venue's stay length for this party size applies"
+          ),
         partySize: z.number().describe("Number of guests"),
         tableId: z.string().describe("Table ID to reserve"),
         notes: z.string().optional().describe("Reservation notes"),
@@ -597,7 +672,26 @@ export function createAgentTools(
       execute: async ({ guestName, date, startTime, endTime, partySize, tableId, notes }) => {
         if (!venueId) return notExecuted(NO_VENUE);
         log.info({ venueId, date, startTime, partySize }, "create_reservation tool called");
-        const window = reservationWindow(date, startTime, endTime, timeZone);
+        let window: { start: string; end: string } | undefined;
+        if (endTime) {
+          window = reservationWindow(date, startTime, endTime, timeZone);
+        } else {
+          const start = localToInstant(date, startTime, timeZone);
+          if (start) {
+            try {
+              window = { start, end: await estimatedEnd(api, venueId, start, partySize) };
+            } catch (err) {
+              log.error(
+                { ...failureLog(err), venueId, date },
+                "create_reservation stay length failed"
+              );
+              return notExecuted({
+                error:
+                  "Couldn't read the venue's booking length, so nothing was booked. Try again, or give an end time.",
+              });
+            }
+          }
+        }
         if (!window) return notExecuted({ error: UNREADABLE_TIME });
         try {
           const reservation = await api.reservations.create({
@@ -631,21 +725,27 @@ export function createAgentTools(
         notes: z.string().optional().describe("Updated notes"),
       }),
       execute: async ({ reservationId, ...updates }) => {
+        if (!venueId) return notExecuted(NO_VENUE);
         // Field names only: notes are free text, and can say anything about a guest.
         log.info({ reservationId, fields: Object.keys(updates) }, "modify_reservation tool called");
+        let unsure: string | undefined;
         try {
-          const cleanUpdates = Object.fromEntries(
-            Object.entries(updates).filter(([, v]) => v !== undefined)
+          const found = await venueReservation(api, venueId, reservationId);
+          if ("error" in found) return notExecuted(found);
+          const changes = reservationChanges(
+            found.reservation,
+            updates,
+            timeZone,
+            reservationWindow,
+            UNREADABLE_TIME
           );
-          const reservation = await api.reservations.update(reservationId, cleanUpdates);
+          if ("error" in changes) return notExecuted(changes);
+          unsure = saveUnsure("lookup_reservation");
+          const reservation = await api.reservations.update(reservationId, changes.update);
           return { reservation };
         } catch (err) {
           log.error({ ...failureLog(err), reservationId }, "modify_reservation failed");
-          // The write is the tool's first call, so any failure may have saved.
-          return writeFailure(err, {
-            action: "modify the reservation",
-            unsure: saveUnsure("lookup_reservation"),
-          });
+          return writeFailure(err, { action: "modify the reservation", unsure });
         }
       },
     }),
@@ -715,6 +815,7 @@ export function createAgentTools(
     }),
 
     ...createAvailabilityTools(log, api, { venueId, timeZone }),
+    ...createExplainAvailabilityTools(log, api, { venueId }),
     ...createClosureTools(log, api, { venueId, timeZone }),
     ...createPauseTools(log, api, { venueId, timeZone }),
     ...createSettingsTools(log, api, { venueId }),
@@ -728,5 +829,14 @@ export function createAgentTools(
     ...createDepositTools(log, api, { venueId }),
     ...createBriefingTools(log, api, { venueId, timeZone }),
   };
-  return gateWriteTools(tools, log, options.confirmedAction);
+  const describeProposal = createProposalContext(api, {
+    venueId,
+    ...(timeZone ? { timeZone } : {}),
+    ...(options.confirmedAction ? { confirmedTool: options.confirmedAction.toolName } : {}),
+  });
+  return withProposalContext(
+    gateWriteTools(tools, log, describeProposal, options.confirmedAction),
+    describeProposal,
+    GEN_WRITE_TOOLS
+  );
 }

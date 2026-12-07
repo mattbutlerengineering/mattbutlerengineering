@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import React from "react";
+import { ApiClientError } from "@mbe/api-client";
 import { PaymentStep } from "./PaymentStep.js";
 import type { BookingWidgetApiClient } from "./PaymentStep.js";
 import type { DepositConfig } from "@mbe/types";
+import { ERROR_COPY } from "../../lib/describe-api-error.js";
 
 // Mock Stripe
 vi.mock("@stripe/react-stripe-js", () => ({
@@ -205,6 +207,25 @@ describe("PaymentStep", () => {
       expect(screen.getByTestId("alert")).toBeDefined();
       expect(screen.getAllByText(/card declined/i).length).toBeGreaterThan(0);
     });
+  });
+
+  it("shows the house error sentence, not the raw request line, when the deposit-intent request fails", async () => {
+    mockApi.publicVenue.depositIntent.mockRejectedValue(
+      new ApiClientError(
+        { type: "about:blank", title: "Server Error", status: 500, detail: "Server error" },
+        "POST",
+        "/public/v1/venues/test-venue/deposits/intent"
+      )
+    );
+
+    render(<PaymentStep {...defaultProps} />);
+    fireEvent.click(screen.getByTestId("pay-button"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("alert")).toBeDefined();
+      expect(screen.getByText(ERROR_COPY.serverError.detail)).toBeDefined();
+    });
+    expect(screen.queryByText(/POST .* failed/i)).toBeNull();
   });
 
   it("calls onSuccess with paymentIntentId on success", async () => {

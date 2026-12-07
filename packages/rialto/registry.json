@@ -1,5 +1,5 @@
 {
-  "version": "3.2.6",
+  "version": "3.3.0",
   "components": [
     {
       "name": "Accordion",
@@ -237,6 +237,12 @@
           "name": "hint",
           "type": "string | undefined",
           "required": false
+        },
+        {
+          "name": "error",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "When true, applies error styling, sets `aria-invalid`, and renders `hint` as an alert."
         },
         {
           "name": "options",
@@ -832,6 +838,12 @@
           "name": "standalone",
           "type": "boolean | undefined",
           "required": false
+        },
+        {
+          "name": "open",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Whether the drawer shows. Closing it this way (rather than hiding or\nunmounting the panel) releases the focus trap and scroll lock while the\nconversation and drafts are kept. Ignored when `standalone`. Default true."
         },
         {
           "name": "registry",
@@ -3706,6 +3718,46 @@
       ]
     },
     {
+      "name": "PaperFold",
+      "description": "A tri-fold sheet of paper — a menu card, an invitation, a booking keepsake.\nThe two side flaps swing open in 3D around their creases, the end flap first.\nIt unfolds once when it first appears and again whenever `open` flips back to\ntrue. For rare reveal moments, not for something a person opens all day.\n\nWhile folded only the `cover` is readable; the three panels are `inert`.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "start",
+          "type": "ReactNode",
+          "required": true,
+          "description": "Content of the flap on the inline-start side."
+        },
+        {
+          "name": "end",
+          "type": "ReactNode",
+          "required": true,
+          "description": "Content of the flap on the inline-end side."
+        },
+        {
+          "name": "cover",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Printed on the outside of the top flap, readable while folded."
+        },
+        {
+          "name": "open",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Whether the sheet is unfolded."
+        },
+        {
+          "name": "size",
+          "type": "\"sm\" | \"md\" | \"lg\" | undefined",
+          "required": false,
+          "description": "Panel width preset."
+        }
+      ],
+      "slots": [
+        "children"
+      ]
+    },
+    {
       "name": "PendingAction",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
@@ -3952,6 +4004,24 @@
           "type": "boolean | undefined",
           "required": false,
           "description": "True while the confirmed write is in flight."
+        },
+        {
+          "name": "editable",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "False shows the fields read-only (a single-record action such as reopening); Confirm and Cancel stay. Default true."
+        },
+        {
+          "name": "initialEdits",
+          "type": "Readonly<Record<string, unknown>> | undefined",
+          "required": false,
+          "description": "Edits to start from, keyed by field. Read once, when the card mounts."
+        },
+        {
+          "name": "onEditsChange",
+          "type": "((edits: Readonly<Record<string, unknown>>) => void) | undefined",
+          "required": false,
+          "description": "Every edit so far, so a host that unmounts the card can hand them back."
         }
       ],
       "slots": []

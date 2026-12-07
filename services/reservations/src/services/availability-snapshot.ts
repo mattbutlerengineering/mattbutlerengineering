@@ -14,6 +14,7 @@ import type {
   VenueService,
   VenueSettings,
 } from "@mbe/types";
+import { resolveConnectionLimit } from "@mbe/database";
 import { activeHoldWindow, addDays, expandSectionRules } from "@mbe/availability";
 import type { BookingSnapshot, EngineSettings, ServiceDate } from "@mbe/availability";
 import type {
@@ -27,6 +28,33 @@ import { planVenueMigration } from "./availability-migration.js";
 import { prisma } from "./database.js";
 import { bookableTableWhere } from "./bookable-tables.js";
 import { NOT_BOOKED_STATUSES } from "./slot-rules.js";
+
+/**
+ * Snapshot queries in flight at once: the pool cap, so one request cannot queue
+ * on itself for a connection (#11131). Read from `@mbe/database`, which sizes the pool.
+ */
+export const SNAPSHOT_QUERY_CONCURRENCY = Math.max(1, resolveConnectionLimit());
+
+/** Runs at most `max` tasks at once; each call resolves with its own task's result. */
+function createLimiter(max: number): <T>(task: () => Promise<T>) => Promise<T> {
+  let active = 0;
+  const waiting: Array<() => void> = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (active >= max) {
+      // The finishing task hands its slot straight to us, so `active` never dips.
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    } else {
+      active += 1;
+    }
+    try {
+      return await task();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else active -= 1;
+    }
+  };
+}
 
 /**
  * Loads everything the availability engine needs for a service-date range in a
@@ -381,6 +409,7 @@ export async function loadAvailabilitySnapshot(
   const windowStart = new Date(addDays(fromDate, -1));
   const windowEnd = new Date(addDays(toDate, 1));
   const dayWindow = { gte: windowStart, lte: windowEnd };
+  const limit = createLimiter(SNAPSHOT_QUERY_CONCURRENCY);
 
   const [
     venue,
@@ -393,56 +422,66 @@ export async function loadAvailabilitySnapshot(
     reservations,
     holds,
   ] = await Promise.all([
-    db.venue.findUnique({
-      where: { id: venueId },
-      select: {
-        ianaTimezone: true,
-        settings: true,
-        availabilityVersion: true,
-        operatingHours: true,
-      },
-    }),
-    db.schedule.findMany({ where: { venueId } }),
-    db.venueService.findMany({ where: { venueId }, orderBy: { position: "asc" } }),
-    db.scheduleService.findMany({ where: { venueId } }),
-    db.scheduleAssignment.findMany({ where: { venueId } }),
-    db.dateRule.findMany({
-      where: {
-        venueId,
-        deletedAt: null,
-        startsOn: { lte: windowEnd },
-        OR: [{ endsOn: null }, { endsOn: { gte: windowStart } }],
-      },
-      include: SECTION_RULE_INCLUDE,
-    }),
-    db.table.findMany({
-      where: bookableTableWhere(venueId),
-      orderBy: [{ priority: "desc" }, { capacity: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        capacity: true,
-        minCovers: true,
-        maxCovers: true,
-        isActive: true,
-        priority: true,
-      },
-    }),
-    db.reservation.findMany({
-      where: { venueId, date: dayWindow, status: { notIn: [...NOT_BOOKED_STATUSES] } },
-      select: { id: true, tableId: true, startTime: true, endTime: true, partySize: true },
-    }),
-    db.reservationHold.findMany({
-      where: { venueId, date: dayWindow, expiresAt: activeHoldWindow(now) },
-      select: {
-        id: true,
-        tableId: true,
-        startTime: true,
-        endTime: true,
-        partySize: true,
-        expiresAt: true,
-      },
-    }),
+    limit(() =>
+      db.venue.findUnique({
+        where: { id: venueId },
+        select: {
+          ianaTimezone: true,
+          settings: true,
+          availabilityVersion: true,
+          operatingHours: true,
+        },
+      })
+    ),
+    limit(() => db.schedule.findMany({ where: { venueId } })),
+    limit(() => db.venueService.findMany({ where: { venueId }, orderBy: { position: "asc" } })),
+    limit(() => db.scheduleService.findMany({ where: { venueId } })),
+    limit(() => db.scheduleAssignment.findMany({ where: { venueId } })),
+    limit(() =>
+      db.dateRule.findMany({
+        where: {
+          venueId,
+          deletedAt: null,
+          startsOn: { lte: windowEnd },
+          OR: [{ endsOn: null }, { endsOn: { gte: windowStart } }],
+        },
+        include: SECTION_RULE_INCLUDE,
+      })
+    ),
+    limit(() =>
+      db.table.findMany({
+        where: bookableTableWhere(venueId),
+        orderBy: [{ priority: "desc" }, { capacity: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          capacity: true,
+          minCovers: true,
+          maxCovers: true,
+          isActive: true,
+          priority: true,
+        },
+      })
+    ),
+    limit(() =>
+      db.reservation.findMany({
+        where: { venueId, date: dayWindow, status: { notIn: [...NOT_BOOKED_STATUSES] } },
+        select: { id: true, tableId: true, startTime: true, endTime: true, partySize: true },
+      })
+    ),
+    limit(() =>
+      db.reservationHold.findMany({
+        where: { venueId, date: dayWindow, expiresAt: activeHoldWindow(now) },
+        select: {
+          id: true,
+          tableId: true,
+          startTime: true,
+          endTime: true,
+          partySize: true,
+          expiresAt: true,
+        },
+      })
+    ),
   ]);
 
   if (!venue) throw new VenueNotFoundError(venueId);

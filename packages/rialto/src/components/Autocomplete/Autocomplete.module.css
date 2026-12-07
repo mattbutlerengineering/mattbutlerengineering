@@ -52,6 +52,19 @@
   border-color: var(--rialto-accent);
 }
 
+.error .input,
+.error .input:hover {
+  border-color: var(--rialto-error);
+}
+
+.error .input:focus-visible {
+  border-color: var(--rialto-error);
+}
+
+.error .hint {
+  color: var(--rialto-error);
+}
+
 .searchIcon {
   position: absolute;
   inset-inline-start: var(--rialto-space-sm);

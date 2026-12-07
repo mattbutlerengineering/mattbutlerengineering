@@ -27,7 +27,6 @@ const gateJob = getJob(workflow, "ci-gate") ?? {
 };
 
 const NAMED_LEGS = {
-  reservations: "@mbe/reservations-service",
   hospitality: "@mbe/hospitality",
 };
 
@@ -97,6 +96,19 @@ describe("ci.yml test legs", () => {
     expect(legs.map((l) => l.leg)).not.toContain("rialto");
     const rest = legs.find((l) => l.leg === "rest");
     expect(selects(rest, "@mattbutlerengineering/rialto")).toBe(true);
+  });
+
+  // #11158: same reasoning as the rialto fold, re-measured over the 363 PR
+  // `ci.yml` runs of 2026-11-30..12-07. The reservations leg's own
+  // `Run tests with coverage` step was 2s at p50 (a turbo cache hit on 317 of
+  // 363 runs) while the job cost 36s at p50 — 33s of it checkout,
+  // setup-workspace, cache restores and artifact uploads. That fixed overhead
+  // summed to 207 runner-minutes across the window for 114 minutes of actual
+  // test work. The work rides in `rest`; the overhead is not paid twice.
+  it("runs reservations inside the rest leg rather than a leg of its own", () => {
+    expect(legs.map((l) => l.leg)).not.toContain("reservations");
+    const rest = legs.find((l) => l.leg === "rest");
+    expect(selects(rest, "@mbe/reservations-service")).toBe(true);
   });
 
   it("every named package exists and defines test:coverage", () => {

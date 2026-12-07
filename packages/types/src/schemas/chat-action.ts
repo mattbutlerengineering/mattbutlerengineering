@@ -42,6 +42,16 @@ export const ActionRequestEventSchema = z.object({
   fields: z.array(FieldDescriptorSchema).optional(),
 });
 
+/** Stream event carrying a read tool's result as a read-only resource card; the server derives `fields`, the model never picks the widget. */
+export const ResourceCardEventSchema = z.object({
+  type: z.literal("resource_card"),
+  cardId: z.string(),
+  toolName: z.string(),
+  title: z.string(),
+  fields: z.array(FieldDescriptorSchema),
+});
+
+export type ResourceCardEvent = z.infer<typeof ResourceCardEventSchema>;
 export type FieldKind = z.infer<typeof FieldKindSchema>;
 export type FieldOption = z.infer<typeof FieldOptionSchema>;
 export type FieldDescriptor = z.infer<typeof FieldDescriptorSchema>;

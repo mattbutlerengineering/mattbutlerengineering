@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Table, UpdateTableRequest } from "@mbe/types";
 import { TableDetailsForm } from "./TableDetailsForm.js";
+import { ERROR_COPY } from "../../lib/describe-api-error.js";
 
 vi.mock("./TableDetailsForm.module.css", () => ({
   default: {
@@ -226,14 +227,17 @@ describe("TableDetailsForm", () => {
   describe("failure handling", () => {
     it("surfaces the failure and keeps the operator's edit", async () => {
       const user = userEvent.setup();
-      onSave.mockRejectedValueOnce(new Error("Table name already in use"));
+      onSave.mockRejectedValueOnce(
+        new Error("PATCH /api/v1/tables/t1 failed: 500 Internal Server Error")
+      );
       renderForm();
 
       await user.clear(screen.getByLabelText("Name"));
       await user.type(screen.getByLabelText("Name"), "Booth 1");
       await user.click(screen.getByRole("button", { name: "Save Table" }));
 
-      expect(await screen.findByText("Table name already in use")).toBeDefined();
+      expect(await screen.findByText(ERROR_COPY.unknown.detail)).toBeDefined();
+      expect(screen.queryByText(/PATCH .* failed/i)).toBeNull();
       expect(screen.getByLabelText("Name")).toHaveValue("Booth 1");
       expect(screen.getByRole("button", { name: "Save Table" })).toBeEnabled();
     });

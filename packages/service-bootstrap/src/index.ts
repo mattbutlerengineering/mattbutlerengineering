@@ -1,4 +1,4 @@
-export { createServiceApp, validateCorsOrigins } from "./create-service-app.js";
+export { createServiceApp, validateCorsOrigins, resolveCorsOrigins } from "./create-service-app.js";
 export type {
   ServiceAppConfig,
   ServiceDatabaseConfig,

@@ -26,6 +26,10 @@ const SEATABLE_STATUSES: ReadonlySet<string> = new Set(["PENDING", "CONFIRMED"])
 /** The reservations API's page-size ceiling; a venue's tables fit in one page. */
 const TABLES_LIMIT = 100;
 
+const ALREADY_CANCELLED = {
+  error: "This booking is already cancelled, so nothing was changed.",
+} as const;
+
 const ReservationIdSchema = z.string().min(1).describe("The reservation's ID, from a lookup");
 
 type Reservation = Awaited<ReturnType<ApiClient["reservations"]["get"]>>;
@@ -128,6 +132,7 @@ export function createTimelineTools(
         try {
           const found = await venueReservation(api, venueId, reservationId);
           if ("error" in found) return notExecuted(found);
+          if (found.reservation.status === "CANCELLED") return notExecuted(ALREADY_CANCELLED);
           unsure = saveUnsure("lookup_reservation");
           const { warning } = await api.reservations.markNoShow(reservationId);
           return { noShow: true, ...(warning ? { warning } : {}) };
@@ -160,6 +165,9 @@ export function createTimelineTools(
               error: "Reservation ID is required to cancel. Please look up the reservation first.",
             });
           }
+          const found = await venueReservation(api, venueId, reservationId);
+          if ("error" in found) return notExecuted(found);
+          if (found.reservation.status === "CANCELLED") return notExecuted(ALREADY_CANCELLED);
           const reservation =
             reason || note
               ? await api.reservations.cancelWithReason(reservationId, {

@@ -24,14 +24,13 @@ import {
   assessFreshness,
   readWatched,
   assessQueueTelemetryCompleteness,
-  assessQueueTelemetryCostCoverage,
-  COST_COVERAGE_MIN_KNOWN_ROWS,
   freshnessFindings,
   freshnessRegressions,
   freshnessExitCode,
   partitionFindings,
   formatFinding,
 } from "../metrics-freshness.mjs";
+import * as metricsFreshness from "../metrics-freshness.mjs";
 import { METRICS } from "../metrics-store.mjs";
 
 const NOW = new Date("2026-09-20T12:00:00.000Z");
@@ -611,83 +610,32 @@ describe("assessQueueTelemetryCompleteness", () => {
   });
 });
 
-/* ── #9098: cost coverage floor ──────────────────────────────────────────── */
+/* ── #11134: cost coverage check retired ─────────────────────────────────── */
 
-describe("assessQueueTelemetryCostCoverage", () => {
-  const hoursAgo = (h) => new Date(NOW.getTime() - h * 3600 * 1000).toISOString();
-  const known = (h) => ({ claimed_at: hoursAgo(h), cost_usd: 1.5 });
-  const unknown = (h) => ({ claimed_at: hoursAgo(h), cost_usd: null });
-  const assess = (rows) => assessQueueTelemetryCostCoverage({ readMetric: () => rows, now: NOW });
-  const knownRows = (n) => Array.from({ length: n }, () => known(48));
-
-  it("is uninstrumented below the floor and shows the count (#9238)", () => {
-    const results = assess([...knownRows(COST_COVERAGE_MIN_KNOWN_ROWS - 1), unknown(10)]);
-    expect(results[0].state).toBe("uninstrumented");
-    expect(results[0].knownRows).toBe(COST_COVERAGE_MIN_KNOWN_ROWS - 1);
-    expect(results[0].rowsN).toBe(COST_COVERAGE_MIN_KNOWN_ROWS);
-    expect(freshnessExitCode(results)).toBe(1);
-    const line = formatFinding(results[0]);
-    expect(line).toMatch(
-      new RegExp(
-        `uninstrumented — ${COST_COVERAGE_MIN_KNOWN_ROWS - 1}/${COST_COVERAGE_MIN_KNOWN_ROWS} `
-      )
-    );
-    expect(line).toContain("#5627");
-    expect(line).toContain("#9098");
+describe("queue-telemetry cost coverage check (retired, #11134)", () => {
+  it("is no longer exported: no per-issue spend source will exist, so it could never be filled", () => {
+    expect(metricsFreshness.assessQueueTelemetryCostCoverage).toBeUndefined();
+    expect(metricsFreshness.COST_COVERAGE_MIN_KNOWN_ROWS).toBeUndefined();
+    expect(metricsFreshness.UNINSTRUMENTED).toBeUndefined();
   });
 
-  it("files uninstrumented as blocked, not a failure; exit code stays 1 like unconfigured (#9238)", () => {
-    const results = assess([]);
-    const { blocked, failures } = partitionFindings(results);
-    expect(blocked.map((r) => r.state)).toEqual(["uninstrumented"]);
-    expect(failures).toHaveLength(0);
-    expect(freshnessExitCode(results)).toBe(1);
-    expect(freshnessRegressions(results)[0].severity).toBe("low");
+  it("does not report stale rows with null cost_usd as a finding in the completeness check", () => {
+    const rows = Array.from({ length: 5 }, () => ({
+      claimed_at: new Date(NOW.getTime() - 3600 * 1000).toISOString(),
+      cost_usd: null,
+    }));
+    const results = assessQueueTelemetryCompleteness({ readMetric: () => rows, now: NOW });
+    expect(results.map((r) => r.label)).not.toContain("queue-telemetry cost coverage");
   });
 
-  it("still files an unreadable cost file as a failure", () => {
-    const { blocked, failures } = partitionFindings([
+  it("still files an unreadable sink as a failure and defaults an unknown state to failures", () => {
+    const unreadable = partitionFindings([
       { metric: "queue-telemetry", state: "unreadable", ageDays: null },
     ]);
-    expect(blocked).toHaveLength(0);
-    expect(failures).toHaveLength(1);
-  });
-
-  it("defaults an unknown state to failures", () => {
-    const { blocked, failures } = partitionFindings([{ metric: "x", state: "brand-new" }]);
-    expect(blocked).toHaveLength(0);
-    expect(failures).toHaveLength(1);
-  });
-
-  it("is fresh at the floor", () => {
-    const results = assess(knownRows(COST_COVERAGE_MIN_KNOWN_ROWS));
-    expect(results[0].state).toBe("fresh");
-    expect(freshnessExitCode(results)).toBe(0);
-  });
-
-  it("ignores known rows older than 7 days", () => {
-    const rows = [...knownRows(COST_COVERAGE_MIN_KNOWN_ROWS - 1), known(24 * 10)];
-    expect(assess(rows)[0].state).toBe("uninstrumented");
-  });
-
-  it("does not count non-numeric cost_usd as known", () => {
-    const rows = Array.from({ length: 5 }, () => ({ claimed_at: hoursAgo(5), cost_usd: "1.2" }));
-    expect(assess(rows)[0]).toMatchObject({ state: "uninstrumented", knownRows: 0 });
-  });
-
-  it("is uninstrumented with zero known rows for missing or empty data", () => {
-    expect(assess([])[0]).toMatchObject({ state: "uninstrumented", knownRows: 0 });
-    expect(assess(null)[0]).toMatchObject({ state: "uninstrumented", knownRows: 0 });
-  });
-
-  it("reports an unreadable sink as a finding", () => {
-    const results = assessQueueTelemetryCostCoverage({
-      readMetric: () => {
-        throw new Error("corrupt");
-      },
-      now: NOW,
-    });
-    expect(results[0].state).toBe("unreadable");
+    expect(unreadable.blocked).toHaveLength(0);
+    expect(unreadable.failures).toHaveLength(1);
+    const unknownState = partitionFindings([{ metric: "x", state: "brand-new" }]);
+    expect(unknownState.failures).toHaveLength(1);
   });
 });
 

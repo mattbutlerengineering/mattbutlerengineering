@@ -1156,7 +1156,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "5591f980ec043d372dfdcb9a58955cd6112701d715c96f41529ec2167ade4b61",
-    "responseSha256": "f82bdc5c2c78457ccb1d41f9c3a2983daedc21b48e7b967cfd6d4da9ad663c49"
+    "responseSha256": "08ff1b6fffb6c2e2e10e93e795cc71d8b341b7f3d6d2ebb65e8fbf6812853c98"
   },
   "availabilityEndpoints.dates": {
     "method": "GET",

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 /**
@@ -47,11 +47,19 @@ const { buildApp } = await import("./app.js");
 
 describe("buildApp() in production with REDIS_URL unset (#4172)", () => {
   const ORIGINAL_ENV = process.env;
-  let app: FastifyInstance | undefined;
-  let errorSpy: ReturnType<typeof vi.spyOn>;
+  let app: FastifyInstance;
+  let bootErrorCalls: unknown[][];
+  let bootJobSchedulerCalls: unknown[][];
+  let bootJobWorkerCalls: unknown[][];
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+  // The three tests below assert independent properties of the exact same
+  // boot (fail-closed health, the startup error log, the worker never
+  // starting) under identical env and mocks, so one buildApp() call serves
+  // all three instead of paying Fastify's cold bootstrap three times. Vitest's
+  // default clearMocks wipes every mock's call history before each `it`, so
+  // this boot's one-time side effects are snapshotted here rather than read
+  // off the live mocks from inside the tests below.
+  beforeAll(async () => {
     process.env = { ...ORIGINAL_ENV };
     process.env.NODE_ENV = "production";
     process.env.AUTH_AUTHORITY = "https://example.us.auth0.com";
@@ -59,40 +67,37 @@ describe("buildApp() in production with REDIS_URL unset (#4172)", () => {
     process.env.MANAGE_TOKEN_SECRET = "test-manage-token-secret";
     process.env.SENTRY_DSN = "https://key@o1.ingest.sentry.io/2";
     delete process.env.REDIS_URL;
-    errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     vi.mocked(prisma.$queryRaw).mockResolvedValue([{ "?column?": 1 }]);
     mockFetch.mockResolvedValue({ ok: true, status: 200 });
-  });
 
-  afterEach(async () => {
-    await app?.close();
-    app = undefined;
-    process.env = ORIGINAL_ENV;
-    errorSpy.mockRestore();
-  });
-
-  it("boots successfully and keeps /health serving traffic", async () => {
     app = await buildApp({ logger: false });
     await app.ready();
 
+    bootErrorCalls = [...errorSpy.mock.calls];
+    bootJobSchedulerCalls = [...jobSchedulerCtor.mock.calls];
+    bootJobWorkerCalls = [...jobWorkerCtor.mock.calls];
+    errorSpy.mockRestore();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = ORIGINAL_ENV;
+  });
+
+  it("boots successfully and keeps /health serving traffic", async () => {
     const response = await app.inject({ method: "GET", url: "/health" });
 
     expect(response.statusCode).toBe(200);
   });
 
-  it("logs an error-level message naming REDIS_URL at startup", async () => {
-    app = await buildApp({ logger: false });
-    await app.ready();
-
-    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("REDIS_URL"));
+  it("logs an error-level message naming REDIS_URL at startup", () => {
+    expect(bootErrorCalls).toContainEqual([expect.stringContaining("REDIS_URL")]);
   });
 
-  it("never starts the job worker (no connection against a bogus URL)", async () => {
-    app = await buildApp({ logger: false });
-    await app.ready();
-
-    expect(jobWorkerCtor).not.toHaveBeenCalled();
-    expect(jobSchedulerCtor).not.toHaveBeenCalled();
+  it("never starts the job worker (no connection against a bogus URL)", () => {
+    expect(bootJobWorkerCalls).toHaveLength(0);
+    expect(bootJobSchedulerCalls).toHaveLength(0);
   });
 });

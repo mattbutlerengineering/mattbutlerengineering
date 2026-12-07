@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { Stack, Text, Autocomplete, Select } from "@mattbutlerengineering/rialto";
+import { Stack, Autocomplete, Select } from "@mattbutlerengineering/rialto";
 import type { AutocompleteOption } from "@mattbutlerengineering/rialto";
 import { OFFERED_CURRENCY_CODES, OFFERED_TIMEZONES, type OfferedTimezone } from "@mbe/types";
 import { localeRuntime } from "../../i18n/runtime.js";
@@ -210,11 +210,9 @@ export function LocationTimeStep({
               onValidate?.();
             }}
             emptyText={t("onboarding.locationTime.timezoneEmpty")}
+            error={errors.ianaTimezone !== undefined}
+            hint={errors.ianaTimezone ?? t("onboarding.locationTime.timezoneHint")}
           />
-          {errors.ianaTimezone && <Text className={styles.errorText}>{errors.ianaTimezone}</Text>}
-          <Text variant="caption" color="secondary">
-            {t("onboarding.locationTime.timezoneHint")}
-          </Text>
         </FilledField>
 
         <FilledField
@@ -230,8 +228,9 @@ export function LocationTimeStep({
               onValidate?.();
             }}
             placeholder={t("onboarding.locationTime.currencyPlaceholder")}
+            error={errors.currencyCode !== undefined}
+            hint={errors.currencyCode}
           />
-          {errors.currencyCode && <Text className={styles.errorText}>{errors.currencyCode}</Text>}
         </FilledField>
       </Stack>
     </div>

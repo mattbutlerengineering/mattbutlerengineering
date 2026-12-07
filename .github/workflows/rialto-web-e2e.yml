@@ -127,6 +127,7 @@ jobs:
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
       - name: Build rialto (styles + dist export required by rialto-web)
         run: pnpm build --filter @mattbutlerengineering/rialto
       - name: Install Playwright browsers
@@ -316,6 +317,7 @@ jobs:
           key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
       - name: Build rialto (styles + dist export required by rialto-web)
         run: pnpm build --filter @mattbutlerengineering/rialto
       - name: Install Playwright browsers

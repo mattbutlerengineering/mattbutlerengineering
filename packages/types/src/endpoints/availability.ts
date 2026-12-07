@@ -13,7 +13,9 @@ import {
   AvailabilityQuerySchema,
 } from "../schemas/reservation-requests.js";
 import {
+  AvailabilityClosureSchema,
   AvailableTableSchema,
+  BookingPausedSchema,
   DateAvailabilitySchema,
   TimeSlotSchema,
 } from "../schemas/availability-response.js";
@@ -40,7 +42,15 @@ export const availabilityEndpoints = {
     params: venueParams,
     query: AvailabilityQuerySchema,
     responses: {
-      200: { body: z.object({ data: z.array(SlotWireSchema) }) },
+      200: {
+        body: z.object({
+          data: z.array(SlotWireSchema),
+          // The same notices the public slots route carries, so a caller can
+          // tell a closed or paused day from a fully booked one.
+          closure: AvailabilityClosureSchema.optional(),
+          bookingPaused: BookingPausedSchema.optional(),
+        }),
+      },
       400: problem(),
       403: venueForbidden,
       404: problem("Venue not found"),

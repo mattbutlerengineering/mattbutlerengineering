@@ -279,6 +279,12 @@
   .sidebar {
     display: none;
   }
+
+  /* With the app sidebar showing, the date row and stats must wrap, not push main sideways (#11238). */
+  .dateNav,
+  .statsRow {
+    flex-wrap: wrap;
+  }
 }
 
 @media (max-width: 767px) {

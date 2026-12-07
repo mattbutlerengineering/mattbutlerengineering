@@ -49,6 +49,7 @@ describe("createGhClient", () => {
       expect(runner).toHaveBeenCalledWith("gh", ["issue", "comment", "7", "--body", "hello"], {
         encoding: "utf-8",
         timeout: 15_000,
+        maxBuffer: 64 * 1024 * 1024,
       });
     });
 

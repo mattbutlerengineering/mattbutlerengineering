@@ -28,6 +28,13 @@ vi.mock("@opentelemetry/exporter-metrics-otlp-http", () => ({
   OTLPMetricExporter: vi.fn(),
 }));
 
+vi.mock("@opentelemetry/sdk-trace-base", () => ({
+  BatchSpanProcessor: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
+    this.onStart = vi.fn();
+    this.onEnd = vi.fn();
+  }),
+}));
+
 vi.mock("@opentelemetry/sdk-metrics", () => ({
   PeriodicExportingMetricReader: vi.fn(),
 }));
@@ -60,6 +67,7 @@ import { FastifyOtelInstrumentation } from "@fastify/otel";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
 import { PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 
 function fakeRequest(url: string): IncomingMessage {
@@ -151,6 +159,20 @@ describe("initTelemetry", () => {
     const sdkCall = vi.mocked(NodeSDK).mock.calls[0]?.[0];
     expect(sdkCall?.spanProcessors).toBeDefined();
     expect(sdkCall?.spanProcessors).toHaveLength(1);
+  });
+
+  // #11168: without this filter Langfuse drops the gen run span that carries the session id.
+  it("gives LangfuseSpanProcessor the app's span filter", async () => {
+    process.env.LANGFUSE_PUBLIC_KEY = "pk-lf-test";
+    process.env.LANGFUSE_SECRET_KEY = "sk-lf-test";
+
+    const { initTelemetry } = await import("./sdk.js");
+    initTelemetry({ serviceName: "test-service" });
+
+    // Modules are reset per test, so compare what the passed filter does, not its identity.
+    const options = vi.mocked(LangfuseSpanProcessor).mock.calls[0]?.[0];
+    const genSpan = { instrumentationScope: { name: "mbe-agent-gen" }, attributes: {} };
+    expect(options?.shouldExportSpan?.({ otelSpan: genSpan as never })).toBe(true);
   });
 
   it("does NOT add LangfuseSpanProcessor when LANGFUSE_PUBLIC_KEY is unset", async () => {
@@ -333,15 +355,21 @@ describe("initTelemetry — NodeSDK constructor shape per telemetry mode", () =>
       expect(OTLPMetricExporter).toHaveBeenCalledWith();
     });
 
-    it("passes the Langfuse processors under spanProcessors when Langfuse is configured", async () => {
+    it("keeps the OTLP export next to Langfuse when both are configured (#11170)", async () => {
       process.env.OTEL_EXPORTER_OTLP_ENDPOINT = ENDPOINT;
       process.env.LANGFUSE_PUBLIC_KEY = "pk-lf-test";
       process.env.LANGFUSE_SECRET_KEY = "sk-lf-test";
 
       const config = await initAndCaptureConfig();
 
-      expect(config.spanProcessors).toHaveLength(1);
-      expect(config.traceExporter).toBeDefined();
+      // NodeSDK ignores `traceExporter` once `spanProcessors` is supplied
+      // (sdk-node build/src/sdk.js:202), so the OTLP exporter must ride in the list.
+      expect(config.spanProcessors).toHaveLength(2);
+      expect(BatchSpanProcessor).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(BatchSpanProcessor).mock.calls[0]![0]).toBe(
+        vi.mocked(OTLPTraceExporter).mock.instances[0]
+      );
+      expect(config).not.toHaveProperty("traceExporter");
     });
 
     it("exports traces only when only the traces endpoint is set", async () => {

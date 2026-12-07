@@ -149,6 +149,62 @@ export function readMergedPrs(since, limit, exec = execFileSync) {
   return JSON.parse(raw);
 }
 
+const REST_PAGE_SIZE = 100;
+const REST_MAX_PAGES = 30;
+
+/**
+ * REST twin of `readMergedPrs` for sessions where GraphQL-backed `gh pr list`
+ * answers 403 (Claude Code Remote). Pages newest-updated first: a PR merged in
+ * the window was updated in it, so an older tail ends the walk.
+ *
+ * @param {string} since `YYYY-MM-DD`
+ * @param {typeof execFileSync} [exec]
+ * @returns {Array<object>} PRs in the `gh pr list --json` shape
+ */
+export function readMergedPrsRest(since, exec = execFileSync) {
+  const merged = [];
+  for (let page = 1; page <= REST_MAX_PAGES; page++) {
+    const path =
+      "repos/{owner}/{repo}/pulls?state=closed&base=main&sort=updated&direction=desc" +
+      `&per_page=${REST_PAGE_SIZE}&page=${page}`;
+    const batch = JSON.parse(
+      exec("gh", ["api", path], { encoding: "utf8", maxBuffer: GH_MAX_BUFFER_BYTES })
+    );
+    if (!Array.isArray(batch)) throw new Error(`unexpected response from gh api ${path}`);
+    merged.push(...batch.filter((pr) => Number.isInteger(pr.number) && pr.merged_at >= since));
+    if (batch.length < REST_PAGE_SIZE || batch.at(-1).updated_at < since) break;
+  }
+  return merged.map((pr) => ({
+    number: pr.number,
+    headRefName: pr.head?.ref,
+    author: { login: pr.user?.login },
+    body: pr.body,
+    labels: pr.labels,
+    createdAt: pr.created_at,
+    mergedAt: pr.merged_at,
+  }));
+}
+
+/** @param {number} days @param {Date} [now] @returns {string} `YYYY-MM-DD` */
+export function sinceDate(days, now = new Date()) {
+  return new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * Append a pending row for every merged agent PR the sink does not cover.
+ *
+ * @param {Array<object>} prs
+ * @param {object} [io] - the store's `root`/`readFile`/`writeFile` seam
+ * @returns {{ written: number, skipped: {existing: number, notAgent: number, noIssue: number} }}
+ */
+export function appendMissingRows(prs, io = {}) {
+  const { rows, skipped } = deriveTelemetryRows(prs, readTelemetryRows(io));
+  const written = rows.filter(
+    (row) => appendTelemetryRow(row, { ...io, ifPrAbsent: true }).written
+  ).length;
+  return { written, skipped };
+}
+
 /** @param {string[]} argv @param {string} name @param {number} fallback */
 function numArg(argv, name, fallback) {
   const i = argv.indexOf(name);
@@ -161,15 +217,9 @@ function main(argv) {
   // 500, not 100: the repo merges about 390 PRs in 7 days, so a 100 cap dropped
   // every agent PR outside the newest ~2 days and it never got a row (#9308).
   const limit = numArg(argv, "--limit", 500);
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  const prs = readMergedPrs(since, limit);
-  const { rows, skipped } = deriveTelemetryRows(prs, readTelemetryRows());
-
-  let written = 0;
-  for (const row of rows) {
-    if (appendTelemetryRow(row, { ifPrAbsent: true }).written) written += 1;
-  }
+  const prs = readMergedPrs(sinceDate(days), limit);
+  const { written, skipped } = appendMissingRows(prs);
   console.log(
     `queue-telemetry: ${prs.length} merged PRs scanned, ${written} rows appended ` +
       `(skipped: ${skipped.existing} already recorded, ${skipped.notAgent} non-agent, ${skipped.noIssue} no closing issue)`

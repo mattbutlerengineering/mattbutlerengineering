@@ -9,6 +9,7 @@ describe("createExecRunner", () => {
     expect(mockRunner).toHaveBeenCalledWith("gh", ["issue", "list"], {
       encoding: "utf-8",
       timeout: 15_000,
+      maxBuffer: 64 * 1024 * 1024,
     });
   });
 
@@ -19,6 +20,7 @@ describe("createExecRunner", () => {
     expect(mockRunner).toHaveBeenCalledWith("gh", ["pr", "view", "1"], {
       encoding: "utf-8",
       timeout: 30_000,
+      maxBuffer: 64 * 1024 * 1024,
     });
   });
 

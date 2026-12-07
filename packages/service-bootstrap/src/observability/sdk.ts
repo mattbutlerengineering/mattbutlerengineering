@@ -6,7 +6,7 @@ import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
 import { PinoInstrumentation } from "@opentelemetry/instrumentation-pino";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics";
-import type { SpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor, type SpanProcessor } from "@opentelemetry/sdk-trace-base";
 import type { IncomingMessage } from "node:http";
 import {
   ATTR_SERVICE_NAME,
@@ -14,6 +14,7 @@ import {
   SEMRESATTRS_DEPLOYMENT_ENVIRONMENT,
 } from "@opentelemetry/semantic-conventions";
 import { LangfuseSpanProcessor } from "@langfuse/otel";
+import { shouldExportToLangfuse } from "./langfuse-span-filter.js";
 import { resolveTelemetryPlan } from "./otel-config.js";
 import { resolveBuildInfo } from "@mbe/sentry";
 
@@ -106,9 +107,15 @@ export function initTelemetry(config: OtelConfig): NodeSDK {
     "deploy.author": process.env.DEPLOY_AUTHOR ?? "",
   });
 
+  const traceExporter = plan.exportTraces ? new OTLPTraceExporter() : undefined;
+
   const spanProcessors: SpanProcessor[] = [];
   if (!isDisabled && process.env.LANGFUSE_PUBLIC_KEY) {
-    spanProcessors.push(new LangfuseSpanProcessor());
+    spanProcessors.push(new LangfuseSpanProcessor({ shouldExportSpan: shouldExportToLangfuse }));
+    // NodeSDK ignores `traceExporter` once `spanProcessors` is supplied
+    // (sdk.js:202), so with Langfuse on the OTLP export must ride in the list
+    // or Grafana loses every trace (#11170).
+    if (traceExporter) spanProcessors.push(new BatchSpanProcessor(traceExporter));
   }
 
   // The empty collections below are load-bearing, and `undefined` is NOT an
@@ -146,7 +153,7 @@ export function initTelemetry(config: OtelConfig): NodeSDK {
   const sdk = new NodeSDK({
     resource,
     ...(omitSpanProcessors ? {} : { spanProcessors }),
-    ...(plan.exportTraces ? { traceExporter: new OTLPTraceExporter() } : {}),
+    ...(omitSpanProcessors && traceExporter ? { traceExporter } : {}),
     metricReaders: plan.exportMetrics
       ? [
           new PeriodicExportingMetricReader({

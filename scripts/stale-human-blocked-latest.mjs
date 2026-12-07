@@ -30,10 +30,26 @@ export const DETECTOR_PERIOD_DAYS = 7;
 export const DEFAULT_TOLERANCE_DAYS = 2;
 
 /**
+ * Pure: is this row a clean-pass marker rather than a stale-issue row?
+ *
+ * The detector appends one marker per completed pass (`pass: true`, no
+ * `issue`), so a pass that found nothing still dates itself in the file.
+ *
+ * @param {unknown} row
+ * @returns {boolean}
+ */
+export function isPassMarker(row) {
+  return Boolean(row) && row.pass === true && row.issue === undefined;
+}
+
+/**
  * @param {{ rows: unknown, openIssues?: number[], nowMs: number, toleranceDays?: number }} input
  *   `rows` null/undefined means the file does not exist.
- * @returns {{ verdict: "fresh"|"stale"|"empty"|"all-closed"|"missing", usable: boolean,
- *   detectedAt: string|null, ordered: object[], unknown: {issue:number, age:"unknown"}[] }}
+ * @returns {{ verdict: "fresh"|"clean"|"stale"|"empty"|"all-closed"|"missing", usable: boolean,
+ *   detectedAt: string|null, ordered: object[], unknown: {issue:number, age:"unknown"}[],
+ *   considered?: number }}
+ *   `considered` is present only on the `clean` verdict: how many open
+ *   candidates the pass measured before finding none of them stale.
  */
 export function classifyLatestBatch({
   rows,
@@ -65,8 +81,29 @@ export function classifyLatestBatch({
   }
 
   const batch = dated.filter(({ ms }) => ms === latestMs).map(({ row }) => row);
-  const live = batch.filter((row) => open.has(row.issue));
-  if (live.length === 0) return reject("all-closed", detectedAt);
+
+  // A clean pass writes only a marker row (no `issue`): the detector ran and
+  // measured zero stale issues. Without it, three clean weeks were
+  // indistinguishable from a dead collector and read `stale` — "I cannot
+  // tell" — so the retro reported every human-blocked issue as age `unknown`
+  // when the measured answer was "none is stale".
+  const issueRows = batch.filter((row) => !isPassMarker(row));
+  const markers = batch.filter(isPassMarker);
+  const live = issueRows.filter((row) => open.has(row.issue));
+  if (live.length === 0) {
+    if (issueRows.length === 0 && markers.length > 0) {
+      return {
+        verdict: "clean",
+        usable: false,
+        detectedAt,
+        ordered: [],
+        // Nothing is stale, so there is no age left to call unknown.
+        unknown: [],
+        considered: markers.reduce((n, m) => Math.max(n, Number(m.considered) || 0), 0),
+      };
+    }
+    return reject("all-closed", detectedAt);
+  }
 
   const rowIssues = new Set(live.map((row) => row.issue));
   return {

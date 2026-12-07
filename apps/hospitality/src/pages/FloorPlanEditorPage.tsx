@@ -44,6 +44,7 @@ import { useTableStatuses } from "../hooks/useSSESync.js";
 import { useTableGuestSignalBadges } from "../hooks/useTableGuestSignalBadges.js";
 import { ChipBeside } from "../resource-identity/ChipBeside.js";
 import { identityProps } from "../resource-identity/identity-props.js";
+import { describeApiError } from "../lib/describe-api-error.js";
 import styles from "./FloorPlanEditorPage.module.css";
 import { availabilityPath } from "../components/availability/availability-address.js";
 
@@ -114,7 +115,7 @@ function LiveFloorPlanEditorPage() {
       try {
         await sectionMutation.mutateAsync({ venueId, sectionId, data: { floorMaterial } });
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : t("floorPlan.editor.saveFailed"));
+        setActionError(describeApiError(err, t).detail);
       }
     },
     [venueId, sectionMutation, t]
@@ -132,7 +133,7 @@ function LiveFloorPlanEditorPage() {
           layoutJson: { ...floorPlan.layoutJson, floorMaterial },
         });
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : t("floorPlan.editor.saveFailed"));
+        setActionError(describeApiError(err, t).detail);
       }
     },
     [floorPlan, layoutMutation, t]
@@ -159,11 +160,7 @@ function LiveFloorPlanEditorPage() {
     saveFailure,
   } = useFloorPlanDraft({ serverTables: floorPlan?.tables, persist });
   const guestSignalBadges = useTableGuestSignalBadges(floorPlan?.venueId);
-  const draftSaveError = saveFailure
-    ? saveFailure.error instanceof Error
-      ? saveFailure.error.message
-      : t("floorPlan.editor.saveFailed")
-    : null;
+  const draftSaveError = saveFailure ? describeApiError(saveFailure.error, t).detail : null;
   const saveError = draftSaveError ?? actionError;
   const hasChanges = tablesDirty || wallsDirty;
 
@@ -178,7 +175,7 @@ function LiveFloorPlanEditorPage() {
           layoutJson: { ...floorPlan.layoutJson, walls: wallsDraft },
         });
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : t("floorPlan.editor.saveFailed"));
+        setActionError(describeApiError(err, t).detail);
       }
     }
   }, [saveDraft, wallsDirty, floorPlan, wallsDraft, layoutMutation, t]);
@@ -228,7 +225,7 @@ function LiveFloorPlanEditorPage() {
       removeTable(tableId);
       setSelectedTableId((prev) => (prev === tableId ? null : prev));
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : t("floorPlan.editor.deleteFailed"));
+      setActionError(describeApiError(err, t).detail);
     }
   }, [pendingDeleteId, deleteTableMutation, removeTable, t]);
 
@@ -272,7 +269,7 @@ function LiveFloorPlanEditorPage() {
     try {
       await activateMutation.mutateAsync(floorPlan.id);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : t("floorPlan.editor.activateFailed"));
+      setActionError(describeApiError(err, t).detail);
     }
   };
 

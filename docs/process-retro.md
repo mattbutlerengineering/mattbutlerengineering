@@ -11,6 +11,493 @@ no retro.
 
 ---
 
+## 2026-12-07
+
+Window: **2026-11-30 → 2026-12-06** (artifacts through `2026-12-07T00:15Z`).
+Sources, all queried live this run: `node scripts/collect-sdlc-speed.mjs --days 7
+--regressions`, `node scripts/routine-liveness.mjs --dry-run`, `node
+scripts/stale-human-blocked-latest.mjs --open …`, `node
+scripts/main-strictness.mjs`, GitHub REST via `gh api` (`search/issues`,
+`pulls`, `pulls/*/files`, `issues`, `issues/*/comments`, `actions/runs`,
+`actions/runs/*/jobs`, `actions/jobs/*/logs`, `actions/workflows/*/runs`,
+`branches/main/protection/*`), `RemoteTrigger list_triggers`,
+`.metrics-data/stale-human-blocked.jsonl`,
+`.metrics-data/process-metrics.jsonl`, `.claude/improvement-loop/log.md`, and
+the working tree at `8f0cc43`.
+
+**The week's story is a ~56-hour platform outage, and the fact that both of the
+factory's watchdogs were down during it.** Every `mbe-*` routine was dark from
+`2026-12-03T01:28Z` to `2026-12-05T09:22Z` (recorded in
+[#10950](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10950);
+corroborated by `.claude/improvement-loop/log.md`'s `fired 2026-12-03, delayed
+by a ~2d worker-process suspension` entry). Output collapsed to **9 PRs on
+12-03 and 1 on 12-04**, against 72–83 on ordinary days. In the same week
+`routine-liveness.yml` failed 4 consecutive runs and
+`scheduled-workflow-health.yml` failed 5 — so for several days nothing was
+watching either the routine fleet or the scheduled-workflow fleet.
+
+The good news, and it is the real result: **the factory detected and repaired
+both watchdogs by itself**, without a human and without this retro
+([#10999](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10999)
+closed 12-05T18:01Z,
+[#11114](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11114)
+merged 12-06T19:10Z). What it did _not_ catch is the outage's lasting cost:
+**`mbe-weekly-improve` and `mbe-doc-rot` each lost their single weekly fire**
+and nothing filed a finding, because per-routine `late` is silent by design.
+
+Separately, and the one thing only the Owner can fix: **`pull_request_target`
+has been 100% broken for 4 days** — 100 of the 100 most recent runs are
+`startup_failure`.
+
+### Routine liveness
+
+`node scripts/routine-liveness.mjs --dry-run`, this run, 14 routines in the
+manifest: **11 alive, 2 late, 1 pending** — and, importantly, **0
+`unobserved`**. `mbe-test-prune` `pending` is correct (activated 2026-11-30, next
+fire the 15th).
+
+**Two routines produced nothing all week.** Both missed their only scheduled
+fire, 2026-12-04, and neither is credited for it. The `late` in the table
+below is the label the detector gave **at the 00:15Z read**: `late` meant "one
+period missed" and a second missed period was a week away. #11152 landed at
+00:39:55Z, four minutes before this entry was committed, and changed exactly
+that — both now classify **`dark`** (see Top 3 item 2). Treat the column as a
+snapshot of the gap, not of today's behaviour:
+
+| Routine              | Cadence       | Last artifact                                                                                                                                    | Age | Status |
+| -------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --- | ------ |
+| `mbe-weekly-improve` | Fri 7:00am PT | [#10169](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10169) `fix(scripts): weekly improve 2026-11-28` (+ #10189, #10191) | 9 d | `late` |
+| `mbe-doc-rot`        | Fri 8:00am PT | [#10131](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/10131) / #10124 `docs: weekly rot sweep 2026-11-28`                 | 9 d | `late` |
+
+For `mbe-weekly-improve` both halves of the required cross-check are absent: no
+PR matching `<type>(<scope>): weekly improve <date>` exists after 2026-11-28,
+and `.claude/improvement-loop/log.md`'s last `— mbe-weekly-improve` heading is
+also 2026-11-28. So its Friday fire is **not credited**. Friday 2026-12-04
+07:00 PT = 15:00Z sits inside the outage window; both routines are weekly, so
+the output is **lost, not delayed** — neither re-fires until 2026-12-11.
+
+**Nothing filed a finding about either.** `classifyRoutineLiveness()` only
+escalates past `2 x periodDays` (14 days for a weekly routine), per-routine
+`late` never files, and `FLEET_LATE_THRESHOLD` is 3 — exactly 2 were late, so
+`fileFleetLateFinding()` wrote nothing. This retro, three days later, was the
+only thing that noticed. Filed as
+[#11149](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/11149).
+
+**The detector itself was down for four of those days.** `routine-liveness.yml`
+failed its 12-03, 12-04, 12-05 and 12-06 scheduled runs. Root cause, from run
+47676588766's log: `spawnSync gh ENOBUFS` on 7 of 14 routines (`observing
+mbe-auditor failed — not classifying it this run`), leaving the script to exit
+1 with half the fleet `unobserved`. Tracked as
+[#11107](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/11107),
+fixed by [#11114](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11114)
+(`exec-runner.ts` `maxBuffer` → 64 MB), merged 12-06T19:10Z — two hours _after_
+the last failing run, so **the fix is unverified**; the next scheduled run is
+the proof. Note the inversion against last week's finding: on 2026-11-30 the
+cloud session read routines dark while Actions read them alive; this week the
+cloud session observed all 14 and the Actions run could not observe 7 of them.
+
+**The other watchdog failed 5 runs in a row** (11-30, 12-02, 12-03, 12-04,
+12-05) and recovered 12-06. Root cause, from run 47544703850's log:
+
+```
+Error: Command failed: gh run list --workflow CodeQL --event schedule --limit 8 ...
+could not resolve to a unique workflow; found: codeql.yml codeql
+```
+
+The repo's `codeql.yml` and GitHub's default code-scanning setup both present
+as `CodeQL`, and the lookup sat inside an `Array.map`, so one ambiguous name
+aborted the whole pass. Filed as
+[#10999](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10999)
+at 12-05T16:56Z — 2 minutes after the failure that caused it — and closed
+18:01Z; the script now keys on the workflow **file**, and 12-06T16:53Z was
+green. Resolved, verified, no action.
+
+**The four Actions-half workflows below otherwise ran clean**, every scheduled
+run in the window `success`. This is not a fleet-wide claim — `Chat Probe`
+failed 6 scheduled runs in the same window (see Recurring causes):
+
+- `drift-fix.yml` — succeeded 12-01 … 12-06 (6 runs, **no run on 11-30**)
+- `metrics-collectors.yml` — succeeded 12-01 … 12-06 (6 runs, **no run on 11-30**)
+- `acmm-regression.yml` — succeeded 11-30, 12-01, 12-03 … 12-06 (6 runs, **no
+  run on 12-02**)
+- `audit-sweep.yml` — 1/1, Mon 12-01; weekly, so correct — next 12-08
+
+So each daily Actions workflow dropped exactly one day of the seven, and the
+start times drift hard: `drift-fix.yml`'s `17 13 * * *` actually started
+anywhere between 03:50 and 21:28. Both are the documented GitHub behaviour
+(scheduled runs dropped under load, 5–7 h late starts,
+`DEFAULT_OVERDUE_TOLERANCE_HOURS = 12`), so `scheduled-workflow-health.mjs`
+correctly does not flag them. Recorded because a reader comparing "daily" to
+six runs should not have to re-derive it.
+
+The outage left one visible footprint the fleet _did_ file:
+[#10943](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10943)
+`ci-fix: routine mbe-evening is dark` on 12-04, since closed. Trigger-side
+corroboration that the fleet is live now: `mbe-hourly-fix` `last_run`
+`SUCCEEDED` 12-06T23:27Z, `mbe-dev-speed` `SUCCEEDED` 12-06T21:57Z.
+
+### Blockers (human-blocked backlog)
+
+**Ages are `unknown` this week, and that is a real answer, not a gap.**
+`node scripts/stale-human-blocked-latest.mjs --open 10950,10817,10775,10476,9473,9381,10962,10684,10536,9834,9704,7715`
+returns `verdict: "stale"`, `usable: false`, `detectedAt
+2026-11-15T20:26:41.219Z`, so there is **no usable ordering data** and every
+issue below is reported with age **unknown**, per this routine's rule. No row
+was escalated on `days_stale`, and nothing was sorted on `updatedAt` (#4274).
+
+The detector is healthy. Its 11-22, 11-29 and 12-06 runs all concluded
+`success`; run 47709909168's log reads `considered 27 open candidate(s), found
+0 stale issue(s), labeled 0, recorded 0 row(s)`. So the measured truth is
+**nothing is human-stale** — but because the detector writes rows only for
+stale issues, three clean weeks are byte-identical to a dead collector, and the
+read side can only answer "I cannot tell". Fixed this fire in
+[#11148](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11148)
+(merged) and
+[#11151](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11151)
+(merged), so from next week a quiet pass dates itself and reads `clean`. The
+prompt half that makes Pass 2 _use_ it is #11154 plus the Owner step #11155 —
+until those land, this table keeps saying `unknown`.
+
+Membership from the label query (`ready-for-human`, `needs-review`, `blocked`,
+`agent-failed`, `stealable`) — 12 open issues, 0 `needs-review`, 0
+`agent-failed`, 0 `stealable`:
+
+| Issue                                                                                 | Filed | Labels                                        | Age     |
+| ------------------------------------------------------------------------------------- | ----- | --------------------------------------------- | ------- |
+| [#10950](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10950) | 12-05 | `ci-fix`, `priority:high`, `ready-for-human`  | unknown |
+| [#10962](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10962) | 12-05 | `feature`, `blocked`                          | unknown |
+| [#10817](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10817) | 12-01 | `meta-improvement`, `ready-for-human`         | unknown |
+| [#10775](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10775) | 12-01 | `priority:high`, `ready-for-human`            | unknown |
+| [#10684](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10684) | 11-30 | `enhancement`, `ready`, `feature`, `blocked`  | unknown |
+| [#10536](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10536) | 11-29 | `ready`, `meta-improvement`, `blocked`        | unknown |
+| [#10476](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10476) | 11-28 | `ready-for-human`                             | unknown |
+| [#9834](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/9834)   | 11-27 | `ready`, `blocked`                            | unknown |
+| [#9704](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/9704)   | 11-25 | `ready`, `blocked`                            | unknown |
+| [#9473](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/9473)   | 11-24 | `feature`, `priority:high`, `ready-for-human` | unknown |
+| [#9381](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/9381)   | 11-22 | `feature`, `blocked`, `ready-for-human`       | unknown |
+| [#7715](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/7715)   | 10-26 | `dependencies`, `blocked`                     | unknown |
+
+The specific ask for each is in **Escalations**. Four of the twelve
+(#10962, #10536, #9834, #9704) are precondition-gated by their own bodies — a
+dependency PR, a verification pass, a 28-run green streak, a post-cutover
+window — and are waiting correctly, not neglected.
+
+### Friction (PR flow)
+
+From `node scripts/collect-sdlc-speed.mjs --days 7 --regressions`. Open-to-merge
+minutes, **per author class** — a blended figure would hide all of this:
+
+| Class          | n   | p50  | p90       | max    | Slowest                |
+| -------------- | --- | ---- | --------- | ------ | ---------------------- |
+| human          | 143 | 15.6 | **637.4** | 5457.6 | #10908, #10932, #10931 |
+| agent          | 112 | 19.1 | 167.0     | 3426.7 | #10933, #10942, #11066 |
+| dependabot     | 7   | 12.8 | 178.7     | 178.7  | #10735, #10728, #10722 |
+| github-actions | 10  | 51.4 | 421.7     | 3271.4 | #10936, #10753, #10965 |
+
+`ci.yml` on `pull_request`: 436 runs, wall p50 **5.6 min**, p90 **12.1 min** —
+inside ADR-036's 15-minute p90 guard. Push-to-gate: 142 runs, p50 5.0, p90
+11.9, queue share 3.1%. Slowest job by median: **`Test (Node 22, hospitality)`,
+5.8 min**. `lockfileShare` **0** — no sampled run touched `pnpm-lock.yaml`, so
+no cold-turbo-cache tax this week.
+
+**`mainStrict` could not be measured this run.** The sensor reports
+`mainStrict: null` with `mainStrictSource: "unavailable"`, and a direct read
+confirms why:
+
+```
+gh api repos/.../branches/main/protection/required_status_checks
+-> 403 {"message":"Resource not accessible by integration"}
+```
+
+`node scripts/main-strictness.mjs` printed `{"strictMain":true}`, but that is
+its documented **fail-closed** answer to any error (ADR-027), not a
+measurement — so it is not reported as one. No value is filled in. The last
+real measurement on record is `main` is **not** strict (2026-11-28,
+`gotchas-ci-merge.md`); on that reading `update-branch` churn is not a cost to
+report, but it needs re-measuring with an admin token. **Escalated.**
+
+**Regression, root-caused and not re-filed.** `proposals` carried one item —
+human p90 `92.4 → 637.4 min` against the 2026-11-29 baseline row. It is real
+and reproduced across two consecutive readings (575.7 on the 12-06 row, 637.4
+today), but it is **entirely tail**: human p50 _improved_ over the same period,
+23.6 → 15.6 min. All three named slowest PRs span the outage — #10931 and
+#10932 opened 12-03 and merged 12-05; #10908 opened 12-02T06:39Z and merged
+12-06T01:36Z (91 h), its comment thread going silent from 12-02T20:19Z to
+12-05T15:19Z. #10932's stall is documented in #10950 as `no tier:* label —
+tier-classifier has not run`. The cause is therefore the outage plus #10950,
+both already open, so no duplicate `ready` issue was filed.
+
+**The documented review hand-off is not the path that merges things.** This
+retro's own fix PR, [#11148](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11148),
+**merged 4 min 52 s after it opened — at 12-07T00:31:20Z, while its mandated
+`reviewer` pass was still running.** `fix-protocol.md` §3's sequence (verdict
+comment → `reviewed-merge:` + `reviewed` label → `reviewed-merge.yml` merges on
+a green `CI Gate`) never ran for it. That is not an isolated slip: with
+`pull_request_target` dead (Escalation 1), `reviewed-merge.yml` **cannot run at
+all**, so the merges that are happening come from the Owner account plus the
+`workflow_dispatch` tier workaround. `mbe-evening`'s 12-05 log recorded the same
+class from the other direction — a queue PR sitting gate-eligible for ~2 days,
+then merged by hand with `reviewer_verdict` recorded as `error`. It happened **three times out of three**:
+[#11151](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11151)
+merged 4 min 18 s after opening (pass, 9/10), and **this entry's own PR
+#11156 merged 4 min 35 s after opening**, before the fact-check that produced
+the Corrections below had returned. Both verdicts were
+posted to the merged PRs after the fact so the audit trail and the
+`queueEfficiency` review-coverage sensor are not missing them, and #11148's two
+findings shipped as #11151 rather than as a push to a merged PR's branch
+(#10184) — which is the one part of the protocol that did its job, since
+#11148's branch was already gone.
+
+Nothing here was under-reviewed in the end: both PRs were reviewed, and
+#11151's reviewer independently reproduced the falsification it was asked to
+check. But the gate ran _after_ the merge rather than before it, which is luck,
+not process.
+
+Measured by hand, what the sensor does not cover:
+
+- **44** distinct PR branches went red on `ci.yml` at least once before
+  merging (~15% of the 303 merged). The same 44 covers any failed _gating_
+  workflow (CI, Secret Scan, ai-attribution, CodeQL, Auto Review, auto-label);
+  **147** branches had a failed run of any kind, advisory suites included.
+- **Reverts and follow-ups within 48 h: 2 of 303 (0.7%)** — #10923
+  (auto-rollback of agent commit `7e31915`, merged) and #11046 (follow-ups
+  from the #11036 review). #10733 (`revert: #10689`) is **not** counted: it
+  closed unmerged 11 minutes after opening. Healthy.
+- **Slowest PR: #10908, 91 hours.** Red on the reviewed SHA
+  (`service-bootstrap` registration test), then the outage swallowed 2.5 days
+  of it, then re-reviewed and merged. Not a review-capacity problem.
+
+### Recurring causes
+
+**430 runs concluded `failure`** in the window. Grouped by cause, not count:
+
+| Cause                                                                                                                                                                                                       | Runs         | Documented?                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------- |
+| Hospitality/app E2E + visual flake (`E2E Tests` 127, `E2E Screenshots` 58, `Apps Visual Regression` 55, `Rialto Web E2E` 22, `Rialto Visual Regression` 12, **less the 9 double-counted in the row below**) | **265**      | Yes — owned by #9834                                       |
+| `changeset-release/main` bot-origin runs failing with **zero jobs**                                                                                                                                         | **72 of 73** | **No**                                                     |
+| `pull_request_target` `startup_failure` — a different conclusion, so **not** part of the 430                                                                                                                | **1,269**    | Yes — #10950                                               |
+| `Chat Probe` on `main`                                                                                                                                                                                      | 8            | Was #10937, closed `not_planned` 12-06 — **still failing** |
+| `Scheduled Workflow Health` ambiguous workflow name                                                                                                                                                         | 5            | Fixed, #10999                                              |
+| `Routine Liveness` `gh` ENOBUFS                                                                                                                                                                             | 4            | Fixed, #11114                                              |
+| `CI` on `main`                                                                                                                                                                                              | 5            | —                                                          |
+
+**`Chat Probe` is the week's second near-duplicate-issue engine.** It filed
+**7 `audit` issues in 7 days** — #10778, #10915, #10939, #10946, #11033,
+#11105, #11132 — all titled `Chat probe: live chat regression [<hash>]`. The
+hash suffix differs every time, so no two ever dedupe; 6 are already closed and
+#11132 is open. That is the same shape as the E2E cluster above (one systemic
+root, N near-identical issues) and it is **not** documented in
+`.claude/rules/`. Mentioned rather than fixed: the probe's own failures are
+already a known `ci-fix` class, and collapsing its issue identity is a change
+to a producer another routine owns.
+
+**One watch item, deliberately not re-filed.** `Chat Probe`'s tracking issue
+[#10937](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/10937)
+(`ci-fix`, `ready-for-human`) was closed **`not_planned`** at 12-06T21:09Z, but
+the workflow failed again at 22:22Z (`schedule`) and 23:23Z
+(`workflow_dispatch`) — after the close. Closing it was an explicit human
+decision and `fix-protocol.md` §4 forbids re-filing anything `wontfix`, so this
+is recorded here and nowhere else. If it is meant to keep failing, the
+scheduled run is spending minutes on a signal nobody reads; if not, it needs
+reopening.
+
+**Genuine flake vs real defect:** the 274-run E2E/visual cluster is flake, not
+defects — the advisory Hospitality E2E suite. `mbe-evening`'s 12-02 log already
+identified it as _one_ systemic root spawning near-duplicate per-spec `ci-fix`
+issues (88 created in 7 days), and correctly declined to promote 11 of them as
+11 independent fixes. #9834 proposes making the suite blocking after 28
+consecutive green PR runs; still unmet. **Owned and not re-filed.**
+
+**The undocumented one is a finding in its own right.** Every push to
+`changeset-release/main` spawns ~8 runs that end `failure` with
+`jobs.total_count == 0` — no jobs scheduled, so no logs: `CI`, `ai-attribution`,
+`Secret Scan`, `Auto Review`, `CodeQL`, `PR Preview Deploy`, `Deploy Storybook`,
+`Rialto Visual Regression`, all at the same second on the same SHA. A full
+census of all 73 failures on that branch gives **72 zero-job and 1 real** —
+run 47277845694 (`CI`, 12-04T05:59Z) has 12 jobs and is a genuine failure, so
+the branch is not uniformly noise. The 72 are **17% of the window's 430
+`failure` runs**, but only ~2.6% of its ~16,575 runs. A further **32 runs** on
+that branch sat at `action_required`, which is how the 12-03 and 12-04 pushes
+failed instead. Zero-job failures per day run 8 on 11-30, 8 on 12-01, 8 on
+12-02, 1 on 12-04, 23 on 12-05 and 24 on 12-06, and the class appears
+nowhere in `.claude/rules/`. The signature is now documented in the
+`needs-review` PR linked under Top 3; the cause is a repo setting, so it is
+also **Escalated**. It costs no runner minutes (zero jobs) — it costs the
+fidelity of every failure signal that reads run conclusions.
+
+### Throughput
+
+|                      | This window   | Prior window (2026-11-30 retro) |
+| -------------------- | ------------- | ------------------------------- |
+| Issues filed         | 181           | 555                             |
+| Issues closed        | 175           | 544                             |
+| PRs created / merged | 320 / **303** | — / 653                         |
+| Reverts merged       | **1**         | 1                               |
+
+**The backlog is flat** — 181 filed against 175 closed, net +6, with **37 open
+issues** and a `ready` queue of **5**. That is a healthy steady state, not a
+growing debt.
+
+Throughput is nonetheless **~46% of the prior week's**, and the daily shape
+says why it is the outage rather than a slowdown:
+
+|              | 11-30 | 12-01 | 12-02 | 12-03 | 12-04 | 12-05 | 12-06 |
+| ------------ | ----- | ----- | ----- | ----- | ----- | ----- | ----- |
+| PRs created  | 75    | 72    | 39    | **9** | **1** | 41    | 83    |
+| Issues filed | 36    | 51    | 13    | **2** | **4** | 49    | 26    |
+
+12-06's 83 PRs is the window's high-water mark, so capacity recovered fully.
+Two points of `sdlcSpeed` history either side of an outage do not make a trend;
+no trend is claimed.
+
+### Top 3 changes
+
+1. **A clean stale-detector pass is no longer indistinguishable from a dead
+   collector** — [#11148](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11148),
+   **merged** 12-07T00:31:20Z (TDD, RED-first on both sides; reviewer pass
+   8/10), plus [#11151](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11151)
+   carrying the reviewer's two findings. Turns this retro's Pass 2 from "12
+   issues, age unknown" into a measured "0 stale of 27 considered". Highest
+   leverage of the three: ~40 lines, and it repairs a measurement every future
+   retro depends on. **Still inert end to end** until Escalation 4 lands — the
+   Pass 2 prompt enumerates the old verdict set.
+2. **A weekly routine can lose a full week of output with nothing filing a
+   finding** —
+   [#11149](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/11149),
+   filed `ready` and **already drained**: `mbe-feature-drain` claimed it within
+   12 minutes and opened
+   [#11152](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11152),
+   which adopts exactly the acceptance criteria as written — a `periodDays >= 7`
+   routine past period + 12 h (reconciled against
+   `DEFAULT_OVERDUE_TOLERANCE_HOURS`, as the issue asked) classifies `dark`
+   through the existing dedup/auto-close path, daily routines and the
+   fleet-late path unchanged, and 7 d 40 min still reads `late`. **#11152
+   merged at 12-07T00:39:56Z and the gap is verified closed**: with
+   `WEEKLY_OVERDUE_TOLERANCE_HOURS = 12` live on `main`, re-running
+   `node scripts/routine-liveness.mjs --dry-run` reports `mbe-weekly-improve`
+   and `mbe-doc-rot` as **`dark` / `would-create`** instead of silent `late`,
+   so the next scheduled pass files a finding for each. The case that exposed
+   the gap is the case that now trips it.
+   Filing rather than fixing was deliberate — the tolerance is a judgment call
+   and a wrong one makes the fleet's only watchdog noisy — and writing the
+   criteria out properly is what let another routine finish it in minutes.
+3. **`changeset-release/main`'s 72-failure-per-week signature is documented,
+   and Pass 2 learns the new `clean` verdict** —
+   [#11154](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11154),
+   held **`needs-review`**. Both edits are guardrail paths
+   (`.claude/rules/**`, `docs/routines/**`), so a reviewer is deliberately not
+   the only check on them. Without the second half, #11148's fix stays inert;
+   the Owner-only live-trigger step after it is
+   [#11155](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/11155).
+
+### Escalations
+
+Only the Owner can act on these. None is filed as `ready` — an agent cannot
+change a repo setting or grant a token scope.
+
+1. **#10950 — `pull_request_target` is 100% broken, now ~4.1 days.** 100 of the
+   100 most recent runs are `startup_failure`; the newest is `Merge Queue` at
+   12-07T00:11Z. **Ask: open Settings → Actions → General and check "Fork pull
+   request workflows" / "Require approval", then Settings → Billing for a
+   reached spending limit.** Worth checking whether the same visit explains the
+   `changeset-release/main` zero-job failures (item 3) — both are
+   privileged/bot-token run classes failing before any job is scheduled, while
+   ordinary `pull_request` runs succeed. Fresh evidence was added to the issue
+   this run, including the correction that merges _are_ now flowing via a
+   `workflow_dispatch` workaround that **no cloud routine can use** — it needs
+   `actions: write`. Measured over the window: `tier-classifier.yml` saw
+   **196** `pull_request_target` `startup_failure` runs against **104**
+   successful and **25** cancelled `workflow_dispatch` runs;
+   `reviewed-merge.yml` saw **98** startup failures.
+2. **`main`'s `strict` flag cannot be read by any automation here.** Both the
+   sensor and a direct `gh api` call get `403 Resource not accessible by
+integration`; `main-strictness.mjs` answers `true` only by failing closed.
+   **Ask: run `node scripts/main-strictness.mjs` locally with an admin token
+   and record the result**, so ADR-016/ADR-023's update-branch cost model stops
+   resting on a 9-day-old measurement.
+3. **`changeset-release/main`: ~8 zero-job `failure` runs on every release-PR
+   push.** **Ask: confirm whether workflow runs on `github-actions[bot]`-opened
+   PRs require approval in Settings → Actions → General, and either exempt them
+   or stop the workflows triggering on that branch.**
+4. **#10817 and #11155 — two routine-prompt changes waiting on a live-trigger
+   edit.** Owner-only by construction: a RemoteTrigger's prompt can only be
+   edited at claude.ai. #10817 covers #10812's changes to four triggers;
+   #11155 is new this run and covers `mbe-weekly-retro`'s Pass 2 `clean`
+   handling, without which #11148's merged fix stays inert. **Ask: merge
+   [#11154](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11154),
+   then apply the prompt to `trig_01VczFFpZUHi1vTdrfTauMkh` with
+   `update_trigger` passing only `prompt`, and verify with `get_trigger`** —
+   never a full `job_config`, which deleted this routine's whole prompt once on
+   2026-07-31.
+5. **#10775 and #9473 — the chat-fills-forms and onboarding kill tests need a
+   production run.** Both need a model key and a signed-in session; this
+   environment has no egress to production (#2920). **Ask: run both against
+   prod and record the decision in the issues.**
+6. **#10476 — switch availability callers to the pipeline and delete the legacy
+   orderings.** Filed `ready-for-human` 11-28. **Ask: confirm the legacy
+   orderings have no remaining external consumer, then it can be relabelled
+   `ready` for an agent.**
+7. **#9381 — chat-first onboarding under a cost ceiling.** `blocked` +
+   `ready-for-human` since 11-22, and gated on #9473's kill test above.
+   **Ask: set the cost ceiling, or veto the feature.**
+8. **#7715 — OpenTelemetry 3.0 upgrade**, `blocked` since 10-26 and the oldest
+   item in the backlog. **Ask: decide whether to take the breaking upgrade this
+   quarter or close it `wontfix`.**
+
+Not re-filed, owned elsewhere, mentioned and moved past: the 274-run E2E/visual
+flake cluster (#9834), `queueEfficiency.review_coverage_trend` (#10536, already
+tracked and awaiting the next `optimize-implement-queue` verification), and the
+two routines missing from `docs/scheduled-tasks.md`'s catalog **table** —
+`mbe-hourly-fix` and `mbe-dev-speed`, the window's two most productive routines
+at 52 and 30 PRs, which have prose sections at lines 611 and 635 and
+`scripts/routines/*.json` fragments but no catalog row. That is documentation
+rot and belongs to `mbe-doc-rot`.
+
+### Corrections (2026-12-07, after this entry merged)
+
+This entry was fact-checked by the `reviewer` subagent **after** PR #11156 had
+already merged (4 min 35 s after opening — see Friction). It returned
+**flag, 4/10** with six numbers wrong. Every one is corrected in place above
+and re-verified here against primary sources; the wrong values are kept below
+so the record shows what was published.
+
+**One methodology error caused four of the six.** `GET /actions/runs`
+`total_count` **caps at 2500** — it returns exactly 2500 for a single day and
+for a whole calendar year alike — and a single `per_page=100` page is not a
+total. I read both as measurements. That is the same class of mistake this
+routine exists to catch: an artifact of the instrument reported as a reading.
+Now in `.claude/rules/gotchas-ci-merge.md` via #11154.
+
+| Claim as published                                                     | Correct, re-measured                                                              | How                                                                                                                        |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| "429 failed runs out of **2500**" (implying a 17% window failure rate) | 430 `failure` runs of **~16,575** — **~2.6%**                                     | `total_count` summed over 6-hour sub-ranges, none saturating                                                               |
+| PRs merged **272**                                                     | **303**                                                                           | `search/issues?q=type:pr merged:2026-11-30..2026-12-06`; 272 was `collect-sdlc-speed.mjs`'s **sample size** (143+112+7+10) |
+| `pull_request_target` **"100/100"**                                    | **1,269** in the window; **1,315 of 1,315** for 12-03..12-07                      | a 100-run page was reported as a class size                                                                                |
+| `action_required` **11**                                               | **32**, all on `changeset-release/main`                                           | `status=action_required` `total_count`                                                                                     |
+| dispatch workaround **35 success / 13 cancelled**                      | **104 / 25**; plus 196 `tier-classifier` and 98 `reviewed-merge` startup failures | per-workflow `total_count`, not one page                                                                                   |
+| #11148 merged **9 minutes** after opening                              | **4 min 52 s** (00:26:28Z → 00:31:20Z)                                            | 9 min was open → verdict comment                                                                                           |
+
+Five further quality defects, also corrected above: the 274-run flake cluster
+double-counted 9 `Rialto Visual Regression` runs that are also in the 72
+(**265** disjoint); the zero-job claim was generalised from a biased
+`head -14` sample, when a full census of all 73 gives **72 zero-job and 1
+real** (run 47277845694, `CI`, 12 jobs); the "Reverts 2" row counted #10733,
+which **closed unmerged**, so only **1** revert merged; #10684's `ready` label
+was dropped from the Blockers table; and "the Actions half otherwise ran
+clean" read as fleet-wide when `Chat Probe` failed 6 scheduled runs.
+
+Two figures were **not** confirmed. The reviewer reported `tier-classifier`'s
+`pull_request_target` startup failures as 478 and the flake cluster as 266; my
+own re-measurement gives **196** and **265**. Where we disagreed I used my
+measurement, not its number.
+
+What held up unchanged: the entire `mainStrict` section, the Actions-half
+dailies, the stale-detector reproduction, the routine-liveness artifacts and
+11/2/1 split, every per-day PR and issue count, the prior-window quote, the
+sdlcSpeed baselines, and all eight escalation asks.
+
+---
+
 ## 2026-11-30
 
 Window: **2026-11-23 → 2026-11-29** (artifacts through `2026-11-30T00:05Z`).

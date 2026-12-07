@@ -86,6 +86,22 @@ export class AvailabilityClient {
   }
 
   /**
+   * Same staff route as {@link getTimeSlots}, but returns the whole response:
+   * the slots plus the engine's `closure` and `bookingPaused` notices, for
+   * signed-in callers that must tell "closed" from "fully booked" without
+   * going through the public (rate-limited, demand-logging) route.
+   */
+  async getVenueAvailability(
+    venueId: string,
+    params: GetVenueTimeSlotsParams
+  ): Promise<PublicAvailabilityResponse> {
+    return this.client.get<PublicAvailabilityResponse>(`/api/v1/availability/${venueId}`, {
+      date: params.date,
+      partySize: params.partySize,
+    });
+  }
+
+  /**
    * Get available time slots for a venue addressed by slug — the public,
    * unauthenticated route the anonymous booking widget must use. Unlike
    * {@link getTimeSlots} (staff, JWT-gated), the server resolves the venue

@@ -277,12 +277,16 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
     value,
     onChange,
     placeholder: _placeholder,
+    error,
+    hint,
   }: {
     label?: string;
     options?: { value: string; label: string }[];
     value?: string;
     onChange?: (value: string) => void;
     placeholder?: string;
+    error?: boolean;
+    hint?: string;
   }) => (
     <div>
       {label && <label htmlFor={`select-${label}`}>{label}</label>}
@@ -298,6 +302,7 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
           </option>
         ))}
       </select>
+      {error && hint ? <span role="alert">{hint}</span> : hint ? <span>{hint}</span> : null}
     </div>
   ),
   Autocomplete: ({
@@ -309,6 +314,8 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
     placeholder: _placeholder,
     emptyText: _emptyText,
     required: _required,
+    error,
+    hint,
   }: {
     label?: string;
     options?: { value: string; label: string }[];
@@ -318,6 +325,8 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
     placeholder?: string;
     emptyText?: string;
     required?: boolean;
+    error?: boolean;
+    hint?: string;
   }) => (
     <div>
       {label && <label htmlFor={`autocomplete-${label}`}>{label}</label>}
@@ -342,6 +351,7 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
           </option>
         ))}
       </select>
+      {error && hint ? <span role="alert">{hint}</span> : hint ? <span>{hint}</span> : null}
     </div>
   ),
   Checkbox: ({

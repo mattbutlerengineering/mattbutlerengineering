@@ -6,7 +6,8 @@ import { PROPOSE_PATCH_TOOL } from "./gen-onboarding-tools.js";
  * The rule is in docs/features/chat-first-hospitality/kill-test.md.
  */
 
-export type KillTestOutcome = "correct" | "wrong" | "rejected";
+/** `inconclusive`: the model was rate limited on every try, so the turn says nothing about the patch. */
+export type KillTestOutcome = "correct" | "wrong" | "rejected" | "inconclusive";
 
 export interface KillTestExpected {
   readonly ianaTimezone: string;
@@ -80,14 +81,77 @@ export function scoreKillTestTurn(
 
 export function killTestDecision(outcomes: readonly KillTestOutcome[]): {
   readonly failures: number;
+  readonly inconclusive: number;
   readonly total: number;
-  readonly decision: "pass" | "kill";
+  readonly decision: "pass" | "kill" | "incomplete";
 } {
   if (outcomes.length !== TURNS) {
     throw new Error(`kill test needs ${TURNS} turns, got ${outcomes.length}`);
   }
-  const failures = outcomes.filter((o) => o !== "correct").length;
-  return { failures, total: TURNS, decision: failures > MAX_FAILURES ? "kill" : "pass" };
+  const failures = outcomes.filter((o) => o === "wrong" || o === "rejected").length;
+  const inconclusive = outcomes.filter((o) => o === "inconclusive").length;
+  // A rate-limited turn is not a wrong patch: never kill on a run that has one.
+  const decision = inconclusive > 0 ? "incomplete" : failures > MAX_FAILURES ? "kill" : "pass";
+  return { failures, inconclusive, total: TURNS, decision };
+}
+
+/** Free Gemini tier: 15 requests a minute, and one turn can make several calls (#11128). */
+const DEFAULT_MIN_INTERVAL_MS = 8000;
+const RATE_LIMIT_RETRY_MS = 45_000;
+const RATE_LIMIT_RETRIES = 3;
+/** The route's reply for an upstream 429, 503 or 529 (gen-route-factory.ts). */
+const BUSY_REPLY = /assistant is busy right now/i;
+
+type Sleep = (ms: number) => Promise<void>;
+const realSleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** `KILL_TEST_MIN_INTERVAL_MS`, or 8000 when it is unset, not a number or negative. */
+export function minIntervalMs(env: Readonly<Record<string, string | undefined>>): number {
+  const raw = env.KILL_TEST_MIN_INTERVAL_MS;
+  const value = raw === undefined || raw.trim() === "" ? Number.NaN : Number(raw);
+  return Number.isFinite(value) && value >= 0 ? value : DEFAULT_MIN_INTERVAL_MS;
+}
+
+/** Returns `wait()`: resolves once `intervalMs` has passed since the last call returned. */
+export function createPacer(intervalMs: number, sleep: Sleep = realSleep): () => Promise<void> {
+  let last: number | null = null;
+  return async () => {
+    if (last !== null) {
+      const remaining = intervalMs - (Date.now() - last);
+      if (remaining > 0) await sleep(remaining);
+    }
+    last = Date.now();
+  };
+}
+
+export function isRateLimited(statusCode: number, lines: readonly unknown[]): boolean {
+  if (statusCode === 429) return true;
+  return lines.some((l) => {
+    const err = asRecord(l)?.$genError;
+    return typeof err === "string" && BUSY_REPLY.test(err);
+  });
+}
+
+/**
+ * Runs one turn. A rate-limited reply is waited out and retried up to three
+ * times, then recorded as `inconclusive`; it is never scored. The route hides
+ * the upstream `retryDelay`, so the wait is a fixed 45 s.
+ */
+export async function runKillTestTurn(
+  attempt: () => Promise<{ readonly statusCode: number; readonly lines: readonly unknown[] }>,
+  score: (lines: readonly unknown[]) => KillTestTurn,
+  sleep: Sleep = realSleep
+): Promise<KillTestTurn> {
+  for (let retry = 0; retry <= RATE_LIMIT_RETRIES; retry++) {
+    const { statusCode, lines } = await attempt();
+    if (!isRateLimited(statusCode, lines)) return score(lines);
+    if (retry < RATE_LIMIT_RETRIES) await sleep(RATE_LIMIT_RETRY_MS);
+  }
+  return {
+    outcome: "inconclusive",
+    proposed: null,
+    note: `rate limited after ${RATE_LIMIT_RETRIES} retries, rerun`,
+  };
 }
 
 function describePatch(

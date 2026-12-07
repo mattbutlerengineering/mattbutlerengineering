@@ -5,6 +5,7 @@ import {
   F36_COST_CEILING_USD,
   F36_PROMPTS,
   PROBE_PROMPTS,
+  PROMPT_DELAY_MS,
   buildIssue,
   buildRequestBody,
   classifyReply,
@@ -119,6 +120,28 @@ describe("classifyReply", () => {
     ).toBe("pass");
   });
 
+  it("treats a card-only reply (resource_card, no text) as content, not empty", () => {
+    const card = {
+      type: "resource_card",
+      cardId: "c1",
+      toolName: "get_table_status",
+      title: "Tables",
+    };
+    expect(classifyReply(prompt(), { status: 200, events: [card] }).verdict).toBe("pass");
+  });
+
+  it("accepts a resource_card as the rendered view for an element prompt", () => {
+    const card = { type: "resource_card", cardId: "c1", toolName: "get_table_status" };
+    expect(
+      classifyReply(prompt({ expect: "element" }), { status: 200, events: [card] }).verdict
+    ).toBe("pass");
+  });
+
+  it("does not scan resource_card fields for leak patterns (text only)", () => {
+    const card = { type: "resource_card", cardId: "c1", title: "undefined StatusLED()" };
+    expect(classifyReply(prompt(), { status: 200, events: [card] }).verdict).toBe("pass");
+  });
+
   it("requires an action_request for a confirm prompt", () => {
     const missing = classifyReply(prompt({ expect: "confirm" }), {
       status: 200,
@@ -184,7 +207,11 @@ describe("buildRequestBody / never confirms", () => {
         ],
       };
     };
-    const report = await runProbe({ send, context: { venueId: "v1", timeZone: "UTC" } });
+    const report = await runProbe({
+      send,
+      context: { venueId: "v1", timeZone: "UTC" },
+      sleep: async () => {},
+    });
     expect(bodies.length).toBe(PROBE_PROMPTS.length);
     expect(bodies.every((b) => b.actionConfirm === undefined)).toBe(true);
     expect(JSON.stringify(bodies)).not.toContain("actionConfirm");
@@ -202,9 +229,37 @@ describe("buildRequestBody / never confirms", () => {
       send,
       context: { venueId: "v1", timeZone: "UTC" },
       guard: createCostGuard({ ceilingUsd: 0.01, perRequestUsd: 0.005 }),
+      sleep: async () => {},
     });
     expect(calls).toBe(2);
     expect(report.skipped).toBeGreaterThan(0);
+  });
+
+  it("spaces sent prompts out so a free-tier key does not hit its per-minute limit (#11118)", async () => {
+    const delays = [];
+    const sleep = async (ms) => {
+      delays.push(ms);
+    };
+    const send = async () => ({ status: 200, events: [text("ok")] });
+    await runProbe({ send, context: { venueId: "v1", timeZone: "UTC" }, sleep });
+    // One gap less than the number of prompts sent: no wait before the first.
+    expect(delays).toEqual(Array(PROBE_PROMPTS.length - 1).fill(PROMPT_DELAY_MS));
+  });
+
+  it("runProbe never waits before a request the cost guard skips", async () => {
+    let sleeps = 0;
+    const sleep = async () => {
+      sleeps += 1;
+    };
+    const send = async () => ({ status: 200, events: [text("ok")] });
+    await runProbe({
+      send,
+      context: { venueId: "v1", timeZone: "UTC" },
+      guard: createCostGuard({ ceilingUsd: 0.01, perRequestUsd: 0.005 }),
+      sleep,
+    });
+    // 2 requests sent, the rest skipped by the guard: only 1 gap between sends.
+    expect(sleeps).toBe(1);
   });
 });
 

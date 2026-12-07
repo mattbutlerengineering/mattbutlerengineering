@@ -49,6 +49,11 @@ function erroringStream<T>(error: Error): AsyncGenerator<T> {
   };
 }
 
+function conversationIdOfCall(index: number): string {
+  const body = vi.mocked(streamNDJSON).mock.calls[index]![0].body as { conversationId: string };
+  return body.conversationId;
+}
+
 describe("useChatStream", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -60,6 +65,43 @@ describe("useChatStream", () => {
     expect(result.current.messages).toEqual([]);
     expect(result.current.isStreaming).toBe(false);
     expect(result.current.error).toBeNull();
+  });
+
+  it("sends one conversationId on every turn of a chat", async () => {
+    vi.mocked(streamNDJSON)
+      .mockReturnValueOnce(mockStream([{ type: "text", content: "one" }]))
+      .mockReturnValueOnce(mockStream([{ type: "text", content: "two" }]));
+    const { result } = renderHook(() => useChatStream(createMockProps()));
+
+    await act(async () => {
+      await result.current.send("first");
+    });
+    await act(async () => {
+      await result.current.send("second");
+    });
+
+    const first = conversationIdOfCall(0);
+    const second = conversationIdOfCall(1);
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toBe(first);
+  });
+
+  it("starts a new conversationId for a new chat", async () => {
+    vi.mocked(streamNDJSON)
+      .mockReturnValueOnce(mockStream([{ type: "text", content: "a" }]))
+      .mockReturnValueOnce(mockStream([{ type: "text", content: "b" }]));
+
+    const ids: unknown[] = [];
+    for (const text of ["hello", "hello again"]) {
+      const { result, unmount } = renderHook(() => useChatStream(createMockProps()));
+      await act(async () => {
+        await result.current.send(text);
+      });
+      ids.push(conversationIdOfCall(vi.mocked(streamNDJSON).mock.calls.length - 1));
+      unmount();
+    }
+
+    expect(ids[0]).not.toBe(ids[1]);
   });
 
   it("merges requestContext into every request body", async () => {
@@ -78,6 +120,7 @@ describe("useChatStream", () => {
     expect(vi.mocked(streamNDJSON).mock.calls[0]![0].body).toEqual({
       venueId: "venue-1",
       timeZone: "America/Los_Angeles",
+      conversationId: expect.any(String),
       messages: [{ role: "user", content: "how does tonight look?" }],
     });
   });
@@ -377,6 +420,43 @@ describe("useChatStream", () => {
       role: "assistant",
       note: "Cancelled. Nothing was changed.",
     });
+  });
+
+  // #11179: the note rides back to the model, which took a table id in it for a booking id.
+  it("names a select field by its option label, never its raw id, in the cancel note", async () => {
+    const fields = [
+      {
+        field: "tableId",
+        kind: "select",
+        label: "Table",
+        value: "cmwfhla62000t01bl7qay772k",
+        options: [{ value: "cmwfhla62000t01bl7qay772k", label: "L4" }],
+      },
+      { field: "partySize", kind: "partySize", label: "Party", value: 4 },
+    ];
+    vi.mocked(streamNDJSON).mockReturnValueOnce(
+      mockStream([
+        {
+          type: "action_request",
+          actionId: "card-1",
+          toolName: "create_reservation",
+          toolInput: { tableId: "cmwfhla62000t01bl7qay772k", partySize: 4 },
+          fields,
+        },
+      ])
+    );
+
+    const { result } = renderHook(() => useChatStream(createMockProps()));
+    await act(async () => {
+      await result.current.send("book four");
+    });
+    act(() => {
+      result.current.cancelAction("card-1");
+    });
+
+    const note = result.current.messages.at(-1)?.note ?? "";
+    expect(note).toContain("Table: L4");
+    expect(note).not.toContain("cmwfhla62000t01bl7qay772k");
   });
 
   it("retry after a failed confirm keeps replies about writes that already saved", async () => {

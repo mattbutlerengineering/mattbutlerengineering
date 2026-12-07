@@ -745,6 +745,24 @@ describe("ManageReservationPage change booking", () => {
     expect(screen.getAllByRole("link", { name: /call the oak table/i }).length).toBeGreaterThan(0);
   });
 
+  it("tracks the live clock: the button hides once the cutoff passes while the page stays open", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date("2026-06-01T00:00:00.000Z"));
+    mockPayload(
+      { startTime: hoursFromNow(25), endTime: hoursFromNow(27) },
+      { modificationCutoffHours: 24 }
+    );
+    renderPage();
+    expect(await screen.findByRole("button", { name: /change booking/i })).toBeDefined();
+
+    await act(async () => {
+      vi.advanceTimersByTime(2 * 3_600_000);
+    });
+
+    expect(screen.queryByRole("button", { name: /change booking/i })).toBeNull();
+    vi.useRealTimers();
+  });
+
   it("after a change: closes the dialog, refetches, announces, and uses the new time for the ICS", async () => {
     mockPayload();
     const newStart = hoursFromNow(96);

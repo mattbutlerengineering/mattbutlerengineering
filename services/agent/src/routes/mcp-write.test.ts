@@ -134,11 +134,12 @@ describe("MCP write tools (#9781)", () => {
   const modifyArgs = { venueId: "v1", reservationId: "r1", partySize: 4 };
 
   describe("registration", () => {
-    it("shows a read-only token exactly the five read tools and no write tool", async () => {
+    it("shows a read-only token exactly the six read tools and no write tool", async () => {
       const client = await connect(READER);
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name).sort()).toEqual([
         "check_availability",
+        "explain_availability",
         "list_today_reservations",
         "list_venues",
         "lookup_reservation",
@@ -161,7 +162,7 @@ describe("MCP write tools (#9781)", () => {
     it("adds exactly the three write tools, marked destructive, for a write-scoped token", async () => {
       const client = await connect(WRITER);
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(8);
+      expect(tools).toHaveLength(9);
       for (const name of WRITE_TOOLS) {
         const tool = tools.find((t) => t.name === name)!;
         expect(tool.annotations?.destructiveHint).toBe(true);

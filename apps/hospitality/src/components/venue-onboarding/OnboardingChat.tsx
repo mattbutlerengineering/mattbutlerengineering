@@ -13,7 +13,11 @@ import {
   type AppliedPatch,
   type FallbackReason,
 } from "./onboarding-chat-stream.js";
-import { focusFirstFilledField, type FilledItem } from "./useOnboardingChatState.js";
+import {
+  describeOnboardingRejection,
+  focusFirstFilledField,
+  type FilledItem,
+} from "./useOnboardingChatState.js";
 import styles from "./OnboardingChat.module.css";
 
 import type { OnboardingChatStep } from "./onboarding-chat-types.js";
@@ -90,7 +94,7 @@ export function OnboardingChat({
 
   // The stream outlives renders (ChatPanel keeps it in a ref), so it reads the wizard's data and
   // the callbacks as they are when a patch arrives, not as they were when it was built.
-  const latest = useLatest({ target, onApplied, onFallback });
+  const latest = useLatest({ step, target, onApplied, onFallback });
 
   const stream = useMemo(
     () =>
@@ -101,8 +105,7 @@ export function OnboardingChat({
         onFallback: (reason) => latest().onFallback(reason),
         onMalformed: () =>
           reportHandledError(new Error("Malformed onboarding patch"), "onboarding-chat"),
-        describeRejection: (result) =>
-          t("onboarding.chat.rejected", { errors: Object.values(result.errors).join("; ") }),
+        describeRejection: (result) => describeOnboardingRejection(t, latest().step, result),
       }),
     [t, latest]
   );

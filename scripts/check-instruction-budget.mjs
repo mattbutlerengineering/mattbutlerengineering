@@ -31,7 +31,7 @@ const RULES_DIR = ".claude/rules";
 
 export const BUDGET_BYTES = {
   "CLAUDE.md": 9_000,
-  ".claude/rules/gotchas.md": 18_000,
+  ".claude/rules/gotchas.md": 8_000,
   // Not auto-loaded, but every implement-queue session reads it whole, so it
   // stays under 15,000 B (#11005). History: docs/agents/implement-queue-history.md.
   ".claude/implement-queue.md": 14_999,

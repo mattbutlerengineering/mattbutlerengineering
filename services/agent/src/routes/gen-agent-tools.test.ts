@@ -20,7 +20,7 @@ function createMockLogger(): FastifyBaseLogger {
 function createMockApiClient() {
   return {
     availability: {
-      getPublicAvailability: vi.fn(),
+      getVenueAvailability: vi.fn(),
     },
     venues: {
       get: vi.fn(),
@@ -84,25 +84,38 @@ describe("createAgentTools", () => {
       return tools.check_availability!.execute!(input, toolCtx);
     }
 
-    it("asks the public availability endpoint for the venue's slug", async () => {
+    it("asks the signed-in availability endpoint for the venue id", async () => {
       const mockSlots = [
         { time: "18:00", available: true },
         { time: "19:00", available: true },
       ];
-      api.availability.getPublicAvailability.mockResolvedValue({ data: mockSlots });
+      api.availability.getVenueAvailability.mockResolvedValue({ data: mockSlots });
 
       const result = await checkAvailability({ date: "2026-05-18", partySize: 4 });
 
-      expect(api.venues.get).toHaveBeenCalledWith("v1");
-      expect(api.availability.getPublicAvailability).toHaveBeenCalledWith("joes-bistro", {
+      expect(api.venues.get).not.toHaveBeenCalled();
+      expect(api.availability.getVenueAvailability).toHaveBeenCalledWith("v1", {
         date: "2026-05-18",
         partySize: 4,
       });
       expect(result).toEqual({ slots: mockSlots });
     });
 
+    it("lists only the open slots, never the full ones", async () => {
+      api.availability.getVenueAvailability.mockResolvedValue({
+        data: [
+          { time: "18:00", available: true },
+          { time: "19:00", available: false },
+        ],
+      });
+
+      const result = await checkAvailability();
+
+      expect(result).toEqual({ slots: [{ time: "18:00", available: true }] });
+    });
+
     it("reports a closed date with the venue's message", async () => {
-      api.availability.getPublicAvailability.mockResolvedValue({
+      api.availability.getVenueAvailability.mockResolvedValue({
         data: [],
         closure: { message: "Closed for a private event" },
       });
@@ -118,7 +131,7 @@ describe("createAgentTools", () => {
     });
 
     it("reports paused online booking with the message and phone", async () => {
-      api.availability.getPublicAvailability.mockResolvedValue({
+      api.availability.getVenueAvailability.mockResolvedValue({
         data: [],
         bookingPaused: { message: "Online booking is paused", phone: "555-0100" },
       });
@@ -133,7 +146,7 @@ describe("createAgentTools", () => {
     });
 
     it("says an empty online list is not the staff verdict, with no closure or pause", async () => {
-      api.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+      api.availability.getVenueAvailability.mockResolvedValue({ data: [] });
 
       const result = await checkAvailability();
 
@@ -143,10 +156,22 @@ describe("createAgentTools", () => {
       });
     });
 
+    it("names the real reasons an online list can be empty and the tool that says which", async () => {
+      api.availability.getVenueAvailability.mockResolvedValue({ data: [] });
+
+      const { note } = (await checkAvailability()) as { note: string };
+
+      expect(note).toMatch(/phone-only service/i);
+      expect(note).toMatch(/party.*larger.*online limit/i);
+      expect(note).toMatch(/no table.*seats/i);
+      expect(note).toMatch(/booking window/i);
+      expect(note).toMatch(/full or at the pacing limit/i);
+      expect(note).toMatch(/explain_availability/);
+      expect(note).toMatch(/do not say the day is full/i);
+    });
+
     it("reports availability unknown, never closed, on a 5xx", async () => {
-      api.availability.getPublicAvailability.mockRejectedValue(
-        new Error("503 Service Unavailable")
-      );
+      api.availability.getVenueAvailability.mockRejectedValue(new Error("503 Service Unavailable"));
 
       const result = await checkAvailability();
 
@@ -159,21 +184,11 @@ describe("createAgentTools", () => {
     });
 
     it("reports availability unknown on a timeout", async () => {
-      api.availability.getPublicAvailability.mockRejectedValue(
+      api.availability.getVenueAvailability.mockRejectedValue(
         new DOMException("The operation timed out.", "TimeoutError")
       );
 
       expect(await checkAvailability()).toMatchObject({ unknown: true });
-    });
-
-    it("reports availability unknown, never closed, when the venue lookup fails", async () => {
-      api.venues.get.mockRejectedValue(new Error("boom"));
-
-      const result = await checkAvailability();
-
-      expect(result).toMatchObject({ unknown: true });
-      expect(result).not.toHaveProperty("closed");
-      expect(api.availability.getPublicAvailability).not.toHaveBeenCalled();
     });
   });
 
@@ -196,14 +211,14 @@ describe("createAgentTools", () => {
     });
 
     it("names the online channel so the model does not read it as the staff verdict", async () => {
-      api.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+      api.availability.getVenueAvailability.mockResolvedValue({ data: [] });
       const tools = createAgentTools(log, api as never, { venueId: "v1" });
       expect(tools.check_availability!.description).toMatch(/online/i);
       expect(tools.check_availability!.description).toMatch(/check_booking_time/);
     });
 
     it("reports a 400 as a rejected request, not as 'couldn't check'", async () => {
-      api.availability.getPublicAvailability.mockRejectedValue(
+      api.availability.getVenueAvailability.mockRejectedValue(
         problem(400, { detail: "partySize must be at least 1" })
       );
       const tools = createAgentTools(log, api as never, { venueId: "v1" });
@@ -218,7 +233,7 @@ describe("createAgentTools", () => {
     });
 
     it("keeps the unknown fallback for a 5xx ProblemDetails", async () => {
-      api.availability.getPublicAvailability.mockRejectedValue(problem(503));
+      api.availability.getVenueAvailability.mockRejectedValue(problem(503));
       const tools = createAgentTools(log, api as never, { venueId: "v1" });
 
       const result = await tools.check_availability!.execute!(
@@ -244,6 +259,48 @@ describe("createAgentTools", () => {
 
     beforeEach(() => {
       (api.availability as Record<string, unknown>).checkBooking = vi.fn();
+      api.venues.get.mockResolvedValue({ id: "v1", slug: "joes-bistro", settings: null });
+    });
+
+    it("sends the engine's estimated end, so the check and create_reservation judge one stay", async () => {
+      const checkBooking = vi.fn().mockResolvedValue({ kind: "ok" });
+      (api.availability as Record<string, unknown>).checkBooking = checkBooking;
+      api.venues.get.mockResolvedValue({
+        id: "v1",
+        settings: { durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 60 }] },
+      });
+
+      const result = await checkBookingTime();
+
+      expect(checkBooking).toHaveBeenCalledWith(
+        "v1",
+        expect.objectContaining({
+          start: "2026-10-30T02:00:00.000Z",
+          end: "2026-10-30T03:00:00.000Z",
+        })
+      );
+      expect(result).toMatchObject({
+        judged: { date: "2026-10-29", startTime: "19:00", endTime: "20:00" },
+      });
+    });
+
+    it("sends the end the user gave instead of an estimate", async () => {
+      const checkBooking = vi.fn().mockResolvedValue({ kind: "ok" });
+      (api.availability as Record<string, unknown>).checkBooking = checkBooking;
+
+      await checkBookingTime({ endTime: "21:30" });
+
+      expect(checkBooking).toHaveBeenCalledWith(
+        "v1",
+        expect.objectContaining({ end: "2026-10-30T04:30:00.000Z" })
+      );
+      expect(api.venues.get).not.toHaveBeenCalled();
+    });
+
+    it("reports unknown when the venue's duration rules can't be read", async () => {
+      api.venues.get.mockRejectedValue(problem(502));
+
+      expect(await checkBookingTime()).toMatchObject({ unknown: true });
     });
 
     it("asks the phone-channel gate, the one create_reservation is judged by", async () => {
@@ -254,13 +311,14 @@ describe("createAgentTools", () => {
 
       expect(checkBooking).toHaveBeenCalledWith("v1", {
         start: "2026-10-30T02:00:00.000Z",
+        end: "2026-10-30T03:15:00.000Z",
         partySize: 2,
         channel: "phone",
         tableId: "t1",
       });
       expect(result).toEqual({
         bookable: true,
-        judged: { date: "2026-10-29", startTime: "19:00" },
+        judged: { date: "2026-10-29", startTime: "19:00", endTime: "20:15" },
       });
     });
 
@@ -292,6 +350,21 @@ describe("createAgentTools", () => {
         note: expect.stringMatching(/staff override.*reservation form/i),
       });
       expect(JSON.stringify(result)).not.toMatch(/book anyway/i);
+    });
+
+    it("passes the soft-limit codes through and says what each one means", async () => {
+      (api.availability as Record<string, unknown>).checkBooking = vi.fn().mockResolvedValue({
+        kind: "soft",
+        limits: ["pacing", "after_last_seating"],
+        message: "Over the pacing limit",
+      });
+
+      const result = (await checkBookingTime()) as { limits: string[]; note: string };
+
+      expect(result.limits).toEqual(["pacing", "after_last_seating"]);
+      expect(result.note).toMatch(/pacing: .*covers/i);
+      expect(result.note).toMatch(/after_last_seating: .*last seating/i);
+      expect(result.note).not.toMatch(/party_size:/);
     });
 
     it.each([
@@ -581,7 +654,11 @@ describe("createAgentTools", () => {
       if (!getTableStatusTool) throw new Error("expected get_table_status tool");
       const result = await getTableStatusTool.execute!({ venueId: "v1" }, toolCtx);
 
-      expect(api.tables.list).toHaveBeenCalledWith({ venueId: "v1", limit: 100 });
+      expect(api.tables.list).toHaveBeenCalledWith({
+        venueId: "v1",
+        limit: 100,
+        activeOnly: true,
+      });
       expect(result).toEqual({ tables: mockTables.data });
     });
 
@@ -604,7 +681,11 @@ describe("createAgentTools", () => {
       if (!getTableStatusTool) throw new Error("expected get_table_status tool");
       const result = await getTableStatusTool.execute!({ venueId: "v1", tableNumber: 5 }, toolCtx);
 
-      expect(api.tables.list).toHaveBeenCalledWith({ venueId: "v1", limit: 100 });
+      expect(api.tables.list).toHaveBeenCalledWith({
+        venueId: "v1",
+        limit: 100,
+        activeOnly: true,
+      });
       expect(result).toEqual({ tables: mockTables.data });
     });
 
@@ -773,6 +854,48 @@ describe("createAgentTools", () => {
       expect(result).toEqual({ reservation: mockReservation });
     });
 
+    it("ends the booking by the venue's duration rules when no end time is given", async () => {
+      api.reservations.create.mockResolvedValue({ id: "r1" });
+      api.venues.get.mockResolvedValue({
+        id: "v1",
+        settings: { durationRules: [{ minPartySize: 1, maxPartySize: 4, durationMinutes: 60 }] },
+      });
+      const input = {
+        guestName: "Smith",
+        date: "2026-05-18",
+        startTime: "19:00",
+        partySize: 2,
+        tableId: "t1",
+      };
+      const tools = createConfirmedTools("create_reservation", input);
+
+      await tools.create_reservation!.execute!(input, toolCtx);
+
+      expect(api.reservations.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          startTime: "2026-05-18T19:00:00.000Z",
+          endTime: "2026-05-18T20:00:00.000Z",
+        })
+      );
+    });
+
+    it("books nothing when the duration rules can't be read for a missing end time", async () => {
+      api.venues.get.mockRejectedValue(problem(502));
+      const input = {
+        guestName: "Smith",
+        date: "2026-05-18",
+        startTime: "19:00",
+        partySize: 2,
+        tableId: "t1",
+      };
+      const tools = createConfirmedTools("create_reservation", input);
+
+      const result = await tools.create_reservation!.execute!(input, toolCtx);
+
+      expect(api.reservations.create).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ error: expect.stringMatching(/nothing was booked/i) });
+    });
+
     it("sends the exact body CreateReservationBodySchema accepts, in the venue's zone", async () => {
       api.reservations.create.mockResolvedValue({ id: "r1" });
       const input = {
@@ -902,27 +1025,126 @@ describe("createAgentTools", () => {
   });
 
   describe("modify_reservation", () => {
-    it("calls api.reservations.update with id and changed fields", async () => {
-      const mockUpdated = { id: "r1", startTime: "20:00", partySize: 6 };
-      api.reservations.update.mockResolvedValue(mockUpdated);
+    // 23:30-01:00 in Los Angeles on 2026-12-05: already the 6th in UTC.
+    const BOOKED = {
+      id: "r1",
+      venueId: "v1",
+      status: "CONFIRMED",
+      startTime: "2026-12-06T07:30:00.000Z",
+      endTime: "2026-12-06T09:00:00.000Z",
+      tableId: "t1",
+      partySize: 4,
+      notes: null,
+    };
 
-      const tools = createConfirmedTools("modify_reservation", {
-        reservationId: "r1",
-        startTime: "20:00",
-        partySize: 6,
-      });
-      const modifyReservationTool = tools.modify_reservation;
-      if (!modifyReservationTool) throw new Error("expected modify_reservation tool");
-      const result = await modifyReservationTool.execute!(
-        { reservationId: "r1", startTime: "20:00", partySize: 6 },
+    beforeEach(() => {
+      api.reservations.get.mockResolvedValue(BOOKED);
+    });
+
+    // #11213: the model is told why no card was built, so it can act.
+    it("tells the model a table id is not a booking instead of asking for a confirmation", async () => {
+      api.reservations.get.mockRejectedValue(
+        Object.assign(new Error("refused"), { problemDetails: { status: 403 } })
+      );
+      api.tables.list.mockResolvedValue({ data: [] });
+      const tools = createAgentTools(log, api as never, { venueId: "v1" });
+
+      const result = await tools.modify_reservation!.execute!(
+        { reservationId: "t1", partySize: 6 },
         toolCtx
       );
 
+      expect(result).toEqual({
+        proposalRejected: true,
+        error: expect.stringContaining("lookup_reservation"),
+      });
+      expect(api.reservations.update).not.toHaveBeenCalled();
+    });
+
+    it.each(["cancel_reservation", "seat_reservation", "mark_no_show"])(
+      "tells the model why %s of a table id gets no confirmation (#11220)",
+      async (name) => {
+        api.reservations.get.mockRejectedValue(
+          Object.assign(new Error("refused"), { problemDetails: { status: 404 } })
+        );
+        api.tables.list.mockResolvedValue({ data: [] });
+        const tools = createAgentTools(log, api as never, { venueId: "v1" });
+
+        const result = await tools[name]!.execute!({ reservationId: "t1" }, toolCtx);
+
+        expect(result).toEqual({
+          proposalRejected: true,
+          error: expect.stringContaining("lookup_reservation"),
+        });
+      }
+    );
+
+    it("still holds a real booking's modify for confirmation", async () => {
+      api.tables.list.mockResolvedValue({ data: [] });
+      const tools = createAgentTools(log, api as never, { venueId: "v1" });
+
+      const result = await tools.modify_reservation!.execute!(
+        { reservationId: "r1", partySize: 6 },
+        toolCtx
+      );
+
+      expect(result).toMatchObject({ pendingConfirmation: true });
+    });
+
+    it("sends only what changed, with times as venue-local instants", async () => {
+      const mockUpdated = { id: "r1", partySize: 6 };
+      api.reservations.update.mockResolvedValue(mockUpdated);
+      const input = { reservationId: "r1", startTime: "20:00", endTime: "21:30", partySize: 6 };
+      const tools = createConfirmedTools("modify_reservation", input, "America/Los_Angeles");
+
+      const result = await tools.modify_reservation!.execute!(input, toolCtx);
+
+      // No date given: the booking keeps its venue-local date (the 5th, not UTC's 6th).
       expect(api.reservations.update).toHaveBeenCalledWith("r1", {
-        startTime: "20:00",
+        startTime: "2026-12-06T04:00:00.000Z",
+        endTime: "2026-12-06T05:30:00.000Z",
         partySize: 6,
       });
       expect(result).toEqual({ reservation: mockUpdated });
+    });
+
+    it("does not resend the values the proposal prefilled unchanged", async () => {
+      api.reservations.update.mockResolvedValue({ id: "r1" });
+      const input = {
+        reservationId: "r1",
+        date: "2026-12-05",
+        startTime: "23:30",
+        endTime: "01:00",
+        partySize: 4,
+        tableId: "t1",
+        notes: "Window please",
+      };
+      const tools = createConfirmedTools("modify_reservation", input, "America/Los_Angeles");
+
+      await tools.modify_reservation!.execute!(input, toolCtx);
+
+      expect(api.reservations.update).toHaveBeenCalledWith("r1", { notes: "Window please" });
+    });
+
+    it("refuses a booking from another venue and writes nothing", async () => {
+      api.reservations.get.mockResolvedValue({ ...BOOKED, venueId: "v2" });
+      const input = { reservationId: "r1", partySize: 6 };
+      const tools = createConfirmedTools("modify_reservation", input);
+
+      const result = await tools.modify_reservation!.execute!(input, toolCtx);
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/isn't at this venue/) });
+      expect(api.reservations.update).not.toHaveBeenCalled();
+    });
+
+    it("refuses a time it can't read rather than sending it", async () => {
+      const input = { reservationId: "r1", startTime: "late" };
+      const tools = createConfirmedTools("modify_reservation", input);
+
+      const result = await tools.modify_reservation!.execute!(input, toolCtx);
+
+      expect(result).toMatchObject({ error: expect.stringMatching(/can't be read/) });
+      expect(api.reservations.update).not.toHaveBeenCalled();
     });
 
     it("returns error on failure", async () => {
@@ -958,6 +1180,10 @@ describe("createAgentTools", () => {
   });
 
   describe("cancel_reservation", () => {
+    beforeEach(() => {
+      api.reservations.get.mockResolvedValue({ id: "r1", venueId: "v1", status: "CONFIRMED" });
+    });
+
     it("calls api.reservations.cancel with id", async () => {
       const mockCancelled = { id: "r1", status: "CANCELLED" };
       api.reservations.cancel.mockResolvedValue(mockCancelled);
@@ -1057,6 +1283,10 @@ describe("createAgentTools", () => {
   });
 
   describe("confirmation gate (write tools)", () => {
+    beforeEach(() => {
+      api.reservations.get.mockResolvedValue({ id: "r1", venueId: "v1", status: "CONFIRMED" });
+    });
+
     it("does not call the API for a write tool without a confirmed action", async () => {
       const tools = createAgentTools(log, api as never, { venueId: "v1" });
       const cancelTool = tools.cancel_reservation;
@@ -1206,15 +1436,14 @@ describe("createAgentTools", () => {
 
     it("scopes read tools to the session venue", async () => {
       api.venues.get.mockResolvedValue({ slug: "venue-one" });
-      api.availability.getPublicAvailability.mockResolvedValue({ data: [] });
+      api.availability.getVenueAvailability.mockResolvedValue({ data: [] });
       api.guests.search.mockResolvedValue({ data: [] });
       const tools = createAgentTools(log, api as never, { venueId: "venue-1" });
 
       await tools.check_availability!.execute!({ date: "2026-05-18", partySize: 4 }, toolCtx);
       await tools.search_guests!.execute!({ query: "Lopez" }, toolCtx);
 
-      expect(api.venues.get).toHaveBeenCalledWith("venue-1");
-      expect(api.availability.getPublicAvailability).toHaveBeenCalledWith("venue-one", {
+      expect(api.availability.getVenueAvailability).toHaveBeenCalledWith("venue-1", {
         date: "2026-05-18",
         partySize: 4,
       });
@@ -1487,7 +1716,7 @@ describe("createAgentTools", () => {
 
     it("check_availability adds the venue-local HH:mm to each slot", async () => {
       api.venues.get.mockResolvedValue({ slug: "v" });
-      api.availability.getPublicAvailability.mockResolvedValue({
+      api.availability.getVenueAvailability.mockResolvedValue({
         data: [{ time: "2026-05-18T19:30:00.000Z", available: true }],
       });
       const result = await run("check_availability", { date: "2026-05-18", partySize: 2 }, LA);
@@ -1585,7 +1814,7 @@ describe("createAgentTools", () => {
       const reservation = { id: "r1", startTime: "not a time" };
       api.reservations.list.mockResolvedValue(page([reservation]));
       api.venues.get.mockResolvedValue({ slug: "v" });
-      api.availability.getPublicAvailability.mockResolvedValue({
+      api.availability.getVenueAvailability.mockResolvedValue({
         data: [{ time: "soon", available: true }],
       });
 

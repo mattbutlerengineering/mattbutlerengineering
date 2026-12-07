@@ -95,6 +95,14 @@ type SSEConnectionAction =
 const TOAST_WINDOW_MS = 10_000;
 const TOAST_MAX = 3;
 
+/* ── Reconnect refetch ───────────────────────────────────────────── */
+
+// Every query key some event invalidates. Read from the catalog, not from
+// sse-query-keys.ts: importing those hooks here re-splits the app's chunks.
+const SSE_DRIVEN_QUERY_KEYS = new Set(
+  SSE_EVENT_NAMES.flatMap((name) => [...SSE_EVENT_CATALOG[name].invalidates])
+);
+
 /* ── Context ────────────────────────────────────────────────────── */
 
 interface SSESyncContextValue {
@@ -315,6 +323,9 @@ export function useSSESync(): { reconnect: () => void } {
     if (venueId) {
       url.searchParams.set("venueId", venueId);
     }
+    // The stream has no replay: whatever was sent while it was down is lost,
+    // so the first open after a drop refetches everything events keep fresh.
+    let missedEvents = false;
     return new SseClient({
       url: url.toString(),
       eventTypes: SSE_EVENT_NAMES,
@@ -325,8 +336,14 @@ export function useSSESync(): { reconnect: () => void } {
       },
       onConnected: () => {
         dispatchRef.current({ type: "connected" });
+        if (!missedEvents) return;
+        missedEvents = false;
+        for (const key of SSE_DRIVEN_QUERY_KEYS) {
+          void queryClientRef.current.invalidateQueries({ queryKey: [key] });
+        }
       },
       onDisconnected: () => {
+        missedEvents = true;
         dispatchRef.current({ type: "disconnected" });
       },
     });

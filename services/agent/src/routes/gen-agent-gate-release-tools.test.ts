@@ -276,6 +276,18 @@ const CASES: readonly Case[] = [
     arrange: (api) => api.reservations!.get!.mockResolvedValue({ id: "r1", venueId: "other" }),
     writes: (api) => [api.reservations!.markNoShow!],
   },
+  {
+    tool: "cancel_reservation",
+    input: { reservationId: "r1" },
+    arrange: (api) => api.reservations!.get!.mockResolvedValue({ id: "r1", venueId: "other" }),
+    writes: (api) => [api.reservations!.cancel!, api.reservations!.cancelWithReason!],
+  },
+  {
+    tool: "modify_reservation",
+    input: { reservationId: "r1", partySize: 3 },
+    arrange: (api) => api.reservations!.get!.mockResolvedValue({ id: "r1", venueId: "other" }),
+    writes: (api) => [api.reservations!.update!],
+  },
 ];
 
 describe("write tools that state nothing was written release the confirmed action (#8134)", () => {
@@ -445,13 +457,19 @@ const SENT: readonly SentCase[] = [
   {
     tool: "modify_reservation",
     input: { reservationId: "r1", partySize: 3 },
-    arrange: (api, fail) => api.reservations!.update!.mockRejectedValue(fail),
+    arrange: (api, fail) => {
+      api.reservations!.get!.mockResolvedValue(BOOKED);
+      api.reservations!.update!.mockRejectedValue(fail);
+    },
     write: (api) => api.reservations!.update!,
   },
   {
     tool: "cancel_reservation",
     input: { reservationId: "r1" },
-    arrange: (api, fail) => api.reservations!.cancel!.mockRejectedValue(fail),
+    arrange: (api, fail) => {
+      api.reservations!.get!.mockResolvedValue(BOOKED);
+      api.reservations!.cancel!.mockRejectedValue(fail);
+    },
     write: (api) => api.reservations!.cancel!,
   },
   {

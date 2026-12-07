@@ -261,6 +261,10 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/paper-fold</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/rialto/components/pin-input</loc>
     <priority>0.6</priority>
   </url>
@@ -554,6 +558,10 @@
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/shipped/chat-reservation-replies-close-the-three-open-i18n-and-accuracy-gaps-10983</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/shipped/chat-resources-as-generative-ui-11022</loc>
     <priority>0.5</priority>
   </url>
   <url>

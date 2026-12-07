@@ -17,6 +17,7 @@ import {
   spanText,
 } from "./gen-agent-closure-support.js";
 import { refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
+import { captureMcpToolError } from "./mcp-sentry.js";
 import { signConfirm, verifyConfirm } from "./mcp-confirm.js";
 
 /**
@@ -97,6 +98,7 @@ async function previewModify({ api, venueId }: Ctx, input: Input): Promise<Previ
       },
     };
   } catch (err) {
+    captureMcpToolError(err, "modify_reservation", venueId);
     return failure(err, "read the reservation");
   }
 }
@@ -127,6 +129,7 @@ async function previewPause({ api, venueId, timeZone }: Ctx, input: Input): Prom
       },
     };
   } catch (err) {
+    captureMcpToolError(err, "pause_tables", venueId);
     return closureFailure(err, "Couldn't check the pause right now. Nothing was changed.");
   }
 }
@@ -144,6 +147,7 @@ async function previewResume({ api, venueId, timeZone }: Ctx, input: Input): Pro
       },
     };
   } catch (err) {
+    captureMcpToolError(err, "resume_tables", venueId);
     return closureFailure(err, "Couldn't read the pauses. Nothing was changed.");
   }
 }
@@ -237,6 +241,7 @@ async function handle(name: WriteToolName, deps: WriteToolDeps, args: Record<str
   try {
     timeZone = (await deps.api.venues.get(venueId)).ianaTimezone;
   } catch (err) {
+    captureMcpToolError(err, name, venueId);
     return json(failure(err, "reach the venue"), true);
   }
   const ctx: Ctx = { api: deps.createApi({ "Mbe-Tool": name }), venueId, timeZone };

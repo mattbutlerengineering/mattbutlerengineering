@@ -702,7 +702,7 @@ describe("sensors-registry", () => {
         "--limit",
         "500",
         "--json",
-        "number,state,headRefName,author,createdAt,mergedAt,closedAt,labels,additions,deletions",
+        "number,state,headRefName,author,createdAt,mergedAt,closedAt,labels,additions,deletions,body",
       ]);
       expect(ghClient.pr.view).not.toHaveBeenCalled();
       expect(fetchCommits).toHaveBeenCalledWith([1]);

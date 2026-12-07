@@ -19,6 +19,8 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   elements?: ChatMessageElement[];
+  /** Read-only resource cards the server derived from read tool results. */
+  cards?: ResourceCardData[];
   /** A local outcome shown under the message (e.g. a cancelled action). */
   note?: string;
 }
@@ -53,4 +55,12 @@ export interface PendingAction {
   toolName: string;
   toolInput: Record<string, unknown>;
   fields?: FieldDescriptor[];
+}
+
+/** A read tool's result as a read-only card. Mirrors `ResourceCardEvent` in @mbe/types, minus `type`. */
+export interface ResourceCardData {
+  cardId: string;
+  toolName: string;
+  title: string;
+  fields: FieldDescriptor[];
 }

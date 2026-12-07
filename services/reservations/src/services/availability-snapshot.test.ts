@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { listSlots, resolveDay } from "@mbe/availability";
 import type { LoadSnapshotOptions } from "./availability-snapshot.js";
-import { loadAvailabilitySnapshot } from "./availability-snapshot.js";
+import { SNAPSHOT_QUERY_CONCURRENCY, loadAvailabilitySnapshot } from "./availability-snapshot.js";
 
 vi.mock("./database.js", () => ({ prisma: {} }));
 
@@ -150,6 +150,42 @@ describe("loadAvailabilitySnapshot", () => {
     await loadAvailabilitySnapshot("v1", "2026-11-05", "2027-03-05", now, { db: long.db });
     expect(short.calls).toHaveLength(9);
     expect(long.calls).toHaveLength(9);
+  });
+
+  it("never runs more queries at once than the pool cap, and returns the same snapshot", async () => {
+    const baseline = await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-05", now, {
+      db: fakeDb().db,
+    });
+
+    let inFlight = 0;
+    let peak = 0;
+    const slow =
+      (fn: (...args: never[]) => Promise<unknown>) =>
+      async (...args: never[]) => {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        try {
+          return await fn(...args);
+        } finally {
+          inFlight -= 1;
+        }
+      };
+    const raw = fakeDb().db as unknown as Record<string, Record<string, never>>;
+    const limited = Object.fromEntries(
+      Object.entries(raw).map(([model, delegate]) => [
+        model,
+        Object.fromEntries(Object.entries(delegate).map(([op, fn]) => [op, slow(fn as never)])),
+      ])
+    ) as unknown as Db;
+
+    const result = await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-05", now, {
+      db: limited,
+    });
+
+    expect(peak).toBeGreaterThan(0);
+    expect(peak).toBeLessThanOrEqual(SNAPSHOT_QUERY_CONCURRENCY);
+    expect(result).toEqual(baseline);
   });
 
   it("maps rows into a snapshot with version and engine settings", async () => {

@@ -30,6 +30,8 @@ export interface AutocompleteProps extends Omit<
 > {
   label?: string;
   hint?: string;
+  /** When true, applies error styling, sets `aria-invalid`, and renders `hint` as an alert. */
+  error?: boolean;
   options: AutocompleteOption[];
   value?: string;
   onChange?: (value: string) => void;
@@ -44,6 +46,7 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
     {
       label,
       hint,
+      error,
       options,
       value: controlledValue,
       onChange,
@@ -194,7 +197,7 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
     );
 
     return (
-      <div ref={wrapperRef} className={cn(styles.wrapper, className)}>
+      <div ref={wrapperRef} className={cn(styles.wrapper, error && styles.error, className)}>
         {label && (
           <label id={labelId} htmlFor={inputId} className={styles.label}>
             {label}
@@ -238,6 +241,7 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
             aria-controls={listboxId}
             aria-activedescendant={activeOptionId}
             aria-autocomplete="list"
+            aria-invalid={error ? true : undefined}
             aria-label={ariaLabel}
             aria-describedby={describedBy}
             autoComplete="off"
@@ -253,11 +257,16 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(
 
         {dialogLayer ? createPortal(listbox, dialogLayer) : listbox}
 
-        {hint && (
-          <span id={hintId} className={styles.hint}>
-            {hint}
-          </span>
-        )}
+        {hint &&
+          (error ? (
+            <span key="error" id={hintId} role="alert" aria-atomic="true" className={styles.hint}>
+              {hint}
+            </span>
+          ) : (
+            <span key="hint" id={hintId} className={styles.hint}>
+              {hint}
+            </span>
+          ))}
       </div>
     );
   }

@@ -67,6 +67,42 @@ describe("createGenRunner", () => {
       expect(call.tools).toMatchObject({ test_tool: mockTool });
     });
 
+    it("names the run for telemetry when a functionId is configured", async () => {
+      vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      await createGenRunner({ ...baseConfig, telemetryFunctionId: "form-fill" }).run(
+        [{ role: "user", content: "test" }],
+        {},
+        async () => {}
+      );
+
+      const call = vi.mocked(streamText).mock.calls[0]![0] as Record<string, unknown>;
+      expect(call.telemetry).toEqual({
+        functionId: "form-fill",
+        recordInputs: false,
+        recordOutputs: false,
+      });
+    });
+
+    it("turns recording off even when no functionId is configured", async () => {
+      vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      await runner.run([{ role: "user", content: "test" }], {}, async () => {});
+
+      const call = vi.mocked(streamText).mock.calls[0]![0] as Record<string, unknown>;
+      expect(call.telemetry).toMatchObject({ recordInputs: false, recordOutputs: false });
+    });
+
     it("passes stopWhen to streamText", async () => {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([]),
@@ -115,6 +151,74 @@ describe("createGenRunner", () => {
         tool: "check_availability",
         status: "complete",
       });
+    });
+
+    it("emits a resource_card with server-derived fields for a mapped read tool, before its complete status", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-result",
+            toolCallId: "call-rc",
+            toolName: "list_tonight_changes",
+            output: { changes: [{ change: "pacing", covers: 8 }], undoable: null },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "call-rc2",
+            toolName: "list_tonight_changes",
+            output: { error: "Couldn't read tonight's availability." },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "tonight?" }], {}, async (event) => {
+        events.push(event);
+      });
+
+      const cards = events.filter((e) => e.type === "resource_card");
+      expect(cards).toEqual([
+        {
+          type: "resource_card",
+          cardId: "call-rc",
+          toolName: "list_tonight_changes",
+          title: "Tonight's changes",
+          fields: [{ field: "change-0", kind: "text", label: "Cap covers per slot", value: "8" }],
+        },
+      ]);
+      expect(events.findIndex((e) => e.type === "resource_card")).toBeLessThan(
+        events.findIndex((e) => e.type === "tool_status")
+      );
+    });
+
+    it("shows one resource_card when a tool returns the same card twice in a turn (#11183)", async () => {
+      const output = { changes: [{ change: "pacing", covers: 8 }], undoable: null };
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          { type: "tool-result", toolCallId: "c1", toolName: "list_tonight_changes", output },
+          { type: "tool-result", toolCallId: "c2", toolName: "list_tonight_changes", output },
+          {
+            type: "tool-result",
+            toolCallId: "c3",
+            toolName: "list_tonight_changes",
+            output: { changes: [{ change: "pacing", covers: 10 }], undoable: null },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "tonight?" }], {}, async (event) => {
+        events.push(event);
+      });
+
+      const cards = events.filter((e) => e.type === "resource_card");
+      expect(cards.map((c) => (c as { cardId: string }).cardId)).toEqual(["c1", "c3"]);
+      // Every call still reports its own status.
+      expect(events.filter((e) => e.type === "tool_status")).toHaveLength(3);
     });
 
     it("marks a tool_status complete as failed when the tool result carries an error (#10895)", async () => {
@@ -268,10 +372,142 @@ describe("createGenRunner", () => {
       expect(request).toMatchObject({
         actionId: "call-9",
         fields: [
-          { field: "table", kind: "text", value: "3" },
+          { field: "table", kind: "table", value: "3" },
           { field: "status", kind: "select", value: "DIRTY" },
         ],
       });
+    });
+
+    it("adds what the tool looked up for the proposal (table options)", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-call",
+            toolCallId: "call-11",
+            toolName: "update_table_status",
+            input: { table: "window", status: "DIRTY" },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const tools = {
+        update_table_status: {
+          inputSchema: z.object({ table: z.string(), status: z.enum(["AVAILABLE", "DIRTY"]) }),
+          describeProposal: vi.fn().mockResolvedValue({
+            options: { table: [{ value: "Window", label: "Window" }] },
+            values: { table: "Window" },
+          }),
+        },
+      };
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "x" }], tools, async (event) => {
+        events.push(event);
+      });
+
+      expect(events.find((event) => event.type === "action_request")).toMatchObject({
+        fields: [
+          {
+            field: "table",
+            value: "Window",
+            options: [{ value: "Window", label: "Window" }],
+          },
+          { field: "status" },
+        ],
+      });
+    });
+
+    it("still asks to confirm when the proposal lookup fails", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-call",
+            toolCallId: "call-12",
+            toolName: "update_table_status",
+            input: { table: "3", status: "DIRTY" },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const tools = {
+        update_table_status: {
+          inputSchema: z.object({ table: z.string(), status: z.enum(["AVAILABLE", "DIRTY"]) }),
+          describeProposal: vi.fn().mockRejectedValue(new Error("down")),
+        },
+      };
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "x" }], tools, async (event) => {
+        events.push(event);
+      });
+
+      expect(events.find((event) => event.type === "action_request")).toMatchObject({
+        actionId: "call-12",
+        fields: [{ field: "table", value: "3" }, { field: "status" }],
+      });
+    });
+
+    // #11213: a rejected proposal gets no card, and a reply asking to confirm one is corrected.
+    it("builds no card for a proposal the tool rejects", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-call",
+            toolCallId: "call-13",
+            toolName: "modify_reservation",
+            input: { reservationId: "t1" },
+          },
+          { type: "text-delta", text: "Please confirm or cancel the change." },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const tools = {
+        modify_reservation: {
+          inputSchema: z.object({ reservationId: z.string() }),
+          describeProposal: vi.fn().mockResolvedValue({ rejected: "Not a booking." }),
+        },
+      };
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "x" }], tools, async (event) => {
+        events.push(event);
+      });
+
+      expect(events.some((event) => event.type === "action_request")).toBe(false);
+      expect(JSON.stringify(events)).toContain("Nothing was proposed");
+    });
+
+    it("adds no notice when a rejected call is followed by a clarifying question", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-call",
+            toolCallId: "call-14",
+            toolName: "cancel_reservation",
+            input: { guestName: "Okafor" },
+          },
+          { type: "text-delta", text: "Which booking do you mean?" },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const tools = {
+        cancel_reservation: {
+          inputSchema: z.object({ guestName: z.string() }),
+          describeProposal: vi.fn().mockResolvedValue({ rejected: "Not a booking." }),
+        },
+      };
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "x" }], tools, async (event) => {
+        events.push(event);
+      });
+
+      expect(JSON.stringify(events)).toContain("Which booking do you mean?");
+      expect(JSON.stringify(events)).not.toContain("Nothing was proposed");
     });
 
     it("re-asks with per-field errors when a confirmed write's edited input is invalid", async () => {
@@ -342,6 +578,86 @@ describe("createGenRunner", () => {
       });
 
       expect(events.some((event) => event.type === "action_request")).toBe(false);
+    });
+  });
+
+  // #11178: "please confirm or cancel" with no card leaves staff nothing to click.
+  describe("a confirmation ask with no proposal card", () => {
+    const ASK = "I have prepared to mark the Pizza Rolls as sold out. Please confirm or cancel.";
+
+    async function runWith(parts: unknown[]): Promise<GenStreamEvent[]> {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable(parts),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "86 the Pizza Rolls" }], {}, async (event) => {
+        events.push(event);
+      });
+      return events;
+    }
+
+    const texts = (events: GenStreamEvent[]) =>
+      events.flatMap((e) => (e.type === "text" ? [e.content] : [])).join("");
+
+    it("tells staff to retry when the reply asks to confirm but no write was proposed", async () => {
+      const events = await runWith([{ type: "text-delta", text: ASK }]);
+      expect(texts(events)).toContain("Nothing was proposed");
+    });
+
+    it("tells staff to retry when the write call was invalid and dropped", async () => {
+      const events = await runWith([
+        {
+          type: "tool-call",
+          toolCallId: "c1",
+          toolName: "set_menu_item_availability",
+          input: { availability: "86" },
+          invalid: true,
+          error: new Error("bad availability"),
+        },
+        { type: "text-delta", text: "Done preparing that." },
+      ]);
+      expect(texts(events)).toContain("Nothing was proposed");
+    });
+
+    it("stays quiet when the write was proposed with a card", async () => {
+      const events = await runWith([
+        {
+          type: "tool-call",
+          toolCallId: "c2",
+          toolName: "set_menu_item_availability",
+          input: { menu: "Summer", item: "Pizza Rolls", availability: "sold_out" },
+        },
+        { type: "text-delta", text: ASK },
+      ]);
+      expect(events.some((e) => e.type === "action_request")).toBe(true);
+      expect(texts(events)).not.toContain("Nothing was proposed");
+    });
+
+    it("stays quiet when an invalid call was retried into a valid one", async () => {
+      const events = await runWith([
+        {
+          type: "tool-call",
+          toolCallId: "c3",
+          toolName: "set_menu_item_availability",
+          input: { availability: "86" },
+          invalid: true,
+          error: new Error("bad availability"),
+        },
+        {
+          type: "tool-call",
+          toolCallId: "c4",
+          toolName: "set_menu_item_availability",
+          input: { menu: "Summer", item: "Pizza Rolls", availability: "sold_out" },
+        },
+      ]);
+      expect(texts(events)).not.toContain("Nothing was proposed");
+    });
+
+    it("stays quiet for an ordinary reply", async () => {
+      const events = await runWith([{ type: "text-delta", text: "Tonight is quiet." }]);
+      expect(texts(events)).not.toContain("Nothing was proposed");
     });
   });
 
@@ -771,6 +1087,97 @@ describe("createGenRunner", () => {
       await runnerWith3.run([{ role: "user", content: "hi" }], {}, async () => {});
 
       expect(stepCountIs).toHaveBeenCalledWith(3);
+    });
+
+    // #11132: stepCountIs(N) stops the loop after N steps. If every step ends in
+    // a tool call (check_availability retries), the run emits no text and the
+    // route answers with noOutputMessage. The last step must answer in text.
+    async function prepareStepOf(config: GenRunnerConfig, tools: Record<string, unknown> = {}) {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      await createGenRunner(config).run([{ role: "user", content: "hi" }], tools, async () => {});
+      const call = vi.mocked(streamText).mock.calls[0]![0] as {
+        prepareStep?: (o: { stepNumber: number; steps?: unknown[] }) => unknown;
+      };
+      return call.prepareStep;
+    }
+
+    const readStep = { text: "", toolCalls: [{ toolName: "check_availability" }] };
+
+    it("forces a text answer (no tools) on the final step after only read steps", async () => {
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
+      const steps = [readStep, readStep, readStep, readStep];
+      expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({ toolChoice: "none" });
+    });
+
+    // #11183: panels (render calls) and an opening sentence are not an answer;
+    // a turn that ends on them closes with no written result.
+    it.each([
+      ["a render call", { text: "", toolCalls: [{ toolName: "render_component" }] }],
+      ["an opening sentence", { text: "Let me check.", toolCalls: [] }],
+    ])("still forces the closing text after %s", async (_label, step) => {
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
+      const steps = [readStep, step, readStep, readStep];
+      expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({ toolChoice: "none" });
+    });
+
+    // A first proposal may still land on the last step after panels, text and reads:
+    // the step keeps only write/patch tools, so it can propose or answer, not read.
+    it("keeps only write and patch tools on the final step, so a first proposal still goes through", async () => {
+      const tools = {
+        check_availability: {},
+        render_component: {},
+        modify_reservation: {},
+        propose_form_patch: {},
+      };
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 }, tools);
+      const steps = [
+        { text: "Let me look.", toolCalls: [{ toolName: "check_availability" }] },
+        { text: "", toolCalls: [{ toolName: "render_component" }] },
+        readStep,
+        readStep,
+      ];
+      expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({
+        activeTools: ["modify_reservation", "propose_form_patch"],
+      });
+    });
+
+    it.each([
+      ["a write call", { text: "", toolCalls: [{ toolName: "create_reservation" }] }],
+      ["a form patch", { text: "", toolCalls: [{ toolName: "propose_form_patch" }] }],
+    ])("leaves the final step alone after a proposal step (%s)", async (_label, visible) => {
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
+      const steps = [readStep, visible, readStep, readStep];
+      expect(prepareStep?.({ stepNumber: 4, steps })).toBeUndefined();
+    });
+
+    it("still forces the closing text after a proposal that was rejected (#11213)", async () => {
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
+      const rejected = {
+        text: "",
+        toolCalls: [{ toolName: "modify_reservation", toolCallId: "m1" }],
+        toolResults: [{ toolCallId: "m1", output: { proposalRejected: true, error: "no" } }],
+      };
+      const steps = [rejected, readStep, readStep, readStep];
+      expect(prepareStep?.({ stepNumber: 4, steps })).toEqual({ toolChoice: "none" });
+    });
+
+    it("leaves earlier steps untouched", async () => {
+      const prepareStep = await prepareStepOf({ ...baseConfig, maxSteps: 5 });
+      expect(prepareStep?.({ stepNumber: 3 })).toBeUndefined();
+    });
+
+    it("sets no guard for single-step or forced-tool runners", async () => {
+      expect(await prepareStepOf({ ...baseConfig, maxSteps: 1 })).toBeUndefined();
+      vi.clearAllMocks();
+      const forced = await prepareStepOf({
+        ...baseConfig,
+        toolChoice: { type: "tool", toolName: "render_component" },
+      });
+      expect(forced).toBeUndefined();
     });
   });
 

@@ -5,6 +5,7 @@ import type {
   DomainContext,
   FieldDescriptor,
   PendingAction,
+  ResourceCardData,
 } from "./types.js";
 import {
   abandonNote,
@@ -38,7 +39,10 @@ export interface PermissionDenial {
 
 interface NDJSONLine {
   fields?: FieldDescriptor[];
-  type: "text" | "tool_status" | "element" | "action_request" | "permission_denied";
+  type:
+    "text" | "tool_status" | "element" | "action_request" | "resource_card" | "permission_denied";
+  cardId?: string;
+  title?: string;
   reason?: string;
   content?: string;
   tool?: string;
@@ -48,6 +52,13 @@ interface NDJSONLine {
   toolName?: string;
   toolInput?: Record<string, unknown>;
   failed?: boolean;
+}
+
+/** Wire data is untyped: a card field must carry the keys ResourceCard reads. */
+function isFieldDescriptor(f: unknown): f is FieldDescriptor {
+  if (typeof f !== "object" || f === null) return false;
+  const { field, kind, label } = f as Record<string, unknown>;
+  return typeof field === "string" && typeof kind === "string" && typeof label === "string";
 }
 
 /** Lets a confirm watch its own reply for the outcome of the write. */
@@ -132,6 +143,9 @@ export function useChatStream({
   const [activeTool, setActiveTool] = useState<string | null>(null);
   const [permissionDenials, setPermissionDenials] = useState<PermissionDenial[]>([]);
 
+  // One id per mounted chat, sent on every turn so the server can group them (#11168).
+  const [conversationId] = useState(() => crypto.randomUUID());
+
   const abortControllerRef = useRef<AbortController | null>(null);
   const getAccessTokenRef = useRef(getAccessToken);
   const streamRef = useRef(stream);
@@ -173,7 +187,7 @@ export function useChatStream({
     ): Promise<void> => {
       abortControllerRef.current?.abort();
       const context = requestContextRef.current;
-      const body = { ...context, ...requestBody };
+      const body: Record<string, unknown> = { ...context, conversationId, ...requestBody };
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
@@ -206,15 +220,22 @@ export function useChatStream({
 
       let assistantContent = "";
       const elements: ChatMessageElement[] = [];
+      const cards: ResourceCardData[] = [];
+      const withExtras = (msg: ChatMessage): ChatMessage => ({
+        ...msg,
+        ...(elements.length > 0 ? { elements: [...elements] } : {}),
+        ...(cards.length > 0 ? { cards: [...cards] } : {}),
+      });
       const currentMessages = baseMessages;
       let proposedHere = false;
       // A turn that only proposes still needs a reply: notes about the write go
       // on it, and the server's model rejects an empty assistant message.
       const keepProposingTurn = () => {
         if (!proposedHere || assistantContent) return;
-        const reply: ChatMessage = { role: "assistant", content: t.actionProposed };
-        if (elements.length > 0) reply.elements = [...elements];
-        setMessages([...currentMessages, reply]);
+        setMessages([
+          ...currentMessages,
+          withExtras({ role: "assistant", content: t.actionProposed }),
+        ]);
       };
 
       try {
@@ -244,14 +265,34 @@ export function useChatStream({
             );
           } else if (line.type === "text" && line.content) {
             assistantContent += line.content;
-            const msg: ChatMessage = { role: "assistant", content: assistantContent };
-            if (elements.length > 0) msg.elements = [...elements];
-            setMessages([...currentMessages, msg]);
+            setMessages([
+              ...currentMessages,
+              withExtras({ role: "assistant", content: assistantContent }),
+            ]);
           } else if (line.type === "element" && line.element) {
             elements.push(line.element);
-            const msg: ChatMessage = { role: "assistant", content: assistantContent };
-            if (elements.length > 0) msg.elements = [...elements];
-            setMessages([...currentMessages, msg]);
+            setMessages([
+              ...currentMessages,
+              withExtras({ role: "assistant", content: assistantContent }),
+            ]);
+          } else if (
+            line.type === "resource_card" &&
+            line.cardId &&
+            line.toolName &&
+            line.title &&
+            Array.isArray(line.fields) &&
+            line.fields.every(isFieldDescriptor)
+          ) {
+            cards.push({
+              cardId: line.cardId,
+              toolName: line.toolName,
+              title: line.title,
+              fields: line.fields,
+            });
+            setMessages([
+              ...currentMessages,
+              withExtras({ role: "assistant", content: assistantContent }),
+            ]);
           } else if (line.type === "tool_status" && line.tool) {
             setActiveTool(line.status === "running" ? line.tool : null);
           } else if (line.type === "permission_denied" && line.toolName) {
@@ -263,10 +304,11 @@ export function useChatStream({
           }
         }
 
-        if (assistantContent || elements.length > 0) {
-          const msg: ChatMessage = { role: "assistant", content: assistantContent };
-          if (elements.length > 0) msg.elements = [...elements];
-          setMessages([...currentMessages, msg]);
+        if (assistantContent || elements.length > 0 || cards.length > 0) {
+          setMessages([
+            ...currentMessages,
+            withExtras({ role: "assistant", content: assistantContent }),
+          ]);
         }
         keepProposingTurn();
 
@@ -288,7 +330,7 @@ export function useChatStream({
         watcher?.onEnd();
       }
     },
-    [api, t]
+    [api, t, conversationId]
   );
 
   const send = useCallback(

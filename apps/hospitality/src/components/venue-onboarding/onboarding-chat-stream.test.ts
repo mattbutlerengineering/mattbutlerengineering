@@ -93,13 +93,32 @@ describe("createOnboardingChatStream", () => {
     });
   });
 
-  it("drops a patch for another step than the request's", async () => {
+  it("applies a patch for another step than the request's to that step (#11223)", async () => {
     const { stream, onApplied, onMalformed } = setup([
-      patchLineFor("floorPlan", { templateId: "cafe" }),
+      patchLineFor("hours", { opens: "17:00", closes: "22:00", days: "tue,wed,thu,fri,sat,sun" }),
+      patchLineFor("settings", { maxPartySize: "60" }),
+    ]);
+    await collect(stream(request({ step: "hours" })));
+    expect(onMalformed).not.toHaveBeenCalled();
+    expect(onApplied).toHaveBeenCalledTimes(2);
+    expect(onApplied.mock.calls[0]?.[0]).toMatchObject({ step: "hours" });
+    expect(onApplied.mock.calls[1]?.[0]).toEqual({
+      kind: "applied",
+      step: "settings",
+      data: { defaultReservationDuration: "90", maxPartySize: "60", advanceBookingDays: "30" },
+      changed: ["maxPartySize"],
+    });
+  });
+
+  it("runs another step's patch through that step's validator", async () => {
+    const { stream, onApplied, describeRejection } = setup([
+      patchLineFor("settings", { maxPartySize: "0" }),
     ]);
     await collect(stream(request({ step: "hours" })));
     expect(onApplied).not.toHaveBeenCalled();
-    expect(onMalformed).toHaveBeenCalledTimes(1);
+    expect(describeRejection).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "rejected", step: "settings" })
+    );
   });
 
   it("reports only fields whose value actually changed", async () => {
@@ -134,18 +153,6 @@ describe("createOnboardingChatStream", () => {
     expect(onApplied).not.toHaveBeenCalled();
     expect(onMalformed).toHaveBeenCalledTimes(1);
     expect(out).toEqual([]);
-  });
-
-  it("treats a patch for a different step than the request as malformed", async () => {
-    const { stream, onApplied, onMalformed } = setup([
-      {
-        type: "onboarding_patch",
-        patch: { step: "settings", data: { maxPartySize: "10" } },
-      },
-    ]);
-    await collect(stream(request()));
-    expect(onApplied).not.toHaveBeenCalled();
-    expect(onMalformed).toHaveBeenCalledTimes(1);
   });
 
   it("merges a second patch in the same response over the first, not over stale data", async () => {

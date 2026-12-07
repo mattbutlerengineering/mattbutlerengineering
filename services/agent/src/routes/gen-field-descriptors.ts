@@ -7,7 +7,29 @@ export interface FieldConfig {
   readonly label: string;
   /** value → label; makes the field a `select` unless `kind` says otherwise. */
   readonly options?: Readonly<Record<string, string>>;
+  /** A value the user cannot meaningfully change (a record id): shown as a select holding only itself. */
+  readonly fixed?: boolean;
+  /**
+   * Shown only while `field` holds one of `values` in the proposal (a Tonight change's
+   * Close at belongs to "close early" alone). A field with an error always shows.
+   */
+  readonly appliesTo?: { readonly field: string; readonly values: readonly string[] };
 }
+
+/** What the server looked up for one proposal: table lists, a booking's own label, prefilled values. */
+export interface ProposalContext {
+  readonly options?: Readonly<Record<string, readonly FieldOption[]>>;
+  readonly values?: Readonly<Record<string, unknown>>;
+  /** Why no card may be built for this call, worded for the model to act on. */
+  readonly rejected?: string;
+}
+
+const CANCEL_REASON_OPTIONS = {
+  guest_cancelled: "Guest cancelled",
+  no_show: "No-show",
+  restaurant_cancelled: "Restaurant cancelled",
+  other: "Other",
+} as const;
 
 export type FieldConfigs = Readonly<Record<string, Readonly<Record<string, FieldConfig>>>>;
 
@@ -27,14 +49,14 @@ const WEEKDAY_OPTIONS = {
   Friday: "Friday",
   Saturday: "Saturday",
 } as const;
-const TONIGHT_CHANGE_OPTIONS = {
+export const TONIGHT_CHANGE_OPTIONS = {
   pause_online: "Pause online booking",
   close_early: "Close early",
   stop_window: "Stop a time window",
   block_tables: "Block tables",
   pacing: "Cap covers per slot",
 } as const;
-const VENUE_TYPE_OPTIONS = {
+export const VENUE_TYPE_OPTIONS = {
   fine_dining: "Fine dining",
   casual: "Casual",
   bar: "Bar",
@@ -88,14 +110,64 @@ const WRITE_TOOL_FIELDS: FieldConfigs = {
     tableId: { kind: "table", label: "Table" },
     notes: { kind: "longText", label: "Notes" },
   },
+  modify_reservation: {
+    reservationId: { label: "Booking", fixed: true },
+    date: { kind: "date", label: "Date" },
+    startTime: { kind: "time", label: "Start" },
+    endTime: { kind: "time", label: "End" },
+    partySize: { kind: "partySize", label: "Party size" },
+    tableId: { kind: "table", label: "Table" },
+    notes: { kind: "longText", label: "Notes" },
+  },
+  cancel_reservation: {
+    reservationId: { label: "Booking", fixed: true },
+    reason: { label: "Reason", options: CANCEL_REASON_OPTIONS },
+    note: { kind: "longText", label: "Note" },
+  },
+  seat_reservation: {
+    reservationId: { label: "Booking", fixed: true },
+    table: { kind: "table", label: "Table" },
+  },
+  mark_no_show: {
+    reservationId: { label: "Booking", fixed: true },
+  },
+  seat_walk_in: {
+    partySize: { kind: "partySize", label: "Party size" },
+    tableId: { kind: "table", label: "Table" },
+    guestName: { label: "Guest" },
+  },
+  approve_autopilot_move: {
+    party: { label: "Party", fixed: true },
+    to: { label: "Move to", fixed: true },
+  },
   change_tonight_availability: {
     change: { label: "Change", options: TONIGHT_CHANGE_OPTIONS },
-    closeAt: { kind: "time", label: "Close at" },
-    from: { kind: "time", label: "From" },
-    to: { kind: "time", label: "To" },
-    service: { label: "Service" },
-    tables: { kind: "tags", label: "Tables" },
-    covers: { kind: "number", label: "Covers per slot" },
+    closeAt: {
+      kind: "time",
+      label: "Close at",
+      appliesTo: { field: "change", values: ["close_early"] },
+    },
+    from: {
+      kind: "time",
+      label: "From",
+      appliesTo: { field: "change", values: ["stop_window", "block_tables"] },
+    },
+    to: {
+      kind: "time",
+      label: "To",
+      appliesTo: { field: "change", values: ["stop_window", "block_tables"] },
+    },
+    service: { label: "Service", appliesTo: { field: "change", values: ["close_early"] } },
+    tables: {
+      kind: "tags",
+      label: "Tables",
+      appliesTo: { field: "change", values: ["block_tables"] },
+    },
+    covers: {
+      kind: "number",
+      label: "Covers per slot",
+      appliesTo: { field: "change", values: ["pacing"] },
+    },
   },
   end_tonight_change: {
     change: { label: "Change to end", options: TONIGHT_CHANGE_OPTIONS },
@@ -131,7 +203,7 @@ const WRITE_TOOL_FIELDS: FieldConfigs = {
   },
   activate_floor_plan: { floorPlan: { label: "Floor plan" } },
   update_table_status: {
-    table: { label: "Table" },
+    table: { kind: "table", label: "Table" },
     status: {
       label: "Status",
       options: { AVAILABLE: "Available", OCCUPIED: "Occupied", DIRTY: "Dirty", READY: "Ready" },
@@ -179,6 +251,23 @@ function inferKind(fieldSchema: unknown): FieldKind {
   return "text";
 }
 
+function optionsOf(
+  config: FieldConfig,
+  value: unknown,
+  looked: readonly FieldOption[] | undefined
+): FieldOption[] | undefined {
+  if (looked) return [...looked];
+  if (config.options) {
+    return Object.entries(config.options).map(([optionValue, label]) => ({
+      value: optionValue,
+      label,
+    }));
+  }
+  return config.fixed && typeof value === "string" && value !== ""
+    ? [{ value, label: value }]
+    : undefined;
+}
+
 /**
  * Typed field descriptors for a write tool's proposal, derived from its Zod input
  * schema. Only configured fields appear, and `venueId` never does: it is pinned
@@ -189,7 +278,8 @@ export function describeFields(
   schema: unknown,
   input: unknown,
   configs: FieldConfigs = WRITE_TOOL_FIELDS,
-  errors: Readonly<Record<string, string>> = {}
+  errors: Readonly<Record<string, string>> = {},
+  context: ProposalContext = {}
 ): FieldDescriptor[] | undefined {
   const config = configs[toolName];
   const shape = (schema as { shape?: Record<string, unknown> } | undefined)?.shape;
@@ -201,15 +291,25 @@ export function describeFields(
   const fields: FieldDescriptor[] = [];
   for (const [field, fieldConfig] of Object.entries(config)) {
     if (field === "venueId" || !(field in shape)) continue;
-    const options: FieldOption[] | undefined = fieldConfig.options
-      ? Object.entries(fieldConfig.options).map(([value, label]) => ({ value, label }))
-      : undefined;
+    const value = context.values && field in context.values ? context.values[field] : values[field];
+    const options = optionsOf(fieldConfig, value, context.options?.[field]);
     const error = errors[field];
+    const { appliesTo } = fieldConfig;
+    const driver = appliesTo ? values[appliesTo.field] : undefined;
+    // Unknown driver (not yet chosen): show the field rather than hide what may be needed.
+    if (
+      appliesTo &&
+      error === undefined &&
+      typeof driver === "string" &&
+      !appliesTo.values.includes(driver)
+    ) {
+      continue;
+    }
     fields.push({
       field,
       kind: fieldConfig.kind ?? (options ? "select" : inferKind(shape[field])),
       label: fieldConfig.label,
-      value: values[field],
+      value,
       ...(options ? { options } : {}),
       ...(error !== undefined ? { error } : {}),
     });

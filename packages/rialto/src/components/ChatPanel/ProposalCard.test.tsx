@@ -113,6 +113,22 @@ describe("ProposalCard", () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
+  it("with editable={false} shows the fields read-only and still confirms every value", async () => {
+    const { onConfirm, onCancel } = renderCard({ editable: false });
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByText("Ada")).toBeInTheDocument();
+    expect(screen.getByText("Guest")).toBeInTheDocument();
+    await userEvent.click(confirmButton());
+    expect(onConfirm).toHaveBeenCalledWith({ guestName: "Ada", partySize: 2 });
+    await userEvent.click(cancelButton());
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps fields editable by default", () => {
+    renderCard();
+    expect(screen.getByRole("textbox", { name: /Guest/ })).toBeInTheDocument();
+  });
+
   it("renders with and without an icon", () => {
     const { unmount } = renderCard({ icon: <svg data-testid="sticker" /> });
     expect(screen.getByTestId("sticker")).toBeInTheDocument();

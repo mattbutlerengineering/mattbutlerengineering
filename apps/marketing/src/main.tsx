@@ -16,6 +16,7 @@ import { initSentry, handleErrorBoundary } from "@mbe/sentry/react";
 import { QueryProvider } from "./providers/QueryProvider.js";
 import { App } from "./App";
 import { installPreloadErrorReload } from "./utils/preload-reload";
+import { registerServiceWorker } from "./utils/register-service-worker";
 
 initSentry({
   appName: "marketing",
@@ -26,6 +27,7 @@ initSentry({
 // Unregister stale service workers (e.g. from previous misconfigured builds)
 unregisterStaleServiceWorkers();
 installPreloadErrorReload();
+void registerServiceWorker();
 
 /* ── Root component ───────────────────────────── */
 function ThemedApp() {

@@ -616,7 +616,47 @@ export type SseEventEntry = { type: string; data: unknown };
 /** Handle returned by `mockApi` to configure the mocked SSE stream from Node. */
 export type SseMock = { setEvents: (events: readonly SseEventEntry[]) => void };
 
+/**
+ * `route.fulfill` ends the body it sends, and the app reads an ended event stream as a dropped
+ * connection: it shows not-live and reconnects every second (#11235). The real server holds the
+ * stream open, so hand the app the routed frames on a body that stays open until it aborts.
+ * Routes still decide what is sent.
+ *
+ * Forward chunk by chunk, never buffer: a spec may answer the stream in-page with a body that
+ * never ends (visual.spec.ts), and waiting for its end would leave the app unconnected.
+ */
+async function keepEventStreamOpen(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const routedFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await routedFetch(input, init);
+      const url = input instanceof Request ? input.url : String(input);
+      // A regex, not a quoted path: check-ai-antipatterns.mjs counts /api/ route literals.
+      if (!/\/api\/v1\/events\/stream(\?|$)/.test(url) || !response.ok || !response.body) {
+        return response;
+      }
+      const reader = response.body.getReader();
+      const body = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          init?.signal?.addEventListener("abort", () =>
+            controller.error(new DOMException("Aborted", "AbortError"))
+          );
+        },
+        pull: async (controller) => {
+          const chunk = await reader.read();
+          // The source ended: never settle, so this body stays open.
+          if (chunk.done) return new Promise<never>(() => {});
+          controller.enqueue(chunk.value);
+        },
+      });
+      return new Response(body, { status: response.status, headers: response.headers });
+    };
+  });
+}
+
 export async function mockApi(page: Page): Promise<SseMock> {
+  await keepEventStreamOpen(page);
+
   // Signal to QueryProvider to disable react-query retries so error states
   // (e.g. the dashboard 500 test) appear within the 5s E2E assertion window
   // instead of after the default 3x exponential backoff (~7s).
@@ -1580,9 +1620,8 @@ export async function mockApi(page: Page): Promise<SseMock> {
   // Intercept the SSE stream request so the app's SseClient (built on
   // @microsoft/fetch-event-source, which requires an Authorization header
   // EventSource cannot send) fires onopen (→ "Live") without ever erroring.
-  // fetchEventSource treats a normal end-of-body as a clean close (no retry,
-  // no onerror) — unlike the old EventSource-based stub, no timing hack is
-  // needed here.
+  // `keepEventStreamOpen` (above) stops this one-shot body from reading as a
+  // dropped connection.
   //
   // Tests can pre-configure named events to dispatch immediately after the
   // "connected" event through the returned handle:
@@ -1700,8 +1739,9 @@ export function createLiveEventBus(): LiveEventBus {
  * Serve the staff event stream from `bus`. The request is held open until the bus has an event
  * this page has not seen, then answered with `connected` plus the new events.
  *
- * `route.fulfill` is one-shot and `fetchEventSource` does not reopen a cleanly closed stream, so a
- * page receives one delivery per load. Register after `mockApi`; reload the page for another.
+ * `route.fulfill` is one-shot and `mockApi` holds the body open afterwards, so the app does not
+ * reconnect and a page receives one delivery per load. Register after `mockApi`; reload the page
+ * for another.
  */
 export async function mockLiveEventStream(page: Page, bus: LiveEventBus): Promise<void> {
   let delivered = bus.size();

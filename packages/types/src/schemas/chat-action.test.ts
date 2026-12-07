@@ -1,5 +1,24 @@
 import { describe, it, expect } from "vitest";
-import { ActionRequestEventSchema, FIELD_KINDS, FieldDescriptorSchema } from "./chat-action.js";
+import {
+  ActionRequestEventSchema,
+  FIELD_KINDS,
+  FieldDescriptorSchema,
+  ResourceCardEventSchema,
+} from "./chat-action.js";
+
+describe("ResourceCardEventSchema", () => {
+  it("parses a read-mode card event and rejects one without fields", () => {
+    const card = {
+      type: "resource_card" as const,
+      cardId: "c1",
+      toolName: "list_tonight_changes",
+      title: "Tonight's changes",
+      fields: [{ field: "a", kind: "text" as const, label: "A", value: "x" }],
+    };
+    expect(ResourceCardEventSchema.safeParse(card).success).toBe(true);
+    expect(ResourceCardEventSchema.safeParse({ ...card, fields: undefined }).success).toBe(false);
+  });
+});
 
 describe("FieldDescriptorSchema", () => {
   it("accepts every field kind", () => {

@@ -1,0 +1,196 @@
+/* ── PaperFold ───────────────────────────────────────────────────────────
+   A tri-fold sheet. Each side flap hinges on the crease it shares with the
+   center panel and has two faces: the printed inside and the paper back.
+   Only transform and opacity move.
+   ─────────────────────────────────────────────────────────────────────── */
+
+.paperFold {
+  --paperfold-panel: 14rem;
+  --paperfold-pad: var(--rialto-space-lg);
+  /* Flips the swing direction when the columns mirror under RTL. */
+  --paperfold-dir: 1;
+  --paperfold-grain: color-mix(in srgb, var(--rialto-text-primary) 3%, transparent);
+  --paperfold-shade: color-mix(in srgb, var(--rialto-text-primary) 14%, transparent);
+
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  inline-size: 100%;
+  max-inline-size: calc(var(--paperfold-panel) * 3);
+  margin-inline: auto;
+  perspective: calc(var(--paperfold-panel) * 6);
+  font-family: var(--rialto-font-sans);
+  color: var(--rialto-text-primary);
+}
+
+[dir="rtl"] .paperFold {
+  --paperfold-dir: -1;
+}
+
+.sizeSm {
+  --paperfold-panel: 10rem;
+  --paperfold-pad: var(--rialto-space-sm);
+}
+
+.sizeMd {
+  /* Defaults live on .paperFold; the class exists so consumers can target it. */
+  --paperfold-panel: 14rem;
+}
+
+.sizeLg {
+  --paperfold-panel: 18rem;
+  --paperfold-pad: var(--rialto-space-xl);
+}
+
+/* ── Paper ───────────────────────────────────── */
+.face,
+.back {
+  position: relative;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: var(--paperfold-pad);
+  overflow-wrap: anywhere;
+  background-color: var(--rialto-surface-elevated);
+  /* Paper grain: two faint hatchings at different pitches. */
+  background-image:
+    repeating-linear-gradient(35deg, var(--paperfold-grain) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(125deg, var(--paperfold-grain) 0 1px, transparent 1px 7px);
+  box-shadow: var(--rialto-shadow-md);
+}
+
+/* Crease shading — dark while turned, a faint valley once flat. */
+.face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  transition: opacity var(--rialto-duration-scene) var(--rialto-ease-smooth);
+}
+
+.start .face::after {
+  background: linear-gradient(to left, var(--paperfold-shade), transparent 45%);
+}
+
+.end .face::after {
+  background: linear-gradient(to right, var(--paperfold-shade), transparent 45%);
+}
+
+.center .face::after {
+  background: linear-gradient(
+    to right,
+    var(--paperfold-shade),
+    transparent 20% 80%,
+    var(--paperfold-shade)
+  );
+}
+
+[dir="rtl"] .start .face::after {
+  background: linear-gradient(to right, var(--paperfold-shade), transparent 45%);
+}
+
+[dir="rtl"] .end .face::after {
+  background: linear-gradient(to left, var(--paperfold-shade), transparent 45%);
+}
+
+.paperFold[data-open="false"] .face::after {
+  opacity: 1;
+}
+
+.center {
+  display: grid;
+}
+
+/* ── Flaps ───────────────────────────────────── */
+.flap {
+  position: relative;
+  display: grid;
+  transform-style: preserve-3d;
+  transform: rotateY(0deg);
+}
+
+.start {
+  z-index: 1;
+  transform-origin: right center;
+}
+
+/* The end flap lies on top of the folded stack: first to open, last to close. */
+.end {
+  z-index: 2;
+  transform-origin: left center;
+}
+
+[dir="rtl"] .start {
+  transform-origin: left center;
+}
+
+[dir="rtl"] .end {
+  transform-origin: right center;
+}
+
+.flap > .face,
+.flap > .back {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+}
+
+.back {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  transform: rotateY(180deg);
+  background-color: var(--rialto-surface-tinted);
+}
+
+/* ── Unfolding ───────────────────────────────── */
+.flap {
+  transition: transform var(--rialto-duration-scene) var(--rialto-ease-precision);
+}
+
+.paperFold[data-open="true"] .start {
+  transition-delay: var(--rialto-duration-slow);
+}
+
+/* ── Folding: quicker, start flap tucks in first ── */
+.paperFold[data-open="false"] .flap {
+  transition-duration: var(--rialto-duration-slow);
+}
+
+.paperFold[data-open="false"] .end {
+  transition-delay: var(--rialto-duration-standard);
+}
+
+.paperFold[data-open="false"] .start {
+  transform: rotateY(calc(var(--paperfold-dir) * 180deg));
+}
+
+.paperFold[data-open="false"] .end {
+  transform: rotateY(calc(var(--paperfold-dir) * -180deg));
+}
+
+/* First appearance: begin folded so the sheet opens itself on mount. */
+@starting-style {
+  .paperFold[data-open="true"] .start {
+    transform: rotateY(calc(var(--paperfold-dir) * 180deg));
+  }
+
+  .paperFold[data-open="true"] .end {
+    transform: rotateY(calc(var(--paperfold-dir) * -180deg));
+  }
+
+  .paperFold[data-open="true"] .face::after {
+    opacity: 1;
+  }
+}
+
+/* ── Reduced motion: snap between states ─────── */
+.reduced .flap,
+.reduced .face::after {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flap,
+  .face::after {
+    transition: none !important;
+  }
+}

@@ -107,6 +107,16 @@ describe("WaitlistPage row layout on desktop", () => {
     expect(sheet.rules[".fieldRow"]?.["flex-direction"]).toBeUndefined();
   });
 
+  it("sizes the 'Other party size' input to show its whole placeholder, not 'Other p' (#11126)", () => {
+    const width = sheet.rules[".partySizeOther"]?.["inline-size"] ?? "";
+    expect(width).toMatch(/^\d+(\.\d+)?rem$/);
+    expect(parseFloat(width)).toBeGreaterThanOrEqual(12);
+  });
+
+  it("centres the chips and the input on one line so the row grows no taller than the input (#11126)", () => {
+    expect(sheet.rules[".partySizeRow"]?.["align-items"]).toBe("center");
+  });
+
   it("keeps the party-size chips at their compact desktop size", () => {
     expect(sheet.rules[".partySizeRow > button"]).toBeUndefined();
   });

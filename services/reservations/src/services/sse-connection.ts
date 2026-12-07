@@ -1,5 +1,6 @@
 import type { FastifyRequest } from "fastify";
 import type { OutgoingHttpHeaders } from "node:http";
+import { resolveCorsOrigins } from "@mbe/service-bootstrap";
 import type { SseConnectionConfig } from "./sse-types.js";
 import type { ReservationEvent } from "./events.js";
 
@@ -49,6 +50,18 @@ export interface RequestLike {
   readonly ip: string;
   readonly log: Pick<FastifyRequest["log"], "info" | "warn">;
   readonly raw: Pick<FastifyRequest["raw"], "on">;
+  readonly headers: Pick<FastifyRequest["headers"], "origin">;
+}
+
+/**
+ * This route's `@fastify/cors` hook never runs — the handler hijacks the raw
+ * response to stream SSE frames, so headers are committed here instead (see
+ * the "Raw-stream routes" note in `createServiceApp`'s security-header hook).
+ * Reflect the caller's Origin only when it is in the same allowlist every
+ * other route enforces; never fall back to a wildcard.
+ */
+function corsOriginFor(origin: FastifyRequest["headers"]["origin"]): string | undefined {
+  return typeof origin === "string" && resolveCorsOrigins().includes(origin) ? origin : undefined;
 }
 
 /**
@@ -81,11 +94,12 @@ export class SseConnection {
     this.buffer = new EventBuffer(config.maxEventBufferSize);
 
     // Write SSE headers
+    const allowedOrigin = corsOriginFor(request.headers.origin);
     this.raw.writeHead(200, {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache",
       Connection: "keep-alive",
-      "Access-Control-Allow-Origin": "*",
+      ...(allowedOrigin ? { "Access-Control-Allow-Origin": allowedOrigin } : {}),
     });
 
     // Send initial connection event

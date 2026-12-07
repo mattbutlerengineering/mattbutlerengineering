@@ -14,6 +14,7 @@ import {
   getSegmentLabel,
   getSegmentVariant,
   isAllergyTag,
+  dietaryRestrictionText,
 } from "./guest-signals.js";
 import {
   noShowsSentence,
@@ -76,10 +77,10 @@ export function GuestHistoryStrip({ guest, mode, caption, onClear }: GuestHistor
             {restrictions.map((restriction) =>
               isAllergyTag(restriction) ? (
                 <Tag key={restriction} variant="error">
-                  {t("crm.allergy", { restriction })}
+                  {t("crm.allergy", { restriction: dietaryRestrictionText(restriction, t) })}
                 </Tag>
               ) : (
-                <Tag key={restriction}>{restriction}</Tag>
+                <Tag key={restriction}>{dietaryRestrictionText(restriction, t)}</Tag>
               )
             )}
           </Stack>

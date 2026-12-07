@@ -26,6 +26,7 @@ import { Contour } from "../../components/Contour/Contour";
 import { Ember } from "../../components/Ember/Ember";
 import { Handshake } from "../../components/Handshake/Handshake";
 import { NeonSign } from "../../components/NeonSign/NeonSign";
+import { PaperFold } from "../../components/PaperFold/PaperFold";
 import { SilkFlow } from "../../components/SilkFlow/SilkFlow";
 import { SplitFlap } from "../../components/SplitFlap/SplitFlap";
 import { WatchLoader } from "../../components/WatchLoader/WatchLoader";
@@ -47,6 +48,15 @@ const RENDERS: ReadonlyArray<readonly [string, () => void]> = [
   ["Ember", () => render(<Ember />)],
   ["Handshake", () => render(<Handshake aria-label="x" stations={["A", "B"]} />)],
   ["NeonSign", () => render(<NeonSign state="open" aria-label="x" />)],
+  [
+    "PaperFold",
+    () =>
+      render(
+        <PaperFold start="a" end="b">
+          c
+        </PaperFold>
+      ),
+  ],
   ["SilkFlow", () => render(<SilkFlow />)],
   ["SplitFlap", () => render(<SplitFlap value="AB" aria-label="x" />)],
   ["WatchLoader", () => render(<WatchLoader aria-label="x" />)],

@@ -1,5 +1,6 @@
 import { Output, streamText, stepCountIs } from "ai";
-import type { ActionRequestEvent } from "@mbe/types";
+import { createDeadEndConfirmGuard, NOTHING_PROPOSED_NOTICE } from "./gen-dead-end-confirm.js";
+import type { ActionRequestEvent, ResourceCardEvent } from "@mbe/types";
 import { genLanguageModel, genProviderOptions, type GenProviderId } from "./gen-provider.js";
 // Permission policy sourced from agent-core — not duplicated here (security requirement)
 import { GEN_BLOCKED_TOOLS, genIsBashCommandBlocked } from "@mbe/agent-core";
@@ -7,7 +8,10 @@ import { genSystemInstructions } from "./gen-stream.js";
 import { PROPOSE_PATCH_TOOL } from "./gen-onboarding-tools.js";
 import { completeJsonElements } from "./gen-json-elements.js";
 import { catalog } from "@mbe/rialto-catalog/catalog";
-import { describeFields } from "./gen-field-descriptors.js";
+import { describeFields, type ProposalContext } from "./gen-field-descriptors.js";
+import type { DescribeProposal } from "./gen-proposal-context.js";
+import { describeReadResult } from "./gen-read-cards.js";
+import { genTelemetryOptions } from "./gen-telemetry.js";
 import {
   createComponentCallScrubber,
   createRestatementFilter,
@@ -19,6 +23,25 @@ const PATCH_TOOL_EVENTS: Readonly<Record<string, "onboarding_patch" | "form_patc
   [PROPOSE_PATCH_TOOL]: "onboarding_patch",
   propose_form_patch: "form_patch",
 };
+
+/**
+ * What a write tool looked up for its proposal (table options, a booking's label). A tool
+ * that can't look it up still gets its proposal: the write is checked again when it runs.
+ */
+async function proposalContextOf(
+  tools: Record<string, unknown>,
+  toolName: string,
+  input: unknown
+): Promise<ProposalContext | undefined> {
+  const describe = (tools[toolName] as { describeProposal?: DescribeProposal } | undefined)
+    ?.describeProposal;
+  if (!describe) return undefined;
+  try {
+    return await describe(toolName, input);
+  } catch {
+    return undefined;
+  }
+}
 
 /** A tool result shaped `{ error: string }`: the tool caught a failure and handed it to the model. */
 function resultReportsFailure(output: unknown): boolean {
@@ -50,6 +73,7 @@ export type GenStreamEvent =
   | { readonly type: "text"; readonly content: string }
   | { readonly type: "element"; readonly element: unknown }
   | Readonly<ActionRequestEvent>
+  | Readonly<ResourceCardEvent>
   | {
       readonly type: "tool_status";
       readonly tool: string;
@@ -107,6 +131,8 @@ export interface GenRunnerConfig {
    * Leave unset for any runner where maxSteps > 1.
    */
   readonly failOnToolError?: boolean;
+  /** Names the run in AI SDK telemetry (Langfuse, #11168). */
+  readonly telemetryFunctionId?: string;
 }
 
 /** Tool names that require user confirmation before execution. */
@@ -197,8 +223,26 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         toolChoice: jsonRender ? undefined : config.toolChoice,
         output: jsonRender ? Output.json() : undefined,
         stopWhen: stepCountIs(config.maxSteps),
+        // #11132/#11183: unless a step proposed a write/patch, the last step must answer
+        // in text (stepCountIs would otherwise end the run on panels or reads with no
+        // closing sentence); after a proposal, leave it alone so a final call is not dropped.
+        prepareStep:
+          config.maxSteps > 1 && !config.toolChoice
+            ? ({ stepNumber, steps }) => {
+                if (stepNumber !== config.maxSteps - 1 || steps.some(stepShowedOutput)) {
+                  return undefined;
+                }
+                // Only proposals stay on offer: the model may still propose a write on
+                // this step or answer in text, but cannot spend it on reads or panels.
+                const proposalTools = Object.keys(tools).filter(isProposalTool);
+                return proposalTools.length > 0
+                  ? { activeTools: proposalTools }
+                  : { toolChoice: "none" as const };
+              }
+            : undefined,
         maxOutputTokens: config.maxOutputTokens,
         providerOptions: genProviderOptions(config.provider ?? "anthropic"),
+        telemetry: genTelemetryOptions(config.telemetryFunctionId),
         onFinish: config.onFinish
           ? async ({ usage, providerMetadata, finishReason }) => {
               await config.onFinish!({ usage, providerMetadata, finishReason });
@@ -213,14 +257,19 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       let trackingRender = false;
       // Inputs of this run's tool calls, to re-ask a write with its edited values.
       const callInputs = new Map<string, unknown>();
+      // Cards already shown this run, so an identical repeat read adds no second panel.
+      const shownCards = new Set<string>();
       // F36: a model that writes a component call as prose must not show it.
       const scrubber = createComponentCallScrubber({ knownNames: catalogComponentNames() });
       // F35: a later step must not restate a sentence an earlier step already showed.
       const restatements = createRestatementFilter();
       // F29: each step's text starts on its own paragraph.
       const joiner = createStepJoiner();
+      // #11178: a "confirm or cancel" reply with no proposal behind it.
+      const deadEnd = createDeadEndConfirmGuard();
       const emitText = async (clean: string) => {
         const content = joiner.push(clean);
+        deadEnd.text(content);
         if (content !== "") await onEvent({ type: "text", content });
       };
       // Gemini sometimes answers a forced call with several parallel calls that
@@ -269,7 +318,11 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
           const already =
             trackingRender && event.toolName === "render_component" ? renderEmitted : 0;
           callInputs.set(event.toolCallId, event.input);
-          await handleToolCall(event, onEvent, already, tools);
+          const rejected = await handleToolCall(event, onEvent, already, tools);
+          // A rejected call is not a dropped one: the model was told why and may just ask.
+          if (GEN_WRITE_TOOLS.has(event.toolName) && !rejected) {
+            deadEnd.writeCall(event.invalid === true);
+          }
           if (event.toolName === "render_component") trackingRender = false;
         } else if (event.type === "tool-result") {
           const patchType = PATCH_TOOL_EVENTS[event.toolName];
@@ -288,7 +341,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
               (tools[event.toolName] as { inputSchema?: unknown } | undefined)?.inputSchema,
               input,
               undefined,
-              fieldErrors
+              fieldErrors,
+              await proposalContextOf(tools, event.toolName, input)
             );
             await onEvent({
               type: "action_request",
@@ -296,6 +350,18 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
               toolName: event.toolName,
               toolInput: input,
               ...(fields ? { fields } : {}),
+            });
+          }
+          const card = describeReadResult(event.toolName, event.output);
+          // #11183: a model that repeats a read shows the same panel again; one is enough.
+          const cardKey = card ? `${event.toolName}:${JSON.stringify(card)}` : undefined;
+          if (card && cardKey !== undefined && !shownCards.has(cardKey)) {
+            shownCards.add(cardKey);
+            await onEvent({
+              type: "resource_card",
+              cardId: event.toolCallId,
+              toolName: event.toolName,
+              ...card,
             });
           }
           await onEvent({
@@ -333,6 +399,9 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         }
       }
       await emitText(restatements.push(scrubber.flush()) + restatements.flush());
+      if (deadEnd.deadEnded()) {
+        await onEvent({ type: "text", content: `\n\n${NOTHING_PROPOSED_NOTICE}` });
+      }
       // A tool call arrives whole or as a tool-error; JSON text can stop
       // mid-document on a stop other than `length`. The elements seen so far
       // must not pass (and be cached) as the whole tree. No text at all is
@@ -342,6 +411,30 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
       }
     },
   };
+}
+
+/**
+ * True when a finished step proposed a write or patch: its confirm bar is the turn's
+ * answer, so the last step must stay free to finish it. Panels (render calls) and an
+ * opening sentence are not an answer (#11183), so they do not count.
+ */
+function stepShowedOutput(step: {
+  readonly toolCalls: ReadonlyArray<{ readonly toolName: string; readonly toolCallId?: string }>;
+  readonly toolResults?: ReadonlyArray<{ readonly toolCallId: string; readonly output?: unknown }>;
+}): boolean {
+  const rejected = new Set(
+    step.toolResults
+      ?.filter((r) => (r.output as { proposalRejected?: unknown } | null)?.proposalRejected)
+      .map((r) => r.toolCallId)
+  );
+  return step.toolCalls.some(
+    (call) => isProposalTool(call.toolName) && !rejected.has(call.toolCallId ?? "")
+  );
+}
+
+/** A write tool or a no-write patch tool: the calls whose result is a confirm bar or a patch. */
+function isProposalTool(toolName: string): boolean {
+  return GEN_WRITE_TOOLS.has(toolName) || toolName in PATCH_TOOL_EVENTS;
 }
 
 /** Catalog component names, for scrubbing one-hump calls like `Calendar(`. Test mocks may omit them. */
@@ -393,12 +486,13 @@ function toError(value: unknown): Error {
   return value instanceof Error ? value : new Error(String(value));
 }
 
+/** Emits what a tool call shows; true when it was a write whose proposal the tool rejected. */
 async function handleToolCall(
   event: { toolCallId: string; toolName: string; input: unknown; invalid?: boolean },
   onEvent: GenEventCallback,
   alreadyEmitted = 0,
   tools: GenToolMap = {}
-): Promise<void> {
+): Promise<boolean> {
   const { toolName, toolCallId, input } = event;
 
   // Permission check: blocked tool names (policy from agent-core)
@@ -408,7 +502,7 @@ async function handleToolCall(
       toolName,
       reason: `Tool "${toolName}" is not allowed in gen sessions`,
     });
-    return;
+    return false;
   }
 
   // Permission check: bash command patterns (policy from agent-core)
@@ -418,7 +512,7 @@ async function handleToolCall(
       const blockReason = genIsBashCommandBlocked(command);
       if (blockReason) {
         await onEvent({ type: "permission_denied", toolName, reason: blockReason });
-        return;
+        return false;
       }
     }
   }
@@ -429,17 +523,23 @@ async function handleToolCall(
     for (const element of (typedInput.elements ?? []).slice(alreadyEmitted)) {
       await onEvent({ type: "element", element });
     }
-    return;
+    return false;
   }
 
   // Write tools emit action_request (require user confirmation). A schema-invalid
   // call never executes, and the SDK resends its error to the model: no confirm bar.
+  // A rejected proposal gets none either: the tool's result tells the model why.
   if (GEN_WRITE_TOOLS.has(toolName)) {
-    if (event.invalid) return;
+    if (event.invalid) return false;
+    const context = await proposalContextOf(tools, toolName, input);
+    if (context?.rejected) return true;
     const fields = describeFields(
       toolName,
       (tools[toolName] as { inputSchema?: unknown } | undefined)?.inputSchema,
-      input
+      input,
+      undefined,
+      {},
+      context
     );
     await onEvent({
       type: "action_request",
@@ -448,9 +548,10 @@ async function handleToolCall(
       toolInput: input,
       ...(fields ? { fields } : {}),
     });
-    return;
+    return false;
   }
 
   // Read/status tools emit running status
   await onEvent({ type: "tool_status", tool: toolName, status: "running" });
+  return false;
 }

@@ -24,7 +24,7 @@ import {
   MissingGithubTokenError,
 } from "@mbe/gh-client";
 import { isAgentPr } from "../plugins/acmm/scripts/agent-pr.js";
-import { isBackfillRow } from "./collect-queue-telemetry-from-github.mjs";
+import { extractClosedIssue, isBackfillRow } from "./collect-queue-telemetry-from-github.mjs";
 import { readTelemetryRows } from "./queue-telemetry-store.mjs";
 
 /** Thresholds — imported by sensors-registry.mjs's queueEfficiency entry (co-located with its detectRegression). */
@@ -283,12 +283,13 @@ const REAL_VERDICTS = new Set(["pass", "flag"]);
 
 /**
  * Share of the window's PRs that carry a real `pass`/`flag` review verdict.
- * Every window PR is in the denominator. A PR whose row is an unmeasured null
- * verdict (see {@link isUnmeasuredVerdictRow}) counts as uncovered, the same
- * as a PR with no row: excluding those rows made coverage depend on which PRs
- * the daily backstop happened to reach, and read 10/40 while 67 of 84 merged
- * agent PRs carried no review evidence anywhere (#9308). `unmeasured` and
- * `share` still report how many of the uncovered PRs lack an in-session row.
+ * Every window PR *that names a closing issue* is in the denominator. A PR
+ * whose row is an unmeasured null verdict (see {@link isUnmeasuredVerdictRow})
+ * counts as uncovered, the same as a PR with no row: excluding those rows
+ * made coverage depend on which PRs the daily backstop happened to reach, and
+ * read 10/40 while 67 of 84 merged agent PRs carried no review evidence
+ * anywhere (#9308). `unmeasured` and `share` still report how many of the
+ * uncovered PRs lack an in-session row.
  *
  * The denominator is `windowPrs.length` — the PRs that *should* have gone
  * through the review gate — not `windowRows.length`. A gate that stops
@@ -301,14 +302,24 @@ const REAL_VERDICTS = new Set(["pass", "flag"]);
  * (low-risk fast path) and `error` (reviewer could not run) both count as
  * uncovered, same as before.
  *
+ * A PR with no closing-issue reference could never have gone through
+ * implement-queue's review gate in the first place — the worker brief
+ * requires one `Closes #<N>` per PR — so it is dropped from this denominator
+ * entirely rather than counted uncovered (#10536). It still counts in every
+ * other sub-metric via `windowPrs` in {@link computeWindowMetrics}: this
+ * narrows only what review_coverage measures, not what merged.
+ *
  * @param {Array<object>} windowPrs
  * @param {Array<{ pr_number?: number, reviewer_verdict?: string }>} windowRows
  * @returns {{ coverage: number|null, n: number, unmeasured: number, share: number|null }}
  */
 export function reviewCoverage(windowPrs, windowRows) {
-  const reviewed = windowRows.filter((r) => REAL_VERDICTS.has(r.reviewer_verdict)).length;
-  const unmeasured = windowRows.filter(isUnmeasuredVerdictRow).length;
-  const denominator = windowPrs.length;
+  const gatablePrs = windowPrs.filter((pr) => extractClosedIssue(pr.body) != null);
+  const gatablePrNumbers = new Set(gatablePrs.map((pr) => pr.number));
+  const gatableRows = windowRows.filter((r) => gatablePrNumbers.has(r.pr_number));
+  const reviewed = gatableRows.filter((r) => REAL_VERDICTS.has(r.reviewer_verdict)).length;
+  const unmeasured = gatableRows.filter(isUnmeasuredVerdictRow).length;
+  const denominator = gatablePrs.length;
   const share = denominator === 0 ? null : Math.round((unmeasured / denominator) * 1000) / 1000;
   if (denominator === 0) return { coverage: null, n: 0, unmeasured, share };
   return {
@@ -585,7 +596,7 @@ export function readMergedAiPrsPaged(ghClient, now, fetchCommits = fetchCommitsB
     "--limit",
     "500",
     "--json",
-    "number,state,headRefName,author,createdAt,mergedAt,closedAt,labels,additions,deletions",
+    "number,state,headRefName,author,createdAt,mergedAt,closedAt,labels,additions,deletions,body",
   ]);
   const inWindow = prs.filter((pr) => Date.parse(pr.mergedAt) >= windowStart);
   const agentNumbers = inWindow.filter(isAgentPr).map((pr) => pr.number);

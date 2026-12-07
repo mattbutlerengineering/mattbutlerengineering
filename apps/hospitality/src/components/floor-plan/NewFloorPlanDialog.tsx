@@ -5,6 +5,7 @@ import { Button, Dialog, Input, Text } from "@mattbutlerengineering/rialto";
 import type { FloorPlan } from "@mbe/types";
 import { TemplatePicker, type TemplateSelection } from "./TemplatePicker.js";
 import { roomSizeById, roomTemplateById, type RoomLayout } from "./room-templates.js";
+import { describeApiError } from "../../lib/describe-api-error.js";
 import styles from "./NewFloorPlanDialog.module.css";
 
 /**
@@ -66,7 +67,7 @@ export function NewFloorPlanDialog({
       });
       onCreated(floorPlan);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("floorPlan.newDialog.createFailed"));
+      setError(describeApiError(err, t).detail);
     } finally {
       setIsSubmitting(false);
     }

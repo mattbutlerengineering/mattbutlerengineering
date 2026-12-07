@@ -60,6 +60,7 @@ export const RIALTO_ROUTES = [
   "/components/number-input",
   "/components/page-header",
   "/components/pagination",
+  "/components/paper-fold",
   "/components/pin-input",
   "/components/popover",
   "/components/progress",
