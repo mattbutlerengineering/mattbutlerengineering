@@ -54,6 +54,9 @@ export const ADVISORY_JOBS = {
     "writes CI status to a Cloudflare KV store for dashboards; gated to `github.ref == " +
     "'refs/heads/main'` push runs only, never runs on a PR, and reports informationally " +
     "(if: always()) regardless of upstream results — it has nothing to gate.",
+  "e2e-dispatch":
+    "runs AFTER ci-gate (needs it green) on workflow_dispatch runs only, to start " +
+    "e2e.yml for the branch's PR (#9834); a job downstream of the gate cannot be in its needs.",
 };
 
 /** Every job name defined in ci.yml, in file order. */

@@ -22,12 +22,12 @@ describe("e2e-after-ci.yml dispatcher", () => {
   });
 
   it("runs only for a successful pull_request CI run from this repo", () => {
-    expect(dispatch.if).toContain("github.event.workflow_run.conclusion == 'success'");
-    expect(dispatch.if).toContain("github.event.workflow_run.event == 'pull_request'");
-    expect(dispatch.if).toContain(
-      "github.event.workflow_run.head_repository.full_name == github.repository"
+    expect(normalise(dispatch.if)).toBe(
+      "github.event.workflow_run.conclusion == 'success' && " +
+        "github.event.workflow_run.event == 'pull_request' && " +
+        "github.event.workflow_run.head_repository.full_name == github.repository && " +
+        "github.event.workflow_run.actor.login != 'dependabot[bot]'"
     );
-    expect(dispatch.if).toContain("github.event.workflow_run.actor.login != 'dependabot[bot]'");
   });
 
   it("never checks out or runs PR code", () => {
@@ -64,7 +64,7 @@ describe("e2e-after-ci.yml exempt job (required Hospitality E2E status, #9834)",
   const exempt = getJob(DISPATCHER, "exempt");
 
   it("covers exactly the PRs the dispatcher skips: forks and Dependabot", () => {
-    expect(exempt.if.replace(/\s+/g, " ").trim()).toBe(
+    expect(normalise(exempt.if)).toBe(
       "github.event.workflow_run.conclusion == 'success' && " +
         "github.event.workflow_run.event == 'pull_request' && " +
         "(github.event.workflow_run.head_repository.full_name != github.repository || " +
@@ -72,25 +72,96 @@ describe("e2e-after-ci.yml exempt job (required Hospitality E2E status, #9834)",
     );
   });
 
-  it("never overwrites a Hospitality E2E status already on the SHA", () => {
-    const run = jobRunText(exempt);
-    expect(run).toContain("/commits/$HEAD_SHA/statuses");
-    expect(run.indexOf("exit 0")).toBeGreaterThan(-1);
-    expect(run.indexOf("exit 0")).toBeLessThan(run.indexOf("-X POST"));
-  });
-
   it("publishes a success `Hospitality E2E` status on the head SHA", () => {
     const run = jobRunText(exempt);
     expect(run).toContain("/statuses/");
     expect(run).toContain('context="Hospitality E2E"');
     expect(run).toContain("state=success");
+    // statuses: write includes read, which the existing-status lookup needs.
     expect(exempt.permissions).toEqual({ statuses: "write" });
+  });
+
+  it("posts nothing when the SHA already carries a `Hospitality E2E` status", () => {
+    expectChecksExistingStatusFirst(jobRunText(exempt), "$HEAD_SHA");
   });
 
   it("never checks out or runs PR code, and keeps event fields out of the shell", () => {
     for (const step of exempt.steps) expect(step.uses ?? "").not.toMatch(/checkout/);
     expect(jobRunText(exempt)).not.toMatch(/git (checkout|clone|fetch)|pnpm|npm |npx/);
     expect(jobRunText(exempt)).not.toContain("${{");
+  });
+});
+
+/**
+ * A `GITHUB_TOKEN`-dispatched CI run fires no `workflow_run` (measured
+ * 2026-12-07: no e2e-after-ci.yml run followed CI runs 47854163729,
+ * 47762554404, 47706843421), so its PR (#11264 and other automation PRs) got
+ * no `Hospitality E2E` status. ci.yml's own `e2e-dispatch` job covers every
+ * dispatched CI run; e2e-after-ci.yml keeps pull_request runs only.
+ */
+describe("ci.yml e2e-dispatch job (dispatched CI runs, #9834)", () => {
+  const CI = loadWorkflow("ci.yml");
+  const job = getJob(CI, "e2e-dispatch");
+
+  it("runs only after a green CI Gate on a dispatched run of a branch other than main", () => {
+    expect(job.needs).toEqual(["ci-gate"]);
+    expect(normalise(job.if)).toBe(
+      "github.event_name == 'workflow_dispatch' && " +
+        "needs.ci-gate.result == 'success' && " +
+        "startsWith(github.ref, 'refs/heads/') && " +
+        "github.ref != 'refs/heads/main'"
+    );
+  });
+
+  it("has only the permissions it uses", () => {
+    expect(job.permissions).toEqual({
+      actions: "write",
+      "pull-requests": "read",
+      statuses: "write",
+    });
+  });
+
+  it("never checks out or runs branch code, and keeps event fields out of the shell", () => {
+    for (const step of job.steps) expect(step.uses ?? "").not.toMatch(/checkout/);
+    expect(jobRunText(job)).not.toMatch(/git (checkout|clone|fetch)|pnpm|npm |npx/);
+    expect(jobRunText(job)).not.toContain("${{");
+  });
+
+  it("acts only when the branch has an open PR into main", () => {
+    const find = getStep(job, "Find the open PR into main");
+    expect(find.run).toContain("/pulls");
+    expect(find.run).toContain("state=open");
+    expect(find.run).toContain("base=main");
+    for (const step of job.steps.slice(1)) {
+      expect(step.if).toContain("steps.pr.outputs.number != ''");
+    }
+  });
+
+  it("dispatches real E2E with the PR number and head SHA, except Dependabot branches", () => {
+    const step = getStep(job, "Dispatch e2e.yml on the branch");
+    expect(normalise(step.if)).toBe(
+      "steps.pr.outputs.number != '' && !startsWith(github.ref, 'refs/heads/dependabot/')"
+    );
+    expect(step.run).toContain("gh workflow run e2e.yml");
+    expect(step.run).toContain('--ref "$BRANCH"');
+    expect(step.run).toContain('pr_number="$PR_NUMBER"');
+    expect(step.run).toContain('head_sha="$HEAD_SHA"');
+    expect(step.env.HEAD_SHA).toBe("${{ github.sha }}");
+  });
+
+  it("gives Dependabot branches an exempt status only when none exists", () => {
+    const step = getStep(job, "Publish exempt Hospitality E2E status");
+    expect(normalise(step.if)).toBe(
+      "steps.pr.outputs.number != '' && startsWith(github.ref, 'refs/heads/dependabot/')"
+    );
+    expect(step.run).toContain('context="Hospitality E2E"');
+    expect(step.run).toContain("state=success");
+    expectChecksExistingStatusFirst(step.run, "$HEAD_SHA");
+  });
+
+  it("holds no runner waiting", () => {
+    expect(jobRunText(job)).not.toMatch(/sleep|--watch|gh run watch/);
+    expect(job["timeout-minutes"]).toBeLessThanOrEqual(5);
   });
 });
 
@@ -210,4 +281,23 @@ describe("e2e-commit-status", () => {
 import { readFileSync } from "node:fs";
 function loadWorkflowText() {
   return readFileSync(new URL("../../.github/workflows/e2e.yml", import.meta.url), "utf8");
+}
+
+function normalise(text) {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Statuses attach to a SHA, so an exempt success must never land on a SHA
+ * that already has a `Hospitality E2E` status (it could mask a failure). The
+ * lookup runs, and exits before any POST, when one exists.
+ */
+function expectChecksExistingStatusFirst(run, shaVar) {
+  const lookup = run.indexOf(`/commits/${shaVar}/statuses`);
+  const post = run.indexOf("-X POST");
+  expect(lookup).toBeGreaterThanOrEqual(0);
+  expect(post).toBeGreaterThan(lookup);
+  expect(run).toContain('select(.context == "Hospitality E2E")');
+  const guard = run.slice(lookup, post);
+  expect(guard).toMatch(/exit 0/);
 }

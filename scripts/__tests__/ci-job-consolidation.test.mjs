@@ -90,6 +90,7 @@ describe("ci.yml job consolidation (#10010)", () => {
       "storybook-tests",
       "docs-format",
       "report-health",
+      "e2e-dispatch",
     ];
     const always = Object.keys(CI.jobs).filter((id) => !conditional.includes(id));
     // prepare, static-checks, build, test (2 matrix legs), ci-gate
@@ -188,7 +189,9 @@ describe("ci.yml job consolidation (#10010)", () => {
   });
 
   it("CI Gate needs every other job", () => {
-    const others = Object.keys(CI.jobs).filter((id) => id !== "ci-gate" && id !== "report-health");
+    // e2e-dispatch runs after CI Gate (it needs a green gate), never before it.
+    const after = ["ci-gate", "report-health", "e2e-dispatch"];
+    const others = Object.keys(CI.jobs).filter((id) => !after.includes(id));
     expect(CI.jobs["ci-gate"].needs.slice().sort()).toEqual(others.sort());
   });
 });
