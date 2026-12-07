@@ -371,6 +371,48 @@ describe("HomePage", () => {
     );
   });
 
+  it("hides the stats, reservation list and deposit widget when the dashboard failed to load (#11239)", () => {
+    vi.mocked(useDashboardStatsQuery).mockReturnValue({
+      reservations: [],
+      stats: {
+        totalReservations: 0,
+        expectedCovers: 0,
+        upcomingCount: 0,
+        cancellationRate: 0,
+        cancellationTrend: "neutral",
+        waitlistCount: 0,
+        longestWaitMinutes: 0,
+        depositAtRiskCount: 0,
+        noShowExposureCents: 0,
+      },
+      isLoading: false,
+      error: serverError("GET", "/api/v1/reservations"),
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+    expect(screen.getByTestId("error-banner")).toBeDefined();
+    expect(screen.queryByTestId("stat-row")).toBeNull();
+    expect(screen.queryByTestId("reservation-list")).toBeNull();
+    expect(screen.queryByTestId("deposit-exposure-widget")).toBeNull();
+  });
+
+  it("keeps the last loaded stats and list beside the banner when a refetch fails (#11239)", () => {
+    const current = vi.mocked(useDashboardStatsQuery)();
+    vi.mocked(useDashboardStatsQuery).mockReturnValue({
+      ...current,
+      reservations: [{ id: "r1" }] as never,
+      isLoading: false,
+      error: serverError("GET", "/api/v1/reservations"),
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+    expect(screen.getByTestId("error-banner")).toBeDefined();
+    expect(screen.getByTestId("stat-row")).toBeDefined();
+    expect(screen.getByTestId("reservation-list")).toBeDefined();
+  });
+
   it("does not render error banner when there is no error", () => {
     renderPage();
     expect(screen.queryByTestId("error-banner")).toBeNull();
