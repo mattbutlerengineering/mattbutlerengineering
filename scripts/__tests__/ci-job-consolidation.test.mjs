@@ -77,7 +77,12 @@ describe("ci.yml job consolidation (#10010)", () => {
   // #10012: every job a push asks for takes a runner slot and its own queue wait.
   // The unconditional jobs of a code PR (everything but the conditional
   // containers, a11y, storybook, docs-format and main-only report-health) were
-  // 10; fewer than 7 would mean a leg was dropped, more would undo the fan-out cut.
+  // 10; more than 7 would undo the fan-out cut. The bound is one-sided on
+  // purpose: #10009 folded the rialto leg into `rest` and #11158 the
+  // reservations leg, each because its own runner cost more fixed overhead
+  // than the work it did, so the count is 6 today. Dropping a leg is only a
+  // regression if a package stops being selected, which
+  // ci-test-shards.test.mjs checks directly.
   it("a code PR fans out to at most 7 unconditional jobs (#10012)", () => {
     const conditional = [
       "containers",
