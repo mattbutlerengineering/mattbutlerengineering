@@ -60,6 +60,33 @@ describe("e2e-after-ci.yml dispatcher", () => {
   });
 });
 
+describe("e2e-after-ci.yml exempt job (required Hospitality E2E status, #9834)", () => {
+  const exempt = getJob(DISPATCHER, "exempt");
+
+  it("covers exactly the PRs the dispatcher skips: forks and Dependabot", () => {
+    expect(exempt.if).toContain("github.event.workflow_run.conclusion == 'success'");
+    expect(exempt.if).toContain("github.event.workflow_run.event == 'pull_request'");
+    expect(exempt.if).toContain(
+      "github.event.workflow_run.head_repository.full_name != github.repository"
+    );
+    expect(exempt.if).toContain("github.event.workflow_run.actor.login == 'dependabot[bot]'");
+  });
+
+  it("publishes a success `Hospitality E2E` status on the head SHA", () => {
+    const run = jobRunText(exempt);
+    expect(run).toContain("/statuses/");
+    expect(run).toContain('context="Hospitality E2E"');
+    expect(run).toContain("state=success");
+    expect(exempt.permissions).toEqual({ statuses: "write" });
+  });
+
+  it("never checks out or runs PR code, and keeps event fields out of the shell", () => {
+    for (const step of exempt.steps) expect(step.uses ?? "").not.toMatch(/checkout/);
+    expect(jobRunText(exempt)).not.toMatch(/git (checkout|clone|fetch)|pnpm|npm |npx/);
+    expect(jobRunText(exempt)).not.toContain("${{");
+  });
+});
+
 describe("e2e.yml runs after CI Gate, by dispatch", () => {
   it("has no pull_request or pull_request_target trigger", () => {
     expect(E2E.on.pull_request).toBeUndefined();

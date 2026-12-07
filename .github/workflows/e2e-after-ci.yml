@@ -14,6 +14,9 @@ name: E2E After CI
 # so a fork PR gets no advisory E2E. Dependabot PRs are skipped too: the
 # Dependabot secret scope is empty here (#5623).
 #
+# The `exempt` job gives fork and Dependabot PRs a success `Hospitality E2E`
+# status so the required status (#9834) cannot block them.
+#
 # No job here waits for CI: the trigger fires when CI has already completed.
 
 on:
@@ -56,3 +59,31 @@ jobs:
             # rebased. Warn rather than add a red check.
             echo "::warning::Could not dispatch e2e.yml on $HEAD_BRANCH. Its e2e.yml may predate the dispatch inputs; rebase onto main."
           fi
+
+  # `Hospitality E2E` is a required status on main (#9834). Fork and Dependabot
+  # PRs are never dispatched above (no secrets), so without this job the
+  # required status would stay missing and they could never merge. They get a
+  # success status that says E2E did not run. No checkout: the status API call
+  # reads only the head SHA, passed through env.
+  exempt:
+    name: Publish exempt Hospitality E2E status
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      (github.event.workflow_run.head_repository.full_name != github.repository ||
+      github.event.workflow_run.actor.login == 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Publish Hospitality E2E exempt status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          gh api -X POST "/repos/$REPO/statuses/$HEAD_SHA" \
+            -f state=success \
+            -f context="Hospitality E2E" \
+            -f description="Hospitality E2E skipped: fork or Dependabot PR has no secrets"
