@@ -3,7 +3,7 @@ import { ToastProvider } from "./Toast";
 import { useToast } from "./ToastContext";
 import { Button } from "../Button/Button";
 import { Stack } from "../Stack/Stack";
-import { within, userEvent, expect } from "@storybook/test";
+import { within, userEvent, expect } from "storybook/test";
 
 const meta: Meta<typeof ToastProvider> = {
   title: "Overlay/Toast",

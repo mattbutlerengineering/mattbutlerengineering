@@ -3,7 +3,7 @@ import { Popover } from "./Popover";
 import { Button } from "../Button/Button";
 import { Text } from "../Text/Text";
 import { Stack } from "../Stack/Stack";
-import { within, userEvent, expect } from "@storybook/test";
+import { within, userEvent, expect } from "storybook/test";
 
 const meta: Meta<typeof Popover> = {
   title: "Overlay/Popover",
