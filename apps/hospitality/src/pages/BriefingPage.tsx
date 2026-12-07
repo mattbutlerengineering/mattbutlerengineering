@@ -28,6 +28,7 @@ import { useVenueFormat } from "../hooks/useVenueFormat.js";
 import { deviceDate, deviceHour } from "../utils/service-day.js";
 import { specialRequestsText } from "../utils/reservation-display.js";
 import {
+  dietaryRestrictionText,
   getSegmentLabel,
   getSegmentVariant,
   isAllergyTag,
@@ -193,11 +194,11 @@ function BriefingCard({ entry }: { entry: BriefingEntry }) {
               {guest.dietaryRestrictions.map((restriction) =>
                 isAllergyTag(restriction) ? (
                   <Tag key={restriction} variant="error">
-                    {t("briefing.allergy", { restriction })}
+                    {t("briefing.allergy", { restriction: dietaryRestrictionText(restriction, t) })}
                   </Tag>
                 ) : (
                   <Tag key={restriction} variant="default">
-                    {restriction}
+                    {dietaryRestrictionText(restriction, t)}
                   </Tag>
                 )
               )}
