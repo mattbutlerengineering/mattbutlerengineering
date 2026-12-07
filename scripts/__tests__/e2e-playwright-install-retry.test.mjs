@@ -1,4 +1,7 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const read = (rel) => readFileSync(new URL(`../../${rel}`, import.meta.url), "utf8");
@@ -63,7 +66,12 @@ describe("the Playwright install script does not wait out a dead apt mirror", ()
     for (const line of SCRIPT_CODE.split("\n").filter((l) =>
       /npx playwright install chromium/.test(l)
     )) {
-      expect(line).toMatch(/timeout -k \d+ \d+ /);
+      const bound = line.match(/timeout -k \d+ (\d+) /);
+      expect(bound).not.toBeNull();
+      // A ceiling, not merely the presence of `timeout`: two attempts at 1700s
+      // would outlast every caller's own `timeout-minutes` budget and so
+      // re-create the unbounded behaviour this replaced.
+      expect(Number(bound[1])).toBeLessThanOrEqual(300);
     }
   });
 
@@ -92,4 +100,112 @@ describe("the Playwright install script does not wait out a dead apt mirror", ()
     expect(SCRIPT_CODE).toMatch(/exit 0/);
     expect(SCRIPT_CODE).not.toMatch(/set -e/);
   });
+});
+
+/**
+ * The guards above are a text grep, and a grep cannot see behaviour: three
+ * mutations that destroy it leave every assertion above green — `||` -> `&&` in
+ * the apt payload, which deletes #10091's refreshed-index retry outright;
+ * adding `exit 1` after the warning, which makes a missing library fatal; and
+ * raising the download box. So the contract is exercised for real, with stub
+ * `npx`/`sudo` on PATH and both boxes scaled to 2s. No network, no apt and no
+ * browser download: the stubs record their calls and return each case's codes.
+ */
+describe("the Playwright install script's behaviour, exercised with stubs", () => {
+  const scale = (src) =>
+    src
+      .replace(/timeout -k 10 300/g, "timeout -k 2 2")
+      .replace(/timeout -k 10 120/g, "timeout -k 2 2")
+      .replace(/^ {2}sleep 10$/m, "  sleep 0");
+
+  const run = (env) => {
+    const dir = mkdtempSync(join(tmpdir(), "pw-install-"));
+    const log = join(dir, "calls.log");
+    writeFileSync(
+      join(dir, "npx"),
+      [
+        "#!/usr/bin/env bash",
+        `echo "NPX $*" >> "${log}"`,
+        'case "$*" in',
+        '  *install-deps*) [ -n "${DEPS_HANG:-}" ] && sleep 30; exit "${DEPS_EXIT:-0}" ;;',
+        '  *) [ -n "${BROWSER_HANG:-}" ] && sleep 30; exit "${BROWSER_EXIT:-0}" ;;',
+        "esac",
+        "",
+      ].join("\n"),
+      { mode: 0o755 }
+    );
+    writeFileSync(
+      join(dir, "sudo"),
+      [
+        "#!/usr/bin/env bash",
+        `echo "SUDO $*" >> "${log}"`,
+        '[ -n "${APT_HANG:-}" ] && sleep 30',
+        "exit 0",
+        "",
+      ].join("\n"),
+      { mode: 0o755 }
+    );
+    const scriptPath = join(dir, "install.sh");
+    writeFileSync(scriptPath, scale(SCRIPT), { mode: 0o755 });
+    const started = Date.now();
+    const r = spawnSync("bash", [scriptPath], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, ...env },
+    });
+    const calls = existsSync(log)
+      ? readFileSync(log, "utf8").trim().split("\n").filter(Boolean)
+      : [];
+    return {
+      status: r.status,
+      out: `${r.stdout ?? ""}${r.stderr ?? ""}`,
+      elapsedMs: Date.now() - started,
+      browserCalls: calls.filter((c) => /^NPX playwright install chromium/.test(c)).length,
+      depsCalls: calls.filter((c) => /install-deps/.test(c)).length,
+      aptUpdates: calls.filter((c) => /^SUDO apt-get update/.test(c)).length,
+    };
+  };
+
+  it("installs once and annotates nothing when both phases succeed", () => {
+    const r = run({});
+    expect(r.status).toBe(0);
+    expect(r.browserCalls).toBe(1);
+    expect(r.depsCalls).toBe(1);
+    expect(r.aptUpdates).toBe(0);
+    expect(r.out).not.toMatch(/::(warning|error)::/);
+  });
+
+  it("refreshes the apt index and retries when the libraries fail fast (#10091), then continues", () => {
+    // apt exit 100, "unable to locate package" — #10091's own signature, and the
+    // case that `||` -> `&&` in the payload silently deletes.
+    const r = run({ DEPS_EXIT: "100" });
+    expect(r.status).toBe(0);
+    expect(r.depsCalls).toBe(2);
+    expect(r.aptUpdates).toBe(1);
+    expect(r.out).toMatch(/::warning::/);
+    // The annotation must name the real cause, not a timeout that did not happen.
+    expect(r.out).toMatch(/failed \(exit 100\)/);
+    expect(r.out).not.toMatch(/did not finish inside/);
+  }, 30_000);
+
+  it("returns inside the box when apt hangs, and still exits 0", () => {
+    const r = run({ DEPS_HANG: "1" });
+    expect(r.status).toBe(0);
+    expect(r.elapsedMs).toBeLessThan(15_000);
+    expect(r.out).toMatch(/did not finish inside/);
+  }, 30_000);
+
+  it("bounds the index refresh too, because it sits inside the same box", () => {
+    const r = run({ DEPS_EXIT: "100", APT_HANG: "1" });
+    expect(r.status).toBe(0);
+    expect(r.elapsedMs).toBeLessThan(15_000);
+    expect(r.out).toMatch(/::warning::/);
+  }, 30_000);
+
+  it("fails the script when the browser download fails twice, before any apt work", () => {
+    const r = run({ BROWSER_EXIT: "1" });
+    expect(r.status).toBe(1);
+    expect(r.browserCalls).toBe(2);
+    expect(r.depsCalls).toBe(0);
+    expect(r.out).toMatch(/::error::/);
+  }, 30_000);
 });
