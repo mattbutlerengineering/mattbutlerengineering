@@ -1040,6 +1040,56 @@ describe("createAgentTools", () => {
       api.reservations.get.mockResolvedValue(BOOKED);
     });
 
+    // #11213: the model is told why no card was built, so it can act.
+    it("tells the model a table id is not a booking instead of asking for a confirmation", async () => {
+      api.reservations.get.mockRejectedValue(
+        Object.assign(new Error("refused"), { problemDetails: { status: 403 } })
+      );
+      api.tables.list.mockResolvedValue({ data: [] });
+      const tools = createAgentTools(log, api as never, { venueId: "v1" });
+
+      const result = await tools.modify_reservation!.execute!(
+        { reservationId: "t1", partySize: 6 },
+        toolCtx
+      );
+
+      expect(result).toEqual({
+        proposalRejected: true,
+        error: expect.stringContaining("lookup_reservation"),
+      });
+      expect(api.reservations.update).not.toHaveBeenCalled();
+    });
+
+    it.each(["cancel_reservation", "seat_reservation", "mark_no_show"])(
+      "tells the model why %s of a table id gets no confirmation (#11220)",
+      async (name) => {
+        api.reservations.get.mockRejectedValue(
+          Object.assign(new Error("refused"), { problemDetails: { status: 404 } })
+        );
+        api.tables.list.mockResolvedValue({ data: [] });
+        const tools = createAgentTools(log, api as never, { venueId: "v1" });
+
+        const result = await tools[name]!.execute!({ reservationId: "t1" }, toolCtx);
+
+        expect(result).toEqual({
+          proposalRejected: true,
+          error: expect.stringContaining("lookup_reservation"),
+        });
+      }
+    );
+
+    it("still holds a real booking's modify for confirmation", async () => {
+      api.tables.list.mockResolvedValue({ data: [] });
+      const tools = createAgentTools(log, api as never, { venueId: "v1" });
+
+      const result = await tools.modify_reservation!.execute!(
+        { reservationId: "r1", partySize: 6 },
+        toolCtx
+      );
+
+      expect(result).toMatchObject({ pendingConfirmation: true });
+    });
+
     it("sends only what changed, with times as venue-local instants", async () => {
       const mockUpdated = { id: "r1", partySize: 6 };
       api.reservations.update.mockResolvedValue(mockUpdated);

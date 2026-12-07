@@ -7,7 +7,12 @@ import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 
 const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
 import { fieldErrorsOf } from "./gen-field-descriptors.js";
-import { createProposalContext, withProposalContext } from "./gen-proposal-context.js";
+import {
+  BOOKING_TOOLS,
+  createProposalContext,
+  withProposalContext,
+  type DescribeProposal,
+} from "./gen-proposal-context.js";
 import { reservationChanges } from "./gen-reservation-changes.js";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
 import { createExplainAvailabilityTools } from "./gen-agent-explain-availability-tool.js";
@@ -376,6 +381,7 @@ function releaseIfNotExecuted(result: unknown, release: () => void): unknown {
 function gateWriteTools(
   tools: ToolSet,
   log: FastifyBaseLogger,
+  describeProposal: DescribeProposal,
   confirmedAction?: ConfirmedAction
 ): ToolSet {
   let consumed = false;
@@ -386,8 +392,16 @@ function gateWriteTools(
     if (!original || !originalExecute) continue;
     gated[name] = {
       ...original,
-      execute: async (_input: never, ctx: never) => {
+      execute: async (input: never, ctx: never) => {
         if (confirmedAction?.toolName !== name) {
+          // A rejected proposal has no card (gen-runner), so the model is told why instead.
+          const rejected = BOOKING_TOOLS.has(name)
+            ? (await describeProposal(name, input))?.rejected
+            : undefined;
+          if (rejected) {
+            log.info({ toolName: name }, "write tool proposal rejected");
+            return { proposalRejected: true, error: rejected };
+          }
           log.info({ toolName: name }, "write tool call held for user confirmation");
           return CONFIRMATION_PENDING;
         }
@@ -809,9 +823,14 @@ export function createAgentTools(
     ...createDepositTools(log, api, { venueId }),
     ...createBriefingTools(log, api, { venueId, timeZone }),
   };
+  const describeProposal = createProposalContext(api, {
+    venueId,
+    ...(timeZone ? { timeZone } : {}),
+    ...(options.confirmedAction ? { confirmedTool: options.confirmedAction.toolName } : {}),
+  });
   return withProposalContext(
-    gateWriteTools(tools, log, options.confirmedAction),
-    createProposalContext(api, { venueId, ...(timeZone ? { timeZone } : {}) }),
+    gateWriteTools(tools, log, describeProposal, options.confirmedAction),
+    describeProposal,
     GEN_WRITE_TOOLS
   );
 }

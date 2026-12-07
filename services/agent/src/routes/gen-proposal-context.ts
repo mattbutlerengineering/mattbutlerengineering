@@ -3,6 +3,7 @@ import type { ProposalContext } from "./gen-field-descriptors.js";
 import { venueReservation } from "./gen-agent-timeline-tools.js";
 import {
   localTimeIn,
+  refusalOf,
   resolveTable,
   todayIn,
   type ApiClient,
@@ -23,13 +24,21 @@ const TABLE_REF_FIELDS: Readonly<Record<string, string>> = {
   update_table_status: "table",
   seat_reservation: "table",
 };
-/** Tools that act on one existing booking. */
-const BOOKING_TOOLS: ReadonlySet<string> = new Set([
+/**
+ * Tools that act on one existing booking. Their card is withheld when `reservationId`
+ * names no booking here (#11213, #11220).
+ */
+export const BOOKING_TOOLS: ReadonlySet<string> = new Set([
   "modify_reservation",
   "cancel_reservation",
   "seat_reservation",
   "mark_no_show",
 ]);
+
+/** The API's answers for an id naming no booking: a non-admin gets 403, not 404. */
+const NOT_A_BOOKING_STATUSES: ReadonlySet<number> = new Set([403, 404]);
+const NOT_A_BOOKING =
+  "No saved booking has that reservationId (it may be a table id), so nothing was proposed. For a saved booking, find it with lookup_reservation and use its id. A proposal the user has not confirmed is not saved, so there is nothing to cancel; to change it, call the tool that proposed it (such as create_reservation) again with the new values.";
 
 type Booking = Awaited<ReturnType<ApiClient["reservations"]["get"]>>;
 
@@ -130,14 +139,43 @@ function absentFrom(
 }
 
 /**
+ * The venue's booking with this id, or why there is none. Undefined when the lookup
+ * itself failed (network, 5xx, expired token), which says nothing about the id.
+ */
+async function lookUpBooking(
+  api: ApiClient,
+  venueId: string,
+  reservationId: string
+): Promise<{ readonly reservation: Booking } | { readonly error: string } | undefined> {
+  if (reservationId === "") return { error: NOT_A_BOOKING };
+  try {
+    return await venueReservation(api, venueId, reservationId);
+  } catch (err) {
+    const status = refusalOf(err)?.status;
+    return status !== undefined && NOT_A_BOOKING_STATUSES.has(status)
+      ? { error: NOT_A_BOOKING }
+      : undefined;
+  }
+}
+
+/**
  * Looks up what a write proposal's fields need and the model cannot know: the venue's
  * tables for a table field, and a booking's own label (and, for a modify, its current
  * values). A failed lookup yields a plainer proposal, never an error: the write is
- * still checked when it runs.
+ * still checked when it runs. An id that names no booking is different: that proposal
+ * is rejected, except for the tool being confirmed, whose confirmed input is what runs.
  */
 export function createProposalContext(
   api: ApiClient,
-  { venueId, timeZone }: { readonly venueId: string | undefined; readonly timeZone?: string }
+  {
+    venueId,
+    timeZone,
+    confirmedTool,
+  }: {
+    readonly venueId: string | undefined;
+    readonly timeZone?: string;
+    readonly confirmedTool?: string;
+  }
 ): DescribeProposal {
   return async (toolName, rawInput) => {
     const idField = TABLE_ID_FIELDS[toolName];
@@ -169,14 +207,15 @@ export function createProposalContext(
       if (picked) values = { ...values, [idField]: picked.id };
     }
 
-    const reservationId = input["reservationId"];
-    const found =
-      isBookingTool && typeof reservationId === "string" && reservationId !== ""
-        ? await attempt(() => venueReservation(api, venueId, reservationId))
-        : undefined;
+    // A missing id (optional on a cancel) is no booking either.
+    const reservationId = typeof input["reservationId"] === "string" ? input["reservationId"] : "";
+    const found = isBookingTool ? await lookUpBooking(api, venueId, reservationId) : undefined;
+    if (found && "error" in found && toolName !== confirmedTool) {
+      return { rejected: found.error };
+    }
     if (found && "reservation" in found) {
       options["reservationId"] = [
-        { value: String(reservationId), label: bookingLabel(found.reservation, timeZone) },
+        { value: reservationId, label: bookingLabel(found.reservation, timeZone) },
       ];
       if (toolName === "modify_reservation") {
         values = { ...values, ...absentFrom(input, bookingValues(found.reservation, timeZone)) };
