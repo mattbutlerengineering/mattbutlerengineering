@@ -38,6 +38,9 @@ function makePr(opts = {}) {
     commitCount: opts.commitCount ?? 1,
     additions: opts.additions ?? 50,
     deletions: opts.deletions ?? 20,
+    // Default always names a closing issue so existing fixtures stay inside
+    // review_coverage's denominator unless a test opts out (#10536).
+    body: opts.body ?? `Closes #${opts.number ?? 1}`,
   };
 }
 
@@ -822,6 +825,25 @@ describe("collectQueueEfficiency — known-row cost and coverage (#6941)", () =>
     expect(reviewCoverage([], [])).toMatchObject({ share: null });
   });
 
+  // #10536: a PR that never names a closing issue could never have gone
+  // through implement-queue's review gate (the worker brief requires a
+  // `Closes #<N>` line, one issue per PR), so counting it against
+  // review_coverage's denominator measures something the gate was never
+  // offered a chance to cover. Measured live 2026-12-07: #11061 and #11066
+  // (both merged, both agent-authored, neither closing an issue) sat
+  // permanently uncovered this way while review_coverage fell three days
+  // straight (0.723 -> 0.692 -> 0.582).
+  it("excludes a PR with no closing-issue reference from review_coverage's denominator (#10536)", () => {
+    const result = run(
+      [prsN(1)[0], makePr({ number: 20, body: "Refs #5 (tracked separately; must not close it)" })],
+      [{ pr_number: 10, reviewer_verdict: "pass", ...IN_SESSION }]
+    );
+    expect(result.sub_metrics.review_coverage).toBe(1);
+    expect(result.sub_metrics.review_coverage_n).toBe(1);
+    // The PR itself is still real merged work: other sub-metrics keep counting it.
+    expect(result.sub_metrics.issues_merged).toBe(2);
+  });
+
   it("passes telemetry rows into the baseline weeks", () => {
     const current = makePr({ number: 10, createdAt: isoAgo(4), mergedAt: isoAgo(3) });
     const prior = makePr({ number: 20, createdAt: isoAgo(11), mergedAt: isoAgo(10) });
@@ -868,7 +890,7 @@ describe("readMergedAiPrsPaged (paged fetch by merged date, #5746)", () => {
       "--limit",
       "500",
       "--json",
-      "number,state,headRefName,author,createdAt,mergedAt,closedAt,labels,additions,deletions",
+      "number,state,headRefName,author,createdAt,mergedAt,closedAt,labels,additions,deletions,body",
     ]);
   });
 
