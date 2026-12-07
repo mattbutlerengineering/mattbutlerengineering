@@ -273,6 +273,15 @@ function createFailureResult(err: unknown) {
 
 type BookingVerdict = Awaited<ReturnType<ApiClient["availability"]["checkBooking"]>>;
 
+type SoftLimit = Extract<BookingVerdict, { kind: "soft" }>["limits"][number];
+
+/** What each soft limit means, in the words the model should relay. */
+const SOFT_LIMIT_MEANINGS: Record<SoftLimit, string> = {
+  party_size: "the party is larger than the venue's maximum party size",
+  pacing: "too many covers already start in this time window",
+  after_last_seating: "the time is after the service's last seating",
+};
+
 /** The phone-channel verdict as a tool result the model can state truthfully, echoing what was judged. */
 function bookingVerdictResult(
   verdict: BookingVerdict,
@@ -280,12 +289,14 @@ function bookingVerdictResult(
 ) {
   if (verdict.kind === "ok") return { bookable: true, judged } as const;
   if (verdict.kind === "soft") {
+    const meanings = verdict.limits.map((limit) => `${limit}: ${SOFT_LIMIT_MEANINGS[limit]}`);
     return {
       bookable: false,
       softLimit: true,
+      limits: verdict.limits,
       message: verdict.message,
       judged,
-      note: "This time needs a staff override of a venue limit. You cannot override it: tell the user the limit and that staff can book it from the reservation form.",
+      note: `This time needs a staff override of a venue limit${meanings.length > 0 ? ` (${meanings.join("; ")})` : ""}. You cannot override it: tell the user the limit and that staff can book it from the reservation form.`,
     } as const;
   }
   return { bookable: false, reason: verdict.reason, message: verdict.message, judged } as const;

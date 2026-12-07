@@ -337,6 +337,21 @@ describe("createAgentTools", () => {
       expect(JSON.stringify(result)).not.toMatch(/book anyway/i);
     });
 
+    it("passes the soft-limit codes through and says what each one means", async () => {
+      (api.availability as Record<string, unknown>).checkBooking = vi.fn().mockResolvedValue({
+        kind: "soft",
+        limits: ["pacing", "after_last_seating"],
+        message: "Over the pacing limit",
+      });
+
+      const result = (await checkBookingTime()) as { limits: string[]; note: string };
+
+      expect(result.limits).toEqual(["pacing", "after_last_seating"]);
+      expect(result.note).toMatch(/pacing: .*covers/i);
+      expect(result.note).toMatch(/after_last_seating: .*last seating/i);
+      expect(result.note).not.toMatch(/party_size:/);
+    });
+
     it.each([
       ["2026-02-30", "19:00"],
       ["2026-13-01", "19:00"],
