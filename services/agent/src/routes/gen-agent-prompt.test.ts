@@ -19,6 +19,21 @@ describe("buildAgentSystemPrompt", () => {
     expect(prompt).not.toContain("2026-10-25");
   });
 
+  it("limits the assistant to restaurant work and redirects anything else briefly", () => {
+    const prompt = buildAgentSystemPrompt({
+      venueId: "venue-1",
+      timeZone: "America/Los_Angeles",
+      now: NOW,
+      catalogPrompt: "CATALOG",
+    });
+    const scope = prompt.split("\n").find((line) => /Stay on the restaurant's work/.test(line));
+
+    expect(scope).toBeDefined();
+    expect(scope).toMatch(/reservations, tables, guests/);
+    expect(scope).toMatch(/one short sentence/);
+    expect(scope).toMatch(/no tool/i);
+  });
+
   it("tells the model the venue is already selected and never to ask for ids", () => {
     const prompt = buildAgentSystemPrompt({
       venueId: "venue-1",
