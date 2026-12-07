@@ -21,6 +21,10 @@ export interface ProposalCardProps {
   pending?: boolean;
   /** False shows the fields read-only (a single-record action such as reopening); Confirm and Cancel stay. Default true. */
   editable?: boolean;
+  /** Edits to start from, keyed by field. Read once, when the card mounts. */
+  initialEdits?: Readonly<Record<string, unknown>>;
+  /** Every edit so far, so a host that unmounts the card can hand them back. */
+  onEditsChange?: (edits: Readonly<Record<string, unknown>>) => void;
 }
 
 function valuesOf(
@@ -51,12 +55,24 @@ function formErrorsOf(
  * keyed by field, so give each proposal its own `key`.
  */
 export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function ProposalCard(
-  { title, fields, onConfirm, onCancel, icon, errors, formError, pending = false, editable = true },
+  {
+    title,
+    fields,
+    onConfirm,
+    onCancel,
+    icon,
+    errors,
+    formError,
+    pending = false,
+    editable = true,
+    initialEdits,
+    onEditsChange,
+  },
   ref
 ) {
   const { messages: t } = useRialtoLocale();
   const titleId = useId();
-  const [edits, setEdits] = useState<Readonly<Record<string, unknown>>>({});
+  const [edits, setEdits] = useState<Readonly<Record<string, unknown>>>(() => initialEdits ?? {});
   // A ref, not state: the second click of a double click can land before a re-render.
   const submitted = useRef(false);
 
@@ -91,7 +107,9 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
                 }}
                 onChange={(value) => {
                   submitted.current = false;
-                  setEdits((current) => ({ ...current, [field]: value }));
+                  const next = { ...edits, [field]: value };
+                  setEdits(next);
+                  onEditsChange?.(next);
                 }}
               />
             );

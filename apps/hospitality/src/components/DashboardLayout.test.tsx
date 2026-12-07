@@ -103,9 +103,10 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   ChatPanel: (props: {
     onClose: () => void;
+    open?: boolean;
     resourceIcon?: (action: { toolName: string }) => React.ReactNode;
   }) => (
-    <div data-testid="chat-panel">
+    <div data-testid="chat-panel" data-open={String(props.open)}>
       {props.resourceIcon?.({ toolName: "create_reservation" })}
       <button onClick={props.onClose}>Close chat</button>
       Chat Panel Content
@@ -801,9 +802,16 @@ describe("DashboardLayout", () => {
 
     await user.click(screen.getByText("Close chat"));
 
-    expect(screen.getByTestId("chat-panel")).toBeInTheDocument();
-    const wrapper = screen.getByTestId("chat-panel").closest("[data-chat-wrapper]");
-    expect(wrapper).toHaveStyle({ display: "none" });
+    // Closed through the panel's own `open` prop, which releases its focus trap
+    // and scroll lock; hiding a still-open panel does not (#11237).
+    expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-open", "false");
+    expect(screen.getByTestId("chat-panel").closest("[data-chat-wrapper]")).not.toHaveStyle({
+      display: "none",
+    });
+
+    await user.click(screen.getByText("Chat"));
+
+    expect(screen.getByTestId("chat-panel")).toHaveAttribute("data-open", "true");
   });
 });
 

@@ -515,11 +515,9 @@ function DashboardLayoutInner() {
           </div>
 
           {chatMounted && (
-            <div
-              data-chat-wrapper=""
-              style={{ display: chatOpen ? undefined : "none", zIndex: "var(--rialto-z-overlay)" }}
-            >
+            <div data-chat-wrapper="" style={{ zIndex: "var(--rialto-z-overlay)" }}>
               <ChatPanel
+                open={chatOpen}
                 onClose={() => setChatOpen(false)}
                 api="/api/gen/agent"
                 stream={chatStream}
