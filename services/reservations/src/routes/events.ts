@@ -36,7 +36,7 @@ const RESERVATION_TRANSITION_EVENT_TYPES: ReadonlySet<ReservationEvent["type"]> 
  * is a separate signal, wired up when the floor plan canvas consumes
  * this stream (#3834/#3835).
  */
-function deriveTableStatusDelta(event: ReservationEvent): TableStatusDelta[] {
+export function deriveTableStatusDelta(event: ReservationEvent): TableStatusDelta[] {
   if (!RESERVATION_TRANSITION_EVENT_TYPES.has(event.type)) {
     return [];
   }
