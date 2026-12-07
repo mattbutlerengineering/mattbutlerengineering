@@ -14,6 +14,10 @@ vi.mock("../constants/copilotContext.js", () => ({
   useDescribeChatAction: () => () => ({ title: "", details: [] }),
 }));
 
+vi.mock("../constants/chatStorageKey.js", () => ({
+  useChatStorageKey: () => "mbe-hospitality-chat:auth0|u1:venue-1",
+}));
+
 vi.mock("../hooks/useRefreshingChatStream.js", () => ({
   useRefreshingChatStream: () => vi.fn(),
 }));
@@ -26,12 +30,16 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     requestContext,
     suggestions,
     resourceIcon,
+    storageKey,
+    describeTool,
   }: {
     standalone?: boolean;
     registry?: object;
     requestContext?: Record<string, unknown>;
     suggestions?: readonly string[];
     resourceIcon?: (action: { toolName: string }) => React.ReactNode;
+    storageKey?: string;
+    describeTool?: (toolName: string) => string;
   }) => (
     <div
       data-testid="chat-panel"
@@ -39,6 +47,8 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       data-has-registry={String(Boolean(registry))}
       data-request-context={JSON.stringify(requestContext)}
       data-suggestions={JSON.stringify(suggestions)}
+      data-storage-key={storageKey}
+      data-tool-label={describeTool?.("list_today_reservations")}
     >
       Chat Panel
       {resourceIcon?.({ toolName: "create_reservation" })}
@@ -125,5 +135,31 @@ describe("ChatPage", () => {
     );
 
     expect(screen.getByRole("heading", { level: 1, name: "Chat" })).toBeInTheDocument();
+  });
+
+  it("keeps its conversation under the key the drawer also uses", () => {
+    render(
+      <MemoryRouter>
+        <ChatPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId("chat-panel")).toHaveAttribute(
+      "data-storage-key",
+      "mbe-hospitality-chat:auth0|u1:venue-1"
+    );
+  });
+
+  it("names a running tool in plain words", () => {
+    render(
+      <MemoryRouter>
+        <ChatPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId("chat-panel")).toHaveAttribute(
+      "data-tool-label",
+      "Checking reservations"
+    );
   });
 });

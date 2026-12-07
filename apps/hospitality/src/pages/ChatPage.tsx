@@ -10,6 +10,7 @@ import {
   useChatSuggestions,
   useDescribeChatAction,
 } from "../constants/copilotContext.js";
+import { useChatStorageKey } from "../constants/chatStorageKey.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
@@ -27,6 +28,7 @@ export function ChatPage() {
   const suggestions = useChatSuggestions();
   const describeAction = useDescribeChatAction();
   const describeTool = useDescribeChatTool();
+  const storageKey = useChatStorageKey();
   const chatStream = useRefreshingChatStream();
 
   const getAccessToken = useCallback(() => accessToken, [accessToken]);
@@ -35,6 +37,8 @@ export function ChatPage() {
     <div className={styles.container}>
       <PageHeader title={t("chat.title")} />
       <ChatPanel
+        key={storageKey}
+        storageKey={storageKey}
         standalone
         onClose={NOOP}
         api="/api/gen/agent"

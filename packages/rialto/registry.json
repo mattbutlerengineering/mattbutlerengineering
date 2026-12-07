@@ -879,6 +879,12 @@
           "type": "((toolName: string) => string) | undefined",
           "required": false,
           "description": "What to show while a tool runs (e.g. \"Checking reservations\"). Defaults to\nthe tool name with its underscores as spaces."
+        },
+        {
+          "name": "storageKey",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Keeps the conversation for the life of the tab and shares it with any other\nChatPanel using the same key. Give the panel this as its React `key` too, so\na new key starts from that key's conversation."
         }
       ],
       "slots": []

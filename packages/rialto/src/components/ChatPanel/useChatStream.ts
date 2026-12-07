@@ -19,6 +19,12 @@ import {
   type PendingEntry,
   type SavedAction,
 } from "./pendingActions.js";
+import {
+  clearConversation,
+  loadConversation,
+  saveConversation,
+  subscribeToConversation,
+} from "./conversationStore.js";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
 /**
@@ -108,6 +114,12 @@ export interface UseChatStreamOptions {
    * or ended on a proposed write), so the host can put it back in the input.
    */
   onQueueReturned?: (content: string) => void;
+  /**
+   * Keeps the conversation for the life of the tab under this key, and shares it
+   * with any other mounted chat that uses the same key. Remount the chat (a React
+   * `key`) when this changes. Omit to keep nothing.
+   */
+  storageKey?: string;
 }
 
 export interface UseChatStreamReturn {
@@ -129,6 +141,8 @@ export interface UseChatStreamReturn {
   send: (content: string) => Promise<void>;
   stop: () => void;
   retry: () => Promise<void>;
+  /** Ends the conversation and starts an empty one. */
+  reset: () => void;
   /** Confirms `actionId` (default: `pendingAction`) with any edited `values`. */
   confirmAction: (actionId?: string, values?: Record<string, unknown>) => Promise<void>;
   cancelAction: (actionId?: string) => void;
@@ -140,9 +154,11 @@ export function useChatStream({
   getAccessToken,
   requestContext,
   onQueueReturned,
+  storageKey,
 }: UseChatStreamOptions): UseChatStreamReturn {
   const { messages: t } = useRialtoLocale();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [stored] = useState(() => (storageKey ? loadConversation(storageKey) : null));
+  const [messages, setMessages] = useState<ChatMessage[]>(() => stored?.messages ?? []);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [entries, setEntries] = useState<PendingEntry[]>([]);
@@ -157,7 +173,13 @@ export function useChatStream({
   const onQueueReturnedRef = useRef(onQueueReturned);
 
   // One id per mounted chat, sent on every turn so the server can group them (#11168).
-  const [conversationId] = useState(() => crypto.randomUUID());
+  const [conversationId, setConversationId] = useState(
+    () => stored?.conversationId ?? crypto.randomUUID()
+  );
+  // Identifies this chat to the store, which does not echo a save back to its saver.
+  const [storeSource] = useState(() => ({}));
+  // The messages last read from the store: saving them again would only echo.
+  const syncedRef = useRef<ChatMessage[] | null>(stored?.messages ?? null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const getAccessTokenRef = useRef(getAccessToken);
@@ -191,6 +213,32 @@ export function useChatStream({
   useEffect(() => {
     onQueueReturnedRef.current = onQueueReturned;
   }, [onQueueReturned]);
+
+  // Keep settled turns only: a turn with no reply would restore as two user turns in a row.
+  useEffect(() => {
+    if (!storageKey || isStreaming || messages === syncedRef.current) return;
+    const settled = messages.slice(0, messages.map((m) => m.role).lastIndexOf("assistant") + 1);
+    if (settled.length === 0) return;
+    syncedRef.current = messages;
+    saveConversation(storageKey, { conversationId, messages: settled }, storeSource);
+  }, [storageKey, isStreaming, messages, conversationId, storeSource]);
+
+  // Another chat with the same key finished a turn or started over: show what it shows.
+  useEffect(() => {
+    if (!storageKey) return undefined;
+    return subscribeToConversation(storageKey, storeSource, () => {
+      // A reply in flight here wins; its own save follows when it ends.
+      if (streamingRef.current) return;
+      const latest = loadConversation(storageKey);
+      const next = latest?.messages ?? [];
+      syncedRef.current = next;
+      setMessages(next);
+      setConversationId(latest?.conversationId ?? crypto.randomUUID());
+      setEntries([]);
+      setSaved([]);
+      setError(null);
+    });
+  }, [storageKey, storeSource]);
 
   const takeQueued = useCallback((): string | null => {
     const content = queuedRef.current;
@@ -289,6 +337,8 @@ export function useChatStream({
         });
 
         for await (const raw of lines) {
+          // Stopped or started over: a transport that keeps yielding must not write here.
+          if (abortControllerRef.current !== controller) return;
           const line = raw as NDJSONLine;
           if (watcher?.onLine(line)) {
             // A re-ask keeps its first reply; any other proposal belongs to this one.
@@ -525,6 +575,26 @@ export function useChatStream({
     returnQueued();
   }, [returnQueued]);
 
+  const reset = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    streamingRef.current = false;
+    queuedRef.current = null;
+    savedAfterRef.current = new Set();
+    lastRequestRef.current = null;
+    syncedRef.current = null;
+    setQueued(null);
+    setIsStreaming(false);
+    setMessages([]);
+    setEntries([]);
+    setSaved([]);
+    setError(null);
+    setActiveTool(null);
+    setPermissionDenials([]);
+    setConversationId(crypto.randomUUID());
+    if (storageKey) clearConversation(storageKey, storeSource);
+  }, [storageKey, storeSource]);
+
   const retry = useCallback(async (): Promise<void> => {
     const last = lastRequestRef.current;
     if (!last) return;
@@ -546,6 +616,7 @@ export function useChatStream({
     send,
     stop,
     retry,
+    reset,
     confirmAction,
     cancelAction,
   };

@@ -140,6 +140,12 @@ export interface ChatPanelProps {
    * the tool name with its underscores as spaces.
    */
   describeTool?: (toolName: string) => string;
+  /**
+   * Keeps the conversation for the life of the tab and shares it with any other
+   * ChatPanel using the same key. Give the panel this as its React `key` too, so
+   * a new key starts from that key's conversation.
+   */
+  storageKey?: string;
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -157,6 +163,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     describeAction = describeRawAction,
     resourceIcon,
     describeTool = describeRawTool,
+    storageKey,
   },
   ref
 ) {
@@ -179,6 +186,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     send,
     stop,
     retry,
+    reset,
     confirmAction,
     cancelAction,
   } = useChatStream({
@@ -188,6 +196,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     getAccessToken,
     requestContext,
     onQueueReturned: handleQueueReturned,
+    storageKey,
   });
 
   // Held here because a closed drawer unmounts the proposal cards.
@@ -224,6 +233,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     void send(trimmed);
   }, [inputValue, send]);
 
+  const handleNewChat = useCallback(() => {
+    setProposalEdits({});
+    reset();
+  }, [reset]);
+
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
       if (e.key === "Enter" && !e.shiftKey) {
@@ -236,6 +250,13 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   const content = (
     <div className={styles.body}>
+      {messages.length > 0 && (
+        <div className={styles.toolbar}>
+          <button type="button" className={styles.newChat} onClick={handleNewChat}>
+            {t.newChat}
+          </button>
+        </div>
+      )}
       <div ref={messagesRef} className={styles.messages} role="log" aria-live="polite">
         {showSuggestions && (
           <div className={styles.suggestions} role="group" aria-label={t.chatSuggestions}>

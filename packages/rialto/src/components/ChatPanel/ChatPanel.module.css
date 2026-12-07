@@ -326,3 +326,19 @@
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   font-size: var(--rialto-text-sm);
 }
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: var(--rialto-space-md);
+}
+
+.newChat {
+  composes: cancelButton;
+  padding: var(--rialto-space-2xs) var(--rialto-space-sm);
+}
+
+.newChat:focus-visible {
+  outline: none;
+  box-shadow: var(--rialto-shadow-focus);
+}

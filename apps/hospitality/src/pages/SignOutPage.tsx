@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Handshake, Stack, Text } from "@mattbutlerengineering/rialto";
+import { clearChatConversations } from "../constants/chatStorageKey.js";
 import styles from "./SignOutPage.module.css";
 
 /**
@@ -16,6 +18,8 @@ import styles from "./SignOutPage.module.css";
  */
 export function SignOutPage() {
   const { t } = useTranslation();
+  // Every sign-out passes through this screen, so the kept chats end with the session.
+  useEffect(clearChatConversations, []);
   const stations = [t("auth.stations.browser"), t("auth.stations.identity")] as const;
   return (
     <div className={styles.container} data-testid="sign-out-page">

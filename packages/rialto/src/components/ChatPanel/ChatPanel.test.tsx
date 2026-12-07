@@ -7,6 +7,7 @@ import type { UseChatStreamOptions, UseChatStreamReturn } from "./useChatStream.
 const mockSend = vi.fn();
 const mockStop = vi.fn();
 const mockRetry = vi.fn();
+const mockReset = vi.fn();
 const mockConfirmAction = vi.fn();
 const mockCancelAction = vi.fn();
 
@@ -23,6 +24,7 @@ let mockHookReturn: UseChatStreamReturn = {
   send: mockSend,
   stop: mockStop,
   retry: mockRetry,
+  reset: mockReset,
   confirmAction: mockConfirmAction,
   cancelAction: mockCancelAction,
 };
@@ -65,6 +67,7 @@ describe("ChatPanel", () => {
       send: mockSend,
       stop: mockStop,
       retry: mockRetry,
+      reset: mockReset,
       confirmAction: mockConfirmAction,
       cancelAction: mockCancelAction,
     };
@@ -612,6 +615,32 @@ describe("ChatPanel", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Checking reservations");
     expect(screen.queryByText(/list today reservations/)).toBeNull();
+  });
+
+  it("offers New chat once there is a conversation, and it starts one over", async () => {
+    const user = userEvent.setup();
+    mockHookReturn = {
+      ...mockHookReturn,
+      messages: [
+        { role: "user", content: "hi" },
+        { role: "assistant", content: "Hello." },
+      ],
+    };
+    render(<ChatPanel {...defaultProps} />);
+
+    await user.click(screen.getByRole("button", { name: "New chat" }));
+
+    expect(mockReset).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not offer New chat on an empty conversation", () => {
+    render(<ChatPanel {...defaultProps} />);
+    expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
+  });
+
+  it("passes its storageKey to the conversation", () => {
+    render(<ChatPanel {...defaultProps} storageKey="chat:u1:v1" />);
+    expect(lastHookOptions?.storageKey).toBe("chat:u1:v1");
   });
 
   it("hands a message typed while a reply streams to send, which queues it", async () => {

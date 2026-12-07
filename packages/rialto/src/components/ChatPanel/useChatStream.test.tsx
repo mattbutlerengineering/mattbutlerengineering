@@ -911,4 +911,103 @@ describe("useChatStream", () => {
       expect(wireMessagesOfCall(1).at(-1)).toEqual({ role: "user", content: "party of 4\nat 7pm" });
     });
   });
+  describe("with a storageKey", () => {
+    const KEY = "chat:test";
+
+    beforeEach(() => {
+      sessionStorage.clear();
+    });
+
+    it("restores the conversation and its id after a remount", async () => {
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Two bookings." }]))
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Yes." }]));
+      const first = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await first.result.current.send("tonight?");
+      });
+      first.unmount();
+
+      const second = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      expect(second.result.current.messages).toEqual([
+        { role: "user", content: "tonight?" },
+        { role: "assistant", content: "Two bookings." },
+      ]);
+
+      await act(async () => {
+        await second.result.current.send("any VIPs?");
+      });
+      expect(conversationIdOfCall(1)).toBe(conversationIdOfCall(0));
+    });
+
+    it("does not keep a turn that never got a reply", async () => {
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Two bookings." }]))
+        .mockReturnValueOnce(erroringStream(new Error("offline")));
+      const first = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await first.result.current.send("tonight?");
+      });
+      await act(async () => {
+        await first.result.current.send("any VIPs?");
+      });
+      first.unmount();
+
+      const second = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      expect(second.result.current.messages.map((m) => m.content)).toEqual([
+        "tonight?",
+        "Two bookings.",
+      ]);
+    });
+
+    it("shows a turn finished in one mounted chat in another with the same key", async () => {
+      vi.mocked(streamNDJSON).mockReturnValueOnce(
+        mockStream([{ type: "text", content: "Two bookings." }])
+      );
+      const drawer = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      const page = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+
+      await act(async () => {
+        await page.result.current.send("tonight?");
+      });
+
+      expect(drawer.result.current.messages.map((m) => m.content)).toEqual([
+        "tonight?",
+        "Two bookings.",
+      ]);
+    });
+
+    it("reset starts an empty conversation with a new id, here and in storage", async () => {
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Two bookings." }]))
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Hello." }]));
+      const { result, unmount } = renderHook(() =>
+        useChatStream({ ...createMockProps(), storageKey: KEY })
+      );
+      await act(async () => {
+        await result.current.send("tonight?");
+      });
+
+      act(() => {
+        result.current.reset();
+      });
+      expect(result.current.messages).toEqual([]);
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+
+      await act(async () => {
+        await result.current.send("hi");
+      });
+      expect(conversationIdOfCall(1)).not.toBe(conversationIdOfCall(0));
+      unmount();
+    });
+
+    it("stores nothing without a storageKey", async () => {
+      vi.mocked(streamNDJSON).mockReturnValueOnce(mockStream([{ type: "text", content: "ok" }]));
+      const { result } = renderHook(() => useChatStream(createMockProps()));
+      await act(async () => {
+        await result.current.send("hi");
+      });
+      expect(sessionStorage.length).toBe(0);
+    });
+  });
 });
