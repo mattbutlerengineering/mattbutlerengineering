@@ -1,4 +1,4 @@
-import type { FieldOption } from "@mbe/types";
+import { partyFitsTable, type FieldOption, type Table } from "@mbe/types";
 import type { ProposalContext } from "./gen-field-descriptors.js";
 import { venueReservation } from "./gen-agent-timeline-tools.js";
 import {
@@ -62,7 +62,35 @@ async function attempt<T>(lookup: () => Promise<T>): Promise<T | undefined> {
 }
 
 async function listTables(api: ApiClient, venueId: string) {
-  return (await api.tables.list({ venueId, limit: TABLES_LIMIT })).data;
+  // activeOnly: archived plans keep inactive tables that must not be offered or picked.
+  return (await api.tables.list({ venueId, limit: TABLES_LIMIT, activeOnly: true })).data;
+}
+
+type PickableTable = NamedTable & Partial<Table>;
+
+/**
+ * The smallest live table the party fits, so a booking or walk-in card opens with a table
+ * staff can confirm in one tap. A walk-in sits now, so the table must also be free now.
+ * Tables without size data are never picked.
+ */
+function pickTable(
+  tables: readonly PickableTable[],
+  partySize: unknown,
+  seatsNow: boolean
+): PickableTable | undefined {
+  if (typeof partySize !== "number") return undefined;
+  const fits = tables.filter(
+    (t) =>
+      t.isActive !== false &&
+      typeof t.capacity === "number" &&
+      typeof t.minCovers === "number" &&
+      partyFitsTable(
+        { capacity: t.capacity, minCovers: t.minCovers, maxCovers: t.maxCovers ?? null },
+        partySize
+      ) &&
+      (!seatsNow || t.status === "AVAILABLE")
+  );
+  return [...fits].sort((a, b) => (a.capacity ?? 0) - (b.capacity ?? 0))[0];
 }
 
 /** How staff name a table: its name, else its number. */
@@ -134,6 +162,11 @@ export function createProposalContext(
         const resolved = typeof ref === "string" ? resolveTable(tables, ref) : undefined;
         if (resolved && "table" in resolved) values[refField] = tableLabel(resolved.table);
       }
+    }
+
+    if (tables && idField && toolName !== "modify_reservation" && input[idField] === undefined) {
+      const picked = pickTable(tables, input["partySize"], toolName === "seat_walk_in");
+      if (picked) values = { ...values, [idField]: picked.id };
     }
 
     const reservationId = input["reservationId"];
