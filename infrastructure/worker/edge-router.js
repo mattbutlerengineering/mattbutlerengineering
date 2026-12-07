@@ -16,6 +16,7 @@ import { proxyToOrigin } from "./origin-proxy.js";
 import { checkRateLimit, rateLimitResponse } from "./rate-limiter.js";
 import { AUTH0_ORIGIN, CSP_REPORT_PATH } from "./csp.js";
 import { handleCspReport } from "./csp-report.js";
+import { SECURITY_TXT_PATH, securityTxtResponse } from "./security-txt.js";
 import topologyConfig from "./routes-config.json";
 import {
   generateNonce,
@@ -182,6 +183,10 @@ export default {
       if (!rateCheck.allowed) {
         return rateLimitResponse();
       }
+    }
+
+    if (url.pathname === SECURITY_TXT_PATH) {
+      return securityTxtResponse();
     }
 
     // ── Health aggregation endpoints ──────────────────────────────────
