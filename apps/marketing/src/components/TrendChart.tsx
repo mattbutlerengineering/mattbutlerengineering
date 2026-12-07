@@ -1,3 +1,4 @@
+import React from "react";
 import { Text } from "@mattbutlerengineering/rialto";
 import {
   describeTrendSeries,
@@ -96,6 +97,8 @@ export function TrendChart({
   valueHeader,
   testId,
 }: TrendChartProps) {
+  React.useEffect(() => { console.error("CHAOS-ERROR: Synthetic bug for #TrendChart"); }, []);
+
   const { points } = series;
   const summary = describeTrendSeries(series, formatValue);
   const firstPoint = points[0];
