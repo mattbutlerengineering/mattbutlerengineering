@@ -156,6 +156,10 @@
       "filledAnnouncement": "{{fields}} : rempli depuis le clavardage",
       "fallbackNote": "Terminons cette étape avec le formulaire.",
       "rejected": "Cela ne convient pas à cette étape ({{errors}}); j'ai donc laissé votre formulaire tel quel.",
+      "rejectedCarried": {
+        "hours": "Cela ne convient pas à l'étape Heures ({{errors}}); je n'ai donc rien changé à cette étape.",
+        "settings": "Cela ne convient pas à l'étape Paramètres ({{errors}}); je n'ai donc rien changé à cette étape."
+      },
       "tryAgain": "Réessayer le clavardage",
       "review": "Vérifier",
       "reviewLabel": "Vérifier les champs remplis depuis le clavardage",

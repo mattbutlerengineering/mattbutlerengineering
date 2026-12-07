@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { RoomSizeId, RoomTemplateId } from "@mbe/types";
@@ -42,14 +42,16 @@ function isChatField(field: string): field is ChatField {
   return field in FIELD_LABEL_KEYS;
 }
 
-/** One field the chat filled, with the value it was given. */
+/** One field the chat filled, with the value it was given and the step that holds it. */
 export interface FilledItem {
+  step: OnboardingChatStep;
   field: ChatField;
   value: string;
 }
 
+/** One reply's fills. `askedOn` is the step the owner was on; a field may belong to another. */
 interface FilledFromChat {
-  step: OnboardingChatStep;
+  askedOn: OnboardingChatStep;
   items: readonly FilledItem[];
 }
 
@@ -84,6 +86,7 @@ function itemsOf(
 ): FilledItem[] {
   const values = onboardingDraftOf(patch.step, withApplied(target, patch));
   return patch.changed.filter(isChatField).map((field) => ({
+    step: patch.step,
     field,
     value: displayValue(field, values[field] ?? "", t, locale),
   }));
@@ -124,6 +127,11 @@ export function useOnboardingChatState({
     {}
   );
   const [filled, setFilled] = useState<FilledFromChat | null>(null);
+  // The current reply's fills: a second patch adds to the first instead of replacing it.
+  const turnItems = useRef<readonly FilledItem[]>([]);
+  const onResponseStart = useCallback(() => {
+    turnItems.current = [];
+  }, []);
 
   const target = useMemo<OnboardingPatchTarget>(
     () => ({ locationTime, settings, hours, floorPlan }),
@@ -140,9 +148,12 @@ export function useOnboardingChatState({
   const onApplied = useCallback(
     (patch: AppliedPatch) => {
       setStepData(patch);
-      const items = itemsOf(patch, target, t, i18n.language);
-      if (items.length === 0) return;
-      setFilled({ step: patch.step, items });
+      const added = itemsOf(patch, target, t, i18n.language);
+      if (added.length === 0 || step === undefined) return;
+      const fields = added.map((item) => item.field);
+      const items = [...turnItems.current.filter((item) => !fields.includes(item.field)), ...added];
+      turnItems.current = items;
+      setFilled({ askedOn: step, items });
       announce(
         t("onboarding.chat.filledAnnouncement", {
           fields: formatFieldList(
@@ -152,7 +163,7 @@ export function useOnboardingChatState({
         })
       );
     },
-    [setStepData, target, announce, t, i18n.language]
+    [step, setStepData, target, announce, t, i18n.language]
   );
 
   const onFallback = useCallback(
@@ -174,20 +185,25 @@ export function useOnboardingChatState({
       const now = onboardingDraftOf(editedStep, { ...target, [editedStep]: next });
       const edited = Object.keys(now).filter((key) => was[key] !== now[key]);
       setFilled((current) => {
-        if (current === null || current.step !== editedStep) return current;
+        if (current === null) return current;
+        // Field names are unique across steps, so this only drops the edited step's own.
         const items = current.items.filter((item) => !edited.includes(item.field));
+        if (items.length === current.items.length) return current;
         return items.length === 0 ? null : { ...current, items };
       });
     },
     [target]
   );
 
-  const filledItems = filled !== null && filled.step === step ? filled.items : [];
+  const items = filled?.items ?? [];
+  const ownItems = items.filter((item) => item.step === step);
   return {
     target,
     asideReason: step === undefined ? undefined : aside[step],
-    filledItems,
-    filledFields: filledItems.map((item) => item.field),
+    // Where the owner asked, the summary says everything the reply filled; elsewhere, its own.
+    filledItems: filled !== null && filled.askedOn === step ? items : ownItems,
+    filledFields: ownItems.map((item) => item.field),
+    onResponseStart,
     onApplied,
     onFallback,
     retry,

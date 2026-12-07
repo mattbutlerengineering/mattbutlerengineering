@@ -142,6 +142,7 @@ export {
   OFFERED_CURRENCY_CODES,
   ROOM_TEMPLATE_IDS,
   ROOM_SIZE_IDS,
+  ONBOARDING_CARRY_STEP,
 } from "./venue-onboarding.js";
 
 // Floor plan types

@@ -102,6 +102,38 @@ describe("createOnboardingChatStream", () => {
     expect(onMalformed).toHaveBeenCalledTimes(1);
   });
 
+  it("applies a settings patch sent with an hours request (#11223)", async () => {
+    const { stream, onApplied, onMalformed } = setup([
+      patchLineFor("hours", { opens: "17:00", closes: "22:00" }),
+      patchLineFor("settings", { maxPartySize: "60" }),
+    ]);
+    await collect(stream(request({ step: "hours" })));
+    expect(onMalformed).not.toHaveBeenCalled();
+    expect(onApplied.mock.calls.map((call) => call[0].step)).toEqual(["hours", "settings"]);
+  });
+
+  it("keeps the hours half when the carried settings value fails its validator (#11223)", async () => {
+    const { stream, onApplied, describeRejection } = setup([
+      patchLineFor("hours", { opens: "17:00", closes: "22:00" }),
+      patchLineFor("settings", { maxPartySize: "150" }),
+    ]);
+    await collect(stream(request({ step: "hours" })));
+    expect(onApplied.mock.calls.map((call) => call[0].step)).toEqual(["hours"]);
+    expect(describeRejection).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses carried hours that would leave the hours step unfinished (#11223)", async () => {
+    // TARGET has no hours yet: a lone opening time would not pass the step the owner can't see.
+    const { stream, onApplied, describeRejection } = setup([
+      patchLineFor("hours", { opens: "17:00" }),
+    ]);
+    await collect(stream(request({ step: "settings" })));
+    expect(onApplied).not.toHaveBeenCalled();
+    expect(describeRejection).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "rejected", step: "hours" })
+    );
+  });
+
   it("reports only fields whose value actually changed", async () => {
     const { stream, onApplied } = setup([
       {

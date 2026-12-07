@@ -6,6 +6,8 @@ import { streamNDJSON } from "@mbe/api-client/streaming";
 import { reportHandledError } from "@mbe/sentry/react";
 import { VenueOnboardingPage } from "./VenueOnboardingPage";
 import { OnboardingWizardProvider } from "../components/venue-onboarding/OnboardingWizardContext";
+import { ONBOARDING_DRAFT_KEY } from "../components/venue-onboarding/onboarding-draft-storage";
+import type { OnboardingWizardData } from "../components/venue-onboarding/useOnboardingWizard";
 
 // Chat beside the onboarding form (#9474). The server route is mocked at the NDJSON stream.
 
@@ -21,7 +23,7 @@ vi.mock("@mbe/auth/react", () => ({
   }),
 }));
 
-const mockApiClient = { venues: { getBySlug: vi.fn() } };
+const mockApiClient = { venues: { getBySlug: vi.fn(), create: vi.fn() } };
 vi.mock("../hooks/useApiClient.js", () => ({ useApiClient: () => mockApiClient }));
 
 vi.mock("../contexts/VenueContext.js", () => ({
@@ -496,6 +498,129 @@ describe("onboarding chat beside the form", () => {
     expect(document.activeElement).toBe(
       screen.getByLabelText("Timezone").closest("[data-filled-from-chat]")
     );
+  });
+
+  describe("one sentence for both hours and settings (#11223)", () => {
+    const SENTENCE = "60-seat bistro open 5 to 10, Tuesday to Sunday";
+    const HOURS = { opens: "17:00", closes: "22:00", days: "tue,wed,thu,fri,sat,sun" };
+    // The stubbed model's reading of "60-seat". Settings has no seat count; see the PR body.
+    const SETTINGS = { maxPartySize: "60" };
+    const DAYS = [2, 3, 4, 5, 6, 0];
+
+    function wizardData() {
+      const raw = window.localStorage.getItem(ONBOARDING_DRAFT_KEY) ?? "";
+      return (JSON.parse(raw) as { draft: { data: OnboardingWizardData } }).draft.data;
+    }
+
+    function expectSentenceLanded(before: OnboardingWizardData) {
+      const after = wizardData();
+      const service = after.hoursDraft.services[0];
+      expect(service).toMatchObject({ opens: "17:00", closes: "22:00" });
+      expect(service?.name).toBe(before.hoursDraft.services[0]?.name);
+      expect([...after.hoursDraft.days].sort()).toEqual([...DAYS].sort());
+      expect(after.settings).toEqual({ ...before.settings, maxPartySize: "60" });
+      expect(after.basicInfo).toEqual(before.basicInfo);
+      expect(after.locationTime).toEqual(before.locationTime);
+      expect(after.floorPlan).toEqual(before.floorPlan);
+      expect(mockStream).toHaveBeenCalledTimes(1);
+      expect(mockApiClient.venues.create).not.toHaveBeenCalled();
+    }
+
+    it("sent on the hours step, fills the hours card and carries settings forward", async () => {
+      replyWith(patchLine("hours", HOURS), patchLine("settings", SETTINGS));
+      renderPage();
+      goToHoursStep();
+      const before = wizardData();
+
+      await say(SENTENCE);
+
+      await waitFor(() => expect(wizardData().settings.maxPartySize).toBe("60"));
+      expectSentenceLanded(before);
+      expect(reportHandledError).not.toHaveBeenCalled();
+      // Both halves are said where the owner is, including the one that landed elsewhere.
+      const chat = screen.getByRole("region", { name: "Setup assistant" });
+      expect(within(chat).getByText(/Opens 17:00 .* Parties up to 60/)).toBeTruthy();
+      expect(liveStatus()).toBe(
+        "Opening time, closing time, last seating, open days, and largest party filled from chat"
+      );
+      // Hours have no marked fields here, so there is no Review action to land nowhere.
+      expect(
+        within(chat).queryByRole("button", { name: "Review the fields filled from chat" })
+      ).toBeNull();
+    });
+
+    it("sent on the settings step, fills settings and carries the hours back", async () => {
+      replyWith(patchLine("settings", SETTINGS), patchLine("hours", HOURS));
+      renderPage();
+      // Lunch, not Dinner: the Dinner preset is already 5 to 10, which would prove nothing.
+      goToHoursStep();
+      fireEvent.click(screen.getByRole("button", { name: "Lunch" }));
+      fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      const before = wizardData();
+
+      await say(SENTENCE);
+
+      await waitFor(() => expect(wizardData().hoursDraft.services[0]?.opens).toBe("17:00"));
+      expectSentenceLanded(before);
+      expect(reportHandledError).not.toHaveBeenCalled();
+      expect(wizardData().operatingHours).toMatchObject({
+        sunday: { open: "17:00", close: "22:00" },
+      });
+      expect(screen.getByRole("spinbutton", { name: /^Largest party/ })).toHaveProperty(
+        "value",
+        "60"
+      );
+      expect(screen.getAllByText("Filled from chat")).toHaveLength(1);
+    });
+
+    it("shows the carried field as filled from chat on its own step", async () => {
+      replyWith(patchLine("hours", HOURS), patchLine("settings", SETTINGS));
+      renderPage();
+      goToHoursStep();
+      fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
+
+      await say(SENTENCE);
+      await waitFor(() => expect(wizardData().settings.maxPartySize).toBe("60"));
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(screen.getByRole("spinbutton", { name: /^Largest party/ })).toHaveProperty(
+        "value",
+        "60"
+      );
+      expect(screen.getAllByText("Filled from chat")).toHaveLength(1);
+    });
+
+    it("names the other step when its half is refused, and keeps this step's half", async () => {
+      replyWith(patchLine("hours", HOURS), patchLine("settings", { maxPartySize: "150" }));
+      renderPage();
+      goToHoursStep();
+
+      await say(SENTENCE);
+
+      const log = screen.getByRole("log");
+      await waitFor(() =>
+        expect(
+          within(log).getByText(/doesn't fit the Settings step .* so I didn't change that step/)
+        ).toBeTruthy()
+      );
+      expect(wizardData().settings.maxPartySize).toBe("8");
+      expect(wizardData().hoursDraft.services[0]?.opens).toBe("17:00");
+    });
+
+    it("replaces the last turn's marks on the next message instead of piling them up", async () => {
+      replyWith(patchLine("settings", SETTINGS));
+      renderPage();
+      goToSettingsStep();
+      await say("parties of sixty");
+      await waitFor(() => expect(liveStatus()).toBe("Largest party filled from chat"));
+
+      replyWith(patchLine("settings", { advanceBookingDays: "14" }));
+      await say("two weeks ahead");
+
+      await waitFor(() => expect(liveStatus()).toBe("Days ahead filled from chat"));
+      expect(screen.getAllByText("Filled from chat")).toHaveLength(1);
+    });
   });
 
   it("clears a field's mark, and its summary entry, when the owner edits that field", async () => {

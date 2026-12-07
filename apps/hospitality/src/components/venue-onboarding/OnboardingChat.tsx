@@ -66,6 +66,8 @@ interface OnboardingChatProps {
   /** The wizard's current data: patches merge over it and the step's values ride along as `draft`. */
   target: OnboardingPatchTarget;
   onApplied: (patch: AppliedPatch) => void;
+  /** A new reply begins. */
+  onResponseStart: () => void;
   /** The chat steps aside (cost ceiling or a failed stream); the form carries on. */
   onFallback: (reason: FallbackReason) => void;
   /** What the chat just filled, for the summary under it. Empty when nothing is marked. */
@@ -81,6 +83,7 @@ export function OnboardingChat({
   step,
   target,
   onApplied,
+  onResponseStart,
   onFallback,
   filled,
 }: OnboardingChatProps) {
@@ -90,21 +93,28 @@ export function OnboardingChat({
 
   // The stream outlives renders (ChatPanel keeps it in a ref), so it reads the wizard's data and
   // the callbacks as they are when a patch arrives, not as they were when it was built.
-  const latest = useLatest({ target, onApplied, onFallback });
+  const latest = useLatest({ target, onApplied, onResponseStart, onFallback });
 
   const stream = useMemo(
     () =>
       createOnboardingChatStream({
         base: streamNDJSON,
         getTarget: () => latest().target,
+        onResponseStart: () => latest().onResponseStart(),
         onApplied: (patch) => latest().onApplied(patch),
         onFallback: (reason) => latest().onFallback(reason),
         onMalformed: () =>
           reportHandledError(new Error("Malformed onboarding patch"), "onboarding-chat"),
-        describeRejection: (result) =>
-          t("onboarding.chat.rejected", { errors: Object.values(result.errors).join("; ") }),
+        describeRejection: (result) => {
+          const errors = Object.values(result.errors).join("; ");
+          // A refused carried patch (#11223) is about the other step, so name it.
+          if (result.step !== step && (result.step === "hours" || result.step === "settings")) {
+            return t(`onboarding.chat.rejectedCarried.${result.step}`, { errors });
+          }
+          return t("onboarding.chat.rejected", { errors });
+        },
       }),
-    [t, latest]
+    [step, t, latest]
   );
 
   const getAccessToken = useCallback(() => accessToken, [accessToken]);
@@ -144,7 +154,7 @@ export function OnboardingChat({
           <Text variant="caption" color="secondary">
             {filled.map((item) => summarize(item, t)).join(" · ")}
           </Text>
-          {MARKED_STEPS.includes(step) && (
+          {MARKED_STEPS.includes(step) && filled.some((item) => item.step === step) && (
             <Button
               variant="secondary"
               aria-label={t("onboarding.chat.reviewLabel")}

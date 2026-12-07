@@ -13,7 +13,12 @@ import {
   applyFloorPlanPatch,
   floorPlanDraftOf,
 } from "./onboarding-chat-patch-floor-plan.js";
-import { HOURS_FIELDS, applyHoursPatch, hoursDraftOf } from "./onboarding-chat-patch-hours.js";
+import {
+  HOURS_FIELDS,
+  applyHoursPatch,
+  hoursDraftOf,
+  unfinishedHoursErrors,
+} from "./onboarding-chat-patch-hours.js";
 
 /**
  * The gate a chat-proposed form patch passes before it reaches the onboarding wizard (#9381).
@@ -134,6 +139,21 @@ export function applyOnboardingPatch(
   return Object.keys(errors).length === 0
     ? { kind: "applied", step: "settings", data }
     : { kind: "rejected", step: "settings", errors };
+}
+
+/**
+ * A patch for a step the owner is not looking at (#11223). It passes that step's gate like any
+ * other, and carried hours must also leave the card complete: an unfinished draft there would
+ * silently drop the hours from what Launch saves.
+ */
+export function applyCarriedPatch(
+  current: OnboardingPatchTarget,
+  patch: unknown
+): OnboardingPatchResult {
+  const result = applyOnboardingPatch(current, patch);
+  if (result.kind !== "applied" || result.step !== "hours") return result;
+  const errors = unfinishedHoursErrors(result.data);
+  return Object.keys(errors).length === 0 ? result : { kind: "rejected", step: "hours", errors };
 }
 
 /** The target with an applied patch merged in, so a second patch builds on the first. */

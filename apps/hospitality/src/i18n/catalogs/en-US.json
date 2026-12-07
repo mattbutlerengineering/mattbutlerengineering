@@ -155,6 +155,10 @@
       "filledAnnouncement": "{{fields}} filled from chat",
       "fallbackNote": "Let's finish this step with the form.",
       "rejected": "That doesn't fit this step ({{errors}}), so I left your form as it was.",
+      "rejectedCarried": {
+        "hours": "That doesn't fit the Hours step ({{errors}}), so I didn't change that step.",
+        "settings": "That doesn't fit the Settings step ({{errors}}), so I didn't change that step."
+      },
       "tryAgain": "Try chat again",
       "review": "Review",
       "reviewLabel": "Review the fields filled from chat",

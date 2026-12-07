@@ -96,6 +96,17 @@ function weekdayName(weekday: number): string {
   return weekdayLabel(weekday, localeRuntime.i18n.language);
 }
 
+/** Everything the card would still flag, by patch field: empty means the step is complete. */
+export function unfinishedHoursErrors(draft: QuickSetupDraft): Errors {
+  const t = localeRuntime.i18n.t;
+  const errors: Errors = {};
+  for (const issue of validateDraft(draft, { legacyReader: true })) {
+    const key = issue.field === "name" ? "serviceName" : issue.field;
+    errors[key] ??= issueMessage(issue, draft, t, weekdayName);
+  }
+  return errors;
+}
+
 export type HoursPatchResult = { ok: true; draft: QuickSetupDraft } | { ok: false; errors: Errors };
 
 export function applyHoursPatch(

@@ -242,6 +242,7 @@ export function VenueOnboardingPage() {
               step={chatStep}
               target={chat.target}
               onApplied={chat.onApplied}
+              onResponseStart={chat.onResponseStart}
               onFallback={(reason) => chat.onFallback(chatStep, reason)}
               filled={chat.filledItems}
             />

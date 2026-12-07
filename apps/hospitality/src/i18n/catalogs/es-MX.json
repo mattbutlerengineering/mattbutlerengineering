@@ -156,6 +156,10 @@
       "filledAnnouncement": "{{fields}}: completado desde el chat",
       "fallbackNote": "Terminemos este paso con el formulario.",
       "rejected": "Eso no encaja en este paso ({{errors}}), así que dejé tu formulario como estaba.",
+      "rejectedCarried": {
+        "hours": "Eso no encaja en el paso Horario ({{errors}}), así que no cambié ese paso.",
+        "settings": "Eso no encaja en el paso Ajustes ({{errors}}), así que no cambié ese paso."
+      },
       "tryAgain": "Probar el chat otra vez",
       "review": "Revisar",
       "reviewLabel": "Revisar los campos completados desde el chat",

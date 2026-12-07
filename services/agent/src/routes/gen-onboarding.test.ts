@@ -206,6 +206,56 @@ describe("POST /api/gen/onboarding", () => {
     );
   });
 
+  describe("one sentence for both hours and settings (#11223)", () => {
+    const sentence = "60-seat bistro open 5 to 10, Tuesday to Sunday";
+    const patches = {
+      hours: { step: "hours", data: { opens: "17:00", closes: "22:00" } },
+      settings: { step: "settings", data: { maxPartySize: "60" } },
+    };
+
+    it.each([
+      ["hours", "settings"],
+      ["settings", "hours"],
+    ] as const)("on %s, asks one model call for %s too", async (step, other) => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: iter(
+          [patches[step], patches[other]].map((patch, i) => ({
+            type: "tool-result",
+            toolCallId: `t${i}`,
+            toolName: "propose_onboarding_patch",
+            output: { ok: true, patch },
+          }))
+        ),
+      } as never);
+
+      const res = await app.inject({
+        method: "POST",
+        url: URL_,
+        payload: { messages: [{ role: "user", content: sentence }], step, draft: {} },
+      });
+
+      expect(streamText).toHaveBeenCalledTimes(1);
+      const call = vi.mocked(streamText).mock.calls[0]![0] as { instructions: unknown };
+      expect(JSON.stringify(call.instructions)).toContain(`also give values for the ${other} step`);
+      const sent = ndjson(res.body).filter(
+        (l) => (l as { type: string }).type === "onboarding_patch"
+      );
+      expect(sent).toEqual([
+        { type: "onboarding_patch", patch: patches[step] },
+        { type: "onboarding_patch", patch: patches[other] },
+      ]);
+    });
+
+    it.each(["locationTime", "floorPlan"])("asks for no second step on %s", async (step) => {
+      vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
+      await app.inject({ method: "POST", url: URL_, payload: { ...body, step, draft: {} } });
+      const call = vi.mocked(streamText).mock.calls[0]![0] as { instructions: unknown };
+      const prompt = JSON.stringify(call.instructions);
+      expect(prompt).not.toContain("also give values for");
+      expect(prompt).toContain("Call it at most once per turn");
+    });
+  });
+
   it("answers with a form-fallback line, no model call, once the ceiling is hit", async () => {
     addOnboardingSpend("owner-1", 60_000);
     const res = await app.inject({ method: "POST", url: URL_, payload: body });

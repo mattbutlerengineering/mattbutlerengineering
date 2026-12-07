@@ -5,6 +5,12 @@
  * layouts stay with the wizard; only the ids live here.
  */
 
+/**
+ * Chat steps whose facts carry across (#11223): one sentence often gives both, so a request on
+ * one may also patch the other. Every other step takes only its own patch.
+ */
+export const ONBOARDING_CARRY_STEP = { hours: "settings", settings: "hours" } as const;
+
 /** IANA zones the Location & Time step offers. */
 export const OFFERED_TIMEZONES = [
   // Americas
