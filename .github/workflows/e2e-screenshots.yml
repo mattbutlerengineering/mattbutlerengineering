@@ -115,6 +115,29 @@ jobs:
           fi
       - name: Run E2E tests
         env:
+          # This job is the repo's largest single-job line: 569 runner-min/day
+          # over 80 executions in the 7 days to 2026-12-07, 97.6% of it this
+          # one step, which ran `871 tests using 1 worker` for 47.8 minutes
+          # (run 47785241486). It is one job, so its runner minutes ARE its
+          # wall minutes and the worker count is a direct lever.
+          #
+          # Safe to parallelise HERE and only here: this variant runs with no
+          # backend (its dev server answers /api/v1/* with ECONNREFUSED, 95 of
+          # them in that run), so the specs are `page.route`-mocked and share
+          # no database; no spec writes to disk beyond 38 distinct screenshot
+          # paths; `storageState` is written once by the `setup` project and
+          # only read after. The suite's slowest file
+          # (locale-sweep.spec.ts, 9.7m) already declares `mode: "parallel"`
+          # and could not use it at one worker. `fullyParallel` stays false in
+          # the config, so parallelism is at FILE level and tests inside a
+          # spec keep their order.
+          #
+          # 2 is Playwright's own default for a 4-vCPU runner, which is what
+          # `ubuntu-latest` is on a public repo, shared with the dev server.
+          # e2e.yml sets nothing and keeps one worker per shard, because its
+          # three shards each drive a real postgres. Pinned by
+          # scripts/__tests__/e2e-screenshots-workers.test.mjs. Refs #10009.
+          HOSPITALITY_E2E_WORKERS: "2"
           VITE_AUTH_AUTHORITY: https://${{ secrets.E2E_AUTH0_DOMAIN }}
           VITE_AUTH_CLIENT_ID: ${{ secrets.E2E_AUTH0_CLIENT_ID }}
           VITE_AUTH_AUDIENCE: ${{ secrets.E2E_AUTH0_AUDIENCE }}

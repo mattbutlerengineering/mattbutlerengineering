@@ -33,6 +33,12 @@ export default defineConfig({
   ...baseConfig,
   testIgnore: [],
   testMatch: /visual\.spec\.ts$/,
+  // Pinned, not inherited. The base config's `workers` is per-workflow now, so
+  // a future `HOSPITALITY_E2E_WORKERS` set at workflow or job level would
+  // otherwise give this pixel-baseline run two workers against one
+  // `vite preview` — baseline noise against the measured 202-maxDiffPixels
+  // budget below, with nothing to fail. Sibling configs set it the same way.
+  workers: 1,
   snapshotPathTemplate: "{testDir}/screenshots/{arg}{ext}",
   expect: {
     toHaveScreenshot: {
