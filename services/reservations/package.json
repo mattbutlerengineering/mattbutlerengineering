@@ -37,14 +37,14 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@prisma/client-runtime-utils": "^7.10.1",
-    "bullmq": "^6.7.10",
+    "bullmq": "^6.7.12",
     "fastify": "catalog:",
-    "ioredis": "^6.1.0",
-    "jose": "^6.2.18",
+    "ioredis": "^6.1.1",
+    "jose": "^6.2.19",
     "pg": "^8.23.1",
     "resend": "^6.41.0",
     "stripe": "^23.2.0",
-    "twilio": "^6.3.1"
+    "twilio": "^6.4.0"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
