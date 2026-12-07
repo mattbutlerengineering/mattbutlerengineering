@@ -1,5 +1,11 @@
 # @mattbutlerengineering/rialto
 
+## 3.3.0
+
+### Minor Changes
+
+- [#11144](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11144) [`f64b500`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/f64b50077c3f15901e160186ae879412075c8bf2) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ProposalCard takes `editable={false}` to show its fields read-only while keeping Confirm and Cancel.
+
 ## 3.2.8
 
 ### Patch Changes
