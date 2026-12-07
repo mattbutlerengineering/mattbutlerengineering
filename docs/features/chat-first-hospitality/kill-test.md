@@ -14,30 +14,32 @@ Ten location and timezone phrasings run through the route on the `locationTime` 
 - Live run: `gen-onboarding-kill-test.live.test.ts` posts each phrasing through the real route, real tool and real cheap model, with auth, the database and the spend ledger stubbed. Nothing is written anywhere. It is skipped unless `RUN_ONBOARDING_KILL_TEST=1`, so CI never pays for it. A turn that fails to generate (bad key, network) fails the run instead of counting as a rejection, so an outage cannot produce a false "kill".
 - Checked end to end with an invalid key: all ten requests went through the route to the Anthropic API and came back `invalid x-api-key`, and the run failed as designed without reaching a decision.
 
-## Live result: pending (needs a model key)
+## Live result: pass (2026-12-06)
 
-No model key was available in the implementing sandbox, so the cheap model has not answered yet. To run it, from `services/agent`:
+Run in-process from `services/agent` against the Google cheap model (`GEN_PROVIDER=google`), 79 s, auth, database and spend ledger stubbed. To rerun:
 
 ```bash
 RUN_ONBOARDING_KILL_TEST=1 ANTHROPIC_API_KEY=<key> pnpm exec vitest run src/routes/gen-onboarding-kill-test.live.test.ts
 ```
 
-It prints the filled table and the `Wrong or rejected: N of 10. Decision: pass|kill.` line. Paste both below. Set `GEN_PROVIDER=google` and `GEMINI_API_KEY` to grade the Google model instead. One run is about ten cheap-model turns, a few cents at most.
+Set `GEN_PROVIDER=google` and `GEMINI_API_KEY` to grade the Google model, as in this run.
 
-| #   | Phrasing                             | Expected `ianaTimezone` | Expected `currencyCode` | Proposed patch | Outcome |
-| --- | ------------------------------------ | ----------------------- | ----------------------- | -------------- | ------- |
-| 1   | We're in Lisbon                      | Europe/Lisbon           | EUR                     | pending        | pending |
-| 2   | Pacific time, Seattle                | America/Los_Angeles     | USD                     | pending        | pending |
-| 3   | Our restaurant is in Toronto         | America/Toronto         | CAD                     | pending        | pending |
-| 4   | Mexico City, we bill in pesos        | America/Mexico_City     | MXN                     | pending        | pending |
-| 5   | London, UK                           | Europe/London           | GBP                     | pending        | pending |
-| 6   | Central time please (ambiguous)      | America/Chicago         | USD                     | pending        | pending |
-| 7   | Sydney, Australia                    | Australia/Sydney        | AUD                     | pending        | pending |
-| 8   | Montreal, prices in Canadian dollars | America/Toronto         | CAD                     | pending        | pending |
-| 9   | We are in Paris                      | Europe/Paris            | EUR                     | pending        | pending |
-| 10  | Honolulu, Hawaii                     | Pacific/Honolulu        | USD                     | pending        | pending |
+| #   | Phrasing                             | Expected `ianaTimezone` | Expected `currencyCode` | Proposed patch           | Outcome                                    |
+| --- | ------------------------------------ | ----------------------- | ----------------------- | ------------------------ | ------------------------------------------ |
+| 1   | We're in Lisbon                      | Europe/Lisbon           | EUR                     | Europe/Lisbon            | correct                                    |
+| 2   | Pacific time, Seattle                | America/Los_Angeles     | USD                     | America/Los_Angeles      | correct                                    |
+| 3   | Our restaurant is in Toronto         | America/Toronto         | CAD                     | America/Toronto          | correct                                    |
+| 4   | Mexico City, we bill in pesos        | America/Mexico_City     | MXN                     | America/Mexico_City, MXN | correct                                    |
+| 5   | London, UK                           | Europe/London           | GBP                     | Europe/London            | correct                                    |
+| 6   | Central time please (ambiguous)      | America/Chicago         | USD                     | America/Chicago          | correct                                    |
+| 7   | Sydney, Australia                    | Australia/Sydney        | AUD                     | Australia/Sydney         | correct                                    |
+| 8   | Montreal, prices in Canadian dollars | America/Toronto         | CAD                     | (none)                   | rejected (tool call refused by validation) |
+| 9   | We are in Paris                      | Europe/Paris            | EUR                     | Europe/Paris             | correct                                    |
+| 10  | Honolulu, Hawaii                     | Pacific/Honolulu        | USD                     | Pacific/Honolulu         | correct                                    |
 
-Wrong or rejected: pending of 10. Decision: pending.
+Wrong or rejected: 1 of 10. Decision: pass.
+
+Only phrasing 8 failed: the model proposed no valid patch. The model mostly proposed the zone alone; scoring grades the zone only, per the Rule section.
 
 ## Route design (answers #9473's "smallest route design")
 
