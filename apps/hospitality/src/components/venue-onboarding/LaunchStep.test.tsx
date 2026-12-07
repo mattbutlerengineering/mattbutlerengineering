@@ -177,6 +177,18 @@ describe("LaunchStep", () => {
     expect(onCelebrationDone).toHaveBeenCalledOnce();
   });
 
+  it("unfolds the new venue's summary on the celebration (#11273)", async () => {
+    vi.useFakeTimers();
+    renderLaunchStep();
+
+    fireEvent.click(screen.getByText("Launch Venue"));
+    await flushMicrotasks();
+
+    const keepsake = within(screen.getByRole("group", { name: "The Grand Cafe" }));
+    expect(keepsake.getByText("America/New_York")).toBeTruthy();
+    expect(keepsake.getByText(/8 guests/)).toBeTruthy();
+  });
+
   it("offers 'Run a Friday night' on the celebration and hands off to it instead of the timer", async () => {
     vi.useFakeTimers();
     const onRehearse = vi.fn();

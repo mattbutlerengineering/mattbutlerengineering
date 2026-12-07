@@ -1,0 +1,84 @@
+/* ── PaperTear ───────────────────────────────────────────────────────────
+   Two halves with matching zigzag edges that drift apart on mount.
+   Only transform moves.
+   ─────────────────────────────────────────────────────────────────────── */
+
+.paperTear {
+  --papertear-tooth: var(--rialto-space-md);
+  /* Which way the halves lean; mirrored under RTL. */
+  --papertear-dir: 1;
+
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: 24rem;
+  margin-inline: auto;
+  /* Room for the lower half to drop into, so nothing below it is covered. */
+  padding-block-end: var(--rialto-space-md);
+  text-align: center;
+  font-family: var(--rialto-font-sans);
+  color: var(--rialto-text-primary);
+  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--rialto-text-primary) 18%, transparent));
+}
+
+[dir="rtl"] .paperTear:not([dir="ltr"]),
+.paperTear[dir="rtl"] {
+  --papertear-dir: -1;
+}
+
+.upper {
+  composes: sheet from "../../styles/paper.module.css";
+}
+
+.lower {
+  composes: sheet from "../../styles/paper.module.css";
+}
+
+.paperTear .upper,
+.paperTear .lower {
+  box-sizing: border-box;
+  padding: var(--rialto-space-lg);
+  overflow-wrap: anywhere;
+  transition: transform var(--rialto-duration-scene) var(--rialto-ease-precision)
+    var(--rialto-duration-slow);
+}
+
+.paperTear .upper {
+  padding-block-end: calc(var(--rialto-space-lg) + var(--papertear-tooth));
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% /
+    var(--papertear-tooth) 100%;
+}
+
+.paperTear .lower {
+  padding-block-start: calc(var(--rialto-space-lg) + var(--papertear-tooth));
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% /
+    var(--papertear-tooth) 100%;
+}
+
+.paperTear[data-torn="true"] .upper {
+  transform: rotate(calc(var(--papertear-dir) * -1.5deg));
+}
+
+.paperTear[data-torn="true"] .lower {
+  transform: translateY(var(--rialto-space-sm)) rotate(calc(var(--papertear-dir) * 2deg));
+}
+
+/* First appearance: begin whole so the sheet tears on mount. */
+@starting-style {
+  .paperTear[data-torn="true"] .upper,
+  .paperTear[data-torn="true"] .lower {
+    transform: none;
+  }
+}
+
+.paperTear.reduced .upper,
+.paperTear.reduced .lower {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paperTear .upper,
+  .paperTear .lower {
+    transition: none;
+  }
+}

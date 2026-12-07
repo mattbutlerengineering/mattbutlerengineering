@@ -3718,6 +3718,28 @@
       ]
     },
     {
+      "name": "PaperEnvelope",
+      "description": "An envelope whose flap swings open and whose letter slides up out of it.\nFor invitations and other rare reveals.\n\nWhile closed the letter is `inert`; only the `front` is readable.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "front",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Printed on the front pocket of the envelope."
+        },
+        {
+          "name": "open",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Whether the envelope is open with the letter out."
+        }
+      ],
+      "slots": [
+        "children"
+      ]
+    },
+    {
       "name": "PaperFold",
       "description": "A tri-fold sheet of paper — a menu card, an invitation, a booking keepsake.\nThe two side flaps swing open in 3D around their creases, the end flap first.\nIt unfolds once when it first appears and again whenever `open` flips back to\ntrue. For rare reveal moments, not for something a person opens all day.\n\nWhile folded only the `cover` is readable; the three panels are `inert`.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -3751,6 +3773,103 @@
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
           "description": "Panel width preset."
+        }
+      ],
+      "slots": [
+        "children"
+      ]
+    },
+    {
+      "name": "PaperLoader",
+      "description": "An indeterminate loader: a square sheet folds in half, then in quarters, then\nopens flat again. No progress semantics. Under reduced motion it holds still,\nfolded in half.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "aria-label",
+          "type": "string",
+          "required": true,
+          "description": "Accessible name — required because the component renders as role=\"img\"."
+        },
+        {
+          "name": "size",
+          "type": "\"sm\" | \"md\" | \"lg\" | undefined",
+          "required": false,
+          "description": "Sheet size preset."
+        }
+      ],
+      "slots": [
+        "children"
+      ]
+    },
+    {
+      "name": "PaperReceipt",
+      "description": "A receipt that feeds out of a printer slot and ends in a torn edge. For a\nclosing tally and other occasional summaries.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": [
+        "children"
+      ]
+    },
+    {
+      "name": "PaperStamp",
+      "description": "An ink rubber stamp that presses onto the page once, with uneven ink.\nFor a rare verdict such as a confirmed booking, not for everyday status.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "tone",
+          "type": "\"success\" | \"accent\" | \"danger\" | undefined",
+          "required": false,
+          "description": "Ink color."
+        },
+        {
+          "name": "tilt",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Resting rotation in degrees."
+        }
+      ],
+      "slots": [
+        "children"
+      ]
+    },
+    {
+      "name": "PaperTear",
+      "description": "A sheet torn in two along a ragged edge, for a missing page or a broken\nlink. Both halves stay on the page and stay readable.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "lower",
+          "type": "ReactNode",
+          "required": true,
+          "description": "The half below the tear."
+        },
+        {
+          "name": "torn",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Whether the two halves have come apart."
+        }
+      ],
+      "slots": [
+        "children"
+      ]
+    },
+    {
+      "name": "PaperTicket",
+      "description": "A paper ticket with a tear-off stub: a booking keepsake, a place in a queue.\nWhen it first appears the stub tears along the perforation and settles a short\ngap away. The stub never leaves the page and stays readable. For rare moments.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "stub",
+          "type": "ReactNode",
+          "required": true,
+          "description": "The tear-off part below the perforation."
+        },
+        {
+          "name": "torn",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Whether the stub has torn away from the body."
         }
       ],
       "slots": [
@@ -5021,6 +5140,22 @@
           "max": 20,
           "reason": "Step labels share horizontal space"
         }
+      ]
+    },
+    {
+      "name": "StickerPeel",
+      "description": "Presses its child onto the page like a sticker: it lands lifted with a curled\ncorner, then settles flat. Plays once per mount and adds no semantics.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "play",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Whether to play the peel-on when it mounts."
+        }
+      ],
+      "slots": [
+        "children"
       ]
     },
     {

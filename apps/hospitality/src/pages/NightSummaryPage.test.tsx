@@ -21,6 +21,13 @@ vi.mock("../hooks/useLastServiceDate.js", () => ({
   useLastServiceDate: vi.fn(() => lastDay.value),
 }));
 
+vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  PaperReceipt: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="paper-receipt">{children}</div>
+  ),
+}));
+
 import { NightSummaryPage } from "./NightSummaryPage.js";
 
 const summary = (over: Record<string, unknown> = {}) => ({
@@ -62,6 +69,12 @@ describe("NightSummaryPage", () => {
       venueId: "v1",
       date: "2026-11-20",
     });
+  });
+
+  it("prints the figures on a paper receipt (#11298)", async () => {
+    renderPage();
+    const covers = await screen.findByRole("group", { name: "Covers served" });
+    expect(screen.getByTestId("paper-receipt")).toContainElement(covers);
   });
 
   it("shows no dead tile for turned away while it is null", async () => {

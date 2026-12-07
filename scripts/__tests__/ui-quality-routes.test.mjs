@@ -235,9 +235,9 @@ describe("rialto-web adapter", () => {
   const byRoute = Object.fromEntries(rows.map((r) => [r.route, r]));
   const registryRows = rows.filter((r) => /^(components|examples)\/|^dashboard$/.test(r.route));
 
-  it("yields every PAGE_REGISTRY path plus the 18 routeTree leaves (135 today)", () => {
-    expect(registryRows).toHaveLength(117);
-    expect(rows).toHaveLength(117 + 18);
+  it("yields every PAGE_REGISTRY path plus the 18 routeTree leaves (142 today)", () => {
+    expect(registryRows).toHaveLength(124);
+    expect(rows).toHaveLength(124 + 18);
     expect(new Set(rows.map((r) => r.route)).size).toBe(rows.length);
   });
 
@@ -295,7 +295,7 @@ describe("routes.mjs all", () => {
       .trimEnd()
       .split("\n")
       .map((l) => JSON.parse(l));
-    expect(rows).toHaveLength(45 + 12 + 135);
+    expect(rows).toHaveLength(45 + 12 + 142);
     const keys = rows.map((r) => `${r.app}\u0000${r.route}`);
     expect(keys).toEqual([...keys].sort());
     expect([...new Set(rows.map((r) => r.app))]).toEqual([

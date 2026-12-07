@@ -13,22 +13,12 @@
   color: var(--rialto-text-primary);
 }
 
-.details {
-  display: flex;
-  gap: var(--rialto-space-lg);
-  justify-content: center;
-}
-
 .positionCard,
 .waitCard {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--rialto-space-2xs);
-  padding: var(--rialto-space-md) var(--rialto-space-xl);
-  background: var(--rialto-surface-recessed);
-  border-radius: var(--rialto-radius-default);
-  min-width: 7rem;
 }
 
 .positionLabel,

@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Text } from "@mattbutlerengineering/rialto";
+import { PaperTear, Text } from "@mattbutlerengineering/rialto";
 import { PageHeader } from "../components/PageHeader.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import styles from "./NotFoundPage.module.css";
@@ -18,13 +18,20 @@ function GuestNotFound() {
   useDocumentTitle(t("notFound.guestDocumentTitle"));
   return (
     <div className={styles.container}>
-      <PageHeader title={t("notFound.guestTitle")} />
-      <Text variant="body" color="secondary" className={styles.message}>
-        {t("notFound.guestMessage")}
-      </Text>
-      <Link to="/" className={styles.guestLink}>
-        {t("notFound.guestHome")}
-      </Link>
+      <PaperTear
+        lower={
+          <>
+            <Text variant="body" color="secondary" className={styles.message}>
+              {t("notFound.guestMessage")}
+            </Text>
+            <Link to="/" className={styles.guestLink}>
+              {t("notFound.guestHome")}
+            </Link>
+          </>
+        }
+      >
+        <PageHeader title={t("notFound.guestTitle")} />
+      </PaperTear>
     </div>
   );
 }
@@ -34,14 +41,20 @@ export function NotFoundPage({ guest = false }: NotFoundPageProps) {
   if (guest) return <GuestNotFound />;
   return (
     <div className={styles.container}>
-      <PageHeader title="404" />
-      <Text variant="body" color="secondary" className={styles.message}>
-        {t("notFound.message")}
-      </Text>
-
-      <Link to="/timeline" className={styles.primaryLink}>
-        {t("notFound.back")}
-      </Link>
+      <PaperTear
+        lower={
+          <>
+            <Text variant="body" color="secondary" className={styles.message}>
+              {t("notFound.message")}
+            </Text>
+            <Link to="/timeline" className={styles.primaryLink}>
+              {t("notFound.back")}
+            </Link>
+          </>
+        }
+      >
+        <PageHeader title="404" />
+      </PaperTear>
     </div>
   );
 }

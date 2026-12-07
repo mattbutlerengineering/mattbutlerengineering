@@ -38,7 +38,8 @@ describe("e2e-after-ci.yml dispatcher", () => {
   });
 
   it("needs actions: write and nothing else writable", () => {
-    expect(dispatch.permissions).toEqual({ actions: "write" });
+    // pull-requests: read is the stale-head lookup (#11280).
+    expect(dispatch.permissions).toEqual({ actions: "write", "pull-requests": "read" });
     expect(DISPATCHER.permissions).toEqual({});
   });
 

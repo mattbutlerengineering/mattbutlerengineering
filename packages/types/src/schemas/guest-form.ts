@@ -20,9 +20,12 @@ export const AddGuestFormSchema = z
   .object({
     name: z.string().trim().min(1, "Name is required"),
     email: z.string().email("Please enter a valid email address").or(z.literal("")),
+    // At least 7 digits, ignoring formatting characters, so punctuation-heavy input like
+    // "-------1" isn't accepted as a phone number.
     phone: z
       .string()
-      .regex(/^(?=.*\d)[+\d\s\-().]{7,}$/, "Please enter a valid phone number")
+      .regex(/^[+\d\s\-().]*$/, "Please enter a valid phone number")
+      .refine((value) => value.replace(/\D/g, "").length >= 7, "Please enter a valid phone number")
       .or(z.literal("")),
     notes: z.string(),
   })

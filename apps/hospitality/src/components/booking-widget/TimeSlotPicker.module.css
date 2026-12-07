@@ -26,6 +26,10 @@
 
 /* Loading state */
 .loadingContainer {
+  display: grid;
+  place-items: center;
+  /* Holds the height the slot grid will take, so nothing below jumps. */
+  min-block-size: 12rem;
   padding-block: var(--rialto-space-3xl);
 }
 
