@@ -371,13 +371,18 @@ function DashboardLayoutInner() {
 
   if (readiness.loadError) {
     const { detail, raw } = describeApiError(readiness.loadError.error);
+    // The sidebar (and its venue switcher) is not mounted here; without this a
+    // multi-venue user whose selected venue fails is stuck on Retry (#11245).
     return (
-      <ErrorRetryBanner
-        title={t("layout.floorPlansNotLoaded")}
-        error={detail}
-        details={raw}
-        onRetry={readiness.loadError.retry}
-      />
+      <>
+        <VenueSwitcher onNavigate={navigate} />
+        <ErrorRetryBanner
+          title={t("layout.floorPlansNotLoaded")}
+          error={detail}
+          details={raw}
+          onRetry={readiness.loadError.retry}
+        />
+      </>
     );
   }
 
