@@ -44,8 +44,9 @@ import { pickBookingDate } from "./booking-date.js";
 import { hasReadableLiteral, matcherFor } from "./fixtures/locale-sweep-readable.js";
 
 // A third of the suite, so CI's shards would come out 241 and 115 tests if it
-// stayed whole (#8038). Runs still use one worker, so nothing here overlaps;
-// each test stages its own page and module-level values are read-only.
+// stayed whole (#8038). `e2e.yml` runs one worker per shard, but
+// `e2e-screenshots.yml` runs two, so these tests DO overlap there — safe
+// because each test stages its own page and module-level values are read-only.
 test.describe.configure({ mode: "parallel" });
 
 const VENUE_SLUG = "e2e-test-bistro";

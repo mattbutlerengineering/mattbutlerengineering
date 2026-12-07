@@ -15,7 +15,7 @@
 // that has no shared state. These cases are behavioural — they resolve the
 // value the way the config does — because a text-grep guard lets a
 // behaviour-destroying edit through (the #11257 review lesson).
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import config, { resolveE2eWorkers } from "./playwright.config.js";
 
@@ -23,7 +23,24 @@ const KEY = "HOSPITALITY_E2E_WORKERS";
 
 afterEach(() => {
   delete process.env[KEY];
+  vi.unstubAllEnvs();
+  vi.resetModules();
 });
+
+/**
+ * Re-import the config with `HOSPITALITY_E2E_WORKERS` set to `value`, so the
+ * assertion sees what Playwright sees. `workers` is evaluated once at import,
+ * so the module cache has to be dropped first — and for the same reason
+ * `expect(config.workers).toBe(resolveE2eWorkers())` would NOT catch an
+ * unwired config: both sides would be the resolver.
+ */
+async function workersFromConfigWith(value: string | undefined) {
+  vi.resetModules();
+  if (value === undefined) vi.stubEnv(KEY, undefined);
+  else vi.stubEnv(KEY, value);
+  const mod = (await import("./playwright.config.js")) as { default: { workers?: number } };
+  return mod.default.workers;
+}
 
 describe("hospitality E2E worker count (#10009)", () => {
   it("defaults to one worker, so e2e.yml's real-backend shards are unchanged", () => {
@@ -44,6 +61,19 @@ describe("hospitality E2E worker count (#10009)", () => {
       process.env[KEY] = bad;
       expect(resolveE2eWorkers(), `value ${JSON.stringify(bad)}`).toBe(1);
     }
+  });
+
+  it("hands the resolved count to Playwright, not a literal", async () => {
+    // The point of the whole change. Without this, reverting
+    // `workers: resolveE2eWorkers()` to `workers: 1` leaves every other test
+    // here green — the resolver still exists, is still exported, is still
+    // imported by this file, and still names the env var — while the saving
+    // silently evaporates. That is the #11257 lesson applied to the wiring
+    // rather than to the resolver.
+    expect(await workersFromConfigWith("2")).toBe(2);
+    expect(await workersFromConfigWith("3")).toBe(3);
+    expect(await workersFromConfigWith(undefined)).toBe(1);
+    expect(await workersFromConfigWith("nonsense")).toBe(1);
   });
 
   it("keeps parallelism at file level, whatever the worker count", () => {
