@@ -7,8 +7,11 @@
 .paperFold {
   --paperfold-panel: 14rem;
   --paperfold-pad: var(--rialto-space-lg);
-  /* Flips the swing direction when the columns mirror under RTL. */
+  /* Swing direction, and the physical sides that flap origins and crease
+     shading hang from. All flip when the columns mirror under RTL. */
   --paperfold-dir: 1;
+  --paperfold-left: left;
+  --paperfold-right: right;
   --paperfold-grain: color-mix(in srgb, var(--rialto-text-primary) 3%, transparent);
   --paperfold-shade: color-mix(in srgb, var(--rialto-text-primary) 14%, transparent);
 
@@ -22,9 +25,12 @@
   color: var(--rialto-text-primary);
 }
 
-[dir="rtl"] .paperFold,
+/* The only direction switch: an explicit dir on the root beats an ancestor's. */
+[dir="rtl"] .paperFold:not([dir="ltr"]),
 .paperFold[dir="rtl"] {
   --paperfold-dir: -1;
+  --paperfold-left: right;
+  --paperfold-right: left;
 }
 
 .sizeSm {
@@ -69,11 +75,11 @@
 }
 
 .start .face::after {
-  background: linear-gradient(to left, var(--paperfold-shade), transparent 45%);
+  background: linear-gradient(to var(--paperfold-left), var(--paperfold-shade), transparent 45%);
 }
 
 .end .face::after {
-  background: linear-gradient(to right, var(--paperfold-shade), transparent 45%);
+  background: linear-gradient(to var(--paperfold-right), var(--paperfold-shade), transparent 45%);
 }
 
 .center .face::after {
@@ -83,14 +89,6 @@
     transparent 20% 80%,
     var(--paperfold-shade)
   );
-}
-
-[dir="rtl"] .start .face::after {
-  background: linear-gradient(to right, var(--paperfold-shade), transparent 45%);
-}
-
-[dir="rtl"] .end .face::after {
-  background: linear-gradient(to left, var(--paperfold-shade), transparent 45%);
 }
 
 .paperFold[data-open="false"] .face::after {
@@ -111,21 +109,13 @@
 
 .start {
   z-index: 1;
-  transform-origin: right center;
+  transform-origin: var(--paperfold-right) center;
 }
 
 /* The end flap lies on top of the folded stack: first to open, last to close. */
 .end {
   z-index: 2;
-  transform-origin: left center;
-}
-
-[dir="rtl"] .start {
-  transform-origin: left center;
-}
-
-[dir="rtl"] .end {
-  transform-origin: right center;
+  transform-origin: var(--paperfold-left) center;
 }
 
 .flap > .face,
