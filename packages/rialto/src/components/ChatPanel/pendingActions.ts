@@ -42,7 +42,11 @@ export function abandonNote(
     ?.filter(
       ({ value }) => typeof value === "number" || (typeof value === "string" && value !== "")
     )
-    .map(({ label, value }) => `${label}: ${String(value)}`)
+    // A select's value is an id: name it the way staff see it (#11179).
+    .map(({ label, value, options }) => {
+      const shown = options?.find((option) => option.value === value)?.label ?? value;
+      return `${label}: ${String(shown)}`;
+    })
     .join(", ");
   return name ? `${name}. ${note}` : note;
 }

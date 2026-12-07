@@ -379,6 +379,43 @@ describe("useChatStream", () => {
     });
   });
 
+  // #11179: the note rides back to the model, which took a table id in it for a booking id.
+  it("names a select field by its option label, never its raw id, in the cancel note", async () => {
+    const fields = [
+      {
+        field: "tableId",
+        kind: "select",
+        label: "Table",
+        value: "cmwfhla62000t01bl7qay772k",
+        options: [{ value: "cmwfhla62000t01bl7qay772k", label: "L4" }],
+      },
+      { field: "partySize", kind: "partySize", label: "Party", value: 4 },
+    ];
+    vi.mocked(streamNDJSON).mockReturnValueOnce(
+      mockStream([
+        {
+          type: "action_request",
+          actionId: "card-1",
+          toolName: "create_reservation",
+          toolInput: { tableId: "cmwfhla62000t01bl7qay772k", partySize: 4 },
+          fields,
+        },
+      ])
+    );
+
+    const { result } = renderHook(() => useChatStream(createMockProps()));
+    await act(async () => {
+      await result.current.send("book four");
+    });
+    act(() => {
+      result.current.cancelAction("card-1");
+    });
+
+    const note = result.current.messages.at(-1)?.note ?? "";
+    expect(note).toContain("Table: L4");
+    expect(note).not.toContain("cmwfhla62000t01bl7qay772k");
+  });
+
   it("retry after a failed confirm keeps replies about writes that already saved", async () => {
     const field = (name: string) => [{ field: name, kind: "text", label: name, value: "x" }];
     vi.mocked(streamNDJSON)
