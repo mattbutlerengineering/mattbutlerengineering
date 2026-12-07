@@ -80,6 +80,8 @@ const BARREL_COMPONENT_NAMES: readonly BarrelExportName[] = [
   "PaperEnvelope",
   "StickerPeel",
   "PaperLoader",
+  "PaperReceipt",
+  "PaperTear",
   "FileUpload",
   "Heading",
   "Hero",

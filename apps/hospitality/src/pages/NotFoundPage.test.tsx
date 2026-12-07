@@ -1,9 +1,15 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { NotFoundPage } from "./NotFoundPage.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  PaperTear: ({ children, lower }: { children: React.ReactNode; lower: React.ReactNode }) => (
+    <div data-testid="paper-tear">
+      {children}
+      {lower}
+    </div>
+  ),
   Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   Text: ({ children, as }: { children: React.ReactNode; as?: string }) => {
     return as === "h1" ? <h1>{children}</h1> : <p>{children}</p>;
@@ -44,6 +50,20 @@ describe("NotFoundPage", () => {
     expect(link.querySelector("button")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(container.querySelectorAll("a, button, [tabindex]")).toHaveLength(1);
+  });
+
+  it("tears the page for staff and guests, keeping the way out on the sheet (#11298)", () => {
+    for (const guest of [false, true]) {
+      const { unmount } = render(
+        <MemoryRouter>
+          <NotFoundPage guest={guest} />
+        </MemoryRouter>
+      );
+      const sheet = within(screen.getByTestId("paper-tear"));
+      expect(sheet.getByRole("heading")).toBeInTheDocument();
+      expect(sheet.getByRole("link")).toBeInTheDocument();
+      unmount();
+    }
   });
 
   describe("guest variant (#9990)", () => {

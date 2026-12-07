@@ -3802,6 +3802,15 @@
       ]
     },
     {
+      "name": "PaperReceipt",
+      "description": "A receipt that feeds out of a printer slot and ends in a torn edge. For a\nclosing tally and other occasional summaries.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": [
+        "children"
+      ]
+    },
+    {
       "name": "PaperStamp",
       "description": "An ink rubber stamp that presses onto the page once, with uneven ink.\nFor a rare verdict such as a confirmed booking, not for everyday status.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -3817,6 +3826,28 @@
           "type": "number | undefined",
           "required": false,
           "description": "Resting rotation in degrees."
+        }
+      ],
+      "slots": [
+        "children"
+      ]
+    },
+    {
+      "name": "PaperTear",
+      "description": "A sheet torn in two along a ragged edge, for a missing page or a broken\nlink. Both halves stay on the page and stay readable.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "lower",
+          "type": "ReactNode",
+          "required": true,
+          "description": "The half below the tear."
+        },
+        {
+          "name": "torn",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Whether the two halves have come apart."
         }
       ],
       "slots": [

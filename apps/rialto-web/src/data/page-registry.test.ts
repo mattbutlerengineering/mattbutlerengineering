@@ -70,6 +70,8 @@ vi.mock("../pages/data/PaperStampPage.js", () => ({ PaperStampPage: () => null }
 vi.mock("../pages/data/PaperEnvelopePage.js", () => ({ PaperEnvelopePage: () => null }));
 vi.mock("../pages/data/StickerPeelPage.js", () => ({ StickerPeelPage: () => null }));
 vi.mock("../pages/data/PaperLoaderPage.js", () => ({ PaperLoaderPage: () => null }));
+vi.mock("../pages/data/PaperReceiptPage.js", () => ({ PaperReceiptPage: () => null }));
+vi.mock("../pages/data/PaperTearPage.js", () => ({ PaperTearPage: () => null }));
 vi.mock("../pages/data/NeonSignPage.js", () => ({ NeonSignPage: () => null }));
 vi.mock("../pages/data/TapeChartPage.js", () => ({ TapeChartPage: () => null }));
 vi.mock("../pages/data/TreePage.js", () => ({ TreePage: () => null }));

@@ -314,9 +314,17 @@
       "types": "./dist/lib/components/PaperLoader/index.d.ts",
       "import": "./dist/lib/components/PaperLoader/index.js"
     },
+    "./PaperReceipt": {
+      "types": "./dist/lib/components/PaperReceipt/index.d.ts",
+      "import": "./dist/lib/components/PaperReceipt/index.js"
+    },
     "./PaperStamp": {
       "types": "./dist/lib/components/PaperStamp/index.d.ts",
       "import": "./dist/lib/components/PaperStamp/index.js"
+    },
+    "./PaperTear": {
+      "types": "./dist/lib/components/PaperTear/index.d.ts",
+      "import": "./dist/lib/components/PaperTear/index.js"
     },
     "./PaperTicket": {
       "types": "./dist/lib/components/PaperTicket/index.d.ts",
