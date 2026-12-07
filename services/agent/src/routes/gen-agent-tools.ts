@@ -532,7 +532,9 @@ export function createAgentTools(
         if (!venueId) return NO_VENUE;
         log.info({ venueId }, "get_table_status tool called");
         try {
-          const result = await api.tables.list({ venueId, limit: TABLES_LIMIT });
+          // activeOnly: archived plans keep their tables (renamed "(archived)", inactive) so
+          // bookings keep a table; staff and the model must not see them as live.
+          const result = await api.tables.list({ venueId, limit: TABLES_LIMIT, activeOnly: true });
           return { tables: result.data };
         } catch (err) {
           log.error({ err, venueId }, "get_table_status failed");

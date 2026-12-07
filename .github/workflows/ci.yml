@@ -1080,6 +1080,19 @@ jobs:
     # folded into `rest` (3.0 -> ~3.5 min, still under the 7.8 min hospitality
     # leg that sets the path). Split a leg out again only when it becomes the
     # slowest one.
+    #
+    # #11158: reservations folded in on the same rule, and for a sharper
+    # reason — it was not merely small, it was nearly all overhead. Over the
+    # 363 PR `ci.yml` runs of 2026-11-30..12-07 its `Run tests with coverage`
+    # step read 2s at p50 (a turbo cache HIT on 317 of 363 runs; >30s on only
+    # 46) while the job cost 36s at p50. The 33s difference is checkout,
+    # setup-workspace, three cache restores and two artifact uploads, and it
+    # summed to 207 runner-minutes over the window against 114 minutes of real
+    # test work. Folding keeps the work and drops the overhead. Worst case,
+    # assuming turbo overlaps nothing, `rest` goes p50 147 -> 154s and
+    # p90 355 -> 382s, and would newly become the longest leg on 7 of those
+    # 363 runs (1.9%), by at most 90s; hospitality (p90 545s) stays the
+    # wall-setter, well inside ADR-036's 15 min gate.
     name: Test (Node ${{ matrix.node-version }}, ${{ matrix.leg }})
     runs-on: ubuntu-latest
     # Not `typecheck` (#6665): the turbo `^build` cache it reuses is produced
@@ -1097,14 +1110,12 @@ jobs:
         # non-PR events, which let a Node-20-only failure land on main before
         # anyone saw it (#3558) — see #3570 and .claude/rules/gotchas.md.
         node-version: [22]
-        leg: [reservations, hospitality, rest]
+        leg: [hospitality, rest]
         include:
-          - leg: reservations
-            filter: "--filter=@mbe/reservations-service"
           - leg: hospitality
             filter: "--filter=@mbe/hospitality"
           - leg: rest
-            filter: "--filter=!@mbe/reservations-service --filter=!@mbe/hospitality"
+            filter: "--filter=!@mbe/hospitality"
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5

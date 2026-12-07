@@ -6,7 +6,7 @@ import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
 import { PinoInstrumentation } from "@opentelemetry/instrumentation-pino";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics";
-import type { SpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor, type SpanProcessor } from "@opentelemetry/sdk-trace-base";
 import type { IncomingMessage } from "node:http";
 import {
   ATTR_SERVICE_NAME,
@@ -106,9 +106,15 @@ export function initTelemetry(config: OtelConfig): NodeSDK {
     "deploy.author": process.env.DEPLOY_AUTHOR ?? "",
   });
 
+  const traceExporter = plan.exportTraces ? new OTLPTraceExporter() : undefined;
+
   const spanProcessors: SpanProcessor[] = [];
   if (!isDisabled && process.env.LANGFUSE_PUBLIC_KEY) {
     spanProcessors.push(new LangfuseSpanProcessor());
+    // NodeSDK ignores `traceExporter` once `spanProcessors` is supplied
+    // (sdk.js:202), so with Langfuse on the OTLP export must ride in the list
+    // or Grafana loses every trace (#11170).
+    if (traceExporter) spanProcessors.push(new BatchSpanProcessor(traceExporter));
   }
 
   // The empty collections below are load-bearing, and `undefined` is NOT an
@@ -146,7 +152,7 @@ export function initTelemetry(config: OtelConfig): NodeSDK {
   const sdk = new NodeSDK({
     resource,
     ...(omitSpanProcessors ? {} : { spanProcessors }),
-    ...(plan.exportTraces ? { traceExporter: new OTLPTraceExporter() } : {}),
+    ...(omitSpanProcessors && traceExporter ? { traceExporter } : {}),
     metricReaders: plan.exportMetrics
       ? [
           new PeriodicExportingMetricReader({
