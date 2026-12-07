@@ -5,15 +5,40 @@ import { render, screen } from "@testing-library/react";
 import { PaperFold } from "./PaperFold";
 import styles from "./PaperFold.module.css";
 
-/** jsdom applies no CSS module, so match the sheet's mirrored-swing selectors by hand. */
-function swingsMirrored(root: Element) {
+/**
+ * jsdom applies no CSS module, so match the sheet's RTL selectors by hand and
+ * return the declarations of every one that hits the root or something in it.
+ */
+function mirroringDeclarations(root: Element) {
   const css = readFileSync(resolve(__dirname, "PaperFold.module.css"), "utf8");
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g);
+  const elements = [root, ...root.querySelectorAll("*")];
+  const hits = (selector: string) => {
+    const local = selector
+      .trim()
+      .replace(/::[\w-]+$/, "")
+      .replace(/\.([a-zA-Z]\w*)/g, (_, name: string) => `.${styles[name]}`);
+    return elements.some((element) => element.matches(local));
+  };
   return [...rules]
-    .filter(([, , body]) => /--paperfold-dir:\s*-1\s*;/.test(body!))
-    .some(([, selector]) =>
-      root.matches(selector!.trim().replaceAll(".paperFold", `.${styles.paperFold}`))
-    );
+    .filter(([, selectors]) =>
+      selectors!.split(",").some((s) => s.includes('[dir="rtl"]') && hits(s))
+    )
+    .map(([, , body]) => body!.replace(/\s+/g, " ").trim());
+}
+
+const swingsMirrored = (root: Element) =>
+  mirroringDeclarations(root).some((body) => /--paperfold-dir:\s*-1\s*;/.test(body));
+
+function renderInRtl(props: Partial<React.ComponentProps<typeof PaperFold>> = {}) {
+  const { container } = render(
+    <div dir="rtl">
+      <PaperFold start="a" end="b" {...props}>
+        c
+      </PaperFold>
+    </div>
+  );
+  return container.firstElementChild!.firstElementChild!;
 }
 
 const panel = (container: HTMLElement, name: string) =>
@@ -95,14 +120,17 @@ describe("PaperFold", () => {
   });
 
   it("mirrors the swing when dir=rtl is on an ancestor", () => {
-    const { container } = render(
-      <div dir="rtl">
-        <PaperFold start="a" end="b">
-          c
-        </PaperFold>
-      </div>
+    expect(swingsMirrored(renderInRtl())).toBe(true);
+  });
+
+  it("swaps the sides that flap origins and crease shading hang from under rtl", () => {
+    expect(mirroringDeclarations(renderInRtl()).join(" ")).toMatch(
+      /--paperfold-left: right; --paperfold-right: left;/
     );
-    expect(swingsMirrored(container.firstElementChild!.firstElementChild!)).toBe(true);
+  });
+
+  it("lets dir=ltr on its own root beat an rtl ancestor: nothing is mirrored", () => {
+    expect(mirroringDeclarations(renderInRtl({ dir: "ltr" }))).toEqual([]);
   });
 
   it("does not mirror the swing without rtl", () => {
