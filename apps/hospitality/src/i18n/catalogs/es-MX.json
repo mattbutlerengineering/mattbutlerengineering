@@ -551,6 +551,7 @@
       "chat": "Chat"
     },
     "venuesNotLoaded": "No se cargaron los locales.",
+    "floorPlansNotLoaded": "No se cargaron los planos del local.",
     "searchPlaceholder": "Buscar páginas y acciones...",
     "openSidebar": "Abrir barra lateral",
     "closeSidebar": "Cerrar barra lateral",

@@ -369,6 +369,18 @@ function DashboardLayoutInner() {
     );
   }
 
+  if (readiness.loadError) {
+    const { detail, raw } = describeApiError(readiness.loadError.error);
+    return (
+      <ErrorRetryBanner
+        title={t("layout.floorPlansNotLoaded")}
+        error={detail}
+        details={raw}
+        onRetry={readiness.loadError.retry}
+      />
+    );
+  }
+
   if (isLoadingGate) {
     return <LoadingPage />;
   }
