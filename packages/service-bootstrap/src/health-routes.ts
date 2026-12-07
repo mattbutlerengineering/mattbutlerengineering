@@ -153,11 +153,7 @@ const healthRoutesPlugin: FastifyPluginAsync<HealthRoutesOptions> = async (
 
   const healthHandler = async (request: FastifyRequest): Promise<HealthResponse> => {
     const checks: Record<string, { status: string; latency?: number; message?: string }> = {};
-    const { apiVersion, successorVersion, sunsetDate } = request.server as unknown as {
-      apiVersion: string;
-      successorVersion?: string;
-      sunsetDate: string;
-    };
+    const { apiVersion, successorVersion, sunsetDate } = request.server;
 
     // Database ping — latency tracker comes from the fastify decorator set by createServiceApp
     const dbStart = Date.now();
