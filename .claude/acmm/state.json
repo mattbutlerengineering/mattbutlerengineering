@@ -1,5 +1,5 @@
 {
-  "lastRun": "2026-12-06T13:00:01.655Z",
+  "lastRun": "2026-12-07T14:49:30.484Z",
   "currentLevel": 5,
   "checks": {
     "acmm:prereq-test-suite": {
@@ -150,9 +150,9 @@
       "substanceEvidence": null
     },
     "acmm:context-budget": {
-      "passed": true,
-      "evidence": ".claude/rules/gotchas.md contains: Large MCP results land on disk, not in context",
-      "verdict": "pass",
+      "passed": false,
+      "evidence": ".claude/rules/gotchas.md does not contain: Large MCP results land on disk, not in context",
+      "verdict": "not-found",
       "substantive": null,
       "substanceEvidence": null
     },
@@ -172,7 +172,7 @@
     },
     "acmm:evidence-antipatterns": {
       "passed": true,
-      "evidence": "27 distinct issue/PR citations found in gotchas.md",
+      "evidence": "67 distinct issue/PR citations found in gotchas.md and its gotchas-*.md siblings",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -333,7 +333,7 @@
     },
     "acmm:auto-issue-gen": {
       "passed": true,
-      "evidence": "181 automation-labeled issue(s) created in the last 30 days",
+      "evidence": "182 automation-labeled issue(s) created in the last 30 days",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -543,7 +543,7 @@
     },
     "meta:threshold-tuning": {
       "passed": true,
-      "evidence": "37 threshold adjustment(s) in last 30 days",
+      "evidence": "36 threshold adjustment(s) in last 30 days",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -578,7 +578,7 @@
     },
     "meta:audit-freshness": {
       "passed": true,
-      "evidence": "last audit was 0 day(s) ago (within 7-day window)",
+      "evidence": "last audit was 1 day(s) ago (within 7-day window)",
       "verdict": "pass",
       "substantive": null,
       "substanceEvidence": null
@@ -1364,6 +1364,12 @@
       "level": 5,
       "detected": 73,
       "total": 83
+    },
+    {
+      "date": "2026-12-07",
+      "level": 5,
+      "detected": 72,
+      "total": 83
     }
   ],
   "issuesCreated": {
@@ -1380,7 +1386,8 @@
     "acmm:session-continuity": 7480,
     "acmm:ai-fix-workflow": 9163,
     "acmm:github-actions-ai": 9164,
-    "local:code-graph": 9165
+    "local:code-graph": 9165,
+    "acmm:context-budget": 11261
   },
   "levelName": "Semi-Automated",
   "role": "Operator",
@@ -1405,7 +1412,6 @@
     "acmm:pr-review-rubric",
     "acmm:quality-dashboard",
     "acmm:ci-matrix",
-    "acmm:context-budget",
     "acmm:model-tiering",
     "acmm:verify-before-reporting",
     "acmm:evidence-antipatterns",
@@ -1560,7 +1566,7 @@
         "name": "ci-flake-rate",
         "description": "CI flake rate must be below 20%",
         "passed": true,
-        "value": 0.02002002002002002,
+        "value": 0.023023023023023025,
         "threshold": 0.2,
         "direction": "below",
         "strict": true,
@@ -1573,13 +1579,13 @@
         "name": "agent-pr-acceptance",
         "description": "Agent PR acceptance rate must exceed 50%",
         "passed": true,
-        "value": 0.9813519813519813,
+        "value": 0.9634408602150538,
         "threshold": 0.5,
         "direction": "above",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 432
+        "sampleSize": 466
       },
       {
         "level": 5,
@@ -1605,27 +1611,27 @@
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 432
+        "sampleSize": 466
       },
       {
         "level": 6,
         "name": "human-touch-ratio",
         "description": "Human-touch ratio must be below 50% (merged agent PRs requiring non-author commits, 30-day window)",
         "passed": true,
-        "value": 0.004750593824228029,
+        "value": 0.002232142857142857,
         "threshold": 0.5,
         "direction": "below",
         "strict": true,
         "dataAvailable": true,
         "unverifiable": false,
-        "sampleSize": 432
+        "sampleSize": 466
       }
     ],
     "capped": false
   },
   "behavioral": {
     "flake": {
-      "rate_30d": 0.02002002002002002,
+      "rate_30d": 0.023023023023023025,
       "sample_size": 999,
       "flaky_shas": [
         "0833fc00e373e4228ec7ddb88182fc373a006e93",
@@ -1641,8 +1647,11 @@
         "5c4b3eda9eb28306119ff2e30c16b1631774d608",
         "6bdcf30f3c2cbbc6744fbc8ace965e77ffc94b7c",
         "78b57dd3132ef73816c3bde85594614a197c100e",
+        "8f0cc4304f2f2a48429e5d6b8440bf9526e9b920",
         "9d72e22251ecc8c4c73332d171b0e93603c3b0d2",
         "b4639d332127a522d5fea980b9795abfdd6d6d57",
+        "bce1425bc0a2dcce0b061495d794d33fe100b21e",
+        "bd5818ce23afb5af272cdc456d8855f1c7971957",
         "c4bd301d9960e210bbcadb84eb445fb9e0e730ce",
         "ca81f49bd2ace2f5d5ae91b45280d7ca15e5be38",
         "ce046380602235c1399d0f5fce361b8ba51760de",
@@ -1650,167 +1659,167 @@
         "ef45ff7e995a6e0dd66ab0a06108ee2afbe88a51"
       ],
       "insufficient_data": false,
-      "oldest_record_at": "2026-11-20T22:49:33.000Z",
-      "measured_at": "2026-12-06T13:00:01.654Z"
+      "oldest_record_at": "2026-11-22T21:01:51.000Z",
+      "measured_at": "2026-12-07T14:49:30.482Z"
     },
     "agent_pr": {
-      "sample_size": 432,
-      "merged_count": 421,
-      "closed_unmerged_count": 8,
-      "open_count": 3,
-      "acceptance_rate_30d": 0.9813519813519813,
+      "sample_size": 466,
+      "merged_count": 448,
+      "closed_unmerged_count": 17,
+      "open_count": 1,
+      "acceptance_rate_30d": 0.9634408602150538,
       "revert_rate_30d": 0,
       "revert_detection_unavailable_reason": null,
-      "median_time_to_merge_hours": 0.36277777777777775,
-      "human_touch_ratio": 0.004750593824228029,
+      "median_time_to_merge_hours": 0.37625,
+      "human_touch_ratio": 0.002232142857142857,
       "insufficient_data": false,
-      "oldest_record_at": "2026-11-21T22:46:09.000Z",
+      "oldest_record_at": "2026-11-24T20:45:30.000Z",
       "recent_changes": [
         {
-          "number": 11080,
-          "title": "fix(hospitality): floor-plan errors use the house sentence, not the request line (mbe-feature-drain #11079)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11080",
-          "mergedAt": "2026-12-06T10:26:44Z"
+          "number": 11256,
+          "title": "chore(deps): bump stale minimatch/glob pnpm.overrides floors (mbe-auditor)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11256",
+          "mergedAt": "2026-12-07T11:10:37Z"
         },
         {
-          "number": 11071,
-          "title": "feat(agent): field descriptors and stickers for venue settings, profile and floor plan writes",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11071",
-          "mergedAt": "2026-12-06T07:36:51Z"
+          "number": 11254,
+          "title": "fix(rialto): keep uncommitted tag text in a proposal card across chat close and reopen (mbe-feature-drain #11244)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11254",
+          "mergedAt": "2026-12-07T09:36:25Z"
         },
         {
-          "number": 11063,
-          "title": "feat(agent): guest write tools render as proposal and saved cards",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11063",
-          "mergedAt": "2026-12-06T07:35:41Z"
+          "number": 11255,
+          "title": "fix(scripts): count distinct PRs in reviewCoverage (mbe-feature-drain #11231)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11255",
+          "mergedAt": "2026-12-07T09:10:08Z"
         },
         {
-          "number": 11070,
-          "title": "fix(rialto): keep proposal note and saved replies across chat confirm and retry",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11070",
-          "mergedAt": "2026-12-06T07:08:33Z"
+          "number": 11253,
+          "title": "fix(hospitality): keep Settings single-column until the sidebar fits (mbe-feature-drain #11240)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11253",
+          "mergedAt": "2026-12-07T08:57:53Z"
         },
         {
-          "number": 11061,
-          "title": "feat(agent): waitlist proposal cards (chat generative UI 8/11)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11061",
-          "mergedAt": "2026-12-06T06:42:57Z"
+          "number": 11250,
+          "title": "fix(hospitality): hide dashboard stats and list when the load failed (mbe-feature-drain #11239)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11250",
+          "mergedAt": "2026-12-07T08:26:41Z"
         },
         {
-          "number": 11062,
-          "title": "feat(agent): field descriptors and stickers for hours and closure writes",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11062",
-          "mergedAt": "2026-12-06T06:30:12Z"
+          "number": 11251,
+          "title": "fix(hospitality): offer the venue switcher when floor plans fail to load (mbe-feature-drain #11245)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11251",
+          "mergedAt": "2026-12-07T08:20:22Z"
         },
         {
-          "number": 11043,
-          "title": "fix(agent): close gen chat as a clear error, not a silent empty reply",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11043",
-          "mergedAt": "2026-12-06T06:20:15Z"
+          "number": 11249,
+          "title": "fix(hospitality): wrap Timeline header rows across the tablet band (mbe-feature-drain #11238)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11249",
+          "mergedAt": "2026-12-07T07:54:11Z"
         },
         {
-          "number": 11048,
-          "title": "feat(rialto): ChatPanel renders ProposalCard and ResourceCard",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11048",
-          "mergedAt": "2026-12-06T06:07:16Z"
+          "number": 11246,
+          "title": "fix(hospitality): onboarding chat names the step for other-step fills and rejections (mbe-feature-drain #11233)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11246",
+          "mergedAt": "2026-12-07T07:42:07Z"
         },
         {
-          "number": 11058,
-          "title": "fix(hospitality): waitlist accepts party sizes above 8 (mbe-feature-drain #11056)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11058",
-          "mergedAt": "2026-12-06T04:25:58Z"
+          "number": 11243,
+          "title": "fix(hospitality): SSE reconnect on clean close, floor-plans load errors, chat focus trap",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11243",
+          "mergedAt": "2026-12-07T07:41:14Z"
         },
         {
-          "number": 11047,
-          "title": "fix(rialto): announce chat field errors on the control",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11047",
-          "mergedAt": "2026-12-06T02:10:15Z"
+          "number": 11230,
+          "title": "feat(onboarding): one chat sentence fills hours and settings",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11230",
+          "mergedAt": "2026-12-07T06:44:15Z"
         },
         {
-          "number": 11046,
-          "title": "fix(hospitality): walk-in focus follow-ups from the #11036 review",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11046",
-          "mergedAt": "2026-12-06T02:01:19Z"
+          "number": 11229,
+          "title": "fix(scripts): backfill missing telemetry rows before reconciling",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11229",
+          "mergedAt": "2026-12-07T06:44:10Z"
         },
         {
-          "number": 11042,
-          "title": "feat(rialto): chat ProposalCard and ResourceCard",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11042",
-          "mergedAt": "2026-12-06T01:38:18Z"
+          "number": 11225,
+          "title": "feat(agent): check_availability reads the signed-in availability route (mbe-feature-drain #11198)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11225",
+          "mergedAt": "2026-12-07T06:31:51Z"
         },
         {
-          "number": 11039,
-          "title": "fix(hooks): block only commands that run a tool needing node_modules",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11039",
-          "mergedAt": "2026-12-06T01:38:09Z"
+          "number": 11228,
+          "title": "test(reservations): cover reservation:updated and needs-bussing/reserved-soon SSE deltas",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11228",
+          "mergedAt": "2026-12-07T06:29:48Z"
         },
         {
-          "number": 11041,
-          "title": "fix(agent): resolve deferred gen text scrub findings",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11041",
-          "mergedAt": "2026-12-06T01:37:57Z"
+          "number": 11218,
+          "title": "feat(rialto): add PaperFold papercraft tri-fold component",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11218",
+          "mergedAt": "2026-12-07T06:10:01Z"
         },
         {
-          "number": 11024,
-          "title": "fix(hospitality): three availability E2E specs follow the Tonight section and breadcrumbs",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11024",
-          "mergedAt": "2026-12-06T01:06:58Z"
+          "number": 11172,
+          "title": "feat(agent): trace chat turns in Langfuse grouped by conversation (#11168)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11172",
+          "mergedAt": "2026-12-07T06:07:44Z"
         },
         {
-          "number": 11036,
-          "title": "fix: leave walk-in close focus to the page",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11036",
-          "mergedAt": "2026-12-06T01:05:49Z"
+          "number": 11219,
+          "title": "fix(agent): build no modify card for an id that is not a booking (#11213)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11219",
+          "mergedAt": "2026-12-07T06:07:14Z"
         },
         {
-          "number": 11037,
-          "title": "docs: monthly reflection review (2026-12)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11037",
-          "mergedAt": "2026-12-06T01:05:40Z"
+          "number": 11222,
+          "title": "ci(deploy): pass LANGFUSE_BASE_URL to agent-api (#11221)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11222",
+          "mergedAt": "2026-12-07T06:06:03Z"
         },
         {
-          "number": 11029,
-          "title": "feat(rialto): one chat field widget per field kind (mbe-feature-drain #11012)",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11029",
-          "mergedAt": "2026-12-06T01:05:29Z"
+          "number": 11211,
+          "title": "fix(chat): tag occasion and seating separately; pin archived table candidates",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11211",
+          "mergedAt": "2026-12-07T05:18:05Z"
         },
         {
-          "number": 11034,
-          "title": "chore(context): shrink always-loaded gotchas.md",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11034",
-          "mergedAt": "2026-12-05T23:51:54Z"
+          "number": 11210,
+          "title": "fix(agent): pre-pick a fitting table on booking and walk-in cards",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11210",
+          "mergedAt": "2026-12-07T05:13:02Z"
         },
         {
-          "number": 11023,
-          "title": "docs: shrink the implement-queue profile below 15 KB and budget it",
-          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11023",
-          "mergedAt": "2026-12-05T23:36:34Z"
+          "number": 11209,
+          "title": "fix(agent): force a closing text step after panels or an opening sentence (#11183)",
+          "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11209",
+          "mergedAt": "2026-12-07T05:12:00Z"
         }
       ],
-      "measured_at": "2026-12-06T13:00:01.654Z"
+      "measured_at": "2026-12-07T14:49:30.483Z"
     },
     "evals": {
-      "n": 30,
+      "n": 25,
       "passRate": 0.8,
       "medianScore": 1,
-      "medianCostUsd": 0.4122,
+      "medianCostUsd": 0.4115,
       "medianTurns": 10,
       "windowDays": 30,
       "lastRun": "2026-11-28T05:41:11.853Z",
       "perModel": {
         "claude-cli": {
-          "n": 30,
+          "n": 25,
           "passRate": 0.8,
           "medianScore": 1
         }
       },
       "status": "green",
       "freshness": "current",
-      "measured_at": "2026-12-06T13:00:01.654Z"
+      "measured_at": "2026-12-07T14:49:30.483Z"
     },
     "auto_qa_tuning": {
       "history_count": 74,
-      "measured_at": "2026-12-06T13:00:01.654Z"
+      "measured_at": "2026-12-07T14:49:30.483Z"
     }
   },
   "honestAuditNote": "Verified 2026-05-23: Level cap removed. All 3 original concerns addressed: (1) Strategic Dashboard updated with real autonomous activity audit log (PR #1688). (2) Auto-rollback drill mechanism implemented (PR #1678) — trigger with `gh workflow run auto-rollback.yml -f drill=true`. (3) llms.txt integrity fixed — root cause was Node version mismatch + stale api-versioning refs. Substance checks 5/5, behavioral gates all pass (91% acceptance, 0% reverts). Computed level 6."
