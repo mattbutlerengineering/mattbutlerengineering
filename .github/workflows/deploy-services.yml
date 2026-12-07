@@ -266,6 +266,7 @@ jobs:
           SENTRY_DSN_AGENT_API: ${{ secrets.SENTRY_DSN_AGENT_API }}
           LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
           LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
         run: |
           APP_ID=$(doctl apps list --format ID,Spec.Name --no-header | grep mattbutlerengineering-api | awk '{print $1}')
           if [ -z "$APP_ID" ]; then
@@ -330,6 +331,13 @@ jobs:
               (map(select(.key != "LANGFUSE_PUBLIC_KEY" and .key != "LANGFUSE_SECRET_KEY")) +
               [{"key":"LANGFUSE_PUBLIC_KEY","value":strenv(LANGFUSE_PUBLIC_KEY),"type":"SECRET"},
                {"key":"LANGFUSE_SECRET_KEY","value":strenv(LANGFUSE_SECRET_KEY),"type":"SECRET"}])' /tmp/spec.yaml
+          fi
+
+          # Region endpoint for those keys. Unset leaves the SDK's EU default (#11221).
+          if [ -n "${LANGFUSE_BASE_URL}" ]; then
+            yq -i '(.services[] | select(.name == "agent-api").envs) |=
+              (map(select(.key != "LANGFUSE_BASE_URL")) +
+              [{"key":"LANGFUSE_BASE_URL","value":strenv(LANGFUSE_BASE_URL)}])' /tmp/spec.yaml
           fi
 
           echo "Updating app spec with deploy metadata"

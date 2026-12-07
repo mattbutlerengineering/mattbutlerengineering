@@ -26,6 +26,7 @@ const UPSERTED_VALUES = [
   "SENTRY_DSN_AGENT_API",
   "LANGFUSE_PUBLIC_KEY",
   "LANGFUSE_SECRET_KEY",
+  "LANGFUSE_BASE_URL",
 ];
 
 /** Every `yq ...` invocation, from `yq` up to its spec-file argument. */
@@ -38,8 +39,8 @@ describe("deploy-services.yml yq upserts read values with strenv()", () => {
 
   it("finds the yq upserts", () => {
     // 1 deploy-metadata loop + 2 reservations token secrets + 3 per-service DSNs
-    // + 1 agent-api Langfuse keys
-    expect(calls.length).toBe(7);
+    // + 1 agent-api Langfuse keys + 1 agent-api Langfuse base URL
+    expect(calls.length).toBe(8);
   });
 
   it("single-quotes every yq expression", () => {
