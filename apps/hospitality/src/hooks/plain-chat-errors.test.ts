@@ -162,6 +162,20 @@ describe("plainChatErrors", () => {
     );
   });
 
+  // #11483: the table label is usually the full name, so the line adds no noun.
+  it.each([
+    ["en-US", enUS, "Table 1", /table table/i],
+    ["es-MX", esMX, "Mesa 1", /mesa mesa/i],
+    ["fr-CA", frCA, "Table 1", /table table/i],
+  ])("does not double the table noun in %s", (_locale, catalog, name, doubled) => {
+    const { partialSaveMoved, partialSaveConfirmedMoved } = catalog.chat.errors.agent;
+
+    for (const line of [partialSaveMoved, partialSaveConfirmedMoved]) {
+      expect(line.replace("{{table}}", name)).toContain(name);
+      expect(line.replace("{{table}}", name)).not.toMatch(doubled);
+    }
+  });
+
   it.each([undefined, null, "T4", {}, { confirmed: "yes", table: 4 }, { table: "" }])(
     "falls back to the unnamed partial-save line for steps %j",
     async (steps) => {

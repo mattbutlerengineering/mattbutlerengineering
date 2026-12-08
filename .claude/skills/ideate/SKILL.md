@@ -52,14 +52,17 @@ Parse the batch body task-list. Each line is one proposal:
 
 **Partial batch** (fewer than 4 task-list lines: an earlier run stopped part
 way, or the body never posted): repair it before steps 2-5, and never close a
-partial batch.
+partial batch. Past the 28/31-day batch timeout (step 4), skip the top-up: the
+timeout wins, and the batch is force-completed and closed.
 
 1. Add a line for each open `feature-proposal` issue the list is missing.
 2. Still short → run Phase 2 steps 2-4 for the missing number only and add
    those lines.
 3. Update the batch body (`gh issue edit <B> --body-file <path>`) and comment
-   `partial batch: had N of 4, now M`. If M is still under 4, say why in that
-   comment and in the run report; the next run retries.
+   `partial batch: had N of 4, now M`, followed by the URL of each proposal
+   added to the list and its veto window (close it or label it `vetoed` before
+   `createdAt` + 66h; give that time in UTC). If M is still under 4, say why in
+   that comment and in the run report; the next run retries.
 
 ### 2. Honor vetoes
 
@@ -119,7 +122,8 @@ For each decomposed proposal's tracking issue `#T` (open ones only):
 - **Batch timeout:** 28 days after the last proposal was decomposed (fallback:
   31 days after batch `createdAt`) → force-complete: label all remaining open
   children `deferred` (removing `ready`), close remaining tracking issues with
-  a "batch timed out" comment, and proceed.
+  a "batch timed out" comment, and proceed. This closes the batch, partial or
+  not.
 
 ### 5. Close the batch when done
 
@@ -250,7 +254,7 @@ batch ends the run (give Matt the veto window headline).
 | Closed proposal, no `vetoed` label     | back-fill the label (closing IS vetoing)        |
 | Veto arrives after 66h but before flip | veto wins — re-check at flip time               |
 | All proposals vetoed                   | batch completes; re-ideate same run             |
-| Run stopped part way (under 4 lines)   | Partial batch: top up and report, never close   |
+| Run stopped part way (under 4 lines)   | Partial batch: top up; close only on timeout    |
 | Decompose crashes                      | retry-with-resume daily, 3 strikes → `deferred` |
 | Child stuck failed/needs-review 7d     | `deferred`, excluded from completion            |
 | Batch stuck 28d post-decompose         | force-complete with deferral sweep              |

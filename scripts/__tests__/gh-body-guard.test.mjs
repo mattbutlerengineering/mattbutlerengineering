@@ -35,6 +35,14 @@ describe("findLiteralAtBody", () => {
     "/opt/homebrew/bin/gh issue create --body @a.md",
     "url=$(/usr/bin/gh issue create --body @a.md)",
     "./bin/gh api repos/o/r/issues -f body=@a.md",
+    // #11483: backticks run too, and a `case` pattern's `)` does not end `$(`.
+    "url=`gh issue create --body @a.md`",
+    'url="`gh issue create --body @a.md`"',
+    'echo "created `gh pr create -b @a.md` ok"',
+    'echo "$(echo `gh issue comment 1 --body @a.md`)"',
+    'echo "$(case $x in a) gh issue create --body @a.md ;; esac)"',
+    'echo "$(case "$x" in a) true ;; *) gh issue create --body @a.md ;; esac)"',
+    'echo "$(case $x in (a) true ;; esac; gh issue create --body @a.md)"',
   ])("blocks %j", (command) => {
     expect(findLiteralAtBody(command)).toMatch(/^@/);
   });
@@ -61,6 +69,13 @@ describe("findLiteralAtBody", () => {
     'echo "it\'s $(date) (gh issue create --body @a.md)"',
     'url="$(gh issue create --body-file a.md)"',
     "gh -R o/r issue create --body-file a.md",
+    "echo '`gh issue create --body @a.md`'",
+    'echo "\\`gh issue create --body @a.md\\`"',
+    "# `gh issue create --body @a.md`",
+    "git commit -F - <<'EOF'\n`gh issue create --body @x.md`\nEOF",
+    'url="`gh issue create --body-file a.md`"',
+    'echo "$(case $x in a) true ;; esac) (gh issue create --body @a.md)"',
+    'echo "$(echo in case of emergency) (gh issue create --body @a.md)"',
     "pnpm test",
   ])("allows %j", (command) => {
     expect(findLiteralAtBody(command)).toBeNull();

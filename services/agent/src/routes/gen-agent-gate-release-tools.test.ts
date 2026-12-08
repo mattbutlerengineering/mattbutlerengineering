@@ -736,6 +736,24 @@ describe("a partial write keeps the confirmed action spent (#8134)", () => {
     });
   });
 
+  // #11483: a booking already confirmed only moves, so the move is the one saved step.
+  it("seat_reservation: moved only, then the table status write was refused", async () => {
+    const api = lazyApi();
+    api.reservations!.get!.mockResolvedValue({ ...BOOKED, status: "CONFIRMED" });
+    api.tables!.list!.mockResolvedValue({
+      data: [{ id: "t2", tableNumber: "4", status: "AVAILABLE" }],
+    });
+    api.reservations!.update!.mockResolvedValue({ id: "r1" });
+    api.tables!.updateStatus!.mockRejectedValue(problem(409));
+    const call = gated(api, "seat_reservation", { reservationId: "r1", table: "4" });
+
+    const result = (await call()) as Record<string, unknown>;
+
+    expect(result.saved).toBe("Moving it to 4");
+    expect(result.savedSteps).toEqual({ table: "4" });
+    expect(api.reservations!.update).toHaveBeenCalledTimes(1);
+  });
+
   it("seat_waitlist_party: the walk-in was created, then the waitlist row could not be updated", async () => {
     const api = lazyApi();
     api.waitlist!.list!.mockResolvedValue(WAITING);
