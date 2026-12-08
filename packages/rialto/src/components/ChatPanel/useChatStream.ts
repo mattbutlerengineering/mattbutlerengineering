@@ -141,7 +141,9 @@ export interface UseChatStreamReturn {
   send: (content: string) => Promise<void>;
   stop: () => void;
   retry: () => Promise<void>;
-  /** Ends the conversation and starts an empty one. */
+  /** True while a confirmed write awaits its report; New chat waits for it. */
+  isConfirming: boolean;
+  /** Ends the conversation and starts an empty one (not while a confirmed write is in flight). */
   reset: () => void;
   /** Confirms `actionId` (default: `pendingAction`) with any edited `values`. */
   confirmAction: (actionId?: string, values?: Record<string, unknown>) => Promise<void>;
@@ -182,6 +184,9 @@ export function useChatStream({
   const syncedRef = useRef<ChatMessage[] | null>(stored?.messages ?? null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  // A confirmed write in flight: dropping the chat would abort it and lose its report.
+  const confirmingRef = useRef(false);
+  const [isConfirming, setIsConfirming] = useState(false);
   const getAccessTokenRef = useRef(getAccessToken);
   const streamRef = useRef(stream);
   const requestContextRef = useRef(requestContext);
@@ -248,7 +253,7 @@ export function useChatStream({
     return subscribeToConversation(storageKey, storeSource, () => {
       const latest = loadConversation(storageKey);
       // Started over elsewhere: a reply in flight here belongs to the old conversation.
-      if (latest === null) return dropConversation();
+      if (latest === null) return confirmingRef.current ? undefined : dropConversation();
       // Otherwise a reply in flight here wins; its own save follows when it ends.
       if (streamingRef.current) return;
       const next = latest.messages;
@@ -576,17 +581,24 @@ export function useChatStream({
       );
 
       const currentMsgs = messagesRef.current;
-      await streamRequest(
-        {
-          ...entry.context,
-          messages: currentMsgs.map(toWireMessage),
-          // The server executes exactly this toolName + toolInput (its confirmation
-          // gate ignores the model's re-derived input), so send what the user saw.
-          actionConfirm: { actionId: confirmed.actionId, toolName, toolInput },
-        },
-        currentMsgs,
-        confirmed.fields ? watchSave(entry, confirmed, currentMsgs.length) : undefined
-      );
+      confirmingRef.current = true;
+      setIsConfirming(true);
+      try {
+        await streamRequest(
+          {
+            ...entry.context,
+            messages: currentMsgs.map(toWireMessage),
+            // The server executes exactly this toolName + toolInput (its confirmation
+            // gate ignores the model's re-derived input), so send what the user saw.
+            actionConfirm: { actionId: confirmed.actionId, toolName, toolInput },
+          },
+          currentMsgs,
+          confirmed.fields ? watchSave(entry, confirmed, currentMsgs.length) : undefined
+        );
+      } finally {
+        confirmingRef.current = false;
+        setIsConfirming(false);
+      }
     },
     [streamRequest, watchSave]
   );
@@ -614,6 +626,7 @@ export function useChatStream({
   }, [returnQueued]);
 
   const reset = useCallback(() => {
+    if (confirmingRef.current) return;
     dropConversation();
     if (storageKey) clearConversation(storageKey, storeSource);
   }, [dropConversation, storageKey, storeSource]);
@@ -639,6 +652,7 @@ export function useChatStream({
     send,
     stop,
     retry,
+    isConfirming,
     reset,
     confirmAction,
     cancelAction,

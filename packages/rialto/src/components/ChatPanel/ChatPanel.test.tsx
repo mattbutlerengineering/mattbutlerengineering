@@ -16,6 +16,7 @@ const mockCancelAction = vi.fn();
 let mockHookReturn: UseChatStreamReturn = {
   messages: [],
   isStreaming: false,
+  isConfirming: false,
   error: null,
   pendingAction: null,
   proposals: [],
@@ -59,6 +60,7 @@ describe("ChatPanel", () => {
     mockHookReturn = {
       messages: [],
       isStreaming: false,
+      isConfirming: false,
       error: null,
       pendingAction: null,
       proposals: [],
@@ -491,6 +493,7 @@ describe("ChatPanel", () => {
     mockHookReturn = {
       ...mockHookReturn,
       isStreaming: false,
+      isConfirming: false,
       error: new Error("Request failed: Internal Server Error"),
     };
 
