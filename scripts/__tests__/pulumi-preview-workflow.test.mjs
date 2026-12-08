@@ -114,10 +114,20 @@ const stepNamed = (name) => {
   if (!found) throw new Error(`${PREVIEW_PATH} has no step named ${name}`);
   return found;
 };
+/**
+ * The step that produces `apps/gen/dist`, in either spelling: `pnpm build
+ * --filter=@mbe/gen` (turbo-routed) or `pnpm --dir apps/gen build` (gen's own
+ * script). `pulumi-up.yml` moved to the second so its closure can be cached
+ * while the deployed bundle stays off turbo (#10009), and the env parity this
+ * file asserts is a property of whichever step carries the env, not of the
+ * command's spelling. The negative lookahead keeps the closure build
+ * (`--filter '@mbe/gen^...'`) out: it carries no env by design.
+ */
+const GEN_BUILD =
+  /pnpm\s+build\s+--filter[= ]['"]?@mbe\/gen(?![\^\w-])|pnpm\s+--dir\s+apps\/gen\s+build\b/;
+
 const genBuildStep = (source) => {
-  const found = steps(source).find((s) =>
-    (runBody(s) ?? "").includes("pnpm build --filter=@mbe/gen")
-  );
+  const found = steps(source).find((s) => GEN_BUILD.test(runBody(s) ?? ""));
   if (!found) throw new Error("no gen-build step found");
   return found;
 };
