@@ -22,6 +22,19 @@ describe("findLiteralAtBody", () => {
     'gh api repos/o/r/issues -f title=t -f "body=@a.md"',
     "gh api repos/o/r/issues --raw-field body=@a.md",
     "gh api repos/o/r/issues --raw-field=body=@a.md",
+    // #11463: a substitution inside double quotes still runs.
+    'url="$(gh issue create --body @a.md)"',
+    'echo "created $(gh pr create -b @a.md) ok"',
+    'echo "$(gh issue create --title "a (b)" --body "@a.md")"',
+    'echo "$(cd /repo && gh issue comment 1 --body @a.md)"',
+    'echo "$(echo "$(gh issue comment 1 --body @a.md)")"',
+    // #11463: flags before the command group, and `gh` called by path.
+    "gh -R o/r issue create --body @a.md",
+    "gh --repo o/r pr comment 1 -b @a.md",
+    "gh --repo=o/r issue create --body @a.md",
+    "/opt/homebrew/bin/gh issue create --body @a.md",
+    "url=$(/usr/bin/gh issue create --body @a.md)",
+    "./bin/gh api repos/o/r/issues -f body=@a.md",
   ])("blocks %j", (command) => {
     expect(findLiteralAtBody(command)).toMatch(/^@/);
   });
@@ -40,6 +53,14 @@ describe("findLiteralAtBody", () => {
     "grep -rn -- '--body @' .claude",
     "cat > a.md <<'EOF'\ngh issue create --body @x.md\nEOF",
     "git log -b @{u}",
+    // Not substitutions: single-quoted, escaped, commented, or prose in a heredoc.
+    "echo '\"$(gh issue create --body @a.md)\"'",
+    'echo "\\$(gh issue create --body @a.md)"',
+    '# "$(gh issue create --body @a.md)"',
+    "git commit -m \"$(cat <<'EOF'\ngh -R o/r issue create --body @x.md\nEOF\n)\"",
+    'echo "it\'s $(date) (gh issue create --body @a.md)"',
+    'url="$(gh issue create --body-file a.md)"',
+    "gh -R o/r issue create --body-file a.md",
     "pnpm test",
   ])("allows %j", (command) => {
     expect(findLiteralAtBody(command)).toBeNull();
