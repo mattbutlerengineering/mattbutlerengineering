@@ -248,6 +248,38 @@ describe("createGenRunner", () => {
       });
     });
 
+    it("carries saved onto a failed tool_status complete (WO-0078)", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          {
+            type: "tool-result",
+            toolCallId: "call-saved",
+            toolName: "seat_reservation",
+            output: {
+              error: "The arrival was already saved; check the timeline before trying again.",
+              refused: true,
+              saved: "The arrival",
+            },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "seat them" }], {}, async (event) => {
+        events.push(event);
+      });
+
+      expect(events).toContainEqual({
+        type: "tool_status",
+        tool: "seat_reservation",
+        status: "complete",
+        failed: true,
+        saved: "The arrival",
+      });
+    });
+
     it("leaves a successful tool_status complete unflagged", async () => {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([

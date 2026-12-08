@@ -64,6 +64,13 @@ function resultReportsUnsureSave(output: unknown): boolean {
   );
 }
 
+/** What an earlier step of the same write already saved, when the result reports failure. */
+function savedOfResult(output: unknown): string | undefined {
+  if (!resultReportsFailure(output)) return undefined;
+  const { saved } = output as { saved?: unknown };
+  return typeof saved === "string" ? saved : undefined;
+}
+
 /** The per-field errors a write tool's gate returned for invalid edited input, if any. */
 function fieldErrorsOfResult(output: unknown): Record<string, string> | undefined {
   const errors = (output as { fieldErrors?: unknown } | null | undefined)?.fieldErrors;
@@ -87,6 +94,8 @@ export type GenStreamEvent =
       readonly failed?: true;
       /** Set with `failed` when the write's save could not be confirmed: it may have gone through. */
       readonly unsure?: true;
+      /** Set with `failed` when the tool's result names what an earlier step already saved. */
+      readonly saved?: string;
     }
   | {
       /** A validated, client-applied onboarding patch (no server write); `patch` is `{ step, data }`. */
@@ -369,12 +378,14 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
               ...card,
             });
           }
+          const saved = savedOfResult(event.output);
           await onEvent({
             type: "tool_status",
             tool: event.toolName,
             status: "complete",
             ...(resultReportsFailure(event.output) ? { failed: true as const } : {}),
             ...(resultReportsUnsureSave(event.output) ? { unsure: true as const } : {}),
+            ...(saved !== undefined ? { saved } : {}),
           });
         } else if (
           (event.type === "finish-step" || event.type === "finish") &&

@@ -28,7 +28,7 @@ made — check the timeline before trying again."
     `saved: "The arrival"` returning `refused: true`, the existing error
     prose, and `saved: "The arrival"`; existing tests untouched and green.
   - Blocked by: —
-- [ ] **WO-0078 — runner forwards `saved` on the failed write's
+- [x] **WO-0078 — runner forwards `saved` on the failed write's
       `tool_status`** — `services/agent/src/routes/gen-runner.ts`: the
       `tool_status` complete event adds `saved` when the result reports
       failure (`resultReportsFailure`) and `output.saved` is a string;
