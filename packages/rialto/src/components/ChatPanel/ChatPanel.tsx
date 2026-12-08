@@ -17,6 +17,7 @@ import { useChatStream, type ChatStreamFn } from "./useChatStream.js";
 import type { DomainContext } from "./types.js";
 import type { ChatMessageElement, PendingAction } from "./useChatStream.js";
 import { sanitizeElementProps } from "./sanitize.js";
+import { noteText } from "./noteText.js";
 import styles from "./ChatPanel.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
@@ -177,7 +178,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   },
   ref
 ) {
-  const { messages: t } = useRialtoLocale();
+  const { messages: t, locale } = useRialtoLocale();
   const [inputValue, setInputValue] = useState("");
   // A queued message that was not sent goes back above anything typed since.
   const handleQueueReturned = useCallback((content: string) => {
@@ -356,7 +357,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                 ) : (
                   <span className={styles.messageText}>{msg.content}</span>
                 ))}
-              {msg.note && <span className={styles.messageNote}>{msg.note}</span>}
+              {msg.note && <span className={styles.messageNote}>{noteText(msg.note, locale)}</span>}
               {msg.elements && msg.elements.length > 0 && (
                 <div className={styles.elements} data-testid="chat-elements">
                   {renderElements(msg.elements, registry)}
