@@ -6,6 +6,7 @@ import {
   useEffect,
   useRef,
   type KeyboardEvent,
+  type WheelEvent,
   type ReactNode,
 } from "react";
 import { MessageMarkdown } from "./MessageMarkdown.js";
@@ -89,6 +90,9 @@ export interface ActionDescription {
   title: string;
   details: ReadonlyArray<{ label: string; value: string }>;
 }
+
+/** How close to the end of the log still counts as reading along. */
+const FOLLOW_SLACK_PX = 24;
 
 function sentenceCase(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -207,10 +211,37 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const messagesRef = useRef<HTMLDivElement>(null);
   const { reduced } = useMotionPreset();
 
+  // The log follows the reply only while staff are at its end: scrolling up to read stops that.
+  const followingRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
+  const handleScroll = useCallback(() => {
+    const log = messagesRef.current;
+    if (!log) return;
+    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < FOLLOW_SLACK_PX;
+    // Only an upward move stops following: a smooth scroll to the end passes through the middle.
+    if (atEnd || log.scrollTop < lastScrollTopRef.current) followingRef.current = atEnd;
+    lastScrollTopRef.current = log.scrollTop;
+  }, []);
+  // The wheel arrives before the scroll it causes, and a streaming reply moves the end in
+  // between: go by where the wheel is heading.
+  const handleWheel = useCallback((e: WheelEvent<HTMLDivElement>) => {
+    const log = e.currentTarget;
+    const toEnd = log.scrollHeight - log.scrollTop - log.clientHeight;
+    if (e.deltaY < 0 && log.scrollTop > 0) followingRef.current = false;
+    else if (e.deltaY > 0 && toEnd - e.deltaY < FOLLOW_SLACK_PX) followingRef.current = true;
+  }, []);
+  // A reopened drawer starts at the end again.
+  useEffect(() => {
+    followingRef.current = true;
+  }, [open]);
+
   // Keep the newest message in view as replies stream in.
   useEffect(() => {
+    if (!followingRef.current) return;
     const log = messagesRef.current;
-    log?.scrollTo?.({ top: log.scrollHeight, behavior: reduced ? "auto" : "smooth" });
+    // A smooth scroll per chunk would keep overriding the reader's own scrolling.
+    const behavior = reduced || isStreaming ? "auto" : "smooth";
+    log?.scrollTo?.({ top: log.scrollHeight, behavior });
   }, [
     messages,
     activeTool,
@@ -220,6 +251,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     queued,
     error,
     reduced,
+    isStreaming,
     open,
   ]);
 
@@ -230,6 +262,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     const trimmed = inputValue.trim();
     if (!trimmed) return;
     setInputValue("");
+    followingRef.current = true;
     // Mid-stream, send() queues the message until the reply in flight finishes.
     void send(trimmed);
   }, [inputValue, send]);
@@ -263,7 +296,14 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           </button>
         </div>
       )}
-      <div ref={messagesRef} className={styles.messages} role="log" aria-live="polite">
+      <div
+        ref={messagesRef}
+        className={styles.messages}
+        role="log"
+        aria-live="polite"
+        onScroll={handleScroll}
+        onWheel={handleWheel}
+      >
         {showSuggestions && (
           <div className={styles.suggestions} role="group" aria-label={t.chatSuggestions}>
             {suggestions!.map((suggestion) => (
@@ -271,7 +311,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                 key={suggestion}
                 type="button"
                 className={styles.suggestion}
-                onClick={() => send(suggestion)}
+                onClick={() => {
+                  followingRef.current = true;
+                  void send(suggestion);
+                }}
               >
                 {suggestion}
               </button>
