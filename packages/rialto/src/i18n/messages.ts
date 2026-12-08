@@ -235,6 +235,10 @@ export interface RialtoMessages {
   readonly send: string;
   /** ChatPanel button that stops a streaming reply. */
   readonly stop: string;
+  /** ChatPanel button that ends the conversation and starts an empty one. */
+  readonly newChat: string;
+  /** ChatPanel note under a message that waits for the reply in flight to finish. */
+  readonly chatQueued: string;
   /** ChatPanel accessible name for the starter-suggestion group. */
   readonly chatSuggestions: string;
   /** ChatPanel note under a reply whose proposed action the user cancelled. */
@@ -415,6 +419,8 @@ export const enUS: RialtoMessages = {
   chatPlaceholder: "Ask about availability, reservations...",
   send: "Send",
   stop: "Stop",
+  newChat: "New chat",
+  chatQueued: "Sends when the reply finishes",
   chatSuggestions: "Suggested questions",
   actionCancelled: "Cancelled. Nothing was changed.",
   actionNotSaved: "Couldn’t confirm the save. Check before trying again.",

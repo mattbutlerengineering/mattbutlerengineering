@@ -39,4 +39,10 @@ describe("SignOutPage", () => {
     expect(status.textContent).not.toBe("Ending your session with Identity");
     expect(screen.getByTestId("sign-out-page")).toBeInTheDocument();
   });
+
+  it("removes kept chat conversations, which hold guest details", () => {
+    sessionStorage.setItem("mbe-hospitality-chat:auth0|u1:v1", "{}");
+    render(<SignOutPage />);
+    expect(sessionStorage.getItem("mbe-hospitality-chat:auth0|u1:v1")).toBeNull();
+  });
 });

@@ -88,6 +88,8 @@ export const frCA: RialtoMessages = {
   chatPlaceholder: "Posez une question sur les disponibilités, les réservations...",
   send: "Envoyer",
   stop: "Arrêter",
+  newChat: "Nouvelle conversation",
+  chatQueued: "Sera envoyé à la fin de la réponse",
   chatSuggestions: "Questions suggérées",
   actionCancelled: "Annulé. Rien n’a été modifié.",
   actionNotSaved: "Impossible de confirmer l’enregistrement. Vérifiez avant de réessayer.",

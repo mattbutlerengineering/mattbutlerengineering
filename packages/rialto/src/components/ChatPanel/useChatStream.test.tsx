@@ -778,4 +778,353 @@ describe("useChatStream", () => {
     });
     expect(result.current.activeTool).toBeNull();
   });
+  describe("a message sent while a reply streams", () => {
+    /** A stream that yields `first`, waits for `release()`, then yields `rest`. */
+    function gatedStream<T>(first: T, rest: T[] = []) {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      async function* lines(): AsyncGenerator<T> {
+        yield first;
+        await gate;
+        yield* rest;
+      }
+      return { lines: lines(), release };
+    }
+
+    function wireMessagesOfCall(index: number): { role: string; content: string }[] {
+      const body = vi.mocked(streamNDJSON).mock.calls[index]![0].body as {
+        messages: { role: string; content: string }[];
+      };
+      return body.messages;
+    }
+
+    it("is queued, then sent with the whole reply once it finishes", async () => {
+      const gated = gatedStream({ type: "text", content: "Six " }, [
+        { type: "text", content: "tables." },
+      ]);
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(gated.lines)
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Two are free." }]));
+      const { result } = renderHook(() => useChatStream(createMockProps()));
+
+      let first!: Promise<void>;
+      await act(async () => {
+        first = result.current.send("how many tables?");
+        await Promise.resolve();
+      });
+      await act(async () => {
+        await result.current.send("and how many are free?");
+      });
+
+      expect(result.current.queued).toBe("and how many are free?");
+      expect(streamNDJSON).toHaveBeenCalledTimes(1);
+      expect(result.current.isStreaming).toBe(true);
+
+      await act(async () => {
+        gated.release();
+        await first;
+      });
+
+      expect(result.current.queued).toBeNull();
+      expect(streamNDJSON).toHaveBeenCalledTimes(2);
+      expect(wireMessagesOfCall(1)).toEqual([
+        { role: "user", content: "how many tables?" },
+        { role: "assistant", content: "Six tables." },
+        { role: "user", content: "and how many are free?" },
+      ]);
+      expect(result.current.messages.at(-1)).toMatchObject({ content: "Two are free." });
+    });
+
+    it("is handed back, not sent, when the reply ends on a proposed write", async () => {
+      const gated = gatedStream({ type: "text", content: "Seat them?" }, [
+        { type: "action_request", actionId: "a1", toolName: "seat_walk_in", toolInput: {} },
+      ]);
+      vi.mocked(streamNDJSON).mockReturnValueOnce(gated.lines);
+      const onQueueReturned = vi.fn();
+      const { result } = renderHook(() => useChatStream({ ...createMockProps(), onQueueReturned }));
+
+      let first!: Promise<void>;
+      await act(async () => {
+        first = result.current.send("walk-in for 2");
+        await Promise.resolve();
+      });
+      await act(async () => {
+        await result.current.send("what about table 4?");
+      });
+      await act(async () => {
+        gated.release();
+        await first;
+      });
+
+      expect(streamNDJSON).toHaveBeenCalledTimes(1);
+      expect(result.current.pendingAction?.actionId).toBe("a1");
+      expect(result.current.queued).toBeNull();
+      expect(onQueueReturned).toHaveBeenCalledWith("what about table 4?");
+    });
+
+    it("is handed back when the user stops the reply", async () => {
+      const gated = gatedStream({ type: "text", content: "Let me" });
+      vi.mocked(streamNDJSON).mockReturnValueOnce(gated.lines);
+      const onQueueReturned = vi.fn();
+      const { result } = renderHook(() => useChatStream({ ...createMockProps(), onQueueReturned }));
+
+      await act(async () => {
+        void result.current.send("tonight?");
+        await Promise.resolve();
+      });
+      await act(async () => {
+        await result.current.send("never mind");
+      });
+      act(() => {
+        result.current.stop();
+      });
+
+      expect(result.current.queued).toBeNull();
+      expect(onQueueReturned).toHaveBeenCalledWith("never mind");
+      expect(streamNDJSON).toHaveBeenCalledTimes(1);
+    });
+
+    it("joins a second queued message onto the first", async () => {
+      const gated = gatedStream({ type: "text", content: "One moment." });
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(gated.lines)
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "ok" }]));
+      const { result } = renderHook(() => useChatStream(createMockProps()));
+
+      let first!: Promise<void>;
+      await act(async () => {
+        first = result.current.send("tonight?");
+        await Promise.resolve();
+      });
+      await act(async () => {
+        await result.current.send("party of 4");
+        await result.current.send("at 7pm");
+      });
+      expect(result.current.queued).toBe("party of 4\nat 7pm");
+
+      await act(async () => {
+        gated.release();
+        await first;
+      });
+      expect(wireMessagesOfCall(1).at(-1)).toEqual({ role: "user", content: "party of 4\nat 7pm" });
+    });
+  });
+  describe("with a storageKey", () => {
+    const KEY = "chat:test";
+
+    beforeEach(() => {
+      sessionStorage.clear();
+    });
+
+    it("restores the conversation and its id after a remount", async () => {
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Two bookings." }]))
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Yes." }]));
+      const first = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await first.result.current.send("tonight?");
+      });
+      first.unmount();
+
+      const second = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      expect(second.result.current.messages).toEqual([
+        { role: "user", content: "tonight?" },
+        { role: "assistant", content: "Two bookings." },
+      ]);
+
+      await act(async () => {
+        await second.result.current.send("any VIPs?");
+      });
+      expect(conversationIdOfCall(1)).toBe(conversationIdOfCall(0));
+    });
+
+    it("does not keep a turn that never got a reply", async () => {
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Two bookings." }]))
+        .mockReturnValueOnce(erroringStream(new Error("offline")));
+      const first = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await first.result.current.send("tonight?");
+      });
+      await act(async () => {
+        await first.result.current.send("any VIPs?");
+      });
+      first.unmount();
+
+      const second = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      expect(second.result.current.messages.map((m) => m.content)).toEqual([
+        "tonight?",
+        "Two bookings.",
+      ]);
+    });
+
+    it("shows a turn finished in one mounted chat in another with the same key", async () => {
+      vi.mocked(streamNDJSON).mockReturnValueOnce(
+        mockStream([{ type: "text", content: "Two bookings." }])
+      );
+      const drawer = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      const page = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+
+      await act(async () => {
+        await page.result.current.send("tonight?");
+      });
+
+      expect(drawer.result.current.messages.map((m) => m.content)).toEqual([
+        "tonight?",
+        "Two bookings.",
+      ]);
+    });
+
+    it("reset starts an empty conversation with a new id, here and in storage", async () => {
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Two bookings." }]))
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Hello." }]));
+      const { result, unmount } = renderHook(() =>
+        useChatStream({ ...createMockProps(), storageKey: KEY })
+      );
+      await act(async () => {
+        await result.current.send("tonight?");
+      });
+
+      act(() => {
+        result.current.reset();
+      });
+      expect(result.current.messages).toEqual([]);
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+
+      await act(async () => {
+        await result.current.send("hi");
+      });
+      expect(conversationIdOfCall(1)).not.toBe(conversationIdOfCall(0));
+      unmount();
+    });
+
+    it("keeps a finished turn while the message queued behind it still streams", async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      async function* held(content: string): AsyncGenerator<{ type: string; content: string }> {
+        await gate;
+        yield { type: "text", content };
+      }
+      async function* never(): AsyncGenerator<{ type: string; content: string }> {
+        await new Promise(() => {});
+        yield { type: "text", content: "never sent" };
+      }
+      vi.mocked(streamNDJSON).mockReturnValueOnce(held("Six tables.")).mockReturnValueOnce(never());
+      const { result, unmount } = renderHook(() =>
+        useChatStream({ ...createMockProps(), storageKey: KEY })
+      );
+
+      await act(async () => {
+        void result.current.send("how many tables?");
+        await Promise.resolve();
+      });
+      await act(async () => {
+        await result.current.send("and free?");
+      });
+      await act(async () => {
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      unmount();
+
+      const reloaded = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      expect(reloaded.result.current.messages.map((m) => m.content)).toEqual([
+        "how many tables?",
+        "Six tables.",
+      ]);
+    });
+
+    /** Yields `lines`, then waits; `end()` finishes it, `abort()` fails it like a transport. */
+    function heldStream(lines: Record<string, unknown>[]) {
+      let end!: () => void;
+      let abort!: () => void;
+      const gate = new Promise<void>((resolve, reject) => {
+        end = resolve;
+        abort = () => reject(new DOMException("aborted", "AbortError"));
+      });
+      async function* stream(): AsyncGenerator<Record<string, unknown>> {
+        yield* lines;
+        await gate;
+      }
+      return { stream: stream(), end, abort };
+    }
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    it("New chat during a reply that has only proposed a write keeps nothing", async () => {
+      const held = heldStream([
+        { type: "action_request", actionId: "a1", toolName: "create_reservation", toolInput: {} },
+      ]);
+      vi.mocked(streamNDJSON).mockReturnValueOnce(held.stream);
+      const { result } = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        void result.current.send("book Jane Doe");
+        await tick();
+      });
+      await act(async () => {
+        result.current.reset();
+        held.abort();
+        await tick();
+      });
+
+      expect(result.current.messages).toEqual([]);
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+    });
+
+    it("neither sends nor stores a queued message after the chat unmounts", async () => {
+      const held = heldStream([{ type: "text", content: "Six tables." }]);
+      vi.mocked(streamNDJSON).mockReturnValueOnce(held.stream);
+      const { result, unmount } = renderHook(() =>
+        useChatStream({ ...createMockProps(), storageKey: KEY })
+      );
+      await act(async () => {
+        void result.current.send("how many tables?");
+        await tick();
+      });
+      await act(async () => {
+        await result.current.send("and free?");
+      });
+      unmount();
+      await act(async () => {
+        held.end();
+        await tick();
+      });
+
+      expect(streamNDJSON).toHaveBeenCalledTimes(1);
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+    });
+
+    it("New chat in one panel ends the reply another panel is still streaming", async () => {
+      const held = heldStream([{ type: "text", content: "Two bookings." }]);
+      vi.mocked(streamNDJSON).mockReturnValueOnce(held.stream);
+      const drawer = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      const page = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        void drawer.result.current.send("tonight?");
+        await tick();
+      });
+      await act(async () => {
+        page.result.current.reset();
+        held.end();
+        await tick();
+      });
+
+      expect(drawer.result.current.messages).toEqual([]);
+      expect(drawer.result.current.isStreaming).toBe(false);
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+    });
+
+    it("stores nothing without a storageKey", async () => {
+      vi.mocked(streamNDJSON).mockReturnValueOnce(mockStream([{ type: "text", content: "ok" }]));
+      const { result } = renderHook(() => useChatStream(createMockProps()));
+      await act(async () => {
+        await result.current.send("hi");
+      });
+      expect(sessionStorage.length).toBe(0);
+    });
+  });
 });
