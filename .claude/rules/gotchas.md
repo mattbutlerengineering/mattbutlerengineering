@@ -21,6 +21,7 @@
 
 - Run `pnpm` from inside a package directory: turbo filter errors at the monorepo root for `test`/`typecheck`/`build`.
 - Parallel `Bash` calls don't share `cd` state: use absolute paths or `pnpm --dir <abs-path>`.
+- **Bound large reads; they stay in context** (#11364): `git diff --stat` before a diff, Read not `cat`, cap logs; send multi-item loops and RemoteTrigger dumps to a subagent.
 - **Worktree agents must run `pnpm bootstrap:worktree` first** (frozen install + missing workspace `dist/`; no-op when done). `isolation: "worktree"` has no `node_modules`; #1 recurring CI failure. `implement-queue-worker` step 0.
 - **Worktree-isolated subagents' Bash has an isolation classifier** rejecting heredocs, compound commands and ambiguous `git`/`gh`/`sed` forms: Write/Edit for file content, one simple command per call, absolute paths, `gh` with `--repo` (`gotchas-worker-shell.md`).
 - `update-branch` drift, stale `agent-core/dist`, `pnpm exec mbe`, orphaned CLI commands, worktree reaping → `gotchas-ci-merge.md`, `gotchas-typecheck-build.md`, `gotchas-worker-shell.md`.

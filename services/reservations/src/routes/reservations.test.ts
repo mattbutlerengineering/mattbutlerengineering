@@ -2145,9 +2145,38 @@ describe("Reservation Routes", () => {
 // — the same pattern used by guests.test.ts's "staff authorization" suite.
 describe("GET /v1/reservations — guestId venue resolution (#4865)", () => {
   let app: FastifyInstance;
+  // Each test below only varies this callback, so the app (and its ~30
+  // registered route plugins) is built once in beforeAll and every test
+  // swaps the lookup this indirection forwards to, instead of paying a full
+  // cold buildApp() per test (#11356: this block alone cost ~800ms/run).
+  let currentLookup: VenueMembershipLookup = () => Promise.resolve(false);
   const originalEnv = process.env;
   const LIST_PATH = "/api/v1/reservations";
   const listUrl = (query: string): string => (query ? `${LIST_PATH}?${query}` : LIST_PATH);
+
+  beforeAll(async () => {
+    process.env = {
+      ...originalEnv,
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+    };
+    app = await buildApp({
+      services: {
+        reservationService,
+        guestService,
+        venueService,
+        depositService: injectedDeposits,
+      },
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => currentLookup(sub, venueId),
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
 
   beforeEach(() => {
     // Prior suites queue mockResolvedValueOnce payloads that the auth bypass
@@ -2156,32 +2185,15 @@ describe("GET /v1/reservations — guestId venue resolution (#4865)", () => {
     vi.mocked(jwtVerify).mockReset();
   });
 
-  afterEach(async () => {
-    await app?.close();
+  afterEach(() => {
     vi.clearAllMocks();
     vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
     vi.mocked(guestService.getById).mockReset();
-    process.env = originalEnv;
   });
 
-  async function buildAppWithMembership(lookup: VenueMembershipLookup): Promise<FastifyInstance> {
-    process.env = {
-      ...originalEnv,
-      AUTH_AUTHORITY: "https://test.auth0.com",
-      AUTH_AUDIENCE: "https://api.example.com",
-    };
-    const built = await buildApp({
-      services: {
-        reservationService,
-        guestService,
-        venueService,
-        depositService: injectedDeposits,
-      },
-      logger: false,
-      venueMembershipLookup: lookup,
-    });
-    await built.ready();
-    return built;
+  function buildAppWithMembership(lookup: VenueMembershipLookup): FastifyInstance {
+    currentLookup = lookup;
+    return app;
   }
 
   function asOperator(): void {
@@ -2376,24 +2388,17 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
     venueId: "venue-123",
   };
 
-  beforeEach(() => {
-    vi.mocked(jwtVerify).mockReset();
-  });
+  // Each test only varies the membership lookup, so the app is built once and
+  // every test swaps the callback this indirection forwards to (#11354).
+  let currentLookup: VenueMembershipLookup = () => Promise.resolve(false);
 
-  afterEach(async () => {
-    await app?.close();
-    expect(guestService.findOrCreate).not.toHaveBeenCalled();
-    vi.clearAllMocks();
-    process.env = originalEnv;
-  });
-
-  async function buildAppWithMembership(lookup: VenueMembershipLookup): Promise<FastifyInstance> {
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
-    const built = await buildApp({
+    app = await buildApp({
       services: {
         reservationService,
         guestService,
@@ -2401,10 +2406,28 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
         depositService: injectedDeposits,
       },
       logger: false,
-      venueMembershipLookup: lookup,
+      venueMembershipLookup: (sub, venueId) => currentLookup(sub, venueId),
     });
-    await built.ready();
-    return built;
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  beforeEach(() => {
+    vi.mocked(jwtVerify).mockReset();
+  });
+
+  afterEach(() => {
+    expect(guestService.findOrCreate).not.toHaveBeenCalled();
+    vi.clearAllMocks();
+  });
+
+  function buildAppWithMembership(lookup: VenueMembershipLookup): FastifyInstance {
+    currentLookup = lookup;
+    return app;
   }
 
   function signInAsStaff(sub = "auth0|operator-A") {
@@ -2419,7 +2442,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
 
   it("(a) anonymous caller → 401 problem, nothing created, still rate-limited", async () => {
     const lookup = memberOf("venue-123");
-    app = await buildAppWithMembership(lookup);
+    app = buildAppWithMembership(lookup);
 
     const response = await app.inject({
       method: "POST",
@@ -2438,7 +2461,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
   });
 
   it("anonymous caller without guestId → 401, nothing created", async () => {
-    app = await buildAppWithMembership(memberOf("venue-123"));
+    app = buildAppWithMembership(memberOf("venue-123"));
 
     const response = await app.inject({
       method: "POST",
@@ -2453,7 +2476,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
   it("(b) authenticated non-member supplying guestId → 403", async () => {
     signInAsStaff();
     const lookup = memberOf("venue-elsewhere");
-    app = await buildAppWithMembership(lookup);
+    app = buildAppWithMembership(lookup);
 
     const response = await app.inject({
       method: "POST",
@@ -2479,7 +2502,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
       success: true,
       reservation: createMockReservation({ guestId: "gst_1" }),
     });
-    app = await buildAppWithMembership(lookup);
+    app = buildAppWithMembership(lookup);
 
     const response = await app.inject({
       method: "POST",
@@ -2505,7 +2528,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
       id: "gst_1",
       venueId: "venue-other",
     } as never);
-    app = await buildAppWithMembership(memberOf("venue-123"));
+    app = buildAppWithMembership(memberOf("venue-123"));
 
     const response = await app.inject({
       method: "POST",
@@ -2532,7 +2555,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
       success: true,
       reservation: createMockReservation({ guestId: "gst_match" }),
     });
-    app = await buildAppWithMembership(memberOf("venue-123"));
+    app = buildAppWithMembership(memberOf("venue-123"));
 
     const response = await app.inject({
       method: "POST",
@@ -2567,7 +2590,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
       success: true,
       reservation: createMockReservation({ guestId: "gst_new" }),
     });
-    app = await buildAppWithMembership(memberOf("venue-123"));
+    app = buildAppWithMembership(memberOf("venue-123"));
 
     const response = await app.inject({
       method: "POST",
@@ -2593,7 +2616,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
   it("authenticated non-member without guestId → 403, nothing created", async () => {
     signInAsStaff();
     const lookup = memberOf("venue-elsewhere");
-    app = await buildAppWithMembership(lookup);
+    app = buildAppWithMembership(lookup);
 
     const response = await app.inject({
       method: "POST",
@@ -2616,7 +2639,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
   it("authenticated non-admin with no venueId in the body → 403, nothing created", async () => {
     signInAsStaff();
     const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(true);
-    app = await buildAppWithMembership(lookup);
+    app = buildAppWithMembership(lookup);
 
     const { venueId: _omitted, ...bodyWithoutVenue } = validBody;
     const response = await app.inject({
@@ -2641,7 +2664,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
       success: true,
       reservation: createMockReservation(),
     });
-    app = await buildAppWithMembership(lookup);
+    app = buildAppWithMembership(lookup);
 
     const response = await app.inject({
       method: "POST",
@@ -2673,7 +2696,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
   it("member of the venue + another venue's table → 403 problem, never a 409", async () => {
     signInAsStaff();
     vi.mocked(reservationService.createWithConflictCheck).mockResolvedValueOnce(TABLE_NOT_IN_VENUE);
-    app = await buildAppWithMembership(memberOf("venue-123"));
+    app = buildAppWithMembership(memberOf("venue-123"));
 
     const response = await app.inject({
       method: "POST",
@@ -2693,7 +2716,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
   it("walk-in: member of the venue + another venue's table → 403 problem", async () => {
     signInAsStaff();
     vi.mocked(reservationService.createWalkIn).mockResolvedValueOnce(TABLE_NOT_IN_VENUE);
-    app = await buildAppWithMembership(memberOf("venue-123"));
+    app = buildAppWithMembership(memberOf("venue-123"));
 
     const response = await app.inject({
       method: "POST",
@@ -2722,6 +2745,11 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
  */
 describe("Reservation Routes — venue authorization pins (ADR-020)", () => {
   let app: FastifyInstance;
+  // All 18 tests below only vary the JWT claims (already request-time via the
+  // jwtVerify mock) and this lookup, so the app (and its ~30 registered route
+  // plugins) is built once in beforeAll instead of paying a full cold
+  // buildApp() per test (measured: ~105-144ms/test, ~2.1s for this block).
+  let currentLookup: VenueMembershipLookup = () => Promise.resolve(false);
   const originalEnv = process.env;
   const RESERVATIONS_URL = "/api/v1/reservations";
   const NOT_FOUND = {
@@ -2743,19 +2771,12 @@ describe("Reservation Routes — venue authorization pins (ADR-020)", () => {
     detail: "You do not have access to this venue",
   };
 
-  async function buildAs(
-    claims: { permissions: string[]; email?: string; email_verified?: boolean },
-    lookup: VenueMembershipLookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false)
-  ) {
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
-    vi.mocked(jwtVerify).mockResolvedValue({
-      payload: createMockJWTPayload({ sub: "auth0|operator", ...claims }),
-      protectedHeader: { alg: "RS256" },
-    } as never);
     app = await buildApp({
       services: {
         reservationService,
@@ -2764,13 +2785,29 @@ describe("Reservation Routes — venue authorization pins (ADR-020)", () => {
         depositService: injectedDeposits,
       },
       logger: false,
-      venueMembershipLookup: lookup,
+      venueMembershipLookup: (sub, venueId) => currentLookup(sub, venueId),
       jobs: {
         schedule: vi.fn().mockResolvedValue("job"),
         cancel: vi.fn().mockResolvedValue(false),
       },
     });
     await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  function buildAs(
+    claims: { permissions: string[]; email?: string; email_verified?: boolean },
+    lookup: VenueMembershipLookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false)
+  ) {
+    currentLookup = lookup;
+    vi.mocked(jwtVerify).mockResolvedValue({
+      payload: createMockJWTPayload({ sub: "auth0|operator", ...claims }),
+      protectedHeader: { alg: "RS256" },
+    } as never);
   }
 
   const memberOf = (venue: string) =>
@@ -2782,12 +2819,10 @@ describe("Reservation Routes — venue authorization pins (ADR-020)", () => {
     vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
   });
 
-  afterEach(async () => {
-    await app?.close();
+  afterEach(() => {
     vi.clearAllMocks();
     vi.mocked(reservationService.getById).mockReset();
     vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
-    process.env = originalEnv;
   });
 
   const OWNER_ROUTES = [

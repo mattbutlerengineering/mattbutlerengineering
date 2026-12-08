@@ -168,4 +168,60 @@ describe("claude-md-sync.yml scan step", () => {
 
     expect(scan(dir)).toEqual({ hasUpdates: false, files: [] });
   });
+
+  // #11338: an entry added and then renamed within the same scan window used
+  // to vanish entirely — `--diff-filter=A` matched only the add commit (whose
+  // path, `new.md`, no longer exists on disk after the rename), and the
+  // rename commit's `R` status was filtered out, so the renamed path
+  // (`renamed.md`) was never in the list either.
+  it("lists an entry renamed within the same window under its current path", () => {
+    const dir = repoWithOldEntries();
+    write(dir, ".claude/reflections/added.md", lesson("added then renamed"));
+    commit(dir, "add new entry");
+    git(dir, ["mv", ".claude/reflections/added.md", ".claude/reflections/renamed.md"]);
+    commit(dir, "rename new entry");
+
+    expect(scan(dir)).toEqual({
+      hasUpdates: true,
+      files: [".claude/reflections/renamed.md"],
+    });
+  });
+});
+
+/**
+ * #11338: with drift but no new entries, the filed issue still claimed the
+ * scan "found new reflections and memory entries" and told reviewers to
+ * merge "captured learnings" that don't exist. Runs the body-generation
+ * block of the `Create sync issue` step directly (it only writes a file; no
+ * `gh`/`node` call to stub).
+ */
+describe("claude-md-sync.yml sync issue body", () => {
+  function bodyGenerationScript() {
+    const step = runScript("Create sync issue");
+    const match = step.match(/^\{\n([\s\S]*?)\n\} > \/tmp\/sync-body\.md/m);
+    expect(match, "no body-generation block").not.toBeNull();
+    return match[1];
+  }
+
+  function renderBody({ learnings = "", drift = "", since = "2026-01-01T00:00:00Z" }) {
+    const output = execFileSync("bash", ["-e", "-c", bodyGenerationScript()], {
+      env: { PATH: process.env.PATH, LEARNINGS: learnings, DRIFT: drift, SINCE: since },
+      stdio: "pipe",
+    });
+    return output.toString("utf8");
+  }
+
+  it("does not claim new learnings when only drift was found", () => {
+    const body = renderBody({ drift: "- some drift item\n" });
+
+    expect(body).not.toMatch(/found new reflections and memory entries/);
+    expect(body).not.toMatch(/captured learnings/);
+  });
+
+  it("still claims new learnings when there are some", () => {
+    const body = renderBody({ learnings: "- **foo**: bar\n" });
+
+    expect(body).toMatch(/found new reflections and memory entries/);
+    expect(body).toMatch(/captured learnings/);
+  });
 });
