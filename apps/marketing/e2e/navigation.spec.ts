@@ -121,12 +121,17 @@ test.describe("scroll position on navigation", () => {
     test(`a shipped story opens at the top (${reducedMotion}) and Back/Forward restore scroll`, async ({
       page,
     }) => {
+      // The reported failure was desktop Chrome at 1920, deep in the list:
+      // Back painted the factory floor, and the card that had been in view
+      // sat thousands of pixels down. A poll that waits for the offset hides
+      // that, because Chrome then glides there under scroll-behavior: smooth.
+      await page.setViewportSize({ width: 1920, height: 1080 });
       await page.emulateMedia({ reducedMotion });
       await page.goto("/shipped");
       await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
 
-      const listOffset = await scrollTo(page, 1100);
-      expect(listOffset).toBeGreaterThan(700);
+      const listOffset = await scrollTo(page, 3400);
+      expect(listOffset).toBeGreaterThan(2500);
 
       const href = await page.evaluate(() => {
         const link = [...document.querySelectorAll("main a[href^='/shipped/']")].find((anchor) => {
@@ -149,9 +154,49 @@ test.describe("scroll position on navigation", () => {
       expect(title!.y).toBeGreaterThanOrEqual(0);
       expect(title!.y).toBeLessThan(320);
 
+      await page.evaluate(() => {
+        const trace: { y: number; index: boolean }[] = [];
+        const record = () => {
+          const heading = document.querySelector("h1");
+          trace.push({
+            y: window.scrollY,
+            index: heading?.textContent === "Shipped by the factory",
+          });
+        };
+        const host = window as unknown as {
+          __shippedScrollTrace?: { y: number; index: boolean }[];
+        };
+        host.__shippedScrollTrace = trace;
+        window.addEventListener(
+          "popstate",
+          () => {
+            record();
+            window.addEventListener("scroll", record, { passive: true });
+            const started = performance.now();
+            const tick = () => {
+              record();
+              if (performance.now() - started < 500) requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+          },
+          { once: true }
+        );
+      });
+
       await page.goBack();
       await expect(page).toHaveURL(/\/shipped$/);
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(listOffset);
+      await page.waitForTimeout(600);
+      const trace = await page.evaluate(() => {
+        const host = window as unknown as {
+          __shippedScrollTrace?: { y: number; index: boolean }[];
+        };
+        return host.__shippedScrollTrace ?? [];
+      });
+      const onIndex = trace.filter((sample) => sample.index);
+      expect(onIndex.length).toBeGreaterThan(0);
+      for (const sample of onIndex) {
+        expect(Math.abs(sample.y - listOffset)).toBeLessThan(2);
+      }
 
       await page.goForward();
       await expect(page).toHaveURL(new RegExp(`${href}$`));

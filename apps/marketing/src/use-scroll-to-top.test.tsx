@@ -47,13 +47,25 @@ const INSTANT_TOP = { top: 0, left: 0, behavior: "instant" } as const;
 
 describe("useScrollToTop", () => {
   let windowScrollTo: MockInstance;
+  let scrollY: number;
 
   beforeEach(() => {
-    windowScrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    scrollY = 0;
+    Object.defineProperty(window, "scrollY", {
+      configurable: true,
+      get: () => scrollY,
+    });
+    windowScrollTo = vi.spyOn(window, "scrollTo").mockImplementation((options) => {
+      // scrollTo's overloads collapse the options argument to `never` here.
+      const target = options as { top?: number } | undefined;
+      if (typeof target?.top === "number") scrollY = target.top;
+      window.dispatchEvent(new Event("scroll"));
+    });
   });
 
   afterEach(() => {
     windowScrollTo.mockRestore();
+    Reflect.deleteProperty(window, "scrollY");
   });
 
   it("does not scroll on the initial load, so a reload can restore its own offset", () => {
@@ -98,18 +110,28 @@ describe("useScrollToTop", () => {
     }
   });
 
-  it("skips POP navigations so Back and Forward keep their scroll positions", () => {
+  it("restores the list offset on Back and the story offset on Forward", () => {
     renderHarness();
+    scrollY = 3200;
     fireEvent.click(screen.getByTestId("push"));
+    expect(windowScrollTo).toHaveBeenCalledWith(INSTANT_TOP);
     windowScrollTo.mockClear();
+
+    // Chrome clamps history restoration against the short story document
+    // before the list is mounted. That scroll must not replace the offset
+    // Back has to reapply.
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    scrollY = 1599;
+    window.dispatchEvent(new Event("scroll"));
 
     fireEvent.click(screen.getByTestId("back"));
     expect(screen.getByTestId("here")).toHaveTextContent("/shipped");
-    expect(windowScrollTo).not.toHaveBeenCalled();
+    expect(windowScrollTo).toHaveBeenCalledWith({ top: 3200, left: 0, behavior: "instant" });
+    windowScrollTo.mockClear();
 
     fireEvent.click(screen.getByTestId("forward"));
     expect(screen.getByTestId("here")).toHaveTextContent("/metrics");
-    expect(windowScrollTo).not.toHaveBeenCalled();
+    expect(windowScrollTo).toHaveBeenCalledWith(INSTANT_TOP);
   });
 
   it("skips a navigation that targets an in-page anchor", () => {
