@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { StreamRequestError } from "@mbe/api-client/streaming";
 import { defaultT } from "../i18n/default-t.js";
+import { localeRuntime } from "../i18n/runtime.js";
+import enUS from "../i18n/catalogs/en-US.json";
+import esMX from "../i18n/catalogs/es-MX.json";
+import frCA from "../i18n/catalogs/fr-CA.json";
 import { plainChatErrors } from "./plain-chat-errors.js";
 
 async function drain(iterable: AsyncIterable<unknown>): Promise<unknown[]> {
@@ -12,11 +16,18 @@ async function drain(iterable: AsyncIterable<unknown>): Promise<unknown[]> {
 const ASK = { url: "/agent", body: { messages: [] } };
 const CONFIRM = { url: "/agent", body: { messages: [], actionConfirm: { actionId: "a" } } };
 
-async function failureOf(error: unknown, request = ASK): Promise<Error> {
-  const stream = plainChatErrors(async function* () {
-    yield { type: "text" };
-    throw error;
-  }, defaultT);
+localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
+localeRuntime.i18n.addResourceBundle("fr-CA", "translation", frCA, true, true);
+
+async function failureOf(error: unknown, request = ASK, locale = "en-US"): Promise<Error> {
+  const stream = plainChatErrors(
+    async function* () {
+      yield { type: "text" };
+      throw error;
+    },
+    localeRuntime.i18n.getFixedT(locale),
+    locale
+  );
   return drain(stream(request)).then(
     () => {
       throw new Error("expected the stream to fail");
@@ -37,9 +48,13 @@ const UNSURE =
 
 describe("plainChatErrors", () => {
   it("passes lines through", async () => {
-    const stream = plainChatErrors(async function* () {
-      yield { type: "text" };
-    }, defaultT);
+    const stream = plainChatErrors(
+      async function* () {
+        yield { type: "text" };
+      },
+      defaultT,
+      "en-US"
+    );
 
     await expect(drain(stream(ASK))).resolves.toEqual([{ type: "text" }]);
   });
@@ -112,6 +127,38 @@ describe("plainChatErrors", () => {
 
     expect(await failureOf(original)).toBe(original);
   });
+
+  const agentError = (code?: string) =>
+    Object.assign(new Error("agent's English"), { name: "GenStreamError", code });
+
+  it.each([
+    ["es-MX", "unsureSave", esMX.chat.errors.agent.unsureSave],
+    ["es-MX", "partialSave", esMX.chat.errors.agent.partialSave],
+    ["es-MX", "saved", esMX.chat.errors.agent.saved],
+    ["fr-CA", "noOutput", frCA.chat.errors.agent.noOutput],
+    ["fr-CA", "busy", frCA.chat.errors.agent.busy],
+    ["fr-CA", "failed", frCA.chat.errors.agent.failed],
+  ])("words the agent's mid-stream failure in %s: %s", async (locale, code, expected) => {
+    const error = await failureOf(agentError(code), ASK, locale);
+
+    expect(error.message).toBe(expected);
+    expect(expected).not.toBe(enUS.chat.errors.agent[code as keyof typeof enUS.chat.errors.agent]);
+  });
+
+  it.each(["en-US", "en-GB"])("keeps the agent's own words in %s", async (locale) => {
+    const original = agentError("partialSave");
+
+    expect(await failureOf(original, ASK, locale)).toBe(original);
+  });
+
+  it.each([undefined, "somethingNew", "toString"])(
+    "keeps a failure it cannot name (code %s), which may warn about a save",
+    async (code) => {
+      const original = agentError(code);
+
+      expect(await failureOf(original, ASK, "es-MX")).toBe(original);
+    }
+  );
 
   it("keeps the original as the cause", async () => {
     const original = new TypeError("Failed to fetch");

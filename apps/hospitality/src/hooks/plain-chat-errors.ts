@@ -20,18 +20,39 @@ function failureText(error: unknown, confirming: boolean, t: TFunction): string 
   return t("chat.errors.limitReachedFor", { count: Math.ceil(refusal.retryAfterSeconds / 60) });
 }
 
+/** The `code`s the agent puts on its own mid-stream failure lines. */
+const AGENT_FAILURES = {
+  unsureSave: "chat.errors.agent.unsureSave",
+  partialSave: "chat.errors.agent.partialSave",
+  saved: "chat.errors.agent.saved",
+  noOutput: "chat.errors.agent.noOutput",
+  busy: "chat.errors.agent.busy",
+  failed: "chat.errors.agent.failed",
+} as const;
+
+/**
+ * The agent writes its mid-stream messages in English, so an English dashboard keeps
+ * them (they can name what was saved). Other locales get the line for the code (#11451).
+ * An unnamed failure passes through: it may be a warning that a change was saved.
+ */
+function agentFailure(error: Error, t: TFunction, locale: string): Error {
+  const { code } = error as Error & { code?: string };
+  if (locale.startsWith("en") || !code || !Object.hasOwn(AGENT_FAILURES, code)) return error;
+  return new Error(t(AGENT_FAILURES[code as keyof typeof AGENT_FAILURES]), { cause: error });
+}
+
 /**
  * `stream`, failing in words staff can act on (#11438): ChatPanel prints the error's
  * message, which would otherwise be the browser's or the server's own.
  */
-export function plainChatErrors(stream: ChatStreamFn, t: TFunction): ChatStreamFn {
+export function plainChatErrors(stream: ChatStreamFn, t: TFunction, locale: string): ChatStreamFn {
   return async function* (request) {
     try {
       yield* stream(request);
     } catch (error) {
       const name = error instanceof Error ? error.name : "";
-      // A stop is not a failure, and the agent writes its own mid-stream messages for staff.
-      if (name === "AbortError" || name === "GenStreamError") throw error;
+      if (name === "AbortError") throw error; // A stop is not a failure.
+      if (name === "GenStreamError") throw agentFailure(error as Error, t, locale);
       const confirming =
         typeof request.body === "object" &&
         request.body !== null &&

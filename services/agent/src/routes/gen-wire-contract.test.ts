@@ -291,7 +291,7 @@ describe("gen-agent wire contract (application/x-ndjson)", () => {
       { type: "tool_status", tool: "check_availability", status: "complete" },
       // Chat-specific copy (#11043): the factory's generic "no UI" message
       // would misdescribe a failed chat reply as a failed UI generation.
-      { $genError: expect.stringMatching(/don't have an answer/i) },
+      { $genError: expect.stringMatching(/don't have an answer/i), code: "noOutput" },
     ]);
   });
 

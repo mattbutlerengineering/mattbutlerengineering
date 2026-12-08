@@ -774,7 +774,10 @@ describe("POST /api/gen/agent", () => {
       .filter(Boolean)
       .map((l) => JSON.parse(l));
     expect(lines).toEqual([
-      { $genError: "I couldn't finish that reply. Try again, or ask for less at once." },
+      {
+        $genError: "I couldn't finish that reply. Try again, or ask for less at once.",
+        code: "failed",
+      },
     ]);
   });
 

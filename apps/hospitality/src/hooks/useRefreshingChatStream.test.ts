@@ -3,6 +3,9 @@ import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
+import { I18nextProvider } from "react-i18next";
+import { localeRuntime } from "../i18n/runtime.js";
+import esMX from "../i18n/catalogs/es-MX.json";
 import {
   navigateAfterConfirm,
   refreshAfterConfirm,
@@ -35,6 +38,24 @@ describe("useRefreshingChatStream", () => {
       "Couldn't reach chat. Check your connection, then try again."
     );
     vi.unstubAllGlobals();
+  });
+
+  it("words the agent's mid-stream failure in the dashboard locale (#11451)", async () => {
+    localeRuntime.i18n.addResourceBundle("es-MX", "translation", esMX, true, true);
+    await localeRuntime.i18n.changeLanguage("es-MX");
+    const line = JSON.stringify({ $genError: "The assistant is busy.", code: "busy" });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(`\n${line}\n`)));
+    const { result } = renderHook(() => useRefreshingChatStream(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(I18nextProvider, { i18n: localeRuntime.i18n }, wrapper({ children })),
+    });
+
+    await expect(drain(result.current({ url: "/agent", body: {} }))).rejects.toThrow(
+      esMX.chat.errors.agent.busy
+    );
+
+    vi.unstubAllGlobals();
+    await localeRuntime.i18n.changeLanguage("en-US");
   });
 });
 

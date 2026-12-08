@@ -986,9 +986,34 @@ describe("createGenRoute factory", () => {
           url: TEST_PATH.empty,
           payload: { messages: [{ role: "user", content: "book a table for 2" }] },
         });
-        const last = JSON.parse(response.body.trim().split("\n").at(-1)!) as { $genError?: string };
+        const last = JSON.parse(response.body.trim().split("\n").at(-1)!) as {
+          $genError?: string;
+          code?: string;
+        };
+        lastCode = last.code;
         return last.$genError;
       }
+      let lastCode: string | undefined;
+
+      // #11451: the client words the failure in the staff member's locale from this code.
+      it.each([
+        ["saved", [call, saved, failing(529)], "saved"],
+        ["unsure", [call, unsure, failing(503)], "unsureSave"],
+        ["still running", [call, failing(529)], "unsureSave"],
+        ["half saved", [call, half, failing(429)], "partialSave"],
+        ["busy, no write", [failing(529)], "busy"],
+        ["any other failure", [{ type: "text-delta", text: "Hm." }, failing(500)], "failed"],
+        ["the output limit", [truncated], "failed"],
+        ["no output", [], "noOutput"],
+      ])("names the failure for the client: %s", async (_name, parts, code) => {
+        // The provider fallback is stubbed on by `reply`; give it the same failing run.
+        const run: unknown[] = parts;
+        vi.mocked(streamText).mockReturnValue({ fullStream: mockStream(run) } as never);
+
+        await reply(run);
+
+        expect(lastCode).toBe(code);
+      });
 
       const SAVED = "That change was saved, but I couldn't finish my reply. Don't make it again.";
       const UNSURE =

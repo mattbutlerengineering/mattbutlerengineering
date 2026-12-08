@@ -173,4 +173,16 @@ describe("streamNDJSON integration", () => {
     expect((err as Error).name).toBe("GenStreamError");
     expect((err as Error).message).toBe("This UI is too large");
   });
+
+  it("keeps the failure line's code, so a caller can word it", async () => {
+    mockFetch.mockResolvedValueOnce(
+      createMockResponse(['\n{"$genError":"Busy.","code":"busy"}\n'])
+    );
+
+    await expect(streamNDJSON({ url: "/test", body: {} }).next()).rejects.toMatchObject({
+      name: "GenStreamError",
+      message: "Busy.",
+      code: "busy",
+    });
+  });
 });
