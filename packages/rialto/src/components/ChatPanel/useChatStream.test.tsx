@@ -1343,6 +1343,109 @@ describe("useChatStream", () => {
       });
     });
 
+    const storedUnconfirmed = () => JSON.parse(sessionStorage.getItem(KEY) ?? "{}").unconfirmed;
+
+    it("clears the confirming panel's own mark once its write succeeds beside another panel", async () => {
+      const held = heldStream([{ type: "text", content: "Seated." }]);
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(proposeSeat("call-d"))
+        .mockReturnValueOnce(held.stream);
+      const a = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await a.result.current.send("seat Lee");
+      });
+      renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        void a.result.current.confirmAction();
+        await tick();
+      });
+      expect(storedUnconfirmed()).toEqual([1]);
+
+      await act(async () => {
+        held.end();
+        await tick();
+      });
+
+      expect(storedUnconfirmed()).toEqual([]);
+    });
+
+    it("clears only its own mark while another panel's write is still in flight", async () => {
+      const heldA = heldStream([{ type: "text", content: "Seated Lee." }]);
+      const heldB = heldStream([{ type: "text", content: "Seated Kim." }]);
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(proposeSeat("call-e"))
+        .mockReturnValueOnce(heldA.stream)
+        .mockReturnValueOnce(proposeSeat("call-f"))
+        .mockReturnValueOnce(heldB.stream);
+      const a = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await a.result.current.send("seat Lee");
+      });
+      const b = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        void a.result.current.confirmAction();
+        await tick();
+      });
+      await act(async () => {
+        await b.result.current.send("seat Kim");
+      });
+      await act(async () => {
+        void b.result.current.confirmAction();
+        await tick();
+      });
+      expect(storedUnconfirmed()).toEqual([3]);
+
+      await act(async () => {
+        heldA.end();
+        await tick();
+      });
+      const whileBWrites = storedUnconfirmed();
+      await act(async () => {
+        heldB.end();
+        await tick();
+      });
+
+      expect(whileBWrites).toEqual([3]);
+      expect(storedUnconfirmed()).toEqual([]);
+    });
+
+    it.each([
+      ["mounted before the confirm and sends twice", "before", ["free?", "and at 8?"]],
+      ["mounted mid-write and sends", "during", ["free?"]],
+    ])("keeps another panel's mark when a panel %s", async (_name, mounted, sends) => {
+      const held = heldStream([{ type: "text", content: "Seated." }]);
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(proposeSeat("call-g"))
+        .mockReturnValueOnce(held.stream)
+        .mockImplementation(() => mockStream([{ type: "text", content: "Tables." }]));
+      const b = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await b.result.current.send("seat Lee");
+      });
+      const mountA = () =>
+        renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      const early = mounted === "before" ? mountA() : null;
+      await act(async () => {
+        void b.result.current.confirmAction();
+        await tick();
+      });
+      const a = early ?? mountA();
+
+      for (const content of sends) {
+        await act(async () => {
+          await a.result.current.send(content);
+        });
+      }
+      const whileBWrites = storedUnconfirmed();
+      await act(async () => {
+        held.end();
+        await tick();
+      });
+
+      expect(whileBWrites).toEqual([1]);
+      expect(storedUnconfirmed()).toEqual([]);
+    });
+
     it("New chat in one panel ends the reply another panel is still streaming", async () => {
       const held = heldStream([{ type: "text", content: "Two bookings." }]);
       vi.mocked(streamNDJSON).mockReturnValueOnce(held.stream);

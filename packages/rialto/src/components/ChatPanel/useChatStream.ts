@@ -214,12 +214,8 @@ export function useChatStream({
   const syncedRef = useRef<ChatMessage[] | null>(reloadedNotes ? null : (stored?.messages ?? null));
   const ownsPendingRef = useRef(false);
   const ownConfirmRef = useRef(false);
-  const syncedPendingRef = useRef(
-    JSON.stringify({
-      pending: (!reloadedNotes && stored?.pending) || [],
-      unconfirmed: (!reloadedNotes && stored?.unconfirmed) || [],
-    })
-  );
+  // The marks this chat itself last wrote; stored marks that differ are another chat's.
+  const ownMarksRef = useRef(JSON.stringify({ pending: [], unconfirmed: [] }));
 
   const abortControllerRef = useRef<AbortController | null>(null);
   // A confirmed write in flight, here or in another chat with the same key.
@@ -311,7 +307,7 @@ export function useChatStream({
         JSON.stringify({
           pending: latest.pending ?? [],
           unconfirmed: latest.unconfirmed ?? [],
-        }) !== syncedPendingRef.current &&
+        }) !== ownMarksRef.current &&
         (hasOtherLiveChat(storageKey, storeSource) ||
           (isConfirmInFlight(storageKey) && !ownConfirmRef.current));
       const marks = othersMarks
@@ -325,9 +321,10 @@ export function useChatStream({
       // A chat that has held no proposal leaves the marks to the chat that does.
       if (entriesRef.current.length > 0) ownsPendingRef.current = true;
       if (!ownsPendingRef.current && !messagesChanged) return;
-      if (!messagesChanged && pendingKey === syncedPendingRef.current) return;
+      if (!messagesChanged && (othersMarks || pendingKey === ownMarksRef.current)) return;
       syncedRef.current = all;
-      syncedPendingRef.current = pendingKey;
+      // Marks kept for another chat never become this chat's own: a later save would clear them.
+      if (!othersMarks) ownMarksRef.current = pendingKey;
       knownRef.current = settled.length;
       saveConversation(
         storageKey,
@@ -749,6 +746,7 @@ export function useChatStream({
           kept.messages.length
         );
         saveConversation(storageKey, { ...kept, ...marks }, storeSource, false);
+        ownMarksRef.current = JSON.stringify(marks);
       }
       const endConfirm = beginConfirm(confirmKey);
       ownConfirmRef.current = true;
