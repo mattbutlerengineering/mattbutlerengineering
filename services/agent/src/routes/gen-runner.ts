@@ -52,10 +52,15 @@ function resultReportsFailure(output: unknown): boolean {
   );
 }
 
-/** The write tool could not confirm its save ("Couldn't confirm..." copy): the change may have gone through. */
+/**
+ * The write tool could not confirm its save ("Couldn't confirm..." copy, alone or after what an
+ * earlier step of the same write saved): the change may have gone through.
+ */
 function resultReportsUnsureSave(output: unknown): boolean {
+  if (!resultReportsFailure(output)) return false;
+  const { error } = output as { error: string };
   return (
-    resultReportsFailure(output) && /^Couldn't confirm/.test((output as { error: string }).error)
+    error.startsWith("Couldn't confirm") || error.includes(" was already saved. Couldn't confirm")
   );
 }
 

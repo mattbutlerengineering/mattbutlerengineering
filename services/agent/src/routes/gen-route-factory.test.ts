@@ -116,6 +116,7 @@ import rateLimit from "@fastify/rate-limit";
 import { requireAuth } from "@mbe/auth/fastify";
 import { createGenRoute } from "./gen-route-factory.js";
 import type { GenStreamEvent } from "./gen-runner.js";
+import { saveUnsure, writeFailure } from "./gen-tool-support.js";
 import { logGenCost } from "./gen-stream.js";
 import { withGenRunSpan } from "./gen-telemetry.js";
 import { getCachedSpec, putCachedSpec } from "../services/gen-spec-cache.js";
@@ -830,7 +831,10 @@ describe("createGenRoute factory", () => {
       expect(response.body).toContain('"$genError"');
     });
 
-    it("warns the change may have saved when a write's save is unconfirmed and no closing text follows", async () => {
+    it.each([
+      ["a write's save is unconfirmed", undefined],
+      ["a half-saved write's next step is unconfirmed (#11324)", "Confirming the booking"],
+    ])("warns the change may have saved when %s and no closing text follows", async (_n, saved) => {
       app = buildTestApp();
       await app.register(
         createGenRoute({
@@ -858,10 +862,11 @@ describe("createGenRoute factory", () => {
             type: "tool-result",
             toolCallId: "t1",
             toolName: "create_reservation",
-            output: {
-              error:
-                "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
-            },
+            output: writeFailure(new TypeError("fetch failed"), {
+              action: "book the table",
+              unsure: saveUnsure("lookup_reservation"),
+              saved,
+            }),
           },
         ]),
         usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
