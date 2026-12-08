@@ -112,16 +112,16 @@ export function clearConversation(key: string, source: object): void {
 }
 
 /**
- * Confirmed writes awaiting their report, counted per conversation: a `storageKey`,
+ * Confirmed writes awaiting their report, listed per conversation: a `storageKey`,
  * or the chat itself when it has none. Starting over would drop that report, or let
  * it save the old conversation over the new one, so every chat on the key waits.
+ * Another chat's turn would go out without the outcome, so those wait to send too.
  */
-const confirms = new Map<string | object, number>();
+const confirms = new Map<string | object, readonly { source: object }[]>();
 const confirmListeners = new Set<Listener>();
 
-function countConfirms(key: string | object, change: 1 | -1): void {
-  const count = (confirms.get(key) ?? 0) + change;
-  if (count > 0) confirms.set(key, count);
+function setConfirms(key: string | object, next: readonly { source: object }[]): void {
+  if (next.length > 0) confirms.set(key, next);
   else confirms.delete(key);
   confirmListeners.forEach((listener) => listener());
 }
@@ -130,14 +130,22 @@ export function isConfirmInFlight(key: string | object): boolean {
   return confirms.has(key);
 }
 
-/** Marks a confirm in flight on `key` until the returned function is first called. */
-export function beginConfirm(key: string | object): () => void {
-  countConfirms(key, 1);
-  let ended = false;
+/** True while a chat other than `source` has a confirm in flight on `key`. */
+export function isConfirmingElsewhere(key: string | object, source: object): boolean {
+  return confirms.get(key)?.some((confirm) => confirm.source !== source) ?? false;
+}
+
+/** Marks `source`'s confirm in flight on `key` until the returned function is first called. */
+export function beginConfirm(key: string | object, source: object): () => void {
+  const confirm = { source };
+  setConfirms(key, [...(confirms.get(key) ?? []), confirm]);
   return () => {
-    if (ended) return;
-    ended = true;
-    countConfirms(key, -1);
+    const current = confirms.get(key);
+    if (!current?.includes(confirm)) return;
+    setConfirms(
+      key,
+      current.filter((other) => other !== confirm)
+    );
   };
 }
 

@@ -360,11 +360,25 @@
 .toolbar {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+  padding-inline: var(--rialto-space-md);
+}
+
+/* Why a control is disabled, in text beside it (ADR-044). */
+.savingNote {
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-text-secondary);
+}
+
+.composerNote {
+  composes: savingNote;
   padding-inline: var(--rialto-space-md);
 }
 
 .newChat {
   composes: cancelButton;
+  flex-shrink: 0;
   padding: var(--rialto-space-2xs) var(--rialto-space-sm);
 }
 

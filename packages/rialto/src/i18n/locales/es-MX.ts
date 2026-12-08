@@ -92,6 +92,9 @@ export const esMX: RialtoMessages = {
   send: "Enviar",
   stop: "Detener",
   newChat: "Nueva conversación",
+  chatSaving:
+    "Guardando un cambio. Inicia otra conversación al terminar. Si no termina, recarga y revisa que se guardó.",
+  chatSavingElsewhere: "Otra conversación está guardando un cambio. Envía al terminar.",
   chatQueued: "Se envía cuando termine la respuesta",
   chatSuggestions: "Preguntas sugeridas",
   actionCancelled: "Cancelado. No se cambió nada.",

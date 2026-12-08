@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useId,
   type KeyboardEvent,
   type WheelEvent,
   type ReactNode,
@@ -198,6 +199,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     stop,
     retry,
     isConfirming,
+    isConfirmingElsewhere,
     reset,
     confirmAction,
     cancelAction,
@@ -216,6 +218,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     Readonly<Record<string, Readonly<Record<string, unknown>>>>
   >({});
   const messagesRef = useRef<HTMLDivElement>(null);
+  const savingId = useId();
+  const elsewhereId = useId();
   const { reduced } = useMotionPreset();
 
   // The log follows the reply only while staff are at its end: scrolling up to read stops that.
@@ -278,13 +282,13 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   const handleSubmit = useCallback(() => {
     const trimmed = inputValue.trim();
-    if (!trimmed) return;
+    if (!trimmed || isConfirmingElsewhere) return;
     focusComposer();
     setInputValue("");
     followingRef.current = true;
     // Mid-stream, send() queues the message until the reply in flight finishes.
     void send(trimmed);
-  }, [inputValue, send, focusComposer]);
+  }, [inputValue, send, focusComposer, isConfirmingElsewhere]);
 
   const handleNewChat = useCallback(() => {
     setProposalEdits({});
@@ -306,11 +310,17 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     <div className={styles.body}>
       {storageKey && messages.length > 0 && (
         <div className={styles.toolbar}>
+          {isConfirming && (
+            <span id={savingId} className={styles.savingNote}>
+              {t.chatSaving}
+            </span>
+          )}
           <button
             type="button"
             className={styles.newChat}
             onClick={handleNewChat}
             disabled={isConfirming}
+            aria-describedby={isConfirming ? savingId : undefined}
           >
             {t.newChat}
           </button>
@@ -401,7 +411,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               fields={action.fields ?? []}
               icon={resourceIcon?.(action)}
               formError={formError}
-              pending={isStreaming}
+              pending={isStreaming || isConfirmingElsewhere}
               initialEdits={proposalEdits[action.actionId]}
               onEditsChange={(edits) =>
                 setProposalEdits((current) => ({ ...current, [action.actionId]: edits }))
@@ -457,6 +467,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                   focusComposer();
                   void retry();
                 }}
+                disabled={isConfirmingElsewhere}
                 aria-label={t.tryAgain}
               >
                 {t.tryAgain}
@@ -490,7 +501,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                 void confirmAction();
               }}
               // Confirming now would abort the write or reply in flight.
-              disabled={isStreaming}
+              disabled={isStreaming || isConfirmingElsewhere}
               aria-label={t.confirmAction}
             >
               {t.confirm}
@@ -506,6 +517,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               {t.cancel}
             </button>
           </div>
+        </div>
+      )}
+      {isConfirmingElsewhere && (
+        <div id={elsewhereId} className={styles.composerNote}>
+          {t.chatSavingElsewhere}
         </div>
       )}
       <div className={styles.inputBar}>
@@ -536,7 +552,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           <button
             className={styles.sendButton}
             onClick={handleSubmit}
-            disabled={!inputValue.trim()}
+            disabled={!inputValue.trim() || isConfirmingElsewhere}
+            aria-describedby={isConfirmingElsewhere ? elsewhereId : undefined}
             aria-label={t.send}
           >
             {t.send}

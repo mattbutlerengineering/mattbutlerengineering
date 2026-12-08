@@ -33,6 +33,7 @@ import {
   hasLiveChat,
   hasOtherLiveChat,
   isConfirmInFlight,
+  isConfirmingElsewhere as isConfirmingFromElsewhere,
   loadConversation,
   saveConversation,
   subscribeToConfirms,
@@ -115,6 +116,11 @@ export function useChatStream({
   const isConfirming = useSyncExternalStore(
     subscribeToConfirms,
     () => isConfirmInFlight(confirmKey),
+    () => false
+  );
+  const isConfirmingElsewhere = useSyncExternalStore(
+    subscribeToConfirms,
+    () => isConfirmingFromElsewhere(confirmKey, storeSource),
     () => false
   );
   const getAccessTokenRef = useRef(getAccessToken);
@@ -480,7 +486,11 @@ export function useChatStream({
         // A queued message follows a reply only when nothing waits on the user: sending
         // past a proposed write would abandon a card they have not seen yet.
         const next = takeQueued();
-        const blocked = !replied || proposedHere || entriesRef.current.length > 0;
+        const blocked =
+          !replied ||
+          proposedHere ||
+          entriesRef.current.length > 0 ||
+          isConfirmingFromElsewhere(confirmKey, storeSource);
         if (next !== null && blocked) onQueueReturnedRef.current?.(next);
         if (next !== null && !blocked) {
           // Streaming never pauses between the two turns, so keep the finished one now.
@@ -524,6 +534,7 @@ export function useChatStream({
       returnQueued,
       storageKey,
       storeSource,
+      confirmKey,
       persist,
       persistGone,
       setMessages,
@@ -544,6 +555,11 @@ export function useChatStream({
         setQueued(joined);
         return;
       }
+      // Another chat's write has not reported: this turn's history would not have it.
+      if (isConfirmingFromElsewhere(confirmKey, storeSource)) {
+        onQueueReturnedRef.current?.(content);
+        return;
+      }
       const userMessage: ChatMessage = { role: "user", content };
       // Typing past a pending write abandons it: record that on the reply that
       // proposed it, so the card never outlives its turn and the model hears the
@@ -559,7 +575,7 @@ export function useChatStream({
 
       await streamRequest({ messages: updatedMessages.map(toWireMessage) }, updatedMessages);
     },
-    [streamRequest, t, setMessages, setEntries]
+    [streamRequest, t, setMessages, setEntries, confirmKey, storeSource]
   );
 
   /** Follows a confirmed proposal until the server says whether it was written. */
@@ -609,6 +625,8 @@ export function useChatStream({
 
   const confirmAction = useCallback(
     async (actionId?: string, values: Record<string, unknown> = {}): Promise<void> => {
+      // A new request aborts the one in flight, which may be a write: the card waits.
+      if (streamingRef.current || isConfirmingFromElsewhere(confirmKey, storeSource)) return;
       const current = entriesRef.current;
       const entry =
         actionId === undefined
@@ -641,7 +659,7 @@ export function useChatStream({
         saveConversation(storageKey, { ...kept, ...marks }, storeSource, false);
         ownMarksRef.current = JSON.stringify(marks);
       }
-      const endConfirm = beginConfirm(confirmKey);
+      const endConfirm = beginConfirm(confirmKey, storeSource);
       ownConfirmRef.current = true;
       try {
         await streamRequest(
@@ -695,11 +713,11 @@ export function useChatStream({
 
   const retry = useCallback(async (): Promise<void> => {
     const last = lastRequestRef.current;
-    if (!last) return;
+    if (!last || isConfirmingFromElsewhere(confirmKey, storeSource)) return;
     // The replayed request proposes again. An attempted write stays: it may have run.
     setEntries((prev) => prev.filter((e) => e.attempted));
     await streamRequest(last.body, last.baseMessages);
-  }, [streamRequest, setEntries]);
+  }, [streamRequest, setEntries, confirmKey, storeSource]);
 
   return {
     messages,
@@ -715,6 +733,7 @@ export function useChatStream({
     stop,
     retry,
     isConfirming,
+    isConfirmingElsewhere,
     reset,
     confirmAction,
     cancelAction,
