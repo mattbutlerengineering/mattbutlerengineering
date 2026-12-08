@@ -133,7 +133,7 @@ export function LaunchStep({
           }
           end={
             <Stack gap="xs">
-              <Text variant="label">{t("onboarding.launch.settingsCard")}</Text>
+              <Text variant="label">{t("availability.bookingRules.largestParty")}</Text>
               <Text variant="caption">
                 {t("onboarding.launch.guests", {
                   count: Number(settings.maxPartySize || DEFAULTS.maxPartySize),
