@@ -24,6 +24,22 @@ const move: FloorPlanProposalRow = { op: "update", ...target, x: 200 };
 const seats = (n: number): FloorPlanProposalRow => ({ op: "update", ...target, seats: n });
 
 describe("checkProposalRows", () => {
+  const hold = (partySize: number) => ({ tableId: "t7", partySize });
+
+  it.each([
+    ["removing", remove],
+    ["moving", move],
+    ["cutting seats below the held party on", seats(2)],
+  ])("blocks %s a table a guest is booking right now", (_label, row) => {
+    expect(checkProposalRows([row], [TABLE], [], [hold(4)])).toEqual([
+      { tableId: "t7", tableName: "T7", reason: "being_booked", bookings: [] },
+    ]);
+  });
+
+  it("allows cutting seats that still fit the held party", () => {
+    expect(checkProposalRows([seats(2)], [TABLE], [], [hold(2)])).toEqual([]);
+  });
+
   it.each([
     ["removing", remove],
     ["moving", move],

@@ -47,6 +47,16 @@ export function BlockedList({ blocked }: { readonly blocked: ProposalPanelModel[
       {blocked.map(({ tableId, tableName: name, reason, bookings, removes }) => {
         const count = bookings.length;
         const seats = reason === "seats_below_party";
+        if (reason === "being_booked") {
+          return (
+            <div key={tableId}>
+              <Text>{t("floorPlan.proposal.blockedHeld", { name })}</Text>
+              <Text variant="caption" color="secondary">
+                {t("floorPlan.proposal.fixHeld", { name })}
+              </Text>
+            </div>
+          );
+        }
         return (
           <div key={tableId}>
             <Text>

@@ -593,6 +593,8 @@
       "blockedSeats_one": "{{name}} non modifiée : {{count}} groupe à venir dépasse le nouveau nombre de places",
       "blockedSeats_many": "{{name}} non modifiée : {{count}} de groupes à venir dépassent le nouveau nombre de places",
       "blockedSeats_other": "{{name}} non modifiée : {{count}} groupes à venir dépassent le nouveau nombre de places",
+      "blockedHeld": "{{name}} n’a pas été modifiée : un client la réserve en ce moment",
+      "fixHeld": "Attendez quelques minutes, puis redemandez dans le clavardage, ou laissez {{name}} telle quelle.",
       "fixHasUpcoming": "Déplacez ou annulez ces réservations, ou demandez dans le clavardage de ne pas toucher à {{name}}.",
       "fixSeats": "Gardez {{size}} places ou plus à {{name}}, ou déplacez d’abord la réservation.",
       "booking": "{{guest}}, {{date}} {{time}}, groupe de {{size}}",

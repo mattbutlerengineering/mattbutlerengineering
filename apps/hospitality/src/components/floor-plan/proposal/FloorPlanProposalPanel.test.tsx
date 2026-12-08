@@ -184,6 +184,16 @@ describe("FloorPlanProposalPanel", () => {
     expect(onGhostKinds).toHaveBeenLastCalledWith(["add", "blocked"]);
   });
 
+  it("says a guest is booking a held table", () => {
+    setup({
+      ...BLOCKED,
+      blocked: [{ tableId: "t7", tableName: "T7", reason: "being_booked", bookings: [] }],
+    });
+
+    expect(screen.getByText("T7 not changed: a guest is booking it right now")).toBeInTheDocument();
+    expect(applyButton()).toBeDisabled();
+  });
+
   it("says to keep the seats up when a party is larger than the new count", () => {
     setup({
       ...PLAIN,

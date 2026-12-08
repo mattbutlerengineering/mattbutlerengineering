@@ -580,6 +580,8 @@
       "blockedChange_other": "{{name}} not changed: {{count}} upcoming reservations",
       "blockedSeats_one": "{{name}} not changed: {{count}} upcoming party is larger than the new seat count",
       "blockedSeats_other": "{{name}} not changed: {{count}} upcoming parties are larger than the new seat count",
+      "blockedHeld": "{{name}} not changed: a guest is booking it right now",
+      "fixHeld": "Wait a few minutes, then ask chat again, or leave {{name}} alone.",
       "fixHasUpcoming": "Move or cancel these bookings, or ask chat to leave {{name}} alone.",
       "fixSeats": "Keep {{name}} at {{size}} seats or more, or move the booking first.",
       "booking": "{{guest}}, {{date}} {{time}}, party of {{size}}",

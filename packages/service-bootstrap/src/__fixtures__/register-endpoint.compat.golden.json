@@ -977,7 +977,7 @@
     "configAbsent": true,
     "schemaHeadersAbsent": true,
     "requestSha256": "f37930cd56ddb8c30ac974ab71579c0dca36fb0586e2a9ca4f3420afe8d7a8a0",
-    "responseSha256": "39a26a19ddf04c5c3a1dbbc6e9a2900ad86b6b249fb1245ec593c2ac6db31e42"
+    "responseSha256": "5b3c8a103155d0958ab9ea70e3233573e5a74baa2e6eb7cb2863088a8bcff298"
   },
   "floorPlanEndpoints.delete": {
     "method": "DELETE",

@@ -127,6 +127,18 @@ async function removeTables(tx: Tx, plan: Plan, tables: readonly TableRow[]): Pr
   }
 }
 
+/**
+ * The most covers after a seat change. A table that took at least its seat count
+ * follows a raise; otherwise the ceiling only comes down.
+ */
+function nextMaxCovers(table: TableRow, seats: number): number | null {
+  const { maxCovers, capacity } = table;
+  if (maxCovers === null) return null;
+  return seats > capacity && maxCovers >= capacity
+    ? Math.max(maxCovers, seats)
+    : Math.min(maxCovers, seats);
+}
+
 /** The row's shape and position over the table's; a new shape takes its default size. */
 function nextShape(row: UpdateRow, table: TableRow): Prisma.InputJsonValue | undefined {
   if (row.shape === undefined && row.x === undefined && row.y === undefined) return undefined;
@@ -162,7 +174,7 @@ async function updateTable(tx: Tx, row: UpdateRow, table: TableRow): Promise<Tab
         : {
             capacity: seats,
             minCovers: Math.min(table.minCovers, seats),
-            maxCovers: table.maxCovers === null ? null : Math.min(table.maxCovers, seats),
+            maxCovers: nextMaxCovers(table, seats),
           }),
       ...(shapeMetadata === undefined ? {} : { shapeMetadata }),
     },
@@ -241,7 +253,11 @@ async function run(
     },
     orderBy: { startTime: "asc" },
   });
-  const blocked = checkProposalRows(rows, tables, bookings);
+  const holds = await tx.reservationHold.findMany({
+    where: { tableId: { in: tableIds }, expiresAt: { gt: new Date() } },
+    select: { tableId: true, partySize: true },
+  });
+  const blocked = checkProposalRows(rows, tables, bookings, holds);
   if (dryRun) return { kind: "ok", applied: [], blocked };
   if (blocked.length > 0) return { kind: "blocked", blocked };
 

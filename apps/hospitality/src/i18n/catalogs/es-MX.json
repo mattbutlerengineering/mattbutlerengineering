@@ -593,6 +593,8 @@
       "blockedSeats_one": "{{name}} no se modificó: {{count}} grupo próximo supera el nuevo número de lugares",
       "blockedSeats_many": "{{name}} no se modificó: {{count}} de grupos próximos superan el nuevo número de lugares",
       "blockedSeats_other": "{{name}} no se modificó: {{count}} grupos próximos superan el nuevo número de lugares",
+      "blockedHeld": "No se modificó {{name}}: un cliente la está reservando en este momento",
+      "fixHeld": "Espera unos minutos y vuelve a pedirlo en el chat, o deja {{name}} como está.",
       "fixHasUpcoming": "Mueve o cancela estas reservaciones, o pide en el chat que no toque {{name}}.",
       "fixSeats": "Deja {{name}} con {{size}} lugares o más, o mueve primero la reservación.",
       "booking": "{{guest}}, {{date}} {{time}}, grupo de {{size}}",

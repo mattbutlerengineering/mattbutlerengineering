@@ -254,3 +254,29 @@ describe("propose_floor_plan_changes", () => {
     expect(result).toMatchObject({ executed: false, error: expect.stringMatching(/unavailable/) });
   });
 });
+
+describe("two changes to one table", () => {
+  it("merges a section change and a table change into one row", async () => {
+    const result = (await run([
+      { op: "update", section: "Patio", seats: 6 },
+      { op: "update", table: "P1", name: "Window" },
+    ])) as Result;
+
+    expect(result.proposal?.rows).toEqual([
+      { op: "update", tableId: "id-P1", baseUpdatedAt: UPDATED_AT, seats: 6, name: "Window" },
+      { op: "update", tableId: "id-P2", baseUpdatedAt: UPDATED_AT, seats: 6 },
+    ]);
+  });
+
+  it("lets a remove win over a change to the same table", async () => {
+    const result = (await run([
+      { op: "update", section: "Patio", seats: 6 },
+      { op: "remove", table: "P1" },
+    ])) as Result;
+
+    expect(result.proposal?.rows).toEqual([
+      { op: "remove", tableId: "id-P1", baseUpdatedAt: UPDATED_AT },
+      { op: "update", tableId: "id-P2", baseUpdatedAt: UPDATED_AT, seats: 6 },
+    ]);
+  });
+});

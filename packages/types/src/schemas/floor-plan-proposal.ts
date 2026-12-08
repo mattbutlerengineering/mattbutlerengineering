@@ -51,7 +51,7 @@ export const FloorPlanProposalRowSchema = z.discriminatedUnion("op", [
 export const FloorPlanBlockedSchema = z.object({
   tableId: z.string(),
   tableName: z.string(),
-  reason: z.enum(["has_upcoming", "seats_below_party"]),
+  reason: z.enum(["has_upcoming", "seats_below_party", "being_booked"]),
   bookings: z.array(
     z.object({
       reservationId: z.string(),

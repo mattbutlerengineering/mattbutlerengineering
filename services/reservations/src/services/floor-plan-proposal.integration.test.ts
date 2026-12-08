@@ -116,6 +116,7 @@ describe.skipIf(!DATABASE_URL)("floor plan proposal (real Postgres)", () => {
   afterAll(async () => {
     await inVenue(async (tx) => {
       await tx.reservation.deleteMany({ where: { venueId } });
+      await tx.reservationHold.deleteMany({ where: { venueId } });
       await tx.table.deleteMany({ where: { venueId } });
       await tx.floorPlan.deleteMany({ where: { venueId } });
       await tx.venue.deleteMany({ where: { id: venueId } });
@@ -225,6 +226,47 @@ describe.skipIf(!DATABASE_URL)("floor plan proposal (real Postgres)", () => {
         floorPlanId: null,
         shapeMetadata: null,
       });
+    });
+
+    const hold = (tableId: string, expiresAt: Date) =>
+      inVenue((tx) =>
+        tx.reservationHold.create({
+          data: {
+            venueId,
+            tableId,
+            date: new Date("2099-01-01T00:00:00Z"),
+            startTime: new Date("2099-01-01T19:00:00Z"),
+            endTime: new Date("2099-01-01T20:30:00Z"),
+            partySize: 4,
+            sessionId: randomUUID(),
+            expiresAt,
+          },
+        })
+      );
+
+    it("writes nothing while a guest holds a table it would remove", async () => {
+      const { id, tables } = await plan("H1");
+      await hold(tables[0]!.id, new Date("2099-01-01T00:00:00Z"));
+
+      const outcome = await propose(id, [{ op: "remove", ...base(tables[0]!) }]);
+
+      expect(outcome).toMatchObject({ kind: "blocked", blocked: [{ reason: "being_booked" }] });
+      expect(await snapshot(id)).toHaveLength(1);
+    });
+
+    it("ignores a hold that has expired", async () => {
+      const { id, tables } = await plan("H2");
+      await hold(tables[0]!.id, new Date("2000-01-01T00:00:00Z"));
+
+      expect((await propose(id, [{ op: "remove", ...base(tables[0]!) }])).kind).toBe("ok");
+    });
+
+    it("raises the most covers a table takes when its seats are raised", async () => {
+      const { id, tables } = await plan("H3");
+
+      await propose(id, [{ op: "update", ...base(tables[0]!), seats: 8 }]);
+
+      expect((await snapshot(id))[0]).toMatchObject({ capacity: 8, maxCovers: 8 });
     });
 
     it("writes nothing when a booking arrived after the dry run", async () => {

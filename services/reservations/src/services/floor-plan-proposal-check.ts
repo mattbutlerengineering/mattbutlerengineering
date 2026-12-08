@@ -18,6 +18,12 @@ export interface CheckedBooking {
   readonly partySize: number;
 }
 
+/** An unexpired checkout hold on one of those tables: a booking not made yet. */
+export interface CheckedHold {
+  readonly tableId: string;
+  readonly partySize: number;
+}
+
 type UpdateRow = Extract<FloorPlanProposalRow, { op: "update" }>;
 
 function isMove(row: UpdateRow, table: CheckedTable): boolean {
@@ -25,12 +31,12 @@ function isMove(row: UpdateRow, table: CheckedTable): boolean {
   return (row.x !== undefined && row.x !== at?.x) || (row.y !== undefined && row.y !== at?.y);
 }
 
-/** The reason a row is refused and the bookings behind it, or null when it is fine. */
-function refusalOf(
+/** The reason a row would be refused and which of `parties` stand in its way. */
+function refusalOf<P extends { readonly partySize: number }>(
   row: Exclude<FloorPlanProposalRow, { op: "add" }>,
   table: CheckedTable,
-  bookings: readonly CheckedBooking[]
-): Pick<FloorPlanBlocked, "reason"> & { affected: readonly CheckedBooking[] } {
+  bookings: readonly P[]
+): Pick<FloorPlanBlocked, "reason"> & { affected: readonly P[] } {
   if (row.op === "remove" || isMove(row, table)) {
     return { reason: "has_upcoming", affected: bookings };
   }
@@ -43,13 +49,15 @@ function refusalOf(
 }
 
 /**
- * The rows a booking holds: removing or moving a booked table, or cutting its
- * seats below a booked party. `tables` holds every table the rows name.
+ * The rows a booking or a checkout hold stands in the way of: removing or moving
+ * its table, or cutting the seats below its party. A booked table lists the
+ * bookings; a held one lists none. `tables` holds every table the rows name.
  */
 export function checkProposalRows(
   rows: readonly FloorPlanProposalRow[],
   tables: readonly CheckedTable[],
-  bookings: readonly CheckedBooking[]
+  bookings: readonly CheckedBooking[],
+  holds: readonly CheckedHold[] = []
 ): FloorPlanBlocked[] {
   const byId = new Map(tables.map((t) => [t.id, t]));
   return rows.flatMap((row) => {
@@ -61,7 +69,12 @@ export function checkProposalRows(
       table,
       bookings.filter((b) => b.tableId === table.id)
     );
-    if (affected.length === 0) return [];
+    if (affected.length === 0) {
+      const held = holds.filter((h) => h.tableId === table.id);
+      return refusalOf(row, table, held).affected.length === 0
+        ? []
+        : [{ tableId: table.id, tableName: table.name, reason: "being_booked", bookings: [] }];
+    }
     return [
       {
         tableId: table.id,

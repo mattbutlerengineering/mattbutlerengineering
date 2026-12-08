@@ -93,8 +93,10 @@ function targets(state: PlanState, op: Op): readonly Table[] {
   return inSection;
 }
 
+type ChangeRow = Exclude<FloorPlanProposalRow, { op: "add" }>;
+
 /** The row that changes `table` as asked, or null when it is already that way. */
-function updateRow(op: Op, table: Table): FloorPlanProposalRow | null {
+function updateRow(op: Op, table: Table): ChangeRow | null {
   const changes = {
     ...(op.seats !== undefined && op.seats !== table.capacity ? { seats: op.seats } : {}),
     ...(op.name !== undefined && op.name !== table.name ? { name: op.name } : {}),
@@ -148,8 +150,19 @@ function addRow(
   };
 }
 
+/** One row per table: later changes add to earlier ones, and a remove wins. */
+function mergeByTable(rows: readonly ChangeRow[]): ChangeRow[] {
+  const byTable = rows.reduce((merged, row) => {
+    const earlier = merged.get(row.tableId);
+    if (earlier?.op === "remove") return merged;
+    const next = earlier && row.op === "update" ? { ...earlier, ...row } : row;
+    return new Map([...merged, [row.tableId, next]]);
+  }, new Map<string, ChangeRow>());
+  return [...byTable.values()];
+}
+
 function buildRows(state: PlanState, ops: readonly Op[]): FloorPlanProposalRow[] {
-  const changes = ops
+  const asked = ops
     .filter((op) => op.op !== "add")
     .flatMap((op) =>
       targets(state, op).flatMap((table) => {
@@ -160,6 +173,7 @@ function buildRows(state: PlanState, ops: readonly Op[]): FloorPlanProposalRow[]
         return row ? [row] : [];
       })
     );
+  const changes = mergeByTable(asked);
   const removed = new Set(changes.flatMap((r) => (r.op === "remove" ? [r.tableId] : [])));
   const standing = state.tables.flatMap((t) =>
     t.shapeMetadata && !removed.has(t.id) ? [t.shapeMetadata] : []
