@@ -1,5 +1,25 @@
 # @mattbutlerengineering/rialto
 
+## 3.5.1
+
+### Patch Changes
+
+- [#11341](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11341) [`fb73617`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/fb73617df1fa048ff4b9b003d7989ddcef79d8c2) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `ChatPanel` takes `describeTool`, so a host app can show its own wording while a tool runs.
+
+- [#11341](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11341) [`fb73617`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/fb73617df1fa048ff4b9b003d7989ddcef79d8c2) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `ChatPanel` takes `storageKey`: the conversation is kept for the life of the tab and shared by every panel with the same key. A "New chat" button starts an empty conversation.
+
+- [#11395](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11395) [`b939e14`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b939e1488f2c842180d4d2435ecaaf81c3bcd1af) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `ChatPanel`: a write waiting for confirmation in one panel is noted as cancelled when another panel with the same `storageKey` sends a message past it, so the model's history learns the outcome.
+
+- [#11341](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11341) [`fb73617`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/fb73617df1fa048ff4b9b003d7989ddcef79d8c2) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `ChatPanel` queues a message sent while a reply is streaming and sends it when the reply finishes. If the reply is stopped, fails or ends on a proposed write, the message goes back in the input.
+
+- [#11405](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11405) [`4b36aec`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/4b36aecdd0d7930bf5ecdb685cde0288c5d96670) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - After a reload, a kept chat notes a reply's unanswered proposal as cancelled instead of showing a request to confirm with no card.
+
+- [#11341](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11341) [`fb73617`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/fb73617df1fa048ff4b9b003d7989ddcef79d8c2) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `ChatPanel` renders the markdown in an assistant reply (paragraphs, lists, bold, italic, inline code) instead of showing the raw markers.
+
+- [#11341](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11341) [`fb73617`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/fb73617df1fa048ff4b9b003d7989ddcef79d8c2) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `displayClockTime` formats a 24-hour clock that follows a date in words ("Nov 3, 21:15" reads "Nov 3, 9:15 PM" in en-US), so chat reservation rows keep the locale's clock.
+
+- [#11392](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11392) [`f6667fe`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/f6667fef557a494501ce5418c27d9cc793340ce4) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - PaperFold now mirrors by its resolved text direction: a nearer `dir="ltr"` wrapper and `dir="auto"` are honored inside right-to-left pages. A PaperFold nested in another one's panel no longer takes the host panel's crease shading.
+
 ## 3.5.0
 
 ### Minor Changes
