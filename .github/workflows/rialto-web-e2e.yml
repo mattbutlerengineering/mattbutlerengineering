@@ -84,6 +84,10 @@ on:
       - "scripts/visual-diff-*.mjs"
       # Main-derived baselines: fetched by `visual` on PRs, published on main.
       - "scripts/visual-baselines.mjs"
+      # A change to how this workflow installs or runs its suites must run them:
+      # without this, an edit to a job here is first exercised on a later,
+      # unrelated PR.
+      - ".github/workflows/rialto-web-e2e.yml"
 
 concurrency:
   # A second push to a PR used to leave this workflow's first run executing to
