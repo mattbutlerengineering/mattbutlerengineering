@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { MessageMarkdown } from "./MessageMarkdown.js";
 import { ProposalCard } from "./ProposalCard.js";
 import { ResourceCard } from "./ResourceCard.js";
 import { Drawer } from "../Drawer/Drawer.js";
@@ -104,6 +105,10 @@ function describeRawAction(action: PendingAction): ActionDescription {
   };
 }
 
+function describeRawTool(toolName: string): string {
+  return toolName.replace(/_/g, " ");
+}
+
 export interface ChatPanelProps {
   onClose: () => void;
   api: string;
@@ -130,6 +135,17 @@ export interface ChatPanelProps {
   describeAction?: (action: PendingAction) => ActionDescription;
   /** The resource sticker shown on a proposal or resource card. */
   resourceIcon?: (action: PendingAction) => ReactNode;
+  /**
+   * What to show while a tool runs (e.g. "Checking reservations"). Defaults to
+   * the tool name with its underscores as spaces.
+   */
+  describeTool?: (toolName: string) => string;
+  /**
+   * Keeps the conversation for the life of the tab and shares it with any other
+   * ChatPanel using the same key. Give the panel this as its React `key` too, so
+   * a new key starts from that key's conversation.
+   */
+  storageKey?: string;
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -146,10 +162,17 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     suggestions,
     describeAction = describeRawAction,
     resourceIcon,
+    describeTool = describeRawTool,
+    storageKey,
   },
   ref
 ) {
   const { messages: t } = useRialtoLocale();
+  const [inputValue, setInputValue] = useState("");
+  // A queued message that was not sent goes back above anything typed since.
+  const handleQueueReturned = useCallback((content: string) => {
+    setInputValue((current) => (current.trim() ? `${content}\n${current}` : content));
+  }, []);
   const {
     messages,
     isStreaming,
@@ -157,11 +180,13 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     pendingAction,
     proposals,
     saved,
+    queued,
     activeTool,
     permissionDenials,
     send,
     stop,
     retry,
+    reset,
     confirmAction,
     cancelAction,
   } = useChatStream({
@@ -170,9 +195,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     domainContext,
     getAccessToken,
     requestContext,
+    onQueueReturned: handleQueueReturned,
+    storageKey,
   });
 
-  const [inputValue, setInputValue] = useState("");
   // Held here because a closed drawer unmounts the proposal cards.
   const [proposalEdits, setProposalEdits] = useState<
     Readonly<Record<string, Readonly<Record<string, unknown>>>>
@@ -184,18 +210,33 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   useEffect(() => {
     const log = messagesRef.current;
     log?.scrollTo?.({ top: log.scrollHeight, behavior: reduced ? "auto" : "smooth" });
-  }, [messages, activeTool, pendingAction, proposals.length, saved.length, error, reduced, open]);
+  }, [
+    messages,
+    activeTool,
+    pendingAction,
+    proposals.length,
+    saved.length,
+    queued,
+    error,
+    reduced,
+    open,
+  ]);
 
   const awaitingReply = isStreaming && !activeTool && messages.at(-1)?.role !== "assistant";
   const showSuggestions = messages.length === 0 && !isStreaming && (suggestions?.length ?? 0) > 0;
 
   const handleSubmit = useCallback(() => {
     const trimmed = inputValue.trim();
-    // Sending mid-stream would abort the reply in flight; Stop is the way to end it.
-    if (!trimmed || isStreaming) return;
+    if (!trimmed) return;
     setInputValue("");
-    send(trimmed);
-  }, [inputValue, isStreaming, send]);
+    // Mid-stream, send() queues the message until the reply in flight finishes.
+    void send(trimmed);
+  }, [inputValue, send]);
+
+  const handleNewChat = useCallback(() => {
+    setProposalEdits({});
+    reset();
+  }, [reset]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -209,6 +250,13 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   const content = (
     <div className={styles.body}>
+      {storageKey && messages.length > 0 && (
+        <div className={styles.toolbar}>
+          <button type="button" className={styles.newChat} onClick={handleNewChat}>
+            {t.newChat}
+          </button>
+        </div>
+      )}
       <div ref={messagesRef} className={styles.messages} role="log" aria-live="polite">
         {showSuggestions && (
           <div className={styles.suggestions} role="group" aria-label={t.chatSuggestions}>
@@ -227,7 +275,14 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         {messages.map((msg, i) => (
           <Fragment key={i}>
             <div className={msg.role === "user" ? styles.userMessage : styles.assistantMessage}>
-              {msg.content && <span className={styles.messageText}>{msg.content}</span>}
+              {msg.content &&
+                (msg.role === "assistant" ? (
+                  <div className={styles.messageText}>
+                    <MessageMarkdown text={msg.content} />
+                  </div>
+                ) : (
+                  <span className={styles.messageText}>{msg.content}</span>
+                ))}
               {msg.note && <span className={styles.messageNote}>{msg.note}</span>}
               {msg.elements && msg.elements.length > 0 && (
                 <div className={styles.elements} data-testid="chat-elements">
@@ -281,6 +336,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             />
           </div>
         ))}
+        {queued !== null && (
+          <div className={styles.queuedMessage}>
+            <span className={styles.messageText}>{queued}</span>
+            <span className={styles.messageNote}>{t.chatQueued}</span>
+          </div>
+        )}
         {awaitingReply && (
           <div className={styles.loading} role="status" aria-label={t.loading}>
             <span className={styles.dot} aria-hidden />
@@ -291,7 +352,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         {activeTool && (
           <div className={styles.toolStatus} role="status">
             <span className={styles.dot} aria-hidden />
-            {activeTool.replace(/_/g, " ")}...
+            {describeTool(activeTool)}...
           </div>
         )}
         {permissionDenials.map((denial, i) => (

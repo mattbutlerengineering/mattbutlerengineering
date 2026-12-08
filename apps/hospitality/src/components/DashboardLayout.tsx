@@ -23,6 +23,8 @@ import {
   useChatSuggestions,
   useDescribeChatAction,
 } from "../constants/copilotContext.js";
+import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
+import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { getSessionLapseCopy } from "../constants/session-lapse-copy.js";
 import { useCommandPalette } from "../hooks/use-command-palette.js";
@@ -140,6 +142,8 @@ function DashboardLayoutInner() {
   const chatRequestContext = useChatRequestContext();
   const chatSuggestions = useChatSuggestions();
   const describeChatAction = useDescribeChatAction();
+  const describeChatTool = useDescribeChatTool();
+  const chatStorageKey = useChatStorageKey();
   const chatStream = useRefreshingChatStream();
   useSSESync();
   useArrivalAlerts();
@@ -522,6 +526,8 @@ function DashboardLayoutInner() {
           {chatMounted && (
             <div data-chat-wrapper="" style={{ zIndex: "var(--rialto-z-overlay)" }}>
               <ChatPanel
+                key={chatStorageKey}
+                storageKey={chatStorageKey}
                 open={chatOpen}
                 onClose={() => setChatOpen(false)}
                 api="/api/gen/agent"
@@ -532,6 +538,7 @@ function DashboardLayoutInner() {
                 requestContext={chatRequestContext}
                 suggestions={chatSuggestions}
                 describeAction={describeChatAction}
+                describeTool={describeChatTool}
                 resourceIcon={chatResourceIcon}
               />
             </div>

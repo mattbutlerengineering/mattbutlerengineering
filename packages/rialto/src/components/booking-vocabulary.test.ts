@@ -67,6 +67,14 @@ describe("displayClockTime", () => {
     expect(displayClockTime("2026-11-02 19:30", "fr-CA")).toMatch(/2 nov.*19\sh\s30$/);
   });
 
+  // Live batch 14 (14.5): the model wrote the date in words and left the clock 24-hour.
+  it("formats a 24-hour clock that follows a date the model wrote in words", () => {
+    expect(displayClockTime("Nov 3, 21:15", "en-US")).toMatch(/^Nov 3, 9:15\sPM$/);
+    expect(displayClockTime("Oct 16 09:26", "en-US")).toMatch(/^Oct 16 9:26\sAM$/);
+    expect(displayClockTime("3 nov, 21:15", "es-MX")).toMatch(/^3 nov, 9:15\s?p\.?\s?m\.?$/);
+    expect(displayClockTime("3 nov., 21:15", "fr-CA")).toMatch(/^3 nov\., 21\sh\s15$/);
+  });
+
   it("passes datetimes it cannot read as venue-local through unchanged", () => {
     for (const raw of [
       "2026-13-16 09:26",

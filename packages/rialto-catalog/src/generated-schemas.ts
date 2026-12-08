@@ -84,6 +84,7 @@ export const generatedSchemas = {
     api: z.string(),
     standalone: z.boolean().optional(),
     open: z.boolean().optional(),
+    storageKey: z.string().optional(),
   }),
   Checkbox: z.object({
     label: z.string().max(80).optional(),

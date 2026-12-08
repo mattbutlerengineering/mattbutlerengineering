@@ -19,6 +19,12 @@ import {
   type PendingEntry,
   type SavedAction,
 } from "./pendingActions.js";
+import {
+  clearConversation,
+  loadConversation,
+  saveConversation,
+  subscribeToConversation,
+} from "./conversationStore.js";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
 /**
@@ -103,6 +109,17 @@ export interface UseChatStreamOptions {
    * selected venue and its time zone, so the server knows what "tonight" means.
    */
   requestContext?: Readonly<Record<string, unknown>>;
+  /**
+   * Called with a queued message that was not sent (the reply was stopped, failed,
+   * or ended on a proposed write), so the host can put it back in the input.
+   */
+  onQueueReturned?: (content: string) => void;
+  /**
+   * Keeps the conversation for the life of the tab under this key, and shares it
+   * with any other mounted chat that uses the same key. Remount the chat (a React
+   * `key`) when this changes. Omit to keep nothing.
+   */
+  storageKey?: string;
 }
 
 export interface UseChatStreamReturn {
@@ -115,6 +132,8 @@ export interface UseChatStreamReturn {
   proposals: PendingEntry[];
   /** Proposals saved in this conversation. */
   saved: SavedAction[];
+  /** Text sent while a reply was streaming; it is sent once that reply finishes. */
+  queued: string | null;
   /** Name of the tool the server reports as currently running, if any. */
   activeTool: string | null;
   /** Tool calls the server refused during the current request. */
@@ -122,6 +141,8 @@ export interface UseChatStreamReturn {
   send: (content: string) => Promise<void>;
   stop: () => void;
   retry: () => Promise<void>;
+  /** Ends the conversation and starts an empty one. */
+  reset: () => void;
   /** Confirms `actionId` (default: `pendingAction`) with any edited `values`. */
   confirmAction: (actionId?: string, values?: Record<string, unknown>) => Promise<void>;
   cancelAction: (actionId?: string) => void;
@@ -132,9 +153,12 @@ export function useChatStream({
   stream,
   getAccessToken,
   requestContext,
+  onQueueReturned,
+  storageKey,
 }: UseChatStreamOptions): UseChatStreamReturn {
   const { messages: t } = useRialtoLocale();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [stored] = useState(() => (storageKey ? loadConversation(storageKey) : null));
+  const [messages, setMessages] = useState<ChatMessage[]>(() => stored?.messages ?? []);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [entries, setEntries] = useState<PendingEntry[]>([]);
@@ -142,9 +166,20 @@ export function useChatStream({
   const pendingEntry = entries.find((e) => !e.action.fields) ?? entries.at(-1);
   const [activeTool, setActiveTool] = useState<string | null>(null);
   const [permissionDenials, setPermissionDenials] = useState<PermissionDenial[]>([]);
+  const [queued, setQueued] = useState<string | null>(null);
+  // Read by send() and the end of a reply, both of which run outside a render.
+  const queuedRef = useRef<string | null>(null);
+  const streamingRef = useRef(false);
+  const onQueueReturnedRef = useRef(onQueueReturned);
 
   // One id per mounted chat, sent on every turn so the server can group them (#11168).
-  const [conversationId] = useState(() => crypto.randomUUID());
+  const [conversationId, setConversationId] = useState(
+    () => stored?.conversationId ?? crypto.randomUUID()
+  );
+  // Identifies this chat to the store, which does not echo a save back to its saver.
+  const [storeSource] = useState(() => ({}));
+  // The messages last read from the store: saving them again would only echo.
+  const syncedRef = useRef<ChatMessage[] | null>(stored?.messages ?? null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const getAccessTokenRef = useRef(getAccessToken);
@@ -176,8 +211,89 @@ export function useChatStream({
   }, [messages]);
 
   useEffect(() => {
+    onQueueReturnedRef.current = onQueueReturned;
+  }, [onQueueReturned]);
+
+  // Keep settled turns only: a turn with no reply would restore as two user turns in a row.
+  useEffect(() => {
+    if (!storageKey || isStreaming || messages === syncedRef.current) return;
+    const settled = messages.slice(0, messages.map((m) => m.role).lastIndexOf("assistant") + 1);
+    if (settled.length === 0) return;
+    syncedRef.current = messages;
+    saveConversation(storageKey, { conversationId, messages: settled }, storeSource);
+  }, [storageKey, isStreaming, messages, conversationId, storeSource]);
+
+  const dropConversation = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    streamingRef.current = false;
+    queuedRef.current = null;
+    savedAfterRef.current = new Set();
+    lastRequestRef.current = null;
+    syncedRef.current = null;
+    setQueued(null);
+    setIsStreaming(false);
+    setMessages([]);
+    setEntries([]);
+    setSaved([]);
+    setError(null);
+    setActiveTool(null);
+    setPermissionDenials([]);
+    setConversationId(crypto.randomUUID());
+  }, []);
+
+  // Another chat with the same key finished a turn or started over: show what it shows.
+  useEffect(() => {
+    if (!storageKey) return undefined;
+    return subscribeToConversation(storageKey, storeSource, () => {
+      const latest = loadConversation(storageKey);
+      // Started over elsewhere: a reply in flight here belongs to the old conversation.
+      if (latest === null) return dropConversation();
+      // Otherwise a reply in flight here wins; its own save follows when it ends.
+      if (streamingRef.current) return;
+      const next = latest.messages;
+      syncedRef.current = next;
+      setMessages(next);
+      setConversationId(latest.conversationId);
+      setEntries([]);
+      setSaved([]);
+      setError(null);
+    });
+  }, [storageKey, storeSource, dropConversation]);
+
+  // A chat that is gone sends nothing more. The reply in flight is left to finish:
+  // aborting it could cancel a confirmed write.
+  useEffect(
+    () => () => {
+      queuedRef.current = null;
+    },
+    []
+  );
+
+  const takeQueued = useCallback((): string | null => {
+    const content = queuedRef.current;
+    queuedRef.current = null;
+    setQueued(null);
+    return content;
+  }, []);
+
+  const returnQueued = useCallback(() => {
+    const content = takeQueued();
+    if (content !== null) onQueueReturnedRef.current?.(content);
+  }, [takeQueued]);
+
+  useEffect(() => {
     entriesRef.current = entries;
   }, [entries]);
+
+  const streamRequestRef = useRef<
+    | ((
+        requestBody: Record<string, unknown>,
+        baseMessages: ChatMessage[],
+        watcher?: StreamWatcher
+      ) => Promise<void>)
+    | null
+  >(null);
 
   const streamRequest = useCallback(
     async (
@@ -213,6 +329,7 @@ export function useChatStream({
         body: _confirmed ? { ...replayBody, messages: replayMessages } : replayBody,
         baseMessages,
       };
+      streamingRef.current = true;
       setIsStreaming(true);
       setError(null);
       setActiveTool(null);
@@ -228,6 +345,8 @@ export function useChatStream({
       });
       const currentMessages = baseMessages;
       let proposedHere = false;
+      // The conversation a queued message continues, set only by a clean reply.
+      let queuedTurn: ChatMessage[] | null = null;
       // A turn that only proposes still needs a reply: notes about the write go
       // on it, and the server's model rejects an empty assistant message.
       const keepProposingTurn = () => {
@@ -248,6 +367,8 @@ export function useChatStream({
         });
 
         for await (const raw of lines) {
+          // Stopped or started over: a transport that keeps yielding must not write here.
+          if (abortControllerRef.current !== controller) return;
           const line = raw as NDJSONLine;
           if (watcher?.onLine(line)) {
             // A re-ask keeps its first reply; any other proposal belongs to this one.
@@ -304,37 +425,71 @@ export function useChatStream({
           }
         }
 
-        if (assistantContent || elements.length > 0 || cards.length > 0) {
-          setMessages([
-            ...currentMessages,
-            withExtras({ role: "assistant", content: assistantContent }),
-          ]);
-        }
+        if (abortControllerRef.current === null) return;
+
+        const replied = assistantContent !== "" || elements.length > 0 || cards.length > 0;
+        const finalMessages = replied
+          ? [...currentMessages, withExtras({ role: "assistant", content: assistantContent })]
+          : currentMessages;
+        if (replied) setMessages(finalMessages);
         keepProposingTurn();
 
         setActiveTool(null);
-        setIsStreaming(false);
-      } catch (err) {
-        keepProposingTurn();
-        setActiveTool(null);
-        if (err instanceof Error && err.name === "AbortError") {
+        // A queued message follows a reply only when nothing waits on the user: sending
+        // past a proposed write would abandon a card they have not seen yet.
+        const next = takeQueued();
+        const blocked = !replied || proposedHere || entriesRef.current.length > 0;
+        if (next !== null && blocked) onQueueReturnedRef.current?.(next);
+        if (next !== null && !blocked) {
+          queuedTurn = [...finalMessages, { role: "user", content: next }];
+          // Streaming never pauses between the two turns, so keep the finished one now.
+          if (storageKey) {
+            saveConversation(storageKey, { conversationId, messages: finalMessages }, storeSource);
+          }
+        } else {
+          streamingRef.current = false;
           setIsStreaming(false);
-          return;
         }
+      } catch (err) {
+        // New chat dropped this conversation: nothing of it comes back.
+        if (abortControllerRef.current === null) return;
+        keepProposingTurn();
+        // A stopped reply can end after the next one began: that one owns the state now.
+        if (abortControllerRef.current !== controller) return;
+        setActiveTool(null);
+        streamingRef.current = false;
+        setIsStreaming(false);
+        returnQueued();
+        if (err instanceof Error && err.name === "AbortError") return;
 
         const caughtError = err instanceof Error ? err : new Error(String(err));
         // A confirm reports on its own card: the global Retry would re-ask the model.
         if (!watcher) setError(caughtError);
-        setIsStreaming(false);
       } finally {
         watcher?.onEnd();
       }
+
+      if (queuedTurn) {
+        setMessages(queuedTurn);
+        await streamRequestRef.current?.({ messages: queuedTurn.map(toWireMessage) }, queuedTurn);
+      }
     },
-    [api, t, conversationId]
+    [api, t, conversationId, takeQueued, returnQueued, storageKey, storeSource]
   );
+
+  useEffect(() => {
+    streamRequestRef.current = streamRequest;
+  }, [streamRequest]);
 
   const send = useCallback(
     async (content: string): Promise<void> => {
+      // Sending now would abort the reply in flight: hold the message until it finishes.
+      if (streamingRef.current) {
+        const joined = queuedRef.current === null ? content : `${queuedRef.current}\n${content}`;
+        queuedRef.current = joined;
+        setQueued(joined);
+        return;
+      }
       const userMessage: ChatMessage = { role: "user", content };
       // Typing past a pending write abandons it: record that on the reply that
       // proposed it, so the card never outlives its turn and the model hears the
@@ -453,8 +608,15 @@ export function useChatStream({
 
   const stop = useCallback(() => {
     abortControllerRef.current?.abort();
+    streamingRef.current = false;
     setIsStreaming(false);
-  }, []);
+    returnQueued();
+  }, [returnQueued]);
+
+  const reset = useCallback(() => {
+    dropConversation();
+    if (storageKey) clearConversation(storageKey, storeSource);
+  }, [dropConversation, storageKey, storeSource]);
 
   const retry = useCallback(async (): Promise<void> => {
     const last = lastRequestRef.current;
@@ -471,11 +633,13 @@ export function useChatStream({
     pendingAction: pendingEntry?.action ?? null,
     proposals: entries.filter((e) => e.action.fields),
     saved,
+    queued,
     activeTool,
     permissionDenials,
     send,
     stop,
     retry,
+    reset,
     confirmAction,
     cancelAction,
   };

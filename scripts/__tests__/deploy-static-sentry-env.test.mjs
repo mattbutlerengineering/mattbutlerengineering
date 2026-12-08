@@ -47,9 +47,9 @@ const REQUIRED_SENTRY_ENV = [
  */
 const allSteps = () => Object.values(WORKFLOW.jobs).flatMap((job) => job.steps);
 
-/** The step that runs `pnpm build --filter=@mbe/<app>`, or null if there isn't one. */
+/** The step that runs `pnpm --dir apps/<app> build` — the app's own build, off turbo. */
 function buildStepFor(app) {
-  return allSteps().find((step) => step.run?.includes(`pnpm build --filter=@mbe/${app}`)) ?? null;
+  return allSteps().find((step) => step.run?.includes(`pnpm --dir apps/${app} build`)) ?? null;
 }
 
 /** Does this step actually *assign* `key` as a non-empty environment variable? */
@@ -178,7 +178,7 @@ describe("deploy-static.yml fails closed when VITE_SENTRY_DSN_MBE is absent", ()
 
       const guardIndex = steps.findIndex((step) => runsSecretGuard(step, "VITE_SENTRY_DSN_MBE"));
       const buildIndex = steps.findIndex((step) =>
-        step.run?.includes(`pnpm build --filter=@mbe/${app}`)
+        step.run?.includes(`pnpm --dir apps/${app} build`)
       );
 
       expect(guardIndex, `deploy-${app} has no VITE_SENTRY_DSN_MBE guard step`).not.toBe(-1);
@@ -249,7 +249,7 @@ describe("deploy-static.yml fails closed when a Sentry upload secret is absent",
     expect(steps, `job deploy-${app} not found`).not.toBeNull();
 
     const buildIndex = steps.findIndex((step) =>
-      step.run?.includes(`pnpm build --filter=@mbe/${app}`)
+      step.run?.includes(`pnpm --dir apps/${app} build`)
     );
     expect(buildIndex, `deploy-${app} has no build step`).not.toBe(-1);
 

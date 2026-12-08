@@ -204,23 +204,17 @@ export function AvailabilityDayEditor(props: AvailabilityDayEditorProps) {
   };
 
   // From the first edit until the editor goes, other saves (Copy, the nudge, Undo) wait: they
-  // would move the version this draft will be saved against.
-  const releaseOpenRef = useRef<(() => void) | null>(null);
+  // would move the version this draft will be saved against. Taken by the effect that releases it,
+  // so StrictMode's cleanup and re-run takes it again.
+  const editing = edit !== null;
+  useEffect(() => (editing ? markEditorOpen() : undefined), [editing]);
   // Which row takes focus once the editor is up: its button is gone by then.
   const focusRowRef = useRef<number | "new" | null>(null);
   const servicesRef = useRef<HTMLDivElement>(null);
   const confirmRef = useRef<HTMLDivElement>(null);
-  useEffect(
-    () => () => {
-      releaseOpenRef.current?.();
-      releaseOpenRef.current = null;
-    },
-    []
-  );
 
   const begin = (addService = false, row = 0) => {
     if (held) return;
-    releaseOpenRef.current ??= markEditorOpen();
     const first: EditScope = fixedDates
       ? { kind: "dates", dates: fixedDates }
       : ruleScope

@@ -460,3 +460,18 @@ describe("App", () => {
     });
   });
 });
+
+describe("kept chats", () => {
+  it("are cleared whenever the app renders signed out", () => {
+    sessionStorage.setItem("mbe-hospitality-chat:user:venue", "{}");
+    vi.mocked(useAuth).mockReturnValue(authState());
+    vi.mocked(useAuthGate).mockReturnValue({ phase: "signed-out", afterSignOut: false });
+
+    const router = createMemoryRouter([{ path: "/reservations", element: <App /> }], {
+      initialEntries: ["/reservations"],
+    });
+    render(<RouterProvider router={router} />);
+
+    expect(sessionStorage.getItem("mbe-hospitality-chat:user:venue")).toBeNull();
+  });
+});

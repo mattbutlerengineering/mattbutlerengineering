@@ -128,7 +128,7 @@ describe("deploy-static.yml runs the guard between each build and its deploy", (
     expect(job, `job deploy-${app} not found`).not.toBeNull();
 
     const steps = job.steps;
-    const buildIndex = steps.findIndex((s) => s.run?.includes(`pnpm build --filter=@mbe/${app}`));
+    const buildIndex = steps.findIndex((s) => s.run?.includes(`pnpm --dir apps/${app} build`));
     const guardIndex = steps.findIndex((s) =>
       codeLines(s).some((line) => {
         const tokens = line.trim().split(/\s+/);
