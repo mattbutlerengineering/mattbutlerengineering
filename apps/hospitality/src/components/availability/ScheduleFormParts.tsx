@@ -3,8 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Alert, SegmentedControl, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { ScopeConflictMode, StrandedReservation } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
-import { DiscardChangesDialog } from "./DiscardChangesDialog.js";
-import { LeaveGuard } from "./LeaveGuard.js";
 import { type Winner } from "./schedule-changes.js";
 import { StrandedBookings } from "./StrandedBookings.js";
 import { weekdaySummary } from "./weekday-summary.js";
@@ -76,29 +74,6 @@ export function OwnChangesChoice(props: {
         onChange={(mode) => onChange(mode as ScopeConflictMode)}
       />
     </Stack>
-  );
-}
-
-/** Asks before Escape, the backdrop, Cancel or leaving the page throws away an unsaved schedule draft. */
-export function ScheduleDraftGuard(props: {
-  readonly dirty: boolean;
-  readonly asking: boolean;
-  readonly onDiscard: () => void;
-  readonly onKeepEditing: () => void;
-}) {
-  const { t } = useTranslation();
-  const title = t("availabilitySchedules.discard.title");
-  return (
-    <>
-      <DiscardChangesDialog
-        open={props.asking}
-        date={null}
-        title={title}
-        onDiscard={props.onDiscard}
-        onKeepEditing={props.onKeepEditing}
-      />
-      <LeaveGuard active={props.dirty} date={null} title={title} />
-    </>
   );
 }
 

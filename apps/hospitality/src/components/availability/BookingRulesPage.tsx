@@ -21,7 +21,7 @@ import {
   type BookingRulesField,
   type BookingRulesForm,
 } from "./booking-rules.js";
-import { LeaveGuard } from "./LeaveGuard.js";
+import { useDraftGuard } from "./use-draft-guard.js";
 import styles from "./ScheduleFormParts.module.css";
 import pageStyles from "./BookingRulesPage.module.css";
 
@@ -73,6 +73,14 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
     offerUndo({ venueId: selectedVenueId, previous });
     return true;
   };
+
+  // Save is offered only while the draft can be saved: a refused save would close the prompt with
+  // nothing saved and nothing said.
+  const guard = useDraftGuard({
+    dirty,
+    title: t("availabilitySchedules.discard.title"),
+    onSave: invalid.length === 0 ? save : undefined,
+  });
 
   const saveAndClose = async () => {
     if (!(await save())) return;
@@ -181,14 +189,8 @@ export function BookingRulesPage({ onClose }: BookingRulesPageProps) {
           </Button>
         </div>
       </div>
-      {/* After the page, so its prompt opens above it. Its Save is offered only while the draft
-          can be saved: a refused save would close the prompt with nothing saved and nothing said. */}
-      <LeaveGuard
-        active={dirty}
-        date={null}
-        title={t("availabilitySchedules.discard.title")}
-        {...(invalid.length === 0 && { onSave: save })}
-      />
+      {/* After the page, so its prompt opens above it. */}
+      {guard.element}
     </>
   );
 }

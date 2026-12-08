@@ -48,9 +48,7 @@ import { TodayLine } from "../components/availability/TodayLine.js";
 import { RegularWeekLine } from "../components/availability/RegularWeekLine.js";
 import { NextHolidayNudge } from "../components/availability/NextHolidayNudge.js";
 import { WeekChanges } from "../components/availability/WeekChanges.js";
-import { DiscardChangesDialog } from "../components/availability/DiscardChangesDialog.js";
-import { LeaveGuard } from "../components/availability/LeaveGuard.js";
-import { useDiscardGuard } from "../components/availability/use-discard-guard.js";
+import { useDraftGuard } from "../components/availability/use-draft-guard.js";
 import {
   datesUsingSchedule,
   futureDates,
@@ -201,8 +199,13 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
   const pastNotice = dropped && dropped.venueId === selectedVenueId ? dropped : null;
   // Moving off a day with an unsaved draft asks first (ux.md F2 step 6), selection actions included.
   // Opening a single day drops the selection, but only once the guard lets the move happen.
-  const guard = useDiscardGuard<OpenTarget>(
-    ({ closing: nextClosing, editingSchedule: id, ...next }) => {
+  const guard = useDraftGuard<OpenTarget>({
+    date: target.date,
+    title:
+      target.fixedDates && target.fixedDates.length > 1
+        ? t("availability.discard.titleSelection", { total: target.fixedDates.length })
+        : undefined,
+    onMove: ({ closing: nextClosing, editingSchedule: id, ...next }) => {
       setTarget(next);
       if (next.date !== null && !next.fixedDates) setSelection([]);
       if (nextClosing) openClose(nextClosing.target, { onSaved: nextClosing.onSaved });
@@ -213,8 +216,8 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
           requestAnimationFrame(() => setEditor({ mode: "edit", sourceId: id }))
         );
       }
-    }
-  );
+    },
+  });
   const access = useManagerAccess();
   const isManager = access.isManager;
   // Role pending: a skeleton for everyone, never the calendar (a Manager would see it flash).
@@ -728,18 +731,7 @@ function AvailabilityContent({ rootRef }: { readonly rootRef: RefObject<HTMLDivE
           onClose={() => setEditor(null)}
         />
       )}
-      <DiscardChangesDialog
-        open={guard.pending !== null}
-        date={openDate}
-        title={
-          target.fixedDates && target.fixedDates.length > 1
-            ? t("availability.discard.titleSelection", { total: target.fixedDates.length })
-            : undefined
-        }
-        onDiscard={guard.confirmDiscard}
-        onKeepEditing={guard.keepEditing}
-      />
-      <LeaveGuard active={guard.dirty} date={openDate} />
+      {guard.element}
     </Stack>
   );
 }

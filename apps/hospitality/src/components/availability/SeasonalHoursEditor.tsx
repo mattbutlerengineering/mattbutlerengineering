@@ -12,13 +12,13 @@ import { createHoursChatAdapter } from "./hours-chat-adapter.js";
 import { DraftPreview } from "./DraftPreview.js";
 import { EditorSaveBar } from "./EditorSaveBar.js";
 import { draftRows, FormConflictDialog } from "./FormConflictDialog.js";
-import { LeaveGuard } from "./LeaveGuard.js";
 import { NameSuggestionChip } from "./NameSuggestionChip.js";
 import { focusFirstInvalid } from "./quick-setup-field-helpers.js";
 import { previewOverlapReason } from "./quick-setup-validate.js";
 import { QuickSetupForm } from "./QuickSetupForm.js";
 import { storedKeptByName } from "./schedule-changes.js";
 import { OverlapChoice, SaveFailure } from "./ScheduleFormParts.js";
+import { useDraftGuard } from "./use-draft-guard.js";
 import { useRefusedPress } from "./use-refused-press.js";
 import { useScheduleEditor, type ScheduleEditorInput } from "./use-schedule-editor.js";
 import styles from "./SeasonalHoursEditor.module.css";
@@ -103,6 +103,11 @@ export function SeasonalHoursEditor(props: SeasonalHoursEditorProps) {
     if (!saved) setLeaving(false);
     return saved;
   };
+  const guard = useDraftGuard({
+    dirty: unsaved || leaving,
+    title: t("availabilitySchedules.discard.title"),
+    onSave: saveAndLeave,
+  });
   const discard = () => {
     e.reset();
     setRevealed(false);
@@ -273,12 +278,7 @@ export function SeasonalHoursEditor(props: SeasonalHoursEditorProps) {
         onStartOver={review.discard}
         onDiscard={finish}
       />
-      <LeaveGuard
-        active={unsaved || leaving}
-        date={null}
-        title={t("availabilitySchedules.discard.title")}
-        onSave={saveAndLeave}
-      />
+      {guard.element}
     </div>
   );
 }
