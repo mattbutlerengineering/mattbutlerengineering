@@ -29,7 +29,9 @@ while [ $# -gt 0 ]; do
 done
 [ "$method" = "POST" ] && exit 0
 case "$path" in
-  */pulls) fixture="$PULLS" ;;
+  */pulls)
+    [ -n "$PULLS_ERROR" ] && { echo "$PULLS_ERROR" >&2; exit 1; }
+    fixture="$PULLS" ;;
   */pulls/*/commits*) fixture="$PR_COMMITS" ;;
   *) fixture="[]" ;;
 esac
@@ -90,12 +92,12 @@ describe("a late dispatched CI run on an older SHA (#11272 case 2)", () => {
 describe("a re-run of an old pull_request CI run (#11280)", () => {
   const afterCi = getJob(loadWorkflow("e2e-after-ci.yml"), "dispatch");
   const STEP = "Dispatch e2e.yml on the PR branch";
-  const calls = (pulls) =>
-    runStep(
-      STEP,
-      { HEAD_BRANCH: "feature", HEAD_SHA: "new", PR_NUMBER: "7", PULLS: JSON.stringify(pulls) },
-      afterCi
-    ).calls;
+  const env = { HEAD_BRANCH: "feature", HEAD_SHA: "new", PR_NUMBER: "7" };
+  const calls = (pulls) => runStep(STEP, { ...env, PULLS: JSON.stringify(pulls) }, afterCi).calls;
+
+  it("fails the step when the PR lookup fails, rather than skipping E2E in silence", () => {
+    expect(() => runStep(STEP, { ...env, PULLS_ERROR: "HTTP 502" }, afterCi)).toThrow(/HTTP 502/);
+  });
 
   it("dispatches when the run's SHA is still the PR head", () => {
     expect(calls([{ number: 7, head: { sha: "new" } }])).toContain("workflow run e2e.yml");
