@@ -1,7 +1,7 @@
 {
   "patterns": {
     "magicTimeouts": {
-      "count": 23,
+      "count": 19,
       "description": "Magic numbers in setTimeout/setInterval (e.g. setTimeout(fn, 3000) without a named constant)"
     },
     "emptyCatch": {
@@ -13,7 +13,7 @@
       "description": "Test functions containing no recognized assertion call (expect()/assert()/verify()-named calls including helpers like assertKeysMatch(), t.assert.<method>(), a reachable throw, or the rls-route-sweep fixture.run() delegate)"
     },
     "hardcodedRoutes": {
-      "count": 259,
+      "count": 256,
       "description": "Hardcoded /api/... route strings instead of route constants (non-test files)"
     },
     "anyType": {
@@ -21,7 +21,7 @@
       "description": "TypeScript `as any` casts or `: any` type annotations (non-test files)"
     },
     "consoleLogs": {
-      "count": 599,
+      "count": 598,
       "description": "console.log() calls in production (non-test) source files"
     },
     "unusedParams": {
