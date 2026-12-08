@@ -753,6 +753,31 @@ describe("POST /api/gen/agent", () => {
     expect(lines).toEqual([{ type: "text", content: "Let me try that again — no slots tonight." }]);
   });
 
+  it.each([
+    ["the model call fails", "socket hang up"],
+    ["the reply hits the output limit", "Response exceeded maxOutputTokens"],
+  ])("words the failure for a chat when %s (#11439)", async (_name, cause) => {
+    vi.mocked(streamText).mockReturnValueOnce({
+      fullStream: mockAsyncIterable([{ type: "error", error: new Error(cause) }]),
+      usage: Promise.resolve({ inputTokens: 10, outputTokens: 5 }),
+      providerMetadata: Promise.resolve({}),
+    } as never);
+
+    const response = await app.inject({
+      method: "POST",
+      url: AGENT_URL,
+      payload: { messages: [{ role: "user", content: "how does tonight look?" }] },
+    });
+
+    const lines = response.body
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+    expect(lines).toEqual([
+      { $genError: "I couldn't finish that reply. Try again, or ask for less at once." },
+    ]);
+  });
+
   it("caps repeated calls with a 429 (max: 30/hour)", async () => {
     // Per-user cap declared in gen-route-factory.ts's config.rateLimit —
     // regression coverage so the limiter can't silently stop enforcing. This

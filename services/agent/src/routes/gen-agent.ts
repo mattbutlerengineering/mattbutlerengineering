@@ -126,6 +126,7 @@ export const genAgentRoutes = createGenRoute({
   // Chat answers in prose, not a generated UI: the factory default ("no UI
   // produced") reads like onboarding/form-fill copy here (#11043).
   noOutputMessage: "I don't have an answer for that yet. Try asking again or rephrasing.",
+  failureMessage: "I couldn't finish that reply. Try again, or ask for less at once.",
   getSystemPrompt: genAgentSystemPrompt,
   toMessages: (parsed) =>
     parsed.actionConfirm
