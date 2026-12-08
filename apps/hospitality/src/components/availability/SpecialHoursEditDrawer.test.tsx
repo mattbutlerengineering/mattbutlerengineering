@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router";
@@ -28,6 +29,7 @@ vi.mock("../../contexts/VenueContext.js", () => ({
   }),
 }));
 
+import { isEditorOpen } from "./editor-open.js";
 import { SpecialHoursEditDrawer } from "./SpecialHoursEditDrawer.js";
 import {
   EARLY_DINNER,
@@ -66,6 +68,41 @@ describe("SpecialHoursEditDrawer", () => {
     expect(copy()).not.toHaveAttribute("aria-disabled");
     fireEvent.click(screen.getAllByRole("button", { name: /^Edit (Lunch|Dinner)/ })[0]!);
     expect(copy()).toHaveAttribute("aria-disabled", "true");
+  });
+
+  // main.tsx renders under StrictMode, whose extra effect cleanup must not drop the mark.
+  it("holds the editor-open mark from a startEditing open until it closes, in StrictMode", () => {
+    const state: AvailabilityConfigState = {
+      config: fixtureConfig(EARLY_DINNER),
+      version: 4,
+      source: "rows",
+    };
+    const { unmount } = render(
+      <StrictMode>
+        <ToastProvider>
+          <main>
+            <SpecialHoursEditDrawer
+              venueId="venue-1"
+              state={state}
+              timezone={FIXTURE_TIMEZONE}
+              today="2026-10-28"
+              date={FIXTURE_DATE}
+              startEditing
+              onStale={vi.fn()}
+              onClose={vi.fn()}
+            />
+          </main>
+        </ToastProvider>
+      </StrictMode>
+    );
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy hours…" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(isEditorOpen()).toBe(true);
+    unmount();
+    expect(isEditorOpen()).toBe(false);
   });
 
   it("names a section closure on the same date by its section", () => {
