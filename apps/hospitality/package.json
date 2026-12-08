@@ -36,7 +36,7 @@
       "limit": "2.6 kB"
     },
     {
-      "name": "Floor Plan Editor (lazy chunk; raised from 6.8 kB for the chat proposal panel, Apply and Blocked list, #10620; 8.26 kB brotlied measured)",
+      "name": "Floor Plan Editor (lazy chunk; raised from 6.8 kB for the chat proposal panel, Apply and Blocked list, #10620; 8.3 kB brotlied measured)",
       "path": "dist/assets/FloorPlanEditorPage-*.js",
       "limit": "8.4 kB"
     },

@@ -106,6 +106,7 @@ async function askForTwoTops(page: Page) {
   await input.press("Enter");
   await expect(page.getByText("Here are the changes to review.")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Chat" })).toBeHidden();
 }
 
 const panel = (page: Page) => page.getByRole("region", { name: "Proposed changes" });

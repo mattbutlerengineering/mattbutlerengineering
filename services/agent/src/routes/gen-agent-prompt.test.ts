@@ -479,6 +479,7 @@ describe("floor plans in the prompt", () => {
     expect(prompt).toMatch(/Apply/);
     expect(prompt).not.toMatch(/Editing a layout \(tables, walls, sections\)/);
     expect(prompt).toMatch(/walls and sections.*stay in the editor/i);
+    expect(prompt).toMatch(/being_booked.*wait a few minutes/);
   });
 
   it.each([
