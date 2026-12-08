@@ -52,9 +52,9 @@
       "limit": "460 B"
     },
     {
-      "name": "streaming (subpath)",
+      "name": "streaming (subpath; request timeouts added in #11484, 1.74 kB measured)",
       "path": "dist/streaming.js",
-      "limit": "1500 B"
+      "limit": "1850 B"
     }
   ],
   "license": "MIT"

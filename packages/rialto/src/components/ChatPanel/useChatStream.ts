@@ -47,6 +47,7 @@ import {
   toPendingAction,
   toWireMessage,
   isFieldDescriptor,
+  isSaveReport,
   type NDJSONLine,
   type StreamWatcher,
   type PermissionDenial,
@@ -68,9 +69,10 @@ export function useChatStream({
   const { messages: t } = useRialtoLocale();
   const [stored] = useState(() => (storageKey ? loadConversation(storageKey) : null));
   // After a reload the cards are gone: say on each reply that proposed a write how it was
-  // left. Another mounted chat still shows them, so leave those replies alone.
+  // left. Another mounted chat still shows them, so leave those replies alone. So does a
+  // confirmed write still in flight: the chat that sent it says how it went when it ends.
   const [reloadedNotes] = useState(() => {
-    if (!storageKey || hasLiveChat(storageKey)) return null;
+    if (!storageKey || hasLiveChat(storageKey) || isConfirmInFlight(storageKey)) return null;
     const notes = [
       ...(stored?.pending ?? []).map((at) => ({ at, note: t.actionCancelled })),
       ...(stored?.unconfirmed ?? []).map((at) => ({ at, note: t.actionNotSaved })),
@@ -514,7 +516,7 @@ export function useChatStream({
 
         const caughtError = err instanceof Error ? err : new Error(String(err));
         // A confirm reports on its own card: the global Retry would re-ask the model.
-        if (!watcher) setError(caughtError);
+        if (!watcher?.reportsOnCard) setError(caughtError);
       } finally {
         watcher?.onEnd();
         if (goneRef.current) persistGone(turnId);
@@ -584,6 +586,7 @@ export function useChatStream({
       const { actionId, toolName } = entry.action;
       let settled = false;
       return {
+        reportsOnCard: true,
         onLine: (line) => {
           const proposed = toPendingAction(line);
           if (proposed) {
@@ -601,12 +604,7 @@ export function useChatStream({
             });
             return true;
           }
-          const isSave =
-            line.type === "tool_status" &&
-            line.tool === toolName &&
-            line.status === "complete" &&
-            !line.failed;
-          if (isSave && !settled && confirmed.fields) {
+          if (isSaveReport(line, toolName) && !settled && confirmed.fields) {
             settled = true;
             const action = { ...confirmed, fields: confirmed.fields };
             savedAfterRef.current = new Set([...savedAfterRef.current, after]);
@@ -621,6 +619,26 @@ export function useChatStream({
       };
     },
     [t, setEntries]
+  );
+
+  /** A confirm-bar write has no card: once its chat is gone, only a note can say it failed. */
+  const watchBarSave = useCallback(
+    (entry: PendingEntry, confirmed: PendingAction): StreamWatcher => {
+      let saved = false;
+      return {
+        onLine: (line) => {
+          saved ||= !line.pending && isSaveReport(line, confirmed.toolName);
+          return false;
+        },
+        onEnd: () => {
+          // Back on the list, for persistGone to note on the reply that proposed it.
+          if (!saved && goneRef.current) {
+            setEntries((prev) => [...prev, { ...entry, attempted: confirmed }]);
+          }
+        },
+      };
+    },
+    [setEntries]
   );
 
   const confirmAction = useCallback(
@@ -671,7 +689,9 @@ export function useChatStream({
             actionConfirm: { actionId: confirmed.actionId, toolName, toolInput },
           },
           currentMsgs,
-          confirmed.fields ? watchSave(entry, confirmed, currentMsgs.length) : undefined,
+          confirmed.fields
+            ? watchSave(entry, confirmed, currentMsgs.length)
+            : watchBarSave(entry, confirmed),
           endConfirm
         );
       } finally {
@@ -680,7 +700,7 @@ export function useChatStream({
         ownConfirmRef.current = false;
       }
     },
-    [streamRequest, watchSave, confirmKey, storageKey, storeSource, setEntries]
+    [streamRequest, watchSave, watchBarSave, confirmKey, storageKey, storeSource, setEntries]
   );
 
   const cancelAction = useCallback(

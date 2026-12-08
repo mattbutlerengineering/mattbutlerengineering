@@ -193,6 +193,26 @@ describe("useGenStream", () => {
     expect((result.current.error as Error & { status?: number }).status).toBe(504);
   });
 
+  it("rewords a stream timeout, keeping the name it is classified by", async () => {
+    mockStreamNDJSON.mockImplementation(() => {
+      async function* gen(): AsyncGenerator<never> {
+        yield* [] as never[];
+        throw Object.assign(new Error("Check anything it was changing."), {
+          name: "StreamTimeoutError",
+        });
+      }
+      return gen();
+    });
+
+    const { result } = renderHook(() => useGenStream({ api: "/gen/stream" }));
+    await act(async () => {
+      await result.current.send("A form with 50 fields");
+    });
+
+    expect(result.current.error?.message).toMatch(/took too long/i);
+    expect(result.current.error?.name).toBe("StreamTimeoutError");
+  });
+
   it("ignores a second send while the first is still streaming", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {

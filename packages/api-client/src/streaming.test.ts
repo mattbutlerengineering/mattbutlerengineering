@@ -174,6 +174,96 @@ describe("streamNDJSON integration", () => {
     expect((err as Error).message).toBe("This UI is too large");
   });
 
+  describe("a request that never settles (#11484)", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Like `fetch`: aborting its signal errors the body. `send` pushes a chunk. */
+    function openStream() {
+      let send: (chunk: string) => void = () => {};
+      mockFetch.mockImplementationOnce(async (_url, init) => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            send = (chunk) => controller.enqueue(new TextEncoder().encode(chunk));
+            init!.signal!.addEventListener("abort", () => controller.error(init!.signal!.reason));
+          },
+        });
+        return new Response(body, { status: 200 });
+      });
+      return { send: (chunk: string) => send(chunk) };
+    }
+
+    /** Reads to the end, recording how it ended. */
+    function read(signal?: AbortSignal) {
+      const outcome: { error?: Error } = {};
+      void (async () => {
+        try {
+          for await (const _line of streamNDJSON({ url: "/test", body: {}, signal })) {
+            // Only the ending matters here.
+          }
+        } catch (error) {
+          outcome.error = error as Error;
+        }
+      })();
+      return outcome;
+    }
+
+    it("fails when no response arrives", async () => {
+      vi.useFakeTimers();
+      mockFetch.mockImplementationOnce(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason));
+          })
+      );
+      const outcome = read();
+
+      await vi.advanceTimersByTimeAsync(45_000);
+
+      expect(outcome.error?.name).toBe("StreamTimeoutError");
+      expect(outcome.error?.message).toMatch(/took too long.*try again/i);
+    });
+
+    it("fails once the server goes silent", async () => {
+      vi.useFakeTimers();
+      openStream();
+      const outcome = read();
+
+      await vi.advanceTimersByTimeAsync(44_000);
+      expect(outcome.error).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(outcome.error?.name).toBe("StreamTimeoutError");
+    });
+
+    it("waits while keepalive lines arrive, but not for ever", async () => {
+      vi.useFakeTimers();
+      const server = openStream();
+      const outcome = read();
+
+      for (let seconds = 0; seconds < 290; seconds += 10) {
+        await vi.advanceTimersByTimeAsync(10_000);
+        server.send("\n");
+      }
+      expect(outcome.error).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(outcome.error?.name).toBe("StreamTimeoutError");
+    });
+
+    it("still reports a caller's own stop as an abort", async () => {
+      openStream();
+      const controller = new AbortController();
+      const outcome = read(controller.signal);
+      await vi.waitFor(() => expect(mockFetch).toHaveBeenCalled());
+
+      controller.abort();
+
+      await vi.waitFor(() => expect(outcome.error?.name).toBe("AbortError"));
+    });
+  });
+
   it("keeps the failure line's code, so a caller can word it", async () => {
     mockFetch.mockResolvedValueOnce(
       createMockResponse(['\n{"$genError":"Busy.","code":"busy"}\n'])

@@ -36,6 +36,8 @@ export interface NDJSONLine {
   toolName?: string;
   toolInput?: Record<string, unknown>;
   failed?: boolean;
+  /** The call was held for confirmation: nothing ran. */
+  pending?: boolean;
 }
 
 /** Wire data is untyped: a card field must carry the keys ResourceCard reads. */
@@ -51,6 +53,18 @@ export interface StreamWatcher {
   onLine: (line: NDJSONLine) => boolean;
   /** Called once the reply ends, however it ended. */
   onEnd: () => void;
+  /** The confirm shows its own failure, so the reply sets no chat error. */
+  reportsOnCard?: boolean;
+}
+
+/** True for the line that says `toolName` wrote. */
+export function isSaveReport(line: NDJSONLine, toolName: string): boolean {
+  return (
+    line.type === "tool_status" &&
+    line.tool === toolName &&
+    line.status === "complete" &&
+    !line.failed
+  );
 }
 
 export function toPendingAction(line: NDJSONLine): PendingAction | null {

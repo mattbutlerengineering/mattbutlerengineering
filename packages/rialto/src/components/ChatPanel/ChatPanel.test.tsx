@@ -493,8 +493,21 @@ describe("ChatPanel", () => {
     render(<ChatPanel {...defaultProps} describeTool={() => "Preparing the change"} />);
 
     expect(screen.getByRole("alert").textContent).toBe(
-      "Preparing the change: chat is not allowed to do this. Use its page instead."
+      "Preparing the change: chat is not allowed to do this. Do it yourself outside chat."
     );
+  });
+
+  it("sends staff to no page for a refused tool that has none (#11468)", () => {
+    mockHookReturn = {
+      ...mockHookReturn,
+      messages: [{ role: "user", content: "search the web" }],
+      permissionDenials: [{ toolName: "WebSearch", reason: "Not allowed" }],
+    };
+
+    render(<ChatPanel {...defaultProps} />);
+
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/page/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/outside chat/i);
   });
 
   it("never shows a refused tool's underscored name without describeTool (#11444)", () => {

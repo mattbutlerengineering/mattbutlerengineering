@@ -1524,7 +1524,14 @@ describe("useChatStream", () => {
       });
       first.unmount();
 
-      expect(panel().result.current.messages.at(-1)?.note).toBe(UNCONFIRMED);
+      // A reload keeps what is stored and forgets which writes were in flight, which a
+      // copy under a new key does too.
+      sessionStorage.setItem("chat:reloaded", sessionStorage.getItem(KEY)!);
+      const reloaded = renderHook(() =>
+        useChatStream({ ...createMockProps(), storageKey: "chat:reloaded" })
+      );
+
+      expect(reloaded.result.current.messages.at(-1)?.note).toBe(UNCONFIRMED);
       await act(async () => {
         write.end();
         await tick();
@@ -1642,7 +1649,10 @@ describe("useChatStream", () => {
     });
 
     it("saves the outcome of a confirmed write that finishes after its chat is gone", async () => {
-      const write = heldStream([{ type: "text", content: "Seated at table 4." }]);
+      const write = heldStream([
+        { type: "tool_status", tool: "seat_walk_in", status: "complete" },
+        { type: "text", content: "Seated at table 4." },
+      ]);
       vi.mocked(streamNDJSON)
         .mockReturnValueOnce(mockStream([proposal]))
         .mockReturnValueOnce(write.stream);

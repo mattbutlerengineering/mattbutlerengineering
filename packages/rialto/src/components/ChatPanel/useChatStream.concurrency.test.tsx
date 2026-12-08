@@ -211,4 +211,131 @@ describe("useChatStream concurrency", () => {
       });
     });
   });
+
+  // A chat that has answered a proposal of its own manages the marks from then on. Taking in the
+  // other chat's turns makes it save twice, and the second save must not clear that chat's mark.
+  it("keeps another chat's in-flight mark through its own later saves (#11484)", async () => {
+    const mine = held({ type: "text", content: "Busy." });
+    const write = held(SAVED);
+    stream
+      .mockReturnValueOnce(lines(proposal("b1", "Bob")))
+      .mockReturnValueOnce(mine.stream)
+      .mockReturnValueOnce(lines(proposal("a1", "Ada")))
+      .mockReturnValueOnce(write.stream);
+    const options = { ...props(), storageKey: KEY };
+    const drawer = renderHook(() => useChatStream(options));
+    const page = renderHook(() => useChatStream(options));
+    await act(async () => {
+      await page.result.current.send("book Bob");
+    });
+    await act(async () => page.result.current.cancelAction("b1"));
+    let replying!: Promise<void>;
+    await act(async () => {
+      replying = page.result.current.send("how busy are we?");
+      await tick();
+    });
+    await act(async () => {
+      await drawer.result.current.send("book Ada");
+    });
+    await act(async () => {
+      void drawer.result.current.confirmAction("a1");
+      await tick();
+    });
+    const marked = JSON.parse(sessionStorage.getItem(KEY)!).unconfirmed;
+    expect(marked).toHaveLength(1);
+
+    await act(async () => {
+      mine.end();
+      await replying;
+    });
+
+    expect(JSON.parse(sessionStorage.getItem(KEY)!).unconfirmed).toEqual(marked);
+    await act(async () => {
+      write.end();
+      await tick();
+    });
+  });
+
+  it.each([
+    ["saved", [SAVED], 0],
+    ["not saved", [], 1],
+  ])(
+    "says nothing about a write still in flight in a chat that remounted, then it is %s (#11484)",
+    async (_outcome, report, notes) => {
+      const write = held(...report);
+      stream.mockReturnValueOnce(lines(proposal("a1", "Ada"))).mockReturnValueOnce(write.stream);
+      const options = { ...props(), storageKey: KEY };
+      const first = renderHook(() => useChatStream(options));
+      await act(async () => {
+        await first.result.current.send("book Ada");
+      });
+      await act(async () => {
+        void first.result.current.confirmAction("a1");
+        await tick();
+      });
+      first.unmount();
+
+      const second = renderHook(() => useChatStream(options));
+      const noted = () => second.result.current.messages.filter((m) => m.note);
+      expect(noted()).toEqual([]);
+
+      await act(async () => {
+        write.end();
+        await tick();
+      });
+      expect(noted()).toHaveLength(notes);
+    }
+  );
+
+  // A confirm-bar write leaves the pending list as it is confirmed, and its chat's error goes
+  // with the chat, so only a note on the proposing reply can still say how it went.
+  const timedOut = Object.assign(new Error("Too long."), { name: "StreamTimeoutError" });
+  const menuSaved = { type: "tool_status", tool: "create_menu", status: "complete" };
+
+  it.each([
+    ["the request fails", [], new Error("offline"), 1],
+    ["the request times out", [], timedOut, 1],
+    ["the reply ends with no report", [{ type: "text", content: "Hmm." }], undefined, 1],
+    ["the write fails on the server", [{ ...menuSaved, failed: true }], undefined, 1],
+    ["the write is only held again", [{ ...menuSaved, pending: true }], undefined, 1],
+    ["the write is saved", [menuSaved], undefined, 0],
+    ["the request fails after the save", [menuSaved], new Error("offline"), 0],
+  ])(
+    "keeps the outcome of a confirm-bar write whose chat remounted, when %s (#11484)",
+    async (_when, report, failure, notes) => {
+      let end!: () => void;
+      const gate = new Promise<void>((resolve) => (end = resolve));
+      async function* write(): AsyncGenerator<unknown> {
+        await gate;
+        yield* report;
+        if (failure) throw failure;
+      }
+      const bar = { type: "action_request", actionId: "m1", toolName: "create_menu" };
+      stream.mockReturnValueOnce(lines(bar)).mockReturnValueOnce(write());
+      const options = { ...props(), storageKey: KEY };
+      const first = renderHook(() => useChatStream(options));
+      await act(async () => {
+        await first.result.current.send("add a brunch menu");
+      });
+      await act(async () => {
+        void first.result.current.confirmAction();
+        await tick();
+      });
+      first.unmount();
+      const second = renderHook(() => useChatStream(options));
+      const unsaved = (chat: typeof second) =>
+        chat.result.current.messages.filter((m) => m.note?.includes("confirm the save"));
+      expect(unsaved(second)).toEqual([]);
+
+      await act(async () => {
+        end();
+        await tick();
+      });
+
+      expect(unsaved(second)).toHaveLength(notes);
+      // And it is stored, for a chat that opens later.
+      second.unmount();
+      expect(unsaved(renderHook(() => useChatStream(options)))).toHaveLength(notes);
+    }
+  );
 });

@@ -95,6 +95,7 @@ export const esMX: RialtoMessages = {
   chatSaving:
     "Guardando un cambio. Inicia otra conversación al terminar. Si no termina, recarga y revisa que se guardó.",
   chatSavingElsewhere: "Otra conversación está guardando un cambio. Envía al terminar.",
+  chatHeldElsewhere: "Otra conversación está guardando un cambio. Espera a que termine.",
   chatQueued: "Se envía cuando termine la respuesta",
   chatSuggestions: "Preguntas sugeridas",
   actionCancelled: "Cancelado. No se cambió nada.",
@@ -104,7 +105,7 @@ export const esMX: RialtoMessages = {
   yes: "Sí",
   no: "No",
   chat: "Conversación",
-  toolBlocked: (action) => `${action}: no se permite en el chat. Usa su página.`,
+  toolBlocked: (action) => `${action}: no se permite en el chat. Hazlo tú fuera del chat.`,
   reservation: "Reservación",
   dateSpan: (start, end) => `${start} al ${end}`,
   selectPlaceholder: "Seleccionar…",
