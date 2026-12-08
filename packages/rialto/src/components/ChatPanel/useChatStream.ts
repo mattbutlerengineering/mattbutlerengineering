@@ -609,6 +609,8 @@ export function useChatStream({
 
   const confirmAction = useCallback(
     async (actionId?: string, values: Record<string, unknown> = {}): Promise<void> => {
+      // A new request aborts the one in flight, which may be a write: the card waits.
+      if (streamingRef.current) return;
       const current = entriesRef.current;
       const entry =
         actionId === undefined

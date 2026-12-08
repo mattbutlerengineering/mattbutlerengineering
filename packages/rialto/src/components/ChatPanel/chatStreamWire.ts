@@ -123,7 +123,10 @@ export interface UseChatStreamReturn {
   isConfirming: boolean;
   /** Ends the conversation and starts an empty one (not while a confirmed write is in flight). */
   reset: () => void;
-  /** Confirms `actionId` (default: `pendingAction`) with any edited `values`. */
+  /**
+   * Confirms `actionId` (default: `pendingAction`) with any edited `values`. Does
+   * nothing while a reply is streaming: the proposal stays to be confirmed after.
+   */
   confirmAction: (actionId?: string, values?: Record<string, unknown>) => Promise<void>;
   cancelAction: (actionId?: string) => void;
 }
