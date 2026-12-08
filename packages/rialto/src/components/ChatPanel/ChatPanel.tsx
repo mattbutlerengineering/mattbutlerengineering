@@ -122,6 +122,11 @@ export interface ChatPanelProps {
   getAccessToken: () => string | null | Promise<string | null>;
   standalone?: boolean;
   /**
+   * Starts a `standalone` panel with focus in the composer. Leave off where the
+   * panel sits beside a form. The drawer always focuses the composer when it opens.
+   */
+  focusOnMount?: boolean;
+  /**
    * Whether the drawer shows. Closing it this way (rather than hiding or
    * unmounting the panel) releases the focus trap and scroll lock while the
    * conversation and drafts are kept. Ignored when `standalone`. Default true.
@@ -160,6 +165,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     domainContext,
     getAccessToken,
     standalone,
+    focusOnMount,
     open = true,
     registry,
     requestContext,
@@ -258,19 +264,29 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const awaitingReply = isStreaming && !activeTool && messages.at(-1)?.role !== "assistant";
   const showSuggestions = messages.length === 0 && !isStreaming && (suggestions?.length ?? 0) > 0;
 
+  // The button that was used unmounts or is disabled, which would drop focus to the page.
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const focusComposer = useCallback(() => inputRef.current?.focus(), []);
+  // Runs after the drawer's own focus trap, so the composer wins over the first suggestion.
+  useEffect(() => {
+    if (standalone ? focusOnMount : open) focusComposer();
+  }, [standalone, focusOnMount, open, focusComposer]);
+
   const handleSubmit = useCallback(() => {
     const trimmed = inputValue.trim();
     if (!trimmed) return;
+    focusComposer();
     setInputValue("");
     followingRef.current = true;
     // Mid-stream, send() queues the message until the reply in flight finishes.
     void send(trimmed);
-  }, [inputValue, send]);
+  }, [inputValue, send, focusComposer]);
 
   const handleNewChat = useCallback(() => {
     setProposalEdits({});
     reset();
-  }, [reset]);
+    focusComposer();
+  }, [reset, focusComposer]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -313,6 +329,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                 className={styles.suggestion}
                 onClick={() => {
                   followingRef.current = true;
+                  focusComposer();
                   void send(suggestion);
                 }}
               >
@@ -380,8 +397,14 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               }
               // `pending` rises in this click (confirmAction sets it before awaiting) and falls
               // when the reply ends, which re-arms Confirm even after an identical failure.
-              onConfirm={(values) => void confirmAction(action.actionId, values)}
-              onCancel={() => cancelAction(action.actionId)}
+              onConfirm={(values) => {
+                focusComposer();
+                void confirmAction(action.actionId, values);
+              }}
+              onCancel={() => {
+                focusComposer();
+                cancelAction(action.actionId);
+              }}
             />
           </div>
         ))}
@@ -415,7 +438,15 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           <div className={styles.assistantMessage} role="alert">
             <span className={styles.messageText}>{error.message}</span>
             <div className={styles.confirmActions}>
-              <button className={styles.confirmButton} onClick={retry} aria-label={t.tryAgain}>
+              <button
+                className={styles.confirmButton}
+                onClick={() => {
+                  followingRef.current = true;
+                  focusComposer();
+                  void retry();
+                }}
+                aria-label={t.tryAgain}
+              >
                 {t.tryAgain}
               </button>
             </div>
@@ -442,7 +473,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           <div className={styles.confirmActions}>
             <button
               className={styles.confirmButton}
-              onClick={() => void confirmAction()}
+              onClick={() => {
+                focusComposer();
+                void confirmAction();
+              }}
               // Confirming now would abort the write or reply in flight.
               disabled={isStreaming}
               aria-label={t.confirmAction}
@@ -451,7 +485,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             </button>
             <button
               className={styles.cancelButton}
-              onClick={() => cancelAction()}
+              onClick={() => {
+                focusComposer();
+                cancelAction();
+              }}
               aria-label={t.cancelAction}
             >
               {t.cancel}
@@ -461,6 +498,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
       )}
       <div className={styles.inputBar}>
         <textarea
+          ref={inputRef}
           className={styles.input}
           aria-label={t.chatInput}
           value={inputValue}
@@ -470,7 +508,14 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           rows={1}
         />
         {isStreaming ? (
-          <button className={styles.sendButton} onClick={stop} aria-label={t.stop}>
+          <button
+            className={styles.sendButton}
+            onClick={() => {
+              focusComposer();
+              stop();
+            }}
+            aria-label={t.stop}
+          >
             {t.stop}
           </button>
         ) : (

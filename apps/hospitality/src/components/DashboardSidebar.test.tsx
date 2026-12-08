@@ -463,4 +463,33 @@ describe("DashboardSidebar", () => {
     expect(document.activeElement).toBe(trigger);
     trigger.remove();
   });
+
+  // What an item opens (the chat drawer) remembers the focused element to return to, so it
+  // must be the drawer's opener, not the item that is about to be hidden (#11441).
+  it("hands focus back to the mobile drawer's opener before running an item", () => {
+    const trigger = document.createElement("button");
+    document.body.appendChild(trigger);
+    trigger.focus();
+    let focusedAtAction: Element | null = null;
+    const ui = (open: boolean) => (
+      <BrowserRouter>
+        <DashboardSidebar
+          sections={mockSections}
+          activePath="/dashboard"
+          onAction={() => {
+            focusedAtAction = document.activeElement;
+          }}
+          isMobileOpen={open}
+          onMobileClose={vi.fn()}
+        />
+      </BrowserRouter>
+    );
+    const { rerender } = render(ui(false));
+    rerender(ui(true));
+    const item = screen.getByRole("button", { name: /Availability/ });
+    item.focus();
+    fireEvent.click(item);
+    expect(focusedAtAction).toBe(trigger);
+    trigger.remove();
+  });
 });

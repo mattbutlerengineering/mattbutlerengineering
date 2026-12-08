@@ -43,6 +43,7 @@ export function ChatPage() {
           key={storageKey}
           storageKey={storageKey}
           standalone
+          focusOnMount
           onClose={NOOP}
           api="/api/gen/agent"
           stream={chatStream}
