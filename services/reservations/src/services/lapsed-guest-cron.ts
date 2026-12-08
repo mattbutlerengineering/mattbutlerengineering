@@ -3,7 +3,7 @@ import type { LapsingGuest } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import type { LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
 import { runLapsedGuestScan } from "./lapsed-guest-scan.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
 
 const DEFAULT_STARTUP_DELAY_MS = 60_000;
@@ -76,8 +76,7 @@ export function findGuestsForVenue(
   prisma: PrismaClient,
   venueId: string
 ): ReturnType<LapsedGuestScanDeps["findGuestsForScan"]> {
-  return prisma.$transaction(async (tx) => {
-    await setVenueContext(tx, venueId);
+  return inVenueTransaction(prisma, venueId, async (tx) => {
     return tx.guest.findMany({
       where: {
         venueId,

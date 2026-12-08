@@ -11,11 +11,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
  *
  * Instead, `venueScoped` (`../routes/venue-scope.ts`) or an explicit
  * `runWithVenueContext` call stashes the venue id here, and every
- * query-issuing path reads it back via `getCurrentVenueId` and calls
- * `setVenueContext(tx, ...)` as the first statement of ITS OWN transaction —
- * either the per-call transaction the wrapped `prisma` export in
- * `database.ts` opens automatically, or an existing explicit
- * `prisma.$transaction(...)` call site.
+ * query-issuing path reads it back via `getCurrentVenueId` and sets it as the
+ * first statement of ITS OWN transaction — either the per-call transaction the
+ * wrapped `prisma` export in `database.ts` opens automatically, or an explicit
+ * one opened with `inVenueTransaction` (`in-venue-transaction.ts`).
  */
 const venueContextStorage = new AsyncLocalStorage<string | null>();
 

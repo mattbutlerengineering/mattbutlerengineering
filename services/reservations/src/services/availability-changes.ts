@@ -8,7 +8,7 @@ import {
   type ScheduleService,
 } from "@mbe/types";
 import { Prisma, type PrismaClient } from "../generated/prisma/index.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { toSummary, type SaveOutcome, type StoreClient } from "./availability-config.js";
 import { commitSave } from "./availability-commit.js";
 import { inAvailabilityTransaction, refuse } from "./availability-refusal.js";
@@ -114,8 +114,7 @@ export async function listAvailabilityChanges(
   query: AvailabilityChangesParsed,
   client: StoreClient = prisma
 ): Promise<AvailabilityChangesPage | null> {
-  return client.$transaction(async (tx) => {
-    await setVenueContext(tx, venueId);
+  return inVenueTransaction(client, venueId, async (tx) => {
     const db = tx as unknown as StoreTx;
     const venue = await db.venue.findUnique({
       where: { id: venueId },

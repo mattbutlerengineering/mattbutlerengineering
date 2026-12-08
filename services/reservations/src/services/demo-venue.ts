@@ -1,5 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/index.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { planVenueMigration, writeAvailabilityConfig } from "./availability-migration.js";
 import { SEED_VENUES } from "../test/seed-venues.js";
 
@@ -137,8 +137,7 @@ export async function ensureDemoVenue(prisma: PrismaClient): Promise<{ venueId: 
   );
   if (plan.kind !== "migrate") throw new Error(`Demo venue hours unreadable: ${plan.reason}`);
 
-  await prisma.$transaction(async (tx) => {
-    await setVenueContext(tx, DEMO_VENUE_ID);
+  await inVenueTransaction(prisma, DEMO_VENUE_ID, async (tx) => {
     const group = await tx.venueGroup.upsert({
       where: { slug: DEMO_GROUP_SLUG },
       update: {},

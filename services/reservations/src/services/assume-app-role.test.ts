@@ -38,7 +38,8 @@ describe("assumeAppRole", () => {
       expect(source).not.toContain("assumeAppRole");
     }
     expect(floorPlan).not.toContain("assumeAppRole");
-    expect(floorPlan).toContain("setVenueContext");
+    // Scoped through the function that sets context (and the role) first.
+    expect(floorPlan).toContain("inVenueTransaction(");
   });
 
   it("assumes the role inside a transaction at the four raw call sites and does not swallow 42704 or 42501", () => {
