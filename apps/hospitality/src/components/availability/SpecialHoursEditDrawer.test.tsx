@@ -179,6 +179,19 @@ describe("SpecialHoursEditDrawer", () => {
       expect(closeTab()).toBe(true);
     });
 
+    // Copy's "Every week…" opens a drawer with a blocker of its own, which would shadow this one.
+    it("keeps Copy from opening a second draft over an unsaved one", async () => {
+      const router = renderRouted();
+      makeDraft();
+      const copy = screen.getByRole("button", { name: "Copy hours…" });
+      fireEvent.click(copy);
+      expect(screen.queryByRole("dialog", { name: /^Copy / })).not.toBeInTheDocument();
+      expect(copy).toHaveAccessibleDescription(/\S/);
+      await act(() => router.navigate(-1));
+      expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+      expect(router.state.location.pathname).toBe("/availability/special-dates");
+    });
+
     it("lets an editor with no edits go without asking", async () => {
       const router = renderRouted();
       openRow();
