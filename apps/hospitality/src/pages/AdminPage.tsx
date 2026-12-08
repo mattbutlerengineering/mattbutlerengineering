@@ -162,13 +162,20 @@ export function AdminPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
 
+  // The search box and status filter only match against the one page of
+  // users the hook has fetched (filteredUsers below filters in memory, not
+  // on the server). Filtering a single 10-row page silently misses matches
+  // on any other page, so fetch the widest page the API allows whenever a
+  // filter is active instead of the normal page size.
+  const isFiltering = searchQuery.trim() !== "" || statusFilter !== "all";
+
   const {
     data: users = [],
     pagination,
     isLoading,
     error,
     refetch,
-  } = useUsers({ page: currentPage, limit: 10 });
+  } = useUsers({ page: isFiltering ? 1 : currentPage, limit: isFiltering ? 100 : 10 });
 
   const filteredUsers = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
