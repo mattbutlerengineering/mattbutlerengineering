@@ -306,7 +306,7 @@ interface TableEvent {
 | ------ | --------------------------- | ------------------------------- |
 | GET    | `/api/v1/tables`            | List tables for venue           |
 | POST   | `/api/v1/tables`            | Create table                    |
-| PUT    | `/api/v1/tables/:id`        | Update table (position, status) |
+| PATCH  | `/api/v1/tables/:id`        | Update table (position, status) |
 | PUT    | `/api/v1/tables/:id/status` | Update table status             |
 | DELETE | `/api/v1/tables/:id`        | Delete table                    |
 
@@ -512,11 +512,92 @@ eventSource.onmessage = (event) => {
 
 ### Error Codes
 
-| Code                    | HTTP | Description                                                  |
-| ----------------------- | ---- | ------------------------------------------------------------ |
-| `VENUE_NOT_FOUND`       | 404  | Venue doesn't exist                                          |
-| `RESERVATION_NOT_FOUND` | 404  | Reservation doesn't exist                                    |
-| `HOLD_EXPIRED`          | 410  | Hold expired before a manage-token booking change applied it |
+These tables list every value of the problem body's `code` member. Many error responses have no `code`; in particular a 404 for a missing venue or reservation carries one only on the routes named below. In the tables, `manage` means `/public/v1/reservations/manage`.
+
+#### Manage-token routes
+
+| Code                            | HTTP | Sent by                                                                                     | Description                                                            |
+| ------------------------------- | ---- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `RESERVATION_NOT_FOUND`         | 404  | `GET`, `PATCH`, `DELETE` manage; `POST` manage`/rebook`, `/signal`; `GET`, `POST` `/invite` | The token's reservation (or, for `/signal`, its venue) cannot be found |
+| `RESERVATION_ALREADY_CANCELLED` | 409  | `PATCH`, `DELETE` manage                                                                    | The reservation is cancelled                                           |
+| `RESERVATION_ALREADY_COMPLETED` | 409  | `PATCH`, `DELETE` manage                                                                    | The reservation is completed                                           |
+| `STATUS_CHANGE_NOT_ALLOWED`     | 400  | `PATCH` manage                                                                              | The body carries `status`                                              |
+| `NO_CHANGES_PROVIDED`           | 400  | `PATCH` manage                                                                              | No field to change and no hold                                         |
+| `HOLD_REQUIRED`                 | 400  | `PATCH` manage                                                                              | A date, time or party-size change came without a hold and session      |
+| `HOLD_NOT_FOUND`                | 404  | `PATCH` manage                                                                              | No such hold for the reservation's venue                               |
+| `HOLD_SESSION_MISMATCH`         | 403  | `PATCH` manage                                                                              | `x-session-id` does not own the hold                                   |
+| `HOLD_EXPIRED`                  | 410  | `PATCH` manage                                                                              | Hold expired before the booking change applied it                      |
+| `SLOT_UNAVAILABLE`              | 409  | `PATCH` manage                                                                              | The held slot was taken                                                |
+| `PARTY_SIZE_DEPOSIT_HELD`       | 409  | `PATCH` manage; `PATCH /api/v1/reservations/:id`                                            | Party-size change with a per-person deposit pending or held            |
+| `MODIFICATION_CUTOFF`           | 422  | `PATCH` manage                                                                              | Too close to the reservation time for an online change                 |
+| `PARTY_SIZE_CHANGE_TOO_LARGE`   | 422  | `PATCH` manage                                                                              | Party-size change over the venue's online limit                        |
+| `BOOKING_WINDOW_VIOLATION`      | 422  | `PATCH` manage                                                                              | The new start is outside the venue's booking window                    |
+| `RESERVATION_UPDATE_FAILED`     | 500  | `PATCH` manage                                                                              | A `specialRequests`-only edit could not be saved                       |
+| `ALREADY_REBOOKED`              | 409  | `POST` manage`/rebook`                                                                      | The cancelled booking was already rebooked                             |
+
+#### Public booking, unsubscribe and tables
+
+| Code                      | HTTP | Sent by                                           | Description                                                       |
+| ------------------------- | ---- | ------------------------------------------------- | ----------------------------------------------------------------- |
+| `SESSION_REQUIRED`        | 401  | `POST /public/v1/venues/:slug/reservations`       | No `x-session-id` header                                          |
+| `VENUE_NOT_FOUND`         | 404  | `POST /public/v1/venues/:slug/reservations`       | No venue with that slug                                           |
+| `NOT_FOUND`               | 404  | `POST /public/v1/venues/:slug/reservations`       | No such hold, or the session does not own it                      |
+| `CONFLICT`                | 409  | `POST /public/v1/venues/:slug/reservations`       | The held slot was taken                                           |
+| `MEMBER_REQUIRED`         | 409  | `POST /public/v1/venues/:slug/reservations`       | The hold is in the member window, which this route cannot confirm |
+| `EXPIRED`                 | 410  | `POST /public/v1/venues/:slug/reservations`       | Hold expired                                                      |
+| `MISSING_TOKEN`           | 400  | `GET /public/v1/guests/unsubscribe`               | No `token` query parameter                                        |
+| `INVALID_TOKEN`           | 400  | `GET /public/v1/guests/unsubscribe`               | The unsubscribe token does not verify                             |
+| `GUEST_NOT_FOUND`         | 404  | `GET /public/v1/guests/unsubscribe`               | The token's guest no longer exists                                |
+| `TABLE_COVERS_INVALID`    | 400  | `POST /api/v1/tables`, `PATCH /api/v1/tables/:id` | `minCovers` exceeds the table's maximum covers                    |
+| `TABLE_CONCURRENT_UPDATE` | 409  | `PATCH /api/v1/tables/:id`                        | Another request changed the table during a covers update          |
+
+#### Availability gate
+
+Sent by the routes that judge a slot: `POST /api/v1/reservations`, `PATCH /api/v1/reservations/:id`, `POST /api/v1/holds`, `POST /api/v1/holds/:id/confirm`, `POST /public/v1/venues/:slug/holds`, `…/holds/:holdId/confirm`, `POST /public/v1/venues/:slug/reservations`, `PATCH` manage and `POST` manage`/rebook`.
+
+| Code                   | HTTP | Extension members | Description                                          |
+| ---------------------- | ---- | ----------------- | ---------------------------------------------------- |
+| `outside-availability` | 422  | `reason`          | The venue's availability refuses the slot            |
+| `soft-limit`           | 422  | `limits`          | The slot is over a limit that staff may override     |
+| `date-mismatch`        | 422  | `serviceDate`     | The `date` is not the service day that owns the time |
+
+#### Availability config, closures and Tonight
+
+Paths are under `/api/v1/venues/:id`.
+
+| Code                     | HTTP | Sent by                                                                                                                                                | Description                                     |
+| ------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `version-conflict`       | 409  | `PUT /availability/config`; `POST /closures`, `/closures/batch`, `/tonight`; `DELETE /closures/:ruleId`; `POST /availability/changes/:changeId/revert` | Availability changed since it was loaded        |
+| `invalid-config`         | 422  | the `version-conflict` routes; `POST /availability/preview`, `/closures/impact`                                                                        | The draft is not valid; `issues` says why       |
+| `stranded-bookings`      | 409  | `PUT /availability/config`; `POST /availability/changes/:changeId/revert`                                                                              | Existing bookings would be left without service |
+| `closure-exists`         | 409  | `POST /closures`, `/closures/batch`, `/tonight`                                                                                                        | That rule id was already saved                  |
+| `idempotency-key-reused` | 409  | `POST /closures`, `/closures/batch`                                                                                                                    | The key belongs to a different closure          |
+| `decision-required`      | 422  | `POST /closures`, `/closures/batch`, `/tonight`                                                                                                        | An affected group has no decision               |
+| `invalid-decision`       | 422  | `POST /closures`, `/closures/batch`, `/tonight`                                                                                                        | A decision cannot be applied to its group       |
+| `move-unavailable`       | 422  | `POST /closures`, `/closures/batch`, `/tonight`                                                                                                        | A booking has no open time to move to           |
+| `preview-timeout`        | 503  | `POST /availability/preview`                                                                                                                           | The preview took too long                       |
+| `guests-notified`        | 409  | `POST /availability/changes/:changeId/revert`                                                                                                          | The change told guests, so it cannot be undone  |
+| `already-reverted`       | 409  | `POST /availability/changes/:changeId/revert`                                                                                                          | The change was already undone                   |
+| `superseded`             | 409  | `POST /availability/changes/:changeId/revert`                                                                                                          | A newer change exists                           |
+| `not-revertable`         | 409  | `POST /availability/changes/:changeId/revert`                                                                                                          | This kind of change cannot be undone            |
+
+The entries in `issues` carry their own `code` values, which are not listed here.
+
+#### Problem `type` URIs
+
+A few refusals are identified by `type` instead of `code`:
+
+| `type`                                       | HTTP | Sent by                             |
+| -------------------------------------------- | ---- | ----------------------------------- |
+| `urn:mbe:problem:venue-cap-reached`          | 403  | `POST /api/v1/venues`               |
+| `urn:mbe:problem:waitlist-entry-not-waiting` | 409  | `POST /api/v1/reservations/walk-in` |
+| `urn:mbe:problem:token-read-only`            | 403  | Personal access token requests      |
+| `urn:mbe:problem:confirm-replayed`           | 409  | Personal access token writes        |
+| `urn:mbe:problem:audit-unavailable`          | 503  | Personal access token writes        |
+
+The public booking rate limit answers 429 with `type: "https://httpproblems.com/http-status/429"` and a `retryAfter` member.
+
+#### Notes
 
 A hold lasts 10 minutes unless the venue's `holdDurationMinutes` setting says otherwise; staff `POST /api/v1/holds` can override it per request. Only the manage-token change route names an expired hold `HOLD_EXPIRED`: `POST /public/v1/venues/:slug/reservations` answers 410 with `code: "EXPIRED"`, and the two `…/confirm` routes answer 410 with no `code` member.
 
@@ -535,18 +616,19 @@ interface ProblemDetails {
 }
 ```
 
-Domain-specific context (e.g. which table conflicted) is carried as RFC 7807
-extension members (Section 3.2) alongside the standard fields, not nested in a
-`details` bag — see ADR-008's "Extension Members" example:
+Domain-specific context (`code`, `serviceDate`, `issues` and so on) is carried
+as RFC 7807 extension members (Section 3.2) alongside the standard fields. The
+shared error handler adds two of its own: `details.validation` on a request
+schema failure and `prismaCode` on a database error. For example, `PATCH
+/public/v1/reservations/manage` when the held slot was taken:
 
 ```json
 {
-  "type": "/errors/table-not-available",
-  "title": "Table Not Available",
+  "type": "about:blank",
+  "title": "Slot Unavailable",
   "status": 409,
-  "detail": "Table 5 is already booked for 19:00",
-  "tableId": "table-5",
-  "conflictingReservationId": "res-123"
+  "detail": "Time slot is no longer available",
+  "code": "SLOT_UNAVAILABLE"
 }
 ```
 
