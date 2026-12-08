@@ -77,8 +77,22 @@ function formatOutputs(result) {
   return SUITES.map((suite) => `${suite}=${result[suite]}`).join("\n");
 }
 
+/**
+ * `--no-renames` is load-bearing, not tidiness: `e2e.yml`'s `changes` job
+ * clones blobless (`filter: blob:none`), and INEXACT rename detection compares
+ * file CONTENTS, so a bare `--name-only` would silently refetch blobs from the
+ * promisor remote — undoing the saving and putting a network call in the step
+ * that decides which suites run (#10009,
+ * `__tests__/e2e-changed-suites-blobless.test.mjs`).
+ *
+ * It also WIDENS the result: a rename arrives as the old path deleted beside
+ * the new one added, where rename detection reports the new path alone. Every
+ * consumer here turns a path into "run this suite", so widening only ever runs
+ * a suite that was not needed and can never skip one that was — the direction
+ * this gate already fails in (#9834).
+ */
 function changedPathsAgainstMain() {
-  return execFileSync("git", ["diff", "--name-only", "origin/main...HEAD"], {
+  return execFileSync("git", ["diff", "--name-only", "--no-renames", "origin/main...HEAD"], {
     encoding: "utf-8",
   })
     .split("\n")
