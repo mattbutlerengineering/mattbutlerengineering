@@ -457,6 +457,28 @@ describe("rialto build hash sees its generator scripts", () => {
 });
 
 /**
+ * `@mbe/rialto-plugin` has no `src/`, only `scripts/generate-reference.ts`
+ * (its `build` is `pnpm generate` = that script). Root build inputs are
+ * `src/**` plus config, so a generator-only edit replayed a cached build with
+ * a stale `generated/component-reference.md` — the same defect the comment
+ * above fixed for `packages/rialto`. packages/rialto-plugin/turbo.json adds
+ * scripts/.
+ */
+describe("rialto-plugin build hash sees its generator script", () => {
+  it(
+    "@mbe/rialto-plugin#build responds to scripts/generate-reference.ts",
+    { timeout: 120_000 },
+    () => {
+      const file = join(ROOT, "packages/rialto-plugin/scripts/generate-reference.ts");
+      const before = withTurboProbeLock(() => buildHash("@mbe/rialto-plugin"));
+      const mutated = withAppendedProbe(file, () => buildHash("@mbe/rialto-plugin"));
+      expect(mutated).not.toBe(before);
+      expect(withTurboProbeLock(() => buildHash("@mbe/rialto-plugin"))).toBe(before);
+    }
+  );
+});
+
+/**
  * A Package Configuration's `inputs` REPLACES the root array unless it opts in
  * with `$TURBO_EXTENDS$`. The overrides above (hospitality, rialto-web,
  * rialto-catalog) only add out-of-package files, so a copied root list would
