@@ -2188,6 +2188,61 @@ describe("DepositService", () => {
     });
   });
 
+  describe("writeOffUncaptured (applied/forfeited/partial_refunded -> uncollectable, #5722)", () => {
+    it("clears only the given status's timestamp, leaving fee/refund fields untouched", async () => {
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      const count = await depositService.writeOffUncaptured("dep-123", "applied");
+
+      expect(mockDepositDb.updateMany).toHaveBeenCalledWith({
+        where: { id: "dep-123", status: "applied" },
+        data: {
+          status: "uncollectable",
+          uncollectableAt: expect.any(Date),
+          appliedAt: null,
+          forfeitOrigin: null,
+        },
+      });
+      expect(count).toBe(1);
+    });
+
+    it("also clears feeAmountCents and refundAmountCents when writing off from partial_refunded", async () => {
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      const count = await depositService.writeOffUncaptured("dep-123", "partial_refunded");
+
+      expect(mockDepositDb.updateMany).toHaveBeenCalledWith({
+        where: { id: "dep-123", status: "partial_refunded" },
+        data: {
+          status: "uncollectable",
+          uncollectableAt: expect.any(Date),
+          refundedAt: null,
+          forfeitOrigin: null,
+          feeAmountCents: null,
+          refundAmountCents: null,
+        },
+      });
+      expect(count).toBe(1);
+    });
+
+    it("returns 0 and logs instead of throwing when the CAS loses a concurrent-update race", async () => {
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 0 });
+
+      const count = await depositService.writeOffUncaptured("dep-123", "forfeited");
+
+      expect(count).toBe(0);
+      expect(mockEventDb.create).not.toHaveBeenCalled();
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          depositId: "dep-123",
+          fromStatus: "forfeited",
+          action: "writeOffUncollectable",
+        }),
+        expect.stringContaining("lost a concurrent-update race")
+      );
+    });
+  });
+
   describe("CAS concurrency: two different actions on the same held deposit", () => {
     it("exactly one wins the race; the loser throws before calling Stripe", async () => {
       // Simulate: apply races refund on the same held deposit.
