@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { DateRule } from "@mbe/types";
 import { mayHaveSaved, type Refusal } from "./step-two-refusal.js";
-import { useDiscardGuard } from "./use-discard-guard.js";
+import { useDraftGuard } from "./use-draft-guard.js";
 
 /** A save that was sent: its key, its rule ids, the dates they close and, as text, its outcomes. */
 export interface TriedAttempt {
@@ -53,7 +53,8 @@ export function useSaveAttempts(rules: readonly DateRule[], options: SaveAttempt
     if (tried.length > 0) reload();
     onLeave();
   };
-  const guard = useDiscardGuard<null>(() => finish());
+  // Words its own question (LeaveSaveDialog), so `guard.element` is not rendered.
+  const guard = useDraftGuard<null>({ onMove: () => finish() });
 
   const restart = (ruleId?: string) => {
     setAttempt(newAttempt(ruleId));
@@ -98,8 +99,8 @@ export function useSaveAttempts(rules: readonly DateRule[], options: SaveAttempt
       if (earlier) finish();
       else guard.request(null);
     },
-    asking: guard.pending !== null,
-    confirmLeave: guard.confirmDiscard,
+    asking: guard.asking,
+    confirmLeave: guard.discard,
     keepEditing: guard.keepEditing,
   };
 }

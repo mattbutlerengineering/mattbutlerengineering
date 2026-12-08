@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import type { AvailabilityConfig } from "@mbe/types";
@@ -24,6 +24,7 @@ import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { fixtureConfig } from "../components/availability/resolved-day-fixtures.js";
 import { DEMO_WEEK_CONFIG } from "../utils/demo-week.fixture.js";
 import { AvailabilitySeasonalComparePage } from "./AvailabilitySeasonalComparePage.js";
+import { tabCloseAsks } from "../components/availability/draft-leave-testing.js";
 
 const TODAY = "2026-10-25";
 
@@ -170,5 +171,32 @@ describe("AvailabilitySeasonalComparePage", () => {
   it("shows a loading status while the config loads", () => {
     renderPage("/availability/seasonal/compare", scopeOf({ state: null, load: "loading" }));
     expect(screen.getByRole("status", { name: "Loading seasonal hours" })).toBeInTheDocument();
+  });
+
+  describe("leaving with edited rows", () => {
+    async function editFromTheList() {
+      const router = renderPage("/availability/seasonal");
+      await act(() => router.navigate("/availability/seasonal/compare"));
+      expect(tabCloseAsks()).toBe(false);
+      fireEvent.click(screen.getByRole("combobox", { name: "Weeknight · Booking" }));
+      fireEvent.click(screen.getByRole("option", { name: "Phone only" }));
+      return router;
+    }
+
+    it("has the browser ask before the tab closes", async () => {
+      await editFromTheList();
+      expect(tabCloseAsks()).toBe(true);
+    });
+
+    it("asks once before Back, and Discard goes there", async () => {
+      const router = await editFromTheList();
+      await act(() => router.navigate(-1));
+      expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+      expect(router.state.location.pathname).toBe("/availability/seasonal/compare");
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+      });
+      expect(screen.getByText("Seasonal list")).toBeInTheDocument();
+    });
   });
 });

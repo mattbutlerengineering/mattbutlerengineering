@@ -311,8 +311,8 @@
       "limit": "3 kB"
     },
     {
-      "name": "Discard-changes dialog + leave guard (shared by the availability page, schedule drawers and Venue Setup, hoisted; 3.54 kB gzip at #8528)",
-      "path": "dist/assets/DiscardChangesDialog-*.js",
+      "name": "Discard-changes dialog + draft guard (shared by the availability page, schedule drawers and Venue Setup, hoisted; 3.54 kB gzip at #8528; rollup names it for use-draft-guard since #11328)",
+      "path": "dist/assets/use-draft-guard-*.js",
       "limit": "4 kB"
     },
     {

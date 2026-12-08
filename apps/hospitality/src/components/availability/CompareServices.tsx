@@ -19,12 +19,11 @@ import {
   rowsRemovedSince,
   type CompareRow,
 } from "./compare-changes.js";
-import { DiscardChangesDialog } from "./DiscardChangesDialog.js";
 import { DraftPreview } from "./DraftPreview.js";
 import { ownChangeDates, scheduleReach, scopeDates } from "./scope-dates.js";
 import { FormConflictDialog } from "./FormConflictDialog.js";
 import { BlockedReason, OwnChangesChoice, SaveFailure } from "./ScheduleFormParts.js";
-import { useDiscardGuard } from "./use-discard-guard.js";
+import { useDraftGuard } from "./use-draft-guard.js";
 import { useHeldFor } from "./use-held-for.js";
 import { useReloadHold } from "./use-reload-hold.js";
 import { useScheduleSave } from "./use-schedule-save.js";
@@ -55,8 +54,6 @@ export interface CompareServicesProps {
   readonly onStale: () => void;
   /** The reload of the config failed (the page's read); a conflict being reviewed says so. */
   readonly refreshError?: string | null;
-  /** Reports whether rows are edited but not saved, so the surface around can ask before closing. */
-  readonly onDirtyChange?: (dirty: boolean) => void;
   /** Opens Edit schedule for a row that has its own days or different hours. */
   readonly onEditSchedule?: (scheduleId: string) => void;
   /** The guest preview title's level: 3 under a section's h2 (the default), 2 straight under a page's h1. */
@@ -131,8 +128,7 @@ function RowFields(props: {
  * impact line.
  */
 export function CompareServices(props: CompareServicesProps) {
-  const { venueId, state, timezone, today, serviceDate, onStale, onDirtyChange, onEditSchedule } =
-    props;
+  const { venueId, state, timezone, today, serviceDate, onStale, onEditSchedule } = props;
   const { config } = state;
   const { t } = useTranslation();
   const offerUndo = useAvailabilityUndo();
@@ -214,15 +210,19 @@ export function CompareServices(props: CompareServicesProps) {
       }, {});
       return { version: prev?.version ?? state.version, rows };
     });
-    onDirtyChange?.(changedRows(config, Object.values(next)).length > 0);
   };
-  // Choosing another service drops the rows edited for this one, so it asks first.
-  const serviceGuard = useDiscardGuard<string>((id) => {
-    setChosen(id);
-    commitEdits({});
-    setSelected([]);
-    saver.clearConflict();
-  }, changed.length > 0);
+  // Choosing another service drops the rows edited for this one, so it asks first; so does
+  // leaving the page or closing the tab.
+  const guard = useDraftGuard<string>({
+    dirty: changed.length > 0,
+    title: t("availabilitySchedules.discard.title"),
+    onMove: (id) => {
+      setChosen(id);
+      commitEdits({});
+      setSelected([]);
+      saver.clearConflict();
+    },
+  });
 
   if (options.length === 0 || serviceId === null) {
     return (
@@ -324,15 +324,9 @@ export function CompareServices(props: CompareServicesProps) {
         label={t("availabilitySchedules.compare.service")}
         value={serviceId}
         options={options.map((o) => ({ value: o.id, label: o.name }))}
-        onChange={(id) => serviceGuard.request(id)}
+        onChange={(id) => guard.request(id)}
       />
-      <DiscardChangesDialog
-        open={serviceGuard.pending !== null}
-        date={null}
-        title={t("availabilitySchedules.discard.title")}
-        onDiscard={serviceGuard.confirmDiscard}
-        onKeepEditing={serviceGuard.keepEditing}
-      />
+      {guard.element}
       {held && (
         <Text variant="caption" color="secondary" role="status">
           {t("availability.drawer.waitForReload")}
