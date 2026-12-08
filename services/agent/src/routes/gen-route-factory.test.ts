@@ -991,9 +991,11 @@ describe("createGenRoute factory", () => {
           code?: string;
         };
         lastCode = last.code;
+        lastLine = last;
         return last.$genError;
       }
       let lastCode: string | undefined;
+      let lastLine: unknown;
 
       // #11451: the client words the failure in the staff member's locale from this code.
       it.each([
@@ -1013,6 +1015,22 @@ describe("createGenRoute factory", () => {
         await reply(run);
 
         expect(lastCode).toBe(code);
+      });
+
+      // #11470: the client names the saved step in the staff member's locale.
+      it("sends the saved steps with a half-saved write", async () => {
+        const steps = { confirmed: true, table: "4" };
+        const moved = result({
+          error: "No table fits.",
+          refused: true,
+          saved: "Confirming the booking and moving it to 4",
+          savedSteps: steps,
+        });
+        vi.mocked(streamText).mockReturnValue({ fullStream: mockStream([]) } as never);
+
+        await reply([call, moved, failing(429)]);
+
+        expect(lastLine).toMatchObject({ code: "partialSave", steps });
       });
 
       const SAVED = "That change was saved, but I couldn't finish my reply. Don't make it again.";

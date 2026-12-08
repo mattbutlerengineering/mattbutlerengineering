@@ -2058,6 +2058,9 @@
       "agent": {
         "unsureSave": "I couldn't confirm that change was saved. It may have been saved, so check before trying again.",
         "partialSave": "Part of that change was already saved. The rest wasn't made, so check the timeline before trying again.",
+        "partialSaveConfirmed": "The booking was confirmed. The rest of that change wasn't made, so check the timeline before trying again.",
+        "partialSaveMoved": "The booking was moved to {{table}}. The rest of that change wasn't made, so check the timeline before trying again.",
+        "partialSaveConfirmedMoved": "The booking was confirmed and moved to {{table}}. The rest of that change wasn't made, so check the timeline before trying again.",
         "saved": "That change was saved, but I couldn't finish my reply. Don't make it again.",
         "noOutput": "I don't have an answer for that yet. Try asking again or rephrasing.",
         "busy": "The assistant is busy right now. Wait a minute, then try again.",

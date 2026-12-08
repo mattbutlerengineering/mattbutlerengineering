@@ -52,6 +52,13 @@ export const SENTRY_INGEST_ORIGIN = "https://o4510650299842560.ingest.us.sentry.
 export const CSP_REPORT_PATH = "/csp-report";
 export const CSP_REPORT_GROUP = "csp-endpoint";
 
+// The assembly-line page the marketing /shipped page frames (#11471), served by
+// this repo's GitHub Pages. Path-scoped so frame-src admits that one page and
+// nothing else on github.io. Must match ASSEMBLY_LINE_URL in
+// apps/marketing/src/components/factory/FactoryFloor.tsx.
+const ASSEMBLY_LINE_URL =
+  "https://mattbutlerengineering.github.io/mattbutlerengineering/assembly-line/";
+
 /**
  * Default CSP directive map — matches current production policy exactly.
  * Values that contain the nonce are intentionally left as functions of
@@ -72,7 +79,7 @@ function defaultDirectives(nonce, auth0Origin, sentryIngestOrigin, extraConnectS
     "img-src": "'self' data: https:",
     "font-src": "'self' https://fonts.gstatic.com",
     "connect-src": connectSrc,
-    "frame-src": "https://js.stripe.com https://hooks.stripe.com",
+    "frame-src": `https://js.stripe.com https://hooks.stripe.com ${ASSEMBLY_LINE_URL}`,
     "frame-ancestors": "'none'",
     "base-uri": "'self'",
     "form-action": "'self'",

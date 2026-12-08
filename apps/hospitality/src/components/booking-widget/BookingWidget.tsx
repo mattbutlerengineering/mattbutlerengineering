@@ -246,9 +246,8 @@ export function BookingWidget({
           maxDate={bookableThrough}
           venueTimezone={venueTimezone}
           closedDates={data.closures}
-          fallbackOperatingHours={
-            data.closedDatesLoaded ? undefined : data.venueConfig?.operatingHours
-          }
+          fallbackOperatingHours={data.venueConfig?.operatingHours}
+          closedDatesCoverageEnd={data.closedDatesCoverageEnd}
         />
       )}
 

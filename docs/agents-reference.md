@@ -47,7 +47,7 @@ The system includes a **Chaos Agent** and **Revert RCA Loop** to ensure high sig
 ### `mbe` CLI
 
 `mbe` CLI subcommands (real binary):
-`agent`, `pack`, `pack-changed`, `check-adr`, `check-deps`, `check-model`, `issue`, `loop`, `users`, `login`/`logout`/`whoami`, `sync-rules`. Run `mbe --help` for current list.
+`agent`, `check-adr`, `check-deps`, `check-model`, `issue`, `loop`, `users`, `login`/`logout`/`whoami`, `sync-rules`. Run `mbe --help` for current list.
 
 ## Routing, Auth0 and Deployment
 

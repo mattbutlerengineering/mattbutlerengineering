@@ -1226,6 +1226,25 @@ describe("usePlaygroundSession", () => {
       expect(result.current.failedPrompt).toBe("A form with 50 text input fields");
     });
 
+    it("records nothing for a stream timeout, and retries the bare prompt", async () => {
+      const timeout = Object.assign(new Error("Generation took too long."), {
+        name: "StreamTimeoutError",
+      });
+      const { result, rerender } = renderHook(() => usePlaygroundSession());
+      act(() => result.current.submit("draw a form"));
+
+      await act(async () => {
+        capturedOnError?.(timeout);
+        await Promise.resolve();
+      });
+      genStreamState = { ...genStreamState, error: timeout, isStreaming: false };
+      rerender();
+      act(() => result.current.retry());
+
+      expect(mockSaveSpec).not.toHaveBeenCalled();
+      expect(mockSend).toHaveBeenNthCalledWith(2, "draw a form");
+    });
+
     it("does not record a Failed: history row for a transport error", async () => {
       const { result } = renderHook(() => usePlaygroundSession());
 

@@ -110,7 +110,7 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
     summary: "Add or update guest profiles and notes, lapsing guests and win-back",
     tools: ["list_lapsing_guests", "add_guest", "update_guest", "add_guest_note", "send_win_back"],
     guidance: [
-      "Change a guest's profile with update_guest (tags, dietary restrictions, contact details) and add staff notes with add_guest_note. Find guests to win back with list_lapsing_guests, then invite one back with send_win_back. Never repeat a guest's email or phone.",
+      "Change a guest's profile with update_guest (tags, dietary restrictions, contact details) and add staff notes with add_guest_note. Find guests to win back with list_lapsing_guests, then invite one back with send_win_back.",
     ],
   },
   {

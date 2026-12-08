@@ -707,6 +707,53 @@ describe("a partial write keeps the confirmed action spent (#8134)", () => {
     expect(api.tables!.updateStatus).not.toHaveBeenCalled();
   });
 
+  // #11470: the saved steps as data, for a client that words them itself.
+  it("seat_reservation: confirmed, then the table move was refused", async () => {
+    const api = lazyApi();
+    api.reservations!.get!.mockResolvedValue({ ...BOOKED, status: "PENDING" });
+    api.tables!.list!.mockResolvedValue({
+      data: [{ id: "t2", tableNumber: "4", status: "AVAILABLE" }],
+    });
+    api.reservations!.update!.mockResolvedValueOnce({}).mockRejectedValueOnce(problem(409));
+    const call = gated(api, "seat_reservation", { reservationId: "r1", table: "4" });
+
+    await expect(call()).resolves.toMatchObject({ savedSteps: { confirmed: true } });
+  });
+
+  it("seat_reservation: confirmed and moved, then the table status write was refused", async () => {
+    const api = lazyApi();
+    api.reservations!.get!.mockResolvedValue({ ...BOOKED, status: "PENDING" });
+    api.tables!.list!.mockResolvedValue({
+      data: [{ id: "t2", tableNumber: "4", status: "AVAILABLE" }],
+    });
+    api.reservations!.update!.mockResolvedValue({ id: "r1" });
+    api.tables!.updateStatus!.mockRejectedValue(problem(409));
+    const call = gated(api, "seat_reservation", { reservationId: "r1", table: "4" });
+
+    await expect(call()).resolves.toMatchObject({
+      saved: "Confirming the booking and moving it to 4",
+      savedSteps: { confirmed: true, table: "4" },
+    });
+  });
+
+  // #11483: a booking already confirmed only moves, so the move is the one saved step.
+  it("seat_reservation: moved only, then the table status write was refused", async () => {
+    const api = lazyApi();
+    api.reservations!.get!.mockResolvedValue({ ...BOOKED, status: "CONFIRMED" });
+    api.tables!.list!.mockResolvedValue({
+      data: [{ id: "t2", tableNumber: "4", status: "AVAILABLE" }],
+    });
+    api.reservations!.update!.mockResolvedValue({ id: "r1" });
+    api.tables!.updateStatus!.mockRejectedValue(problem(409));
+    const call = gated(api, "seat_reservation", { reservationId: "r1", table: "4" });
+
+    const result = (await call()) as Record<string, unknown>;
+
+    expect(result.saved).toBe("Moving it to 4");
+    expect(result.savedSteps).toEqual({ table: "4" });
+    expect(api.reservations!.update).toHaveBeenCalledTimes(1);
+  });
+
   it("seat_waitlist_party: the walk-in was created, then the waitlist row could not be updated", async () => {
     const api = lazyApi();
     api.waitlist!.list!.mockResolvedValue(WAITING);

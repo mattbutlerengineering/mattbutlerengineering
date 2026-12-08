@@ -526,6 +526,17 @@ describe("useBookingFlow", () => {
       });
     });
 
+    it("records the feed's own lookahead as closedDatesCoverageEnd (#11476)", async () => {
+      const fakeApi = makeFakeApi();
+      fakeApi.availability.getClosedDates.mockResolvedValue([]);
+      const { result } = renderBookingFlow(fakeApi);
+
+      const today = venueDate(new Date());
+      await waitFor(() =>
+        expect(result.current.data.closedDatesCoverageEnd).toBe(addDays(today, 60))
+      );
+    });
+
     it("asks for closed dates without waiting for the venue config, and not again when it arrives (#10120)", async () => {
       const fakeApi = makeFakeApi();
       let resolveConfig: (config: PublicVenueConfig) => void = () => undefined;
@@ -1285,6 +1296,7 @@ describe("useBookingFlow", () => {
       expect(result.current.data.depositRequired).toBe(true);
       expect(result.current.data.closedDatesLoaded).toBe(true);
       expect(result.current.data.closures).toEqual({ [closedDay]: "Private event" });
+      expect(result.current.data.closedDatesCoverageEnd).toBe(addDays(venueDate(new Date()), 60));
       // The guest's own draft is still cleared.
       expect(result.current.data.reservation).toBeNull();
       expect(result.current.data.guestDetails).toEqual({

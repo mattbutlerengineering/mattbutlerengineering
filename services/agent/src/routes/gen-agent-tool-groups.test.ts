@@ -81,6 +81,7 @@ describe("chat system prompt", () => {
       /seat_waitlist_party \(load the waitlist group first\), not seat_walk_in/
     );
     expect(prompt).toContain("Never list a card's fields.");
+    expect(prompt).toContain("Never repeat a guest's email or phone.");
   });
 });
 

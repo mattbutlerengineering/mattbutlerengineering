@@ -21,6 +21,8 @@ export interface ProposalCardProps {
   formError?: string;
   /** True while the confirmed write is in flight. */
   pending?: boolean;
+  /** Why the card cannot be answered right now. Disables it, with this text beside the buttons. */
+  heldReason?: string;
   /** False shows the fields read-only (a single-record action such as reopening); Confirm and Cancel stay. Default true. */
   editable?: boolean;
   /** Edits to start from, keyed by field. Read once, when the card mounts. */
@@ -70,6 +72,7 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
     errors,
     formError,
     pending = false,
+    heldReason,
     editable = true,
     initialEdits,
     onEditsChange,
@@ -78,6 +81,9 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
 ) {
   const { messages: t } = useRialtoLocale();
   const titleId = useId();
+  const heldId = useId();
+  const describedBy = heldReason ? heldId : undefined;
+  const locked = pending || Boolean(heldReason);
   const [edits, setEdits] = useState<Readonly<Record<string, unknown>>>(() => initialEdits ?? {});
   // Latest edits, so two edits in one event (a tag commit also clears its draft) both land.
   const latestEdits = useRef(edits);
@@ -107,7 +113,7 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
     <section ref={ref} className={styles.card} aria-labelledby={titleId}>
       <CardHeader titleId={titleId} title={title} icon={icon} headingLevel={headingLevel} />
       {editable ? (
-        <fieldset className={styles.controls} disabled={pending}>
+        <fieldset className={styles.controls} disabled={locked}>
           {fields.map((descriptor) => {
             const { field } = descriptor;
             return (
@@ -151,16 +157,29 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
           ))}
         </div>
       )}
+      {heldReason && (
+        <p id={heldId} className={styles.heldReason}>
+          {heldReason}
+        </p>
+      )}
       <div className={styles.actions}>
         <Button
           variant="primary"
           onClick={confirm}
           isLoading={pending}
+          disabled={locked}
           aria-label={t.confirmAction}
+          aria-describedby={describedBy}
         >
           {t.confirm}
         </Button>
-        <Button variant="ghost" onClick={onCancel} disabled={pending} aria-label={t.cancelAction}>
+        <Button
+          variant="ghost"
+          onClick={onCancel}
+          disabled={locked}
+          aria-label={t.cancelAction}
+          aria-describedby={describedBy}
+        >
           {t.cancel}
         </Button>
       </div>

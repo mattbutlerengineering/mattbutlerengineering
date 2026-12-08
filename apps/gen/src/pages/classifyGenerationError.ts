@@ -19,7 +19,15 @@ export function isTimeoutError(error: Error): boolean {
   return statusOf(error) === 504;
 }
 
+/** `streamNDJSON` gave up waiting. Not a model failure, so it is not recorded or fed back. */
+function isStreamTimeout(error: Error): boolean {
+  return error.name === "StreamTimeoutError";
+}
+
 export function describeTimeoutError(error: Error): string | null {
+  if (isStreamTimeout(error)) {
+    return "Generation took too long and was stopped. Your prompt is still in the box — try again, or ask for something smaller.";
+  }
   if (!isTimeoutError(error)) return null;
   return "Generation timed out before a UI came back. Your prompt is still in the box — try again, or ask for something smaller.";
 }
@@ -27,6 +35,7 @@ export function describeTimeoutError(error: Error): string | null {
 export function isTransportError(error: Error): boolean {
   return (
     error instanceof TypeError ||
+    isStreamTimeout(error) ||
     statusOf(error) !== undefined ||
     error.message.startsWith("Request failed:") ||
     error.message === "Response body is not readable"
