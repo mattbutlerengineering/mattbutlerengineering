@@ -134,6 +134,26 @@ describe("useScrollToTop", () => {
     expect(windowScrollTo).toHaveBeenCalledWith(INSTANT_TOP);
   });
 
+  it("saves a scroll that happens after a fragment popstate", async () => {
+    // The skip link is a native fragment. Its popstate freezes saves, and the
+    // layout effect can run before that listener, so the freeze used to stick.
+    // A later Back then restored the offset from before the fragment.
+    renderHarness();
+    scrollY = 6000;
+    window.dispatchEvent(new Event("scroll"));
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await Promise.resolve();
+
+    scrollY = 3400;
+    window.dispatchEvent(new Event("scroll"));
+    fireEvent.click(screen.getByTestId("push"));
+    windowScrollTo.mockClear();
+
+    fireEvent.click(screen.getByTestId("back"));
+    expect(screen.getByTestId("here")).toHaveTextContent("/shipped");
+    expect(windowScrollTo).toHaveBeenCalledWith({ top: 3400, left: 0, behavior: "instant" });
+  });
+
   it("skips a navigation that targets an in-page anchor", () => {
     renderHarness();
     fireEvent.click(screen.getByTestId("anchor"));
