@@ -1,0 +1,36 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const SKILL_PATH = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../.claude/skills/ideate/SKILL.md"
+);
+const skill = readFileSync(SKILL_PATH, "utf8");
+
+/** The text from `heading` to the next heading of any level, on one line. */
+function section(heading) {
+  const start = skill.indexOf(`${heading}\n`);
+  expect(start, `missing heading: ${heading}`).toBeGreaterThan(-1);
+  const body = skill.slice(start + heading.length);
+  return body.split(/\n#{2,3} /)[0].replace(/\s+/g, " ");
+}
+
+// #11463: a run that crashed left a 2-proposal batch, which nothing noticed.
+describe("/ideate partial batch", () => {
+  it("detects a short task-list before the batch can be processed or closed", () => {
+    const find = section("### 1. Find the current batch");
+
+    expect(find).toContain("**Partial batch**");
+    expect(find).toContain("fewer than 4 task-list lines");
+    expect(find).toContain("never close a partial batch");
+  });
+
+  it("recovers proposals left open with no batch issue instead of aborting", () => {
+    const gate = section("### 1. WIP gate (defense in depth)");
+
+    expect(gate).toContain("no open `ideation-batch` but open `feature-proposal`");
+    expect(gate).toContain("Partial batch");
+  });
+});

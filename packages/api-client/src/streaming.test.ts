@@ -185,4 +185,17 @@ describe("streamNDJSON integration", () => {
       code: "busy",
     });
   });
+
+  it("keeps the failure line's saved steps, so a caller can name them", async () => {
+    mockFetch.mockResolvedValueOnce(
+      createMockResponse([
+        '{"$genError":"Half.","code":"partialSave","steps":{"confirmed":true,"table":"4"}}\n',
+      ])
+    );
+
+    await expect(streamNDJSON({ url: "/test", body: {} }).next()).rejects.toMatchObject({
+      code: "partialSave",
+      steps: { confirmed: true, table: "4" },
+    });
+  });
 });

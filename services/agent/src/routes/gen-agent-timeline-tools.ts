@@ -11,6 +11,7 @@ import {
   saveUnsure,
   writeFailure,
   type ApiClient,
+  type SavedSteps,
 } from "./gen-tool-support.js";
 
 /**
@@ -68,6 +69,7 @@ export function createTimelineTools(
         if (!venueId) return notExecuted(NO_VENUE);
         log.info({ venueId, reservationId, tableRef }, "seat_reservation tool called");
         let saved: string | undefined;
+        let savedSteps: SavedSteps | undefined;
         let unsure: string | undefined;
         try {
           const found = await venueReservation(api, venueId, reservationId);
@@ -106,18 +108,20 @@ export function createTimelineTools(
           if (reservation.status === "PENDING") {
             await api.reservations.update(reservationId, { status: "CONFIRMED" });
             saved = "Confirming the booking";
+            savedSteps = { confirmed: true };
           }
           if (tableId !== reservation.tableId) {
             await api.reservations.update(reservationId, { tableId });
             saved = saved
               ? `${saved} and moving it to ${tableLabel}`
               : `Moving it to ${tableLabel}`;
+            savedSteps = { ...savedSteps, table: tableLabel };
           }
           await api.tables.updateStatus(tableId, "OCCUPIED");
           return { seated: true, table: tableLabel };
         } catch (err) {
           log.error({ ...failureLog(err), venueId, reservationId }, "seat_reservation failed");
-          return writeFailure(err, { action: "seat the party", unsure, saved });
+          return writeFailure(err, { action: "seat the party", unsure, saved, savedSteps });
         }
       },
     }),

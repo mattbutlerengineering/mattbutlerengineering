@@ -40,7 +40,7 @@ export class StreamRequestError extends Error {
 }
 
 // A line, or undefined if blank/malformed. `$genError` throws a `GenStreamError`
-// carrying the line's `code`, for a caller that words the failure itself.
+// carrying the line's `code` and `steps`, for a caller that words the failure itself.
 function parseLine(line: string): unknown {
   let parsed: unknown;
   try {
@@ -48,11 +48,16 @@ function parseLine(line: string): unknown {
   } catch {
     return undefined;
   }
-  const { $genError: message, code } = (parsed ?? {}) as { $genError?: unknown; code?: unknown };
+  const {
+    $genError: message,
+    code,
+    steps,
+  } = (parsed ?? {}) as { $genError?: unknown; code?: unknown; steps?: unknown };
   if (typeof message === "string" && message) {
     throw Object.assign(new Error(message), {
       name: "GenStreamError",
       ...(typeof code === "string" ? { code } : {}),
+      ...(steps !== undefined ? { steps } : {}),
     });
   }
   return parsed;
