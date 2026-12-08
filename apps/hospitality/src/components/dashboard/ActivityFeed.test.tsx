@@ -106,7 +106,11 @@ describe("ActivityFeed", () => {
       "hold:released",
       "hold:confirmed",
       "table:updated",
-    ] as const;
+      "floor-plan:created",
+      "guest:lapsing",
+      "table-status:changed",
+      "reservation:guest-signal",
+    ] as const satisfies readonly ReservationEvent["type"][];
 
     const expectedLabels = [
       "New reservation created",
@@ -116,6 +120,10 @@ describe("ActivityFeed", () => {
       "Table hold released",
       "Hold confirmed as reservation",
       "Table status changed",
+      "Floor plan created",
+      "Lapsing guests updated",
+      "Seating status updated",
+      "Guest update received",
     ];
 
     const events = eventTypes.map((type, i) =>
