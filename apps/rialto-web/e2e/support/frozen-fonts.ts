@@ -1,8 +1,9 @@
 /**
  * Frozen copy of the Google Fonts stylesheet and font files for the visual suite (#11434).
  *
- * Loaded live, the fonts are an input that changes without a commit here: Google published a new
- * Bricolage Grotesque on 2026-12-07/08 and screenshots of unrelated PRs began to differ.
+ * Loaded live, the fonts are an input that changes without a commit here. That this caused #11434
+ * is inferred, not proven: Google published a new Bricolage Grotesque on 2026-12-07/08, about when
+ * screenshots of unrelated PRs began to differ, but no run recorded which font files it received.
  *
  * `fonts.css` is what fonts.googleapis.com serves a Linux headless Chromium for the families in
  * index.html, with Bricolage Grotesque held at v9. Files are named `<family>-<version>-<file>`
