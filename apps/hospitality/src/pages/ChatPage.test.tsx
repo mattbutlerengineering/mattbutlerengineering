@@ -14,8 +14,9 @@ vi.mock("../constants/copilotContext.js", () => ({
   useDescribeChatAction: () => () => ({ title: "", details: [] }),
 }));
 
+let storageKey: string | undefined = "mbe-hospitality-chat:auth0|u1:venue-1";
 vi.mock("../hooks/useChatStorageKey.js", () => ({
-  useChatStorageKey: () => "mbe-hospitality-chat:auth0|u1:venue-1",
+  useChatStorageKey: () => storageKey,
 }));
 
 vi.mock("../hooks/useRefreshingChatStream.js", () => ({
@@ -62,6 +63,10 @@ vi.mock("@mbe/rialto-catalog", () => ({
 
 vi.mock("../components/PageHeader.js", () => ({
   PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
+}));
+
+vi.mock("./LoadingPage.js", () => ({
+  LoadingPage: () => <div role="status">Loading</div>,
 }));
 
 import { ChatPage } from "./ChatPage";
@@ -148,6 +153,21 @@ describe("ChatPage", () => {
       "data-storage-key",
       "mbe-hospitality-chat:auth0|u1:venue-1"
     );
+  });
+
+  it("offers no input until it knows where the conversation is kept, so none is discarded", () => {
+    const page = () => (
+      <MemoryRouter>
+        <ChatPage />
+      </MemoryRouter>
+    );
+    storageKey = undefined;
+    const { rerender } = render(page());
+    expect(screen.queryByTestId("chat-panel")).toBeNull();
+
+    storageKey = "mbe-hospitality-chat:auth0|u1:venue-1";
+    rerender(page());
+    expect(screen.getByTestId("chat-panel")).toBeInTheDocument();
   });
 
   it("names a running tool in plain words", () => {

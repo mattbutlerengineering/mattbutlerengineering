@@ -64,6 +64,20 @@ export function withNoteOnReply(
   );
 }
 
+/**
+ * Which of the first `length` messages proposed a write that has no answer yet.
+ * A reply with an attempted write is never also marked as merely pending.
+ */
+export function pendingMarks(
+  entries: readonly PendingEntry[],
+  length: number
+): { pending: number[]; unconfirmed: number[] } {
+  const stored = entries.filter((e) => e.at < length);
+  const unconfirmed = [...new Set(stored.filter((e) => e.attempted).map((e) => e.at))];
+  const pending = [...new Set(stored.map((e) => e.at))].filter((at) => !unconfirmed.includes(at));
+  return { pending, unconfirmed };
+}
+
 export function removePending(entries: PendingEntry[], actionId: string): PendingEntry[] {
   return entries.filter((e) => e.action.actionId !== actionId);
 }

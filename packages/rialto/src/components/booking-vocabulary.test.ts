@@ -75,6 +75,25 @@ describe("displayClockTime", () => {
     expect(displayClockTime("3 nov., 21:15", "fr-CA")).toMatch(/^3 nov\., 21\sh\s15$/);
   });
 
+  it("leaves a clock that does not follow a date in words as written", () => {
+    for (const raw of [
+      "17:00 - 22:00",
+      "17:00 to 22:00",
+      "Wait 01:30",
+      "Table 12 21:15",
+      "Nov 3, 17:00 - 22:00",
+    ]) {
+      expect(displayClockTime(raw, "en-US")).toBe(raw);
+    }
+  });
+
+  it("reads a long or yearly date in words before the clock", () => {
+    expect(displayClockTime("Tue, November 3, 2026, 21:15", "en-US")).toMatch(/2026, 9:15\sPM$/);
+    expect(displayClockTime("Nov 3 at 21:15", "en-US")).toMatch(/^Nov 3 at 9:15\sPM$/);
+    expect(displayClockTime("3 de noviembre, 21:15", "es-MX")).toMatch(/9:15\s?p/);
+    expect(displayClockTime("3 décembre à 21:15", "fr-CA")).toMatch(/à 21\sh\s15$/);
+  });
+
   it("passes datetimes it cannot read as venue-local through unchanged", () => {
     for (const raw of [
       "2026-13-16 09:26",

@@ -1183,7 +1183,7 @@ describe("useChatStream", () => {
       });
 
       expect(streamNDJSON).toHaveBeenCalledTimes(1);
-      expect(sessionStorage.getItem(KEY)).toBeNull();
+      expect(sessionStorage.getItem(KEY)).not.toContain("and free?");
     });
 
     it("New chat in one panel ends the reply another panel is still streaming", async () => {
@@ -1204,6 +1204,219 @@ describe("useChatStream", () => {
       expect(drawer.result.current.messages).toEqual([]);
       expect(drawer.result.current.isStreaming).toBe(false);
       expect(sessionStorage.getItem(KEY)).toBeNull();
+    });
+
+    const proposal = {
+      type: "action_request",
+      actionId: "w1",
+      toolName: "seat_walk_in",
+      toolInput: { partySize: 2 },
+    };
+    const panel = () => renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+    const CANCELLED = "Cancelled. Nothing was changed.";
+    const UNCONFIRMED = "Couldn’t confirm the save. Check before trying again.";
+
+    it("does not restore a write confirmed but still streaming as cancelled", async () => {
+      const write = heldStream([]);
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([proposal]))
+        .mockReturnValueOnce(write.stream);
+      const first = panel();
+      await act(async () => {
+        await first.result.current.send("walk-in for 2");
+      });
+      await act(async () => {
+        void first.result.current.confirmAction();
+        await tick();
+      });
+      first.unmount();
+
+      expect(panel().result.current.messages.at(-1)?.note).toBe(UNCONFIRMED);
+      await act(async () => {
+        write.end();
+        await tick();
+      });
+    });
+
+    it("does not restore a confirmed write that was never reported saved as cancelled", async () => {
+      const fields = [{ field: "partySize", kind: "number", label: "Party size", value: 2 }];
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([{ ...proposal, fields }]))
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Hmm." }]));
+      const first = panel();
+      await act(async () => {
+        await first.result.current.send("walk-in for 2");
+      });
+      await act(async () => {
+        await first.result.current.confirmAction("w1");
+      });
+      first.unmount();
+
+      const notes = panel().result.current.messages.map((m) => m.note);
+      expect(notes.filter(Boolean)).toEqual([UNCONFIRMED]);
+    });
+
+    const contents = (chat: ReturnType<typeof panel>) =>
+      chat.result.current.messages.map((m) => m.content);
+
+    it("keeps both turns when two chats send at once", async () => {
+      const one = heldStream([{ type: "text", content: "Two bookings." }]);
+      const two = heldStream([{ type: "text", content: "Six tables." }]);
+      vi.mocked(streamNDJSON).mockReturnValueOnce(one.stream).mockReturnValueOnce(two.stream);
+      const drawer = panel();
+      const page = panel();
+      await act(async () => {
+        void drawer.result.current.send("tonight?");
+        await tick();
+        void page.result.current.send("tables?");
+        await tick();
+      });
+      await act(async () => {
+        one.end();
+        await tick();
+      });
+      await act(async () => {
+        two.end();
+        await tick();
+      });
+
+      const both = ["tonight?", "Two bookings.", "tables?", "Six tables."];
+      expect(contents(drawer)).toEqual(both);
+      expect(contents(page)).toEqual(both);
+      expect(contents(panel())).toEqual(both);
+      expect(conversationIdOfCall(1)).toBe(conversationIdOfCall(0));
+    });
+
+    it("keeps a card on its own reply when another chat's turn lands first", async () => {
+      const one = heldStream([{ type: "text", content: "Two bookings." }]);
+      const two = heldStream([{ type: "text", content: "Seat them?" }, proposal]);
+      vi.mocked(streamNDJSON).mockReturnValueOnce(one.stream).mockReturnValueOnce(two.stream);
+      const drawer = panel();
+      const page = panel();
+      await act(async () => {
+        void drawer.result.current.send("tonight?");
+        await tick();
+        void page.result.current.send("walk-in for 2");
+        await tick();
+      });
+      await act(async () => {
+        one.end();
+        await tick();
+      });
+      await act(async () => {
+        two.end();
+        await tick();
+      });
+      expect(page.result.current.pendingAction?.actionId).toBe("w1");
+      act(() => {
+        page.result.current.cancelAction();
+      });
+
+      expect(page.result.current.messages.at(-1)).toMatchObject({
+        content: "Seat them?",
+        note: CANCELLED,
+      });
+      expect(contents(drawer)).toEqual([
+        "tonight?",
+        "Two bookings.",
+        "walk-in for 2",
+        "Seat them?",
+      ]);
+    });
+
+    /** Sends on a chat, then unmounts it while the reply is still streaming. */
+    async function leaveMidReply(content = "tonight?") {
+      const chat = panel();
+      await act(async () => {
+        void chat.result.current.send(content);
+        await tick();
+      });
+      chat.unmount();
+    }
+
+    it("saves a reply that finishes after its chat is gone", async () => {
+      const held = heldStream([{ type: "text", content: "Two bookings." }]);
+      vi.mocked(streamNDJSON).mockReturnValueOnce(held.stream);
+      await leaveMidReply();
+      const drawer = panel();
+      await act(async () => {
+        held.end();
+        await tick();
+      });
+
+      expect(contents(drawer)).toEqual(["tonight?", "Two bookings."]);
+      expect(contents(panel())).toEqual(["tonight?", "Two bookings."]);
+    });
+
+    it("saves the outcome of a confirmed write that finishes after its chat is gone", async () => {
+      const write = heldStream([{ type: "text", content: "Seated at table 4." }]);
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([proposal]))
+        .mockReturnValueOnce(write.stream);
+      const chat = panel();
+      await act(async () => {
+        await chat.result.current.send("walk-in for 2");
+      });
+      await act(async () => {
+        void chat.result.current.confirmAction();
+        await tick();
+      });
+      chat.unmount();
+      await act(async () => {
+        write.end();
+        await tick();
+      });
+
+      const reloaded = panel();
+      expect(contents(reloaded).at(-1)).toBe("Seated at table 4.");
+      expect(reloaded.result.current.messages.some((m) => m.note)).toBe(false);
+    });
+
+    it("saves a proposal that arrives after its chat is gone as abandoned", async () => {
+      const held = heldStream([proposal]);
+      vi.mocked(streamNDJSON).mockReturnValueOnce(held.stream);
+      await leaveMidReply("walk-in for 2");
+      await act(async () => {
+        held.end();
+        await tick();
+      });
+
+      expect(panel().result.current.messages.at(-1)).toMatchObject({ note: CANCELLED });
+    });
+
+    it.each([
+      ["sign-out cleared storage", () => sessionStorage.clear()],
+      [
+        "New chat in another panel",
+        () => {
+          const other = panel();
+          act(() => other.result.current.reset());
+        },
+      ],
+    ])("does not re-save a reply that ends after %s", async (_name, clear) => {
+      const held = heldStream([{ type: "text", content: "Two bookings." }]);
+      vi.mocked(streamNDJSON).mockReturnValueOnce(held.stream);
+      await leaveMidReply();
+      clear();
+      await act(async () => {
+        held.end();
+        await tick();
+      });
+
+      expect(sessionStorage.length).toBe(0);
+    });
+
+    it("notes a proposal that arrives after its chat is gone on a chat still mounted", async () => {
+      const held = heldStream([proposal]);
+      vi.mocked(streamNDJSON).mockReturnValueOnce(held.stream);
+      const drawer = panel();
+      await leaveMidReply("walk-in for 2");
+      await act(async () => {
+        held.end();
+        await tick();
+      });
+
+      expect(drawer.result.current.messages.at(-1)).toMatchObject({ note: CANCELLED });
     });
 
     it("stores nothing without a storageKey", async () => {
