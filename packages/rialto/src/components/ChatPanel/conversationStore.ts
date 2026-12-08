@@ -59,6 +59,12 @@ function notifyOthers(key: string, source: object): void {
   });
 }
 
+/** True while a mounted chat other than `source` holds `key`. */
+export function hasOtherLiveChat(key: string, source: object): boolean {
+  const owners = listeners.get(key);
+  return !!owners && (owners.size > 1 || (owners.size === 1 && !owners.has(source)));
+}
+
 /** True while a mounted chat holds `key`: whatever it has pending is still on screen. */
 export function hasLiveChat(key: string): boolean {
   return (listeners.get(key)?.size ?? 0) > 0;

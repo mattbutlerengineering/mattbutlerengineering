@@ -32,6 +32,7 @@ import {
   claimConversation,
   clearConversation,
   hasLiveChat,
+  hasOtherLiveChat,
   isConfirmInFlight,
   loadConversation,
   saveConversation,
@@ -212,12 +213,9 @@ export function useChatStream({
   // Null after a reload that added notes, so the effect below keeps them.
   const syncedRef = useRef<ChatMessage[] | null>(reloadedNotes ? null : (stored?.messages ?? null));
   const ownsPendingRef = useRef(false);
-  const syncedPendingRef = useRef(
-    JSON.stringify({
-      pending: (!reloadedNotes && stored?.pending) || [],
-      unconfirmed: (!reloadedNotes && stored?.unconfirmed) || [],
-    })
-  );
+  const ownConfirmRef = useRef(false);
+  // The marks this chat itself last wrote; stored marks that differ are another chat's.
+  const ownMarksRef = useRef(JSON.stringify({ pending: [], unconfirmed: [] }));
 
   const abortControllerRef = useRef<AbortController | null>(null);
   // A confirmed write in flight, here or in another chat with the same key.
@@ -302,15 +300,31 @@ export function useChatStream({
       const all = messagesRef.current;
       const settled = all.slice(0, all.map((m) => m.role).lastIndexOf("assistant") + 1);
       if (settled.length === 0) return;
-      const marks = pendingMarks(entriesRef.current, settled.length);
+      // A chat with no proposal keeps marks it did not write itself while another chat
+      // holds the key or has a confirmed write in flight; its own old marks are cleared.
+      const othersMarks =
+        entriesRef.current.length === 0 &&
+        JSON.stringify({
+          pending: latest.pending ?? [],
+          unconfirmed: latest.unconfirmed ?? [],
+        }) !== ownMarksRef.current &&
+        (hasOtherLiveChat(storageKey, storeSource) ||
+          (isConfirmInFlight(storageKey) && !ownConfirmRef.current));
+      const marks = othersMarks
+        ? {
+            ...(latest.pending ? { pending: latest.pending } : {}),
+            ...(latest.unconfirmed ? { unconfirmed: latest.unconfirmed } : {}),
+          }
+        : pendingMarks(entriesRef.current, settled.length);
       const pendingKey = JSON.stringify(marks);
       const messagesChanged = all !== syncedRef.current;
       // A chat that has held no proposal leaves the marks to the chat that does.
       if (entriesRef.current.length > 0) ownsPendingRef.current = true;
       if (!ownsPendingRef.current && !messagesChanged) return;
-      if (!messagesChanged && pendingKey === syncedPendingRef.current) return;
+      if (!messagesChanged && (othersMarks || pendingKey === ownMarksRef.current)) return;
       syncedRef.current = all;
-      syncedPendingRef.current = pendingKey;
+      // Marks kept for another chat never become this chat's own: a later save would clear them.
+      if (!othersMarks) ownMarksRef.current = pendingKey;
       knownRef.current = settled.length;
       saveConversation(
         storageKey,
@@ -335,6 +349,7 @@ export function useChatStream({
     lastRequestRef.current = null;
     syncedRef.current = null;
     knownRef.current = 0;
+    ownMarksRef.current = JSON.stringify({ pending: [], unconfirmed: [] });
     setQueued(null);
     setIsStreaming(false);
     setMessages([]);
@@ -732,8 +747,10 @@ export function useChatStream({
           kept.messages.length
         );
         saveConversation(storageKey, { ...kept, ...marks }, storeSource, false);
+        ownMarksRef.current = JSON.stringify(marks);
       }
       const endConfirm = beginConfirm(confirmKey);
+      ownConfirmRef.current = true;
       try {
         await streamRequest(
           {
@@ -750,6 +767,7 @@ export function useChatStream({
       } finally {
         // Already ended with the reply; this covers a request that threw before it began.
         endConfirm();
+        ownConfirmRef.current = false;
       }
     },
     [streamRequest, watchSave, confirmKey, storageKey, storeSource, setEntries]
