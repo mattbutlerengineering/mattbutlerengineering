@@ -12,6 +12,7 @@ import {
   type AgentPromptContext,
 } from "./gen-agent-prompt.js";
 import { createAgentTools } from "./gen-agent-tools.js";
+import { createConfirmedRuns } from "./gen-confirmed-runs.js";
 import { createGenRoute } from "./gen-route-factory.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 
@@ -123,6 +124,8 @@ export function genAgentTools(tools: ToolSet): ToolSet {
   return { ...tools, [LOAD_TOOLS]: createLoadToolsTool() };
 }
 
+const confirmedRuns = createConfirmedRuns();
+
 export const genAgentRoutes = createGenRoute({
   path: "/api/gen/agent",
   costLogLabel: "gen-agent cost log",
@@ -168,8 +171,13 @@ export const genAgentRoutes = createGenRoute({
       baseUrl: agentApiOrigin(process.env.API_BASE_URL),
       getAccessToken: () => token,
     });
+    const confirmed = parsed.actionConfirm;
     const tools = createAgentTools(request.log, api, {
-      confirmedAction: parsed.actionConfirm,
+      confirmedAction: confirmed,
+      // A resent Confirm must not write twice (#11494).
+      runOnce:
+        confirmed &&
+        confirmedRuns(JSON.stringify([request.user?.id, confirmed.toolName, confirmed.actionId])),
       venueId: parsed.venueId,
       timeZone: parsed.timeZone,
       locale: parsed.locale,

@@ -45,7 +45,7 @@ async function proposalContextOf(
 }
 
 /** A tool result shaped `{ error: string }`: the tool caught a failure and handed it to the model. */
-function resultReportsFailure(output: unknown): boolean {
+export function resultReportsFailure(output: unknown): boolean {
   return (
     typeof output === "object" &&
     output !== null &&
@@ -57,7 +57,7 @@ function resultReportsFailure(output: unknown): boolean {
  * The write tool could not confirm its save ("Couldn't confirm..." copy, alone or after what an
  * earlier step of the same write saved): the change may have gone through.
  */
-function resultReportsUnsureSave(output: unknown): boolean {
+export function resultReportsUnsureSave(output: unknown): boolean {
   if (!resultReportsFailure(output)) return false;
   const { error } = output as { error: string };
   return (
@@ -76,7 +76,7 @@ function resultReportsUnchanged(output: unknown): boolean {
 }
 
 /** What an earlier step of the same write already saved, when the result reports failure. */
-function savedOfResult(output: unknown): string | undefined {
+export function savedOfResult(output: unknown): string | undefined {
   if (!resultReportsFailure(output)) return undefined;
   const { saved } = output as { saved?: unknown };
   return typeof saved === "string" ? saved : undefined;
