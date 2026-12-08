@@ -41,6 +41,13 @@ describe("ChatPanel composer height (#11443)", () => {
     expect(css).toMatch(/\.input,\n\.composer::after \{[^}]*max-block-size:/);
   });
 
+  it("sizes an empty composer from the placeholder, so none of it is cut off (#11436)", async () => {
+    const { user, input, sizer } = renderComposer();
+    expect(sizer()).toBe(input.getAttribute("placeholder"));
+    await user.type(input, "Hi");
+    expect(sizer()).toBe("Hi");
+  });
+
   it("types at 16px, so iOS does not zoom the page on focus", () => {
     expect(css).toMatch(/\.input,\n\.composer::after \{[^}]*font-size: var\(--rialto-text-base\)/);
   });

@@ -508,7 +508,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         </div>
       )}
       <div className={styles.inputBar}>
-        <div className={styles.composer} data-sizer={inputValue}>
+        <div className={styles.composer} data-sizer={inputValue || t.chatPlaceholder}>
           <textarea
             ref={inputRef}
             className={styles.input}
