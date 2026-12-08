@@ -50,16 +50,21 @@ export function createVenueTeamService(client: PrismaClient = prisma) {
   return {
     /** `null` when the venue does not exist. */
     async get(venueId: string, viewerSub: string, isAdmin: boolean): Promise<VenueTeam | null> {
-      const venue = await client.venue.findUnique({
-        where: { id: venueId },
-        select: { hostEmergencyClose: true },
+      const { venue, rows } = await inVenueTransaction(client, venueId, async (tx) => {
+        const [venue, rows] = await Promise.all([
+          tx.venue.findUnique({
+            where: { id: venueId },
+            select: { hostEmergencyClose: true },
+          }),
+          tx.venueMembership.findMany({
+            where: { venueId },
+            select: { userSub: true, role: true },
+            orderBy: { createdAt: "asc" },
+          }),
+        ]);
+        return { venue, rows };
       });
       if (!venue) return null;
-      const rows = await client.venueMembership.findMany({
-        where: { venueId },
-        select: { userSub: true, role: true },
-        orderBy: { createdAt: "asc" },
-      });
       const members = rows.map((row) => ({
         userSub: row.userSub,
         role: toTeamRole(row.role),

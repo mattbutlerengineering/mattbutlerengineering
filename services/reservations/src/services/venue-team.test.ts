@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../generated/prisma/index.js";
+import { setVenueContext } from "../middleware/venue-context.js";
 import { createVenueTeamService, LastManagerError, OwnerProtectedError } from "./venue-team.js";
 
 vi.mock("../middleware/venue-context.js", () => ({ setVenueContext: vi.fn() }));
@@ -87,6 +88,15 @@ describe("venueTeamService.get", () => {
     vi.mocked(client.venue.findUnique).mockResolvedValueOnce(null);
 
     expect(await createVenueTeamService(client).get("venue-x", "auth0|owner", true)).toBeNull();
+  });
+
+  it("reads the venue and its membership rows inside one venue-scoped transaction", async () => {
+    const { client } = fakeClient(TEAM, true);
+
+    await createVenueTeamService(client).get("venue-1", "auth0|host", false);
+
+    expect(client.$transaction).toHaveBeenCalledTimes(1);
+    expect(setVenueContext).toHaveBeenCalledTimes(1);
   });
 });
 
