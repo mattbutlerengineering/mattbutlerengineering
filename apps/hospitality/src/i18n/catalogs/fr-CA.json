@@ -2084,6 +2084,18 @@
         "block_tables": "Bloquer des tables",
         "pacing": "Régler le rythme"
       }
+    },
+    "errors": {
+      "offline": "Impossible de joindre le clavardage. Vérifiez votre connexion, puis réessayez.",
+      "unsureSave": "La connexion a été perdue avant la confirmation de la modification. Elle a peut-être été enregistrée; vérifiez avant de réessayer.",
+      "unavailable": "Le clavardage ne fonctionne pas pour le moment. Attendez une minute, puis réessayez.",
+      "pausedToday": "Le clavardage est en pause pour aujourd'hui. Vous pouvez toujours faire les modifications à la main.",
+      "signedOut": "Votre session a expiré. Rechargez la page pour vous reconnecter.",
+      "rejected": "Le clavardage n'a pas pu envoyer cela. Démarrez un nouveau clavardage, puis réessayez.",
+      "limitReached": "Vous avez atteint la limite du clavardage. Réessayez plus tard.",
+      "limitReachedFor_one": "Vous avez atteint la limite du clavardage. Réessayez dans {{count}} minute.",
+      "limitReachedFor_many": "Vous avez atteint la limite du clavardage. Réessayez dans {{count}} de minutes.",
+      "limitReachedFor_other": "Vous avez atteint la limite du clavardage. Réessayez dans {{count}} minutes."
     }
   },
   "availabilitySpecial": {

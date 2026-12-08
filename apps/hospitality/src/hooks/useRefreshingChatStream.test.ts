@@ -1,5 +1,13 @@
+import { createElement, type ReactNode } from "react";
+import { MemoryRouter } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderHook } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
-import { navigateAfterConfirm, refreshAfterConfirm } from "./useRefreshingChatStream.js";
+import {
+  navigateAfterConfirm,
+  refreshAfterConfirm,
+  useRefreshingChatStream,
+} from "./useRefreshingChatStream.js";
 
 async function* lines(...values: unknown[]) {
   for (const value of values) yield value;
@@ -10,6 +18,25 @@ async function drain(iterable: AsyncIterable<unknown>): Promise<unknown[]> {
   for await (const value of iterable) out.push(value);
   return out;
 }
+
+describe("useRefreshingChatStream", () => {
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient() },
+      createElement(MemoryRouter, null, children)
+    );
+
+  it("fails in staff wording when the request never reaches the server (#11438)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    const { result } = renderHook(() => useRefreshingChatStream(), { wrapper });
+
+    await expect(drain(result.current({ url: "/agent", body: {} }))).rejects.toThrow(
+      "Couldn't reach chat. Check your connection, then try again."
+    );
+    vi.unstubAllGlobals();
+  });
+});
 
 describe("refreshAfterConfirm", () => {
   it("passes every line through and refreshes once a confirmed action's stream ends", async () => {

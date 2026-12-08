@@ -1,0 +1,42 @@
+import type { TFunction } from "i18next";
+import { StreamRequestError } from "@mbe/api-client/streaming";
+import type { ChatStreamFn } from "@mattbutlerengineering/rialto";
+
+const CEILING_REACHED = "urn:mbe:problem:gen-spend-ceiling-reached";
+/** Statuses that can follow a write: the server, or a gateway in front of it, failed mid-request. */
+const MAY_HAVE_SAVED: ReadonlySet<number> = new Set([500, 502, 504]);
+
+function failureText(error: unknown, confirming: boolean, t: TFunction): string {
+  const refusal = error instanceof StreamRequestError ? error : null;
+  if (confirming && (!refusal || MAY_HAVE_SAVED.has(refusal.status))) {
+    return t("chat.errors.unsureSave");
+  }
+  if (!refusal) return t("chat.errors.offline");
+  if (refusal.problemType === CEILING_REACHED) return t("chat.errors.pausedToday");
+  if (refusal.status === 401) return t("chat.errors.signedOut");
+  if (refusal.status === 400) return t("chat.errors.rejected");
+  if (refusal.status !== 429) return t("chat.errors.unavailable");
+  if (refusal.retryAfterSeconds === undefined) return t("chat.errors.limitReached");
+  return t("chat.errors.limitReachedFor", { count: Math.ceil(refusal.retryAfterSeconds / 60) });
+}
+
+/**
+ * `stream`, failing in words staff can act on (#11438): ChatPanel prints the error's
+ * message, which would otherwise be the browser's or the server's own.
+ */
+export function plainChatErrors(stream: ChatStreamFn, t: TFunction): ChatStreamFn {
+  return async function* (request) {
+    try {
+      yield* stream(request);
+    } catch (error) {
+      const name = error instanceof Error ? error.name : "";
+      // A stop is not a failure, and the agent writes its own mid-stream messages for staff.
+      if (name === "AbortError" || name === "GenStreamError") throw error;
+      const confirming =
+        typeof request.body === "object" &&
+        request.body !== null &&
+        "actionConfirm" in request.body;
+      throw new Error(failureText(error, confirming, t), { cause: error });
+    }
+  };
+}

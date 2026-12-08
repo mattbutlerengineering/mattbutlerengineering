@@ -2044,6 +2044,17 @@
         "block_tables": "Block tables",
         "pacing": "Set pacing"
       }
+    },
+    "errors": {
+      "offline": "Couldn't reach chat. Check your connection, then try again.",
+      "unsureSave": "The connection was lost before the change was confirmed. It may have been saved, so check before trying again.",
+      "unavailable": "Chat isn't working right now. Wait a minute, then try again.",
+      "pausedToday": "Chat is paused for today. You can still make changes by hand.",
+      "signedOut": "Your sign-in has expired. Reload the page to sign in again.",
+      "rejected": "Chat couldn't send that. Start a new chat, then try again.",
+      "limitReached": "You've reached the chat limit. Try again later.",
+      "limitReachedFor_one": "You've reached the chat limit. Try again in {{count}} minute.",
+      "limitReachedFor_other": "You've reached the chat limit. Try again in {{count}} minutes."
     }
   },
   "availabilitySpecial": {
