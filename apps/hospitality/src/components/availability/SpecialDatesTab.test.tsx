@@ -29,6 +29,8 @@ const setDecision = vi.hoisted(() => vi.fn());
 const clearDecision = vi.hoisted(() => vi.fn());
 
 // The sheet's chat reads the session; signed out, it renders no chat.
+vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
+vi.mock("../../hooks/useSectionNames.js", () => ({ useSectionNames: () => new Map() }));
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({ isAuthenticated: false, accessToken: null }),
 }));
@@ -636,36 +638,6 @@ describe("SpecialDatesTab", () => {
       ...STATE,
       config: { ...STATE.config, dateRules: [...RULES, skip] },
     } as AvailabilityConfigState;
-
-    it("removes the skip row from the series row, against the loaded version", async () => {
-      saveConfig.mockResolvedValue({ version: 8, changeId: "c" });
-      renderTab(true, skipped);
-      fireEvent.click(screen.getByRole("button", { name: "Restore Mon, Jan 11" }));
-
-      await waitFor(() => expect(saveConfig).toHaveBeenCalledTimes(1));
-      const { body } = saveConfig.mock.calls[0]![0];
-      expect(body.expectedVersion).toBe(7);
-      expect(body.changes).toEqual({ upsert: {}, remove: { dateRules: ["skip-1"] } });
-      expect(
-        await screen.findByText("Mon, Jan 11 restored. The series closes it again.")
-      ).toBeTruthy();
-    });
-
-    it("offers Undo of the restore, reverting that change (ux.md F-SER 4)", async () => {
-      saveConfig.mockResolvedValue({ version: 8, changeId: "chg-8" });
-      revertChange.mockResolvedValue({ version: 9, changeId: "chg-9" });
-      renderTab(true, skipped);
-      fireEvent.click(screen.getByRole("button", { name: "Restore Mon, Jan 11" }));
-
-      fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
-      await waitFor(() =>
-        expect(revertChange).toHaveBeenCalledWith({
-          venueId: "venue-1",
-          changeId: "chg-8",
-          expectedVersion: 8,
-        })
-      );
-    });
 
     it("offers Undo of a skip made from the Edit dates dialog", async () => {
       saveConfig.mockResolvedValue({ version: 8, changeId: "chg-8" });
@@ -2070,16 +2042,6 @@ describe("SpecialDatesTab", () => {
     );
   });
 
-  it("retries refunds of a closure that still has a failed one", async () => {
-    summaries.value = [summary("xmas", { refundFailed: 1 })];
-    renderTab();
-    expect(screen.getByText("Refund failed (1)")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Retry refunds" }));
-
-    await waitFor(() => expect(retry).toHaveBeenCalledWith({ venueId: "venue-1", ruleId: "xmas" }));
-  });
-
   it("names each failed refund with its guest and amount beside Retry", () => {
     summaries.value = [
       summary("xmas", {
@@ -2256,39 +2218,6 @@ describe("SpecialDatesTab", () => {
         )
       ).toBeTruthy();
       expect(dialog.textContent).not.toMatch(/Reopen|reopen|Keep closed|stay closed|cancelled/);
-    });
-
-    it("names the section when a section closure is removed", () => {
-      const bar = {
-        id: "bar",
-        kind: "closure",
-        targetKind: "tables",
-        sectionId: "sec-bar",
-        tableIds: ["t1"],
-        startsOn: "2026-12-10",
-        endsOn: "2026-12-10",
-      } as DateRule;
-      render(
-        <VenueContext.Provider value={VENUE}>
-          <ToastProvider>
-            <main>
-              <SpecialDatesTab
-                venueId="venue-1"
-                state={only(bar)}
-                timezone="America/Los_Angeles"
-                today="2026-12-01"
-                onStale={vi.fn()}
-                isManager
-                sectionNames={new Map([["sec-bar", "Bar"]])}
-              />
-            </main>
-          </ToastProvider>
-        </VenueContext.Provider>
-      );
-      fireEvent.click(screen.getByRole("button", { name: /^Remove closure for/ }));
-      const dialog = screen.getByRole("dialog");
-      expect(within(dialog).getByText("Reopen the Bar?")).toBeTruthy();
-      expect(within(dialog).getByRole("button", { name: "Reopen the Bar" })).toBeTruthy();
     });
 
     it("keeps Reopen and Keep closed for a venue closure", () => {

@@ -1,6 +1,8 @@
 import { beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 
 const refresh = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
+vi.mock("../../hooks/useSectionNames.js", () => ({ useSectionNames: () => new Map() }));
 vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 import { render, screen, within, fireEvent, waitFor } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
@@ -17,6 +19,7 @@ vi.mock("../../hooks/useAvailabilityPreview.js", () => ({
   useAvailabilityPreview: () => ({ result: null, isFetching: false, error: null, retry: () => {} }),
 }));
 vi.mock("../../hooks/useClosures.js", () => ({
+  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useClosureSummaries: () => ({ data: [], error: null, isLoading: false, refetch: vi.fn() }),
 }));
 vi.mock("./AvailabilityGuestPreview.js", () => ({ AvailabilityGuestPreview: () => null }));

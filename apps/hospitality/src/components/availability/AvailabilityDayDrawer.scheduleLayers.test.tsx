@@ -5,6 +5,8 @@ import { resolveDay } from "@mbe/availability";
 import type { AvailabilityConfig, AvailabilityConfigState, DateRule } from "@mbe/types";
 
 const save = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
+vi.mock("../../hooks/useSectionNames.js", () => ({ useSectionNames: () => new Map() }));
 vi.mock("../../hooks/useAvailability.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useSaveAvailabilityConfig: () => ({ mutateAsync: save, isPending: false }),
@@ -15,6 +17,7 @@ vi.mock("../../hooks/useAvailabilityPreview.js", () => ({
 }));
 vi.mock("../../hooks/useClosures.js", () => ({
   useClosureSummaries: () => ({ data: [], error: null, isLoading: false, refetch: vi.fn() }),
+  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useReopenClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePreviewClosureImpact: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));

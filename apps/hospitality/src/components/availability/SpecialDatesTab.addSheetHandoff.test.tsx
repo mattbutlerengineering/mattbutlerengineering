@@ -9,6 +9,8 @@ const revert = vi.hoisted(() => vi.fn());
 const previewImpacts = vi.hoisted(() => vi.fn());
 const getConfig = vi.hoisted(() => vi.fn());
 
+vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
+vi.mock("../../hooks/useSectionNames.js", () => ({ useSectionNames: () => new Map() }));
 vi.mock("../../hooks/useClosures.js", () => ({
   useClosureSummaries: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
   useClosureCallList: () => ({ data: [], isLoading: false, error: null }),
