@@ -14,7 +14,12 @@ vi.mock("../services/database.js", async () => {
       venue: { findUnique: vi.fn() },
       table: { findUnique: vi.fn() },
       guest: { findFirst: vi.fn() },
-      reservation: { findUnique: vi.fn(), count: vi.fn(), findMany: vi.fn() },
+      reservation: {
+        findUnique: vi.fn(),
+        count: vi.fn(),
+        findMany: vi.fn(),
+        updateMany: vi.fn(),
+      },
       reservationHold: { findUnique: vi.fn(), delete: vi.fn() },
     },
   });
@@ -159,6 +164,7 @@ const FOREIGN_TABLE = "The requested table does not belong to this venue";
 const SLOT_CONFLICT = "Time slot has a conflict with an existing reservation or hold";
 const PARTY = "Party size 9 exceeds table capacity of 4";
 const WINDOW = "Requested time is outside the venue's booking window";
+const CHANGED_MEANWHILE = "Reservation changed meanwhile; reload and retry";
 
 const slotRefuses = (conflict: object) =>
   vi.mocked(bookSlot).mockResolvedValue({ ok: false, conflict } as never);
@@ -364,7 +370,7 @@ describe("PATCH /api/v1/reservations/:id", () => {
     } as never);
     expect(await patch(move)).toEqual({
       status: 409,
-      body: problem(409, "Conflict", expect.any(String) as unknown as string),
+      body: problem(409, "Conflict", CHANGED_MEANWHILE),
     });
   });
 
@@ -404,7 +410,23 @@ describe("PATCH /api/v1/reservations/:id", () => {
     vi.mocked(bookSlot).mockResolvedValue({ ok: true, value: null } as never);
     expect(await patch(move)).toEqual({
       status: 409,
-      body: problem(409, "Conflict", expect.any(String) as unknown as string),
+      body: problem(409, "Conflict", CHANGED_MEANWHILE),
+    });
+  });
+
+  it("400 when a status-only change loses the compare-and-swap", async () => {
+    vi.mocked(prisma.$transaction).mockImplementationOnce(((
+      run: (tx: typeof prisma) => Promise<unknown>
+    ) => run(prisma)) as never);
+    vi.mocked(prisma.reservation.updateMany).mockResolvedValueOnce({ count: 0 });
+
+    expect(await patch({ status: "COMPLETED" })).toEqual({
+      status: 400,
+      body: problem(400, "Bad Request", "Failed to update reservation"),
+    });
+    expect(prisma.reservation.updateMany).toHaveBeenCalledWith({
+      where: { id: "res_1", status: "CONFIRMED" },
+      data: { status: "COMPLETED" },
     });
   });
 

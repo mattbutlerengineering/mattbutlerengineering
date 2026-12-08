@@ -73,6 +73,36 @@ const FULL_ORDER = [
   ["reopenNotices", { venueId: "v", ruleId: "dr-old", only: ["o1"], date: "2026-12-25" }],
 ];
 
+describe("a transaction that throws", () => {
+  type Verb = (p: ReturnType<typeof ports>, commit: () => Promise<never>) => Promise<unknown>;
+  const closures = (p: ReturnType<typeof ports>, commit: () => Promise<never>) =>
+    createClosureCommandService(p.effects, { create: commit, createMany: commit, reopen: commit });
+  const input = (p: ReturnType<typeof ports>) => ({ venueId: "v", log: p.log }) as never;
+
+  it.each<[string, Verb]>([
+    ["create", (p, commit) => closures(p, commit).create(input(p))],
+    ["createMany", (p, commit) => closures(p, commit).createMany(input(p))],
+    ["reopen", (p, commit) => closures(p, commit).reopen(input(p))],
+    [
+      "Tonight set",
+      (p, commit) =>
+        createTonightCommandService(p.effects, { set: commit, end: commit }).set(input(p)),
+    ],
+  ])("%s rejects with its error and runs no effect", async (_verb, run) => {
+    const p = ports();
+    const commit = vi.fn(async (): Promise<never> => {
+      expect(p.ran).toEqual([]);
+      throw new Error("rolled back");
+    });
+
+    await expect(run(p, commit)).rejects.toThrow("rolled back");
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(p.ran).toEqual([]);
+    expect(p.errors).toEqual([]);
+  });
+});
+
 describe("create", () => {
   const saved = (postCommit: ClosurePostCommit | null) => ({
     kind: "saved",
@@ -93,22 +123,6 @@ describe("create", () => {
     expect(p.ran).toEqual(FULL_ORDER);
     // The logger is the effects' own; the transaction never sees it.
     expect(fake.run).toHaveBeenCalledWith(INPUT);
-  });
-
-  it("runs no effect until the transaction has committed, and none if it throws", async () => {
-    const p = ports();
-    const service = createClosureCommandService(p.effects, {
-      ...commits(null).closure,
-      create: async () => {
-        expect(p.ran).toEqual([]);
-        throw new Error("rolled back");
-      },
-    });
-
-    await expect(service.create({ venueId: "v", log: p.log } as never)).rejects.toThrow(
-      "rolled back"
-    );
-    expect(p.ran).toEqual([]);
   });
 
   it("enqueues no refund job for a save that cancelled nobody", async () => {

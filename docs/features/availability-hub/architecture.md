@@ -57,7 +57,7 @@ The measure of success is how much a reader must hold to change one job. Today t
 ### Editor save bar — `components/availability/EditorSaveBar.tsx` (new)
 
 - Responsibility: the pinned Discard and Save bar every editor uses, with its reach count, its blocked reason, and the Keep theirs or Replace them choice. It owns "Save is disabled until dirty; a press with a problem moves focus to the first problem".
-- Collaborators: `ScheduleFormParts.tsx` (`OwnChangesChoice`, `OverlapChoice`, `BlockedReason` move under it), `use-save-attempts.ts`, `LeaveGuard`.
+- Collaborators: `ScheduleFormParts.tsx` (`OwnChangesChoice`, `OverlapChoice`, `BlockedReason` move under it), `use-save-attempts.ts`, `use-draft-guard.tsx`.
 
 ### Child routes (new pages, each built from existing parts)
 
@@ -137,7 +137,7 @@ Children that need more (days for the calendar, closure outcomes, holiday decisi
 **Invariants and their owners.**
 
 - An address is valid or it falls back to the hub. Owner: the address module's parser, which drops any field that does not parse, as `parseAvailabilityEntry` does today.
-- At most one unsaved draft exists under `/availability`. Owner: each editor route's own `LeaveGuard`. The router consults only the last blocker registered (`LeaveGuard.tsx:21-24`), and only one editor route is mounted at a time. The layout registers none.
+- At most one unsaved draft exists under `/availability`. Owner: each editor route's own `useDraftGuard` (`use-draft-guard.tsx`). The router consults only the last blocker registered, so the guard registers one only while dirty, and only one editor route is mounted at a time. The layout registers none.
 - Only a Manager reaches an editor address. Owner: the route table, through `RequireManager`.
 - Consistency: every save still carries `expectedVersion`; the server stays the single judge of a stale write. The hub reads may be up to 30 seconds old (`providers/QueryProvider.tsx:20`) and every save invalidates them.
 
@@ -166,7 +166,7 @@ Children that need more (days for the calendar, closure outcomes, holiday decisi
 
 - Input: the `close` and `pause` search params; `openClose(target)` and `openPause()` from any child, which set the param with a push.
 - Output: the dialog over the current child. On save it removes the param with a replace, returns focus to the trigger, and calls the child's optional `onClosed` registered for the open (the calendar uses it to clear its selection).
-- Failure modes: a Host with a `close` or `pause` param gets no dialog and the param is removed. A `section:<id>` that is not a section of this venue opens Close with "Whole venue". A search-param change does not trip `LeaveGuard`, which compares pathnames only (`LeaveGuard.tsx`); the calendar therefore asks its own discard guard before it calls `openClose`, as the page does today (`AvailabilityPage.tsx:637-639,715-716`).
+- Failure modes: a Host with a `close` or `pause` param gets no dialog and the param is removed. A `section:<id>` that is not a section of this venue opens Close with "Whole venue". A search-param change does not trip the route blocker of `useDraftGuard`, which compares pathnames only (`use-draft-guard.tsx`); the calendar therefore asks that guard before it calls `openClose` (`AvailabilityPage.tsx`).
 
 ### `offerUndo(title, saved)`
 
