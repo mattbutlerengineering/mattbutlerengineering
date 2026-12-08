@@ -54,13 +54,7 @@ import {
   type UseChatStreamOptions,
   type UseChatStreamReturn,
 } from "./chatStreamWire.js";
-export type {
-  PermissionDenial,
-  ChatStreamRequest,
-  ChatStreamFn,
-  UseChatStreamOptions,
-  UseChatStreamReturn,
-};
+export type { ChatStreamRequest, ChatStreamFn, UseChatStreamOptions, UseChatStreamReturn };
 
 export function useChatStream({
   api,
