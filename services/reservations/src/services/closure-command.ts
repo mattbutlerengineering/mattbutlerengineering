@@ -55,7 +55,6 @@ import {
   type RefusalIssue,
 } from "./availability-refusal.js";
 import { prisma } from "./database.js";
-import { isTablePause } from "./closure-table-pause.js";
 
 /**
  * The closure command (docs/features/venue-availability/architecture.md
@@ -66,10 +65,11 @@ import { isTablePause } from "./closure-table-pause.js";
  * (`closure-apply.ts`, with their reservation events) and the audit row.
  *
  * Not in this file, by design (#7523, #7524): sending the guest notices and
- * enqueueing the refund jobs. The command decides that work and returns it
- * (`ClosurePostCommit`, `ReopenNotice`); the route runs it after the commit. A
- * cancelled booking's deposit stays `held` and its outcome `refund: pending` for
- * the CLOSURE_REFUND job; no Stripe call is made here.
+ * enqueueing the refund jobs. These functions decide that work and return it
+ * (`ClosurePostCommit`, `ReopenNotice`); the verbs in `closure-verbs.ts` run it
+ * after the commit, and are what callers use (#11329). A cancelled booking's
+ * deposit stays `held` and its outcome `refund: pending` for the CLOSURE_REFUND
+ * job; no Stripe call is made here.
  */
 
 type StoreClient = Pick<PrismaClient, "$transaction">;
@@ -109,10 +109,10 @@ function strandedIssues(stranded: readonly StrandedReservation[], message: strin
 }
 
 /**
- * The work a saved closure owes once its transaction commits (`routes/closure-post-commit.ts` runs
- * it): SSE and reminder re-timing for its cancels and moves, refund jobs, guest notices. Decided
- * here, from what the save stores on its audit row, so a fresh save, its replay and a retried
- * post-commit step do the same work. Internal to this service: never part of an HTTP answer.
+ * The work a saved closure owes once its transaction commits (`closure-effects.ts` runs it): SSE
+ * and reminder re-timing for its cancels and moves, refund jobs, guest notices. Decided here, from
+ * what the save stores on its audit row, so a fresh save, its replay and a retried post-commit
+ * step do the same work. Internal to this service: never part of an HTTP answer.
  */
 export interface ClosurePostCommit {
   venueId: string;
@@ -972,12 +972,3 @@ export async function reopenClosure(
     };
   });
 }
-
-/** The store as a domain-service record, for the `buildApp({ services })` seam. */
-export const closureCommandService = {
-  create: createClosure,
-  createMany: createClosures,
-  reopen: reopenClosure,
-  mayClose,
-  isTablePause,
-};

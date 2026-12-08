@@ -3,7 +3,6 @@ import { availabilityConfigEndpoints, createProblemDetails } from "@mbe/types";
 import { requireAuth } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 import { closureCaller } from "./closure-caller.js";
-import { runClosurePostCommit } from "./closure-post-commit.js";
 import { CLOSURE_REFUSAL_COPY, sendAvailabilityRefusal } from "./availability-refusal.js";
 import { venueScoped } from "./venue-scope.js";
 
@@ -37,14 +36,9 @@ export const tonightRoutes: FastifyPluginAsync = async (fastify) => {
         caller,
         body: request.body,
         now: new Date(),
+        log: request.log,
       });
-      if (outcome.kind === "saved") {
-        // After the commit; failures are logged, never returned.
-        if (outcome.postCommit) {
-          await runClosurePostCommit(fastify, request.log, outcome.postCommit);
-        }
-        return { data: outcome.result };
-      }
+      if (outcome.kind === "saved") return { data: outcome.result };
       return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
     }),
   });

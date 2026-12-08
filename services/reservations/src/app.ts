@@ -60,6 +60,11 @@ import { createLapsedGuestMonitor, getAllVenueIds } from "./services/lapsed-gues
 import { createClosureOutcomeSweeper } from "./services/closure-outcome-sweeper.js";
 import { createPrismaClosureOutcomeSweepStore } from "./services/closure-outcome-sweep-store.js";
 import { createClosureNoticeService } from "./services/closure-notice-service.js";
+import { loadClosureChanges } from "./services/closure-changes.js";
+import {
+  createClosureCommandService,
+  createTonightCommandService,
+} from "./services/closure-verbs.js";
 import { createClosureNoticeDeps } from "./services/closure-notice-runtime.js";
 import { createReservationJobHandlers, createReservationJobWorker } from "./services/job-worker.js";
 import {
@@ -295,7 +300,8 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const payments: PaymentsPort =
     options.payments ?? new StripeService(process.env.STRIPE_SECRET_KEY ?? "sk_test_placeholder");
   fastify.decorate("payments", payments);
-  const services: DomainServices = {
+  // The closure and Tonight verbs join below, once their effects exist.
+  const baseServices = {
     ...defaultDomainServices,
     ...options.services,
     depositService: options.services?.depositService ?? new DepositService(payments),
@@ -303,7 +309,6 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       options.services?.closureNoticeService ??
       createClosureNoticeService({ scheduler: options.jobs ?? notifierRuntime.scheduler }),
   };
-  fastify.decorate("services", services);
 
   // Wire the reservation transitions (maintenance:reservation-transition-effects):
   // the one module that decides what a transition sets off. Every effect
@@ -317,31 +322,46 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
       messaging: createDispatcherMessaging({
         dispatcher: notificationPort,
         postVisitNotifier: createDefaultPostVisitNotifier(notificationPort),
-        getVenue: (venueId) => services.venueService.getById(venueId),
+        getVenue: (venueId) => baseServices.venueService.getById(venueId),
         logger: fastify.log,
       }),
       jobs: options.jobs ?? notifierRuntime.scheduler,
       events: createEmitterEvents(reservationEvents),
     },
     policy: allOutboundLive,
-    reservationService: services.reservationService,
-    deposits: services.depositService,
+    reservationService: baseServices.reservationService,
+    deposits: baseServices.depositService,
     logger: fastify.log,
   });
   fastify.decorate("transitions", transitions);
 
-  // CLOSURE_REFUND (#7524): the closure route enqueues after commit; the worker
+  // CLOSURE_REFUND (#7524): the closure verbs enqueue after commit; the worker
   // below settles each deposit through DepositService.
   const closureRefundStore = createPrismaClosureRefundStore();
-  fastify.decorate(
-    "closureRefunds",
+  const closureRefunds =
     options.closureRefunds ??
-      createClosureRefunds({
-        store: closureRefundStore,
-        jobs: options.jobs ?? notifierRuntime.scheduler,
-        log: fastify.log,
-      })
-  );
+    createClosureRefunds({
+      store: closureRefundStore,
+      jobs: options.jobs ?? notifierRuntime.scheduler,
+      log: fastify.log,
+    });
+  fastify.decorate("closureRefunds", closureRefunds);
+
+  // The closure and Tonight verbs commit and then settle through these (#11329).
+  const closureEffects = {
+    loadChanges: loadClosureChanges,
+    transitions,
+    refunds: closureRefunds,
+    notices: baseServices.closureNoticeService,
+  };
+  const services: DomainServices = {
+    ...baseServices,
+    closureCommandService:
+      options.services?.closureCommandService ?? createClosureCommandService(closureEffects),
+    tonightCommandService:
+      options.services?.tonightCommandService ?? createTonightCommandService(closureEffects),
+  };
+  fastify.decorate("services", services);
 
   // Register routes
   await fastify.register(tableRoutes, { prefix: "/api/v1/tables" });
