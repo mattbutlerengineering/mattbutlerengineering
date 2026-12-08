@@ -5,6 +5,7 @@ import { streamNDJSON } from "@mbe/api-client/streaming";
 import { reportHandledError } from "@mbe/sentry/react";
 import { Button, ChatPanel, Text } from "@mattbutlerengineering/rialto";
 import { useMotionPreset } from "@mattbutlerengineering/rialto/providers";
+import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { applyFormPatch } from "./apply-form-patch.js";
 import type { FormChatAdapter } from "./form-chat-adapter.js";
 import { createFormChatStream, type RejectedOutcome } from "./form-chat-stream.js";
@@ -33,8 +34,6 @@ interface FormChatPanelProps {
   tables: readonly FormChatTable[];
   /** The service day the form shows, when the form itself has no `date` field. */
   date?: string;
-  /** The venue's IANA time zone, so "Friday at 7" is read on the venue's clock. */
-  timeZone?: string;
   /** A line from the form itself, shown in the chat (e.g. that its changes were discarded). */
   notice?: string;
 }
@@ -111,10 +110,12 @@ export function FormChatPanel({
   venueId,
   tables,
   date,
-  timeZone,
   notice,
 }: FormChatPanelProps) {
   const { t, i18n } = useTranslation();
+  // The venue's IANA time zone, so "Friday at 7" is read on the venue's clock. Read here, not
+  // passed in, so no form can leave it out; empty until a venue is selected.
+  const { timeZone } = useVenueFormat();
   const { reduced } = useMotionPreset();
   const sectionRef = useRef<HTMLElement>(null);
 
