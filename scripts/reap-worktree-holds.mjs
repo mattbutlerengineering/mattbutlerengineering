@@ -1,8 +1,10 @@
 /**
- * reap-worktree-holds.mjs — the category-specific reasons `reap-worktrees.mjs`
- * keeps a worktree whose branch already has a merged PR (#11409).
+ * reap-worktree-holds.mjs — the reasons `reap-worktrees.mjs` keeps a worktree
+ * whose branch already has a merged PR (#11409, #11411).
  *
- * A merged PR is not enough for two kinds of in-tree worktree:
+ * A merged PR is never enough when the local branch tip is not that PR's head:
+ * a later commit that was not pushed would be lost with the branch. It is also
+ * not enough for two kinds of in-tree worktree:
  *
  *   - A conductor item worktree (`conductor-<batch>-<issue>`). One item can
  *     merge several PRs (blueprint first, build later), so it is held until
@@ -97,6 +99,38 @@ export function hasUncommittedWork(worktreePath, { exec = execFileSync } = {}) {
   } catch {
     return true;
   }
+}
+
+/**
+ * Side effect: the commit the local branch points at, or `null` if unknown.
+ *
+ * @param {string|null} branch
+ * @param {{cwd?: string, exec?: Function}} [opts]
+ * @returns {string|null}
+ */
+export function readBranchTip(branch, { cwd, exec = execFileSync } = {}) {
+  if (!branch) return null;
+  try {
+    const raw = exec("git", ["rev-parse", "--verify", `refs/heads/${branch}`], {
+      cwd,
+      encoding: "utf8",
+    });
+    return raw.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Pure (#11411): true only when `tipOid` is the head of a merged PR, so
+ * deleting the branch loses no commit. Applies to every category.
+ *
+ * @param {string|null|undefined} tipOid
+ * @param {string[]|undefined} mergedHeadOids
+ * @returns {boolean}
+ */
+export function isMergedHead(tipOid, mergedHeadOids) {
+  return Boolean(tipOid) && Boolean(mergedHeadOids?.includes(tipOid));
 }
 
 /**
