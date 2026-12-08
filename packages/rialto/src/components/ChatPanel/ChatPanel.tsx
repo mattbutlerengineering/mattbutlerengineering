@@ -441,7 +441,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         {permissionDenials.map((denial, i) => (
           <div key={i} className={styles.assistantMessage} role="alert">
             <span className={styles.messageText}>
-              <strong>{denial.toolName}</strong> {t.toolBlocked(denial.reason)}
+              {/* The server's reason is for logs: it can name tools and internals. */}
+              {t.toolBlocked(sentenceCase(describeTool(denial.toolName)))}
             </span>
           </div>
         ))}

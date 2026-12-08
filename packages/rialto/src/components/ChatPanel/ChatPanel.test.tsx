@@ -476,17 +476,35 @@ describe("ChatPanel", () => {
     expect(screen.getByRole("status")).toHaveTextContent("lookup reservation");
   });
 
-  it("shows tool calls the server refused", () => {
+  it("words a refused tool call for staff, with what to do instead (#11444)", () => {
     mockHookReturn = {
       ...mockHookReturn,
-      messages: [{ role: "user", content: "run it" }],
-      permissionDenials: [{ toolName: "Bash", reason: "Command is blocked" }],
+      messages: [{ role: "user", content: "cancel it" }],
+      permissionDenials: [
+        {
+          toolName: "cancel_reservation",
+          reason: 'Tool "cancel_reservation" is not allowed in gen sessions',
+        },
+      ],
+    };
+
+    render(<ChatPanel {...defaultProps} describeTool={() => "Preparing the change"} />);
+
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Preparing the change: chat is not allowed to do this. Use its page instead."
+    );
+  });
+
+  it("never shows a refused tool's underscored name without describeTool (#11444)", () => {
+    mockHookReturn = {
+      ...mockHookReturn,
+      messages: [{ role: "user", content: "cancel it" }],
+      permissionDenials: [{ toolName: "cancel_reservation", reason: "Not allowed" }],
     };
 
     render(<ChatPanel {...defaultProps} />);
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Bash");
-    expect(screen.getByRole("alert")).toHaveTextContent("Command is blocked");
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Cancel reservation: chat is not/);
   });
 
   it("re-enables the composer after a send failure", () => {

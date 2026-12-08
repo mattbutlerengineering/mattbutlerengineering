@@ -98,7 +98,7 @@ export const frCA: RialtoMessages = {
   yes: "Oui",
   no: "Non",
   chat: "Clavardage",
-  toolBlocked: (reason) => `a été bloqué : ${reason}`,
+  toolBlocked: (action) => `${action} : non autorisé dans le clavardage. Passez par sa page.`,
   reservation: "Réservation",
   dateSpan: (start, end) => `${start} au ${end}`,
   selectPlaceholder: "Sélectionner…",
