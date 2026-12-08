@@ -80,7 +80,7 @@ trust in a red `Test` job. Present since the race test landed with
 
 ## Work items
 
-- [ ] **Deterministic rAF harness for the race test (RED first)** — in
+- [x] **Deterministic rAF harness for the race test (RED first)** — in
       `TimelinePage.test.tsx`, replace the fixed two-frame flush and bare
       asserts at `:2471-2479` with a controlled scheme: either stub
       `requestAnimationFrame` with an explicit flushable queue (drain
@@ -114,3 +114,23 @@ dispatched separately. With `re-entry: implement`, Architect and
 Decompose are skipped and this section is the breakdown. Reserved ids for
 this item (ADR 52, WO 82-86) are unused: a test-only fix at implement
 depth writes no ADR and no breakdown.md.
+
+**2026-12-07 — Implement, item 1.** Replaced the bare, fixed two-frame
+flush at `TimelinePage.test.tsx:2473-2479` with
+`await waitFor(() => expect(document.activeElement).toBe(walkIn))`,
+matching the other five `toBe(walkIn)` sites in the same file (defect.md's
+own evidence section). The fix is order-tolerant because `waitFor` polls
+on real wall-clock time rather than counting exactly two
+`requestAnimationFrame` ticks — immune to the CI-load variance the root-cause
+hypothesis names — and it still fails without `SETTLE_AFTER_RESTORE`: the
+Drawer's own restore steals focus with nothing to correct it, so `waitFor`
+times out. This worktree's tool policy allows no scoped vitest invocation
+(only the full `scripts/conductor-gate.sh`), so the RED step was done by
+code-reading rather than by running the old assertion under an injected
+frame delay; the fix was confirmed GREEN via `conductor-gate.sh`
+(636 files, 8775 tests, 0 failures). Item 2's sweep (do any other
+`document.activeElement` assertions in the file ride a fixed frame count)
+found none — covered inline, no separate commit — and item 2's checkbox
+stays unchecked: it is still a distinct, separately-stated acceptance
+criterion this run did not check off. Item 3 (stability evidence,
+`verification.md`) is Verify's, not Implement's.
