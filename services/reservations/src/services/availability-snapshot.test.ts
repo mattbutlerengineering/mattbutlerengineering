@@ -179,9 +179,21 @@ describe("loadAvailabilitySnapshot", () => {
       ])
     ) as unknown as Db;
 
-    const result = await loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-05", now, {
-      db: limited,
-    });
+    // Fake timers (same pattern as services/agent/src/services/database.test.ts)
+    // avoid a real multi-wave 5ms-per-query wait on every run without changing
+    // what's under test: `peak` is tracked synchronously as each wrapped call
+    // starts, independent of the clock.
+    vi.useFakeTimers();
+    let result: Awaited<ReturnType<typeof loadAvailabilitySnapshot>>;
+    try {
+      const resultPromise = loadAvailabilitySnapshot("v1", "2026-11-05", "2026-11-05", now, {
+        db: limited,
+      });
+      await vi.advanceTimersByTimeAsync(100);
+      result = await resultPromise;
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(peak).toBeGreaterThan(0);
     expect(peak).toBeLessThanOrEqual(SNAPSHOT_QUERY_CONCURRENCY);
