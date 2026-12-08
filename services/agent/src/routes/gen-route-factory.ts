@@ -13,6 +13,7 @@ import {
   logGenCost,
   applyStreamHeaders,
 } from "./gen-stream.js";
+import { genFallbackProvider, type GenProviderId } from "./gen-provider.js";
 import { createSanitizedStream } from "@mbe/agent-core";
 import { createGenRunner, genRunnerSystemPrompt, GEN_WRITE_TOOLS } from "./gen-runner.js";
 import { conversationIdFromBody, venueIdOf, withGenRunSpan } from "./gen-telemetry.js";
@@ -395,9 +396,9 @@ export function createGenRoute<TSchema extends z.ZodType>(
         // so the model call stops instead of spending tokens nobody will read.
         const clientGone = new AbortController();
         let activeProvider = GEN_PROVIDER;
-        const fallbackProvider =
-          GEN_PROVIDER === "anthropic" && process.env.GEMINI_API_KEY?.trim() ? "google" : undefined;
-        const makeRunner = (provider: typeof GEN_PROVIDER | "google", modelId: string) => {
+        // The other vendor, when its key is set: an outage or quota at one is not shared (#11378).
+        const fallbackProvider = genFallbackProvider(GEN_PROVIDER);
+        const makeRunner = (provider: GenProviderId, modelId: string) => {
           let attemptUsageReported = false;
           return createGenRunner({
             systemPrompt,
@@ -415,6 +416,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
               usageReported = true;
               logGenCost(request.log, {
                 userId: request.user?.id,
+                modelId,
                 usage,
                 providerMetadata,
                 label: costLogLabel,

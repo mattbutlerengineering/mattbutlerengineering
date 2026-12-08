@@ -152,6 +152,8 @@ export function logGenCost(
   log: FastifyBaseLogger,
   opts: {
     readonly userId?: string;
+    /** The model that served the run, when it is not the primary. */
+    readonly modelId?: string;
     readonly usage: GenUsage;
     readonly providerMetadata?: unknown;
     readonly label: string;
@@ -163,7 +165,7 @@ export function logGenCost(
   log.info(
     {
       userId: opts.userId,
-      modelId: GEN_MODEL_ID,
+      modelId: opts.modelId ?? GEN_MODEL_ID,
       inputTokens: opts.usage.inputTokens ?? 0,
       outputTokens: opts.usage.outputTokens ?? 0,
       cacheReadInputTokens: cache.read,
