@@ -3,6 +3,7 @@ import type { AvailabilityConfig } from "@mbe/types";
 import { test, expect } from "./fixtures.js";
 import { buildAvailabilityConfigFixture, buildVenueTeamFixture, mockApi } from "./api-mocks.js";
 import { countInteractions, type InteractionCounter } from "./helpers/interaction-counter.js";
+import { pinClock } from "./helpers/pin-clock.js";
 import { calendarPaint } from "./helpers/scenario-fixtures.js";
 import {
   createSharedConfig,
@@ -86,27 +87,6 @@ const planHolidays = (page: Page) =>
 async function specialDatesPaint(page: Page): Promise<void> {
   await page.goto("availability/special-dates");
   await expect(holidays(page)).toBeVisible();
-}
-
-/**
- * Pins the browser clock to `now` and re-dates the stored sign-in around it. In CI the session is a
- * real Auth0 token that lapses within hours of the real date, so a clock set weeks ahead would sign
- * the Manager out (the landing page). Same approach as `visual.spec.ts`.
- */
-async function pinClock(page: Page, now: Date): Promise<void> {
-  await page.clock.setFixedTime(now);
-  await page.addInitScript(
-    (iat) => {
-      const exp = iat + 3600;
-      for (const key of Object.keys(localStorage)) {
-        if (!key.startsWith("oidc.user:")) continue;
-        const user = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>;
-        const profile = { ...(user.profile as object), iat, exp };
-        localStorage.setItem(key, JSON.stringify({ ...user, expires_at: exp, profile }));
-      }
-    },
-    Math.floor(now.getTime() / 1000)
-  );
 }
 
 /**
