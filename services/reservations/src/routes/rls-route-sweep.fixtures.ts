@@ -10,6 +10,7 @@ import {
   endOfServiceEndpoints,
   guestsEndpoints,
   lostDemandEndpoints,
+  FLOOR_PLANS_PREFIX,
 } from "@mbe/types";
 
 /**
@@ -1689,7 +1690,7 @@ const floorPlanFixtures: Record<string, RouteFixture> = {
     createDisposableFloorPlan,
     (id) => ({
       method: "POST",
-      url: `/api/v1/floor-plans/${id}/proposal`,
+      url: `${FLOOR_PLANS_PREFIX}/${id}/proposal`,
       payload: {
         rows: [
           {
