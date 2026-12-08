@@ -16,6 +16,7 @@ const mockCancelAction = vi.fn();
 let mockHookReturn: UseChatStreamReturn = {
   messages: [],
   isStreaming: false,
+  isConfirming: false,
   error: null,
   pendingAction: null,
   proposals: [],
@@ -59,6 +60,7 @@ describe("ChatPanel", () => {
     mockHookReturn = {
       messages: [],
       isStreaming: false,
+      isConfirming: false,
       error: null,
       pendingAction: null,
       proposals: [],
@@ -491,6 +493,7 @@ describe("ChatPanel", () => {
     mockHookReturn = {
       ...mockHookReturn,
       isStreaming: false,
+      isConfirming: false,
       error: new Error("Request failed: Internal Server Error"),
     };
 
@@ -640,6 +643,24 @@ describe("ChatPanel", () => {
     await user.click(screen.getByRole("button", { name: "New chat" }));
 
     expect(mockReset).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables New chat while a confirmed write is in flight", () => {
+    mockHookReturn = {
+      ...mockHookReturn,
+      isConfirming: true,
+      messages: [{ role: "user", content: "hi" }],
+    };
+    render(<ChatPanel {...defaultProps} storageKey="chat:test" />);
+
+    expect(screen.getByRole("button", { name: "New chat" })).toBeDisabled();
+  });
+
+  it("shows a disabled New chat as disabled", () => {
+    const css = readFileSync(join(__dirname, "ChatPanel.module.css"), "utf8");
+    const rule = /\.newChat:disabled\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(rule).toContain("opacity: 0.5");
+    expect(rule).toContain("cursor: not-allowed");
   });
 
   it("offers no New chat in a chat that keeps nothing, such as a form's", () => {

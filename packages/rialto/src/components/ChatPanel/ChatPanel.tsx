@@ -186,6 +186,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     send,
     stop,
     retry,
+    isConfirming,
     reset,
     confirmAction,
     cancelAction,
@@ -252,7 +253,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     <div className={styles.body}>
       {storageKey && messages.length > 0 && (
         <div className={styles.toolbar}>
-          <button type="button" className={styles.newChat} onClick={handleNewChat}>
+          <button
+            type="button"
+            className={styles.newChat}
+            onClick={handleNewChat}
+            disabled={isConfirming}
+          >
             {t.newChat}
           </button>
         </div>
