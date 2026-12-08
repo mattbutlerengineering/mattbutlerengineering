@@ -4,30 +4,18 @@ import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { ApiClientError } from "@mbe/api-client";
 import type { AvailabilityConfigState, ClosureImpact, DateRule } from "@mbe/types";
 
-const create = vi.hoisted(() => vi.fn());
-const preview = vi.hoisted(() => vi.fn());
-const saveConfig = vi.hoisted(() => vi.fn());
 const refresh = vi.hoisted(() => vi.fn());
-const revert = vi.hoisted(() => vi.fn());
-vi.mock("../../hooks/useClosures.js", () => ({
-  useCreateClosure: () => ({ mutateAsync: create, isPending: false }),
-  usePreviewClosureImpact: () => ({ mutateAsync: preview, isPending: false }),
-}));
-vi.mock("../../hooks/useAvailability.js", () => ({
-  useSaveAvailabilityConfig: () => ({ mutateAsync: saveConfig, isPending: false }),
-  useRevertAvailabilityChange: () => ({ mutateAsync: revert, isPending: false }),
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
-vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
 
 import { localeRuntime } from "../../i18n/runtime.js";
 import frCA from "../../i18n/catalogs/fr-CA.json";
 import { SeriesEditDialog } from "./SeriesEditDialog.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
 
 const SERIES: DateRule = {
   id: "s1",
@@ -103,7 +91,7 @@ function renderSeriesDialog(initial: readonly DateRule[] = [SERIES]) {
       </main>
     </ToastProvider>
   );
-  const view = render(element(initial, 7));
+  const view = render(element(initial, 7), { wrapper: apiWrapper() });
   return {
     onClose,
     onStale,
@@ -137,13 +125,14 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
   });
   beforeEach(() => {
-    [create, preview, saveConfig, refresh, revert].forEach((mock) => mock.mockReset());
-    preview.mockResolvedValue(IMPACT);
+    resetFakeApi();
+    refresh.mockReset();
+    fakeApi.availability.getClosureImpact.mockResolvedValue(IMPACT);
   });
 
   it("offers Undo of a series edit that only reopens dates, reverting that change (F-SER 4)", async () => {
-    saveConfig.mockResolvedValue({ version: 8, changeId: "chg-8" });
-    revert.mockResolvedValue({ version: 9, changeId: "chg-9" });
+    fakeApi.availability.saveConfig.mockResolvedValue({ version: 8, changeId: "chg-8" });
+    fakeApi.availability.revertChange.mockResolvedValue({ version: 9, changeId: "chg-9" });
     const wide = { ...SERIES, repeat: { version: 1 as const, weekdays: [1, 3] } };
     renderSeriesDialog([wide]);
     fireEvent.click(screen.getByRole("radio", { name: "All dates" }));
@@ -152,33 +141,25 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() =>
-      expect(revert).toHaveBeenCalledWith({
-        venueId: "venue-1",
-        changeId: "chg-8",
-        expectedVersion: 8,
-      })
+      expect(fakeApi.availability.revertChange).toHaveBeenCalledWith("venue-1", "chg-8", 8)
     );
   });
 
   describe("a growth that kept every group silently (#7984)", () => {
     const SILENT = { cancel: 0, move: 0, keep_notify: 0, keep_silent: 1 };
     const grewSilently = async (undo: string, names = NAMES) => {
-      create.mockResolvedValue({
+      fakeApi.availability.createClosure.mockResolvedValue({
         ruleId: "r-new",
         version: 8,
         changeId: "chg-8",
         outcomes: SILENT,
       });
-      revert.mockResolvedValue({ version: 9, changeId: "chg-9" });
+      fakeApi.availability.revertChange.mockResolvedValue({ version: 9, changeId: "chg-9" });
       renderSeriesDialog();
       await toStepTwoAndCancel(names);
       fireEvent.click(await screen.findByRole("button", { name: undo }));
       await waitFor(() =>
-        expect(revert).toHaveBeenCalledWith({
-          venueId: "venue-1",
-          changeId: "chg-8",
-          expectedVersion: 8,
-        })
+        expect(fakeApi.availability.revertChange).toHaveBeenCalledWith("venue-1", "chg-8", 8)
       );
     };
 
@@ -188,7 +169,7 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
 
     it("offers Undo in en-US, reverting that change", async () => {
       await grewSilently("Undo");
-      expect(revert).toHaveBeenCalledTimes(1);
+      expect(fakeApi.availability.revertChange).toHaveBeenCalledTimes(1);
     });
 
     it("offers Undo in fr-CA, reverting that change", async () => {
@@ -201,11 +182,11 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
         cancelChoice: new RegExp(frCA.availability.close.step2.action.cancel),
         closeAndCancel: /^Fermer et annuler/,
       });
-      expect(revert).toHaveBeenCalledTimes(1);
+      expect(fakeApi.availability.revertChange).toHaveBeenCalledTimes(1);
     });
 
     it("offers no Undo once a guest was told", async () => {
-      create.mockResolvedValue({
+      fakeApi.availability.createClosure.mockResolvedValue({
         ruleId: "r-new",
         version: 8,
         changeId: "chg-8",
@@ -219,20 +200,20 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
   });
 
   it("names the series it replaces on the save, so the server can tell a changed one (#8028)", async () => {
-    create.mockRejectedValueOnce(conflict());
+    fakeApi.availability.createClosure.mockRejectedValueOnce(conflict());
     renderSeriesDialog();
     await toStepTwoAndCancel();
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-    const { alongside } = create.mock.calls[0]![0].body;
+    await waitFor(() => expect(fakeApi.availability.createClosure).toHaveBeenCalledTimes(1));
+    const { alongside } = fakeApi.availability.createClosure.mock.calls[0]![1];
     expect(alongside.remove).toEqual(["s1"]);
     expect(alongside.replaces).toEqual(SERIES);
   });
 
   it("builds the retry from the series that won, not the one captured on open", async () => {
-    create.mockRejectedValueOnce(conflict());
+    fakeApi.availability.createClosure.mockRejectedValueOnce(conflict());
     const { reload } = renderSeriesDialog();
     await toStepTwoAndCancel();
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(fakeApi.availability.createClosure).toHaveBeenCalledTimes(1));
     await screen.findByRole("radio", { name: "All dates" });
 
     reload([WINNER], 8);
@@ -240,8 +221,8 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Fri" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(preview).toHaveBeenCalledTimes(2));
-    const { rule } = preview.mock.calls[1]![0];
+    await waitFor(() => expect(fakeApi.availability.getClosureImpact).toHaveBeenCalledTimes(2));
+    const [, rule] = fakeApi.availability.getClosureImpact.mock.calls[1]!;
     expect(rule.guestMessage).toBe("Winner's message");
     expect(rule.endsOn).toBe("2027-03-01");
     expect(rule.repeat.weekdays).toEqual(expect.arrayContaining([1, 3, 5]));
@@ -271,7 +252,7 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
 
     expect(await screen.findByText(/Someone else changed this series/)).toBeTruthy();
     expect(screen.queryByRole("radio", { name: /Cancel, notify & refund/ })).toBeNull();
-    expect(create).not.toHaveBeenCalled();
+    expect(fakeApi.availability.createClosure).not.toHaveBeenCalled();
   });
 
   it("closes with a message when the series is gone", async () => {
@@ -287,7 +268,7 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
   });
 
   it("shows what really applied when an earlier try of the growth was saved", async () => {
-    create
+    fakeApi.availability.createClosure
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockRejectedValueOnce(conflict());
     const { reload, onClose, onStale } = renderSeriesDialog();
@@ -295,8 +276,8 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
     await screen.findByText(/may have gone through/);
     fireEvent.click(screen.getByRole("radio", { name: "Keep them and notify" }));
     fireEvent.click(screen.getByRole("button", { name: /Close and keep/ }));
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
-    const saved = create.mock.calls[0]![0].body.rule as DateRule;
+    await waitFor(() => expect(fakeApi.availability.createClosure).toHaveBeenCalledTimes(2));
+    const saved = fakeApi.availability.createClosure.mock.calls[0]![1].rule as DateRule;
 
     // The saved growth replaced the series, so it is gone, and that must not read as someone else.
     reload([saved], 8);
@@ -313,7 +294,7 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
   });
 
   it("warns on leaving the form after Back from a lost response", async () => {
-    create.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    fakeApi.availability.createClosure.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const { onClose } = renderSeriesDialog();
     await toStepTwoAndCancel();
     await screen.findByText(/may have gone through/);
@@ -349,23 +330,23 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
 
     it("sends the version it was built on when the winner arrives during the preview", async () => {
       let answer: (impact: ClosureImpact) => void = () => undefined;
-      preview.mockReturnValueOnce(
+      fakeApi.availability.getClosureImpact.mockReturnValueOnce(
         new Promise<ClosureImpact>((resolve) => {
           answer = resolve;
         })
       );
-      create.mockRejectedValueOnce(conflict());
+      fakeApi.availability.createClosure.mockRejectedValueOnce(conflict());
       const { reload, onStale } = renderSeriesDialog();
       allDatesAddingTuesday();
-      await waitFor(() => expect(preview).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(fakeApi.availability.getClosureImpact).toHaveBeenCalledTimes(1));
 
       reload([WINNER], 8);
       await act(async () => answer(IMPACT));
       fireEvent.click(await screen.findByRole("radio", { name: /Cancel, notify & refund/ }));
       sendCancel();
 
-      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-      const { body } = create.mock.calls[0]![0];
+      await waitFor(() => expect(fakeApi.availability.createClosure).toHaveBeenCalledTimes(1));
+      const [, body] = fakeApi.availability.createClosure.mock.calls[0]!;
       // The plan is the old series: only the version it was built on can get it refused.
       expect(body.rule.guestMessage).toBe("Old message");
       expect(body.expectedVersion).toBe(7);
@@ -374,7 +355,7 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
     });
 
     it("sends the version it was built on when a colleague skips a date during Step 2", async () => {
-      create.mockRejectedValueOnce(conflict());
+      fakeApi.availability.createClosure.mockRejectedValueOnce(conflict());
       const { reload } = renderSeriesDialog();
       allDatesAddingTuesday();
       fireEvent.click(await screen.findByRole("radio", { name: /Cancel, notify & refund/ }));
@@ -383,8 +364,8 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
       reload([SERIES, SKIP_DEC_14], 8);
       sendCancel();
 
-      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-      const { body } = create.mock.calls[0]![0];
+      await waitFor(() => expect(fakeApi.availability.createClosure).toHaveBeenCalledTimes(1));
+      const [, body] = fakeApi.availability.createClosure.mock.calls[0]!;
       expect(body.alongside.upsert).toEqual([]);
       expect(body.expectedVersion).toBe(7);
       expect(await screen.findByText(/Availability changed since you opened this/)).toBeTruthy();
@@ -394,7 +375,7 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
   describe("the Manager's own config save whose response was lost (#7978)", () => {
     const TWO_DAYS: DateRule = { ...SERIES, repeat: { version: 1, weekdays: [1, 3] } };
     const dropWednesday = async () => {
-      saveConfig.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      fakeApi.availability.saveConfig.mockRejectedValueOnce(new TypeError("Failed to fetch"));
       const view = renderSeriesDialog([TWO_DAYS]);
       fireEvent.click(screen.getByRole("radio", { name: "All dates" }));
       fireEvent.click(screen.getByRole("checkbox", { name: "Wed" }));
@@ -432,11 +413,11 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText(/at least one weekday that falls/)).toBeTruthy();
-    expect(saveConfig).not.toHaveBeenCalled();
+    expect(fakeApi.availability.saveConfig).not.toHaveBeenCalled();
   });
 
   it("does not say nothing changed when a config save gets a 502, which may have committed (#8032)", async () => {
-    saveConfig.mockRejectedValueOnce(
+    fakeApi.availability.saveConfig.mockRejectedValueOnce(
       new ApiClientError(
         {
           type: "about:blank",
@@ -459,7 +440,7 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
   });
 
   it("leaves without asking after Back from a refusal that decided nothing (#7978)", async () => {
-    create.mockRejectedValueOnce(
+    fakeApi.availability.createClosure.mockRejectedValueOnce(
       new ApiClientError(
         {
           type: "about:blank",

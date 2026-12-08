@@ -21,12 +21,10 @@ vi.mock("../../hooks/useAvailability.js", async (importOriginal) => ({
 vi.mock("../../hooks/useAvailabilityPreview.js", () => ({
   useAvailabilityPreview: () => ({ result: null, isFetching: false, error: null, retry: () => {} }),
 }));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useClosureSummaries: () => ({ data: [], error: null, isLoading: false, refetch: vi.fn() }),
-}));
-vi.mock("../../hooks/useTables.js", () => ({
-  useTables: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 // What the guest preview is handed is what the Manager is shown before the press.
 vi.mock("./AvailabilityGuestPreview.js", () => ({
   AvailabilityGuestPreview: (props: unknown) => {
@@ -60,6 +58,7 @@ import {
   FIXTURE_TIMEZONE,
   fixtureConfig,
 } from "./resolved-day-fixtures.js";
+import { apiWrapper, resetFakeApi } from "./closure-api-test-helpers.js";
 
 const SATURDAY = "2026-10-31";
 const NEXT_FRIDAY = "2026-11-06";
@@ -165,7 +164,8 @@ function renderDrawer(config: AvailabilityConfig) {
           onStale: vi.fn(),
         }}
       />
-    </main>
+    </main>,
+    { wrapper: apiWrapper() }
   );
   return { onFinished };
 }
@@ -184,6 +184,7 @@ describe("AvailabilityDayDrawer: what copying hours writes", () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    resetFakeApi();
     save.mockResolvedValue({ version: 8, changeId: "chg-1" });
   });
 

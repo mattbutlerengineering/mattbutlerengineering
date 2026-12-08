@@ -1,56 +1,33 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
+import { QueryClient } from "@tanstack/react-query";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, FloorPlanSection, Table } from "@mbe/types";
 
-const create = vi.hoisted(() => vi.fn());
-const sectionsRead = vi.hoisted(() => ({
-  value: { data: [] as unknown[], isLoading: false, error: null as unknown },
-}));
-const tablesRead = vi.hoisted(() => ({ value: { data: [] as unknown[] } }));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useCreateClosure: () => ({ mutateAsync: create, isPending: false }),
-  useCreateClosures: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useClosureImpacts: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
-  useClosureNoticePreview: () => ({ data: undefined, isLoading: true, error: null }),
-  useClosureImpact: () => ({
-    data: { reservations: 0, covers: 0, depositsHeld: 0, groups: [] },
-    isLoading: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
-}));
-vi.mock("../../hooks/useFloorPlans.js", () => ({
-  useVenueFloorPlanSections: () => sectionsRead.value,
-}));
-const useTablesSpy = vi.hoisted(() => vi.fn());
-vi.mock("../../hooks/useTables.js", () => ({
-  useTables: (params: unknown) => {
-    useTablesSpy(params);
-    return tablesRead.value;
-  },
-}));
-vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => vi.fn() }));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }) }));
-vi.mock("../../contexts/venue-context-object.js", () => ({
-  useOptionalVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
-vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
 
 import { CloseDialog } from "./CloseDialog.js";
 import { chooseWhat, openWhat } from "./close-dialog-test-helpers.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
 
 const DATE = "2026-12-24";
 const section = (id: string, name: string) => ({ id, name }) as FloorPlanSection;
 const table = (id: string, sectionId: string | null) => ({ id, sectionId }) as Table;
+
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+let queries = client();
+
+/** Waits for every read to answer, and for the screen to take the answers. */
+async function settle() {
+  await waitFor(() => expect(queries.isFetching()).toBe(0));
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+}
 
 function renderDialog(extra: Partial<React.ComponentProps<typeof CloseDialog>> = {}) {
   const state: AvailabilityConfigState = { config: fixtureConfig(), version: 7, source: "rows" };
@@ -69,7 +46,8 @@ function renderDialog(extra: Partial<React.ComponentProps<typeof CloseDialog>> =
           />
         </main>
       </ToastProvider>
-    </MemoryRouter>
+    </MemoryRouter>,
+    { wrapper: apiWrapper(queries) }
   );
 }
 
@@ -78,34 +56,37 @@ describe("CloseDialog: One section (ADR-032)", () => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
   });
   beforeEach(() => {
-    create.mockReset();
-    sectionsRead.value = {
-      data: [section("sec-bar", "Bar"), section("sec-main", "Main Dining")],
-      isLoading: false,
-      error: null,
-    };
-    tablesRead.value = {
+    resetFakeApi();
+    queries = client();
+    fakeApi.floorPlanSections.list.mockResolvedValue([
+      section("sec-bar", "Bar"),
+      section("sec-main", "Main Dining"),
+    ]);
+    fakeApi.tables.list.mockResolvedValue({
       data: [table("t1", "sec-bar"), table("t2", "sec-bar"), table("t3", "sec-main")],
-    };
+    });
   });
 
   it("closes one named section: a tables closure that names it and carries its tables", async () => {
-    create.mockResolvedValue({
+    fakeApi.availability.createClosure.mockResolvedValue({
       ruleId: "rule",
       version: 8,
       changeId: "c",
       outcomes: { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 },
     });
     renderDialog();
+    await settle();
     const dialog = screen.getByRole("dialog");
 
     chooseWhat("One section");
     fireEvent.click(within(dialog).getByRole("combobox", { name: "Section" }));
     fireEvent.click(screen.getByRole("option", { name: "Bar" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Close Bar on Thu, Dec 24" }));
+    const primary = within(dialog).getByRole("button", { name: "Close Bar on Thu, Dec 24" });
+    await waitFor(() => expect(primary).toBeEnabled());
+    fireEvent.click(primary);
 
-    await waitFor(() => expect(create).toHaveBeenCalled());
-    const { body } = create.mock.calls[0]![0];
+    await waitFor(() => expect(fakeApi.availability.createClosure).toHaveBeenCalled());
+    const [, body] = fakeApi.availability.createClosure.mock.calls[0]!;
     expect(body.rule).toMatchObject({
       kind: "closure",
       targetKind: "tables",
@@ -117,15 +98,18 @@ describe("CloseDialog: One section (ADR-032)", () => {
     expect(await screen.findByText("Bar closed on Thu, Dec 24")).toBeInTheDocument();
   });
 
-  it("reads every active table of the venue, not the first page", () => {
+  it("reads every active table of the venue, not the first page", async () => {
     renderDialog();
-    expect(useTablesSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ venueId: "venue-1", activeOnly: true, limit: 100 })
+    await waitFor(() =>
+      expect(fakeApi.tables.list).toHaveBeenCalledWith(
+        expect.objectContaining({ venueId: "venue-1", activeOnly: true, limit: 100 })
+      )
     );
   });
 
-  it("starts on the section it is opened for", () => {
+  it("starts on the section it is opened for", async () => {
     renderDialog({ initialSectionId: "sec-main" });
+    await settle();
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("One section: Main Dining")).toBeInTheDocument();
     openWhat();
@@ -135,8 +119,9 @@ describe("CloseDialog: One section (ADR-032)", () => {
     );
   });
 
-  it("opens with no preselection for a section the venue does not have", () => {
+  it("opens with no preselection for a section the venue does not have", async () => {
     renderDialog({ initialSectionId: "gone" });
+    await settle();
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Whole venue")).toBeInTheDocument();
     openWhat();
@@ -144,9 +129,10 @@ describe("CloseDialog: One section (ADR-032)", () => {
     expect(within(dialog).getByRole("radio", { name: "One section" })).not.toBeChecked();
   });
 
-  it("leaves One section out, not disabled, while the venue has no sections (#8689)", () => {
-    sectionsRead.value = { data: [], isLoading: false, error: null };
+  it("leaves One section out, not disabled, while the venue has no sections (#8689)", async () => {
+    fakeApi.floorPlanSections.list.mockResolvedValue([]);
     renderDialog();
+    await settle();
     const dialog = screen.getByRole("dialog");
     openWhat();
     expect(within(dialog).queryByRole("radio", { name: /^One section/ })).toBeNull();
@@ -154,9 +140,10 @@ describe("CloseDialog: One section (ADR-032)", () => {
     expect(within(dialog).getByRole("radio", { name: "Whole venue" })).toBeEnabled();
   });
 
-  it("leaves One section out when the sections could not load; the other choices stay", () => {
-    sectionsRead.value = { data: [], isLoading: false, error: new Error("down") };
+  it("leaves One section out when the sections could not load; the other choices stay", async () => {
+    fakeApi.floorPlanSections.list.mockRejectedValue(new Error("down"));
     renderDialog();
+    await settle();
     const dialog = screen.getByRole("dialog");
     openWhat();
     expect(within(dialog).queryByRole("radio", { name: /^One section/ })).toBeNull();

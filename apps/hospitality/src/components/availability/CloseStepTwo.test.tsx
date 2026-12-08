@@ -1,32 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { axe } from "vitest-axe";
 import type { ClosureImpact, ClosureNoticePreview } from "@mbe/types";
 
-const preview = vi.hoisted(() => vi.fn());
-const refetchPreview = vi.hoisted(() => vi.fn());
-const previewState = vi.hoisted(() => ({
-  data: undefined as unknown,
-  isLoading: false,
-  error: null as unknown,
-}));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useClosureNoticePreview: (params: unknown) => {
-    preview(params);
-    return { ...previewState, refetch: refetchPreview };
-  },
-}));
-// `useVenueFormat` reads this context, not `useVenue`: without it the times fall back to the
-// device's zone, and the suite would pass or fail by where it runs.
-const venue = vi.hoisted(() => ({ zone: "America/Los_Angeles" }));
-vi.mock("../../contexts/venue-context-object.js", () => ({
-  useOptionalVenue: () => ({
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
+// `useVenueFormat` reads the venue context: without it the times fall back to the device's zone,
+// and the suite would pass or fail by where it runs.
+const venue = { zone: "America/Los_Angeles" };
+const venueContext = () =>
+  ({
+    selectedVenueId: "venue-1",
     selectedVenue: { id: "venue-1", ianaTimezone: venue.zone, currencyCode: "USD" },
-  }),
-}));
+    isLoading: false,
+  }) as VenueContextValue;
 
 import { CloseStepTwo } from "./CloseStepTwo.js";
 import type { ChoiceMap } from "./close-draft.js";
+import type { VenueContextValue } from "../../contexts/venue-context-object.js";
+import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
 
 const DATE = "2026-12-24";
 const AXE_OPTIONS = { rules: { "color-contrast": { enabled: false } } };
@@ -106,15 +100,14 @@ function renderStep(impact: ClosureImpact, choices: ChoiceMap = {}, guestMessage
         urgent={false}
         guestMessage={guestMessage}
       />
-    </main>
+    </main>,
+    { wrapper: apiWrapper(undefined, venueContext()) }
   );
 }
 
 describe("CloseStepTwo: proposed moves and failed moves", () => {
   beforeEach(() => {
-    preview.mockReset();
-    refetchPreview.mockReset();
-    Object.assign(previewState, { data: undefined, isLoading: false, error: null });
+    resetFakeApi();
     venue.zone = "America/Los_Angeles";
   });
 
@@ -204,23 +197,22 @@ describe("CloseStepTwo: proposed moves and failed moves", () => {
 
 describe("CloseStepTwo: the guest message", () => {
   beforeEach(() => {
-    preview.mockReset();
-    Object.assign(previewState, { data: NOTICE, isLoading: false, error: null });
+    resetFakeApi();
+    fakeApi.availability.getClosureNoticePreview.mockResolvedValue(NOTICE);
   });
 
   const chosen = (action: "cancel" | "move" | "keep_notify" | "keep_silent"): ChoiceMap => ({
     [`${DATE}:shortened`]: { action, acknowledged: false },
   });
 
-  it("asks the server for the first booking's notice only after Preview message is opened", () => {
+  it("asks the server for the first booking's notice only after Preview message is opened", async () => {
     renderStep(SHORTENED, chosen("cancel"), " Closed for a private event ");
-    expect(preview).not.toHaveBeenCalled();
+    expect(fakeApi.availability.getClosureNoticePreview).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Preview message" }));
 
-    expect(preview).toHaveBeenLastCalledWith({
-      venueId: "venue-1",
-      body: {
+    await waitFor(() =>
+      expect(fakeApi.availability.getClosureNoticePreview).toHaveBeenLastCalledWith("venue-1", {
         action: "cancel",
         closureDate: DATE,
         startTime: "2026-12-25T03:30:00.000Z",
@@ -231,15 +223,16 @@ describe("CloseStepTwo: the guest message", () => {
         originHost: "eat-sheet.com",
         // The guest's own language, so the preview reads as the notice they get (#8388).
         locale: "fr-CA",
-      },
-    });
+      })
+    );
   });
 
-  it("shows what the server rendered, the email and the text message", () => {
+  it("shows what the server rendered, the email and the text message", async () => {
     renderStep(SHORTENED, chosen("cancel"));
     fireEvent.click(screen.getByRole("button", { name: "Preview message" }));
 
     const region = screen.getByRole("region", { name: "Preview message" });
+    await within(region).findByText("Email");
     expect(region.textContent).toContain("From: eat-sheet <reservations@example.com>");
     expect(region.textContent).toContain(NOTICE.email.subject);
     expect(region.textContent).toContain(NOTICE.email.text);
@@ -249,30 +242,33 @@ describe("CloseStepTwo: the guest message", () => {
     expect(within(region).getByText("Example: Rivera at 7:30 PM")).toBeTruthy();
   });
 
-  it("previews a move at the proposed time, with no refund and a null message when none is typed", () => {
+  it("previews a move at the proposed time, with no refund and a null message when none is typed", async () => {
     renderStep(SHORTENED, chosen("move"));
     fireEvent.click(screen.getByRole("button", { name: "Preview message" }));
 
-    expect(preview).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        body: expect.objectContaining({
+    await waitFor(() =>
+      expect(fakeApi.availability.getClosureNoticePreview).toHaveBeenLastCalledWith(
+        "venue-1",
+        expect.objectContaining({
           action: "move",
           startTime: "2026-12-25T02:00:00.000Z",
           message: null,
           refund: null,
-        }),
-      })
+        })
+      )
     );
   });
 
-  it("says so, with a retry, when the message cannot be loaded", () => {
-    Object.assign(previewState, { data: undefined, error: new Error("boom") });
+  it("says so, with a retry, when the message cannot be loaded", async () => {
+    fakeApi.availability.getClosureNoticePreview.mockRejectedValue(new Error("boom"));
     renderStep(SHORTENED, chosen("cancel"));
     fireEvent.click(screen.getByRole("button", { name: "Preview message" }));
 
-    expect(screen.getByText("Couldn't load the message.")).toBeTruthy();
+    expect(await screen.findByText("Couldn't load the message.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(refetchPreview).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(fakeApi.availability.getClosureNoticePreview).toHaveBeenCalledTimes(2)
+    );
   });
 
   it("has no preview for a booking the guest is not told about", () => {

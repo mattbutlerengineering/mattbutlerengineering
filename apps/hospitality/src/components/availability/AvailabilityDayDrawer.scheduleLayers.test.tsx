@@ -15,12 +15,10 @@ vi.mock("../../hooks/useAvailability.js", async (importOriginal) => ({
 vi.mock("../../hooks/useAvailabilityPreview.js", () => ({
   useAvailabilityPreview: () => ({ result: null, isFetching: false, error: null, retry: () => {} }),
 }));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useClosureSummaries: () => ({ data: [], error: null, isLoading: false, refetch: vi.fn() }),
-  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useReopenClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  usePreviewClosureImpact: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 vi.mock("./AvailabilityGuestPreview.js", () => ({ AvailabilityGuestPreview: () => null }));
@@ -37,6 +35,7 @@ import {
   VENUE_CLOSURE,
   fixtureConfig,
 } from "./resolved-day-fixtures.js";
+import { apiWrapper, resetFakeApi } from "./closure-api-test-helpers.js";
 
 /** Summer hours: the regular week's services, run on Fridays over a period that holds the fixture date. */
 function withSummer(config: AvailabilityConfig, rules: DateRule[]): AvailabilityConfig {
@@ -82,6 +81,7 @@ describe("AvailabilityDayDrawer: dated-schedule layers (#7981)", () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    resetFakeApi();
     save.mockResolvedValue({ version: 8, changeId: "chg-1" });
   });
 
@@ -131,7 +131,8 @@ describe("AvailabilityDayDrawer: dated-schedule layers (#7981)", () => {
             }}
           />
         </main>
-      </ToastProvider>
+      </ToastProvider>,
+      { wrapper: apiWrapper() }
     );
     return { onFinished, onStale, onEditSchedule };
   }

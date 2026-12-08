@@ -1,42 +1,18 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { axe } from "vitest-axe";
-import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, DateRule } from "@mbe/types";
 
-const create = vi.hoisted(() => vi.fn());
-vi.mock("../../hooks/useFloorPlans.js", () => ({
-  useVenueFloorPlanSections: () => ({
-    data: [{ id: "sec-bar", name: "Bar" }],
-    isLoading: false,
-    error: null,
-  }),
-}));
-vi.mock("../../hooks/useTables.js", () => ({ useTables: () => ({ data: [] }) }));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useCreateClosure: () => ({ mutateAsync: create, isPending: false }),
-  useCreateClosures: () => ({ mutateAsync: create, isPending: false }),
-  useClosureImpacts: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
-  useClosureImpact: () => ({
-    data: { reservations: 0, covers: 0, depositsHeld: 0, groups: [] },
-    isLoading: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
-}));
-vi.mock("../../hooks/useRefreshAvailability.js", () => ({
-  useRefreshAvailability: () => vi.fn(),
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }) }));
-vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
 
 import { CloseDialog } from "./CloseDialog.js";
 import { chooseWhat, chooseWhen } from "./close-dialog-test-helpers.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { fakeApi, renderWithApi, resetFakeApi } from "./closure-api-test-helpers.js";
 
 const AXE_OPTIONS = { rules: { "color-contrast": { enabled: false } } };
 const CHRISTMAS = "2026-12-25";
@@ -61,20 +37,16 @@ function renderDialog(
     version: 7,
     source: "rows",
   };
-  return render(
-    <ToastProvider>
-      <main>
-        <CloseDialog
-          venueId="venue-1"
-          state={state}
-          timezone="America/Los_Angeles"
-          today="2026-12-01"
-          initialDate={CHRISTMAS}
-          onClose={vi.fn()}
-          {...extra}
-        />
-      </main>
-    </ToastProvider>
+  return renderWithApi(
+    <CloseDialog
+      venueId="venue-1"
+      state={state}
+      timezone="America/Los_Angeles"
+      today="2026-12-01"
+      initialDate={CHRISTMAS}
+      onClose={vi.fn()}
+      {...extra}
+    />
   );
 }
 
@@ -92,8 +64,9 @@ describe("closing a date that is already closed (#8006)", () => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
   });
   beforeEach(() => {
-    create.mockReset();
-    create.mockResolvedValue({
+    resetFakeApi();
+    fakeApi.floorPlanSections.list.mockResolvedValue([{ id: "sec-bar", name: "Bar" }]);
+    fakeApi.availability.createClosure.mockResolvedValue({
       ruleId: "new",
       version: 8,
       changeId: "c",
@@ -110,7 +83,7 @@ describe("closing a date that is already closed (#8006)", () => {
     expect((await axe(container, AXE_OPTIONS)).violations).toEqual([]);
 
     fireEvent.click(screen.getByTestId("close-primary"));
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(fakeApi.availability.createClosure).toHaveBeenCalledTimes(1));
   });
 
   it("warns for the one date of several that is closed already, naming that date (#7981)", () => {
@@ -131,7 +104,7 @@ describe("closing a date that is already closed (#8006)", () => {
     expect(screen.queryByText(/Already closed/)).toBeNull();
   });
 
-  it("says which date of a range is closed, without calling the whole range closed", () => {
+  it("says which date of a range is closed, without calling the whole range closed", async () => {
     renderDialog([closure()], { initialDate: "2026-12-24" });
     pick("Date range");
     pickTo("2026-12-30");
@@ -139,7 +112,7 @@ describe("closing a date that is already closed (#8006)", () => {
     expect(screen.getByText("Some dates are already closed")).toBeTruthy();
     expect(screen.getByText("Already closed on Fri, Dec 25: Whole venue.")).toBeTruthy();
     expect(screen.queryByText("Already closed")).toBeNull();
-    expect(screen.getByTestId("close-primary")).not.toBeDisabled();
+    await waitFor(() => expect(screen.getByTestId("close-primary")).not.toBeDisabled());
   });
 
   it("does not warn of a service or a from-time closure when closing the whole venue", () => {
@@ -149,11 +122,11 @@ describe("closing a date that is already closed (#8006)", () => {
     expect(screen.queryByText(/already closed/i)).toBeNull();
   });
 
-  it("does not warn of a closed venue when pausing a booking channel", () => {
+  it("does not warn of a closed venue when pausing a booking channel", async () => {
     renderDialog([closure()]);
     pick("Booking only");
     expect(screen.queryByText(/already closed/i)).toBeNull();
-    expect(screen.getByTestId("close-primary")).not.toBeDisabled();
+    await waitFor(() => expect(screen.getByTestId("close-primary")).not.toBeDisabled());
   });
 
   it("warns of the same channel paused already, naming the channel", () => {

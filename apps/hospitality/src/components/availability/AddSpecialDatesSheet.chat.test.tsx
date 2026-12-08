@@ -12,35 +12,14 @@ vi.mock("@mbe/api-client/streaming", () => ({
   streamNDJSON: (request: unknown) => streamNDJSON(request),
 }));
 
-const preview = vi.hoisted(() => vi.fn());
-const create = vi.hoisted(() => vi.fn());
-vi.mock("../../hooks/useClosures.js", () => ({
-  useClosureNoticePreview: () => ({
-    data: undefined,
-    isLoading: true,
-    error: null,
-    refetch: vi.fn(),
-  }),
-  usePreviewClosureImpacts: () => ({ mutateAsync: preview, isPending: false }),
-  useCreateClosures: () => ({ mutateAsync: create, isPending: false }),
-}));
-vi.mock("../../hooks/useAvailability.js", () => ({
-  useSaveAvailabilityConfig: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
-vi.mock("../../contexts/venue-context-object.js", () => ({
-  useOptionalVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
-vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 
 import { AddSpecialDatesSheet } from "./AddSpecialDatesSheet.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
 
 function renderSheet() {
   render(
@@ -56,7 +35,8 @@ function renderSheet() {
           onEditDay={vi.fn()}
         />
       </main>
-    </ToastProvider>
+    </ToastProvider>,
+    { wrapper: apiWrapper() }
   );
 }
 
@@ -85,6 +65,7 @@ describe("AddSpecialDatesSheet chat", () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    resetFakeApi();
     auth.isAuthenticated = true;
     streamPatch({});
   });
@@ -104,8 +85,8 @@ describe("AddSpecialDatesSheet chat", () => {
     await waitFor(() => expect(dateFields()).toHaveLength(2));
     expect(screen.getByDisplayValue("Closed for the holiday")).toBeInTheDocument();
     expect(await screen.findByTestId("form-chat-summary")).toHaveTextContent(/Filled \d+ fields/);
-    expect(preview).not.toHaveBeenCalled();
-    expect(create).not.toHaveBeenCalled();
+    expect(fakeApi.availability.getClosureImpact).not.toHaveBeenCalled();
+    expect(fakeApi.availability.createClosures).not.toHaveBeenCalled();
   });
 
   it("sends the venue's time zone, so a weekday name has a today to count from (#11386)", async () => {
