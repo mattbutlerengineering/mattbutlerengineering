@@ -2099,6 +2099,9 @@
       "agent": {
         "unsureSave": "Je n'ai pas pu confirmer que le changement a été enregistré. Il l'a peut-être été, alors vérifiez avant de réessayer.",
         "partialSave": "Une partie du changement a déjà été enregistrée. Le reste n'a pas été fait, alors vérifiez la chronologie avant de réessayer.",
+        "partialSaveConfirmed": "La réservation a déjà été confirmée. Le reste du changement n'a pas été fait, alors vérifiez la chronologie avant de réessayer.",
+        "partialSaveMoved": "La réservation a déjà été déplacée à la table {{table}}. Le reste du changement n'a pas été fait, alors vérifiez la chronologie avant de réessayer.",
+        "partialSaveConfirmedMoved": "La réservation a déjà été confirmée et déplacée à la table {{table}}. Le reste du changement n'a pas été fait, alors vérifiez la chronologie avant de réessayer.",
         "saved": "Le changement a été enregistré, mais je n'ai pas pu terminer ma réponse. Ne le refaites pas.",
         "noOutput": "Je n'ai pas encore de réponse à cela. Reposez la question ou formulez-la autrement.",
         "busy": "L'assistant est occupé en ce moment. Attendez une minute, puis réessayez.",

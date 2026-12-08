@@ -12,6 +12,7 @@ import { describeFields, type ProposalContext } from "./gen-field-descriptors.js
 import type { DescribeProposal } from "./gen-proposal-context.js";
 import { describeReadResult } from "./gen-read-cards.js";
 import { genTelemetryOptions } from "./gen-telemetry.js";
+import type { SavedSteps } from "./gen-tool-support.js";
 import {
   createComponentCallScrubber,
   createRestatementFilter,
@@ -81,6 +82,13 @@ function savedOfResult(output: unknown): string | undefined {
   return typeof saved === "string" ? saved : undefined;
 }
 
+/** The same steps as data, when the tool sent them. */
+function savedStepsOfResult(output: unknown): SavedSteps | undefined {
+  if (savedOfResult(output) === undefined) return undefined;
+  const { savedSteps } = output as { savedSteps?: unknown };
+  return typeof savedSteps === "object" && savedSteps !== null ? savedSteps : undefined;
+}
+
 /** The per-field errors a write tool's gate returned for invalid edited input, if any. */
 function fieldErrorsOfResult(output: unknown): Record<string, string> | undefined {
   const errors = (output as { fieldErrors?: unknown } | null | undefined)?.fieldErrors;
@@ -106,6 +114,8 @@ export type GenStreamEvent =
       readonly unsure?: true;
       /** Set with `failed` when the tool's result names what an earlier step already saved. */
       readonly saved?: string;
+      /** `saved` as data, for a client that words the steps itself. */
+      readonly savedSteps?: SavedSteps;
       /** Set on `complete` when a write was only proposed: it awaits confirmation and did not run. */
       readonly pending?: true;
       /** Set on `complete` when a write ran but found nothing to change. */
@@ -393,6 +403,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             });
           }
           const saved = savedOfResult(event.output);
+          const savedSteps = savedStepsOfResult(event.output);
           await onEvent({
             type: "tool_status",
             tool: event.toolName,
@@ -400,6 +411,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             ...(resultReportsFailure(event.output) ? { failed: true as const } : {}),
             ...(resultReportsUnsureSave(event.output) ? { unsure: true as const } : {}),
             ...(saved !== undefined ? { saved } : {}),
+            ...(savedSteps ? { savedSteps } : {}),
             ...(resultAwaitsConfirmation(event.output) ? { pending: true as const } : {}),
             ...(resultReportsUnchanged(event.output) ? { unchanged: true as const } : {}),
           });

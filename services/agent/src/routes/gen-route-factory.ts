@@ -28,6 +28,7 @@ import {
 } from "../services/gen-spend-ceiling.js";
 import { genSpecCacheKey, getCachedSpec, putCachedSpec } from "../services/gen-spec-cache.js";
 import type { GenToolMap, GenStreamEvent, GenRunnerConfig } from "./gen-runner.js";
+import type { SavedSteps } from "./gen-tool-support.js";
 
 // Memoize catalog prompt at module load — avoid re-generating per request
 const SYSTEM_PROMPT = catalog.prompt();
@@ -114,6 +115,8 @@ function emptyOutputError(): Error & { statusCode: number } {
 interface GenFailure {
   readonly $genError: string;
   readonly code: "unsureSave" | "partialSave" | "saved" | "noOutput" | "busy" | "failed";
+  /** With `partialSave`: what was saved, so the client can name it (#11470). */
+  readonly steps?: SavedSteps;
 }
 
 const UNSURE_SAVE: GenFailure = {
@@ -130,7 +133,7 @@ const SAVED: GenFailure = {
 /** What the run's write calls reported, for a run that then fails. */
 interface WriteOutcome {
   readonly unsure: boolean;
-  readonly partial: string | undefined;
+  readonly partial: { readonly text: string; readonly steps?: SavedSteps } | undefined;
   readonly saved: boolean;
   /** The confirmed write tool still awaiting its result. */
   readonly running: string | undefined;
@@ -152,7 +155,8 @@ function trackWrite(outcome: WriteOutcome, event: GenStreamEvent, dropped: boole
   if (!GEN_WRITE_TOOLS.has(event.tool) || event.pending) return outcome;
   return {
     unsure: outcome.unsure || event.unsure === true,
-    partial: event.saved ?? outcome.partial,
+    partial:
+      event.saved === undefined ? outcome.partial : { text: event.saved, steps: event.savedSteps },
     // `unchanged` still settles the running call; it just saved nothing.
     saved: outcome.saved || (!event.failed && !event.unchanged),
     running: outcome.running === event.tool ? undefined : outcome.running,
@@ -167,8 +171,9 @@ function writeWarning({ unsure, partial, saved, running }: WriteOutcome): GenFai
   if (unsure) return UNSURE_SAVE;
   if (partial !== undefined) {
     return {
-      $genError: `${partial} was already saved. The rest of that change wasn't made — check the timeline before trying again.`,
+      $genError: `${partial.text} was already saved. The rest of that change wasn't made — check the timeline before trying again.`,
       code: "partialSave",
+      steps: partial.steps,
     };
   }
   if (saved) return SAVED;

@@ -2099,6 +2099,9 @@
       "agent": {
         "unsureSave": "No pude confirmar que el cambio se haya guardado. Es posible que sí, así que revísalo antes de volver a intentarlo.",
         "partialSave": "Parte del cambio ya se guardó. El resto no se hizo, así que revisa la cronología antes de volver a intentarlo.",
+        "partialSaveConfirmed": "La reservación ya se confirmó. El resto del cambio no se hizo, así que revisa la cronología antes de volver a intentarlo.",
+        "partialSaveMoved": "La reservación ya se movió a la mesa {{table}}. El resto del cambio no se hizo, así que revisa la cronología antes de volver a intentarlo.",
+        "partialSaveConfirmedMoved": "La reservación ya se confirmó y se movió a la mesa {{table}}. El resto del cambio no se hizo, así que revisa la cronología antes de volver a intentarlo.",
         "saved": "El cambio se guardó, pero no pude terminar mi respuesta. No lo vuelvas a hacer.",
         "noOutput": "Todavía no tengo una respuesta para eso. Pregunta de nuevo o dilo de otra forma.",
         "busy": "El asistente está ocupado en este momento. Espera un minuto y vuelve a intentarlo.",

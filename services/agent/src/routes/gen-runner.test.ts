@@ -259,6 +259,7 @@ describe("createGenRunner", () => {
               error: "The arrival was already saved; check the timeline before trying again.",
               refused: true,
               saved: "The arrival",
+              savedSteps: { confirmed: true, table: "4" },
             },
           },
         ]),
@@ -277,6 +278,7 @@ describe("createGenRunner", () => {
         status: "complete",
         failed: true,
         saved: "The arrival",
+        savedSteps: { confirmed: true, table: "4" },
       });
     });
 
