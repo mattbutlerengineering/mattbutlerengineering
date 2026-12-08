@@ -410,8 +410,8 @@ describe("AddSpecialDatesSheet", () => {
 
       await waitFor(() => expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(2));
       const [first, second] = saves();
-      expect(second.idempotencyKey).toBe(first.idempotencyKey);
-      expect(second.body.items[0].rule.id).toBe(first.body.items[0].rule.id);
+      expect(second!.idempotencyKey).toBe(first!.idempotencyKey);
+      expect(second!.body.items[0].rule.id).toBe(first!.body.items[0].rule.id);
     });
 
     it("sends an edit after the failure as a new attempt, not a replay of the old one", async () => {
@@ -431,9 +431,9 @@ describe("AddSpecialDatesSheet", () => {
 
       await waitFor(() => expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(2));
       const [first, second] = saves();
-      expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
-      expect(second.body.items[0].rule.id).not.toBe(first.body.items[0].rule.id);
-      expect(second.body.items[0].rule.startsOn).toBe("2026-12-26");
+      expect(second!.idempotencyKey).not.toBe(first!.idempotencyKey);
+      expect(second!.body.items[0].rule.id).not.toBe(first!.body.items[0].rule.id);
+      expect(second!.body.items[0].rule.startsOn).toBe("2026-12-26");
     });
 
     it("shows what really applied once the reload finds the earlier try saved", async () => {

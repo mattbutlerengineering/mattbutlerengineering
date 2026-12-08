@@ -220,8 +220,8 @@ describe("SeriesGrowthStepTwo wiring", () => {
           idempotencyKey,
         })
       );
-      expect(second.idempotencyKey).toBe(first.idempotencyKey);
-      expect(second.body.rule.id).toBe(first.body.rule.id);
+      expect(second!.idempotencyKey).toBe(first!.idempotencyKey);
+      expect(second!.body.rule.id).toBe(first!.body.rule.id);
     });
 
     it("sends a changed choice as a new attempt, never a replay of the old one", async () => {
@@ -241,8 +241,8 @@ describe("SeriesGrowthStepTwo wiring", () => {
           idempotencyKey,
         })
       );
-      expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
-      expect(second.body.rule.id).not.toBe(first.body.rule.id);
+      expect(second!.idempotencyKey).not.toBe(first!.idempotencyKey);
+      expect(second!.body.rule.id).not.toBe(first!.body.rule.id);
     });
 
     it("warns and reloads when the Manager leaves after it", async () => {
