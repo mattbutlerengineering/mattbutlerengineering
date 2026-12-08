@@ -4,7 +4,7 @@ import {
   type HolidayDecisionKind,
 } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { prisma } from "./database.js";
 import { toDbDate } from "./availability-config.js";
 
@@ -44,8 +44,7 @@ async function inVenue<T, M>(
   missing: M,
   work: (db: Db) => Promise<T>
 ): Promise<T | M> {
-  return client.$transaction(async (tx) => {
-    await setVenueContext(tx, venueId);
+  return inVenueTransaction(client, venueId, async (tx) => {
     const db = tx as unknown as Db;
     const venue = await db.venue.findUnique({ where: { id: venueId }, select: { id: true } });
     return venue ? work(db) : missing;

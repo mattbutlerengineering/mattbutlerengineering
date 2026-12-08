@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger, FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { Reservation } from "@mbe/types";
-import { createProblemDetails, titleForStatus, reservationsEndpoints } from "@mbe/types";
+import { createProblemDetails, reservationsEndpoints } from "@mbe/types";
 import { requireAuth, requireVenueAccess, type VenueIdResolver } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
 
@@ -9,16 +9,12 @@ import { ReservationTransitionError } from "../services/reservation.js";
 import { staffActor, type ReservationEventActor } from "../services/reservation-events.js";
 import type { DomainServices } from "../services/domain-services.js";
 import { isPartySizeDepositBlocked } from "../services/reservation-modification.js";
-import { TABLE_NOT_IN_VENUE_DETAIL } from "../services/table-venue.js";
-import { gateProblem } from "../services/assert-bookable.js";
+import { sendBookingRefusal } from "./booking-refusal.js";
 import { resolveGuestLink, linkOrCreateGuest } from "../services/guest-link.js";
 import { generateManageToken } from "./public-reservations.js";
 import { bodyVenueId, inNamedVenueContext } from "./named-venue.js";
 import { venueScoped } from "./venue-scope.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
-
-/** Problem `type` of the walk-in 409 for a waitlist party that is no longer waiting (#9606). */
-const WAITLIST_ENTRY_NOT_WAITING_TYPE = "urn:mbe:problem:waitlist-entry-not-waiting";
 
 /** The authenticated user as the reservation event log's staff actor. */
 const requestActor = (request: FastifyRequest): ReservationEventActor =>
@@ -213,36 +209,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
         userId,
         requestActor(request)
       );
-      if (result.tableNotInVenue) {
-        return reply
-          .code(403)
-          .send(createProblemDetails(403, titleForStatus(403), TABLE_NOT_IN_VENUE_DETAIL));
-      }
-      if (result.partyDoesNotFit) {
-        return reply
-          .code(422)
-          .send(
-            createProblemDetails(422, titleForStatus(422), result.error ?? "Party does not fit")
-          );
-      }
-      if (result.waitlistEntryNotWaiting) {
-        // Another device seated this party first; nothing was written here (#9606).
-        return reply
-          .code(409)
-          .send(
-            createProblemDetails(
-              409,
-              "Conflict",
-              result.error ?? "Waitlist party is no longer waiting",
-              WAITLIST_ENTRY_NOT_WAITING_TYPE
-            )
-          );
-      }
-      if (!result.success || !result.reservation) {
-        return reply
-          .code(409)
-          .send(createProblemDetails(409, "Conflict", result.error ?? "Table is not available"));
-      }
+      if (!result.success) return sendBookingRefusal(reply, result.refusal);
       if (request.body.waitlistEntryId) {
         // The entry was seated inside the walk-in's transaction; the queue behind it moves up.
         // Best effort: the seating is committed, and a numbering hiccup must not fail it.
@@ -338,39 +305,9 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
 
         const result = await fastify.transitions.createByStaff(body, userId, requestActor(request));
 
-        if (result.tableNotInVenue) {
-          return reply
-            .code(403)
-            .send(createProblemDetails(403, titleForStatus(403), TABLE_NOT_IN_VENUE_DETAIL));
-        }
+        if (!result.success) return sendBookingRefusal(reply, result.refusal);
 
-        if (result.partyDoesNotFit) {
-          return reply
-            .code(422)
-            .send(
-              createProblemDetails(422, titleForStatus(422), result.error ?? "Party does not fit")
-            );
-        }
-
-        if (result.rejection) {
-          return reply.code(422).send(gateProblem(result.rejection));
-        }
-
-        if (!result.success) {
-          const statusCode = result.conflict?.hasConflict ? 409 : 400;
-          const title = statusCode === 409 ? "Conflict" : "Bad Request";
-          return reply
-            .code(statusCode)
-            .send(
-              createProblemDetails(
-                statusCode,
-                title,
-                result.error ?? "Failed to create reservation"
-              )
-            );
-        }
-
-        return reply.code(201).send({ data: result.reservation! });
+        return reply.code(201).send({ data: result.reservation });
       }),
   });
 
@@ -478,55 +415,9 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
             isAdmin ? requestActor(request) : undefined
           );
 
-          if (!result.success) {
-            if (result.error === "Reservation not found") {
-              return reply
-                .code(404)
-                .send(createProblemDetails(404, "Not Found", "Reservation not found"));
-            }
+          if (!result.success) return sendBookingRefusal(reply, result.refusal);
 
-            if (result.tableNotInVenue) {
-              return reply
-                .code(403)
-                .send(createProblemDetails(403, titleForStatus(403), TABLE_NOT_IN_VENUE_DETAIL));
-            }
-
-            if (result.capacityExceeded) {
-              return reply
-                .code(422)
-                .send(
-                  createProblemDetails(
-                    422,
-                    titleForStatus(422),
-                    result.error ?? "Party does not fit this table"
-                  )
-                );
-            }
-
-            if (result.rejection) {
-              return reply.code(422).send(gateProblem(result.rejection));
-            }
-
-            if (result.conflict?.hasConflict) {
-              return reply
-                .code(409)
-                .send(
-                  createProblemDetails(409, "Conflict", result.error ?? "Time slot has a conflict")
-                );
-            }
-
-            return reply
-              .code(400)
-              .send(
-                createProblemDetails(
-                  400,
-                  "Bad Request",
-                  result.error ?? "Failed to update reservation"
-                )
-              );
-          }
-
-          return { data: result.reservation! };
+          return { data: result.reservation };
         } catch (err) {
           if (err instanceof ReservationTransitionError) {
             return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));

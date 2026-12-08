@@ -873,7 +873,10 @@
         "holdReleased": "Mesa liberada",
         "holdConfirmed": "Apartado confirmado como reservación",
         "tableUpdated": "Cambió el estado de la mesa",
-        "floorPlanCreated": "Plano de sala creado"
+        "floorPlanCreated": "Plano de sala creado",
+        "guestLapsing": "Se actualizaron los invitados inactivos",
+        "tableStatusChanged": "Se actualizó el estado de la mesa",
+        "guestSignal": "Se recibió una actualización del invitado"
       }
     },
     "lapsing": {

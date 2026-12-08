@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import Fastify from "fastify";
+import { describe, it, expect, beforeAll } from "vitest";
+import Fastify, { type FastifyInstance } from "fastify";
 import { createFeatureContext, createFeatureFlagsPlugin } from "./feature-flags.js";
 
 describe("createFeatureContext", () => {
@@ -106,8 +106,16 @@ async function buildApp() {
 }
 
 describe("createFeatureFlagsPlugin", () => {
+  // No test mutates the app or its registered routes, so one instance built
+  // once (instead of a fresh Fastify + plugin registration per test) serves
+  // all 5 tests.
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    app = await buildApp();
+  });
+
   it("decorates request.features and evaluates flags from the header", async () => {
-    const app = await buildApp();
     const res = await app.inject({
       method: "GET",
       url: "/check",
@@ -117,13 +125,11 @@ describe("createFeatureFlagsPlugin", () => {
   });
 
   it("returns false for all flags when the header is missing", async () => {
-    const app = await buildApp();
     const res = await app.inject({ method: "GET", url: "/check" });
     expect(res.json()).toEqual({ enabled: false });
   });
 
   it("returns false for all flags when the header is invalid JSON", async () => {
-    const app = await buildApp();
     const res = await app.inject({
       method: "GET",
       url: "/check",
@@ -135,7 +141,6 @@ describe("createFeatureFlagsPlugin", () => {
   it("degrades to disabled flags when the header is sent multiple times", async () => {
     // Node joins repeated headers into a comma-separated string, which is
     // not valid JSON — flags disable gracefully instead of throwing
-    const app = await buildApp();
     const res = await app.inject({
       method: "GET",
       url: "/check",
@@ -146,7 +151,6 @@ describe("createFeatureFlagsPlugin", () => {
   });
 
   it("exposes checkForUser for percentage rollouts", async () => {
-    const app = await buildApp();
     const res = await app.inject({
       method: "GET",
       url: "/check-user",

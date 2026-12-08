@@ -24,6 +24,7 @@ const venue = vi.hoisted(() => ({
 vi.mock("../../contexts/VenueContext.js", () => ({ useVenue: () => venue }));
 
 import { BookingRulesRoute } from "./BookingRulesRoute.js";
+import { tabCloseAsks } from "./draft-leave-testing.js";
 
 const scopeOf = (rest: Partial<ScopeFields> = {}): AvailabilityScope =>
   testScope({
@@ -203,6 +204,16 @@ describe("BookingRulesRoute", () => {
     fireEvent.change(daysAhead(), { target: { value: "60" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Couldn't save booking rules")).toBeInTheDocument();
+    expect(address(router)).toBe("/availability/booking-rules");
+  });
+
+  it("asks before Back and before the tab closes with a change", async () => {
+    const router = renderRoute(scopeOf());
+    expect(tabCloseAsks()).toBe(false);
+    fireEvent.change(daysAhead(), { target: { value: "60" } });
+    expect(tabCloseAsks()).toBe(true);
+    await act(() => router.navigate(-1));
+    expect(prompt()).toBeInTheDocument();
     expect(address(router)).toBe("/availability/booking-rules");
   });
 });

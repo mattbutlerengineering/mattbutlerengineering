@@ -183,7 +183,7 @@ doctl apps create-deployment $DO_APP_ID --deployment-id <previous-deployment-id>
 
 | Variable                  | Required     | Description                                                                                                 |
 | ------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------- |
-| `ANTHROPIC_API_KEY`       | Yes          | Claude API key                                                                                              |
+| `ANTHROPIC_API_KEY`       | Yes          | Claude API key; also the fallback when `GEN_PROVIDER=google`                                                |
 | `GEMINI_API_KEY`          | Optional     | Enables Gemini fallback for generation failures before any chat output; required when `GEN_PROVIDER=google` |
 | `LANGFUSE_PUBLIC_KEY`     | No           | Langfuse tracing (optional)                                                                                 |
 | `DO_APP_ID`               | Yes (deploy) | DigitalOcean App ID                                                                                         |

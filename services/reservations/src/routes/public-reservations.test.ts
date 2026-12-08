@@ -244,8 +244,7 @@ describe("POST /public/v1/venues/:slug/reservations", () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(confirmHold).mockResolvedValueOnce({
       success: false,
-      error: "Hold expired",
-      errorCode: "EXPIRED",
+      refusal: { kind: "hold_expired" },
     });
 
     const response = await app.inject({
@@ -262,8 +261,7 @@ describe("POST /public/v1/venues/:slug/reservations", () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(confirmHold).mockResolvedValueOnce({
       success: false,
-      error: "Table conflict",
-      errorCode: "CONFLICT",
+      refusal: { kind: "unavailable", detail: "Table conflict" },
     });
 
     const response = await app.inject({
@@ -280,9 +278,10 @@ describe("POST /public/v1/venues/:slug/reservations", () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(confirmHold).mockResolvedValueOnce({
       success: false,
-      error: "This time is not available",
-      errorCode: "NOT_BOOKABLE",
-      rejection: { code: "outside-availability", reason: "closed", message: "Private event" },
+      refusal: {
+        kind: "gate_rejected",
+        rejection: { code: "outside-availability", reason: "closed", message: "Private event" },
+      },
     });
 
     const response = await app.inject({
@@ -296,29 +295,6 @@ describe("POST /public/v1/venues/:slug/reservations", () => {
     const body = response.json();
     expect(body.code).toBe("outside-availability");
     expect(body.reason).toBe("closed");
-  });
-
-  it("returns 422 with PACING_EXCEEDED code when pacing is exceeded", async () => {
-    vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
-    vi.mocked(confirmHold).mockResolvedValueOnce({
-      success: false,
-      error: "Pacing limit reached for this time slot",
-      errorCode: "PACING_EXCEEDED",
-    });
-
-    const response = await app.inject({
-      method: "POST",
-      url: "/public/v1/venues/the-oak-table/reservations",
-      headers: SESSION_HEADERS,
-      payload: { holdId: "hold_1", guestName: "Jane", guestEmail: "jane@example.com" },
-    });
-
-    expect(response.statusCode).toBe(422);
-    const body = response.json();
-    expect(body.title).toBe("Unprocessable Entity");
-    expect(body.detail).toBe("Pacing limit reached for this time slot");
-    // The machine-readable discriminator survives the AppError migration.
-    expect(body.code).toBe("PACING_EXCEEDED");
   });
 
   it("returns 404 with VENUE_NOT_FOUND code for an unknown venue slug", async () => {
@@ -727,8 +703,7 @@ describe("hold ownership on the public confirm (x-session-id)", () => {
   it("rejects a confirm whose x-session-id does not match the hold", async () => {
     vi.mocked(confirmHold).mockResolvedValue({
       success: false,
-      error: "Session ID does not match the hold",
-      errorCode: "SESSION_MISMATCH",
+      refusal: { kind: "hold_session_mismatch" },
     });
 
     const response = await post({ "x-session-id": ATTACKER_SESSION });
@@ -741,15 +716,13 @@ describe("hold ownership on the public confirm (x-session-id)", () => {
   it("answers a mismatched session identically to a hold that does not exist", async () => {
     vi.mocked(confirmHold).mockResolvedValue({
       success: false,
-      error: "Session ID does not match the hold",
-      errorCode: "SESSION_MISMATCH",
+      refusal: { kind: "hold_session_mismatch" },
     });
     const mismatch = await post({ "x-session-id": ATTACKER_SESSION });
 
     vi.mocked(confirmHold).mockResolvedValue({
       success: false,
-      error: "Hold not found",
-      errorCode: "NOT_FOUND",
+      refusal: { kind: "hold_not_found" },
     });
     const absent = await post({ "x-session-id": ATTACKER_SESSION });
 

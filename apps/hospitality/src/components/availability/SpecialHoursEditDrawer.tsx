@@ -2,10 +2,8 @@ import { useMemo } from "react";
 import { resolveDay } from "@mbe/availability";
 import type { AvailabilityConfigState } from "@mbe/types";
 import { AvailabilityDayDrawer } from "./AvailabilityDayDrawer.js";
-import { DiscardChangesDialog } from "./DiscardChangesDialog.js";
-import { LeaveGuard } from "./LeaveGuard.js";
 import type { SeriesScope } from "./series-edit.js";
-import { useDiscardGuard } from "./use-discard-guard.js";
+import { useDraftGuard } from "./use-draft-guard.js";
 
 export interface SpecialHoursEditDrawerProps {
   readonly venueId: string;
@@ -37,7 +35,7 @@ export interface SpecialHoursEditDrawerProps {
 export function SpecialHoursEditDrawer(props: SpecialHoursEditDrawerProps) {
   const { venueId, state, timezone, today, date, ruleScope, onStale, reloadError, onClose } = props;
   const { startEditing, onSaved } = props;
-  const guard = useDiscardGuard<null>(onClose);
+  const guard = useDraftGuard<null>({ onMove: onClose, date });
   const day = useMemo(
     () => resolveDay({ timezone, config: state.config }, date),
     [timezone, state.config, date]
@@ -68,13 +66,7 @@ export function SpecialHoursEditDrawer(props: SpecialHoursEditDrawerProps) {
         }}
         onClose={() => guard.request(null)}
       />
-      <DiscardChangesDialog
-        open={guard.pending !== null}
-        date={date}
-        onDiscard={guard.confirmDiscard}
-        onKeepEditing={guard.keepEditing}
-      />
-      <LeaveGuard active={guard.dirty} date={date} />
+      {guard.element}
     </>
   );
 }

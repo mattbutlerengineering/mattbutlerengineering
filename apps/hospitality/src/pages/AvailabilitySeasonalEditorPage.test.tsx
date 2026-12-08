@@ -26,6 +26,7 @@ import {
 } from "../components/availability/availability-scope-test-helpers.js";
 import { fixtureConfig } from "../components/availability/resolved-day-fixtures.js";
 import { AvailabilitySeasonalEditorPage } from "./AvailabilitySeasonalEditorPage.js";
+import { tabCloseAsks } from "../components/availability/draft-leave-testing.js";
 
 const TODAY = "2026-10-25";
 
@@ -254,5 +255,16 @@ describe("AvailabilitySeasonalEditorPage", () => {
     // Start over is the way out: it leaves for the list with nothing left to save.
     fireEvent.click(screen.getByRole("button", { name: "Start over" }));
     await waitFor(() => expect(screen.getByText("Seasonal list")).toBeInTheDocument());
+  });
+
+  it("asks before Back and before the tab closes with a change", async () => {
+    const router = renderPage("/availability/seasonal");
+    await act(() => router.navigate("/availability/seasonal/wk"));
+    expect(tabCloseAsks()).toBe(false);
+    fireEvent.change(nameField(), { target: { value: "Weeknights" } });
+    expect(tabCloseAsks()).toBe(true);
+    await act(() => router.navigate(-1));
+    expect(screen.getByRole("alertdialog", { name: "Discard your changes?" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/availability/seasonal/wk");
   });
 });

@@ -9,7 +9,7 @@ import { decrementHoldCount } from "../middleware/public-rate-limit.js";
 import { getManageTokenConfig } from "../config/manage-token.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 import { guestActor } from "../services/reservation-events.js";
-import { gateProblem } from "../services/assert-bookable.js";
+import { sendPublicBookingRefusal } from "./booking-refusal.js";
 import { resolveOriginHost } from "../config/host-brand.js";
 
 const TOKEN_SECRET = getManageTokenConfig({
@@ -18,12 +18,6 @@ const TOKEN_SECRET = getManageTokenConfig({
 }).secret;
 
 const SESSION_ID_HEADER = "x-session-id";
-
-// One detail for "no such hold" and for "not your hold" alike. The hold id is a
-// low-entropy, guessable cuid (see public-holds.ts), so any wording that told
-// the two apart would be a hold-id oracle — an attacker could enumerate ids and
-// learn which are live. Deliberately says nothing about sessions.
-const HOLD_NOT_FOUND_DETAIL = "Hold not found.";
 
 export function generateManageToken(reservationId: string, guestEmail: string): string {
   const expiry = Date.now() + 7 * 24 * 60 * 60 * 1000;
@@ -175,25 +169,7 @@ export const publicReservationRoutes: FastifyPluginAsync = async (fastify) => {
           }
         );
 
-        if (!result.success && result.rejection) {
-          return reply.status(422).send(gateProblem(result.rejection));
-        }
-
-        if (!result.success) {
-          // A hold the caller does not own answers exactly as a hold that does not
-          // exist — same status, same code, same detail. See HOLD_NOT_FOUND_DETAIL.
-          if (result.errorCode === "NOT_FOUND" || result.errorCode === "SESSION_MISMATCH") {
-            throw new AppError("NOT_FOUND", 404, HOLD_NOT_FOUND_DETAIL);
-          }
-
-          const statusMap: Record<string, number> = {
-            EXPIRED: 410,
-            CONFLICT: 409,
-            PACING_EXCEEDED: 422,
-          };
-          const httpStatus = statusMap[result.errorCode] ?? 409;
-          throw new AppError(result.errorCode, httpStatus, result.error ?? "Booking failed");
-        }
+        if (!result.success) return sendPublicBookingRefusal(reply, result.refusal);
 
         decrementHoldCount(ip);
 

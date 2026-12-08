@@ -10,7 +10,7 @@ import { paginate, toPaginationMeta, isPrismaNotFound } from "@mbe/database";
 import { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { bookableTableWhere } from "./bookable-tables.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import { recordTableEvent, staffTableActor } from "./table-events.js";
 import { toTable } from "./serializers.js";
@@ -42,8 +42,7 @@ async function updateCovers(
   data: UpdateTableRequest,
   updateData: Prisma.TableUpdateInput
 ): Promise<Table | null> {
-  return prisma.$transaction(async (tx) => {
-    await setVenueContext(tx, getCurrentVenueId());
+  return inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
     const current = await tx.table.findUnique({ where: { id } });
     if (!current) return null;
 
@@ -211,8 +210,7 @@ export const tableService = {
     // Explicit transaction so the CAS and its event commit together. This call
     // bypasses the per-call auto-wrap `venue-scoped-prisma.ts` gives the
     // `prisma` export, so set app.venue_id on this `tx` ourselves (ADR-026 part 6).
-    return prisma.$transaction(async (tx) => {
-      await setVenueContext(tx, getCurrentVenueId());
+    return inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
       const current = await tx.table.findUnique({ where: { id } });
       if (!current) return null;
       transitionTable(current.status, status as TableStatus);

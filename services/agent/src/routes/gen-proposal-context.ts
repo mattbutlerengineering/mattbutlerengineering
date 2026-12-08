@@ -117,16 +117,30 @@ function bookingLabel(booking: Booking, timeZone: string | undefined): string {
 }
 
 /** The booking's own values, in the fields a modify proposes, in the venue's time zone. */
-function bookingValues(booking: Booking, timeZone: string | undefined): Record<string, unknown> {
+function bookingValues(
+  booking: Booking,
+  timeZone: string | undefined,
+  movedStart?: unknown
+): Record<string, unknown> {
   const start = new Date(booking.startTime);
   return {
     ...(Number.isNaN(start.getTime()) ? {} : { date: todayIn(timeZone, start) }),
     startTime: localTimeIn(booking.startTime, timeZone),
-    endTime: localTimeIn(booking.endTime, timeZone),
+    endTime: keptLengthEnd(booking, movedStart) ?? localTimeIn(booking.endTime, timeZone),
     partySize: booking.partySize,
     tableId: booking.tableId,
     ...(booking.notes ? { notes: booking.notes } : {}),
   };
+}
+
+/** A moved start keeps the booking's length, so the card's end moves with it instead of staying put. */
+function keptLengthEnd(booking: Booking, movedStart: unknown): string | undefined {
+  const clock = typeof movedStart === "string" ? /^(\d{1,2}):(\d{2})$/.exec(movedStart) : null;
+  const minutes = (Date.parse(booking.endTime) - Date.parse(booking.startTime)) / 60_000;
+  if (!clock || !Number.isFinite(minutes) || minutes <= 0) return undefined;
+  const total = (Number(clock[1]) * 60 + Number(clock[2]) + minutes) % 1440;
+  const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
+  return `${pad(total / 60)}:${pad(total % 60)}`;
 }
 
 function absentFrom(
@@ -218,7 +232,10 @@ export function createProposalContext(
         { value: reservationId, label: bookingLabel(found.reservation, timeZone) },
       ];
       if (toolName === "modify_reservation") {
-        values = { ...values, ...absentFrom(input, bookingValues(found.reservation, timeZone)) };
+        values = {
+          ...values,
+          ...absentFrom(input, bookingValues(found.reservation, timeZone, input["startTime"])),
+        };
       }
     }
 

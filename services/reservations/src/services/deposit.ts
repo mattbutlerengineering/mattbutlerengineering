@@ -1,6 +1,6 @@
 import type { Deposit, DepositStatus, Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
 import {
   recordReservationEvent,
@@ -1243,8 +1243,7 @@ export class DepositService {
     actor: ReservationEventActor
   ): Promise<number> {
     const venueId = getCurrentVenueId();
-    return prisma.$transaction(async (tx) => {
-      await setVenueContext(tx, venueId);
+    return inVenueTransaction(prisma, venueId, async (tx) => {
       const { count } = await tx.deposit.updateMany({
         where: { id: depositId, status: fromStatus },
         data,

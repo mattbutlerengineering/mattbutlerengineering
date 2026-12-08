@@ -11,12 +11,12 @@ import { createHoursChatAdapter } from "./hours-chat-adapter.js";
 import { DraftPreview } from "./DraftPreview.js";
 import { EditorSaveBar } from "./EditorSaveBar.js";
 import { draftRows, FormConflictDialog } from "./FormConflictDialog.js";
-import { LeaveGuard } from "./LeaveGuard.js";
 import type { QuickSetupDraft } from "./quick-setup-draft.js";
 import { useWeekdayName } from "./quick-setup-field-helpers.js";
 import { previewOverlapReason } from "./quick-setup-validate.js";
 import { QuickSetupForm } from "./QuickSetupForm.js";
 import { SaveFailure, useWeekdaySummary } from "./ScheduleFormParts.js";
+import { useDraftGuard } from "./use-draft-guard.js";
 import { useRegularHoursDraft } from "./use-regular-hours-draft.js";
 import styles from "./RegularHoursEditor.module.css";
 
@@ -100,6 +100,11 @@ function EditorBody(props: BodyProps) {
   const { t } = useTranslation();
   const draft = useRegularHoursDraft({ ...props, onDiscard });
   const weekdayName = useWeekdayName();
+  const guard = useDraftGuard({
+    dirty: draft.guarded,
+    title: t("availabilitySchedules.discard.title"),
+    onSave: draft.saveAndLeave,
+  });
   const chatAdapter = createHoursChatAdapter({
     form: "regularHours",
     draft: draft.draft,
@@ -211,12 +216,7 @@ function EditorBody(props: BodyProps) {
           onStartOver={draft.review.discard}
           onDiscard={onDiscard}
         />
-        <LeaveGuard
-          active={draft.guarded}
-          date={null}
-          title={t("availabilitySchedules.discard.title")}
-          onSave={draft.saveAndLeave}
-        />
+        {guard.element}
       </Stack>
     </div>
   );

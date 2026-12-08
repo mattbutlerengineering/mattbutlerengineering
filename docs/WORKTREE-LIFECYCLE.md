@@ -33,4 +33,4 @@ To maintain a clean and efficient development environment, all AI agents and hum
 
 ## Automated Enforcement
 
-`scripts/reap-worktrees.mjs` removes stale agent worktrees, refusing any with an open PR or a live owning process.
+`scripts/reap-worktrees.mjs` removes stale agent worktrees, refusing any with an open PR or a live owning process. Every removal needs a merged PR whose head is the local branch tip, so a branch with later local commits (or a PR head moved on GitHub) is kept. Hand-created worktrees are also kept while they hold uncommitted or untracked files, and conductor item worktrees (`conductor-<batch>-<issue>`) while their batch or issue is open.

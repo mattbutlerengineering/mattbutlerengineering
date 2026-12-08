@@ -7,7 +7,7 @@ import { runWithVenueContext } from "./venue-context-store.js";
 
 /**
  * Re-enqueues closure refunds and notices lost after the closure committed
- * (#7681, review finding R6). `closure-post-commit.ts` only logs an enqueue
+ * (#7681, review finding R6). `closure-effects.ts` only logs an enqueue
  * failure, so a process death, a Redis outage, a stalled or failed job, or an
  * old replica rejecting the job type leaves an outcome at `refund: pending`
  * or with no delivery recorded.

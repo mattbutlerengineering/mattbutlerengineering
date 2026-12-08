@@ -21,7 +21,7 @@ import {
   materialiseSectionClosures,
   type AvailabilityActor,
 } from "./section-closure-materialise.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 
 type PrismaFloorPlan = {
   id: string;
@@ -209,14 +209,9 @@ export const floorPlanService = {
       newName = `${baseName} (Copy ${copyNum})`;
     }
 
-    const cloned = await prisma.$transaction(async (tx) => {
-      // This `prisma.$transaction` call bypasses the per-call auto-wrap
-      // `services/venue-scoped-prisma.ts` gives the `prisma` export — set
-      // app.venue_id on THIS transaction's own `tx` explicitly (ADR-026
-      // part 6), using the source floor plan's own (already-resolved)
-      // venue rather than the request-scoped store, since it's more precise.
-      await setVenueContext(tx, source.venueId);
-
+    const cloned = await inVenueTransaction(prisma, source.venueId, async (tx) => {
+      // Scoped to the source floor plan's own (already-resolved) venue rather
+      // than the request-scoped store, since it's more precise (ADR-026 part 6).
       const newFloorPlan = await tx.floorPlan.create({
         data: {
           venueId: source.venueId,
@@ -311,8 +306,7 @@ export const floorPlanService = {
     const { venueId } = found;
 
     try {
-      return await prisma.$transaction(async (tx) => {
-        await setVenueContext(tx, venueId);
+      return await inVenueTransaction(prisma, venueId, async (tx) => {
         // Lock the plan row so a concurrent activate cannot slip in between
         // the active check and the delete.
         const [plan] = await tx.$queryRaw<Array<{ isActive: boolean; archivedAt: Date | null }>>`
@@ -388,11 +382,7 @@ export const floorPlanService = {
 
   async setActive(id: string, venueId: string): Promise<FloorPlan | null> {
     try {
-      const floorPlan = await prisma.$transaction(async (tx) => {
-        // See the `clone()` comment above — this `$transaction` call also
-        // bypasses the per-call auto-wrap, so it sets app.venue_id itself.
-        await setVenueContext(tx, venueId);
-
+      const floorPlan = await inVenueTransaction(prisma, venueId, async (tx) => {
         await tx.floorPlan.updateMany({
           where: { venueId, isActive: true },
           data: { isActive: false },
@@ -460,10 +450,9 @@ export const floorPlanService = {
     // auto-wrap (`$`-prefixed methods pass through unwrapped, on purpose —
     // see that module's doc comment) and, unlike `prisma.model.method(...)`,
     // is not itself a single implicit transaction Postgres would wrap
-    // `set_config` around — so it must open its own explicit transaction and
-    // set app.venue_id there (ADR-026 part 6).
-    const tables = await prisma.$transaction(async (tx) => {
-      await setVenueContext(tx, floorPlan.venueId);
+    // `set_config` around — so it runs inside
+    // `inVenueTransaction` (ADR-026 part 6).
+    const tables = await inVenueTransaction(prisma, floorPlan.venueId, async (tx) => {
       return tx.$queryRaw<PrismaTable[]>`
         UPDATE tables AS t
         SET floor_plan_id = ${floorPlanId}, shape_metadata = v.shape_metadata

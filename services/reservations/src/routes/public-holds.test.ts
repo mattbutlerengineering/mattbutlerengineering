@@ -128,7 +128,7 @@ describe("POST /public/v1/venues/:slug/holds", () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(holdService.create).mockResolvedValueOnce({
       success: false,
-      error: "No tables available",
+      refusal: { kind: "unavailable", detail: "No tables available" },
     });
 
     const response = await app.inject({
@@ -144,8 +144,10 @@ describe("POST /public/v1/venues/:slug/holds", () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(holdService.create).mockResolvedValueOnce({
       success: false,
-      error: "Requested time is outside the venue's availability",
-      rejection: { code: "outside-availability", reason: "closed", message: "Private event" },
+      refusal: {
+        kind: "gate_rejected",
+        rejection: { code: "outside-availability", reason: "closed", message: "Private event" },
+      },
     });
 
     const response = await app.inject({
@@ -169,7 +171,7 @@ describe("POST /public/v1/venues/:slug/holds", () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(holdService.create).mockResolvedValueOnce({
       success: false,
-      error: "No tables available",
+      refusal: { kind: "unavailable", detail: "No tables available" },
     });
 
     const response = await app.inject({
@@ -664,8 +666,7 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(confirmHold).mockResolvedValueOnce({
       success: false,
-      error: "gone",
-      errorCode: "NOT_FOUND",
+      refusal: { kind: "hold_not_found" },
     });
 
     await app.inject({
@@ -756,8 +757,7 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(confirmHold).mockResolvedValueOnce({
       success: false,
-      error: "Hold not found",
-      errorCode: "NOT_FOUND",
+      refusal: { kind: "hold_not_found" },
     });
 
     const response = await app.inject({
@@ -774,8 +774,7 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(confirmHold).mockResolvedValueOnce({
       success: false,
-      error: "Session ID does not match the hold",
-      errorCode: "SESSION_MISMATCH",
+      refusal: { kind: "hold_session_mismatch" },
     });
 
     const response = await app.inject({
@@ -792,8 +791,7 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(confirmHold).mockResolvedValueOnce({
       success: false,
-      error: "Hold has expired",
-      errorCode: "EXPIRED",
+      refusal: { kind: "hold_expired" },
     });
 
     const response = await app.inject({
@@ -810,9 +808,10 @@ describe("POST /public/v1/venues/:slug/holds/:holdId/confirm", () => {
     vi.mocked(venueService.getBySlug).mockResolvedValueOnce(mockVenue);
     vi.mocked(confirmHold).mockResolvedValueOnce({
       success: false,
-      error: "Requested time is outside the venue's availability",
-      errorCode: "NOT_BOOKABLE",
-      rejection: { code: "outside-availability", reason: "closed" },
+      refusal: {
+        kind: "gate_rejected",
+        rejection: { code: "outside-availability", reason: "closed" },
+      },
     });
 
     const response = await app.inject({
@@ -1036,8 +1035,7 @@ describe("member early window on holds (#9625)", () => {
   it("answers 403 when confirmHold needs a member", async () => {
     vi.mocked(confirmHold).mockResolvedValueOnce({
       success: false,
-      error: "A valid member link for this email is required to book this time",
-      errorCode: "MEMBER_REQUIRED",
+      refusal: { kind: "member_required" },
     });
 
     const response = await confirm();

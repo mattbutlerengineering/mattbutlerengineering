@@ -21,7 +21,7 @@ import {
 } from "@mbe/types";
 import { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 
 /** A menu with its sections, each with its items — what `GET /menus/:menuId` returns. */
 export type MenuWithSections = Menu & {
@@ -259,8 +259,7 @@ export const menuService = {
   ): Promise<MenuSection[] | null> {
     if (new Set(ids).size !== ids.length) return null;
     // Explicit transaction: bypasses the per-call auto-wrap, so set the venue ourselves.
-    return prisma.$transaction(async (tx) => {
-      await setVenueContext(tx, venueId);
+    return inVenueTransaction(prisma, venueId, async (tx) => {
       const owned = await tx.menuSection.count({ where: { id: { in: ids }, menuId, venueId } });
       if (owned !== ids.length) return null;
       const order = Prisma.join(ids.map((id, i) => Prisma.sql`(${id}, ${i}::int)`));
@@ -286,8 +285,7 @@ export const menuService = {
     ids: string[]
   ): Promise<MenuItem[] | null> {
     if (new Set(ids).size !== ids.length) return null;
-    return prisma.$transaction(async (tx) => {
-      await setVenueContext(tx, venueId);
+    return inVenueTransaction(prisma, venueId, async (tx) => {
       const section = await tx.menuSection.count({ where: { id: sectionId, menuId, venueId } });
       if (section === 0) return null;
       const owned = await tx.menuItem.count({ where: { id: { in: ids }, sectionId, venueId } });

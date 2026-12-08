@@ -1,3 +1,4 @@
+import { refusalDetail, type Refused } from "./booking-refusal.js";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type * as SlotRules from "./slot-rules.js";
@@ -161,6 +162,11 @@ const defaultTx = {
   $executeRaw: vi.fn().mockResolvedValue(0),
   reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
 };
+
+const detailOf = (result: object) =>
+  refusalDetail((result as Refused).refusal as Parameters<typeof refusalDetail>[0]);
+
+const ok = <T extends { success: boolean }>(result: T) => result as Extract<T, { success: true }>;
 
 describe("reservationService", () => {
   beforeEach(() => {
@@ -666,7 +672,7 @@ describe("reservationService", () => {
       );
 
       expect(result.success).toBe(true);
-      expect(result.reservation).toBeDefined();
+      expect(ok(result).reservation).toBeDefined();
       expect(assertBookable).toHaveBeenCalledTimes(1);
     });
 
@@ -684,7 +690,10 @@ describe("reservationService", () => {
         venueId: "venue-1",
       });
 
-      expect(result).toMatchObject({ success: false, rejection });
+      expect(result).toMatchObject({
+        success: false,
+        refusal: { kind: "gate_rejected", rejection },
+      });
       expect(judgeBooking).toHaveBeenCalledWith(
         tx,
         expect.objectContaining({ channel: "phone", tableId: "table-1", partySize: 2 })
@@ -708,8 +717,8 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.error).toContain("conflict");
-      expect(result.conflict?.hasConflict).toBe(true);
+      expect(detailOf(result)).toContain("conflict");
+      expect(result).toMatchObject({ success: false, refusal: { kind: "unavailable" } });
       expect(availabilityService.fetchConflictData).toHaveBeenCalledTimes(1);
     });
 
@@ -813,7 +822,7 @@ describe("reservationService", () => {
         expect.objectContaining({ table: { capacity: 2, minCovers: 1, maxCovers: null } })
       );
       expect(result.success).toBe(false);
-      expect(result.partyDoesNotFit).toBe(true);
+      expect(result).toMatchObject({ success: false, refusal: { kind: "party_does_not_fit" } });
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -876,7 +885,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.conflict?.hasConflict).toBe(true);
+      expect(result).toMatchObject({ success: false, refusal: { kind: "unavailable" } });
     });
 
     it("two concurrent same-slot bookings: exactly one wins (restored advisory-lock + in-tx re-check)", async () => {
@@ -1413,7 +1422,10 @@ describe("reservationService", () => {
         startTime: "2026-05-05T19:00:00Z",
       });
 
-      expect(result).toMatchObject({ success: false, rejection });
+      expect(result).toMatchObject({
+        success: false,
+        refusal: { kind: "gate_rejected", rejection },
+      });
       expect(judgeBooking).toHaveBeenCalledWith(
         tx,
         expect.objectContaining({ channel: "phone", excludeReservationId: "res-1" })
@@ -1434,7 +1446,7 @@ describe("reservationService", () => {
         startTime: "2026-05-05T19:00:00Z",
       });
 
-      expect(result).toMatchObject({ success: false, conflict: { hasConflict: true } });
+      expect(result).toMatchObject({ success: false, refusal: { kind: "unavailable" } });
       expect(tx.reservation.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ id: "res-1", status: "CONFIRMED" }),
@@ -1452,7 +1464,7 @@ describe("reservationService", () => {
         startTime: "2026-05-05T19:00:00Z",
       });
 
-      expect(result).toMatchObject({ success: false, conflict: { hasConflict: true } });
+      expect(result).toMatchObject({ success: false, refusal: { kind: "unavailable" } });
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -1469,7 +1481,10 @@ describe("reservationService", () => {
         override: { reason: "Regular" },
       });
 
-      expect(result).toMatchObject({ success: false, rejection });
+      expect(result).toMatchObject({
+        success: false,
+        refusal: { kind: "gate_rejected", rejection },
+      });
       expect(judgeBooking).toHaveBeenCalledWith(
         tx,
         expect.objectContaining({
@@ -1554,8 +1569,8 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.error).toContain("conflict");
-      expect(result.conflict?.hasConflict).toBe(true);
+      expect(detailOf(result)).toContain("conflict");
+      expect(result).toMatchObject({ success: false, refusal: { kind: "unavailable" } });
     });
 
     it("stores a staff override on a move the gate passed, and logs it on the moved event", async () => {
@@ -1661,7 +1676,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.capacityExceeded).toBe(true);
+      expect(result).toMatchObject({ success: false, refusal: { kind: "party_does_not_fit" } });
       expect(assertBookable).not.toHaveBeenCalled();
     });
 
@@ -1678,7 +1693,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.capacityExceeded).toBe(true);
+      expect(result).toMatchObject({ success: false, refusal: { kind: "party_does_not_fit" } });
     });
 
     it("returns failure when reservation not found", async () => {
@@ -1689,7 +1704,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.error).toBe("Reservation not found");
+      expect(detailOf(result)).toBe("Reservation not found");
     });
 
     it("rejects a status change combined with a table or time move instead of dropping the status (#6882)", async () => {
@@ -1704,7 +1719,7 @@ describe("reservationService", () => {
         });
 
         expect(result.success).toBe(false);
-        expect(result.error).toMatch(/status.*separate/i);
+        expect(detailOf(result)).toMatch(/status.*separate/i);
         expect(prisma.reservation.update).not.toHaveBeenCalled();
         expect(prisma.reservation.updateMany).not.toHaveBeenCalled();
       }
@@ -1725,8 +1740,8 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.capacityExceeded).toBe(true);
-      expect(result.error).toContain("capacity");
+      expect(result).toMatchObject({ success: false, refusal: { kind: "party_does_not_fit" } });
+      expect(detailOf(result)).toContain("capacity");
       expect(prisma.reservation.update).not.toHaveBeenCalled();
       expect(assertBookable).not.toHaveBeenCalled();
     });
@@ -1746,7 +1761,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.capacityExceeded).toBe(true);
+      expect(result).toMatchObject({ success: false, refusal: { kind: "party_does_not_fit" } });
     });
 
     it("allows a partySize-only update within the assigned table's capacity", async () => {
@@ -1766,7 +1781,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.reservation?.partySize).toBe(3);
+      expect(ok(result).reservation?.partySize).toBe(3);
     });
 
     it("rejects a slot move whose new partySize exceeds the target table's capacity", async () => {
@@ -1785,7 +1800,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.capacityExceeded).toBe(true);
+      expect(result).toMatchObject({ success: false, refusal: { kind: "party_does_not_fit" } });
       expect(availabilityService.fetchConflictData).not.toHaveBeenCalled();
     });
 
@@ -1839,7 +1854,7 @@ describe("reservationService", () => {
         expect.objectContaining({ table: { capacity: 2, minCovers: 1, maxCovers: null } })
       );
       expect(result.success).toBe(false);
-      expect(result.partyDoesNotFit).toBe(true);
+      expect(result).toMatchObject({ success: false, refusal: { kind: "party_does_not_fit" } });
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -1877,7 +1892,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.reservation!.status).toBe("CONFIRMED");
+      expect(ok(result).reservation!.status).toBe("CONFIRMED");
     });
 
     it("seats the linked waitlist entry in the same transaction as the walk-in (#9606)", async () => {
@@ -1957,8 +1972,7 @@ describe("reservationService", () => {
       expect(rolledBack).toBe(true);
       expect(result).toEqual({
         success: false,
-        error: "Waitlist party is no longer waiting",
-        waitlistEntryNotWaiting: true,
+        refusal: { kind: "waitlist_party_not_waiting" },
       });
     });
 
@@ -2120,8 +2134,8 @@ describe("reservationService", () => {
       });
       expect(createArgs.include.table).toBe(true);
       expect(result.success).toBe(true);
-      expect(result.reservation!.guestId).toBe("gst_1");
-      expect(result.reservation!.guest).toEqual(guest);
+      expect(ok(result).reservation!.guestId).toBe("gst_1");
+      expect(ok(result).reservation!.guest).toEqual(guest);
     });
 
     it("writes guestId null and links nothing when no guestId is supplied (SC7)", async () => {
@@ -2159,7 +2173,7 @@ describe("reservationService", () => {
 
       expect(createArgs.data.guestId).toBeNull();
       expect(result.success).toBe(true);
-      expect(result.reservation).toMatchObject({
+      expect(ok(result).reservation).toMatchObject({
         id: "res-1",
         status: "CONFIRMED",
         guestName: "Walk-in",
@@ -2183,7 +2197,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.error).toBe("Table is not available");
+      expect(detailOf(result)).toBe("Table is not available");
       expect(availabilityService.fetchConflictData).toHaveBeenCalledTimes(1);
     });
 
@@ -2200,7 +2214,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.error).toContain("Pacing limit");
+      expect(detailOf(result)).toContain("Pacing limit");
     });
 
     it("returns failure when table has conflict", async () => {
@@ -2216,7 +2230,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.error).toBe("Table is not available");
+      expect(detailOf(result)).toBe("Table is not available");
       expect(availabilityService.fetchConflictData).toHaveBeenCalledTimes(1);
     });
 
@@ -2250,7 +2264,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(false);
-      expect(result.error).toBe("Table is not available");
+      expect(detailOf(result)).toBe("Table is not available");
     });
 
     it("defaults guestName to Walk-in", async () => {
@@ -2401,8 +2415,8 @@ describe("reservationService", () => {
         where: { id: "table-1" },
         data: { status: "OCCUPIED" },
       });
-      expect(result.table).toBeDefined();
-      expect(result.table!.id).toBe("table-1");
+      expect(ok(result).table).toBeDefined();
+      expect(ok(result).table!.id).toBe("table-1");
     });
 
     it("rolls back the reservation when the in-transaction table update fails", async () => {
@@ -2531,8 +2545,7 @@ describe("reservationService", () => {
 
         expect(result).toEqual({
           success: false,
-          error: "The requested table does not belong to this venue",
-          tableNotInVenue: true,
+          refusal: { kind: "table_not_in_venue" },
         });
         expect(availabilityService.fetchConflictData).not.toHaveBeenCalled();
         expect(assertBookable).not.toHaveBeenCalled();
@@ -2556,8 +2569,7 @@ describe("reservationService", () => {
 
         expect(result).toEqual({
           success: false,
-          error: "The requested table does not belong to this venue",
-          tableNotInVenue: true,
+          refusal: { kind: "table_not_in_venue" },
         });
         expect(availabilityService.fetchConflictData).not.toHaveBeenCalled();
         expect(assertBookable).not.toHaveBeenCalled();
@@ -2588,8 +2600,7 @@ describe("reservationService", () => {
 
         expect(result).toEqual({
           success: false,
-          error: "The requested table does not belong to this venue",
-          tableNotInVenue: true,
+          refusal: { kind: "table_not_in_venue" },
         });
         expect(availabilityService.fetchConflictData).not.toHaveBeenCalled();
         expect(assertBookable).not.toHaveBeenCalled();
@@ -2610,7 +2621,7 @@ describe("reservationService", () => {
         venueId: "venue-1",
       });
 
-      expect(result.tableNotInVenue).toBe(true);
+      expect(result).toMatchObject({ success: false, refusal: { kind: "table_not_in_venue" } });
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -2627,7 +2638,7 @@ describe("reservationService", () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.tableNotInVenue).toBeUndefined();
+      expect(result).not.toMatchObject({ success: false, refusal: { kind: "table_not_in_venue" } });
       expect(prisma.table.findUnique).toHaveBeenCalledWith({
         where: { id: "table-1" },
         select: { venueId: true },

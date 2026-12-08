@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { AvailabilityConfig, AvailabilityConfigState } from "@mbe/types";
 
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }) }));
@@ -38,6 +38,7 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
 }));
 
 import { ChangeRegularWeekDrawer } from "./ChangeRegularWeekDrawer.js";
+import { renderWithBack, tabCloseAsks } from "./draft-leave-testing.js";
 import { ScheduleEditorDrawer } from "./ScheduleEditorDrawer.js";
 import { demoDraft } from "./quick-setup-demo.fixture.js";
 import { draftToConfig } from "./quick-setup-draft.js";
@@ -964,6 +965,55 @@ describe("schedule drawers", () => {
       await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
       const assignments = save.mock.calls[0]?.[0].body.changes.upsert.assignments ?? [];
       expect(assignments.map((a: { weekdays: number[] }) => a.weekdays)).toEqual([[1, 2, 3, 4, 5]]);
+    });
+  });
+
+  describe("leaving with a draft", () => {
+    const surfaces = [
+      {
+        name: "the schedule editor",
+        surface: () => (
+          <ScheduleEditorDrawer
+            {...common}
+            state={stateOf(fixtureConfig())}
+            mode="edit"
+            sourceScheduleId="regular"
+            onStale={vi.fn()}
+            onClose={vi.fn()}
+          />
+        ),
+        edit: () =>
+          fireEvent.change(screen.getByRole("textbox", { name: /Seasonal hours name/ }), {
+            target: { value: "Summer" },
+          }),
+      },
+      {
+        name: "Change regular hours",
+        surface: () => (
+          <ChangeRegularWeekDrawer
+            venueId="venue-1"
+            state={stateOf(tueSat())}
+            today="2026-10-25"
+            onStale={vi.fn()}
+            onClose={vi.fn()}
+          />
+        ),
+        edit: () =>
+          fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-02" } }),
+      },
+    ];
+
+    it.each(surfaces)("$name asks before Back and tab close", async ({ surface, edit }) => {
+      const router = renderWithBack(surface());
+      expect(tabCloseAsks()).toBe(false);
+      edit();
+      expect(tabCloseAsks()).toBe(true);
+      await act(() => router.navigate(-1));
+      expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+      expect(
+        screen.getByRole("alertdialog", { name: "Discard your changes?" })
+      ).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/here");
     });
   });
 });

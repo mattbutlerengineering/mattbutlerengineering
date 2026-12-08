@@ -56,9 +56,7 @@ const RESULT = {
   changeId: "chg-1",
   outcomes: { cancel: 2, move: 0, keep_notify: 0, keep_silent: 0 },
 };
-/** The work the command decided the save owes after commit. */
-const PLAN = { venueId: "venue-1", ruleId: "dr-new", carried: [], refunds: true, givenBack: null };
-const SAVED = { kind: "saved", result: RESULT, postCommit: PLAN };
+const SAVED = { kind: "saved", result: RESULT };
 
 describe("closure routes", () => {
   let app: FastifyInstance;
@@ -178,45 +176,6 @@ describe("closure routes", () => {
       });
     });
 
-    it("runs the post-commit work the command decided: refund jobs and notices", async () => {
-      commandSvc.create.mockResolvedValueOnce({
-        ...SAVED,
-        postCommit: { ...PLAN, carried: ["o-old"] },
-      });
-
-      await post();
-
-      expect(closureRefunds.enqueue).toHaveBeenCalledWith("venue-1", "dr-new", ["o-old"]);
-      expect(noticeSvc.enqueueForClosure).toHaveBeenCalledWith(
-        expect.objectContaining({ venueId: "venue-1", ruleId: "dr-new", carried: ["o-old"] })
-      );
-    });
-
-    it("runs nothing after a save that owes nothing", async () => {
-      commandSvc.create.mockResolvedValueOnce({ ...SAVED, postCommit: null });
-
-      expect((await post()).statusCode).toBe(200);
-
-      expect(closureRefunds.enqueue).not.toHaveBeenCalled();
-      expect(noticeSvc.enqueueForClosure).not.toHaveBeenCalled();
-    });
-
-    it("still answers 200 when the queue is down (the closure is committed)", async () => {
-      commandSvc.create.mockResolvedValueOnce(SAVED);
-      closureRefunds.enqueue.mockRejectedValueOnce(new Error("redis down"));
-      noticeSvc.enqueueForClosure.mockRejectedValueOnce(new Error("redis down"));
-      expect((await post()).statusCode).toBe(200);
-    });
-
-    it("enqueues nothing for a refusal", async () => {
-      const settle = vi.spyOn(app.transitions, "settleClosure");
-      commandSvc.create.mockResolvedValueOnce({ kind: "forbidden" });
-      await post();
-      expect(settle).not.toHaveBeenCalled();
-      expect(closureRefunds.enqueue).not.toHaveBeenCalled();
-      expect(noticeSvc.enqueueForClosure).not.toHaveBeenCalled();
-    });
-
     it("400s without an Idempotency-Key", async () => {
       const res = await post(BODY, ADMIN);
       expect(res.statusCode).toBe(400);
@@ -291,11 +250,7 @@ describe("closure routes", () => {
         { ...RESULT, ruleId: "dr-25", version: 6, outcomes: { ...RESULT.outcomes, cancel: 0 } },
       ],
     };
-    const BATCH_SAVED = {
-      kind: "saved",
-      result: BATCH_RESULT,
-      postCommit: [PLAN, { ...PLAN, ruleId: "dr-25", refunds: false }],
-    };
+    const BATCH_SAVED = { kind: "saved", result: BATCH_RESULT };
     const post = (
       payload: unknown = BATCH,
       headers: Record<string, string> = { ...ADMIN, "idempotency-key": "k-1" }
@@ -313,20 +268,7 @@ describe("closure routes", () => {
       );
     });
 
-    it("runs each item's post-commit work, as the command decided it, after the commit", async () => {
-      commandSvc.createMany.mockResolvedValueOnce(BATCH_SAVED);
-
-      await post();
-
-      expect(noticeSvc.enqueueForClosure).toHaveBeenCalledTimes(2);
-      expect(noticeSvc.enqueueForClosure).toHaveBeenCalledWith(
-        expect.objectContaining({ venueId: "venue-1", ruleId: "dr-25" })
-      );
-      expect(closureRefunds.enqueue).toHaveBeenCalledTimes(1);
-      expect(closureRefunds.enqueue).toHaveBeenCalledWith("venue-1", "dr-new", []);
-    });
-
-    it("enqueues nothing for a refusal", async () => {
+    it("answers a refused batch with its problem", async () => {
       commandSvc.createMany.mockResolvedValueOnce({
         kind: "decision_required",
         groupKeys: ["2026-12-25:closed"],
@@ -336,8 +278,6 @@ describe("closure routes", () => {
 
       expect(res.statusCode).toBe(422);
       expect(AvailabilityConfigProblemSchema.parse(res.json()).code).toBe("decision-required");
-      expect(closureRefunds.enqueue).not.toHaveBeenCalled();
-      expect(noticeSvc.enqueueForClosure).not.toHaveBeenCalled();
     });
 
     it("400s without an Idempotency-Key and for an empty or malformed batch", async () => {
@@ -594,8 +534,7 @@ describe("closure routes", () => {
         expect(commandSvc.reopen).not.toHaveBeenCalled();
       });
 
-      it("409s a changed rule as a version conflict naming the change, and tells no guest", async () => {
-        noticeSvc.enqueueForReopen.mockClear();
+      it("409s a changed rule as a version conflict naming the change", async () => {
         const winningChange = {
           id: "chg-9",
           actorId: "auth0|ana",
@@ -612,21 +551,7 @@ describe("closure routes", () => {
           code: "version-conflict",
           winningChange,
         });
-        expect(noticeSvc.enqueueForReopen).not.toHaveBeenCalled();
       });
-    });
-
-    it("enqueues the reopen notice the command decided, and none when it decided none", async () => {
-      const result = { version: 6, changeId: "chg-2" };
-      const notice = { venueId: "venue-1", ruleId: "dr-new", date: "2026-12-26" };
-      commandSvc.reopen.mockResolvedValueOnce({ kind: "reopened", result, notice });
-      await del({ tellCancelledGuests: true });
-      expect(noticeSvc.enqueueForReopen).toHaveBeenCalledWith(expect.objectContaining(notice));
-
-      noticeSvc.enqueueForReopen.mockClear();
-      commandSvc.reopen.mockResolvedValueOnce({ kind: "reopened", result, notice: null });
-      expect((await del({ tellCancelledGuests: true })).statusCode).toBe(200);
-      expect(noticeSvc.enqueueForReopen).not.toHaveBeenCalled();
     });
 
     it("404s an unknown closure and 403s a Host outside the limits", async () => {
@@ -636,12 +561,11 @@ describe("closure routes", () => {
       expect((await del()).statusCode).toBe(403);
     });
 
-    it("422s a reopen that would leave bookings without service, and sends no notices (#7975)", async () => {
+    it("422s a reopen that would leave bookings without service (#7975)", async () => {
       commandSvc.reopen.mockResolvedValueOnce({
         kind: "invalid",
         issues: [{ path: "reservations.r1", code: "strands_booking", message: "no service" }],
       });
-      noticeSvc.enqueueForReopen.mockClear();
 
       const res = await del();
 
@@ -650,7 +574,6 @@ describe("closure routes", () => {
         code: "invalid-config",
         issues: [{ path: "reservations.r1", code: "strands_booking" }],
       });
-      expect(noticeSvc.enqueueForReopen).not.toHaveBeenCalled();
     });
 
     it("sends each stranded booking on its issue, and no guest name reaches a log (#8043)", async () => {

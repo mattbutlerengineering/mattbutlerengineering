@@ -9,8 +9,6 @@ import {
   type UpdateReservationRequest,
   type WalkInRequest,
   type PaginatedResponse,
-  type ConflictCheckResult,
-  type PacingCheckResult,
   type VenueSettings,
 } from "@mbe/types";
 import type { SoftLimit } from "@mbe/availability";
@@ -21,7 +19,7 @@ import { setVenueContext } from "../middleware/venue-context.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { getCurrentVenueId, runWithVenueContext } from "./venue-context-store.js";
 import { availabilityService } from "./availability.js";
-import { assertBookable, type GateRejection } from "./assert-bookable.js";
+import { assertBookable } from "./assert-bookable.js";
 import { NOT_BOOKED_STATUSES, venueLocalDateString } from "./slot-rules.js";
 import { bookSlot, type SlotConflict } from "./book-slot.js";
 import { toReservation, toTable } from "./serializers.js";
@@ -35,7 +33,8 @@ import {
   type EventState,
   type ReservationEventActor,
 } from "./reservation-events.js";
-import { isTableInVenue, loadTableFit, TABLE_NOT_IN_VENUE_DETAIL } from "./table-venue.js";
+import { isTableInVenue, loadTableFit } from "./table-venue.js";
+import { refused, type Refused } from "./booking-refusal.js";
 
 export { ReservationTransitionError };
 
@@ -45,11 +44,7 @@ const INVITE_RSVP_SELECT = {
 } as const;
 
 /** The result every write returns when its table belongs to another venue. */
-const TABLE_NOT_IN_VENUE = {
-  success: false,
-  error: TABLE_NOT_IN_VENUE_DETAIL,
-  tableNotInVenue: true,
-} as const;
+const TABLE_NOT_IN_VENUE = refused({ kind: "table_not_in_venue" });
 
 export interface ListReservationsOptions {
   page: number;
@@ -61,28 +56,19 @@ export interface ListReservationsOptions {
   guestId?: string;
 }
 
-export interface CreateReservationResult {
-  success: boolean;
-  reservation?: Reservation;
-  /**
-   * The table whose status was changed as part of creating the reservation.
-   * Set by {@link reservationService.createWalkIn} when it flips the table to
-   * OCCUPIED in the same transaction as the reservation insert, so the route
-   * can emit the `table:updated` SSE event only after the commit succeeds.
-   */
-  table?: Table;
-  error?: string;
-  conflict?: ConflictCheckResult;
-  pacing?: PacingCheckResult;
-  /** The requested table is missing or belongs to another venue (route answers 403). */
-  tableNotInVenue?: boolean;
-  /** The party does not fit the caller-named table (route answers 422). */
-  partyDoesNotFit?: boolean;
-  /** The walk-in's waitlist party is already seated or gone; nothing was written (route answers 409). */
-  waitlistEntryNotWaiting?: boolean;
-  /** The availability gate refused the slot (route answers 422 via `gateProblem`). */
-  rejection?: GateRejection;
-}
+export type CreateReservationResult =
+  | {
+      success: true;
+      reservation: Reservation;
+      /**
+       * The table whose status was changed as part of creating the reservation.
+       * Set by {@link reservationService.createWalkIn} when it flips the table to
+       * OCCUPIED in the same transaction as the reservation insert, so the route
+       * can emit the `table:updated` SSE event only after the commit succeeds.
+       */
+      table?: Table;
+    }
+  | Refused;
 
 /** Thrown inside the walk-in transaction so the reservation and table flip roll back (#9606). */
 class WaitlistEntryNotWaitingError extends Error {}
@@ -97,17 +83,7 @@ function isSlotMove(data: UpdateReservationRequest): boolean {
   );
 }
 
-export interface UpdateReservationResult {
-  success: boolean;
-  reservation?: Reservation;
-  error?: string;
-  conflict?: ConflictCheckResult;
-  capacityExceeded?: boolean;
-  /** The requested table is missing or belongs to another venue (route answers 403). */
-  tableNotInVenue?: boolean;
-  /** The availability gate refused the slot (route answers 422 via `gateProblem`). */
-  rejection?: GateRejection;
-}
+export type UpdateReservationResult = { success: true; reservation: Reservation } | Refused;
 
 /**
  * The columns that record a staff override. Only the limits the gate actually
@@ -118,16 +94,17 @@ function overrideColumns(override: { reason: string } | undefined, limits: strin
   return { overrideReason: override.reason.trim(), overrideLimits: limits };
 }
 
+const SLOT_CONFLICT = refused({
+  kind: "unavailable",
+  detail: "Time slot has a conflict with an existing reservation or hold",
+});
+
 /** A staff create or move that {@link bookSlot} refused: the gate's verdict, else a conflict. */
-function staffSlotFailure(conflict: SlotConflict) {
+function staffSlotFailure(conflict: SlotConflict): Refused {
   if (conflict.code === "NOT_BOOKABLE") {
-    return { success: false, error: conflict.message, rejection: conflict.rejection } as const;
+    return refused({ kind: "gate_rejected", rejection: conflict.rejection });
   }
-  return {
-    success: false,
-    error: "Time slot has a conflict with an existing reservation or hold",
-    conflict: { hasConflict: true },
-  } as const;
+  return SLOT_CONFLICT;
 }
 
 /**
@@ -361,14 +338,10 @@ export const reservationService = {
       });
 
       if (bookingError?.code === "PARTY_DOES_NOT_FIT") {
-        return { success: false, error: bookingError.message, partyDoesNotFit: true };
+        return refused({ kind: "party_does_not_fit", detail: bookingError.message });
       }
       if (bookingError?.code === "CONFLICT") {
-        return {
-          success: false,
-          error: "Time slot has a conflict with an existing reservation or hold",
-          conflict: { hasConflict: true },
-        };
+        return SLOT_CONFLICT;
       }
     }
 
@@ -613,7 +586,7 @@ export const reservationService = {
     });
 
     if (!existing) {
-      return { success: false, error: "Reservation not found" };
+      return refused({ kind: "reservation_not_found" });
     }
 
     // The move path below writes no status (no state-machine check, status CAS
@@ -621,17 +594,17 @@ export const reservationService = {
     // would persist the move and silently drop the status (#6882). Refuse it;
     // the caller sends the status change as its own PATCH.
     if (data.status !== undefined && isSlotMove(data)) {
-      return {
-        success: false,
-        error:
+      return refused({
+        kind: "invalid_request",
+        detail:
           "A status change cannot be combined with a table or time change; send them as separate requests",
-      };
+      });
     }
 
     // A cancelled (e.g. by a venue closure) or no-show booking holds no slot:
     // a time/table edit would resurrect its window under a dead status.
     if (isSlotMove(data) && NOT_BOOKED_STATUSES.includes(existing.status)) {
-      return { success: false, error: CHANGED_MEANWHILE, conflict: { hasConflict: true } };
+      return refused({ kind: "unavailable", detail: CHANGED_MEANWHILE });
     }
 
     // A move onto another venue's table is refused before the capacity and
@@ -656,14 +629,13 @@ export const reservationService = {
       const table = await loadTableFit(data.tableId ?? existing.tableId);
       if (table && !partyFitsTable(table, partySize)) {
         const ceiling = tableMaxCovers(table);
-        return {
-          success: false,
-          error:
+        return refused({
+          kind: "party_does_not_fit",
+          detail:
             partySize > ceiling
               ? `Party size ${partySize} exceeds table capacity of ${ceiling}`
               : `Party size ${partySize} is below the table minimum of ${table.minCovers}`,
-          capacityExceeded: true,
-        };
+        });
       }
     }
 
@@ -680,7 +652,7 @@ export const reservationService = {
     if (!needsGate) {
       const reservation = await this.update(id, data, actor);
       if (!reservation) {
-        return { success: false, error: "Failed to update reservation" };
+        return refused({ kind: "invalid_request", detail: "Failed to update reservation" });
       }
       return { success: true, reservation };
     }
@@ -719,11 +691,7 @@ export const reservationService = {
       });
 
       if (bookingError?.code === "CONFLICT") {
-        return {
-          success: false,
-          error: "Time slot has a conflict with an existing reservation or hold",
-          conflict: { hasConflict: true },
-        };
+        return SLOT_CONFLICT;
       }
     }
 
@@ -801,7 +769,7 @@ export const reservationService = {
 
     if (!result.value) {
       // The status/start CAS missed (or the row vanished): a closure or another edit got there first.
-      return { success: false, error: CHANGED_MEANWHILE, conflict: { hasConflict: true } };
+      return refused({ kind: "unavailable", detail: CHANGED_MEANWHILE });
     }
 
     return { success: true, reservation: toReservation(result.value) };
@@ -855,20 +823,13 @@ export const reservationService = {
     });
 
     if (bookingError?.code === "PARTY_DOES_NOT_FIT") {
-      return { success: false, error: bookingError.message, partyDoesNotFit: true };
+      return refused({ kind: "party_does_not_fit", detail: bookingError.message });
     }
     if (bookingError?.code === "CONFLICT") {
-      return {
-        success: false,
-        error: "Table is not available",
-        conflict: { hasConflict: true },
-      };
+      return refused({ kind: "unavailable", detail: "Table is not available" });
     }
     if (bookingError?.code === "PACING_EXCEEDED") {
-      return {
-        success: false,
-        error: bookingError.message,
-      };
+      return refused({ kind: "unavailable", detail: bookingError.message });
     }
 
     // Shares the same advisory lock key as confirmHold so a walk-in create and
@@ -961,17 +922,10 @@ export const reservationService = {
     });
 
     if (!result) {
-      return {
-        success: false,
-        error: "Waitlist party is no longer waiting",
-        waitlistEntryNotWaiting: true,
-      };
+      return refused({ kind: "waitlist_party_not_waiting" });
     }
     if (!result.ok) {
-      return {
-        success: false,
-        error: "Table is not available",
-      };
+      return refused({ kind: "unavailable", detail: "Table is not available" });
     }
 
     return {

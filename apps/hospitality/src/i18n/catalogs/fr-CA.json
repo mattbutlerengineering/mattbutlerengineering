@@ -873,7 +873,10 @@
         "holdReleased": "Table libérée",
         "holdConfirmed": "Mise de côté confirmée en réservation",
         "tableUpdated": "Statut de la table modifié",
-        "floorPlanCreated": "Plan de salle créé"
+        "floorPlanCreated": "Plan de salle créé",
+        "guestLapsing": "Clients à reconquérir mis à jour",
+        "tableStatusChanged": "Statut de la place mis à jour",
+        "guestSignal": "Mise à jour du client reçue"
       }
     },
     "lapsing": {

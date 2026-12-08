@@ -1,0 +1,56 @@
+/**
+ * Why a booking write (staff create, update, walk-in, hold create, hold
+ * confirm) refused. Services say what happened; `routes/booking-refusal.ts`
+ * decides the HTTP answer.
+ */
+import type { GateRejection } from "./assert-bookable.js";
+import { TABLE_NOT_IN_VENUE_DETAIL } from "./table-venue.js";
+
+export type BookingRefusal =
+  /** The request itself cannot be applied. */
+  | { kind: "invalid_request"; detail: string }
+  /** The slot or table cannot be had (conflict, pacing, window, nothing free). */
+  | { kind: "unavailable"; detail: string }
+  | { kind: "party_does_not_fit"; detail: string }
+  /** The availability gate refused the slot. */
+  | { kind: "gate_rejected"; rejection: GateRejection }
+  | { kind: "table_not_in_venue" }
+  | { kind: "venue_not_found" }
+  | { kind: "reservation_not_found" }
+  | { kind: "waitlist_party_not_waiting" }
+  | { kind: "hold_not_found" }
+  | { kind: "hold_session_mismatch" }
+  | { kind: "hold_expired" }
+  | { kind: "member_required" }
+  | { kind: "member_cap_reached" }
+  | { kind: "member_suspended" };
+
+/** The failure arm every booking-write result shares. */
+export interface Refused {
+  success: false;
+  refusal: BookingRefusal;
+}
+
+export function refused(refusal: BookingRefusal): Refused {
+  return { success: false, refusal };
+}
+
+type FixedKind = Exclude<BookingRefusal, { detail: string } | { kind: "gate_rejected" }>["kind"];
+
+const FIXED_DETAIL: Record<FixedKind, string> = {
+  table_not_in_venue: TABLE_NOT_IN_VENUE_DETAIL,
+  venue_not_found: "Venue not found",
+  reservation_not_found: "Reservation not found",
+  waitlist_party_not_waiting: "Waitlist party is no longer waiting",
+  hold_not_found: "Hold not found",
+  hold_session_mismatch: "Session ID does not match the hold",
+  hold_expired: "Hold has expired",
+  member_required: "A valid member link for this email is required to book this time",
+  member_cap_reached: "This member has reached the weekly limit for early bookings",
+  member_suspended: "Early booking is paused for this member; please book in the public window",
+};
+
+/** The sentence for a refusal. A gate rejection is worded by `gateProblem` instead. */
+export function refusalDetail(refusal: Exclude<BookingRefusal, { kind: "gate_rejected" }>): string {
+  return "detail" in refusal ? refusal.detail : FIXED_DETAIL[refusal.kind];
+}

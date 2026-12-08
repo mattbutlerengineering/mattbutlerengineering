@@ -51,6 +51,7 @@ import {
   type ScopeFields,
 } from "../components/availability/availability-scope-test-helpers.js";
 import { AvailabilityHoursPage } from "./AvailabilityHoursPage.js";
+import { tabCloseAsks } from "../components/availability/draft-leave-testing.js";
 
 const TODAY = "2026-10-25"; // a Sunday
 
@@ -433,6 +434,33 @@ describe("AvailabilityHoursPage", () => {
       expect(
         follows(screen.getByTestId("editor-save-bar"), screen.getByTestId("draft-notes"))
       ).toBe(true);
+    });
+  });
+
+  describe("Back and tab close with a draft", () => {
+    const drafts = [
+      {
+        name: "the regular hours editor",
+        scope: () => scopeOf(),
+        edit: () => fireEvent.click(lunchMonday()),
+      },
+      {
+        name: "first setup",
+        scope: () => scopeOf({ state: EMPTY }),
+        edit: () => fireEvent.click(screen.getByRole("button", { name: "Weekdays" })),
+      },
+    ];
+
+    it.each(drafts)("$name asks before both", async ({ scope, edit }) => {
+      const { router } = renderPage(scope());
+      expect(tabCloseAsks()).toBe(false);
+      edit();
+      expect(tabCloseAsks()).toBe(true);
+      await act(() => router.navigate(-1));
+      expect(
+        screen.getByRole("alertdialog", { name: "Discard your changes?" })
+      ).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/availability/hours");
     });
   });
 });

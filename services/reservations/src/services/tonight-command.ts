@@ -417,6 +417,3 @@ export async function endTonight(
   if (saved.kind !== "saved") return saved;
   return { kind: "ended", result: { version: saved.version, changeId: saved.changeId } };
 }
-
-/** The store as a domain-service record, for the `buildApp({ services })` seam. */
-export const tonightCommandService = { set: setTonight, end: endTonight };

@@ -54,8 +54,41 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Without these two steps the job compiled gen's whole workspace closure
+      # from cold on every run, and the `workflow_run` trigger starts one after
+      # every successful `Deploy Static Sites` on main: the step measured p50
+      # 37s over n=266 executions in 8 days, 21.9 runner-min a day. The key is
+      # ci.yml's, so the prefix fallback reads whatever entry the lockfile last
+      # produced — on the push and `workflow_dispatch` arms no sha-exact entry
+      # need exist. Measured locally: the gen closure costs 21.2s cold and 0.1s
+      # replayed. Pinned by scripts/__tests__/pulumi-up-turbo-cache.test.mjs.
+      # Refs #10009.
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+
+      - name: Restore turbo local cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
+
+      # `^...` is the closure WITHOUT gen, and the split is the whole safety
+      # argument. `infrastructure/pulumi/index.ts` uploads `apps/gen/dist` as
+      # the Worker's assets, and `@mbe/gen#build`'s turbo inputs cover neither
+      # `apps/gen/index.html` nor `apps/gen/public/**`, which vite copies into
+      # `dist` — so a replayed app task would deploy a bundle without the
+      # commit's change, to PRODUCTION. The closure carries no VITE_* value, so
+      # its entry is the one ci.yml and deploy-static.yml already produced.
+      # `deploy-static.yml`, `preview-deploy.yml`, `rialto-web-e2e.yml`,
+      # `e2e.yml` and `apps-visual.yml` all record the same split.
+      - name: Build the app's workspace closure
+        run: pnpm build --filter '@mbe/gen^...'
+
       - name: Build gen app (Pulumi uploads assets from dist/)
-        run: pnpm build --filter=@mbe/gen
+        run: pnpm --dir apps/gen build
         env:
           VITE_AUTH_AUTHORITY: ${{ secrets.VITE_AUTH_AUTHORITY || 'https://dev-ytbgmz5ls3wh4xdx.us.auth0.com' }}
           VITE_AUTH_CLIENT_ID: ${{ secrets.AUTH0_GEN_CLIENT_ID }}

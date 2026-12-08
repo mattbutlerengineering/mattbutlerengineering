@@ -76,10 +76,9 @@ type DynamicTransactionClient = Record<string, DynamicDelegate> & {
  * reasons: (1) `setVenueContext` itself calls `$executeRaw` on whatever
  * client it's given — wrapping `$executeRaw` here would recurse into this
  * same wrapper; (2) an explicit `prisma.$transaction(async (tx) => ...)`
- * call site already manages its own transaction boundary and must call
- * `setVenueContext(tx, ...)` itself — a handful of existing call sites do
- * this explicitly (`reservation.ts`, `floor-plan.ts`, `book-slot.ts`,
- * `waitlist.ts`), since they bypass this per-call auto-wrap by construction.
+ * call site already manages its own transaction boundary, so it bypasses this
+ * per-call auto-wrap by construction: open it with `inVenueTransaction`
+ * (`in-venue-transaction.ts`), which sets the venue context first.
  *
  * Only actually scopes anything when `getCurrentVenueId()` resolves to a
  * real id; a `null`/missing venue id (no request context, e.g. a background
