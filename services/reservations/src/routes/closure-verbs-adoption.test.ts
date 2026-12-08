@@ -14,12 +14,16 @@ const routesDir = dirname(fileURLToPath(import.meta.url));
 
 const FROM_RE =
   /\b(?:import|export)\b([^;'"]*?)\bfrom\s*["'][^"']*\/(?:closure|tonight)-command\.js["']/g;
+// Strings are matched too, and kept, so a `/*` inside one never opens a comment.
+const STRING_OR_COMMENT_RE =
+  /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/.*/g;
 const DYNAMIC_RE = /\bimport\s*\(\s*["'][^"']*\/(?:closure|tonight)-command\.js["']\s*\)/g;
 
 /** The ways a source file reaches a raw transaction at value level. */
 function rawCommitImports(source: string): string[] {
   const found: string[] = [];
-  for (const match of source.matchAll(FROM_RE)) {
+  const code = source.replace(STRING_OR_COMMENT_RE, "$1 ");
+  for (const match of code.matchAll(FROM_RE)) {
     const clause = (match[1] ?? "").trim();
     if (/^type\b/.test(clause)) continue; // `import type { ... }`
     if (clause.includes("*")) found.push("*");
@@ -29,8 +33,8 @@ function rawCommitImports(source: string): string[] {
     }
   }
   // `typeof import("...")` is a type; any other dynamic import hands over every export.
-  for (const match of source.matchAll(DYNAMIC_RE)) {
-    if (!/typeof\s+$/.test(source.slice(0, match.index))) found.push("import()");
+  for (const match of code.matchAll(DYNAMIC_RE)) {
+    if (!/typeof\s+$/.test(code.slice(0, match.index))) found.push("import()");
   }
   return found;
 }
@@ -45,6 +49,18 @@ describe("rawCommitImports", () => {
     [`import * as commands from "../services/tonight-command.js";`, ["*"]],
     [`export * from "../services/closure-command.js";`, ["*"]],
     [`const c = await import("../services/closure-command.js");`, ["import()"]],
+    [
+      `import {\n  // the single one\n  createClosure,\n  /* tonight */ setTonight,\n} from "../services/closure-command.js";`,
+      ["createClosure", "setTonight"],
+    ],
+    [
+      `import {\n  // don't batch; yet\n  reopenClosure, // "one"\n} from "../services/closure-command.js";`,
+      ["reopenClosure"],
+    ],
+    [
+      `const url = "/api/*";\nimport { setTonight } from "../services/tonight-command.js"; /* x */`,
+      ["setTonight"],
+    ],
   ])("flags %s", (source, expected) => {
     expect(rawCommitImports(source)).toEqual(expected);
   });
@@ -54,6 +70,7 @@ describe("rawCommitImports", () => {
     `import { type setTonight, endTonight } from "../services/tonight-command.js";`,
     `type Create = typeof import("../services/closure-command.js");`,
     `import { moveTarget } from "../services/closure-command-plan.js";`,
+    `import { /* not createClosure, */ endTonight } from "../services/tonight-command.js";`,
   ])("allows %s", (source) => {
     expect(rawCommitImports(source)).toEqual([]);
   });
