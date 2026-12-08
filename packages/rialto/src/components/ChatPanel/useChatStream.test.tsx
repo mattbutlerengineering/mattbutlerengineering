@@ -1206,6 +1206,55 @@ describe("useChatStream", () => {
       expect(sessionStorage.getItem(KEY)).toBeNull();
     });
 
+    const proposal = {
+      type: "action_request",
+      actionId: "w1",
+      toolName: "seat_walk_in",
+      toolInput: { partySize: 2 },
+    };
+    const panel = () => renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+    const UNCONFIRMED = "Couldn’t confirm the save. Check before trying again.";
+
+    it("does not restore a write confirmed but still streaming as cancelled", async () => {
+      const write = heldStream([]);
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([proposal]))
+        .mockReturnValueOnce(write.stream);
+      const first = panel();
+      await act(async () => {
+        await first.result.current.send("walk-in for 2");
+      });
+      await act(async () => {
+        void first.result.current.confirmAction();
+        await tick();
+      });
+      first.unmount();
+
+      expect(panel().result.current.messages.at(-1)?.note).toBe(UNCONFIRMED);
+      await act(async () => {
+        write.end();
+        await tick();
+      });
+    });
+
+    it("does not restore a confirmed write that was never reported saved as cancelled", async () => {
+      const fields = [{ field: "partySize", kind: "number", label: "Party size", value: 2 }];
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([{ ...proposal, fields }]))
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Hmm." }]));
+      const first = panel();
+      await act(async () => {
+        await first.result.current.send("walk-in for 2");
+      });
+      await act(async () => {
+        await first.result.current.confirmAction("w1");
+      });
+      first.unmount();
+
+      const notes = panel().result.current.messages.map((m) => m.note);
+      expect(notes.filter(Boolean)).toEqual([UNCONFIRMED]);
+    });
+
     it("stores nothing without a storageKey", async () => {
       vi.mocked(streamNDJSON).mockReturnValueOnce(mockStream([{ type: "text", content: "ok" }]));
       const { result } = renderHook(() => useChatStream(createMockProps()));

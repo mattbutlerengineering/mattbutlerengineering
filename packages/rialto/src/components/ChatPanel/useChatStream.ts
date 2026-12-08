@@ -11,6 +11,7 @@ import {
   abandonNote,
   addPending,
   isAlreadyPending,
+  pendingMarks,
   removePending,
   replacePending,
   withFormError,
@@ -159,18 +160,21 @@ export function useChatStream({
 }: UseChatStreamOptions): UseChatStreamReturn {
   const { messages: t } = useRialtoLocale();
   const [stored] = useState(() => (storageKey ? loadConversation(storageKey) : null));
-  // After a reload the cards are gone: say on each reply that proposed a write that it
-  // was cancelled. Another mounted chat still shows them, so leave those replies alone.
-  const [reloadedPending] = useState(() =>
-    storageKey && stored?.pending?.length && !hasLiveChat(storageKey) ? stored.pending : null
-  );
+  // After a reload the cards are gone: say on each reply that proposed a write how it was
+  // left. Another mounted chat still shows them, so leave those replies alone.
+  const [reloadedNotes] = useState(() => {
+    if (!storageKey || hasLiveChat(storageKey)) return null;
+    const notes = [
+      ...(stored?.pending ?? []).map((at) => ({ at, note: t.actionCancelled })),
+      ...(stored?.unconfirmed ?? []).map((at) => ({ at, note: t.actionNotSaved })),
+    ];
+    return notes.length > 0 ? notes : null;
+  });
   const [messages, setMessages] = useState<ChatMessage[]>(() =>
-    reloadedPending
-      ? reloadedPending.reduce(
-          (list, at) => withNoteOnReply(list, at, t.actionCancelled),
-          stored?.messages ?? []
-        )
-      : (stored?.messages ?? [])
+    (reloadedNotes ?? []).reduce(
+      (list, { at, note }) => withNoteOnReply(list, at, note),
+      stored?.messages ?? []
+    )
   );
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -193,11 +197,14 @@ export function useChatStream({
   const [storeSource] = useState(() => ({}));
   // The messages last read from the store: saving them again would only echo.
   // Null after a reload that added notes, so the effect below keeps them.
-  const syncedRef = useRef<ChatMessage[] | null>(
-    reloadedPending ? null : (stored?.messages ?? null)
-  );
+  const syncedRef = useRef<ChatMessage[] | null>(reloadedNotes ? null : (stored?.messages ?? null));
   const ownsPendingRef = useRef(false);
-  const syncedPendingRef = useRef(reloadedPending ? "" : (stored?.pending ?? []).join());
+  const syncedPendingRef = useRef(
+    JSON.stringify({
+      pending: (!reloadedNotes && stored?.pending) || [],
+      unconfirmed: (!reloadedNotes && stored?.unconfirmed) || [],
+    })
+  );
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const getAccessTokenRef = useRef(getAccessToken);
@@ -237,8 +244,8 @@ export function useChatStream({
     if (!storageKey || isStreaming) return;
     const settled = messages.slice(0, messages.map((m) => m.role).lastIndexOf("assistant") + 1);
     if (settled.length === 0) return;
-    const pending = [...new Set(entries.map((e) => e.at))].filter((at) => at < settled.length);
-    const pendingKey = pending.join();
+    const marks = pendingMarks(entries, settled.length);
+    const pendingKey = JSON.stringify(marks);
     const messagesChanged = messages !== syncedRef.current;
     // A chat that has held no proposal leaves the marks to the chat that does.
     if (entries.length > 0) ownsPendingRef.current = true;
@@ -248,7 +255,7 @@ export function useChatStream({
     syncedPendingRef.current = pendingKey;
     saveConversation(
       storageKey,
-      { conversationId, messages: settled, pending },
+      { conversationId, messages: settled, ...marks },
       storeSource,
       messagesChanged
     );
@@ -614,6 +621,16 @@ export function useChatStream({
       );
 
       const currentMsgs = messagesRef.current;
+      // The write may run from here on: a reload mid-reply must not read it as cancelled.
+      const kept = storageKey ? loadConversation(storageKey) : null;
+      if (storageKey && kept) {
+        const others = removePending(entriesRef.current, confirmed.actionId);
+        const marks = pendingMarks(
+          [...others, { ...entry, attempted: confirmed }],
+          kept.messages.length
+        );
+        saveConversation(storageKey, { ...kept, ...marks }, storeSource, false);
+      }
       await streamRequest(
         {
           ...entry.context,
@@ -626,7 +643,7 @@ export function useChatStream({
         confirmed.fields ? watchSave(entry, confirmed, currentMsgs.length) : undefined
       );
     },
-    [streamRequest, watchSave]
+    [streamRequest, watchSave, storageKey, storeSource]
   );
 
   const cancelAction = useCallback(
