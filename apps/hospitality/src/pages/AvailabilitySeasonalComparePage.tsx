@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { Skeleton, Text } from "@mattbutlerengineering/rialto";
@@ -6,11 +6,8 @@ import { availabilityPath } from "../components/availability/availability-addres
 import { CompareServices } from "../components/availability/CompareServices.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
-import { useAvailabilityConfig } from "../hooks/useAvailability.js";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
-import { describeApiError } from "../lib/describe-api-error.js";
-import { currentServiceDate } from "../utils/current-service-date.js";
 import styles from "./AvailabilitySeasonalListPage.module.css";
 
 /**
@@ -24,16 +21,11 @@ export function AvailabilitySeasonalComparePage() {
   const navigate = useNavigate();
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
-  const config = useAvailabilityConfig({ venueId: scope.venueId });
-  const refreshError = config.data && config.error ? describeApiError(config.error).detail : null;
-  const { venueId, state, load, loadError, refresh, today, timezone } = scope;
-  const serviceDate = useMemo(
-    () => (state ? currentServiceDate(state.config, timezone, new Date()) : today),
-    [state, timezone, today]
-  );
+  const { venueId, state, serviceDate, load, loadError, refreshError } = scope;
+  const { refresh, today, timezone } = scope;
 
   let body;
-  if (!venueId) {
+  if (load === "noVenue") {
     body = (
       <Text variant="body" color="secondary">
         {t("availability.noVenue")}
@@ -47,7 +39,7 @@ export function AvailabilitySeasonalComparePage() {
         onRetry={refresh}
       />
     );
-  } else if (state === null) {
+  } else if (load === "loading") {
     body = (
       <div role="status" aria-label={t("availabilityHub.seasonalEditor.loading")}>
         <Skeleton variant="text" lines={4} />

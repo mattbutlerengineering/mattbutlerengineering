@@ -13,10 +13,8 @@ import { SeasonalHoursEditor } from "../components/availability/SeasonalHoursEdi
 import type { ScheduleEditorMode } from "../components/availability/use-schedule-editor.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
-import { useAvailabilityConfig } from "../hooks/useAvailability.js";
 import { useAvailabilityScope, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
-import { describeApiError } from "../lib/describe-api-error.js";
 import styles from "./AvailabilitySeasonalListPage.module.css";
 
 interface Opening {
@@ -64,8 +62,6 @@ export function AvailabilitySeasonalEditorPage() {
   const list = availabilityPath({ view: "seasonal", ...(from && { from }) });
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
-  const config = useAvailabilityConfig({ venueId: scope.venueId });
-  const refreshError = config.data && config.error ? describeApiError(config.error).detail : null;
   const copy = readSeasonalCopy(location);
   const scheduleKey = `${scope.venueId}:${scheduleId ?? copy ?? "new"}`;
   const found = scope.state ? openingFor(scope.state, scheduleId, copy) : null;
@@ -86,13 +82,7 @@ export function AvailabilitySeasonalEditorPage() {
   return (
     <div className={styles.page}>
       <PageHeader title={title} />
-      <EditorBody
-        scope={scope}
-        opening={opening}
-        list={list}
-        scheduleKey={scheduleKey}
-        refreshError={refreshError}
-      />
+      <EditorBody scope={scope} opening={opening} list={list} scheduleKey={scheduleKey} />
     </div>
   );
 }
@@ -104,15 +94,15 @@ interface BodyProps {
   readonly opening: Opening | null;
   readonly list: string;
   readonly scheduleKey: string;
-  readonly refreshError: string | null;
 }
 
 /** Below the header: no venue, the load failure, loading, a set that is gone, or the form. */
-function EditorBody({ scope, opening, list, scheduleKey, refreshError }: BodyProps) {
+function EditorBody({ scope, opening, list, scheduleKey }: BodyProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { venueId, state, load, loadError, refresh, today, timezone, offerUndo } = scope;
-  if (!venueId) {
+  const { venueId, state, load, loadError, refreshError } = scope;
+  const { refresh, today, timezone, offerUndo } = scope;
+  if (load === "noVenue") {
     return (
       <Text variant="body" color="secondary">
         {t("availability.noVenue")}
@@ -128,7 +118,7 @@ function EditorBody({ scope, opening, list, scheduleKey, refreshError }: BodyPro
       />
     );
   }
-  if (state === null) {
+  if (load === "loading") {
     return (
       <div role="status" aria-label={t("availabilityHub.seasonalEditor.loading")}>
         <Skeleton variant="text" lines={4} />

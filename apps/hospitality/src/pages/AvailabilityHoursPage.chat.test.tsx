@@ -17,7 +17,6 @@ vi.mock("../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: (
 vi.mock("../hooks/useAvailability.js", () => ({
   useSaveAvailabilityConfig: () => ({ mutateAsync: save, isPending: false }),
   useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn() }),
-  useAvailabilityConfig: () => ({ data: undefined, error: null }),
 }));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({
@@ -48,6 +47,10 @@ import { takeHubReturnRow } from "../components/availability/hub-return-focus.js
 import { demoDraft } from "../components/availability/quick-setup-demo.fixture.js";
 import { draftToConfig } from "../components/availability/quick-setup-draft.js";
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import {
+  testScope,
+  type ScopeFields,
+} from "../components/availability/availability-scope-test-helpers.js";
 import { AvailabilityHoursPage } from "./AvailabilityHoursPage.js";
 
 const TODAY = "2026-10-25"; // a Sunday
@@ -65,8 +68,8 @@ const stateOf = (config: AvailabilityConfig, version = 7): AvailabilityConfigSta
 
 const offerUndo = vi.fn();
 
-function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
-  return {
+function scopeOf(rest: Partial<ScopeFields> = {}): AvailabilityScope {
+  return testScope({
     venueId: "venue-1",
     timezone: "America/Los_Angeles",
     today: TODAY,
@@ -80,7 +83,7 @@ function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
     openClose: vi.fn(),
     openPause: vi.fn(),
     ...rest,
-  };
+  });
 }
 
 type Entry = string | { pathname: string; search?: string; state?: unknown };
@@ -118,8 +121,8 @@ function renderPage(scope: AvailabilityScope, entry: Entry = "/availability/hour
       <RouterProvider router={router} />
     </main>
   );
-  const update = (next: Partial<AvailabilityScope>) => {
-    store.scope = { ...store.scope, ...next };
+  const update = (next: Partial<ScopeFields>) => {
+    store.scope = testScope({ ...store.scope, ...next });
     store.listeners.forEach((listener) => listener());
   };
   return { router, update };

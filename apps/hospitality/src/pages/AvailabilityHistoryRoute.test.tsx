@@ -8,6 +8,7 @@ import type { AvailabilityChangeEntry, AvailabilityConfigState } from "@mbe/type
 import { AvailabilityHistoryRoute } from "../components/availability/AvailabilityHistoryRoute.js";
 import { TODAY, venue } from "../components/availability/hub/hub-rows-test-helpers.js";
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import { testScope } from "../components/availability/availability-scope-test-helpers.js";
 import { AvailabilityHubPage } from "./AvailabilityHubPage.js";
 
 /**
@@ -61,21 +62,22 @@ const ENTRY: AvailabilityChangeEntry = {
   revertible: true,
 };
 
-const scope = (): AvailabilityScope => ({
-  venueId: "venue-1",
-  timezone: "America/Los_Angeles",
-  today: TODAY,
-  state: { config: venue(), version: 7, source: "rows" } as AvailabilityConfigState,
-  load: "ready",
-  loadError: null,
-  // While the role is read the scope says `isManager: false` too (useAvailabilityScope).
-  isManager: role.isManager && !role.pending,
-  rolePending: role.pending,
-  refresh: vi.fn(),
-  offerUndo: vi.fn(),
-  openClose: vi.fn(),
-  openPause: vi.fn(),
-});
+const scope = (): AvailabilityScope =>
+  testScope({
+    venueId: "venue-1",
+    timezone: "America/Los_Angeles",
+    today: TODAY,
+    state: { config: venue(), version: 7, source: "rows" } as AvailabilityConfigState,
+    load: "ready",
+    loadError: null,
+    // While the role is read the scope says `isManager: false` too (useAvailabilityScope).
+    isManager: role.isManager && !role.pending,
+    rolePending: role.pending,
+    refresh: vi.fn(),
+    offerUndo: vi.fn(),
+    openClose: vi.fn(),
+    openPause: vi.fn(),
+  });
 
 /** `/setup`, then `url`: the hub, the History route and the calendar as siblings, as in `main.tsx`. */
 function renderAt(url: string) {

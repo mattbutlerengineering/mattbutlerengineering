@@ -13,6 +13,10 @@ import {
 } from "../components/availability/hub/hub-rows-test-helpers.js";
 import { focusHubRowOnReturn } from "../components/availability/hub-return-focus.js";
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import {
+  testScope,
+  type ScopeFields,
+} from "../components/availability/availability-scope-test-helpers.js";
 import type { VenueReadiness } from "../hooks/useVenueReadiness.js";
 import { AvailabilityHubPage } from "./AvailabilityHubPage.js";
 
@@ -73,8 +77,8 @@ const stateOf = (
   source: AvailabilityConfigState["source"] = "rows"
 ): AvailabilityConfigState => ({ config, version: 1, source }) as AvailabilityConfigState;
 
-function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
-  return {
+function scopeOf(rest: Partial<ScopeFields> = {}): AvailabilityScope {
+  return testScope({
     venueId: "venue-1",
     timezone: "America/Los_Angeles",
     today: TODAY,
@@ -88,7 +92,7 @@ function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
     openClose,
     openPause,
     ...rest,
-  };
+  });
 }
 
 const openClose = vi.fn();

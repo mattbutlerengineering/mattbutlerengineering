@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Button, Card, ConfirmDialog, Skeleton, Text } from "@mattbutlerengineering/rialto";
@@ -22,7 +22,6 @@ import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useAvailabilityScope, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
-import { currentServiceDate } from "../utils/current-service-date.js";
 import styles from "./AvailabilitySeasonalListPage.module.css";
 
 type Target = Parameters<typeof availabilityPath>[0];
@@ -69,8 +68,8 @@ interface BodyProps {
 /** Below the header: no venue, the load failure, loading, or the list. */
 function SeasonalBody({ scope, address }: BodyProps) {
   const { t } = useTranslation();
-  const { venueId, state, load, loadError, refresh } = scope;
-  if (!venueId) {
+  const { venueId, state, serviceDate, load, loadError, refresh } = scope;
+  if (load === "noVenue") {
     return (
       <Text variant="body" color="secondary">
         {t("availability.noVenue")}
@@ -86,32 +85,37 @@ function SeasonalBody({ scope, address }: BodyProps) {
       />
     );
   }
-  if (state === null) {
+  if (load === "loading") {
     return (
       <div role="status" aria-label={t("availabilityHub.seasonal.loading")}>
         <Skeleton variant="text" lines={4} />
       </div>
     );
   }
-  return <SeasonalList venueId={venueId} state={state} scope={scope} address={address} />;
+  return (
+    <SeasonalList
+      venueId={venueId}
+      state={state}
+      serviceDate={serviceDate}
+      scope={scope}
+      address={address}
+    />
+  );
 }
 
 interface ListProps extends BodyProps {
   readonly venueId: string;
   readonly state: AvailabilityConfigState;
+  readonly serviceDate: string;
 }
 
-function SeasonalList({ venueId, state, scope, address }: ListProps) {
+function SeasonalList({ venueId, state, serviceDate, scope, address }: ListProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { config } = state;
   const usage = useUsageText(config);
   const saver = useScheduleSave();
   const [deleting, setDeleting] = useState<Schedule | null>(null);
-  const serviceDate = useMemo(
-    () => currentServiceDate(config, scope.timezone, new Date()),
-    [config, scope.timezone]
-  );
   const sets = visibleSchedules(config, serviceDate).filter((s) => !s.isRegular);
   const canCompare = compareServiceOptions(config, serviceDate).length > 0;
 

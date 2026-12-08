@@ -32,6 +32,10 @@ vi.mock("../contexts/VenueContext.js", () => ({
 }));
 
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import {
+  testScope,
+  type ScopeFields,
+} from "../components/availability/availability-scope-test-helpers.js";
 import { AvailabilityExplainPage } from "./AvailabilityExplainPage.js";
 
 const day = resolveFixtureDay();
@@ -72,8 +76,8 @@ const RESULT: DayTraceResult = {
   ],
 } as DayTraceResult;
 
-function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
-  return {
+function scopeOf(rest: Partial<ScopeFields> = {}): AvailabilityScope {
+  return testScope({
     venueId: "venue-1",
     timezone: "America/Los_Angeles",
     today: "2026-11-27",
@@ -87,7 +91,7 @@ function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
     openClose: vi.fn(),
     openPause: vi.fn(),
     ...rest,
-  };
+  });
 }
 
 function renderPage(

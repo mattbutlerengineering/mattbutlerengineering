@@ -13,6 +13,7 @@ vi.mock("@mbe/auth/react", () => ({
 }));
 import { TODAY, venue } from "../components/availability/hub/hub-rows-test-helpers.js";
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import { testScope } from "../components/availability/availability-scope-test-helpers.js";
 import { AvailabilityHubPage } from "./AvailabilityHubPage.js";
 
 /**
@@ -45,7 +46,7 @@ vi.mock("../hooks/useVenueReadiness.js", () => ({
   useVenueReadiness: () => ({ status: "operational", completedSteps: [], nextStep: null }),
 }));
 
-const scope: AvailabilityScope = {
+const scope: AvailabilityScope = testScope({
   venueId: "venue-1",
   timezone: "America/Los_Angeles",
   today: TODAY,
@@ -58,7 +59,7 @@ const scope: AvailabilityScope = {
   offerUndo: vi.fn(),
   openClose: vi.fn(),
   openPause: vi.fn(),
-};
+});
 
 /** `/setup`, then `url`: the hub and the drawer route as siblings, as in `main.tsx`. */
 function renderAt(url: string) {

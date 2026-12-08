@@ -54,6 +54,10 @@ vi.mock("../contexts/VenueContext.js", () => ({
 }));
 
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import {
+  testScope,
+  type ScopeFields,
+} from "../components/availability/availability-scope-test-helpers.js";
 import { rule, TODAY, venue } from "../components/availability/hub/hub-rows-test-helpers.js";
 import { AvailabilityClosuresPage } from "./AvailabilityClosuresPage.js";
 
@@ -98,8 +102,8 @@ const stateOf = (config: AvailabilityConfig) => ({ config, version: 7, source: "
 const refresh = vi.fn();
 const offerUndo = vi.fn();
 
-function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
-  return {
+function scopeOf(rest: Partial<ScopeFields> = {}): AvailabilityScope {
+  return testScope({
     venueId: "venue-1",
     timezone: "America/Los_Angeles",
     today: TODAY,
@@ -113,7 +117,7 @@ function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
     openClose: vi.fn(),
     openPause: vi.fn(),
     ...rest,
-  };
+  });
 }
 
 function renderPage(scope: AvailabilityScope) {

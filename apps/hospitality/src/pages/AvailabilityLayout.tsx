@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { Outlet, useLocation } from "react-router";
 import { AvailabilityDialogHost } from "../components/availability/AvailabilityDialogHost.js";
 import { StrandedRevertDialog } from "../components/availability/StrandedRevertDialog.js";
@@ -13,14 +14,22 @@ import { useVenue } from "../contexts/VenueContext.js";
 import { useAvailabilityConfig } from "../hooks/useAvailability.js";
 import { useFloorPlans } from "../hooks/useFloorPlans.js";
 import { useAvailabilityDialogs } from "../hooks/useAvailabilityDialogs.js";
-import { availabilityLoad, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import { availabilityRead, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useAvailabilityUndo } from "../hooks/useAvailabilityUndo.js";
 import { useManagerAccess } from "../hooks/useIsManager.js";
 import { useNow } from "../hooks/useNow.js";
-import { describeApiError } from "../lib/describe-api-error.js";
 import { currentServiceDate } from "../utils/current-service-date.js";
 import { venueDate } from "../utils/service-day.js";
 import styles from "./AvailabilityLayout.module.css";
+
+/**
+ * Mounting an observer is what refetches a stale config (window focus does not here). Keyed by
+ * screen, so opening one does, without each page reading the config again.
+ */
+function ReadOnOpen({ venueId }: { readonly venueId: string | null }) {
+  useAvailabilityConfig({ venueId });
+  return null;
+}
 
 /**
  * The parent of every Availability route: it reads what the children share, once, and hands it
@@ -34,6 +43,7 @@ import styles from "./AvailabilityLayout.module.css";
  * `rolePending`) and each child words it.
  */
 export function AvailabilityLayout() {
+  const { t } = useTranslation();
   const { selectedVenueId, selectedVenue } = useVenue();
   const timezone = selectedVenue?.ianaTimezone ?? "";
   const now = useNow();
@@ -42,9 +52,21 @@ export function AvailabilityLayout() {
   const { isManager, isPending: rolePending } = useManagerAccess();
   const { refetch } = config;
   const offer = useAvailabilityUndo();
-  const state = config.data ?? null;
-  const load = availabilityLoad(state, config.error != null);
-  const loadError = state === null && config.error ? describeApiError(config.error).detail : null;
+  // A string, so the scope keeps one identity while the clock moves within a service date. After
+  // midnight on an overnight venue last night is still running (#8688), as on the map.
+  const serviceDate =
+    config.data && timezone ? currentServiceDate(config.data.config, timezone, now) : today;
+  const read = useMemo(
+    () =>
+      availabilityRead({
+        venueId: selectedVenueId,
+        data: config.data,
+        error: config.error,
+        serviceDate,
+        t,
+      }),
+    [selectedVenueId, config.data, config.error, serviceDate, t]
+  );
 
   // `refresh` and `offerUndo` keep one identity for the life of the layout, so a child can list
   // them (or the scope) as a dependency. They read what the hooks returned on the latest render.
@@ -64,19 +86,17 @@ export function AvailabilityLayout() {
   const location = useLocation();
   const subnav = useSubnavSlot();
   const floorPlans = useFloorPlans({ venueId: selectedVenueId });
-  const railConfig = state?.config ?? null;
+  const railConfig = read.state?.config ?? null;
   const rail = useMemo(
     () =>
       buildAvailabilityRail({
         config: railConfig,
-        // A regular week replaced before this is not listed; after midnight on an overnight venue
-        // last night's week still runs (#8688), as on the Availability map. With no venue there is
-        // no time zone to read it in, and no config either.
-        serviceDate: railConfig && timezone ? currentServiceDate(railConfig, timezone, now) : today,
+        // A regular week replaced before this service date is not listed.
+        serviceDate,
         floorPlans: floorPlans.data ?? null,
         isManager,
       }),
-    [railConfig, timezone, now, today, floorPlans.data, isManager]
+    [railConfig, serviceDate, floorPlans.data, isManager]
   );
   const selectedId = selectedRailId(rail, location);
   const dialogs = useAvailabilityDialogs();
@@ -84,12 +104,9 @@ export function AvailabilityLayout() {
 
   const scope = useMemo<AvailabilityScope>(
     () => ({
-      venueId: selectedVenueId,
+      ...read,
       timezone,
       today,
-      state,
-      load,
-      loadError,
       isManager,
       rolePending,
       refresh,
@@ -97,24 +114,12 @@ export function AvailabilityLayout() {
       openClose,
       openPause,
     }),
-    [
-      selectedVenueId,
-      timezone,
-      today,
-      state,
-      load,
-      loadError,
-      isManager,
-      rolePending,
-      refresh,
-      offerUndo,
-      openClose,
-      openPause,
-    ]
+    [read, timezone, today, isManager, rolePending, refresh, offerUndo, openClose, openPause]
   );
   return (
     <>
       <Outlet context={scope} />
+      <ReadOnOpen key={location.pathname} venueId={selectedVenueId} />
       {/* The rail stays on the canvas editor too: it is in the sidebar, so it takes no canvas width. */}
       {subnav?.slot &&
         createPortal(
