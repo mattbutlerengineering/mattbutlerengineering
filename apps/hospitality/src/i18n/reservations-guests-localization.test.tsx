@@ -103,7 +103,11 @@ vi.mock("../hooks/useRegularsClub.js", () => ({
   useInviteMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRevokeMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("../hooks/useApiClient.js", () => ({ useApiClient: () => ({ reservations: {} }) }));
+vi.mock("../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("../components/availability/closure-api-test-helpers.js");
+  const api = { ...fakeApi, reservations: {} };
+  return { useApiClient: () => api };
+});
 // Signed out: the Fill with chat toggle is for signed-in staff and has its own suite.
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({ isAuthenticated: false, accessToken: null }),
@@ -115,9 +119,6 @@ const TONIGHT_RESULT = { serviceDate: null, rules: [], waitlistClosed: false };
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: () => TONIGHT_RESULT }));
 vi.mock("../hooks/useVenueTeam.js", () => ({
   useVenueTeam: () => ({ data: null, isLoading: false, error: null }),
-}));
-vi.mock("../hooks/useClosures.js", () => ({
-  useReopenClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../hooks/useOpenTimes.js", () => ({
   useOpenTimes: () => ({ data: [], isLoading: false, error: null }),

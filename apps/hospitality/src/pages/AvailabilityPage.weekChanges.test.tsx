@@ -16,6 +16,10 @@ const venue = vi.hoisted(() => ({
   selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
 }));
 
+vi.mock("../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("../components/availability/closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("../hooks/useFloorPlans.js", () => ({
   useVenueFloorPlanSections: () => ({
     data: [{ id: "sec-patio", name: "Patio" }],
@@ -24,7 +28,8 @@ vi.mock("../hooks/useFloorPlans.js", () => ({
   }),
 }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: () => ({ data: [] }) }));
-vi.mock("../hooks/useAvailability.js", () => ({
+vi.mock("../hooks/useAvailability.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   useAvailabilityDays: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
   useAvailabilityConfig: () => ({
     data: { config: read.config, version: 1, source: "rows" },
@@ -34,24 +39,11 @@ vi.mock("../hooks/useAvailability.js", () => ({
   }),
   useSaveAvailabilityConfig: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn() }),
-  AVAILABILITY_CONFIG_QUERY_KEY: "availabilityConfig",
-  AVAILABILITY_DAYS_QUERY_KEY: "availabilityDays",
-}));
-vi.mock("../hooks/useClosures.js", () => ({
-  useClosureImpact: () => ({ data: null, isLoading: false, error: null, refetch: vi.fn() }),
-  useCreateClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useReopenClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useClosureSummaries: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
-  useClosureCallList: () => ({ data: [], isLoading: false, error: null }),
-  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../hooks/useHolidayDecisions.js", () => ({
   useHolidayDecisions: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
   useSetHolidayDecision: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useClearHolidayDecision: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
-vi.mock("../hooks/useApiClient.js", () => ({
-  useApiClient: () => ({ availability: { getConfig: vi.fn() } }),
 }));
 vi.mock("../components/availability/AvailabilityHistoryDrawer.js", () => ({
   AvailabilityHistoryDrawer: () => null,
@@ -70,11 +62,13 @@ vi.mock("../hooks/useAvailabilityPreview.js", () => ({
   useAvailabilityPreview: () => ({ result: null, isFetching: false, error: null, retry: vi.fn() }),
 }));
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: () => venue }));
-vi.mock("../contexts/venue-context-object.js", () => ({
+vi.mock("../contexts/venue-context-object.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   useOptionalVenue: () => venue,
 }));
 
 import { AvailabilityPage } from "./AvailabilityPage.js";
+import { apiWrapper, resetFakeApi } from "../components/availability/closure-api-test-helpers.js";
 
 const SCOPE = { openClose: vi.fn(), openPause: vi.fn() };
 
@@ -96,7 +90,8 @@ function renderPage(url = "/availability") {
           </Routes>
         </main>
       </ToastProvider>
-    </MemoryRouter>
+    </MemoryRouter>,
+    { wrapper: apiWrapper() }
   );
 }
 
@@ -141,6 +136,8 @@ const overnightDinner = (): AvailabilityConfig => ({
 });
 
 const week = () => screen.getByRole("region", { name: "Next 7 days" });
+
+beforeEach(resetFakeApi);
 
 describe("AvailabilityPage: Next 7 days", () => {
   beforeEach(() => {

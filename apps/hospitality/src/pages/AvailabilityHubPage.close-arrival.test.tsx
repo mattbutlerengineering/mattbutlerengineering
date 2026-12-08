@@ -7,6 +7,7 @@ import { venue } from "../components/availability/hub/hub-rows-test-helpers.js";
 import type { VenueReadiness } from "../hooks/useVenueReadiness.js";
 import { AvailabilityHubPage } from "./AvailabilityHubPage.js";
 import { AvailabilityLayout } from "./AvailabilityLayout.js";
+import { apiWrapper, resetFakeApi } from "../components/availability/closure-api-test-helpers.js";
 
 // The production arrival that mounts a modal dialog together with the hub: the layout hosts the
 // Close dialog from `?close=`, and the hub is the index route under it (main.tsx). The hub's
@@ -25,6 +26,10 @@ const OPERATIONAL: VenueReadiness = {
   progress: 100,
 };
 
+vi.mock("../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("../components/availability/closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("../contexts/VenueContext.js", () => ({ useVenue: () => venueCtx }));
 vi.mock("../hooks/useNow.js", () => ({ useNow: () => NOW }));
 vi.mock("../hooks/useVenueReadiness.js", () => ({ useVenueReadiness: () => OPERATIONAL }));
@@ -41,14 +46,6 @@ vi.mock("../hooks/useAvailability.js", () => ({
   useSaveAvailabilityConfig: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../hooks/useAvailabilityUndo.js", () => ({ useAvailabilityUndo: () => vi.fn() }));
-vi.mock("../hooks/useClosures.js", () => ({
-  useClosureSummaries: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
-  useReopenClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
-vi.mock("../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => vi.fn() }));
-vi.mock("../hooks/useApiClient.js", () => ({
-  useApiClient: () => ({ availability: { getConfig: vi.fn() } }),
-}));
 vi.mock("../hooks/useHolidayDecisions.js", () => ({ useHolidayDecisions: () => ({ data: [] }) }));
 vi.mock("../components/availability/use-holidays.js", () => ({ useHolidayCountry: () => null }));
 vi.mock("../components/availability/TodayLine.js", () => ({ TodayLine: () => <p /> }));
@@ -78,9 +75,12 @@ function renderArrival(url: string) {
       <main>
         <RouterProvider router={router} />
       </main>
-    </ToastProvider>
+    </ToastProvider>,
+    { wrapper: apiWrapper() }
   );
 }
+
+beforeEach(resetFakeApi);
 
 describe("Availability hub: arriving at an address that opens a dialog over it", () => {
   beforeEach(() => {
