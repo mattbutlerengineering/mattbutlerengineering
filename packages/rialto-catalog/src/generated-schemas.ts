@@ -84,6 +84,7 @@ export const generatedSchemas = {
     api: z.string(),
     standalone: z.boolean().optional(),
     open: z.boolean().optional(),
+    storageKey: z.string().optional(),
   }),
   Checkbox: z.object({
     label: z.string().max(80).optional(),
@@ -515,6 +516,7 @@ export const generatedSchemas = {
   TagsInput: z.object({
     label: z.string().max(40),
     defaultValue: z.array(z.string()).optional(),
+    draft: z.string().optional(),
     maxTags: z.number().optional(),
     allowDuplicates: z.boolean().optional(),
     placeholder: z.string().max(60).optional(),

@@ -150,6 +150,14 @@ export function AddTableDialog({
               {...register("capacity", {
                 valueAsNumber: true,
                 min: { value: 1, message: t("floorPlan.addTableDialog.capacityMin") },
+                // An empty field becomes NaN via valueAsNumber, and NaN fails every
+                // numeric comparison, so RHF's min rule alone never flags it (#min
+                // compares `value < 1`, which is false for NaN too). The server
+                // schema requires an integer, so a fractional value (e.g. "2.5")
+                // must fail here too, not surface as a generic 400 on submit.
+                validate: (value) =>
+                  (!Number.isNaN(value) && Number.isInteger(value)) ||
+                  t("floorPlan.addTableDialog.capacityMin"),
               })}
             />
           </div>
@@ -168,9 +176,19 @@ export function AddTableDialog({
               {...register("minCovers", {
                 valueAsNumber: true,
                 min: { value: 1, message: t("floorPlan.addTableDialog.minCoversMin") },
-                validate: (value, values) =>
-                  value <= values.capacity ||
-                  t("floorPlan.addTableDialog.minCoversExceedsCapacity"),
+                // Same NaN gap as capacity's `validate` above: an empty field must
+                // fail before the exceeds-capacity check, which NaN also fails to
+                // flag (`NaN <= values.capacity` is false, not true). A fractional
+                // value must fail the same way — the server requires an integer.
+                validate: (value, values) => {
+                  if (Number.isNaN(value) || !Number.isInteger(value)) {
+                    return t("floorPlan.addTableDialog.minCoversMin");
+                  }
+                  return (
+                    value <= values.capacity ||
+                    t("floorPlan.addTableDialog.minCoversExceedsCapacity")
+                  );
+                },
               })}
             />
           </div>

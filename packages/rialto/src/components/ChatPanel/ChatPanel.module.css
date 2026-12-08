@@ -32,6 +32,14 @@
   line-height: var(--rialto-leading-normal);
 }
 
+/* A message waiting for the reply in flight: the person's chip, not yet lifted. */
+.queuedMessage {
+  composes: userMessage;
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed var(--rialto-border);
+}
+
 /* The assistant's reply: sits on the page. Its words get a quiet recessed bubble and any
    components it shows (reservations, guests, stats) stack below at full width, so a list is
    never squeezed inside a text bubble. */
@@ -54,6 +62,34 @@
 
 .messageText {
   white-space: pre-wrap;
+}
+
+/* A reply's markdown: paragraphs and lists stack with one gap and carry no outer margin, so
+   the bubble's own padding is the only space around them. */
+.markdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.markdown p,
+.markdown ul,
+.markdown ol {
+  margin: 0;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-inline-start: var(--rialto-space-lg);
+}
+
+.markdown strong {
+  font-weight: 500;
+}
+
+.markdown code {
+  font-family: var(--rialto-font-mono);
+  font-size: var(--rialto-text-sm);
 }
 
 .messageNote {
@@ -152,7 +188,6 @@
   border-radius: var(--rialto-radius-round);
   padding: var(--rialto-space-2xs) var(--rialto-space-sm);
   font-size: var(--rialto-text-xs);
-  text-transform: capitalize;
 }
 
 /* A proposal or resource card in the log: never squeezed by the flex column. */
@@ -289,4 +324,20 @@
   border-radius: var(--rialto-radius-default);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   font-size: var(--rialto-text-sm);
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: var(--rialto-space-md);
+}
+
+.newChat {
+  composes: cancelButton;
+  padding: var(--rialto-space-2xs) var(--rialto-space-sm);
+}
+
+.newChat:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
 }

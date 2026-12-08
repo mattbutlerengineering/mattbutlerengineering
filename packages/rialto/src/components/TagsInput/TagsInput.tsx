@@ -31,6 +31,10 @@ export interface TagsInputProps {
   defaultValue?: string[];
   /** Called with the full tag list after every add or remove */
   onValueChange?: (tags: string[]) => void;
+  /** Controlled text typed but not yet committed as a tag. Pair with `onDraftChange` to keep it across a remount. */
+  draft?: string;
+  /** Called with the uncommitted text after every keystroke and after each commit clears it */
+  onDraftChange?: (draft: string) => void;
   /** Maximum number of tags; further commits are rejected */
   maxTags?: number;
   /** Allow the same tag (compared case-insensitively) more than once */
@@ -51,6 +55,8 @@ export const TagsInput = forwardRef<HTMLInputElement, TagsInputProps>(
       value,
       defaultValue,
       onValueChange,
+      draft: controlledDraft,
+      onDraftChange,
       maxTags,
       allowDuplicates = false,
       placeholder,
@@ -68,7 +74,15 @@ export const TagsInput = forwardRef<HTMLInputElement, TagsInputProps>(
     useImperativeHandle(ref, () => inputRef.current as HTMLInputElement);
 
     const [internal, setInternal] = useState<string[]>(defaultValue ?? []);
-    const [draft, setDraft] = useState("");
+    const [internalDraft, setInternalDraft] = useState("");
+    const draft = controlledDraft ?? internalDraft;
+    const setDraft = useCallback(
+      (next: string) => {
+        if (controlledDraft === undefined) setInternalDraft(next);
+        onDraftChange?.(next);
+      },
+      [controlledDraft, onDraftChange]
+    );
     const [announcement, setAnnouncement] = useState({ text: "", flip: false });
     // Same text twice must still change the live region's content to be re-read.
     const announce = useCallback(
@@ -108,7 +122,7 @@ export const TagsInput = forwardRef<HTMLInputElement, TagsInputProps>(
         if (notes.length) announce(notes.join(". "));
         setDraft("");
       },
-      [tags, maxTags, allowDuplicates, messages, update, announce]
+      [tags, maxTags, allowDuplicates, messages, update, announce, setDraft]
     );
 
     const removeAt = (index: number) => {

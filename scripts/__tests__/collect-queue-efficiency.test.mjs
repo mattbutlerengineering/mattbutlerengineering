@@ -844,6 +844,18 @@ describe("collectQueueEfficiency — known-row cost and coverage (#6941)", () =>
     expect(result.sub_metrics.issues_merged).toBe(2);
   });
 
+  // #11231: a batch PR closing several issues writes one telemetry row per
+  // issue. Counting rows made 3 reviewed rows on 1 PR read as 3 reviewed PRs.
+  it("counts a batch PR with several reviewed rows once (#11231)", () => {
+    const result = run(prsN(4), [
+      { pr_number: 10, reviewer_verdict: "pass", ...IN_SESSION },
+      { pr_number: 10, reviewer_verdict: "pass", ...IN_SESSION },
+      { pr_number: 10, reviewer_verdict: "pass", ...IN_SESSION },
+    ]);
+    expect(result.sub_metrics.review_coverage).toBe(0.25);
+    expect(result.sub_metrics.review_coverage).toBeLessThanOrEqual(1);
+  });
+
   it("passes telemetry rows into the baseline weeks", () => {
     const current = makePr({ number: 10, createdAt: isoAgo(4), mergedAt: isoAgo(3) });
     const prior = makePr({ number: 20, createdAt: isoAgo(11), mergedAt: isoAgo(10) });

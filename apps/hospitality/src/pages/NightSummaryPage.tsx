@@ -3,11 +3,11 @@ import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { EndOfServiceSummary } from "@mbe/types";
 import {
-  Card,
   EmptyState,
   Heading,
   IconButton,
   Input,
+  PaperReceipt,
   Skeleton,
   SkeletonGroup,
   Stat,
@@ -180,14 +180,14 @@ export function NightSummaryPage() {
       )}
 
       {loaded && !quiet && (
-        <Card>
+        <PaperReceipt>
           <div className={styles.results}>
             <Heading level={2} size={4}>
               {dateLabel}
             </Heading>
             <NightFigures summary={summary} locale={fmt.locale} />
           </div>
-        </Card>
+        </PaperReceipt>
       )}
     </div>
   );

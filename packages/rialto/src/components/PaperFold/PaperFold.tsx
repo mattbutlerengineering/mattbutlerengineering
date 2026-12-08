@@ -1,4 +1,11 @@
-import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
+import {
+  forwardRef,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { cn } from "../../utils/class-composer";
 import styles from "./PaperFold.module.css";
@@ -37,13 +44,44 @@ const SIZE_CLASS = { sm: styles.sizeSm, md: styles.sizeMd, lg: styles.sizeLg } a
 const concealed = (hidden: boolean) =>
   hidden ? ({ inert: true, "aria-hidden": true } as const) : {};
 
+/**
+ * `:dir()` is a DOM query here. getComputedStyle would style the flaps before
+ * the direction is known and start the mount swing from the inherited side, so
+ * it is only the fallback for engines without `:dir()`.
+ */
+function resolvedDirection(node: Element) {
+  try {
+    return node.matches(":dir(rtl)") ? "rtl" : "ltr";
+  } catch {
+    return getComputedStyle(node).direction;
+  }
+}
+
+/**
+ * CSS cannot select on what `dir="auto"` resolved to (see the stylesheet), so
+ * copy it to `data-direction`. Reread on every render: the content decides it.
+ */
+function useAutoDirection(dir: string | undefined) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const node = ref.current!;
+    if (dir === "auto") node.dataset.direction = resolvedDirection(node);
+    else delete node.dataset.direction;
+  });
+
+  return ref;
+}
+
 export const PaperFold = forwardRef<HTMLDivElement, PaperFoldProps>(
   ({ start, children, end, cover, open = true, size = "md", className, ...rest }, ref) => {
     const { reduced } = useMotionPreset();
+    const rootRef = useAutoDirection(rest.dir);
+    useImperativeHandle(ref, () => rootRef.current!, [rootRef]);
 
     return (
       <div
-        ref={ref}
+        ref={rootRef}
         data-open={open}
         data-reduced-motion={reduced}
         className={cn(styles.paperFold, SIZE_CLASS[size], reduced && styles.reduced, className)}

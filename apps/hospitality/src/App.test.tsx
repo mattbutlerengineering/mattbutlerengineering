@@ -81,6 +81,12 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Stack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   // The standalone host's brand bar renders a ThemeToggle where GlobalNav has its own.
   ThemeToggle: () => <div data-testid="theme-toggle" />,
+  PaperTear: ({ children, lower }: { children: React.ReactNode; lower: React.ReactNode }) => (
+    <div>
+      {children}
+      {lower}
+    </div>
+  ),
   Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   Button: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => (
     <button onClick={onClick}>{children}</button>
@@ -452,5 +458,20 @@ describe("App", () => {
       expect(layoutRule).toMatch(/overflow:\s*hidden/);
       expect(layoutRule).toMatch(/position:\s*relative/);
     });
+  });
+});
+
+describe("kept chats", () => {
+  it("are cleared whenever the app renders signed out", () => {
+    sessionStorage.setItem("mbe-hospitality-chat:user:venue", "{}");
+    vi.mocked(useAuth).mockReturnValue(authState());
+    vi.mocked(useAuthGate).mockReturnValue({ phase: "signed-out", afterSignOut: false });
+
+    const router = createMemoryRouter([{ path: "/reservations", element: <App /> }], {
+      initialEntries: ["/reservations"],
+    });
+    render(<RouterProvider router={router} />);
+
+    expect(sessionStorage.getItem("mbe-hospitality-chat:user:venue")).toBeNull();
   });
 });

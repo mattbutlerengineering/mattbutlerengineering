@@ -1,26 +1,21 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Skeleton, Text, useToast } from "@mattbutlerengineering/rialto";
-import type { AvailabilityConfigState, ClosureSummary, DateRule } from "@mbe/types";
+import { Alert, Skeleton, Text } from "@mattbutlerengineering/rialto";
+import type { AvailabilityConfigState } from "@mbe/types";
 import type { AvailabilityScope } from "../../hooks/useAvailabilityScope.js";
-import { useClosureSummaries, useRetryClosureRefunds } from "../../hooks/useClosures.js";
-import { useVenueFloorPlanSections } from "../../hooks/useFloorPlans.js";
+import { useClosureSummaries } from "../../hooks/useClosures.js";
 import { useNow } from "../../hooks/useNow.js";
+import { useSectionNames } from "../../hooks/useSectionNames.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { minutesOfDayIn } from "../../utils/service-day.js";
 import { CallListDialog } from "./CallListDialog.js";
-import { CloseDialog } from "./CloseDialog.js";
+import { useClosureActions } from "./closure-actions.js";
 import { ClosureListItem } from "./ClosureListItem.js";
 import { closuresList, type ClosureListRow, type EarlierClosureRow } from "./closures-list.js";
 import { closureRowDate, closureRowTitle, earlierRowTitle } from "./closures-page-text.js";
-import { EditClosureDialog } from "./EditClosureDialog.js";
-import { ReopenClosureDialog } from "./ReopenClosureDialog.js";
-import { closureKindOf, closureSubject, DATE_FORMAT } from "./rule-subjects.js";
-import { restoreDate } from "./series-edit.js";
-import { SeriesEditDialog } from "./SeriesEditDialog.js";
+import { DATE_FORMAT } from "./rule-subjects.js";
 import type { SpecialDateRule } from "./special-dates.js";
-import { useScheduleSave } from "./use-schedule-save.js";
 import { StrandedBookings } from "./StrandedBookings.js";
 import styles from "./ClosuresPanel.module.css";
 
@@ -40,25 +35,15 @@ type Row = ClosureListRow | EarlierClosureRow;
 export function ClosuresPanel({ venueId, state, scope }: PanelProps) {
   const { t } = useTranslation();
   const format = useVenueFormat();
-  const { toast } = useToast();
   const now = useNow();
   const summaries = useClosureSummaries({ venueId });
-  const retry = useRetryClosureRefunds();
-  const sections = useVenueFloorPlanSections({ venueId });
-  const rowSave = useScheduleSave("availabilitySpecial.rowStranded");
+  const sectionNames = useSectionNames(venueId);
+  const actions = useClosureActions({ venueId, state, today: scope.today });
+  const { rowSave } = actions;
   const [callListFor, setCallListFor] = useState<string | null>(null);
-  const [reopening, setReopening] = useState<SpecialDateRule | null>(null);
-  const [editing, setEditing] = useState<DateRule | null>(null);
-  const [editingSeries, setEditingSeries] = useState<DateRule | null>(null);
-  const [editingDate, setEditingDate] = useState<{ series: DateRule; date: string } | null>(null);
-  const [retryingId, setRetryingId] = useState<string | null>(null);
 
   const { config } = state;
   const rules = config.dateRules;
-  const sectionNames = useMemo(
-    () => new Map((sections.data ?? []).map((section) => [section.id, section.name])),
-    [sections.data]
-  );
   const list = closuresList({
     config,
     sectionNames,
@@ -70,42 +55,6 @@ export function ClosuresPanel({ venueId, state, scope }: PanelProps) {
   const ctx = { t, format };
   const ruleOf = (id: string): SpecialDateRule | undefined =>
     rules.find((r): r is SpecialDateRule => r.id === id && r.kind === "closure");
-  const summaryOf = (ruleId: string): ClosureSummary | undefined =>
-    summaries.data?.find((s) => s.ruleId === ruleId);
-  /**
-   * Guests the closure cancelled. `null` when the counts failed to load: a closure with no summary
-   * row cancelled no one, but a failed read says nothing about it.
-   */
-  const cancelledOf = (ruleId: string): number | null =>
-    summaries.error || !summaries.data ? null : (summaryOf(ruleId)?.cancelled ?? 0);
-
-  const retryRefunds = async (ruleId: string) => {
-    setRetryingId(ruleId);
-    try {
-      const { enqueued } = await retry.mutateAsync({ venueId, ruleId });
-      toast({ title: t("availabilitySpecial.retried", { count: enqueued }), variant: "success" });
-    } catch (error) {
-      toast({
-        title: t("availabilitySpecial.retryError"),
-        description: describeApiError(error).detail,
-        variant: "error",
-      });
-    } finally {
-      setRetryingId(null);
-    }
-  };
-
-  // Restoring re-closes the date, so the server's stranded-bookings check guards it.
-  const restoreSkip = async (skipId: string) => {
-    const skip = rules.find((r) => r.id === skipId);
-    if (!skip) return;
-    const saved = await rowSave.save(venueId, state, restoreDate(skip), "keep");
-    if (saved) {
-      const date = format.formatCalendarDate(skip.startsOn, DATE_FORMAT);
-      scope.offerUndo(t("availabilitySpecial.series.restoredToast", { date }), saved);
-    }
-  };
-
   const itemOf = (row: Row) => {
     const rule = ruleOf(row.ruleId);
     const earlier = row.group === "earlier";
@@ -118,9 +67,15 @@ export function ClosuresPanel({ venueId, state, scope }: PanelProps) {
         summary={row.outcomes}
         isManager={scope.isManager}
         pause={!earlier && row.pause}
-        retrying={retryingId === row.ruleId}
-        onEdit={!earlier && !row.pause && row.editable && rule ? () => setEditing(rule) : undefined}
-        onEditDates={!earlier && row.series && rule ? () => setEditingSeries(rule) : undefined}
+        retrying={actions.retryingId === row.ruleId}
+        onEdit={
+          !earlier && !row.pause && row.editable && rule
+            ? () => actions.open("edit", rule)
+            : undefined
+        }
+        onEditDates={
+          !earlier && row.series && rule ? () => actions.open("series", rule) : undefined
+        }
         skips={
           !earlier && row.series
             ? row.series.skipped.map((skip) => ({
@@ -129,10 +84,10 @@ export function ClosuresPanel({ venueId, state, scope }: PanelProps) {
               }))
             : undefined
         }
-        onRestore={(skipId) => void restoreSkip(skipId)}
-        onReopen={open && rule ? () => setReopening(rule) : undefined}
+        onRestore={(skipId) => void actions.restoreSkip(skipId)}
+        onReopen={open && rule ? () => actions.open("reopen", rule) : undefined}
         onCallList={() => setCallListFor(row.ruleId)}
-        onRetry={() => void retryRefunds(row.ruleId)}
+        onRetry={() => void actions.retryRefunds(row.ruleId)}
       />
     );
   };
@@ -180,70 +135,7 @@ export function ClosuresPanel({ venueId, state, scope }: PanelProps) {
           onClose={() => setCallListFor(null)}
         />
       )}
-      {editingSeries && (
-        <SeriesEditDialog
-          venueId={venueId}
-          state={state}
-          series={editingSeries}
-          timezone={scope.timezone}
-          today={scope.today}
-          onStale={scope.refresh}
-          onEditDate={(series, date) => {
-            setEditingSeries(null);
-            setEditingDate({ series, date });
-          }}
-          onClose={() => setEditingSeries(null)}
-        />
-      )}
-      {editing && (
-        <EditClosureDialog
-          venueId={venueId}
-          state={state}
-          timezone={scope.timezone}
-          today={scope.today}
-          rule={editing}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      {editingDate && (
-        <CloseDialog
-          venueId={venueId}
-          state={state}
-          timezone={scope.timezone}
-          today={scope.today}
-          initialDate={editingDate.date}
-          series={editingDate.series}
-          onClose={() => setEditingDate(null)}
-        />
-      )}
-      {reopening && (
-        <ReopenClosureDialog
-          venueId={venueId}
-          ruleId={reopening.id}
-          subject={closureSubject(reopening, format, t)}
-          closes={closureKindOf(reopening, sectionNames)}
-          cancelled={cancelledOf(reopening.id)}
-          notifiable={summaryOf(reopening.id)?.upcomingCancelled ?? null}
-          countFailed={summaries.error != null}
-          subjectIsSpan={reopening.endsOn !== reopening.startsOn || reopening.repeat != null}
-          canPickDate={
-            scope.isManager &&
-            reopening.repeat == null &&
-            reopening.endsOn != null &&
-            reopening.endsOn > reopening.startsOn
-          }
-          onRetryCount={() => void summaries.refetch()}
-          rules={rules}
-          rule={reopening}
-          today={scope.today}
-          services={config.venueServices}
-          editedDates={rules.filter((r) => r.seriesId === reopening.id).length}
-          isSeriesEdit={
-            reopening.seriesId != null && rules.some((r) => r.id === reopening.seriesId)
-          }
-          onClose={() => setReopening(null)}
-        />
-      )}
+      {actions.dialogs}
     </div>
   );
 }

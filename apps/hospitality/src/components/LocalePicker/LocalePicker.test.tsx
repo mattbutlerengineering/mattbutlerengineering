@@ -166,8 +166,10 @@ describe("LocalePicker", () => {
     expect(container.firstElementChild).toHaveAttribute("aria-busy", "true");
     await waitFor(() => expect(trigger).toHaveFocus());
     release();
-    await waitFor(() => expect(runtime.i18n.language).toBe("es-MX"));
-    expect(container.firstElementChild).not.toHaveAttribute("aria-busy");
+    // The language flips inside the switch, before the picker clears its pending
+    // state, so wait on aria-busy itself (#11391).
+    await waitFor(() => expect(container.firstElementChild).not.toHaveAttribute("aria-busy"));
+    expect(runtime.i18n.language).toBe("es-MX");
   });
 
   it("marks the current locale's endonym with its own lang", () => {

@@ -1618,6 +1618,7 @@
       "dateHint": "Elige una fecha a partir de hoy para ver los horarios disponibles."
     },
     "timeSlot": {
+      "loading": "Un momento",
       "changeSearch": "← Cambiar fecha o número de personas",
       "noHoursStaffHeading": "No hay horario habitual configurado",
       "noHoursStaffDescription": "Este restaurante aún no tiene un horario habitual configurado, así que los clientes no pueden ver disponibilidad ni reservar una mesa.",
@@ -1684,6 +1685,7 @@
     "cancellationTerms_many": "Cancelación gratuita hasta {{count}} de horas antes de tu reserva. Después, se aplica un cargo del {{lateFeePercent}} % ({{lateFee}}). Si no te presentas a tu reserva, se aplica un cargo por inasistencia del {{noShowFeePercent}} % ({{noShowFee}}).",
     "cancellationTerms_other": "Cancelación gratuita hasta {{count}} horas antes de tu reserva. Después, se aplica un cargo del {{lateFeePercent}} % ({{lateFee}}). Si no te presentas a tu reserva, se aplica un cargo por inasistencia del {{noShowFeePercent}} % ({{noShowFee}}).",
     "confirmation": {
+      "stamp": "Confirmada",
       "title": "¡Reserva confirmada!",
       "subtitle": "Te esperamos con gusto.",
       "detailsTitle": "Detalles de la reserva",
@@ -1942,6 +1944,17 @@
   },
   "chat": {
     "title": "Chat",
+    "tools": {
+      "reservations": "Revisando reservas",
+      "availability": "Revisando disponibilidad",
+      "guests": "Buscando clientes",
+      "tables": "Revisando mesas",
+      "waitlist": "Revisando la lista de espera",
+      "menu": "Leyendo el menú",
+      "preparing": "Preparando el cambio",
+      "showing": "Poniéndolo en pantalla",
+      "lookup": "Buscando eso"
+    },
     "suggestions": {
       "tonight": "¿Cómo pinta la noche de hoy?",
       "openTables": "¿Qué mesas están libres ahora?",

@@ -9,38 +9,26 @@ import {
   Skeleton,
   Stack,
   Text,
-  useToast,
 } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, ClosureSummary, DateRule } from "@mbe/types";
 import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
-import { useClosureSummaries, useRetryClosureRefunds } from "../../hooks/useClosures.js";
+import { useClosureSummaries } from "../../hooks/useClosures.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { formatCurrencyFromCents } from "../../utils/format.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { AddSpecialDatesSheet, type PlannedDate } from "./AddSpecialDatesSheet.js";
 import { CallListDialog } from "./CallListDialog.js";
-import { CloseDialog } from "./CloseDialog.js";
+import { useClosureActions } from "./closure-actions.js";
 import { isEditableClosure } from "./close-draft.js";
-import { EditClosureDialog } from "./EditClosureDialog.js";
 import { UpcomingHolidays } from "./UpcomingHolidays.js";
 import type { HolidaySheetRequest } from "./use-holiday-decision.js";
 import { useHolidayNames } from "./use-holidays.js";
-import { ReopenClosureDialog } from "./ReopenClosureDialog.js";
-import { SeriesEditDialog } from "./SeriesEditDialog.js";
-import {
-  closureKindOf,
-  closureSubject,
-  DATE_FORMAT,
-  hoursSubject,
-  rangeLabel,
-  rowTitle,
-} from "./rule-subjects.js";
+import { DATE_FORMAT, hoursSubject, rangeLabel, rowTitle } from "./rule-subjects.js";
 import { closureDetail, hoursRange } from "./special-date-detail.js";
-import { isSeries, restoreDate, skipRows, type SeriesScope } from "./series-edit.js";
+import { isSeries, skipRows, type SeriesScope } from "./series-edit.js";
 import { SpecialHoursEditDrawer } from "./SpecialHoursEditDrawer.js";
 import { SpecialHoursScopeDialog } from "./SpecialHoursScopeDialog.js";
 import { StrandedBookings } from "./StrandedBookings.js";
-import { useScheduleSave } from "./use-schedule-save.js";
 import {
   coversManyDates,
   hoursEditDate,
@@ -256,15 +244,11 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
   const rules = state.config.dateRules;
   const { t } = useTranslation();
   const format = useVenueFormat();
-  const { toast } = useToast();
   const summaries = useClosureSummaries({ venueId });
-  const retry = useRetryClosureRefunds();
+  const actions = useClosureActions({ venueId, state, today });
+  const { rowSave } = actions;
   const [filter, setFilter] = useState<SpecialDatesFilter>("all");
   const [callListFor, setCallListFor] = useState<string | null>(null);
-  const [reopening, setReopening] = useState<SpecialDateRule | null>(null);
-  const [editingClosure, setEditingClosure] = useState<DateRule | null>(null);
-  const [editingSeries, setEditingSeries] = useState<DateRule | null>(null);
-  const [editingDate, setEditingDate] = useState<{ series: DateRule; date: string } | null>(null);
   // What Add special date opens with: `rows` is `[]` for one empty row; `null` while it is shut.
   // A holiday sent here is closed straight through (`autoNext`), named in the toast, and may need
   // something done once it is saved (clear the open mark). Each request has its own `id`, which
@@ -285,9 +269,6 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
     // A fresh id re-keys the sheet, as `openSheet` does.
     openAdd: () => setAdding((prev) => ({ id: (prev?.id ?? 0) + 1, rows: [] })),
   }));
-  // What a holiday does once its closure is reopened (the reopen is one step of a chain).
-  const [afterReopen, setAfterReopen] = useState<(() => void) | undefined>(undefined);
-  const [retryingId, setRetryingId] = useState<string | null>(null);
   const [editingHours, setEditingHours] = useState<{
     date: string;
     ruleScope?: { ruleId: string; mode: SeriesScope };
@@ -299,7 +280,6 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
   const [scopingHours, setScopingHours] = useState<{ ruleId: string; date: string } | null>(null);
   const [removingHours, setRemovingHours] = useState<SpecialDateRule | null>(null);
   const offerUndo = useAvailabilityUndo();
-  const rowSave = useScheduleSave("availabilitySpecial.rowStranded");
 
   const scopingRule = scopingHours ? rules.find((r) => r.id === scopingHours.ruleId) : undefined;
   const rows = specialDateRows(rules, today, filter);
@@ -311,13 +291,6 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
   );
   const editDateOf = (rule: DateRule) => hoursEditDate(rule, today);
   const summaryOf = (ruleId: string) => summaries.data?.find((s) => s.ruleId === ruleId);
-  /**
-   * Guests the closure cancelled. `null` when the counts failed to load (a refetch that fails
-   * leaves stale data, so the error wins) or are missing: a closure with no summary row cancelled
-   * no one, but a failed read says nothing about it.
-   */
-  const cancelledOf = (ruleId: string): number | null =>
-    summaries.error || !summaries.data ? null : (summaryOf(ruleId)?.cancelled ?? 0);
   const orphans =
     filter === "all"
       ? orphanRefundRules(
@@ -325,22 +298,6 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
           rules.filter((r) => r.kind === "closure" || r.kind === "special_hours").map((r) => r.id)
         )
       : [];
-
-  const retryRefunds = async (ruleId: string) => {
-    setRetryingId(ruleId);
-    try {
-      const { enqueued } = await retry.mutateAsync({ venueId, ruleId });
-      toast({ title: t("availabilitySpecial.retried", { count: enqueued }), variant: "success" });
-    } catch (error) {
-      toast({
-        title: t("availabilitySpecial.retryError"),
-        description: describeApiError(error).detail,
-        variant: "error",
-      });
-    } finally {
-      setRetryingId(null);
-    }
-  };
 
   const skipsOf = (seriesId: string) =>
     skipRows(rules, seriesId).map((r) => ({
@@ -354,21 +311,8 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
       : t("availabilitySpecial.series.skipped", { dates: skips.map((s) => s.label).join(", ") });
   };
 
-  // Restoring re-closes the date and removing hours changes it, so the server's
-  // stranded-bookings check guards both: a refusal shows above the list and nothing is cancelled.
-  const restoreSkip = async (skipId: string) => {
-    const skip = rules.find((r) => r.id === skipId);
-    if (!skip) return;
-    const saved = await rowSave.save(venueId, state, restoreDate(skip), "keep");
-    if (saved) {
-      const date = format.formatCalendarDate(skip.startsOn, DATE_FORMAT);
-      offerUndo({
-        venueId,
-        saved,
-        title: t("availabilitySpecial.series.restoredToast", { date }),
-      });
-    }
-  };
+  // Removing hours changes the date, so the server's stranded-bookings check guards it, as it
+  // does a restore: a refusal shows above the list and nothing is cancelled.
   const removeHours = async (rule: SpecialDateRule) => {
     setRemovingHours(null);
     const changes = { upsert: {}, remove: { dateRules: [rule.id] } };
@@ -385,7 +329,7 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
 
   const shared = {
     isManager,
-    onRetry: (ruleId: string) => void retryRefunds(ruleId),
+    onRetry: (ruleId: string) => void actions.retryRefunds(ruleId),
     onCallList: setCallListFor,
   };
 
@@ -445,16 +389,18 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
                 .join(" · ")}
               message={rule.guestMessage}
               summary={summaryOf(rule.id)}
-              retrying={retryingId === rule.id}
-              onRemove={rule.kind === "closure" && !past ? () => setReopening(rule) : undefined}
+              retrying={actions.retryingId === rule.id}
+              onRemove={
+                rule.kind === "closure" && !past ? () => actions.open("reopen", rule) : undefined
+              }
               onEdit={
                 rule.kind === "closure" && !past && isEditableClosure(rule)
-                  ? () => setEditingClosure(rule)
+                  ? () => actions.open("edit", rule)
                   : undefined
               }
-              onEditDates={isSeries(rule) ? () => setEditingSeries(rule) : undefined}
+              onEditDates={isSeries(rule) ? () => actions.open("series", rule) : undefined}
               skips={isSeries(rule) ? skipsOf(rule.id) : undefined}
-              onRestore={(skipId) => void restoreSkip(skipId)}
+              onRestore={(skipId) => void actions.restoreSkip(skipId)}
               hours={
                 rule.kind === "special_hours" && !past
                   ? {
@@ -484,7 +430,7 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
               label={t("availabilitySpecial.ended.title")}
               detail={t("availabilitySpecial.ended.detail")}
               summary={summary}
-              retrying={retryingId === summary.ruleId}
+              retrying={actions.retryingId === summary.ruleId}
             />
           ))}
         </ul>
@@ -505,9 +451,8 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
           }
           onReopen={(ruleId, then) => {
             const rule = rules.find((r): r is SpecialDateRule => r.id === ruleId);
-            if (!rule) return;
-            setAfterReopen(() => then);
-            setReopening(rule);
+            // The holiday's step waits for the reopen: it runs only if that is saved.
+            if (rule) actions.open("reopen", rule, { onDone: then });
           }}
           onEditHours={(date) => setEditingHours({ date })}
         />
@@ -548,42 +493,6 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
           venueId={venueId}
           ruleId={callListFor}
           onClose={() => setCallListFor(null)}
-        />
-      )}
-      {editingSeries && (
-        <SeriesEditDialog
-          venueId={venueId}
-          state={state}
-          series={editingSeries}
-          timezone={timezone}
-          today={today}
-          onStale={onStale}
-          onEditDate={(series, date) => {
-            setEditingSeries(null);
-            setEditingDate({ series, date });
-          }}
-          onClose={() => setEditingSeries(null)}
-        />
-      )}
-      {editingClosure && (
-        <EditClosureDialog
-          venueId={venueId}
-          state={state}
-          timezone={timezone}
-          today={today}
-          rule={editingClosure}
-          onClose={() => setEditingClosure(null)}
-        />
-      )}
-      {editingDate && (
-        <CloseDialog
-          venueId={venueId}
-          state={state}
-          timezone={timezone}
-          today={today}
-          initialDate={editingDate.date}
-          series={editingDate.series}
-          onClose={() => setEditingDate(null)}
         />
       )}
       {scopingHours && scopingRule && (
@@ -642,38 +551,7 @@ export function SpecialDatesTab(props: SpecialDatesTabProps) {
           onCancel={() => setRemovingHours(null)}
         />
       )}
-      {reopening && (
-        <ReopenClosureDialog
-          venueId={venueId}
-          ruleId={reopening.id}
-          subject={closureSubject(reopening, format, t)}
-          closes={closureKindOf(reopening, sectionNames)}
-          cancelled={cancelledOf(reopening.id)}
-          notifiable={summaryOf(reopening.id)?.upcomingCancelled ?? null}
-          countFailed={summaries.error != null}
-          subjectIsSpan={reopening.endsOn !== reopening.startsOn || reopening.repeat != null}
-          canPickDate={
-            isManager &&
-            reopening.repeat == null &&
-            reopening.endsOn != null &&
-            reopening.endsOn > reopening.startsOn
-          }
-          onRetryCount={() => void summaries.refetch()}
-          rules={state.config.dateRules}
-          rule={reopening}
-          today={today}
-          services={state.config.venueServices}
-          editedDates={rules.filter((r) => r.seriesId === reopening.id).length}
-          isSeriesEdit={
-            reopening.seriesId != null && rules.some((r) => r.id === reopening.seriesId)
-          }
-          onDone={afterReopen}
-          onClose={() => {
-            setReopening(null);
-            setAfterReopen(undefined);
-          }}
-        />
-      )}
+      {actions.dialogs}
     </Stack>
   );
 }

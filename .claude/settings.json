@@ -6,6 +6,7 @@
   },
   "enabledPlugins": { "idea-to-prod@skills": true },
   "env": { "VITEST_MAX_WORKERS": "6" },
+  "bashOutputMaxChars": 8000,
   "permissions": {
     "allow": [
       "Bash(pnpm test:*)",

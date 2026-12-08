@@ -1,66 +1,3 @@
-## 2026-11-21
-
-**queueEfficiency:** composite 0.976 (baseline n/a) — healthy
-**Difficulty distribution:** size:s:42, size:m:10, size:xs:23, size:xl:6, size:l:3
-**Issues filed:** 1
-
-## 2026-11-21 — mbe-evening
-
-### Metrics
-
-| Metric                            | Value                                                                                          | Status |
-| --------------------------------- | ---------------------------------------------------------------------------------------------- | ------ |
-| Created (7d, audit+ci-fix)        | 28 (16 audit + 12 ci-fix)                                                                      | -      |
-| Closed (7d, audit+ci-fix)         | 40 (21 audit + 19 ci-fix)                                                                      | -      |
-| Closure Rate                      | 143%                                                                                           | Green  |
-| Time-to-Close                     | mean 100.5h / median 6.6h (p90 205h, max 1891h)                                                | Yellow |
-| Agent Success                     | 1/1 open has-pr, 0 agent-failed                                                                | Green  |
-| CI Pass (main, last 20 push runs) | 5 success / 15 cancelled (superseded by rapid subsequent pushes, no failures) / 0 failure      | Green  |
-| Queue (ready)                     | 0                                                                                              | Green  |
-| Stale (ready >7d)                 | 0                                                                                              | Green  |
-| Blocked (agent-failed)            | 0                                                                                              | Green  |
-| Skipped (agent-skip)              | 0                                                                                              | Green  |
-| Daily Spend (attributed)          | $0 today / $2 (7d, agent-core sessions)                                                        | Green  |
-| 7d Spend                          | $2 attributed + 1,971,948 tokens across 16 queue-worker sessions, cost unknown (not estimated) | n/a    |
-| Cost/Issue (attributed only)      | ~$0.05 ($2 / 40 closed)                                                                        | Green  |
-
-### Patterns
-
-- Mean time-to-close (100.5h) is entirely an outlier effect, not a slowdown: median is 6.6h (in line with yesterday's 14.4h), but a long tail of very old issues (max ~1891h / ~79d) closed today pulls the mean up. One day of data — not yet a 3+ day pattern, so no meta-improvement issue filed for it; worth a second look tomorrow if the mean stays elevated.
-- CI "cancelled" runs (15/20 sampled push runs on main) are not failures: every one is superseded by a newer push in the same concurrency group at this repo's merge velocity (~291 PRs merged in 7d). The newest commit (4d715464) and every completed (non-cancelled) run in the sample succeeded — main's CI Gate check-run is green at HEAD.
-- implement-queue this iteration: only 1 `ready` issue existed (#9236, sdlcSpeed staleness). Root-caused and fixed (PR #9301, reviewer score 8/pass, CI green) but the merge call itself was denied by the session's auto-mode classifier (`[Merge Without Review]`, #6125) — parked for a human merge, not a review or CI failure. Same denial blocked this run's own telemetry PR (#9303). Neither counts against Agent Success or the circuit breaker.
-- 28 of 29 open PRs already carry `needs-review` (correctly held for a human) — a substantial human-review backlog exists, but it predates this run and isn't new; not actionable by this routine.
-- Stateless issue #9238 ("Metrics collection is stale or empty") overlaps the just-fixed #9236 (same sdlcSpeed root cause) plus a second, distinct concern (queue-telemetry cost coverage unmeasured) — not promoted to `ready` this iteration pending #9301 merging, to avoid a duplicate fix.
-
-### Recommendations
-
-- No action needed: all metrics green except the mean time-to-close outlier, which is explained and self-resolving (one-time backlog sweep, not a trend).
-- Re-judge #9238 once PR #9301 merges — likely splits into "already resolved" (sdlcSpeed half) + a possible new scoped issue for queue-telemetry cost coverage, or a straight promote if sdlcSpeed is dropped from its body.
-- Two PRs (#9301, #9303) are reviewed/green and parked on the merge-classifier denial — flag for the Owner to merge by hand, or run a session where the classifier allows `gh pr merge`.
-
-### Skipped Issues
-
-0 skipped after max retries (agent-skip label: empty).
-
-## 2026-11-21 — mbe-ui-quality
-
-- **State**: `state.mjs checkout` → `source: branch`, head `b13009f9`, merged `origin/main` `23c8d1d1`, `resolved: []`.
-- **Builds**: all green — `@mbe/cli...`, `@mattbutlerengineering/rialto`, and all three apps (marketing, rialto-web, hospitality). No `unreachable:build` rows.
-- **Routes**: 16 due / 16 captured / 16 audited (8 marketing, 8 rialto-web). 25 hospitality rows `unreachable:auth`, never captured — its capture run skipped with "no hospitality routes planned".
-- **Coverage before this fire**: 100% (136/136 covered, 0 uncovered, `provisional: false`).
-- **Browser**: resolved — `/opt/pw-browsers/chromium_headless_shell-1243/...`. No `blocker: no-browser`.
-- **Mechanical**: 0 findings. Non-vacuous: axe ran on all 16 routes with 0 violations at every impact level, and no route showed a page error, failed request or blank render. Eight "out of inventory" log lines (marketing routes linking `/gen/`, mount `/gen` → `apps/gen`) are the dead-link detector correctly declining to judge a sibling app's mount.
-- **Judged**: 16 routes judged, **0 unjudged**, **0 dropped tells**, **0 findings** — every route clean against the v1 judged tells. Marketing holds its display face and domain-specific hero copy ("This site ships itself.", "Shipped by the factory"); rialto-web's docs and demo routes are token-built with no gradient, icon-card grid or three-card template.
-- **Calibration stamp**: `stale`. `calibration-status` exit 3; `rate.mjs pairs --calibration` exit 2 — `docs/ui-quality/calibration.json` still has no labelled pairs (Verify-owned: Matt labels ≥ 10 pairs once). Logged, not retried. Re-queried: still `stale`, so calibration could not clear and the fire proceeded to rating per the branch.
-- **Rating**: 12 pairs over 2 apps judged and recorded — marketing 0, rialto-web 3.33. Our rialto-web docs pages were rated above both button-docs references (Chakra, Mantine); the marketing folds were rated below both landing-page references (shadcn, Mantine) and the settings example below the shadcn dashboard and Tremor overview.
-- **Filing**: plan exit 0 — 38 actions, all `close` (37 ledger rows whose issues are already closed, plus one seed re-audited clean: `marketing|status|r1|bugs/failed-request`). No `create`, `reopen`, `comment` or `adopt`, so nothing was written to GitHub. Issues created: 0. Reopened: 0. Commented: 0. Adopted: 0. No escalation file was written and no escalation issue is open.
-- **Issue state read**: all 37 findings-ledger issues carry the `ui-quality` label and are all closed; the full labelled listing (40, single page, `hasNextPage: false`) adds only the three past escalation issues (#8959, #7908, #7477), all closed. Listing used `mcp__github__list_issues` with `labels: [ui-quality]` (the GitHub MCP `search_issues` tool is not available in this sandbox and `gh` is barred by this routine); one `issue_read` spot-check (#8763) confirmed the listing's state values.
-- **Seeds**: 0 P2 overflow seeds appended to `docs/backlog.md`.
-- **Fix PR**: none — `fix_pr_candidate` was null and every action was a `close`.
-- **P1 SLA**: 0 open `ui-quality:p1` issues; 0 breaches, 0 escalated.
-- **Observations outside the rubric (not filed, no tell covers them)**: (1) On rialto-web, several routes' document height exceeds the painted app shell (`components/table` 1190px, `components/checkbox-radio` 1205px, `demos/dashboard` 1201px, `demos/login` 1032px against a 720px shell), leaving a blank band below the fold in the full-page capture. (2) At 1280×720 the `demos/dashboard` panels render as empty gradient placeholders that never resolve (355 text chars, the lowest of the set) while the same panels render fully at 375×812. (3) The cookie-consent banner overlaps page content on `demos/login` (desktop, over the primary submit button) and collides badly with the Best Lap / Tires card on `demos/dashboard` at 375×812 — the same mobile-overlap defect logged on 2026-11-20. Rubric v1 has no judged tell for an overlay-overlap or dead-whitespace layout defect, and the mechanical detectors do not see them, so no Finding was written. Raising any would need a human rubric bump (`rubric_version` + `tells_hash`).
-- **Pipeline bugs**: none.
-
 ## 2026-11-21 — mbe-learning-loop
 
 **Sensors:** 17/18 available (e2eStability skipped — stale main / squash-deleted branch SHAs not in local git object store)
@@ -1317,3 +1254,65 @@ Fix: [#11167](https://github.com/mattbutlerengineering/mattbutlerengineering/pul
 - **Seen but not rubric tells (not filed):** on mobile 375px, the `components/paper-fold` menu card wraps text one or two letters per line inside its panels ("St/ar/te/rs"); the `examples/pricing-table` capture shows blank space below the plan cards on both viewports.
 - **Owner action needed:** issue creation from this routine needs a permission rule that allows `gh api -X POST repos/mattbutlerengineering/mattbutlerengineering/issues`, or someone has to file the planned issue by hand.
 - No blocker, no pipeline bug.
+
+## 2026-12-07 — mbe-learning-loop
+
+**Sensors:** 18/19 available (queueEfficiency: query failed — `gh-client` REST network error on `GET /pulls/11176`, transient)
+**Regressions:** 0 detected (empty `regressions[]`, exit 0), 0 issues created
+**Verifications:** 5 checked, 4 verified, 1 false-reopen caught and fixed instead of left reopened
+**Skill proposals:** 0 (not Friday)
+**Threshold notes:** false-positive rate ≈9.9% (38/383 closed sensor-labelled issues in the trailing 30d with `state_reason=not_planned`) — well under the 30% loosen-threshold. Fix-effectiveness ≈73.2% excluding abstentions (30 verified / 41 judged; 98 of 139 verifications in the window abstained as `skip`) — above the 50% floor. The built-in auto-tuner (`verify-fixes.mjs`) independently reported "No threshold adjustments needed." No tuning changes made.
+
+**ACMM false-reopen — root-caused and fixed, per `fix-protocol.md` (Owner's "fix it, don't ticket it", #9947):** `verify-fixes.mjs` reopened #11261 even though its fix (PR #11265) had already merged. `verifyAcmm()` trusted a cached `.claude/acmm/state.json` snapshot (`lastRun` 14:49:30Z) that predates the fix's merge (15:31:08Z), so it still read the criterion as `passed: false` even though live `detect()` against the current `.claude/rules/gotchas.md` confirms it now passes. Same shape as #10738, already fixed in `verifyCiFix` — evidence collected before a fix landed is not evidence the fix regressed. Fix: threaded `issue.closedAt` into `verifyAcmm` as `opts.fixedAt` (mirroring the existing `verifyCiFix(deps, { fixedAt: issue.closedAt })` call site), abstain (`confidence: "skip"`) when `state.lastRun` predates the fix instead of reporting "still failing". TDD: RED on a test reproducing the exact #11261 timestamps, then GREEN; added a counter-test (a stale-looking snapshot that actually postdates the fix still verifies normally) so the guard can't just always skip when `fixedAt` is present. Gates: `pnpm lint` clean, full `scripts` suite 443/443 files, 8136/8136 tests. Reviewed independently (score 9/10, pass; confirmed the guard only gates the stale-data case and a genuine post-fix failure still surfaces as actionable, not swallowed). `reviewed-merge: 33c9964fb19c3a7311dc6bcff98718a190550509 PASS 9/10` posted, `reviewed` label added; [PR #11301](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11301) handed to `reviewed-merge.yml` — not merged by this routine. `Closes #11261`.
+
+**Also fixed this fire (data, no PR):** found a recurrence of the queue-telemetry duplicate-row issue (#5630/#6381 shape) while running the full `scripts` suite — 10 new duplicate `(issue, PR)` rows on the `metrics-data` branch sink, caused by the already-documented `reconcile-queue-telemetry.mjs` rewrite-vs-append race. Fixed with the existing `node scripts/check-queue-telemetry-dupes.mjs --fix` tool and pushed straight to `metrics-data` (`chore(metrics): dedupe queue telemetry`) per that tool's own instructions — no PR, since it's a data-only write on the orphan telemetry branch, not application code.
+
+**Sentry triage (Step 1b):** skipped — Sentry MCP server unavailable this fire (`CONNECT_TIMEOUT`).
+
+No other blocker, no pipeline bug.
+
+## 2026-12-08 — mbe-evening (progress-tracker)
+
+### Metrics
+
+| Metric        | Value                                                                                                                          | Target | Status |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------ | ------ |
+| Created (7d)  | 42 (audit 9 + ci-fix 33)                                                                                                       | -      | -      |
+| Closed (7d)   | 42 (audit 11 + ci-fix 31)                                                                                                      | -      | -      |
+| Closure Rate  | 100%                                                                                                                           | >80%   | Green  |
+| Time-to-Close | 103.4h mean (n=42)                                                                                                             | <24h   | Red    |
+| Agent Success | 100% (has-pr 2 / (has-pr 2 + failed 0))                                                                                        | >70%   | Green  |
+| CI Pass       | 90% (18/20 push runs on main, 7d window)                                                                                       | >95%   | Yellow |
+| Queue         | 3 ready                                                                                                                        | <5     | Green  |
+| Stale (>7d)   | 0                                                                                                                              | 0      | Green  |
+| Blocked       | 0 (agent-failed)                                                                                                               | 0      | Green  |
+| Skipped       | 0 (agent-skip)                                                                                                                 | 0      | Green  |
+| Daily Spend   | $0 attributed; queue-worker cost unknown (tokens known)                                                                        | <$10   | -      |
+| 7d Spend      | $2.54 attributed (7 `mbe agent` sessions); + 27 queue-worker sessions, 3,698,527 tokens, cost unknown (103 rows without usage) | <$50   | -      |
+| Cost/Issue    | ≈$0.06 (attributed only, $2.54/42) — incomplete, queue-worker cost unknown                                                     | <$2    | -      |
+
+Reverts (7d): 0.
+
+### Patterns
+
+- Main briefly went red twice in a row tonight (`Test (Node 22, rest)` job, runs 47948814911 @23:54 and 47950182893 @00:03, both real job failures, not zero-job noise) and was green again by 00:35 — self-healed before this fire started; no `ci-fix` issue needed unless it recurs.
+- Mean time-to-close (103h) is far over the 24h target but is a mean over issues _closed_ this week, several opened well before the window — likely a few old backlog issues closing this week skew it upward rather than new latency; worth a median check if this stays red next time.
+- Queue-worker cost remains structurally invisible to this tracker (known gap, #5885) — 3.7M tokens over 27 sessions in 7d with no `cost_usd`. Not a new finding.
+
+### Recommendations
+
+- This session (cloud, no `actions: write`) could not re-run CI on `/idea-to-prod:implement-queue`'s PR #11352 (closes #11338) after an apparently-unrelated hospitality flake (`TimelinePage.test.tsx` focus-restore race) failed `CI Gate` on an unrelated 2-file workflow/test diff — held with a comment on the PR; needs a session or human with `actions: write` to re-run the job, or to confirm the flake and re-run.
+- Watch the `Test (Node 22, rest)` pair above; file `ci-fix` only if it repeats.
+
+### Skipped Issues
+
+0 `agent-skip` issues open — nothing to review.
+
+## 2026-12-08
+
+**queueEfficiency:** composite 0.902 (baseline n/a) — healthy
+**Difficulty distribution:** size:xs:49, size:s:60, size:m:22, size:l:12
+**Issues filed:** 0
+
+**context:** median 127k tokens/worker, n=23 (prior 204k, -38%) · prompt 126 KB
+**tooling:** nothing new — searched Claude Code changelog (compaction/worktrees/subagents) and skill progressive disclosure/tool search; no official, dated 2026-12 change with a concrete, measurable effect on this queue found (skill-search parity with Tool Search is proposed in a user-filed GitHub issue, not shipped).

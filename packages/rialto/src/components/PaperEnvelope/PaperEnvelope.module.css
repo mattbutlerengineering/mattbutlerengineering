@@ -1,0 +1,118 @@
+/* ── PaperEnvelope ───────────────────────────────────────────────────────
+   A letter above a front pocket that overlaps its bottom edge. Closed, the
+   letter sits below the pocket's clip and the flap lies over the pocket.
+   Only transform and opacity move.
+   ─────────────────────────────────────────────────────────────────────── */
+
+.paperEnvelope {
+  --paperenvelope-pocket: 5rem;
+  --paperenvelope-tuck: var(--rialto-space-lg);
+
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: 24rem;
+  margin-inline: auto;
+  /* Clips only the bottom edge, where the tucked letter would show. */
+  clip-path: inset(-100% -2rem 0 -2rem);
+  text-align: center;
+  font-family: var(--rialto-font-sans);
+  color: var(--rialto-text-primary);
+}
+
+.letter {
+  composes: sheet from "../../styles/paper.module.css";
+}
+
+.letter {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  margin-inline: var(--rialto-space-md);
+  padding: var(--rialto-space-lg);
+  padding-block-end: calc(var(--paperenvelope-tuck) + var(--rialto-space-md));
+  overflow-wrap: anywhere;
+  border: 1px solid var(--rialto-border);
+  box-shadow: var(--rialto-shadow-sm);
+  transition:
+    transform var(--rialto-duration-scene) var(--rialto-ease-precision) var(--rialto-duration-scene),
+    opacity var(--rialto-duration-slow) var(--rialto-ease-smooth) var(--rialto-duration-scene);
+}
+
+.pocket {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: var(--paperenvelope-pocket);
+  margin-block-start: calc(var(--paperenvelope-tuck) * -1);
+  padding: var(--rialto-space-md);
+  background-color: var(--rialto-surface-tinted);
+  border: 1px solid var(--rialto-border);
+  box-shadow: var(--rialto-shadow-md);
+}
+
+/* The triangular flap, hinged on the pocket's top edge. */
+.flap {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 55%;
+  background-color: var(--rialto-surface-tinted);
+  filter: brightness(0.96);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  /* Decorative: swung open it still overlaps the letter. */
+  pointer-events: none;
+  transform-origin: center top;
+  transition:
+    transform var(--rialto-duration-scene) var(--rialto-ease-precision),
+    opacity var(--rialto-duration-scene) var(--rialto-ease-smooth);
+}
+
+.front {
+  position: relative;
+  z-index: 1;
+}
+
+/* Open: the flap has swung back behind the letter. */
+.paperEnvelope[data-open="true"] .flap {
+  transform: perspective(40rem) rotateX(180deg);
+  opacity: 0;
+}
+
+.paperEnvelope[data-open="false"] .letter {
+  transform: translateY(100%);
+  opacity: 0;
+  transition-delay: 0s;
+}
+
+.paperEnvelope[data-open="false"] .flap {
+  transition-delay: var(--rialto-duration-slow);
+}
+
+/* First appearance: begin closed so the envelope opens itself on mount. */
+@starting-style {
+  .paperEnvelope[data-open="true"] .letter {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+
+  .paperEnvelope[data-open="true"] .flap {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.paperEnvelope.reduced .letter,
+.paperEnvelope.reduced .flap {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paperEnvelope .letter,
+  .paperEnvelope .flap {
+    transition: none;
+  }
+}

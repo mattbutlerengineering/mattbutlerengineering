@@ -1,0 +1,13 @@
+/* ── Paper ───────────────────────────────────────
+   The shared sheet surface of the paper family:
+   elevated fill with a grain of two faint
+   hatchings at different pitches.
+   ──────────────────────────────────────────────── */
+.sheet {
+  --paper-grain: color-mix(in srgb, var(--rialto-text-primary) 3%, transparent);
+
+  background-color: var(--rialto-surface-elevated);
+  background-image:
+    repeating-linear-gradient(35deg, var(--paper-grain) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(125deg, var(--paper-grain) 0 1px, transparent 1px 7px);
+}

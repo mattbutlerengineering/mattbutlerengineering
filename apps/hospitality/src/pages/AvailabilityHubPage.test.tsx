@@ -28,6 +28,8 @@ const OPERATIONAL: VenueReadiness = {
 };
 const readiness = vi.hoisted(() => ({ current: null as unknown as VenueReadiness }));
 
+vi.mock("../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
+vi.mock("../hooks/useSectionNames.js", () => ({ useSectionNames: () => new Map() }));
 vi.mock("../hooks/useVenueReadiness.js", () => ({ useVenueReadiness: () => readiness.current }));
 
 vi.mock("../contexts/VenueContext.js", () => ({
@@ -39,6 +41,7 @@ vi.mock("../hooks/useFloorPlans.js", () => ({
 }));
 // Resume asks once in the Reopen dialog, which reads the outcome counts and reopens.
 vi.mock("../hooks/useClosures.js", () => ({
+  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useClosureSummaries: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
   useReopenClosure: () => ({ mutateAsync: reopen, isPending: false }),
 }));

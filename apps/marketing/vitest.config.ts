@@ -14,6 +14,33 @@ export default defineVitestConfig({
     "src/components/factory/factory-scene.test.ts",
     "src/utils/preload-reload.test.ts",
   ],
+  // jsdom is built once per worker instead of once per dom test file (#10158, #10009).
+  domPool: "vmThreads",
+  // Each of these has its own partial `vi.mock("@mattbutlerengineering/rialto", ...)`
+  // (no `importOriginal`); under vmThreads a file's mock can be served to a different
+  // file sharing its worker, so a file missing an export another file's render tree
+  // needs throws `No "<Export>" export is defined on the mock` nondeterministically
+  // (reproduced with `--sequence.shuffle`, same hazard class as #10180's hospitality
+  // findings). Keeping them on the default pool keeps each file's own mock its own.
+  domPoolExclude: [
+    "src/App.test.tsx",
+    "src/route-meta.test.tsx",
+    "src/components/Components.test.tsx",
+    "src/components/ContactSection.test.tsx",
+    "src/components/ProjectCard.test.tsx",
+    "src/components/ProofStrip.test.tsx",
+    "src/components/ShippedVideo.test.tsx",
+    "src/components/factory/FactorySection.test.tsx",
+    "src/components/safe-markdown.test.tsx",
+    "src/pages/AcmmPage.test.tsx",
+    "src/pages/AiHealthPage.test.tsx",
+    "src/pages/HomePage.test.tsx",
+    "src/pages/MetricsPage.test.tsx",
+    "src/pages/NotFoundPage.test.tsx",
+    "src/pages/ShippedIndexPage.test.tsx",
+    "src/pages/ShippedStoryPage.test.tsx",
+    "src/pages/StatusPage.test.tsx",
+  ],
   coverage: {
     include: ["src/**/*.ts", "src/**/*.tsx", "pwa/**/*.ts"],
     exclude: ["src/**/*.test.{ts,tsx}", "pwa/**/*.test.ts", "src/main.tsx", "src/vite-env.d.ts"],

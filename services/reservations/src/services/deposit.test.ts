@@ -1197,6 +1197,11 @@ describe("DepositService", () => {
         })
       );
       expect(result.status).toBe("partial_refunded");
+      // The invocation that itself just transitioned the row already knows
+      // nothing has been refunded yet — it must not spend a Stripe read
+      // confirming what it just caused (the H2 ground-truth check is for
+      // retries replaying a stale idempotency key, see "is re-entrant" below).
+      expect(mockStripe.findDepositRefund).not.toHaveBeenCalled();
     });
 
     it("throws if deposit not in held state", async () => {
@@ -1734,6 +1739,38 @@ describe("DepositService", () => {
       expect(mockStripe.capturePaymentIntent).toHaveBeenCalled();
       expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
     });
+
+    it("is re-entrant with a zero refund: replays the capture but never checks or calls the Stripe refund leg", async () => {
+      // A retry (already partial_refunded) with a 100%-fee refund must skip
+      // the whole refund branch up front — not merely end up not calling
+      // createPartialRefund after first spending a Stripe read on
+      // findDepositRefund, which a retry can't need: a zero refund has
+      // nothing to verify against ground truth.
+      const partialDeposit = makeDeposit({
+        status: "partial_refunded",
+        stripePaymentIntentId: "pi_test_123",
+        refundedAt: new Date(),
+      });
+      mockDepositDb.findUnique.mockResolvedValueOnce(partialDeposit);
+      mockStripe.retrievePaymentIntent.mockResolvedValueOnce({
+        id: "pi_test_123",
+        status: "requires_capture",
+      });
+      mockStripe.capturePaymentIntent.mockResolvedValueOnce({
+        id: "pi_test_123",
+        status: "succeeded",
+      });
+
+      const result = await depositService.refundPartial("dep-123", 0);
+
+      expect(mockStripe.capturePaymentIntent).toHaveBeenCalledWith(
+        "pi_test_123",
+        "dep-123:refundPartial"
+      );
+      expect(mockStripe.findDepositRefund).not.toHaveBeenCalled();
+      expect(mockStripe.createPartialRefund).not.toHaveBeenCalled();
+      expect(result.status).toBe("partial_refunded");
+    });
   });
 
   describe("verifyCaptureCompleted (#5722 R4 MED-1, R5 MED-1/LOW-2)", () => {
@@ -2148,6 +2185,61 @@ describe("DepositService", () => {
 
       expect(result).toBe("succeeded");
       expect(mockStripe.retrievePaymentIntent).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("writeOffUncaptured (applied/forfeited/partial_refunded -> uncollectable, #5722)", () => {
+    it("clears only the given status's timestamp, leaving fee/refund fields untouched", async () => {
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      const count = await depositService.writeOffUncaptured("dep-123", "applied");
+
+      expect(mockDepositDb.updateMany).toHaveBeenCalledWith({
+        where: { id: "dep-123", status: "applied" },
+        data: {
+          status: "uncollectable",
+          uncollectableAt: expect.any(Date),
+          appliedAt: null,
+          forfeitOrigin: null,
+        },
+      });
+      expect(count).toBe(1);
+    });
+
+    it("also clears feeAmountCents and refundAmountCents when writing off from partial_refunded", async () => {
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      const count = await depositService.writeOffUncaptured("dep-123", "partial_refunded");
+
+      expect(mockDepositDb.updateMany).toHaveBeenCalledWith({
+        where: { id: "dep-123", status: "partial_refunded" },
+        data: {
+          status: "uncollectable",
+          uncollectableAt: expect.any(Date),
+          refundedAt: null,
+          forfeitOrigin: null,
+          feeAmountCents: null,
+          refundAmountCents: null,
+        },
+      });
+      expect(count).toBe(1);
+    });
+
+    it("returns 0 and logs instead of throwing when the CAS loses a concurrent-update race", async () => {
+      mockDepositDb.updateMany.mockResolvedValueOnce({ count: 0 });
+
+      const count = await depositService.writeOffUncaptured("dep-123", "forfeited");
+
+      expect(count).toBe(0);
+      expect(mockEventDb.create).not.toHaveBeenCalled();
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          depositId: "dep-123",
+          fromStatus: "forfeited",
+          action: "writeOffUncollectable",
+        }),
+        expect.stringContaining("lost a concurrent-update race")
+      );
     });
   });
 

@@ -23,7 +23,7 @@
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/swagger": "^9.9.5",
     "@fastify/swagger-ui": "^6.1.5",
-    "@langfuse/otel": "^6.1.1",
+    "@langfuse/otel": "^6.2.0",
     "@mbe/auth": "workspace:*",
     "@mbe/database": "workspace:*",
     "@mbe/sentry": "workspace:*",
@@ -38,7 +38,7 @@
     "@opentelemetry/sdk-node": "^0.223.2",
     "@opentelemetry/sdk-trace-base": "^2.12.0",
     "@opentelemetry/semantic-conventions": "^1.45.0",
-    "@scalar/fastify-api-reference": "^1.85.0",
+    "@scalar/fastify-api-reference": "^1.87.0",
     "ajv-formats": "^3.0.1",
     "fastify": "catalog:",
     "fastify-plugin": "^6.0.1"

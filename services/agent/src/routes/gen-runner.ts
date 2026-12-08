@@ -52,11 +52,23 @@ function resultReportsFailure(output: unknown): boolean {
   );
 }
 
-/** The write tool could not confirm its save ("Couldn't confirm..." copy): the change may have gone through. */
+/**
+ * The write tool could not confirm its save ("Couldn't confirm..." copy, alone or after what an
+ * earlier step of the same write saved): the change may have gone through.
+ */
 function resultReportsUnsureSave(output: unknown): boolean {
+  if (!resultReportsFailure(output)) return false;
+  const { error } = output as { error: string };
   return (
-    resultReportsFailure(output) && /^Couldn't confirm/.test((output as { error: string }).error)
+    error.startsWith("Couldn't confirm") || error.includes(" was already saved. Couldn't confirm")
   );
+}
+
+/** What an earlier step of the same write already saved, when the result reports failure. */
+function savedOfResult(output: unknown): string | undefined {
+  if (!resultReportsFailure(output)) return undefined;
+  const { saved } = output as { saved?: unknown };
+  return typeof saved === "string" ? saved : undefined;
 }
 
 /** The per-field errors a write tool's gate returned for invalid edited input, if any. */
@@ -82,6 +94,8 @@ export type GenStreamEvent =
       readonly failed?: true;
       /** Set with `failed` when the write's save could not be confirmed: it may have gone through. */
       readonly unsure?: true;
+      /** Set with `failed` when the tool's result names what an earlier step already saved. */
+      readonly saved?: string;
     }
   | {
       /** A validated, client-applied onboarding patch (no server write); `patch` is `{ step, data }`. */
@@ -364,12 +378,14 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
               ...card,
             });
           }
+          const saved = savedOfResult(event.output);
           await onEvent({
             type: "tool_status",
             tool: event.toolName,
             status: "complete",
             ...(resultReportsFailure(event.output) ? { failed: true as const } : {}),
             ...(resultReportsUnsureSave(event.output) ? { unsure: true as const } : {}),
+            ...(saved !== undefined ? { saved } : {}),
           });
         } else if (
           (event.type === "finish-step" || event.type === "finish") &&

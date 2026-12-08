@@ -395,7 +395,6 @@ export function NewReservationDialog({
               adapter={chatAdapter}
               venueId={venueId}
               tables={tables.filter((table) => table.isActive)}
-              timeZone={timeZone}
             />
           </div>
         )}

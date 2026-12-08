@@ -688,11 +688,57 @@ jobs:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
           POSTGRES_DB: test
+        # #10009: the interval is how long this job waits AFTER postgres is
+        # already serving before the runner is allowed to notice. At 10s,
+        # `Initialize containers` — step 2, which runs before any step of its
+        # own, so every second of it is serial dead time — read p50 21s over the
+        # 527 PR `ci.yml` runs of 2026-11-30..12-07 (n=420, min 18s, p90 24s),
+        # 20.5 runner-min/day.
+        #
+        # Measured on this job, before and after, same image and runner:
+        #
+        #   job 146454310590 (10s/5): pull 5.04s, create 5.48s, start 0.44s,
+        #                             health wait 14.50s, step 26s
+        #   job 146472364257 ( 5s/10): pull 4.60s, create 1.13s, start 0.26s,
+        #                             health wait  6.34s, step 13s
+        #
+        # The attributable change is the health wait: 14.50s -> 6.34s, -8.16s.
+        # (Pull and create vary by several seconds run to run, so read the
+        # health wait, not the step total.)
+        #
+        # Postgres itself is ready in about a second. The before-job's own
+        # container dump carries `2026-12-07 06:50:46.844 UTC [1] LOG: database
+        # system is ready to accept connections` against the container first
+        # reporting `Up` at 06:50:45.242 — 1.60s. (Cite the pid 1 line, not the
+        # pid 48 one 0.5s earlier: that is initdb's temporary bootstrap server,
+        # not the real one.) The after-job reads 0.91s the same way. So almost
+        # all of the 14.50s was waiting for permission to look: docker cannot
+        # run the first probe until one interval has elapsed.
+        #
+        # Why 5s and not 2s. The runner polls `docker inspect` on its own
+        # backoff, which quantises the health wait to roughly {0, 2.1, 6.3,
+        # 14.5}s after start. At 5s the probe passes at ~5s and the +6.34s poll
+        # catches it with 1.3s of slack. 2s would only win if the probe landed
+        # before the +2.07s poll, so it is worth about 4s more (~3.8
+        # runner-min/day) and is a follow-up with its own measurement, not a
+        # free upgrade. backup-verify.yml has run 5s/10 since it was written,
+        # which is where the values come from — but it is `postgres:16-alpine`
+        # with a `-U verify` probe, so it is a precedent, not a control.
+        #
+        # Retries rise 5 -> 10 in step with the interval so the deadline is
+        # unchanged: a slow container still gets interval x retries = 50s to
+        # pass, exactly as it did at 10s x 5. Shortening the interval alone
+        # would have cut that grace to 25s and turned a slow start into a failed
+        # job. The gate itself is untouched — `pg_isready` must still pass
+        # before any step runs. Pinned by
+        # scripts/__tests__/ci-service-health-probe.test.mjs, which asserts both
+        # halves (interval <= 5s AND interval x retries >= 50s) for every
+        # health-checked service container in every workflow.
         options: >-
           --health-cmd pg_isready
-          --health-interval 10s
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
         ports:
           - 5432:5432
 
@@ -1352,7 +1398,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
       - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288 # v5
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: pnpm
@@ -1600,3 +1646,100 @@ jobs:
           done
           echo "::error::Publish CI Gate commit status failed after 3 attempts"
           exit 1
+
+  # #9834: e2e-after-ci.yml starts E2E after a `pull_request` CI run, but a CI
+  # run dispatched by `GITHUB_TOKEN` (automation PRs: changeset-release,
+  # drift-fix, revert, visual-baseline-regen, ...) fires no `workflow_run`, so
+  # those PRs got no `Hospitality E2E` status (e.g. #11264). This job starts
+  # E2E for every dispatched CI run instead; e2e-after-ci.yml skips them.
+  # It runs only after a green CI Gate, never on main, and only for a branch
+  # with an open PR into main. Dependabot branches get no E2E (no secrets
+  # there, #5623): they get an exempt success status, unless the SHA already
+  # has a `Hospitality E2E` status. No checkout: it runs no branch code, and
+  # the branch name and SHA reach the shell through env only.
+  # #11272, pinned by scripts/__tests__/e2e-dispatch-guards.test.mjs:
+  # - A run whose SHA is no longer the PR head does nothing: its dispatch would
+  #   cancel the newer SHA's E2E (shared `e2e-<pr>` group).
+  # - A Dependabot branch with a person's commits gets no exempt success: that
+  #   person's push has a `pull_request` run, so e2e-after-ci.yml starts real E2E.
+  # - Accepted: a person-dispatched run plus a `pull_request` run on one SHA
+  #   dispatch E2E twice. It costs runner minutes only (the second run's statuses
+  #   land last), and a wrong "already started" skip would leave no status.
+  # `!cancelled()` in the `if:` is load-bearing: without a status-check
+  # function GitHub skips this job when any ancestor of ci-gate was skipped,
+  # which a11y-attribution always is on a dispatched run.
+  e2e-dispatch:
+    name: Dispatch E2E for a dispatched CI run
+    needs: [ci-gate]
+    if: >-
+      !cancelled() &&
+      github.event_name == 'workflow_dispatch' &&
+      needs.ci-gate.result == 'success' &&
+      startsWith(github.ref, 'refs/heads/') &&
+      github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+      statuses: write
+    steps:
+      - name: Find the open PR into main
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          BRANCH: ${{ github.ref_name }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          FOUND=$(gh api -X GET "/repos/$REPO/pulls" \
+            -f state=open -f base=main -f head="$OWNER:$BRANCH" \
+            --jq '.[0] // empty | "\(.number) \(.head.sha)"')
+          read -r PR_NUMBER PR_HEAD <<< "$FOUND"
+          if [ -z "$PR_NUMBER" ]; then
+            echo "No open PR into main for $BRANCH; no Hospitality E2E status needed."
+          elif [ "$PR_HEAD" != "$HEAD_SHA" ]; then
+            echo "::notice::PR #$PR_NUMBER moved past $HEAD_SHA; leaving E2E to the newer head."
+            PR_NUMBER=""
+          fi
+          echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+      - name: Dispatch e2e.yml on the branch
+        if: steps.pr.outputs.number != '' && !startsWith(github.ref, 'refs/heads/dependabot/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          HEAD_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          gh workflow run e2e.yml --repo "$REPO" --ref "$BRANCH" \
+            -f pr_number="$PR_NUMBER" -f head_sha="$HEAD_SHA"
+          echo "Dispatched e2e.yml on $BRANCH @ $HEAD_SHA (PR #$PR_NUMBER)"
+      - name: Publish exempt Hospitality E2E status
+        if: steps.pr.outputs.number != '' && startsWith(github.ref, 'refs/heads/dependabot/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          # An unknown author (null) counts as a person: no exempt success.
+          PEOPLE=$(gh api --paginate "/repos/$REPO/pulls/$PR_NUMBER/commits?per_page=100" \
+            --jq '.[] | select(.author.type != "Bot") | .sha')
+          if [ -n "$PEOPLE" ]; then
+            echo "PR #$PR_NUMBER has a person's commits; posting nothing."
+            exit 0
+          fi
+          EXISTING=$(gh api --paginate "/repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" \
+            --jq '.[] | select(.context == "Hospitality E2E") | .state')
+          if [ -n "$EXISTING" ]; then
+            echo "Hospitality E2E status already on $HEAD_SHA; posting nothing."
+            exit 0
+          fi
+          gh api -X POST "/repos/$REPO/statuses/$HEAD_SHA" \
+            -f state=success \
+            -f context="Hospitality E2E" \
+            -f description="Hospitality E2E skipped: Dependabot branch has no secrets"

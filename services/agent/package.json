@@ -23,9 +23,9 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.110",
-    "@ai-sdk/google": "^4.0.128",
-    "@ai-sdk/otel": "1.0.183",
+    "@ai-sdk/anthropic": "^4.0.114",
+    "@ai-sdk/google": "^4.0.132",
+    "@ai-sdk/otel": "1.0.191",
     "@fastify/rate-limit": "^11.3.0",
     "@json-render/core": "^0.23.2",
     "@mbe/agent-core": "workspace:*",
@@ -42,7 +42,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@prisma/client-runtime-utils": "^7.10.1",
-    "ai": "^7.0.183",
+    "ai": "^7.1.0",
     "fastify": "catalog:",
     "pg": "^8.23.1",
     "zod": "catalog:"

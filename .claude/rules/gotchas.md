@@ -21,6 +21,7 @@
 
 - Run `pnpm` from inside a package directory: turbo filter errors at the monorepo root for `test`/`typecheck`/`build`.
 - Parallel `Bash` calls don't share `cd` state: use absolute paths or `pnpm --dir <abs-path>`.
+- **Bound large reads; they stay in context** (#11364): `git diff --stat` before a diff, Read not `cat`, cap logs; send multi-item loops and RemoteTrigger dumps to a subagent.
 - **Worktree agents must run `pnpm bootstrap:worktree` first** (frozen install + missing workspace `dist/`; no-op when done). `isolation: "worktree"` has no `node_modules`; #1 recurring CI failure. `implement-queue-worker` step 0.
 - **Worktree-isolated subagents' Bash has an isolation classifier** rejecting heredocs, compound commands and ambiguous `git`/`gh`/`sed` forms: Write/Edit for file content, one simple command per call, absolute paths, `gh` with `--repo` (`gotchas-worker-shell.md`).
 - `update-branch` drift, stale `agent-core/dist`, `pnpm exec mbe`, orphaned CLI commands, worktree reaping → `gotchas-ci-merge.md`, `gotchas-typecheck-build.md`, `gotchas-worker-shell.md`.
@@ -31,7 +32,7 @@
 
 - **GH Actions is paid; batch PRs, one commit per fix** (#10188): batch on a `--draft`, mark ready once, only after its `ci.yml` run exists (`gh run list --branch <b> --event pull_request`); a same-second ready call leaves `CI Gate` BLOCKED, fix via `update-branch` (#10282). One-push PRs open ready; never push to queued CI. Run `gh run list --limit 5` before claiming CI is broken.
 - **Green-main policy:** no admin-merge through red. Main broken = top priority; emergency revert is the only exception.
-- **`CI Gate` is the only required check on `main`; `main` is NOT `strict`**; a `BEHIND` PR is mergeable. Never read `fail=0 pend=0` as green without `CI Gate` = `SUCCESS`. `GITHUB_TOKEN`-authored PRs never fire `ci.yml`: dispatch it (`gotchas-ci-merge.md`).
+- **`CI Gate` is the only required check on `main`; `main` is NOT `strict`**; a `BEHIND` PR is mergeable. Owner decided (#9834) to also require the `Hospitality E2E` commit status (context exactly `Hospitality E2E`) once the Owner sets it in branch protection (#11259); fork, Dependabot and dispatched-CI PRs get that status too (`gotchas-ci-merge.md`). Never read `fail=0 pend=0` as green without `CI Gate` = `SUCCESS`. `GITHUB_TOKEN`-authored PRs never fire `ci.yml`: dispatch it (`gotchas-ci-merge.md`).
 - **Merging:** run the review gate first, then `gh pr merge <N> --squash --subject "<subject> (#<N>)" --delete-branch` (squash subject comes from the PR title; a just-edited title may be missed, and retitle when review changes a PR's mechanism; `--auto` has no merge queue here). `gh pr edit` is broken here: use `gh api -X PATCH repos/.../pulls/<N> -f title=…`.
 - **Worktree agent PRs may target the wrong base**: verify base is `main`; else close and recreate.
 - **A stale primary checkout reads clean and plausible** (`git status` compares to its own old HEAD; once 417 commits behind). For what CI runs, use `git show origin/main:<path>` and warn dispatched reviewers (`.claude/memory/corrections/2026-09-21-stale-local-checkout-misread-source.md`).
@@ -55,6 +56,7 @@
 ## Claude Code Remote / cloud sessions
 
 - **CCR sessions use `gh api` (REST): GraphQL-backed `gh issue`/`pr`/`label`/`search`/`repo` subcommands return HTTP 403** (#5958). Also: auto mode denies PR merges (`[Merge Without Review]`, #6125). Full table and rest: `gotchas-cloud-sessions.md`.
+- **Large MCP results land on disk, not in context**: an over-cap result is written to a file and the tool returns its path; read it with `jq`, don't re-query (full detail: `gotchas-cloud-sessions.md`).
 
 ## Deploy / static sites
 

@@ -48,10 +48,21 @@ jobs:
       marketing: ${{ steps.result.outputs.marketing }}
       gen: ${{ steps.result.outputs.gen }}
     steps:
-      # Full history so `origin/main...HEAD` finds the merge base.
+      # Full commit and tree history so `origin/main...HEAD` finds the merge
+      # base, without the blobs of every past revision: the only use of that
+      # history is the `--name-only --no-renames` diff in
+      # `scripts/e2e-changed-suites.mjs`, which reads tree entries and never a
+      # blob's contents. This checkout read a 13s median (n=393 over 394 runs,
+      # 7d to 2026-12-08) against 4-5s for the same change in `ci.yml`'s
+      # `prepare`, `build` and `static-checks` (#10774); `apps-visual.yml` does
+      # the same detect work in 3s. `--no-renames` is what keeps it blobless --
+      # inexact rename detection compares file CONTENTS, so a bare
+      # `--name-only` lazily refetches blobs here. Pinned by
+      # `scripts/__tests__/e2e-changed-suites-blobless.test.mjs`.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
 
       # A newer push moves the branch tip past the SHA CI passed on. That push
       # gets its own dispatch after its own CI Gate, so this run runs nothing.
@@ -129,11 +140,26 @@ jobs:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
           POSTGRES_DB: test
+        # #10009: interval 5s / retries 10 rather than 10s / 5 — same 50s
+        # deadline for a slow container, but the runner notices a ready one
+        # within 5s instead of 10s. Measured on ci.yml's `build` job, whose
+        # postgres service is byte-identical to this one: same job, same image,
+        # health wait 14.50s at 10s/5 (job 146454310590) against 6.34s at 5s/10
+        # (job 146472364257). Postgres itself was ready in about a second in
+        # both — 1.60s in the 10s/5 job, 0.91s in the 5s/10 one — so almost all
+        # of either wait was the probe interval, not startup.
+        #
+        # This job mounts TWO containers, so it waits on the slower of them and
+        # takes the probe-granularity saving once, not twice. Its own first
+        # reading was 15s/21s/18s across the three shards against a 21-28s
+        # baseline (median 23s, n=24), i.e. directionally about -5s per shard
+        # at n=3 — a sighting, not a settled figure. Pinned by
+        # scripts/__tests__/ci-service-health-probe.test.mjs.
         options: >-
           --health-cmd pg_isready
-          --health-interval 10s
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
         ports:
           - 5432:5432
 
@@ -144,11 +170,14 @@ jobs:
       # and ioredis retries :6379 forever, flooding the event loop (issue #3309).
       redis:
         image: redis:7
+        # Same 5s/10 as the postgres service above, for the same reason and
+        # with the same unchanged 50s deadline (#10009). Redis is ready far
+        # faster than postgres, so the 10s interval was pure waiting.
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 10s
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
         ports:
           - 6379:6379
 
@@ -176,7 +205,7 @@ jobs:
       - name: Install pnpm
         run: npm install -g pnpm@9
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -564,7 +593,7 @@ jobs:
       - name: Install pnpm
         run: npm install -g pnpm@9
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -651,7 +680,7 @@ jobs:
       - name: Install pnpm
         run: npm install -g pnpm@9
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm

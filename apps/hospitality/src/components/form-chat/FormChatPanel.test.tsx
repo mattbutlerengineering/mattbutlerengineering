@@ -17,6 +17,11 @@ vi.mock("@mbe/api-client/streaming", () => ({
   streamNDJSON: (request: ChatStreamRequest) => streamNDJSON(request),
 }));
 
+const venue = vi.hoisted(() => ({
+  selectedVenue: null as { ianaTimezone: string; currencyCode: string } | null,
+}));
+vi.mock("../../contexts/venue-context-object.js", () => ({ useOptionalVenue: () => venue }));
+
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
 const TABLES = [{ id: "t1", name: "Window 1", capacity: 6 }];
@@ -70,6 +75,7 @@ async function send(text: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   auth.isAuthenticated = true;
+  venue.selectedVenue = { ianaTimezone: "America/Los_Angeles", currencyCode: "USD" };
   streamNDJSON.mockImplementation(() => linesOf({ type: "text", content: "ok" }));
 });
 
@@ -123,6 +129,23 @@ describe("FormChatPanel", () => {
       tables: TABLES,
     });
     expect(streamNDJSON.mock.calls[0]![0].headers).toEqual({ Authorization: "Bearer tok" });
+  });
+
+  it("sends the selected venue's time zone without the form passing it (#11386)", async () => {
+    render(<Host />);
+    fireEvent.click(toggle());
+    await send("friday at 7");
+    expect(streamNDJSON.mock.calls[0]![0].body).toMatchObject({
+      timeZone: "America/Los_Angeles",
+    });
+  });
+
+  it("leaves the time zone out while no venue is selected, which the server would refuse empty", async () => {
+    venue.selectedVenue = null;
+    render(<Host />);
+    fireEvent.click(toggle());
+    await send("friday at 7");
+    expect(streamNDJSON.mock.calls[0]![0].body).not.toHaveProperty("timeZone");
   });
 
   it("offers one example line for the form", () => {

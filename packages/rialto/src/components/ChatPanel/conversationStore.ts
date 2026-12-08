@@ -1,0 +1,100 @@
+import type { ChatMessage } from "./types.js";
+
+/**
+ * Keeps a chat conversation for the life of the browser tab, so a reload does
+ * not lose it and two mounted panels with the same key (a drawer and a page)
+ * show the same one. sessionStorage, not localStorage: a conversation holds
+ * guest details and must not outlive the tab on a shared device.
+ */
+
+export interface StoredConversation {
+  conversationId: string;
+  messages: ChatMessage[];
+  /** Indexes of the replies that proposed a write still waiting for an answer. */
+  pending?: number[];
+}
+
+type Listener = () => void;
+
+const listeners = new Map<string, Map<object, Listener>>();
+
+function isChatMessage(value: unknown): value is ChatMessage {
+  if (typeof value !== "object" || value === null) return false;
+  const { role, content } = value as Record<string, unknown>;
+  return (role === "user" || role === "assistant") && typeof content === "string";
+}
+
+/** Storage is outside our control: anything that is not a conversation reads as none. */
+export function loadConversation(key: string): StoredConversation | null {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (raw === null) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const { conversationId, messages } = parsed as Record<string, unknown>;
+    if (typeof conversationId !== "string" || !Array.isArray(messages)) return null;
+    if (!messages.every(isChatMessage)) return null;
+    const { pending } = parsed as Record<string, unknown>;
+    return Array.isArray(pending) && pending.every((at) => Number.isInteger(at))
+      ? { conversationId, messages, pending: pending as number[] }
+      : { conversationId, messages };
+  } catch {
+    // Unreadable or blocked storage: start a fresh conversation.
+    return null;
+  }
+}
+
+function notifyOthers(key: string, source: object): void {
+  listeners.get(key)?.forEach((listener, owner) => {
+    if (owner !== source) listener();
+  });
+}
+
+/** True while a mounted chat holds `key`: whatever it has pending is still on screen. */
+export function hasLiveChat(key: string): boolean {
+  return (listeners.get(key)?.size ?? 0) > 0;
+}
+
+/**
+ * `source` identifies the caller, which is not told about its own write. Pass
+ * `notify: false` when only the pending marks changed: others have nothing to show.
+ */
+export function saveConversation(
+  key: string,
+  conversation: StoredConversation,
+  source: object,
+  notify = true
+): void {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(conversation));
+  } catch {
+    // Full or blocked storage: the chat still works, it just will not survive a reload.
+    return;
+  }
+  if (notify) notifyOthers(key, source);
+}
+
+export function clearConversation(key: string, source: object): void {
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    // Blocked storage held nothing to clear, so no other chat has anything to drop.
+    return;
+  }
+  notifyOthers(key, source);
+}
+
+/** Calls `listener` when another `source` saves or clears `key`. Returns the unsubscribe. */
+export function subscribeToConversation(
+  key: string,
+  source: object,
+  listener: Listener
+): () => void {
+  const forKey = listeners.get(key) ?? new Map<object, Listener>();
+  listeners.set(key, forKey);
+  forKey.set(source, listener);
+  return () => {
+    forKey.delete(source);
+    if (forKey.size === 0) listeners.delete(key);
+  };
+}

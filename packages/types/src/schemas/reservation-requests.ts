@@ -551,7 +551,12 @@ export const ModifyReservationBodySchema = z
     date: z.iso.date().describe("New reservation date (YYYY-MM-DD)").optional(),
     startTime: z.iso.datetime({ offset: true }).describe("New start time (ISO 8601)").optional(),
     endTime: z.iso.datetime({ offset: true }).describe("New end time (ISO 8601)").optional(),
-    partySize: z.number().int().min(1).max(20).describe("New party size").optional(),
+    // Must track the same venue-configurable ceiling as the sibling PublicHoldBodySchema
+    // (#10510, booking-rules.ts LIMITS.largestParty, up to 100): useChangeBooking's confirm()
+    // PATCHes through this schema right after selectSlot() holds the same party size through
+    // PublicHoldBodySchema, so a lower cap here 400s a guest whose hold the public route just
+    // accepted.
+    partySize: z.number().int().min(1).max(100).describe("New party size").optional(),
     specialRequests: z.string().max(500).describe("Special requests or notes").optional(),
     holdId: z
       .string()

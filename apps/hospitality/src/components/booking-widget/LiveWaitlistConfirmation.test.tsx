@@ -5,6 +5,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LiveWaitlistConfirmation, WAITLIST_ESTIMATE_POLL_MS } from "./LiveWaitlistConfirmation.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  PaperTicket: ({ children, stub }: { children: React.ReactNode; stub: React.ReactNode }) => (
+    <div>
+      {children}
+      {stub}
+    </div>
+  ),
   Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
   Text: ({ children, className }: any) => <span className={className}>{children}</span>,
   Heading: ({ children, className }: any) => <h3 className={className}>{children}</h3>,

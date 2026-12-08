@@ -261,7 +261,31 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/paper-envelope</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/rialto/components/paper-fold</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/paper-loader</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/paper-receipt</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/paper-stamp</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/paper-tear</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/paper-ticket</loc>
     <priority>0.6</priority>
   </url>
   <url>
@@ -342,6 +366,10 @@
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/rialto/components/steps</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/sticker-peel</loc>
     <priority>0.6</priority>
   </url>
   <url>
@@ -705,6 +733,10 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/shipped/marketing-seo-0-63-root-cause-11164</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/shipped/marketing-ui-quality-findings-7390</loc>
     <priority>0.5</priority>
   </url>
@@ -809,11 +841,19 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/shipped/tracking-cut-ci-wall-time-from-45-min-to-under-15-min-10009</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/shipped/tracking-failing-fetches-in-production-maintenance-run-failing-fetches-8262</loc>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/shipped/tracking-hospitality-animations-neon-open-sign-in-the-hospitality-dashboard-header-4746</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/shipped/tracking-hospitality-roadmap-every-hospitality-concept-live-chat-first-9497</loc>
     <priority>0.5</priority>
   </url>
   <url>
@@ -826,6 +866,10 @@
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/shipped/typed-endpoint-reservations-core-10717</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/shipped/typed-endpoints-for-the-guest-manage-booking-routes-10963</loc>
     <priority>0.5</priority>
   </url>
   <url>

@@ -156,7 +156,7 @@ function viteVarsRead(app, dirs) {
 function buildEnvKeys(app) {
   const step = Object.values(loadWorkflow("deploy-static.yml").jobs)
     .flatMap((job) => job.steps)
-    .find((s) => s.run?.includes(`pnpm build --filter=@mbe/${app}`));
+    .find((s) => s.run?.includes(`pnpm --dir apps/${app} build`));
   return step ? Object.keys(step.env ?? {}) : null;
 }
 

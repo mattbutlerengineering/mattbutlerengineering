@@ -65,6 +65,11 @@ updates:
       # (#8972). Remove once #7715 lands.
       - dependency-name: "@fastify/otel"
         versions: [">=1.0.0"]
+      # framer-motion 15 turns the production-deps group red: two rialto tests
+      # (Tooltip Escape, Hero LCP entrance) and the bundle size budgets (#11312).
+      # Rialto's peer range stops at ^14. Remove once a fix lands.
+      - dependency-name: "framer-motion"
+        versions: [">=15.0.0"]
     open-pull-requests-limit: 10
     labels:
       - "dependencies"

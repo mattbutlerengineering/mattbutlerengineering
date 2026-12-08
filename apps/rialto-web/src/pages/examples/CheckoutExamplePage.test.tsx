@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import type { ChangeEvent, ElementType, ReactNode, Ref } from "react";
 import {
   CheckoutExamplePage,
@@ -430,7 +430,8 @@ describe("CheckoutExamplePage — result focus", () => {
     fireEvent.click(pay);
 
     const heading = await screen.findByRole("heading", { name: /you.re all set/i });
-    expect(heading).toHaveFocus();
+    // Focus lands in an effect after the heading mounts; wait for it (#11399).
+    await waitFor(() => expect(heading).toHaveFocus());
     expect(heading).toHaveAttribute("tabindex", "-1");
     expect(document.body).not.toHaveFocus();
     expect(screen.queryByRole("button", { name: /^pay /i })).not.toBeInTheDocument();
@@ -448,7 +449,9 @@ describe("CheckoutExamplePage — result focus", () => {
 
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText(/payment declined/i)).toBeInTheDocument();
-    expect(alert.parentElement).toHaveFocus();
+    // Focus lands in an effect after the alert mounts; wait for it so a
+    // loaded CI runner cannot observe the gap (#11382).
+    await waitFor(() => expect(alert.parentElement).toHaveFocus());
     expect(alert.parentElement).toHaveAttribute("tabindex", "-1");
     expect(document.body).not.toHaveFocus();
     expect(pay).not.toHaveFocus();

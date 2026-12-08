@@ -49,6 +49,7 @@ const BUILD_TIME_VARS = new Set([
   "CATALOG_OUTPUT_FILE", // packages/rialto-catalog/scripts/generate-catalog.ts
   "UI_QUALITY_CHROMIUM", // apps/*/playwright.ui-quality.config.ts — set by the mbe-ui-quality routine from browser.mjs resolve, never read by the app
   "TZ", // apps/hospitality/playwright.visual.config.ts — pins the Playwright workers' zone to UTC, never read by the app
+  "HOSPITALITY_E2E_WORKERS", // apps/hospitality/playwright.config.ts — set by e2e-screenshots.yml so the no-backend suite runs on more than one worker, never read by the app
 ]);
 
 const SOURCE_EXT_RE = /\.(ts|tsx|js|jsx)$/;

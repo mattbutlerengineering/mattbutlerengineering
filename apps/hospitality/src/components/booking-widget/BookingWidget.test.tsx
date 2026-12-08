@@ -51,6 +51,17 @@ type MockInputProps = React.InputHTMLAttributes<HTMLInputElement> & { label?: st
 type MockTextAreaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string };
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
+  PaperLoader: (props: { "aria-label": string }) => (
+    <div role="img" aria-label={props["aria-label"]} />
+  ),
+  PaperTicket: ({ children, stub }: { children: React.ReactNode; stub: React.ReactNode }) => (
+    <div>
+      {children}
+      {stub}
+    </div>
+  ),
+  PaperStamp: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+  PaperEnvelope: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   Steps: ({ currentStep, steps }: { currentStep: number; steps?: Array<{ label: string }> }) => (
     <div data-testid="steps" data-current={currentStep}>
       {steps?.[currentStep]?.label}

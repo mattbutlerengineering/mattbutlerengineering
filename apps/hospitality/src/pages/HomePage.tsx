@@ -79,6 +79,8 @@ export function HomePage() {
   const navigate = useNavigate();
   const { reservations, stats, isLoading, error, refetch } = useDashboardStatsQuery();
   const loadFailure = error ? describeApiError(error) : null;
+  // A failed refetch keeps the last good reservations: show them beside the banner; hide only when there is nothing real to show.
+  const showData = !loadFailure || reservations.length > 0;
   const { isConnected } = useSSEStatus();
   const feedEvents = useSSEEventFeed({ maxItems: 5 });
   const { selectedVenue, selectedVenueId } = useVenue();
@@ -145,7 +147,7 @@ export function HomePage() {
           />
         )}
 
-        {isLoading ? <StatsLoading /> : <StatRow stats={stats} />}
+        {isLoading ? <StatsLoading /> : showData && <StatRow stats={stats} />}
 
         <div className={styles.actionsRow}>
           <Button variant="secondary" size="sm" onClick={() => navigate("/timeline?walkin=true")}>
@@ -167,7 +169,7 @@ export function HomePage() {
         </div>
 
         <div className={styles.contentGrid}>
-          <ReservationList reservations={reservations} isLoading={isLoading} />
+          {showData && <ReservationList reservations={reservations} isLoading={isLoading} />}
           <ActivityFeed events={feedEvents} isConnected={isConnected} />
         </div>
 
@@ -185,7 +187,7 @@ export function HomePage() {
           {sendWinBackFailure && (
             <ErrorRetryBanner title={sendWinBackFailure.title} error={sendWinBackFailure.detail} />
           )}
-          {!isLoading && (
+          {!isLoading && showData && (
             <DepositExposureWidget
               depositAtRiskCount={stats.depositAtRiskCount}
               noShowExposureCents={stats.noShowExposureCents}

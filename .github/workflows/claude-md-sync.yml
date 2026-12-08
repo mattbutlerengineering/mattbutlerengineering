@@ -32,24 +32,28 @@ jobs:
           SINCE=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -v-7d +%Y-%m-%dT%H:%M:%SZ)
           echo "since=$SINCE" >> "$GITHUB_OUTPUT"
 
-          # Collect recently modified reflection and memory files via git log
-          REFLECTION_FILES=""
-          MEMORY_FILES=""
-          DOCS_REFLECTION_FILES=""
-
-          if [ -d ".claude/reflections" ]; then
-            REFLECTION_FILES=$(git log --since="$SINCE" --name-only --pretty=format: -- '.claude/reflections/*.md' | sort -u | grep -v '^$' || true)
+          # Only entries ADDED in the window are new learnings. Edits and renames
+          # into the archive are upkeep of old ones, and READMEs describe the
+          # directory (#11311).
+          #
+          # Diff the window's start tree straight to HEAD instead of walking
+          # per-commit `-diff-filter=A` over `git log`: an entry added and then
+          # renamed within the window has no commit whose own diff shows the
+          # final path as an add (the add commit's status is A under the OLD
+          # path, the rename commit's status is R), so a per-commit scan drops
+          # it. A two-point diff has no such gap — the file didn't exist in the
+          # start tree and does exist at HEAD, so it reads as a plain `A` under
+          # its current path, however many renames happened in between (#11338).
+          EMPTY_TREE=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+          WINDOW_START=$(git rev-list -1 --before="$SINCE" HEAD || true)
+          if [ -z "$WINDOW_START" ]; then
+            WINDOW_START="$EMPTY_TREE"
           fi
 
-          if [ -d ".claude/memory" ]; then
-            MEMORY_FILES=$(git log --since="$SINCE" --name-only --pretty=format: -- '.claude/memory/*.md' | sort -u | grep -v '^$' || true)
-          fi
-
-          if [ -d "docs/reflections" ]; then
-            DOCS_REFLECTION_FILES=$(git log --since="$SINCE" --name-only --pretty=format: -- 'docs/reflections/*.md' | sort -u | grep -v '^$' || true)
-          fi
-
-          ALL_FILES=$(printf '%s\n%s\n%s' "$REFLECTION_FILES" "$MEMORY_FILES" "$DOCS_REFLECTION_FILES" | grep -v '^$' | sort -u || true)
+          ALL_FILES=$(git diff -M --diff-filter=A --name-only "$WINDOW_START" HEAD -- \
+            '.claude/reflections/*.md' '.claude/memory/*.md' 'docs/reflections/*.md' \
+            ':(exclude,glob)**/README.md' ':(exclude).claude/memory/archive' \
+            | sort -u | grep -v '^$' || true)
 
           if [ -z "$ALL_FILES" ]; then
             echo "No new reflections or memory entries found since $SINCE"
@@ -91,13 +95,11 @@ jobs:
             echo "SUMMARY_EOF" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.summary.outputs.has_learnings == 'true'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".nvmrc"
 
       - name: Check if CLAUDE.md references are current
-        if: steps.summary.outputs.has_learnings == 'true'
         id: drift
         run: |
           DRIFT_ITEMS=""
@@ -135,7 +137,11 @@ jobs:
           {
             echo "## CLAUDE.md Sync Report"
             echo
-            echo "Weekly scan found new reflections and memory entries since \`${SINCE}\`."
+            if [ -n "$LEARNINGS" ]; then
+              echo "Weekly scan found new reflections and memory entries since \`${SINCE}\`."
+            else
+              echo "Weekly scan found CLAUDE.md drift since \`${SINCE}\`; no new reflections or memory entries this week."
+            fi
             echo
             if [ -n "$LEARNINGS" ]; then
               echo "### New Learnings"
@@ -151,7 +157,11 @@ jobs:
             fi
             echo "### Action Required"
             echo
-            echo "Review and merge to keep CLAUDE.md in sync with captured learnings."
+            if [ -n "$LEARNINGS" ]; then
+              echo "Review and merge to keep CLAUDE.md in sync with captured learnings."
+            else
+              echo "Review and merge to resolve the drift above."
+            fi
             echo
             echo "---"
             echo "*Auto-created by claude-md-sync workflow*"

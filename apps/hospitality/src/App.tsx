@@ -1,4 +1,4 @@
-import { lazy, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Outlet, Navigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -18,6 +18,7 @@ import { CallbackPage } from "./components/CallbackPage";
 import { SessionExpiredGate } from "./components/SessionExpiredGate";
 import { AuthFailurePage } from "./pages/AuthFailurePage";
 import { SignOutPage } from "./pages/SignOutPage";
+import { clearChatConversations } from "./constants/chatStorageKey.js";
 import styles from "./App.module.css";
 
 // The signed-out landing is a long, animated page that staff never see once
@@ -136,6 +137,10 @@ export function App() {
   const { pathname } = useLocation();
   const notFound = useIsNotFoundRoute();
   const [navSky, setNavSky] = useState<NavSky>(null);
+  // A sign-out in another tab, or a stale session, never shows the sign-out screen here.
+  useEffect(() => {
+    if (gate.phase === "signed-out") clearChatConversations();
+  }, [gate.phase]);
   // Only the public showcase landing is indexable; everything else behind App is not.
   useRobotsMeta(gate.phase !== "ready" && showsShowcaseLanding(gate, pathname));
 

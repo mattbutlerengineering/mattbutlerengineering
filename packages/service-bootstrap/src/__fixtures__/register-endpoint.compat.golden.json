@@ -1235,7 +1235,7 @@
     },
     "configAbsent": true,
     "schemaHeadersAbsent": false,
-    "requestSha256": "e41a1c6670d4d8e5e6cd8b2dea5e37e4705f6d39cc26f259f9c59926033c7473",
+    "requestSha256": "8d4e5a5c4ac22e2feaa2920882bf80d20fe8fca5fa7ca826f787d429851ebd1c",
     "responseSha256": "99d625a4c2c67f3f79e35ec8fbf9d7347272da6ed8bf67b643ff7626dd51fdb5"
   },
   "manageReservationEndpoints.cancel": {

@@ -88,6 +88,54 @@ describe("AddTableDialog", () => {
     expect(defaultProps.onSubmit).not.toHaveBeenCalled();
   });
 
+  it("shows an error and does not submit when capacity is cleared", async () => {
+    render(<AddTableDialog {...defaultProps} />);
+    await userEvent.type(screen.getByLabelText(/Table Name/), "Table 1");
+    await userEvent.clear(screen.getByLabelText(/Capacity/));
+    await userEvent.click(screen.getByRole("button", { name: "Add Table" }));
+    await waitFor(() => {
+      expect(screen.getByText("Capacity must be at least 1.")).toBeInTheDocument();
+    });
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("shows an error and does not submit when min covers is cleared", async () => {
+    render(<AddTableDialog {...defaultProps} />);
+    await userEvent.type(screen.getByLabelText(/Table Name/), "Table 1");
+    await userEvent.clear(screen.getByLabelText(/Min Covers/));
+    await userEvent.click(screen.getByRole("button", { name: "Add Table" }));
+    await waitFor(() => {
+      expect(screen.getByText("Min covers must be at least 1.")).toBeInTheDocument();
+    });
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("shows an error and does not submit when capacity is a decimal", async () => {
+    render(<AddTableDialog {...defaultProps} />);
+    await userEvent.type(screen.getByLabelText(/Table Name/), "Table 1");
+    const capacityInput = screen.getByLabelText("Capacity");
+    await userEvent.clear(capacityInput);
+    await userEvent.type(capacityInput, "2.5");
+    await userEvent.click(screen.getByRole("button", { name: "Add Table" }));
+    await waitFor(() => {
+      expect(screen.getByText("Capacity must be at least 1.")).toBeInTheDocument();
+    });
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("shows an error and does not submit when min covers is a decimal", async () => {
+    render(<AddTableDialog {...defaultProps} />);
+    await userEvent.type(screen.getByLabelText(/Table Name/), "Table 1");
+    const minCoversInput = screen.getByLabelText("Min Covers");
+    await userEvent.clear(minCoversInput);
+    await userEvent.type(minCoversInput, "1.5");
+    await userEvent.click(screen.getByRole("button", { name: "Add Table" }));
+    await waitFor(() => {
+      expect(screen.getByText("Min covers must be at least 1.")).toBeInTheDocument();
+    });
+    expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+  });
+
   it("announces the validation error to screen readers via role=alert", async () => {
     const { container } = render(<AddTableDialog {...defaultProps} />);
     const input = screen.getByLabelText(/Table Name/);
