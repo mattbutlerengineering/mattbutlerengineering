@@ -2145,9 +2145,38 @@ describe("Reservation Routes", () => {
 // — the same pattern used by guests.test.ts's "staff authorization" suite.
 describe("GET /v1/reservations — guestId venue resolution (#4865)", () => {
   let app: FastifyInstance;
+  // Each test below only varies this callback, so the app (and its ~30
+  // registered route plugins) is built once in beforeAll and every test
+  // swaps the lookup this indirection forwards to, instead of paying a full
+  // cold buildApp() per test (#11356: this block alone cost ~800ms/run).
+  let currentLookup: VenueMembershipLookup = () => Promise.resolve(false);
   const originalEnv = process.env;
   const LIST_PATH = "/api/v1/reservations";
   const listUrl = (query: string): string => (query ? `${LIST_PATH}?${query}` : LIST_PATH);
+
+  beforeAll(async () => {
+    process.env = {
+      ...originalEnv,
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+    };
+    app = await buildApp({
+      services: {
+        reservationService,
+        guestService,
+        venueService,
+        depositService: injectedDeposits,
+      },
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => currentLookup(sub, venueId),
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
 
   beforeEach(() => {
     // Prior suites queue mockResolvedValueOnce payloads that the auth bypass
@@ -2156,32 +2185,15 @@ describe("GET /v1/reservations — guestId venue resolution (#4865)", () => {
     vi.mocked(jwtVerify).mockReset();
   });
 
-  afterEach(async () => {
-    await app?.close();
+  afterEach(() => {
     vi.clearAllMocks();
     vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
     vi.mocked(guestService.getById).mockReset();
-    process.env = originalEnv;
   });
 
-  async function buildAppWithMembership(lookup: VenueMembershipLookup): Promise<FastifyInstance> {
-    process.env = {
-      ...originalEnv,
-      AUTH_AUTHORITY: "https://test.auth0.com",
-      AUTH_AUDIENCE: "https://api.example.com",
-    };
-    const built = await buildApp({
-      services: {
-        reservationService,
-        guestService,
-        venueService,
-        depositService: injectedDeposits,
-      },
-      logger: false,
-      venueMembershipLookup: lookup,
-    });
-    await built.ready();
-    return built;
+  function buildAppWithMembership(lookup: VenueMembershipLookup): FastifyInstance {
+    currentLookup = lookup;
+    return app;
   }
 
   function asOperator(): void {
