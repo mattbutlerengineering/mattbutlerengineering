@@ -19,7 +19,7 @@ vi.mock("../../hooks/useApiClient.js", async () => {
 
 import { AddSpecialDatesSheet } from "./AddSpecialDatesSheet.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
-import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
+import { apiWrapper, fakeApi, resetFakeApi, flushPending } from "./closure-api-test-helpers.js";
 
 function renderSheet() {
   render(
@@ -85,6 +85,7 @@ describe("AddSpecialDatesSheet chat", () => {
     await waitFor(() => expect(dateFields()).toHaveLength(2));
     expect(screen.getByDisplayValue("Closed for the holiday")).toBeInTheDocument();
     expect(await screen.findByTestId("form-chat-summary")).toHaveTextContent(/Filled \d+ fields/);
+    await flushPending();
     expect(fakeApi.availability.getClosureImpact).not.toHaveBeenCalled();
     expect(fakeApi.availability.createClosures).not.toHaveBeenCalled();
   });

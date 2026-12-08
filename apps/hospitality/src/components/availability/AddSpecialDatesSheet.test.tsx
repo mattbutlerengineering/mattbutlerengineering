@@ -16,7 +16,7 @@ vi.mock("../../hooks/useApiClient.js", async () => {
 
 import { AddSpecialDatesSheet } from "./AddSpecialDatesSheet.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
-import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
+import { apiWrapper, fakeApi, resetFakeApi, flushPending } from "./closure-api-test-helpers.js";
 
 const impact = (
   date: string,
@@ -140,6 +140,7 @@ describe("AddSpecialDatesSheet", () => {
       fireEvent.click(screen.getByRole("radio", { name: "Special hours" }));
       fireEvent.click(primary());
       expect(onEditDay).toHaveBeenCalledWith("2026-12-25");
+      await flushPending();
       expect(fakeApi.availability.getClosureImpact).not.toHaveBeenCalled();
       expect(fakeApi.availability.createClosures).not.toHaveBeenCalled();
     });
@@ -160,6 +161,7 @@ describe("AddSpecialDatesSheet", () => {
       await pickDate(1, "2026-12-26");
       fireEvent.click(primary());
       expect(screen.getByRole("alert").textContent).toMatch(/One date at a time/);
+      await flushPending();
       expect(onEditDay).not.toHaveBeenCalled();
       expect(fakeApi.availability.getClosureImpact).not.toHaveBeenCalled();
     });
@@ -178,6 +180,7 @@ describe("AddSpecialDatesSheet", () => {
 
     fireEvent.click(primary());
     await screen.findByText(/closed · 2 bookings/);
+    await flushPending();
     expect(fakeApi.availability.getClosureImpact).toHaveBeenCalledTimes(2);
     expect(fakeApi.availability.getClosureImpact.mock.calls.map(([, r]) => r.startsOn)).toEqual([
       "2026-12-24",
@@ -209,6 +212,7 @@ describe("AddSpecialDatesSheet", () => {
       rule: { kind: "closure", startsOn: "2026-12-25" },
       decisions: [{ groupKey: "2026-12-25:closed", action: "keep_notify" }],
     });
+    await flushPending();
     expect(fakeApi.availability.saveConfig).not.toHaveBeenCalled();
   });
 
@@ -288,6 +292,7 @@ describe("AddSpecialDatesSheet", () => {
     expect(onStale).toHaveBeenCalledTimes(1);
     // Back on Step 1 with a fresh preview due, not a retry of the stale save.
     expect(primary().textContent).toBe("Next");
+    await flushPending();
     expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(1);
   });
 
@@ -333,6 +338,7 @@ describe("AddSpecialDatesSheet", () => {
     expect(await screen.findByText(/bookings changed while you were deciding/i)).toBeTruthy();
     // The new group replaces the old one, and the old choice is gone.
     await screen.findByText(/closed · 3 bookings/);
+    await flushPending();
     expect(fakeApi.availability.getClosureImpact).toHaveBeenCalledTimes(2);
     expect(primary().textContent).toBe("Choose for each group");
     // Deciding again sends the fresh reservation ids, not the first group's.
@@ -484,10 +490,11 @@ describe("AddSpecialDatesSheet", () => {
     });
   });
 
-  it("blocks Next on a missing date", () => {
+  it("blocks Next on a missing date", async () => {
     renderSheet();
     fireEvent.click(primary());
     expect(screen.getByRole("alert").textContent).toMatch(/Pick a date/);
+    await flushPending();
     expect(fakeApi.availability.getClosureImpact).not.toHaveBeenCalled();
   });
 
@@ -712,6 +719,7 @@ describe("AddSpecialDatesSheet from a holiday (autoNext, savedTitle, onSaved)", 
     });
 
     await screen.findByText(/closed · 2 bookings/);
+    await flushPending();
     expect(fakeApi.availability.createClosures).not.toHaveBeenCalled();
     expect(onSaved).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("radio", { name: /Cancel, notify & refund/ }));
@@ -731,6 +739,7 @@ describe("AddSpecialDatesSheet from a holiday (autoNext, savedTitle, onSaved)", 
 
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(screen.getByText(/couldn.t check/i)).toBeTruthy();
+    await flushPending();
     expect(fakeApi.availability.createClosures).not.toHaveBeenCalled();
     expect(onSaved).not.toHaveBeenCalled();
   });
@@ -755,6 +764,7 @@ describe("AddSpecialDatesSheet from a holiday (autoNext, savedTitle, onSaved)", 
     });
     renderSheet(fixtureConfig(), { initialRows: christmas });
     expect(screen.getByRole("dialog")).toBeTruthy();
+    await flushPending();
     expect(fakeApi.availability.getClosureImpact).not.toHaveBeenCalled();
     fireEvent.click(primary());
     expect(await screen.findByText("1 special date saved")).toBeTruthy();

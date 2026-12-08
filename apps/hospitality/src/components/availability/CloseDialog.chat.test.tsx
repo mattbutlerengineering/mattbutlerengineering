@@ -19,7 +19,7 @@ vi.mock("../../hooks/useApiClient.js", async () => {
 
 import { CloseDialog } from "./CloseDialog.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
-import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
+import { apiWrapper, fakeApi, resetFakeApi, flushPending } from "./closure-api-test-helpers.js";
 
 function renderDialog(extra: Partial<React.ComponentProps<typeof CloseDialog>> = {}) {
   const state: AvailabilityConfigState = { config: fixtureConfig(), version: 7, source: "rows" };
@@ -102,6 +102,7 @@ describe("CloseDialog chat", () => {
     expect(body).toContain('"service":"Dinner"');
     expect(body).toContain('"from":"2026-12-24"');
     expect(body).toContain('"to":"2026-12-26"');
+    await flushPending();
     expect(fakeApi.availability.createClosure).not.toHaveBeenCalled();
     expect(fakeApi.availability.createClosures).not.toHaveBeenCalled();
   });
@@ -116,6 +117,7 @@ describe("CloseDialog chat", () => {
     streamPatch({ when: "date", date: "2026-11-30" });
     await sendToChat("close yesterday");
     expect(await screen.findByText(/is in the past/)).toBeInTheDocument();
+    await flushPending();
     expect(fakeApi.availability.createClosure).not.toHaveBeenCalled();
   });
 });

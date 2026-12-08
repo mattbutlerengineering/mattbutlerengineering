@@ -15,7 +15,7 @@ import { localeRuntime } from "../../i18n/runtime.js";
 import frCA from "../../i18n/catalogs/fr-CA.json";
 import { SeriesEditDialog } from "./SeriesEditDialog.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
-import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
+import { apiWrapper, fakeApi, resetFakeApi, flushPending } from "./closure-api-test-helpers.js";
 
 const SERIES: DateRule = {
   id: "s1",
@@ -169,6 +169,7 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
 
     it("offers Undo in en-US, reverting that change", async () => {
       await grewSilently("Undo");
+      await flushPending();
       expect(fakeApi.availability.revertChange).toHaveBeenCalledTimes(1);
     });
 
@@ -182,6 +183,7 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
         cancelChoice: new RegExp(frCA.availability.close.step2.action.cancel),
         closeAndCancel: /^Fermer et annuler/,
       });
+      await flushPending();
       expect(fakeApi.availability.revertChange).toHaveBeenCalledTimes(1);
     });
 
@@ -252,6 +254,7 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
 
     expect(await screen.findByText(/Someone else changed this series/)).toBeTruthy();
     expect(screen.queryByRole("radio", { name: /Cancel, notify & refund/ })).toBeNull();
+    await flushPending();
     expect(fakeApi.availability.createClosure).not.toHaveBeenCalled();
   });
 
@@ -413,6 +416,7 @@ describe("SeriesEditDialog after someone else's change (#7978)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText(/at least one weekday that falls/)).toBeTruthy();
+    await flushPending();
     expect(fakeApi.availability.saveConfig).not.toHaveBeenCalled();
   });
 

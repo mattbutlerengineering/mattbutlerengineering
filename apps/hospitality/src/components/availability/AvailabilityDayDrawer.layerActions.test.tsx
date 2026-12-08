@@ -38,7 +38,7 @@ import {
   fixtureConfig,
   resolveFixtureDay,
 } from "./resolved-day-fixtures.js";
-import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
+import { apiWrapper, fakeApi, resetFakeApi, flushPending } from "./closure-api-test-helpers.js";
 
 /** Every Friday from the fixture date on: special hours that cover many dates. */
 const FRIDAY_HOURS: DateRule = {
@@ -347,10 +347,11 @@ describe("AvailabilityDayDrawer: Remove and Edit in Why this day (#7981)", () =>
     expect(within(ask).queryByRole("combobox")).toBeNull();
   });
 
-  it("leaves the drawer open when the reopen is cancelled", () => {
+  it("leaves the drawer open when the reopen is cancelled", async () => {
     const { onFinished } = renderDrawer({ rules: [PARTY_CLOSURE] });
     fireEvent.click(screen.getByRole("button", { name: /Remove closure/ }));
     fireEvent.click(screen.getByRole("button", { name: "Keep closed" }));
+    await flushPending();
     expect(onFinished).not.toHaveBeenCalled();
   });
 

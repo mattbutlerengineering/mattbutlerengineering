@@ -20,7 +20,7 @@ const venueContext = () =>
 import { CloseStepTwo } from "./CloseStepTwo.js";
 import type { ChoiceMap } from "./close-draft.js";
 import type { VenueContextValue } from "../../contexts/venue-context-object.js";
-import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
+import { apiWrapper, fakeApi, resetFakeApi, flushPending } from "./closure-api-test-helpers.js";
 
 const DATE = "2026-12-24";
 const AXE_OPTIONS = { rules: { "color-contrast": { enabled: false } } };
@@ -207,6 +207,7 @@ describe("CloseStepTwo: the guest message", () => {
 
   it("asks the server for the first booking's notice only after Preview message is opened", async () => {
     renderStep(SHORTENED, chosen("cancel"), " Closed for a private event ");
+    await flushPending();
     expect(fakeApi.availability.getClosureNoticePreview).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Preview message" }));

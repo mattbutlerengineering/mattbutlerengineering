@@ -41,7 +41,7 @@ vi.mock("./CloseDialog.js", () => ({
 
 import { TonightControl, type TonightControlProps } from "./TonightControl.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
-import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
+import { apiWrapper, fakeApi, resetFakeApi, flushPending } from "./closure-api-test-helpers.js";
 
 const AXE_OPTIONS = { rules: { "color-contrast": { enabled: false } } };
 const TODAY = "2026-10-30"; // a Friday, the fixture's regular service day
@@ -524,6 +524,7 @@ describe("TonightControl", () => {
       expect(setTonight.mock.calls[0]![0].body).toMatchObject({
         change: { type: "close_early", closeAt: 1320 },
       });
+      await flushPending();
       expect(setTonight.mock.calls[0]![0].body.decisions).toBeUndefined();
       expect(screen.queryByText("Step 2 of 2")).toBeNull();
     });
@@ -599,7 +600,8 @@ describe("TonightControl", () => {
       fireEvent.click(within(step2).getByRole("button", { name: "Close and cancel 2" }));
 
       expect(await within(step2).findByText(/Nothing was saved, no guest was told/)).toBeTruthy();
-      await waitFor(() => expect(fakeApi.availability.getClosureImpact).toHaveBeenCalledTimes(1));
+      await flushPending();
+      expect(fakeApi.availability.getClosureImpact).toHaveBeenCalledTimes(1);
       expect(within(step2).getByRole("button", { name: "Choose for each group" })).toBeDisabled();
     });
 
@@ -790,8 +792,8 @@ describe("TonightControl", () => {
       open();
       fireEvent.click(screen.getAllByRole("button", { name: "Apply" })[0]!);
       const step2 = await screen.findByRole("dialog", STEP2);
-      expect(within(step2).queryByText(/Change a field/)).toBeNull();
       const retry = await within(step2).findByRole("button", { name: "Try again" });
+      expect(within(step2).queryByText(/Change a field/)).toBeNull();
       fakeApi.availability.getClosureImpact.mockClear();
       fireEvent.click(retry);
       await waitFor(() => expect(fakeApi.availability.getClosureImpact).toHaveBeenCalled());
