@@ -140,7 +140,7 @@ pnpm db:migrate:status # Show migration status
 | `MAX_CONCURRENT_SESSIONS`    | No         | Max parallel sessions (default: 5)                                                                      |
 | `GEN_DAILY_CEILING_USD`      | No         | Aggregate `/api/gen/*` spend ceiling per UTC day (default: 0.5)                                         |
 | `GEN_ONBOARDING_CEILING_USD` | No         | Per-user `/api/gen/onboarding` spend ceiling (default: 0.05)                                            |
-| `GEN_PROVIDER`               | No         | `/api/gen/*` vendor: `anthropic` (default) or `google`                                                  |
+| `GEN_PROVIDER`               | No         | `/api/gen/*` vendor: `anthropic` (default) or `google`; the other is the fallback if its key is set     |
 | `GEMINI_API_KEY`             | Optional   | Enables Gemini fallback if Anthropic fails before chat output; also required when `GEN_PROVIDER=google` |
 | `GITHUB_TOKEN`               | Yes        | GitHub PAT for PR creation                                                                              |
 | `GITHUB_WEBHOOK_SECRET`      | No         | HMAC secret for GitHub webhooks                                                                         |

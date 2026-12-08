@@ -90,4 +90,69 @@ describe("reservationChanges", () => {
 
     expect(result).toEqual({ error: UNREADABLE });
   });
+  it("sends the new date with a date move", () => {
+    const windowOf: WindowOf = vi
+      .fn()
+      .mockReturnValue({ start: "2026-12-07T07:30:00.000Z", end: "2026-12-07T09:00:00.000Z" });
+
+    const result = reservationChanges(BOOKING, { date: "2026-12-07" }, "UTC", windowOf, UNREADABLE);
+
+    expect(result).toEqual({
+      update: {
+        date: "2026-12-07",
+        startTime: "2026-12-07T07:30:00.000Z",
+        endTime: "2026-12-07T09:00:00.000Z",
+      },
+    });
+  });
+
+  it("keeps the booking's length when only the start moves", () => {
+    const windowOf: WindowOf = vi
+      .fn()
+      .mockReturnValue({ start: "2026-12-06T09:00:00.000Z", end: "2026-12-06T08:00:00.000Z" });
+
+    const result = reservationChanges(BOOKING, { startTime: "09:00" }, "UTC", windowOf, UNREADABLE);
+
+    expect(result).toEqual({
+      update: { startTime: "2026-12-06T09:00:00.000Z", endTime: "2026-12-06T10:30:00.000Z" },
+    });
+  });
+
+  it("keeps the length when the end sent is the booking's old end", () => {
+    // The card prefills the old end; a start moved past it must not roll the end to the next day.
+    const windowOf: WindowOf = vi
+      .fn()
+      .mockReturnValue({ start: "2026-12-06T10:00:00.000Z", end: "2026-12-07T09:00:00.000Z" });
+
+    const result = reservationChanges(
+      BOOKING,
+      { startTime: "10:00", endTime: "09:00" },
+      "UTC",
+      windowOf,
+      UNREADABLE
+    );
+
+    expect(result).toEqual({
+      update: { startTime: "2026-12-06T10:00:00.000Z", endTime: "2026-12-06T11:30:00.000Z" },
+    });
+  });
+
+  it("refuses an end named before the start, with a way to fix it", () => {
+    const windowOf: WindowOf = vi
+      .fn()
+      .mockReturnValue({ start: "2026-12-06T10:00:00.000Z", end: "2026-12-07T08:00:00.000Z" });
+
+    const result = reservationChanges(
+      BOOKING,
+      { startTime: "10:00", endTime: "08:00" },
+      "UTC",
+      windowOf,
+      UNREADABLE
+    );
+
+    expect(result).toEqual({
+      error:
+        "The end time must be after the start time, so nothing was changed. Name an end time later than the start, or leave the end off to keep the booking's length.",
+    });
+  });
 });

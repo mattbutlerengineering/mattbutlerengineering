@@ -1,5 +1,6 @@
 import type { Reservation } from "@mbe/types";
 import { reservationService } from "./reservation.js";
+import { refusalDetail } from "./booking-refusal.js";
 import { venueService } from "./venue.js";
 import { prisma } from "./database.js";
 import { moveReservationToHold } from "./move-to-hold.js";
@@ -250,11 +251,15 @@ export async function modifyReservation(
       success: false,
       status: 500,
       title: "Update Failed",
-      detail: updateResult.error ?? "Failed to modify reservation",
+      // A notes-only write never reaches the booking gate.
+      detail:
+        updateResult.refusal.kind === "gate_rejected"
+          ? "Failed to modify reservation"
+          : refusalDetail(updateResult.refusal),
       code: "RESERVATION_UPDATE_FAILED",
     };
   }
-  return { success: true, reservation: updateResult.reservation! };
+  return { success: true, reservation: updateResult.reservation };
 }
 
 /**

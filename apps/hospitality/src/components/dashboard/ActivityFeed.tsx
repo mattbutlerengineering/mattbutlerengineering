@@ -27,7 +27,10 @@ const EVENT_LABEL_KEYS = {
   "hold:confirmed": "home.activity.events.holdConfirmed",
   "table:updated": "home.activity.events.tableUpdated",
   "floor-plan:created": "home.activity.events.floorPlanCreated",
-} as const satisfies Partial<Record<ReservationEventType, string>>;
+  "guest:lapsing": "home.activity.events.guestLapsing",
+  "table-status:changed": "home.activity.events.tableStatusChanged",
+  "reservation:guest-signal": "home.activity.events.guestSignal",
+} as const satisfies Record<ReservationEventType, string>;
 
 type LabelledEventType = keyof typeof EVENT_LABEL_KEYS;
 

@@ -136,19 +136,14 @@
       "limit": "5 kB"
     },
     {
-      "name": "Edit dates of a repeating closure (SeriesEditDialog, a chunk of its own once the Closures page and the Special dates tab both load it, availability-hub L3.2; 3.42 kB (3,422 B) measured; +0.67 kB at #9686 for the decisions session the dialog now owns (use-decisions-session and use-series-growth-session, which Step 2 used to carry as its own state), 4.09 kB (4,087 B) measured; back to 3.51 kB (3,508 B) at #9690 once Add, Close and Tonight shared the session and rollup hoisted it out of the dialog's chunk)",
-      "path": "dist/assets/SeriesEditDialog-*.js",
-      "limit": "4 kB"
-    },
-    {
       "name": "Hub closures wording (hub-closures-text, shared by the hub's row 4 and the Closures page, availability-hub L3.2; 2.31 kB (2,305 B) measured)",
       "path": "dist/assets/hub-closures-text-*.js",
       "limit": "2.5 kB"
     },
     {
-      "name": "Rule subjects (rule-subjects, shared by the Special dates tab, the Reopen dialog and the Closures page, availability-hub L3.2; 2.55 kB (2,553 B) measured)",
-      "path": "dist/assets/rule-subjects-*.js",
-      "limit": "2.9 kB"
+      "name": "Closure actions (useClosureActions with the Reopen dialog, shared by the day drawer, the hub's Resume, the Closures page and Special dates, #11387; the SeriesEditDialog and rule-subjects chunks, 3.5 kB and 2.55 kB, folded into it; 5.78 kB (5,781 B) brotlied measured)",
+      "path": "dist/assets/closure-actions-*.js",
+      "limit": "6.2 kB"
     },
     {
       "name": "Regular hours page (lazy chunk: the Starting field, the form's frame and first setup, availability-hub E4.4; 3.34 kB (3,340 B) measured)",
@@ -311,8 +306,8 @@
       "limit": "3 kB"
     },
     {
-      "name": "Discard-changes dialog + leave guard (shared by the availability page, schedule drawers and Venue Setup, hoisted; 3.54 kB gzip at #8528)",
-      "path": "dist/assets/DiscardChangesDialog-*.js",
+      "name": "Discard-changes dialog + draft guard (shared by the availability page, schedule drawers and Venue Setup, hoisted; 3.54 kB gzip at #8528; rollup names it for use-draft-guard since #11328)",
+      "path": "dist/assets/use-draft-guard-*.js",
       "limit": "4 kB"
     },
     {

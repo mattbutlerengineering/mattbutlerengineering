@@ -430,7 +430,8 @@ describe("CheckoutExamplePage — result focus", () => {
     fireEvent.click(pay);
 
     const heading = await screen.findByRole("heading", { name: /you.re all set/i });
-    expect(heading).toHaveFocus();
+    // Focus lands in an effect after the heading mounts; wait for it (#11399).
+    await waitFor(() => expect(heading).toHaveFocus());
     expect(heading).toHaveAttribute("tabindex", "-1");
     expect(document.body).not.toHaveFocus();
     expect(screen.queryByRole("button", { name: /^pay /i })).not.toBeInTheDocument();

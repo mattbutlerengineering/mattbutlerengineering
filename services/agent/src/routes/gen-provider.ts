@@ -5,7 +5,7 @@ import type { LanguageModel } from "ai";
 /**
  * Which vendor serves the gen routes (gen-ui, gen-agent), chosen per deployment by the
  * `GEN_PROVIDER` env var. Anthropic is the primary unless configured otherwise; the route
- * factory can use Google as a fallback when `GEMINI_API_KEY` is configured.
+ * factory falls back to the other vendor when that vendor's key is configured.
  */
 export const GEN_PROVIDER_IDS = ["anthropic", "google"] as const;
 export type GenProviderId = (typeof GEN_PROVIDER_IDS)[number];
@@ -37,6 +37,14 @@ export function genLanguageModel(provider: GenProviderId, modelId: string): Lang
     return createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY })(modelId);
   }
   return anthropic(modelId);
+}
+
+/** The vendor to retry on when `primary` fails, if its API key is configured. */
+export function genFallbackProvider(primary: GenProviderId): GenProviderId | undefined {
+  if (primary === "google") {
+    return process.env.ANTHROPIC_API_KEY?.trim() ? "anthropic" : undefined;
+  }
+  return process.env.GEMINI_API_KEY?.trim() ? "google" : undefined;
 }
 
 /** Per-provider `streamText` options. */

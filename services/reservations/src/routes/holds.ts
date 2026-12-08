@@ -1,15 +1,9 @@
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
-import {
-  createProblemDetails,
-  holdEndpoints,
-  titleForStatus,
-  HOLD_SESSION_HEADER,
-} from "@mbe/types";
+import { createProblemDetails, holdEndpoints, HOLD_SESSION_HEADER } from "@mbe/types";
 import { randomUUID } from "crypto";
 import { requireAuth } from "@mbe/auth/fastify";
 import { registerEndpoint } from "@mbe/service-bootstrap";
-import { TABLE_NOT_IN_VENUE_DETAIL } from "../services/table-venue.js";
-import { gateProblem } from "../services/assert-bookable.js";
+import { sendBookingRefusal } from "./booking-refusal.js";
 import type { DomainServices } from "../services/domain-services.js";
 import { venueScoped, type VenueSource } from "./venue-scope.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
@@ -94,35 +88,11 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
       const sessionId = getSessionId(request);
       const result = await holdService.create(request.body, sessionId);
 
-      if (result.tableNotInVenue) {
-        return reply
-          .code(403)
-          .send(createProblemDetails(403, titleForStatus(403), TABLE_NOT_IN_VENUE_DETAIL));
-      }
-
-      if (result.partyDoesNotFit) {
-        return reply
-          .code(422)
-          .send(
-            createProblemDetails(422, titleForStatus(422), result.error ?? "Party does not fit")
-          );
-      }
-
-      if (result.rejection) {
-        return reply.code(422).send(gateProblem(result.rejection));
-      }
-
-      if (!result.success) {
-        const statusCode = result.error?.includes("not found") ? 404 : 409;
-        const title = statusCode === 404 ? "Not Found" : "Conflict";
-        return reply
-          .code(statusCode)
-          .send(createProblemDetails(statusCode, title, result.error ?? "Failed to create hold"));
-      }
+      if (!result.success) return sendBookingRefusal(reply, result.refusal);
 
       // Set the session ID header in response
       reply.header(HOLD_SESSION_HEADER, sessionId);
-      return reply.code(201).send({ data: result.hold! });
+      return reply.code(201).send({ data: result.hold });
     }),
   });
 
@@ -244,30 +214,7 @@ export const holdRoutes: FastifyPluginAsync = async (fastify) => {
           { door: "staff-hold" }
         );
 
-        if (!result.success && result.rejection) {
-          return reply.code(422).send(gateProblem(result.rejection));
-        }
-
-        if (!result.success) {
-          const statusMap: Record<string, 403 | 404 | 409 | 410 | 422> = {
-            NOT_FOUND: 404,
-            EXPIRED: 410,
-            SESSION_MISMATCH: 403,
-            CONFLICT: 409,
-            PACING_EXCEEDED: 422,
-          };
-          const titleMap: Record<string, string> = {
-            NOT_FOUND: "Not Found",
-            EXPIRED: "Hold Expired",
-            SESSION_MISMATCH: "Forbidden",
-            CONFLICT: "Conflict",
-            PACING_EXCEEDED: "Pacing Limit Reached",
-          };
-          const statusCode = statusMap[result.errorCode] ?? 409;
-          const title = titleMap[result.errorCode] ?? "Conflict";
-
-          return reply.code(statusCode).send(createProblemDetails(statusCode, title, result.error));
-        }
+        if (!result.success) return sendBookingRefusal(reply, result.refusal);
 
         // Self-service manage/cancel token, threaded through so the guest-facing
         // confirmation screen can link straight to the manage page (#4978) —

@@ -3,6 +3,7 @@ import { addDays, rebookOfferId, rebookOffers, REBOOK_WINDOW_DAYS } from "@mbe/a
 import type { Reservation } from "@mbe/types";
 import { bookingWindow, isSlotInBookingWindow } from "./slot-rules.js";
 import type { GateRejection } from "./assert-bookable.js";
+import type { BookingRefusal } from "./booking-refusal.js";
 import { defaultRebookDeps } from "./manage-rebook-deps.js";
 import type {
   GuestRefundStatus,
@@ -126,6 +127,13 @@ export type RebookResult =
 
 class AlreadyRebookedError extends Error {}
 
+/** The guest sees a gate verdict as such; every other refusal means the time is gone. */
+function rebookRefusal(refusal: BookingRefusal): RebookResult {
+  return refusal.kind === "gate_rejected"
+    ? { ok: false, reason: "rejected", rejection: refusal.rejection }
+    : { ok: false, reason: "slot-taken" };
+}
+
 /**
  * Rebooks a venue-cancelled booking into one of its current offers: re-checks
  * the slot through the booking gate (hold create, then the confirm's gate under
@@ -158,8 +166,7 @@ export async function rebookVenueCancelled(
     { venueId, date: offer.date, time: offer.startTime, partySize: reservation.partySize },
     sessionId
   );
-  if (held.rejection) return { ok: false, reason: "rejected", rejection: held.rejection };
-  if (!held.success || !held.hold) return { ok: false, reason: "slot-taken" };
+  if (!held.success) return rebookRefusal(held.refusal);
 
   try {
     const confirmed = await deps.confirmHold({
@@ -179,10 +186,7 @@ export async function rebookVenueCancelled(
       },
     });
     if (confirmed.success) return { ok: true, reservation: confirmed.reservation };
-    if (confirmed.rejection) {
-      return { ok: false, reason: "rejected", rejection: confirmed.rejection };
-    }
-    return { ok: false, reason: "slot-taken" };
+    return rebookRefusal(confirmed.refusal);
   } catch (err) {
     // The transaction rolled back, so the hold survives; free it.
     await deps.releaseHold(held.hold.id, sessionId);

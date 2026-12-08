@@ -276,7 +276,7 @@ describe("Hold Routes", () => {
     it("should return 409 when no tables available", async () => {
       vi.mocked(holdService.create).mockResolvedValue({
         success: false,
-        error: "No available tables for this time slot",
+        refusal: { kind: "unavailable", detail: "No available tables for this time slot" },
       });
 
       const response = await authInject({
@@ -301,8 +301,10 @@ describe("Hold Routes", () => {
     it("returns 422 outside-availability when the booking gate refuses the slot", async () => {
       vi.mocked(holdService.create).mockResolvedValue({
         success: false,
-        error: "Requested time is outside the venue's availability",
-        rejection: { code: "outside-availability", reason: "outside_service" },
+        refusal: {
+          kind: "gate_rejected",
+          rejection: { code: "outside-availability", reason: "outside_service" },
+        },
       });
 
       const response = await authInject({
@@ -353,8 +355,7 @@ describe("Hold Routes", () => {
       async (_name, rejection, title, members) => {
         vi.mocked(holdService.create).mockResolvedValue({
           success: false,
-          error: "refused",
-          rejection: rejection as never,
+          refusal: { kind: "gate_rejected", rejection: rejection as never },
         });
 
         const response = await authInject({
@@ -383,7 +384,7 @@ describe("Hold Routes", () => {
     it("should return 404 when venue not found", async () => {
       vi.mocked(holdService.create).mockResolvedValue({
         success: false,
-        error: "Venue not found",
+        refusal: { kind: "venue_not_found" },
       });
 
       const response = await authInject({
@@ -408,8 +409,7 @@ describe("Hold Routes", () => {
     it("returns 403 (never 409) when the table belongs to another venue", async () => {
       vi.mocked(holdService.create).mockResolvedValue({
         success: false,
-        error: "The requested table does not belong to this venue",
-        tableNotInVenue: true,
+        refusal: { kind: "table_not_in_venue" },
       });
 
       const response = await authInject({
@@ -606,8 +606,7 @@ describe("Hold Routes", () => {
     it("should return 410 for expired hold", async () => {
       vi.mocked(confirmHold).mockResolvedValue({
         success: false,
-        error: "Hold has expired",
-        errorCode: "EXPIRED",
+        refusal: { kind: "hold_expired" },
       });
 
       const response = await authInject({
@@ -637,8 +636,7 @@ describe("Hold Routes", () => {
     it("should return 404 for nonexistent hold", async () => {
       vi.mocked(confirmHold).mockResolvedValue({
         success: false,
-        error: "Hold not found",
-        errorCode: "NOT_FOUND",
+        refusal: { kind: "hold_not_found" },
       });
 
       const response = await authInject({
@@ -661,8 +659,7 @@ describe("Hold Routes", () => {
     it("should return 403 for session ID mismatch", async () => {
       vi.mocked(confirmHold).mockResolvedValue({
         success: false,
-        error: "Session ID does not match the hold",
-        errorCode: "SESSION_MISMATCH",
+        refusal: { kind: "hold_session_mismatch" },
       });
 
       const response = await authInject({
@@ -684,8 +681,7 @@ describe("Hold Routes", () => {
     it("should return 409 when slot no longer available", async () => {
       vi.mocked(confirmHold).mockResolvedValue({
         success: false,
-        error: "Time slot is no longer available",
-        errorCode: "CONFLICT",
+        refusal: { kind: "unavailable", detail: "Time slot is no longer available" },
       });
 
       const response = await authInject({
@@ -704,36 +700,13 @@ describe("Hold Routes", () => {
       expect(body.title).toBe("Conflict");
     });
 
-    it("should return 422 when pacing limit is exceeded", async () => {
-      vi.mocked(confirmHold).mockResolvedValue({
-        success: false,
-        error: "Pacing limit reached for this time slot",
-        errorCode: "PACING_EXCEEDED",
-      });
-
-      const response = await authInject({
-        method: "POST",
-        url: CONFIRM_URL,
-        headers: {
-          "x-session-id": "session-abc",
-        },
-        payload: {
-          guestName: "John Doe",
-        },
-      });
-
-      expect(response.statusCode).toBe(422);
-      const body = JSON.parse(response.body);
-      expect(body.title).toBe("Pacing Limit Reached");
-      expect(body.detail).toBe("Pacing limit reached for this time slot");
-    });
-
     it("returns 422 soft-limit when the confirm re-check reports a soft limit", async () => {
       vi.mocked(confirmHold).mockResolvedValue({
         success: false,
-        error: "Requested time is outside the venue's availability",
-        errorCode: "NOT_BOOKABLE",
-        rejection: { code: "soft-limit", limits: ["after_last_seating"] },
+        refusal: {
+          kind: "gate_rejected",
+          rejection: { code: "soft-limit", limits: ["after_last_seating"] },
+        },
       });
 
       const response = await authInject({
@@ -848,8 +821,7 @@ describe("Hold Routes", () => {
     it("POST /:id/confirm carries the service-wide x-ratelimit-limit header", async () => {
       vi.mocked(confirmHold).mockResolvedValue({
         success: false,
-        error: "Hold not found",
-        errorCode: "NOT_FOUND",
+        refusal: { kind: "hold_not_found" },
       });
 
       const response = await authInject({
@@ -956,8 +928,7 @@ describe("Hold Routes", () => {
     it("create answers 422 with a problem body when the party does not fit", async () => {
       vi.mocked(holdService.create).mockResolvedValue({
         success: false,
-        error: "Party does not fit at any table",
-        partyDoesNotFit: true,
+        refusal: { kind: "party_does_not_fit", detail: "Party does not fit at any table" },
       });
 
       const response = await authInject({
@@ -1298,8 +1269,7 @@ describe("Hold Routes", () => {
       it("POST /v1/holds/:id/confirm still enforces the session check", async () => {
         vi.mocked(confirmHold).mockResolvedValue({
           success: false,
-          error: "Session ID does not match the hold",
-          errorCode: "SESSION_MISMATCH",
+          refusal: { kind: "hold_session_mismatch" },
         });
         const target = await buildScopedApp(true);
 

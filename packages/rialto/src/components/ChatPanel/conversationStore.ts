@@ -10,6 +10,8 @@ import type { ChatMessage } from "./types.js";
 export interface StoredConversation {
   conversationId: string;
   messages: ChatMessage[];
+  /** Indexes of the replies that proposed a write still waiting for an answer. */
+  pending?: number[];
 }
 
 type Listener = () => void;
@@ -32,7 +34,10 @@ export function loadConversation(key: string): StoredConversation | null {
     const { conversationId, messages } = parsed as Record<string, unknown>;
     if (typeof conversationId !== "string" || !Array.isArray(messages)) return null;
     if (!messages.every(isChatMessage)) return null;
-    return { conversationId, messages };
+    const { pending } = parsed as Record<string, unknown>;
+    return Array.isArray(pending) && pending.every((at) => Number.isInteger(at))
+      ? { conversationId, messages, pending: pending as number[] }
+      : { conversationId, messages };
   } catch {
     // Unreadable or blocked storage: start a fresh conversation.
     return null;
@@ -45,11 +50,20 @@ function notifyOthers(key: string, source: object): void {
   });
 }
 
-/** `source` identifies the caller, which is not told about its own write. */
+/** True while a mounted chat holds `key`: whatever it has pending is still on screen. */
+export function hasLiveChat(key: string): boolean {
+  return (listeners.get(key)?.size ?? 0) > 0;
+}
+
+/**
+ * `source` identifies the caller, which is not told about its own write. Pass
+ * `notify: false` when only the pending marks changed: others have nothing to show.
+ */
 export function saveConversation(
   key: string,
   conversation: StoredConversation,
-  source: object
+  source: object,
+  notify = true
 ): void {
   try {
     sessionStorage.setItem(key, JSON.stringify(conversation));
@@ -57,7 +71,7 @@ export function saveConversation(
     // Full or blocked storage: the chat still works, it just will not survive a reload.
     return;
   }
-  notifyOthers(key, source);
+  if (notify) notifyOthers(key, source);
 }
 
 export function clearConversation(key: string, source: object): void {

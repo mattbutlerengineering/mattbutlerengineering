@@ -26,34 +26,11 @@ import {
   MAX_ACTIVE_HOLDS,
 } from "../middleware/public-rate-limit.js";
 import { guestActor } from "../services/reservation-events.js";
-import { gateProblem } from "../services/assert-bookable.js";
+import { sendBookingRefusal, PUBLIC_CONFIRM_VIEW, PUBLIC_HOLD_VIEW } from "./booking-refusal.js";
 import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { resolveOriginHost } from "../config/host-brand.js";
 
 const SESSION_ID_HEADER = "x-session-id";
-
-/** hold-confirm failure code -> HTTP status, shared with the staff route. */
-const CONFIRM_ERROR_STATUS: Record<string, number> = {
-  NOT_FOUND: 404,
-  EXPIRED: 410,
-  SESSION_MISMATCH: 403,
-  CONFLICT: 409,
-  PACING_EXCEEDED: 422,
-  MEMBER_REQUIRED: 403,
-  MEMBER_CAP_REACHED: 422,
-  MEMBER_SUSPENDED: 403,
-};
-
-const CONFIRM_ERROR_TITLE: Record<string, string> = {
-  NOT_FOUND: "Not Found",
-  EXPIRED: "Hold Expired",
-  SESSION_MISMATCH: "Forbidden",
-  CONFLICT: "Conflict",
-  PACING_EXCEEDED: "Pacing Limit Reached",
-  MEMBER_REQUIRED: "Member Link Required",
-  MEMBER_CAP_REACHED: "Early Booking Limit Reached",
-  MEMBER_SUSPENDED: "Early Booking Paused",
-};
 
 /**
  * Every public hold route names its venue by slug (resolved server-side by
@@ -152,24 +129,12 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
           { member: (await verifiedMember(request, venueId)) !== null }
         );
 
-        if (result.rejection) {
-          return reply.status(422).send(gateProblem(result.rejection));
-        }
-
         if (!result.success) {
-          return reply
-            .status(409)
-            .send(
-              createProblemDetails(
-                409,
-                "Slot Unavailable",
-                result.error ?? "The requested time slot is no longer available."
-              )
-            );
+          return sendBookingRefusal(reply, result.refusal, PUBLIC_HOLD_VIEW);
         }
 
         incrementHoldCount(ip);
-        return reply.status(201).send({ data: result.hold! });
+        return reply.status(201).send({ data: result.hold });
       }
     )
   );
@@ -331,16 +296,8 @@ export const publicHoldRoutes: FastifyPluginAsync = async (fastify) => {
           }
         );
 
-        if (!result.success && result.rejection) {
-          return reply.status(422).send(gateProblem(result.rejection));
-        }
-
         if (!result.success) {
-          const httpStatus = CONFIRM_ERROR_STATUS[result.errorCode] ?? 409;
-          const title = CONFIRM_ERROR_TITLE[result.errorCode] ?? "Conflict";
-          return reply
-            .status(httpStatus)
-            .send(createProblemDetails(httpStatus, title, result.error));
+          return sendBookingRefusal(reply, result.refusal, PUBLIC_CONFIRM_VIEW);
         }
 
         // The hold is consumed, so it no longer counts against the per-IP

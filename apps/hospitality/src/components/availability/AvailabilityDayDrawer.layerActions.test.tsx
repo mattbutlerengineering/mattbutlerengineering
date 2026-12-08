@@ -5,6 +5,7 @@ import type { AvailabilityConfigState, DateRule } from "@mbe/types";
 
 const save = vi.hoisted(() => vi.fn());
 const reopen = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
 vi.mock("../../hooks/useFloorPlans.js", () => ({
   useVenueFloorPlanSections: () => ({
     data: [{ id: "sec-bar", name: "Bar" }],
@@ -23,6 +24,7 @@ vi.mock("../../hooks/useAvailabilityPreview.js", () => ({
 }));
 vi.mock("../../hooks/useClosures.js", () => ({
   useClosureSummaries: () => ({ data: [], error: null, isLoading: false, refetch: vi.fn() }),
+  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useReopenClosure: () => ({ mutateAsync: reopen, isPending: false }),
   usePreviewClosureImpact: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useClosureImpact: () => ({

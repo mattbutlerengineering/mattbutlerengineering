@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { AuthUser, VenueRole } from "@mbe/auth/fastify";
 import { getCurrentVenueId } from "../services/venue-context-store.js";
@@ -50,15 +50,22 @@ async function buildApp(): Promise<FastifyInstance> {
 const patchAs = (who: string, venue = VENUE_A) =>
   app.inject({ method: "PATCH", url: `/venues/${venue}`, headers: { "x-user": who } });
 
-afterEach(async () => {
-  await app?.close();
-  roleLookup.mockClear();
-});
-
 describe("venueScoped — manager access", () => {
-  it.each(["owner", "manager"])("admits a venue %s inside the venue context", async (who) => {
+  // No test mutates the app, so one instance built once (instead of a fresh
+  // Fastify + route registration per test) serves all of them.
+  beforeAll(async () => {
     app = await buildApp();
+  });
 
+  afterAll(async () => {
+    await app.close();
+  });
+
+  afterEach(() => {
+    roleLookup.mockClear();
+  });
+
+  it.each(["owner", "manager"])("admits a venue %s inside the venue context", async (who) => {
     const response = await patchAs(who);
 
     expect(response.statusCode).toBe(200);
@@ -66,8 +73,6 @@ describe("venueScoped — manager access", () => {
   });
 
   it("refuses a staff member with 403", async () => {
-    app = await buildApp();
-
     const response = await patchAs("staff");
 
     expect(response.statusCode).toBe(403);
@@ -75,8 +80,6 @@ describe("venueScoped — manager access", () => {
   });
 
   it("refuses a non-member with the membership 403", async () => {
-    app = await buildApp();
-
     const response = await patchAs("outsider");
 
     expect(response.statusCode).toBe(403);
@@ -84,8 +87,6 @@ describe("venueScoped — manager access", () => {
   });
 
   it("lets a platform admin bypass without a role lookup", async () => {
-    app = await buildApp();
-
     expect((await patchAs("admin", "venue-z")).statusCode).toBe(200);
     expect(roleLookup).not.toHaveBeenCalled();
   });

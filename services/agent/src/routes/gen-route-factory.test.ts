@@ -884,6 +884,59 @@ describe("createGenRoute factory", () => {
       expect(response.body).not.toContain("I don't have an answer");
     });
 
+    it("names what an earlier step saved when a later step is refused and no text follows (#11362)", async () => {
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.empty,
+          costLogLabel: "test-empty cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 5,
+          noOutputMessage: "I don't have an answer for that yet. Try asking again or rephrasing.",
+          serializeEvent: dropConfirmedActionRequest,
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([
+          {
+            type: "tool-call",
+            toolCallId: "t1",
+            toolName: "create_reservation",
+            input: { partySize: 2 },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "t1",
+            toolName: "create_reservation",
+            output: {
+              error:
+                "No table fits. The arrival was already saved; check the timeline before trying again.",
+              refused: true,
+              saved: "The arrival",
+            },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.empty,
+        payload: { messages: [{ role: "user", content: "seat the walk-in" }] },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain(
+        "The arrival was already saved. The rest of that change wasn't made — check the timeline before trying again."
+      );
+      expect(response.body).not.toContain("I don't have an answer");
+    });
+
     it("lets a route override the no-output message (#11043)", async () => {
       app = buildTestApp();
       await app.register(

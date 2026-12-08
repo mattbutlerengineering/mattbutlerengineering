@@ -1,3 +1,4 @@
+import { refusalDetail, type Refused } from "./booking-refusal.js";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
@@ -134,6 +135,9 @@ function makeReservationResult(hold: ReturnType<typeof makePrismaHold>) {
   };
 }
 
+const detailOf = (result: object) =>
+  refusalDetail((result as Refused).refusal as Parameters<typeof refusalDetail>[0]);
+
 describe("confirmHold", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -222,7 +226,7 @@ describe("confirmHold", () => {
 
       const result = await confirm(undefined);
 
-      expect(result).toMatchObject({ success: false, errorCode: "MEMBER_REQUIRED" });
+      expect(result).toMatchObject({ success: false, refusal: { kind: "member_required" } });
       expect(prisma.$transaction).not.toHaveBeenCalled();
       expect(prisma.reservationHold.delete).not.toHaveBeenCalled();
     });
@@ -232,7 +236,7 @@ describe("confirmHold", () => {
 
       const result = await confirm("other@example.com");
 
-      expect(result).toMatchObject({ success: false, errorCode: "MEMBER_REQUIRED" });
+      expect(result).toMatchObject({ success: false, refusal: { kind: "member_required" } });
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -246,7 +250,7 @@ describe("confirmHold", () => {
         memberEmail: "jane@example.com",
       });
 
-      expect(result).toMatchObject({ success: false, errorCode: "MEMBER_REQUIRED" });
+      expect(result).toMatchObject({ success: false, refusal: { kind: "member_required" } });
     });
 
     it("confirms when the verified member email matches, ignoring case and spaces", async () => {
@@ -313,7 +317,7 @@ describe("confirmHold", () => {
 
       const result = await confirm();
 
-      expect(result).toMatchObject({ success: false, errorCode: "MEMBER_CAP_REACHED" });
+      expect(result).toMatchObject({ success: false, refusal: { kind: "member_cap_reached" } });
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -331,7 +335,7 @@ describe("confirmHold", () => {
     it("defaults the weekly cap to 2", async () => {
       stubHistory({ weekly: 2 });
 
-      expect(await confirm()).toMatchObject({ errorCode: "MEMBER_CAP_REACHED" });
+      expect(await confirm()).toMatchObject({ refusal: { kind: "member_cap_reached" } });
     });
 
     it("suspends a member whose no-shows plus member late cancels reach the venue threshold", async () => {
@@ -343,7 +347,7 @@ describe("confirmHold", () => {
 
       const result = await confirm();
 
-      expect(result).toMatchObject({ success: false, errorCode: "MEMBER_SUSPENDED" });
+      expect(result).toMatchObject({ success: false, refusal: { kind: "member_suspended" } });
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -418,7 +422,7 @@ describe("confirmHold", () => {
 
       const result = await confirmHold({ holdId: "hold-1", guestDetails: {} });
 
-      expect(result).toMatchObject({ success: false, errorCode: "EXPIRED" });
+      expect(result).toMatchObject({ success: false, refusal: { kind: "hold_expired" } });
       expect(tx.reservationEvent.create).not.toHaveBeenCalled();
     });
   });
@@ -560,8 +564,8 @@ describe("confirmHold", () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.errorCode).toBe("NOT_FOUND");
-        expect(result.error).toContain("not found");
+        expect(result).toMatchObject({ success: false, refusal: { kind: "hold_not_found" } });
+        expect(detailOf(result)).toContain("not found");
       }
     });
   });
@@ -592,8 +596,8 @@ describe("confirmHold", () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.errorCode).toBe("EXPIRED");
-        expect(result.error).toContain("expired");
+        expect(result).toMatchObject({ success: false, refusal: { kind: "hold_expired" } });
+        expect(detailOf(result)).toContain("expired");
       }
 
       // Expired hold deleted, but NO reservation created.
@@ -617,7 +621,10 @@ describe("confirmHold", () => {
 
       const result = await confirmHold({ holdId: "hold-1", guestDetails: {} });
 
-      expect(result).toMatchObject({ success: false, errorCode: "NOT_BOOKABLE", rejection });
+      expect(result).toMatchObject({
+        success: false,
+        refusal: { kind: "gate_rejected", rejection },
+      });
       expect(judgeBooking).toHaveBeenCalledWith(
         tx,
         expect.objectContaining({ channel: "online", excludeHoldId: "hold-1" })
@@ -707,8 +714,11 @@ describe("confirmHold", () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.errorCode).toBe("SESSION_MISMATCH");
-        expect(result.error).toContain("Session");
+        expect(result).toMatchObject({
+          success: false,
+          refusal: { kind: "hold_session_mismatch" },
+        });
+        expect(detailOf(result)).toContain("Session");
       }
     });
   });
@@ -738,7 +748,7 @@ describe("confirmHold", () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.errorCode).toBe("CONFLICT");
+        expect(result).toMatchObject({ success: false, refusal: { kind: "unavailable" } });
       }
     });
 
@@ -766,7 +776,7 @@ describe("confirmHold", () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.errorCode).toBe("CONFLICT");
+        expect(result).toMatchObject({ success: false, refusal: { kind: "unavailable" } });
       }
     });
   });
@@ -825,7 +835,10 @@ describe("confirmHold", () => {
         guestDetails: { guestName: "Jane Doe" },
       });
 
-      expect(result).toMatchObject({ success: false, errorCode: "NOT_BOOKABLE", rejection });
+      expect(result).toMatchObject({
+        success: false,
+        refusal: { kind: "gate_rejected", rejection },
+      });
       expect(holdDelete).toHaveBeenCalledWith({ where: { id: "hold-1" } });
       expect(reservationCreate).not.toHaveBeenCalled();
       expect(availabilityService.fetchConflictData).not.toHaveBeenCalled();

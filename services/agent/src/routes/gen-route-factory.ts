@@ -13,6 +13,7 @@ import {
   logGenCost,
   applyStreamHeaders,
 } from "./gen-stream.js";
+import { genFallbackProvider, type GenProviderId } from "./gen-provider.js";
 import { createSanitizedStream } from "@mbe/agent-core";
 import { createGenRunner, genRunnerSystemPrompt, GEN_WRITE_TOOLS } from "./gen-runner.js";
 import { conversationIdFromBody, venueIdOf, withGenRunSpan } from "./gen-telemetry.js";
@@ -109,6 +110,13 @@ function unsureSaveError(): Error & { statusCode: number } {
   return toError(new Error("Generation completed with no output: unconfirmed write"));
 }
 
+/** No-output error for a run whose later step was refused after an earlier step saved: carries what was saved. */
+function partialSaveError(saved: string): Error & { statusCode: number; saved: string } {
+  return Object.assign(toError(new Error("Generation completed with no output: partial save")), {
+    saved,
+  });
+}
+
 /**
  * True for an event the user actually sees once the run ends: text, a
  * rendered element, a pending confirmation, a validated patch, or a denial.
@@ -151,6 +159,10 @@ function generationFailureMessage(err: unknown, noOutputOverride?: string): stri
     return "This UI is too large to generate in one pass. Try fewer fields, then generate again.";
   }
   if (text.includes("unconfirmed write")) return UNSURE_SAVE_MESSAGE;
+  const saved = err instanceof Error ? (err as { saved?: unknown }).saved : undefined;
+  if (text.includes("partial save") && typeof saved === "string") {
+    return `${saved} was already saved. The rest of that change wasn't made — check the timeline before trying again.`;
+  }
   if (text.includes("no output")) {
     return noOutputOverride ?? "Generation finished without a UI. Try a simpler description.";
   }
@@ -383,6 +395,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
           // onFinish never logged this run, so the cost line is emitted here, zeroed.
           logGenCost(request.log, {
             userId: request.user?.id,
+            modelId: GEN_MODELS[activeProvider],
             usage: {},
             label: costLogLabel,
             telemetry: telemetry(finishReason),
@@ -395,9 +408,9 @@ export function createGenRoute<TSchema extends z.ZodType>(
         // so the model call stops instead of spending tokens nobody will read.
         const clientGone = new AbortController();
         let activeProvider = GEN_PROVIDER;
-        const fallbackProvider =
-          GEN_PROVIDER === "anthropic" && process.env.GEMINI_API_KEY?.trim() ? "google" : undefined;
-        const makeRunner = (provider: typeof GEN_PROVIDER | "google", modelId: string) => {
+        // The other vendor, when its key is set: an outage or quota at one is not shared (#11378).
+        const fallbackProvider = genFallbackProvider(GEN_PROVIDER);
+        const makeRunner = (provider: GenProviderId, modelId: string) => {
           let attemptUsageReported = false;
           return createGenRunner({
             systemPrompt,
@@ -415,6 +428,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
               usageReported = true;
               logGenCost(request.log, {
                 userId: request.user?.id,
+                modelId,
                 usage,
                 providerMetadata,
                 label: costLogLabel,
@@ -534,6 +548,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
           async start(controller) {
             let emitted = false;
             let unsureSave = false;
+            let partialSave: string | undefined;
             let sent = false;
             const lines: unknown[] = [];
             const write = (bytes: Uint8Array) => {
@@ -566,6 +581,9 @@ export function createGenRoute<TSchema extends z.ZodType>(
                   if (line === undefined) return;
                   if (isVisibleGenEvent(event)) emitted = true;
                   if (event.type === "tool_status" && event.unsure) unsureSave = true;
+                  if (event.type === "tool_status" && event.saved !== undefined) {
+                    partialSave = event.saved;
+                  }
                   markEmitted();
                   lines.push(line);
                   write(encoder.encode(JSON.stringify(line) + "\n"));
@@ -577,7 +595,12 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 await chargeIfUnreported("aborted");
                 return;
               }
-              if (!emitted) throw unsureSave ? unsureSaveError() : emptyOutputError();
+              if (!emitted) {
+                if (unsureSave) throw unsureSaveError();
+                throw partialSave === undefined
+                  ? emptyOutputError()
+                  : partialSaveError(partialSave);
+              }
               // Only a run that finished cleanly reaches here: errors and the
               // maxOutputTokens truncation both throw out of runner.run above.
               if (cacheKey) {

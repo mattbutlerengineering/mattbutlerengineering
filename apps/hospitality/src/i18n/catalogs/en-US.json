@@ -856,7 +856,10 @@
         "holdReleased": "Table hold released",
         "holdConfirmed": "Hold confirmed as reservation",
         "tableUpdated": "Table status changed",
-        "floorPlanCreated": "Floor plan created"
+        "floorPlanCreated": "Floor plan created",
+        "guestLapsing": "Lapsing guests updated",
+        "tableStatusChanged": "Seating status updated",
+        "guestSignal": "Guest update received"
       }
     },
     "lapsing": {

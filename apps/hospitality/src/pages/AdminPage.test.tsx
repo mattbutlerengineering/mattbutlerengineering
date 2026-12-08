@@ -44,6 +44,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   Button: ({ children, onClick }: any) => <button onClick={onClick}>{children}</button>,
   Card: ({ children }: any) => <div data-testid="card">{children}</div>,
   Divider: () => <hr />,
+  EmptyState: ({ description }: any) => <div data-testid="empty-state">{description}</div>,
   Input: (props: any) => (
     <input
       data-testid="search-input"
@@ -228,6 +229,87 @@ describe("AdminPage", () => {
     await waitFor(() => {
       expect(screen.queryByTestId("error-retry-banner")).toBeNull();
       expect(screen.getAllByText("Admin User").length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("filtering beyond the loaded page", () => {
+    const pageOneUsers = Array.from({ length: 10 }, (_, i) => ({
+      id: `page1-${i}`,
+      name: `Page One User ${i}`,
+      email: `page1-${i}@example.com`,
+      emailVerified: true,
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+      preferences: {},
+    }));
+
+    const allUsers = [
+      ...pageOneUsers,
+      {
+        id: "hidden",
+        name: "Hidden User",
+        email: "hidden@example.com",
+        emailVerified: true,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+        preferences: {},
+      },
+    ];
+
+    beforeEach(() => {
+      mockApiClient.users.list.mockImplementation((page: number, limit: number) => {
+        if (limit === 10) {
+          return Promise.resolve({
+            data: pageOneUsers,
+            pagination: { total: 11, totalPages: 2, page, limit, hasNext: page < 2 },
+          });
+        }
+        return Promise.resolve({
+          data: allUsers,
+          pagination: { total: 11, totalPages: 1, page: 1, limit, hasNext: false },
+        });
+      });
+    });
+
+    it("widens the fetched page while a search query is active", async () => {
+      renderPage();
+      const searchInput = await screen.findByTestId("search-input");
+      await waitFor(() => {
+        expect(mockApiClient.users.list).toHaveBeenCalledWith(1, 10);
+      });
+
+      fireEvent.change(searchInput, { target: { value: "Hidden" } });
+
+      await waitFor(() => {
+        expect(mockApiClient.users.list).toHaveBeenCalledWith(1, 100);
+      });
+    });
+
+    it("finds a user outside the first loaded page when searching", async () => {
+      renderPage();
+      await waitFor(() => {
+        expect(screen.getAllByText("Page One User 0").length).toBeGreaterThan(0);
+      });
+
+      fireEvent.change(await screen.findByTestId("search-input"), { target: { value: "Hidden" } });
+
+      await waitFor(() => {
+        expect(screen.getAllByText("Hidden User").length).toBeGreaterThan(0);
+      });
+    });
+
+    it("widens the fetched page while a status filter is active", async () => {
+      renderPage();
+      const segment = await screen.findByTestId("segment-unverified");
+      await waitFor(() => {
+        expect(mockApiClient.users.list).toHaveBeenCalledWith(1, 10);
+      });
+
+      fireEvent.click(segment);
+
+      await waitFor(() => {
+        expect(mockApiClient.users.list).toHaveBeenCalledWith(1, 100);
+      });
     });
   });
 

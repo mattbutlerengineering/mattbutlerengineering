@@ -12,7 +12,6 @@ import { previewClosureNotice } from "../notifications/closure-preview.js";
 import { ClosureRefundEnqueueError } from "../services/closure-refund.js";
 import { CLOSURE_REFUSAL_COPY, sendAvailabilityRefusal } from "./availability-refusal.js";
 import { CLOSURE_FORBIDDEN, closureCaller } from "./closure-caller.js";
-import { runClosurePostCommit, runReopenNotice } from "./closure-post-commit.js";
 import { generateManageToken } from "./public-reservations.js";
 import { venueScoped } from "./venue-scope.js";
 
@@ -62,11 +61,10 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
         body: request.body,
         idempotencyKey: key,
         now: new Date(),
+        log: request.log,
       });
       if (outcome.kind !== "saved")
         return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
-      // After the commit; failures are logged, never returned.
-      if (outcome.postCommit) await runClosurePostCommit(fastify, request.log, outcome.postCommit);
       return { data: outcome.result };
     }),
   });
@@ -132,11 +130,10 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
         body: request.body,
         idempotencyKey: key,
         now: new Date(),
+        log: request.log,
       });
       if (outcome.kind !== "saved")
         return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
-      // After the commit; failures are logged, never returned.
-      for (const plan of outcome.postCommit) await runClosurePostCommit(fastify, request.log, plan);
       return { data: outcome.result };
     }),
   });
@@ -233,11 +230,9 @@ export const closureRoutes: FastifyPluginAsync = async (fastify) => {
         seen: request.body.seen,
         date: request.body.date,
         now: new Date(),
+        log: request.log,
       });
-      if (outcome.kind === "reopened") {
-        if (outcome.notice) await runReopenNotice(fastify, request.log, outcome.notice);
-        return { data: outcome.result };
-      }
+      if (outcome.kind === "reopened") return { data: outcome.result };
       return sendAvailabilityRefusal(reply, outcome, CLOSURE_REFUSAL_COPY);
     }),
   });
