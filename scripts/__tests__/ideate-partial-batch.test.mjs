@@ -27,6 +27,24 @@ describe("/ideate partial batch", () => {
     expect(find).toContain("never close a partial batch");
   });
 
+  // #11483
+  it("reports the added proposals and their veto window in the top-up comment", () => {
+    const find = section("### 1. Find the current batch");
+
+    expect(find).toContain("the URL of each proposal added to the list");
+    expect(find).toContain("veto window");
+    expect(find).toContain("`createdAt` + 66h");
+  });
+
+  it("lets the batch timeout close a partial batch", () => {
+    const find = section("### 1. Find the current batch");
+    const sweep = section("### 4. Completion sweep");
+
+    expect(find).toContain("Past the 28/31-day batch timeout (step 4)");
+    expect(find).toContain("skip the top-up");
+    expect(sweep).toContain("partial or not");
+  });
+
   it("recovers proposals left open with no batch issue instead of aborting", () => {
     const gate = section("### 1. WIP gate (defense in depth)");
 

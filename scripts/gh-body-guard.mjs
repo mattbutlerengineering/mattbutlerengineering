@@ -34,11 +34,28 @@ function flagValue(words, index, flag) {
   return attached === "" ? (words[index + 1] ?? "") : attached;
 }
 
+// A `case` at command position, and its end.
+const CASE_OPEN = /(?:^|[;&|(\n]|\b(?:then|do|else))\s*case\s+\S+\s+in\b/g;
+const CASE_CLOSE = /\besac\b/g;
+
+const count = (text, pattern) => text.match(pattern)?.length ?? 0;
+const insideCase = (text) => count(text, CASE_OPEN) > count(text, CASE_CLOSE);
+
+/** The index of the backtick closing the one at `from`, or -1. */
+function closingBacktick(code, from) {
+  for (let i = from + 1; i < code.length; i++) {
+    if (code[i] === "\\") i++;
+    else if (code[i] === "`") return i;
+  }
+  return -1;
+}
+
 /**
- * The commands inside each `$(…)` that sits in double quotes. Bash runs them, but
- * `parseSegments` keeps the whole quoted string as one word (#11463).
+ * The commands inside each backtick pair, and each `$(…)` that sits in double
+ * quotes. Bash runs them, but `parseSegments` does not see them as commands
+ * (#11463, #11483).
  */
-function quotedSubstitutions(code) {
+function hiddenSubstitutions(code) {
   // Open contexts: `"`, `(`, or the start index of a `$(` opened inside quotes.
   const open = [];
   const found = [];
@@ -49,6 +66,12 @@ function quotedSubstitutions(code) {
     } else if (code[i] === '"') {
       if (quoted) open.pop();
       else open.push('"');
+    } else if (code[i] === "`") {
+      const end = closingBacktick(code, i);
+      if (end === -1) continue;
+      const inner = code.slice(i + 1, end);
+      found.push(inner, ...hiddenSubstitutions(inner));
+      i = end;
     } else if (code.startsWith("$(", i)) {
       open.push(quoted ? i + 2 : "(");
       i++;
@@ -60,6 +83,8 @@ function quotedSubstitutions(code) {
     } else if (code[i] === "(") {
       open.push("(");
     } else if (code[i] === ")") {
+      // A `case` pattern's `)` closes nothing.
+      if (typeof open.at(-1) === "number" && insideCase(code.slice(open.at(-1), i))) continue;
       const start = open.pop();
       if (typeof start === "number") found.push(code.slice(start, i));
     }
@@ -95,7 +120,7 @@ function literalBodyIn(words) {
 /** @returns {string | null} the literal `@…` body the command would post */
 export function findLiteralAtBody(command) {
   const code = command.replace(HEREDOC_BODY, "$1$3");
-  for (const source of [code, ...quotedSubstitutions(code)]) {
+  for (const source of [code, ...hiddenSubstitutions(code)]) {
     for (const { words } of parseSegments(source)) {
       const found = literalBodyIn(words);
       if (found) return found;
