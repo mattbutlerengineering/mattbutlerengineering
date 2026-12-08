@@ -1,4 +1,11 @@
-import { useState, useRef, useCallback, useEffect, type SetStateAction } from "react";
+import {
+  useState,
+  useRef,
+  useCallback,
+  useEffect,
+  useSyncExternalStore,
+  type SetStateAction,
+} from "react";
 import type {
   ChatMessage,
   ChatMessageElement,
@@ -21,11 +28,14 @@ import {
   type SavedAction,
 } from "./pendingActions.js";
 import {
+  beginConfirm,
   claimConversation,
   clearConversation,
   hasLiveChat,
+  isConfirmInFlight,
   loadConversation,
   saveConversation,
+  subscribeToConfirms,
   subscribeToConversation,
 } from "./conversationStore.js";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
@@ -144,7 +154,9 @@ export interface UseChatStreamReturn {
   send: (content: string) => Promise<void>;
   stop: () => void;
   retry: () => Promise<void>;
-  /** Ends the conversation and starts an empty one. */
+  /** True while a confirmed write on this conversation awaits its report; New chat waits. */
+  isConfirming: boolean;
+  /** Ends the conversation and starts an empty one (not while a confirmed write is in flight). */
   reset: () => void;
   /** Confirms `actionId` (default: `pendingAction`) with any edited `values`. */
   confirmAction: (actionId?: string, values?: Record<string, unknown>) => Promise<void>;
@@ -208,6 +220,13 @@ export function useChatStream({
   );
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  // A confirmed write in flight, here or in another chat with the same key.
+  const confirmKey = storageKey ?? storeSource;
+  const isConfirming = useSyncExternalStore(
+    subscribeToConfirms,
+    () => isConfirmInFlight(confirmKey),
+    () => false
+  );
   const getAccessTokenRef = useRef(getAccessToken);
   const streamRef = useRef(stream);
   const requestContextRef = useRef(requestContext);
@@ -395,7 +414,8 @@ export function useChatStream({
     | ((
         requestBody: Record<string, unknown>,
         baseMessages: ChatMessage[],
-        watcher?: StreamWatcher
+        watcher?: StreamWatcher,
+        onReplyEnd?: () => void
       ) => Promise<void>)
     | null
   >(null);
@@ -404,7 +424,9 @@ export function useChatStream({
     async (
       requestBody: Record<string, unknown>,
       baseMessages: ChatMessage[],
-      watcher?: StreamWatcher
+      watcher?: StreamWatcher,
+      /** Called when this reply ends, before any message queued behind it is sent. */
+      onReplyEnd?: () => void
     ): Promise<void> => {
       abortControllerRef.current?.abort();
       const context = requestContextRef.current;
@@ -579,6 +601,7 @@ export function useChatStream({
       } finally {
         watcher?.onEnd();
         if (goneRef.current) persistGone(turnId);
+        onReplyEnd?.();
       }
 
       if (queuedTurn) {
@@ -710,19 +733,26 @@ export function useChatStream({
         );
         saveConversation(storageKey, { ...kept, ...marks }, storeSource, false);
       }
-      await streamRequest(
-        {
-          ...entry.context,
-          messages: currentMsgs.map(toWireMessage),
-          // The server executes exactly this toolName + toolInput (its confirmation
-          // gate ignores the model's re-derived input), so send what the user saw.
-          actionConfirm: { actionId: confirmed.actionId, toolName, toolInput },
-        },
-        currentMsgs,
-        confirmed.fields ? watchSave(entry, confirmed, currentMsgs.length) : undefined
-      );
+      const endConfirm = beginConfirm(confirmKey);
+      try {
+        await streamRequest(
+          {
+            ...entry.context,
+            messages: currentMsgs.map(toWireMessage),
+            // The server executes exactly this toolName + toolInput (its confirmation
+            // gate ignores the model's re-derived input), so send what the user saw.
+            actionConfirm: { actionId: confirmed.actionId, toolName, toolInput },
+          },
+          currentMsgs,
+          confirmed.fields ? watchSave(entry, confirmed, currentMsgs.length) : undefined,
+          endConfirm
+        );
+      } finally {
+        // Already ended with the reply; this covers a request that threw before it began.
+        endConfirm();
+      }
     },
-    [streamRequest, watchSave, storageKey, storeSource, setEntries]
+    [streamRequest, watchSave, confirmKey, storageKey, storeSource, setEntries]
   );
 
   const cancelAction = useCallback(
@@ -748,9 +778,10 @@ export function useChatStream({
   }, [returnQueued]);
 
   const reset = useCallback(() => {
+    if (isConfirmInFlight(confirmKey)) return;
     dropConversation();
     if (storageKey) clearConversation(storageKey, storeSource);
-  }, [dropConversation, storageKey, storeSource]);
+  }, [dropConversation, storageKey, storeSource, confirmKey]);
 
   const retry = useCallback(async (): Promise<void> => {
     const last = lastRequestRef.current;
@@ -773,6 +804,7 @@ export function useChatStream({
     send,
     stop,
     retry,
+    isConfirming,
     reset,
     confirmAction,
     cancelAction,

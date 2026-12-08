@@ -302,6 +302,55 @@ describe("useChatStream", () => {
     expect(confirmBody.venueId).toBe("venue-a");
   });
 
+  it("New chat leaves a confirmed write in flight alone, and works once it reports", async () => {
+    let finish!: () => void;
+    const held = new Promise<void>((r) => (finish = r));
+    async function* heldStream(): AsyncGenerator<unknown> {
+      await held;
+      yield { type: "text", content: "Saved" };
+    }
+    vi.mocked(streamNDJSON)
+      .mockReturnValueOnce(
+        mockStream([
+          {
+            type: "action_request",
+            actionId: "call-9",
+            toolName: "create_reservation",
+            toolInput: { guestName: "Ana" },
+          },
+        ])
+      )
+      .mockReturnValueOnce(heldStream() as ReturnType<ChatStreamFn>);
+    const { result } = renderHook(() => useChatStream(createMockProps()));
+    await act(async () => {
+      await result.current.send("book Ana");
+    });
+
+    let confirming!: Promise<void>;
+    await act(async () => {
+      confirming = result.current.confirmAction();
+      await Promise.resolve();
+    });
+    expect(result.current.isConfirming).toBe(true);
+
+    act(() => {
+      result.current.reset();
+    });
+    const signal = vi.mocked(streamNDJSON).mock.calls[1]![0].signal;
+    expect(signal?.aborted).toBe(false);
+    expect(result.current.messages.length).toBeGreaterThan(0);
+
+    await act(async () => {
+      finish();
+      await confirming;
+    });
+    expect(result.current.isConfirming).toBe(false);
+    act(() => {
+      result.current.reset();
+    });
+    expect(result.current.messages).toEqual([]);
+  });
+
   it("confirm sends action_confirm message and clears pending", async () => {
     vi.mocked(streamNDJSON)
       .mockReturnValueOnce(
@@ -1417,6 +1466,137 @@ describe("useChatStream", () => {
       });
 
       expect(drawer.result.current.messages.at(-1)).toMatchObject({ note: CANCELLED });
+    });
+
+    const booking = {
+      type: "action_request",
+      actionId: "call-c",
+      toolName: "create_reservation",
+      toolInput: { guestName: "Ana" },
+    };
+    const bookingFields = [{ field: "guestName", kind: "text", label: "Guest" }];
+
+    it("New chat waits in every chat on the key while one of them confirms a write", async () => {
+      const held = heldStream([{ type: "text", content: "Saved." }]);
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([booking]))
+        .mockReturnValueOnce(held.stream);
+      const mount = () =>
+        renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      const drawer = mount();
+      const page = mount();
+      await act(async () => {
+        await drawer.result.current.send("book Ana");
+      });
+
+      let confirming!: Promise<void>;
+      await act(async () => {
+        confirming = drawer.result.current.confirmAction();
+        await tick();
+      });
+      const late = mount();
+      expect(page.result.current.isConfirming).toBe(true);
+      expect(late.result.current.isConfirming).toBe(true);
+
+      const before = sessionStorage.getItem(KEY);
+      act(() => {
+        page.result.current.reset();
+      });
+      expect(page.result.current.messages.length).toBeGreaterThan(0);
+      expect(sessionStorage.getItem(KEY)).toBe(before);
+
+      await act(async () => {
+        held.end();
+        await confirming;
+      });
+      expect(page.result.current.isConfirming).toBe(false);
+      expect(late.result.current.isConfirming).toBe(false);
+      act(() => {
+        page.result.current.reset();
+      });
+      expect(drawer.result.current.messages).toEqual([]);
+      expect(sessionStorage.getItem(KEY)).toBeNull();
+    });
+
+    it.each([
+      ["without fields", booking],
+      ["with fields", { ...booking, fields: bookingFields }],
+    ])(
+      "stops confirming once a confirm %s reports, though a queued reply still streams",
+      async (_name, proposed) => {
+        const confirmReply = heldStream([
+          { type: "tool_status", tool: "create_reservation", status: "complete" },
+          { type: "text", content: "Saved." },
+        ]);
+        const queuedReply = heldStream([{ type: "text", content: "Six" }]);
+        vi.mocked(streamNDJSON)
+          .mockReturnValueOnce(mockStream([proposed]))
+          .mockReturnValueOnce(confirmReply.stream)
+          .mockReturnValueOnce(queuedReply.stream);
+        const drawer = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+        const page = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+        await act(async () => {
+          await drawer.result.current.send("book Ana");
+        });
+
+        let confirming!: Promise<void>;
+        await act(async () => {
+          confirming = drawer.result.current.confirmAction();
+          await tick();
+        });
+        await act(async () => {
+          await drawer.result.current.send("how many tables?");
+        });
+        await act(async () => {
+          confirmReply.end();
+          await tick();
+        });
+
+        expect(streamNDJSON).toHaveBeenCalledTimes(3);
+        expect(drawer.result.current.isStreaming).toBe(true);
+        expect(drawer.result.current.isConfirming).toBe(false);
+        expect(page.result.current.isConfirming).toBe(false);
+
+        await act(async () => {
+          queuedReply.end();
+          await confirming;
+        });
+      }
+    );
+
+    it("New chat is enabled again after a confirm request that rejects", async () => {
+      let fail!: (reason: Error) => void;
+      const gate = new Promise<void>((_resolve, reject) => {
+        fail = reject;
+      });
+      async function* failing(): AsyncGenerator<Record<string, unknown>> {
+        yield* [];
+        await gate;
+      }
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(mockStream([booking]))
+        .mockReturnValueOnce(failing());
+      const { result } = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await result.current.send("book Ana");
+      });
+
+      let confirming!: Promise<void>;
+      await act(async () => {
+        confirming = result.current.confirmAction();
+        await tick();
+      });
+      expect(result.current.isConfirming).toBe(true);
+
+      await act(async () => {
+        fail(new Error("network down"));
+        await confirming;
+      });
+      expect(result.current.isConfirming).toBe(false);
+      act(() => {
+        result.current.reset();
+      });
+      expect(result.current.messages).toEqual([]);
     });
 
     it("stores nothing without a storageKey", async () => {
