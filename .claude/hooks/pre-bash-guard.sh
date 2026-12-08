@@ -50,6 +50,10 @@
 #     whole into context. scripts/cat-output-guard.mjs blocks it and says to
 #     Read a range instead. Whatever it cannot measure passes.
 #
+#   Check 6 — literal `@path` body (BLOCK, exit 2, #11456):
+#     `gh issue|pr --body @file` and `gh api -f body=@file` post the string, not
+#     the file. scripts/gh-body-guard.mjs blocks it and names `--body-file`.
+#
 #   Output: every warning (Check 1, Check 3) is collected and printed at the
 #   end as ONE PreToolUse JSON object — a hook may print only one, and a
 #   command like `pnpm regen && git commit` trips both checks (#8519).
@@ -149,6 +153,17 @@ case "$cmd" in
   *"cat "*)
     tree=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" cwd)
     node "$CLAUDE_PROJECT_DIR/scripts/cat-output-guard.mjs" --command "$cmd" --cwd "$tree"
+    # Only 2 means "blocked"; a crashed or missing guard must not stop Bash.
+    [[ $? -eq 2 ]] && exit 2
+    ;;
+esac
+
+# ---------------------------------------------------------------------------
+# Check 6: block a `gh` body that would post a literal "@path"
+# ---------------------------------------------------------------------------
+case "$cmd" in
+  *gh*@*)
+    node "$CLAUDE_PROJECT_DIR/scripts/gh-body-guard.mjs" --command "$cmd"
     # Only 2 means "blocked"; a crashed or missing guard must not stop Bash.
     [[ $? -eq 2 ]] && exit 2
     ;;
