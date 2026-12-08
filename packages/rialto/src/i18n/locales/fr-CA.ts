@@ -89,6 +89,8 @@ export const frCA: RialtoMessages = {
   send: "Envoyer",
   stop: "Arrêter",
   newChat: "Nouvelle conversation",
+  chatSaving:
+    "Enregistrement en cours. Attendez la fin pour recommencer. Sinon, rechargez et vérifiez l’enregistrement.",
   chatQueued: "Sera envoyé à la fin de la réponse",
   chatSuggestions: "Questions suggérées",
   actionCancelled: "Annulé. Rien n’a été modifié.",

@@ -237,6 +237,8 @@ export interface RialtoMessages {
   readonly stop: string;
   /** ChatPanel button that ends the conversation and starts an empty one. */
   readonly newChat: string;
+  /** ChatPanel: why New chat is disabled while a confirmed write is in flight. */
+  readonly chatSaving: string;
   /** ChatPanel note under a message that waits for the reply in flight to finish. */
   readonly chatQueued: string;
   /** ChatPanel accessible name for the starter-suggestion group. */
@@ -420,6 +422,8 @@ export const enUS: RialtoMessages = {
   send: "Send",
   stop: "Stop",
   newChat: "New chat",
+  chatSaving:
+    "Saving a change. Start a new chat once it finishes. If it does not, reload and check that it saved.",
   chatQueued: "Sends when the reply finishes",
   chatSuggestions: "Suggested questions",
   actionCancelled: "Cancelled. Nothing was changed.",

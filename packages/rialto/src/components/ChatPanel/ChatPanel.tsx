@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useId,
   type KeyboardEvent,
   type WheelEvent,
   type ReactNode,
@@ -216,6 +217,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     Readonly<Record<string, Readonly<Record<string, unknown>>>>
   >({});
   const messagesRef = useRef<HTMLDivElement>(null);
+  const savingId = useId();
   const { reduced } = useMotionPreset();
 
   // The log follows the reply only while staff are at its end: scrolling up to read stops that.
@@ -306,11 +308,17 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     <div className={styles.body}>
       {storageKey && messages.length > 0 && (
         <div className={styles.toolbar}>
+          {isConfirming && (
+            <span id={savingId} className={styles.savingNote}>
+              {t.chatSaving}
+            </span>
+          )}
           <button
             type="button"
             className={styles.newChat}
             onClick={handleNewChat}
             disabled={isConfirming}
+            aria-describedby={isConfirming ? savingId : undefined}
           >
             {t.newChat}
           </button>
