@@ -24,6 +24,7 @@ export interface ClosureLayerActionsProps {
   readonly today: string;
   readonly waiting: boolean;
   readonly reasonId: string;
+  readonly sectionNames?: ReadonlyMap<string, string>;
   readonly onFinished: () => void;
 }
 
@@ -93,7 +94,9 @@ export function ClosureLayerActions(props: ClosureLayerActionsProps) {
           venueId={venueId}
           ruleId={rule.id}
           subject={closureSubject(rule, format, t)}
-          closes={closureKindOf(rule)}
+          closes={closureKindOf(rule, props.sectionNames)}
+          // Only a Manager gets these actions, so the range alone decides.
+          canPickDate={rule.repeat == null && rule.endsOn != null && rule.endsOn > rule.startsOn}
           cancelled={cancelled}
           notifiable={summary?.upcomingCancelled ?? null}
           countFailed={summaries.error != null}

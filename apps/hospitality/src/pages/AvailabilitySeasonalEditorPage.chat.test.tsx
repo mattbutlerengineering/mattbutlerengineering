@@ -19,6 +19,11 @@ vi.mock("../hooks/useAvailability.js", () => ({
 vi.mock("../hooks/useAvailabilityPreview.js", () => ({
   useAvailabilityPreview: () => ({ result: null, isFetching: false, error: null, retry: () => {} }),
 }));
+vi.mock("../contexts/venue-context-object.js", () => ({
+  useOptionalVenue: () => ({
+    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
+  }),
+}));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({
     selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
@@ -139,6 +144,16 @@ describe("AvailabilitySeasonalEditorPage chat", () => {
     expect(nameField()).toHaveValue("Summer 27");
     expect(screen.getByRole("group", { name: "Starting, filled from chat" })).toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it("sends the venue's time zone, so a weekday name has a today to count from (#11386)", async () => {
+    renderPage("/availability/seasonal/new");
+    fireEvent.click(toggle());
+    await sendToChat("from next Friday");
+    expect(streamNDJSON.mock.calls[0]?.[0].body).toMatchObject({
+      form: "seasonalHours",
+      timeZone: "America/Los_Angeles",
+    });
   });
 
   it("refuses an end before the start and changes nothing", async () => {

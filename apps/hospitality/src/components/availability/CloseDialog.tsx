@@ -532,7 +532,6 @@ export function CloseDialog(props: CloseDialogProps) {
               venueId={venueId}
               tables={[]}
               date={today}
-              timeZone={timezone}
             />
           </>
         )}

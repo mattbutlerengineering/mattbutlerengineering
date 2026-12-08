@@ -28,6 +28,11 @@ vi.mock("../../hooks/useAvailability.js", () => ({
   useSaveAvailabilityConfig: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock("../../contexts/venue-context-object.js", () => ({
+  useOptionalVenue: () => ({
+    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
+  }),
+}));
 vi.mock("../../contexts/VenueContext.js", () => ({
   useVenue: () => ({
     selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
@@ -101,6 +106,16 @@ describe("AddSpecialDatesSheet chat", () => {
     expect(await screen.findByTestId("form-chat-summary")).toHaveTextContent(/Filled \d+ fields/);
     expect(preview).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it("sends the venue's time zone, so a weekday name has a today to count from (#11386)", async () => {
+    renderSheet();
+    fireEvent.click(toggle());
+    await sendToChat("close next Friday");
+    expect(streamNDJSON.mock.calls[0]?.[0].body).toMatchObject({
+      form: "specialDates",
+      timeZone: "America/Los_Angeles",
+    });
   });
 
   it("refuses a date in the past and leaves the rows as they were", async () => {
