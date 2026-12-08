@@ -142,7 +142,7 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
     provenBy: "routes/reservations.test.ts",
   },
   "POST /api/v1/reservations/walk-in body.tableId": {
-    guard: "createWalkIn: isTableInVenue → tableNotInVenue 403",
+    guard: "createWalkIn: isTableInVenue → table_not_in_venue 403",
     provenBy: "routes/reservations.test.ts",
   },
   "POST /api/v1/reservations/walk-in body.waitlistEntryId": {
