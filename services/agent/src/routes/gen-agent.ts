@@ -91,7 +91,7 @@ const GenAgentBodySchema = z.object({
    */
   actionConfirm: z
     .object({
-      actionId: z.string(),
+      actionId: z.string().max(128),
       toolName: z.enum(GEN_WRITE_TOOL_NAMES),
       toolInput: z.record(z.string(), z.unknown()),
     })
@@ -164,7 +164,9 @@ export const genAgentRoutes = createGenRoute({
       // A resent Confirm must not write twice (#11494).
       runOnce:
         confirmed &&
-        confirmedRuns(JSON.stringify([request.user?.id, confirmed.toolName, confirmed.actionId])),
+        confirmedRuns(
+          JSON.stringify([request.user?.id, parsed.venueId, confirmed.toolName, confirmed.actionId])
+        ),
       venueId: parsed.venueId,
       timeZone: parsed.timeZone,
       locale: parsed.locale,
