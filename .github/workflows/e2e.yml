@@ -48,10 +48,21 @@ jobs:
       marketing: ${{ steps.result.outputs.marketing }}
       gen: ${{ steps.result.outputs.gen }}
     steps:
-      # Full history so `origin/main...HEAD` finds the merge base.
+      # Full commit and tree history so `origin/main...HEAD` finds the merge
+      # base, without the blobs of every past revision: the only use of that
+      # history is the `--name-only --no-renames` diff in
+      # `scripts/e2e-changed-suites.mjs`, which reads tree entries and never a
+      # blob's contents. This checkout read a 13s median (n=393 over 394 runs,
+      # 7d to 2026-12-08) against 4-5s for the same change in `ci.yml`'s
+      # `prepare`, `build` and `static-checks` (#10774); `apps-visual.yml` does
+      # the same detect work in 3s. `--no-renames` is what keeps it blobless --
+      # inexact rename detection compares file CONTENTS, so a bare
+      # `--name-only` lazily refetches blobs here. Pinned by
+      # `scripts/__tests__/e2e-changed-suites-blobless.test.mjs`.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
 
       # A newer push moves the branch tip past the SHA CI passed on. That push
       # gets its own dispatch after its own CI Gate, so this run runs nothing.
