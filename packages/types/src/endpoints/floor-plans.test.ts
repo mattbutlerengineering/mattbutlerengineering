@@ -35,6 +35,7 @@ const ROUTE_TABLE = [
   ["updateTablePositions", "POST /api/v1/floor-plans/tables/positions"],
   ["assignTable", "POST /api/v1/floor-plans/tables/:tableId/assign"],
   ["removeTable", "POST /api/v1/floor-plans/tables/:tableId/remove"],
+  ["proposal", "POST /api/v1/floor-plans/:id/proposal"],
   ["delete", "DELETE /api/v1/floor-plans/:id"],
 ] as const;
 
@@ -79,7 +80,7 @@ void _typeLevelAssertions;
 describe("floorPlanEndpoints", () => {
   const e = floorPlanEndpoints;
 
-  it("declares exactly the eleven floor plan routes, one definition each", () => {
+  it("declares exactly the twelve floor plan routes, one definition each", () => {
     const declared = Object.entries(e).map(([name, def]) => [name, `${def.method} ${def.path}`]);
     expect(declared.sort()).toEqual(ROUTE_TABLE.map(([n, r]) => [n, r]).sort());
     expect(FLOOR_PLANS_PREFIX).toBe("/api/v1/floor-plans");
@@ -94,9 +95,10 @@ describe("floorPlanEndpoints", () => {
   });
 
   it("declares every error status as a problem response, so an undeclared status fails tsc", () => {
-    for (const def of Object.values(e)) {
+    for (const [name, def] of Object.entries(e)) {
       const responses = Object.values(def.responses);
-      expect(responses.filter((r) => !("kind" in r))).toHaveLength(1);
+      // The proposal's 409 is the exception: it carries the blocked or stale rows.
+      expect(responses.filter((r) => !("kind" in r))).toHaveLength(name === "proposal" ? 2 : 1);
     }
   });
 

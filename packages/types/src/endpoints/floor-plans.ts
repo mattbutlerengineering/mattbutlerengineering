@@ -18,6 +18,11 @@ import {
   UpdateFloorPlanBodySchema,
   UpdateTablePositionsBodySchema,
 } from "../schemas/reservation-requests.js";
+import {
+  FloorPlanProposalBodySchema,
+  FloorPlanProposalConflictSchema,
+  FloorPlanProposalResultSchema,
+} from "../schemas/floor-plan-proposal.js";
 
 export const FLOOR_PLANS_PREFIX = "/api/v1/floor-plans";
 
@@ -91,6 +96,21 @@ export const floorPlanEndpoints = {
     path: `${TABLE_PATH}/remove`,
     params: tableParams,
     responses: { 200: { body: tableBody }, 404: problem() },
+  }),
+  proposal: defineEndpoint({
+    method: "POST",
+    path: `${PLAN_PATH}/proposal`,
+    params: planParams,
+    body: FloorPlanProposalBodySchema,
+    responses: {
+      200: { body: FloorPlanProposalResultSchema },
+      400: problem("A bad row, a table name already in use, or too many rows"),
+      404: problem(),
+      409: {
+        description: "`blocked` or `stale`: nothing was written",
+        body: FloorPlanProposalConflictSchema,
+      },
+    },
   }),
   delete: defineEndpoint({
     method: "DELETE",
