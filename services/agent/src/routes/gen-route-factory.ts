@@ -138,7 +138,8 @@ function trackWrite(outcome: WriteOutcome, event: GenStreamEvent, dropped: boole
   return {
     unsure: outcome.unsure || event.unsure === true,
     partial: event.saved ?? outcome.partial,
-    saved: outcome.saved || !event.failed,
+    // `unchanged` still settles the running call; it just saved nothing.
+    saved: outcome.saved || (!event.failed && !event.unchanged),
     running: outcome.running === event.tool ? undefined : outcome.running,
   };
 }

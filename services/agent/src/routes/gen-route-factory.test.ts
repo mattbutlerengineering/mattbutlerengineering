@@ -1016,6 +1016,19 @@ describe("createGenRoute factory", () => {
         expect(streamText).toHaveBeenCalledTimes(1);
       });
 
+      it("keeps the ordinary reply when the confirmed write found nothing to change", async () => {
+        const toolName = "activate_floor_plan";
+        const parts = [
+          { ...call, toolName, input: { floorPlan: "Patio" } },
+          { ...result({ alreadyActive: true, floorPlan: "Patio", unchanged: true }), toolName },
+          failing(529),
+        ];
+        // The confirmed call's action_request is dropped, as on the real resend.
+        expect(
+          await reply(parts, (event) => (event.type === "action_request" ? undefined : event))
+        ).toMatch(/busy/i);
+      });
+
       it.each([
         [
           "only proposed",

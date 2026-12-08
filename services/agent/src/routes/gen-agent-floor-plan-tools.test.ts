@@ -131,7 +131,11 @@ describe("floor plan chat tools", () => {
     it("says so without a write when the plan is already active", async () => {
       const result = await run({ floorPlan: "Main Floor" });
 
-      expect(result).toMatchObject({ alreadyActive: true, floorPlan: "Main Floor" });
+      expect(result).toMatchObject({
+        alreadyActive: true,
+        floorPlan: "Main Floor",
+        unchanged: true,
+      });
       expect(api.floorPlans.setActive).not.toHaveBeenCalled();
     });
 
