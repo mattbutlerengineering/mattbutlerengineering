@@ -23,6 +23,14 @@ const EDITED = {
     "Couldn't confirm the change was saved as edited. It was already confirmed with other details, so nothing new was sent. Check the current state before trying again.",
 } as const;
 
+const WONT_RESEND = "This card won't send it again. To retry, ask for the change again.";
+
+/** `failure` for a card whose action is on record, so Confirm can never send it. */
+function wontResend(failure: unknown): object {
+  const { error, ...rest } = failure as { readonly error: string };
+  return { ...rest, error: `${error} ${WONT_RESEND}` };
+}
+
 /** Runs a confirmed write, or answers with what the same action already did. */
 export type RunOnce = (input: unknown, execute: () => Promise<unknown>) => Promise<unknown>;
 
@@ -30,6 +38,8 @@ interface Run {
   readonly at: number;
   readonly input: string;
   readonly outcome: Promise<unknown>;
+  /** The write has returned or thrown; if still on record, it stays there. */
+  readonly settled: boolean;
 }
 
 /** True only when the result shows no write landed or may have landed. */
@@ -51,7 +61,7 @@ export function createConfirmedRuns(retentionMs = RETENTION_MS) {
     }
   }
 
-  /** `key` names one proposal of one user. */
+  /** `key` names one proposal of one user at one venue. */
   return (key: string): RunOnce =>
     async (input, execute) => {
       const at = Date.now();
@@ -59,12 +69,17 @@ export function createConfirmedRuns(retentionMs = RETENTION_MS) {
       const fingerprint = JSON.stringify(input);
       const prior = runs.get(key);
       if (prior) {
-        return prior.input === fingerprint ? prior.outcome.catch(() => THREW) : EDITED;
+        if (prior.input !== fingerprint) return prior.settled ? wontResend(EDITED) : EDITED;
+        const earlier = await prior.outcome.catch(() => THREW);
+        return resultReportsFailure(earlier) && !wroteNothing(earlier)
+          ? wontResend(earlier)
+          : earlier;
       }
       // Recorded before the first await, so a resend finds a write still running.
       const outcome = execute();
-      runs.set(key, { at, input: fingerprint, outcome });
-      const result = await outcome;
+      const run = { at, input: fingerprint, outcome, settled: false };
+      runs.set(key, run);
+      const result = await outcome.finally(() => runs.set(key, { ...run, settled: true }));
       if (wroteNothing(result)) runs.delete(key);
       return result;
     };
