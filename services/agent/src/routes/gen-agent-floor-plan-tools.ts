@@ -10,11 +10,13 @@ import {
   writeFailure,
   type ApiClient,
 } from "./gen-tool-support.js";
+import { createFloorPlanProposalTool } from "./gen-agent-floor-plan-proposal.js";
 
 /**
- * Chat tools for floor plans (#7930): read the venue's plans, and switch which
- * one is active. Plans are named the way staff say them, never by id; the switch
- * runs only after the user confirms. Layout editing stays in the floor plan editor.
+ * Chat tools for floor plans (#7930): read the venue's plans, switch which one
+ * is active, and propose table changes on the open one (#10620). Plans are named
+ * the way staff say them, never by id; the switch runs only after the user
+ * confirms. Walls and sections stay in the floor plan editor.
  */
 
 const PLAN_PAGE_SIZE = 100;
@@ -43,9 +45,18 @@ function findPlan(
 export function createFloorPlanTools(
   log: FastifyBaseLogger,
   api: ApiClient,
-  { venueId }: { readonly venueId?: string | undefined }
+  {
+    venueId,
+    floorPlanId,
+  }: {
+    readonly venueId?: string | undefined;
+    /** The plan open in the editor, from page context; never from the model. */
+    readonly floorPlanId?: string | undefined;
+  }
 ): ToolSet {
   return {
+    ...createFloorPlanProposalTool(log, api, { venueId, floorPlanId }),
+
     // ── Read ───────────────────────────────────────────────
     list_floor_plans: tool({
       description:
