@@ -1928,6 +1928,13 @@ describe("classifyFailureRate — recovered workflow (#11109)", () => {
     expect(classifyFailureRate({ runs }).status).toBe("flapping");
   });
 
+  it("reports recovered at 7 failures in the newest 20, one below the flapping boundary", () => {
+    const runs = [...runsOf("success", 13), ...runsOf("failure", 7), ...runsOf("failure", 40)];
+    const rate = classifyFailureRate({ runs });
+    expect(rate.failureCount / rate.sample).toBeGreaterThanOrEqual(0.4);
+    expect(rate.status).toBe("recovered");
+  });
+
   it("does not let cancelled, skipped or unfinished runs count as newer evidence", () => {
     const runs = [
       ...runsOf("cancelled", 10),
