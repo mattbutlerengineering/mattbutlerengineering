@@ -2084,6 +2084,18 @@
         "block_tables": "Bloquear mesas",
         "pacing": "Fijar el ritmo"
       }
+    },
+    "errors": {
+      "offline": "No se pudo conectar con el chat. Revisa tu conexión e inténtalo de nuevo.",
+      "unsureSave": "Se perdió la conexión antes de confirmar el cambio. Puede que se haya guardado, así que revísalo antes de volver a intentarlo.",
+      "unavailable": "El chat no está funcionando en este momento. Espera un minuto e inténtalo de nuevo.",
+      "pausedToday": "El chat está en pausa por hoy. Todavía puedes hacer cambios a mano.",
+      "signedOut": "Tu sesión expiró. Vuelve a cargar la página para iniciar sesión.",
+      "rejected": "El chat no pudo enviar eso. Inicia un chat nuevo e inténtalo de nuevo.",
+      "limitReached": "Llegaste al límite del chat. Inténtalo más tarde.",
+      "limitReachedFor_one": "Llegaste al límite del chat. Inténtalo de nuevo en {{count}} minuto.",
+      "limitReachedFor_many": "Llegaste al límite del chat. Inténtalo de nuevo en {{count}} de minutos.",
+      "limitReachedFor_other": "Llegaste al límite del chat. Inténtalo de nuevo en {{count}} minutos."
     }
   },
   "availabilitySpecial": {

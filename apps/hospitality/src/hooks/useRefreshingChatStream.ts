@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { plainChatErrors } from "./plain-chat-errors.js";
 import { useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { streamNDJSON } from "@mbe/api-client/streaming";
@@ -87,9 +89,10 @@ export function navigateAfterConfirm(
 
 /**
  * The chat transport for the dashboard: refetches every active query after a confirmed write,
- * then moves to the page that shows what it changed.
+ * then moves to the page that shows what it changed. Failures are worded for staff.
  */
 export function useRefreshingChatStream(): ChatStreamFn {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
@@ -99,11 +102,14 @@ export function useRefreshingChatStream(): ChatStreamFn {
   // The chat reads its transport through a ref, so a new function costs nothing.
   return useMemo(
     () =>
-      navigateAfterConfirm(
-        refreshAfterConfirm(streamNDJSON, () => void queryClient.invalidateQueries()),
-        (to) => void navigate(to),
-        () => here
+      plainChatErrors(
+        navigateAfterConfirm(
+          refreshAfterConfirm(streamNDJSON, () => void queryClient.invalidateQueries()),
+          (to) => void navigate(to),
+          () => here
+        ),
+        t
       ),
-    [queryClient, navigate, here]
+    [queryClient, navigate, here, t]
   );
 }
