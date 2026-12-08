@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useSyncExternalStore } from "react";
 import type {
   ChatMessage,
   ChatMessageElement,
@@ -20,10 +20,13 @@ import {
   type SavedAction,
 } from "./pendingActions.js";
 import {
+  beginConfirm,
   clearConversation,
   hasLiveChat,
+  isConfirmInFlight,
   loadConversation,
   saveConversation,
+  subscribeToConfirms,
   subscribeToConversation,
 } from "./conversationStore.js";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
@@ -142,7 +145,7 @@ export interface UseChatStreamReturn {
   send: (content: string) => Promise<void>;
   stop: () => void;
   retry: () => Promise<void>;
-  /** True while a confirmed write awaits its report; New chat waits for it. */
+  /** True while a confirmed write on this conversation awaits its report; New chat waits. */
   isConfirming: boolean;
   /** Ends the conversation and starts an empty one (not while a confirmed write is in flight). */
   reset: () => void;
@@ -202,9 +205,13 @@ export function useChatStream({
   const syncedPendingRef = useRef(reloadedPending ? "" : (stored?.pending ?? []).join());
 
   const abortControllerRef = useRef<AbortController | null>(null);
-  // A confirmed write in flight: dropping the chat would abort it and lose its report.
-  const confirmingRef = useRef(false);
-  const [isConfirming, setIsConfirming] = useState(false);
+  // A confirmed write in flight, here or in another chat with the same key.
+  const confirmKey = storageKey ?? storeSource;
+  const isConfirming = useSyncExternalStore(
+    subscribeToConfirms,
+    () => isConfirmInFlight(confirmKey),
+    () => false
+  );
   const getAccessTokenRef = useRef(getAccessToken);
   const streamRef = useRef(stream);
   const requestContextRef = useRef(requestContext);
@@ -284,7 +291,7 @@ export function useChatStream({
     return subscribeToConversation(storageKey, storeSource, () => {
       const latest = loadConversation(storageKey);
       // Started over elsewhere: a reply in flight here belongs to the old conversation.
-      if (latest === null) return confirmingRef.current ? undefined : dropConversation();
+      if (latest === null) return dropConversation();
       // Otherwise a reply in flight here wins; its own save follows when it ends.
       if (streamingRef.current) return;
       const next = latest.messages;
@@ -333,7 +340,8 @@ export function useChatStream({
     | ((
         requestBody: Record<string, unknown>,
         baseMessages: ChatMessage[],
-        watcher?: StreamWatcher
+        watcher?: StreamWatcher,
+        onReplyEnd?: () => void
       ) => Promise<void>)
     | null
   >(null);
@@ -342,7 +350,9 @@ export function useChatStream({
     async (
       requestBody: Record<string, unknown>,
       baseMessages: ChatMessage[],
-      watcher?: StreamWatcher
+      watcher?: StreamWatcher,
+      /** Called when this reply ends, before any message queued behind it is sent. */
+      onReplyEnd?: () => void
     ): Promise<void> => {
       abortControllerRef.current?.abort();
       const context = requestContextRef.current;
@@ -510,6 +520,7 @@ export function useChatStream({
         if (!watcher) setError(caughtError);
       } finally {
         watcher?.onEnd();
+        onReplyEnd?.();
       }
 
       if (queuedTurn) {
@@ -619,8 +630,7 @@ export function useChatStream({
       );
 
       const currentMsgs = messagesRef.current;
-      confirmingRef.current = true;
-      setIsConfirming(true);
+      const endConfirm = beginConfirm(confirmKey);
       try {
         await streamRequest(
           {
@@ -631,14 +641,15 @@ export function useChatStream({
             actionConfirm: { actionId: confirmed.actionId, toolName, toolInput },
           },
           currentMsgs,
-          confirmed.fields ? watchSave(entry, confirmed, currentMsgs.length) : undefined
+          confirmed.fields ? watchSave(entry, confirmed, currentMsgs.length) : undefined,
+          endConfirm
         );
       } finally {
-        confirmingRef.current = false;
-        setIsConfirming(false);
+        // Already ended with the reply; this covers a request that threw before it began.
+        endConfirm();
       }
     },
-    [streamRequest, watchSave]
+    [streamRequest, watchSave, confirmKey]
   );
 
   const cancelAction = useCallback(
@@ -664,10 +675,10 @@ export function useChatStream({
   }, [returnQueued]);
 
   const reset = useCallback(() => {
-    if (confirmingRef.current) return;
+    if (isConfirmInFlight(confirmKey)) return;
     dropConversation();
     if (storageKey) clearConversation(storageKey, storeSource);
-  }, [dropConversation, storageKey, storeSource]);
+  }, [dropConversation, storageKey, storeSource, confirmKey]);
 
   const retry = useCallback(async (): Promise<void> => {
     const last = lastRequestRef.current;

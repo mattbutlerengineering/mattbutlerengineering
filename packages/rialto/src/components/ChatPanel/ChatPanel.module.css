@@ -337,6 +337,11 @@
   padding: var(--rialto-space-2xs) var(--rialto-space-sm);
 }
 
+.newChat:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .newChat:focus-visible {
   outline: var(--rialto-focus-ring-width) solid transparent;
   box-shadow: var(--rialto-shadow-focus);

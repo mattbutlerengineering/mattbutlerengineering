@@ -84,6 +84,44 @@ export function clearConversation(key: string, source: object): void {
   notifyOthers(key, source);
 }
 
+/**
+ * Confirmed writes awaiting their report, counted per conversation: a `storageKey`,
+ * or the chat itself when it has none. Starting over would drop that report, or let
+ * it save the old conversation over the new one, so every chat on the key waits.
+ */
+const confirms = new Map<string | object, number>();
+const confirmListeners = new Set<Listener>();
+
+function countConfirms(key: string | object, change: 1 | -1): void {
+  const count = (confirms.get(key) ?? 0) + change;
+  if (count > 0) confirms.set(key, count);
+  else confirms.delete(key);
+  confirmListeners.forEach((listener) => listener());
+}
+
+export function isConfirmInFlight(key: string | object): boolean {
+  return confirms.has(key);
+}
+
+/** Marks a confirm in flight on `key` until the returned function is first called. */
+export function beginConfirm(key: string | object): () => void {
+  countConfirms(key, 1);
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    countConfirms(key, -1);
+  };
+}
+
+/** Calls `listener` when any confirm starts or ends. Returns the unsubscribe. */
+export function subscribeToConfirms(listener: Listener): () => void {
+  confirmListeners.add(listener);
+  return () => {
+    confirmListeners.delete(listener);
+  };
+}
+
 /** Calls `listener` when another `source` saves or clears `key`. Returns the unsubscribe. */
 export function subscribeToConversation(
   key: string,
