@@ -371,6 +371,11 @@
   color: var(--rialto-text-secondary);
 }
 
+.composerNote {
+  composes: savingNote;
+  padding-inline: var(--rialto-space-md);
+}
+
 .newChat {
   composes: cancelButton;
   flex-shrink: 0;

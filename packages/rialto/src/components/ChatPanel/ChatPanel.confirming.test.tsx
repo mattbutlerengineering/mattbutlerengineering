@@ -5,7 +5,8 @@ import { ChatPanel } from "./ChatPanel";
 import type { ChatStreamFn } from "./useChatStream.js";
 
 const stream = vi.fn<ChatStreamFn>();
-const KEY = "chat:confirming";
+// One key per test: a confirm that never reports outlives the panels that unmount.
+let testCount = 0;
 
 async function* lines(...items: unknown[]): AsyncGenerator<unknown> {
   yield* items;
@@ -22,7 +23,7 @@ function panel() {
   const { container } = render(
     <ChatPanel
       standalone
-      storageKey={KEY}
+      storageKey={`chat:confirming:${testCount}`}
       onClose={() => {}}
       api="/api/gen/agent"
       stream={stream}
@@ -40,6 +41,7 @@ describe("ChatPanel while a confirmed write is in flight", () => {
   beforeEach(() => {
     stream.mockReset();
     sessionStorage.clear();
+    testCount += 1;
   });
 
   it("says why New chat is disabled and what to do, in every surface (#11435)", async () => {
@@ -56,7 +58,27 @@ describe("ChatPanel while a confirmed write is in flight", () => {
       const button = surface.getByRole("button", { name: "New chat" });
       expect(button).toBeDisabled();
       expect(button).toHaveAccessibleDescription(/saving a change.*reload/i);
-      expect(surface.getByText(/saving a change/i)).toBeVisible();
+      expect(surface.getByText(/^saving a change/i)).toBeVisible();
     }
+  });
+
+  it("holds Send in another surface, and says why (#11431)", async () => {
+    stream.mockReturnValueOnce(lines(BAR)).mockImplementationOnce(unanswered);
+    const user = userEvent.setup();
+    const drawer = panel();
+    const page = panel();
+    await user.type(composer(drawer), "seat them{Enter}");
+    await user.click(drawer.getByRole("button", { name: /confirm action/i }));
+
+    await user.type(composer(page), "how many tables?{Enter}");
+
+    expect(stream).toHaveBeenCalledTimes(2);
+    expect(composer(page)).toHaveValue("how many tables?");
+    const send = page.getByRole("button", { name: "Send" });
+    expect(send).toBeDisabled();
+    expect(send).toHaveAccessibleDescription(/another chat is saving/i);
+    expect(page.getByText(/another chat is saving/i)).toBeVisible();
+    // The confirming surface queues as usual and shows no such note.
+    expect(drawer.queryByText(/another chat is saving/i)).not.toBeInTheDocument();
   });
 });

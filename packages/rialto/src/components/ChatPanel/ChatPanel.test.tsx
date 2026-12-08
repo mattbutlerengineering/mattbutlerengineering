@@ -17,6 +17,7 @@ let mockHookReturn: UseChatStreamReturn = {
   messages: [],
   isStreaming: false,
   isConfirming: false,
+  isConfirmingElsewhere: false,
   error: null,
   pendingAction: null,
   proposals: [],
@@ -61,6 +62,7 @@ describe("ChatPanel", () => {
       messages: [],
       isStreaming: false,
       isConfirming: false,
+      isConfirmingElsewhere: false,
       error: null,
       pendingAction: null,
       proposals: [],
@@ -512,6 +514,7 @@ describe("ChatPanel", () => {
       ...mockHookReturn,
       isStreaming: false,
       isConfirming: false,
+      isConfirmingElsewhere: false,
       error: new Error("Request failed: Internal Server Error"),
     };
 
@@ -667,6 +670,7 @@ describe("ChatPanel", () => {
     mockHookReturn = {
       ...mockHookReturn,
       isConfirming: true,
+      isConfirmingElsewhere: false,
       messages: [{ role: "user", content: "hi" }],
     };
     render(<ChatPanel {...defaultProps} storageKey="chat:test" />);

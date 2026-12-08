@@ -89,7 +89,8 @@ export interface UseChatStreamOptions {
   requestContext?: Readonly<Record<string, unknown>>;
   /**
    * Called with a queued message that was not sent (the reply was stopped, failed,
-   * or ended on a proposed write), so the host can put it back in the input.
+   * or ended on a proposed write), and with one not sent because another chat's
+   * confirmed write was in flight, so the host can put it back in the input.
    */
   onQueueReturned?: (content: string) => void;
   /**
@@ -121,6 +122,11 @@ export interface UseChatStreamReturn {
   retry: () => Promise<void>;
   /** True while a confirmed write on this conversation awaits its report; New chat waits. */
   isConfirming: boolean;
+  /**
+   * True while that write was confirmed in another chat. `send` hands its text to
+   * `onQueueReturned`, and `confirmAction` and `retry` do nothing, until it reports.
+   */
+  isConfirmingElsewhere: boolean;
   /** Ends the conversation and starts an empty one (not while a confirmed write is in flight). */
   reset: () => void;
   /**

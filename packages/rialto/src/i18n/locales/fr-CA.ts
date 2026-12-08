@@ -91,6 +91,7 @@ export const frCA: RialtoMessages = {
   newChat: "Nouvelle conversation",
   chatSaving:
     "Enregistrement en cours. Attendez la fin pour recommencer. Sinon, rechargez et vérifiez l’enregistrement.",
+  chatSavingElsewhere: "Un autre clavardage enregistre un changement. Envoyez ensuite.",
   chatQueued: "Sera envoyé à la fin de la réponse",
   chatSuggestions: "Questions suggérées",
   actionCancelled: "Annulé. Rien n’a été modifié.",
