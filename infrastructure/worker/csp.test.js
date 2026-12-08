@@ -53,6 +53,18 @@ describe("buildCspDirectives", () => {
     expect(csp).toMatch(/script-src[^;]*https:\/\/js\.stripe\.com/);
   });
 
+  it("allows framing the published assembly line, and nothing else on github.io (#11471)", () => {
+    const frameSrc = buildCspDirectives(nonce)
+      .split("; ")
+      .find((d) => d.startsWith("frame-src "));
+    expect(frameSrc.split(" ")).toEqual([
+      "frame-src",
+      "https://js.stripe.com",
+      "https://hooks.stripe.com",
+      "https://mattbutlerengineering.github.io/mattbutlerengineering/assembly-line/",
+    ]);
+  });
+
   it("allows Stripe frame origins in frame-src", () => {
     const csp = buildCspDirectives(nonce);
     expect(csp).toMatch(/frame-src[^;]*https:\/\/js\.stripe\.com/);
@@ -161,7 +173,7 @@ describe("buildCspDirectives", () => {
       "img-src 'self' data: https:",
       "font-src 'self' https://fonts.gstatic.com",
       `connect-src 'self' ${AUTH0_ORIGIN} https://api.mattbutlerengineering.com ${SENTRY_INGEST_ORIGIN}`,
-      "frame-src https://js.stripe.com https://hooks.stripe.com",
+      "frame-src https://js.stripe.com https://hooks.stripe.com https://mattbutlerengineering.github.io/mattbutlerengineering/assembly-line/",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
