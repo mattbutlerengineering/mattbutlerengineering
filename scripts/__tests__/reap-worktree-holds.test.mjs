@@ -29,6 +29,8 @@ const MERGED = {
   hasOpenPr: false,
   isRecentlyActive: false,
   hasMergedPr: true,
+  tipOid: "abc",
+  mergedHeadOids: ["abc"],
 };
 
 describe("parseConductorItemPath", () => {
@@ -200,15 +202,15 @@ describe("removeWorktree holds", () => {
 
   test("forces removal for agent worktrees only", () => {
     const calls = [];
-    const exec = (cmd, args) => calls.push(args);
-    removeWorktree({ ...MERGED, branch: null, path: `${BASE}/agent-abc` }, { exec });
-    removeWorktree(
-      { ...MERGED, branch: null, path: `${BASE}/floor-plan-chat`, isDirty: false },
-      { exec }
-    );
+    const exec = (cmd, args) => {
+      if (args[0] === "rev-parse") return "abc\n";
+      if (args[0] !== "branch") calls.push(args);
+    };
+    removeWorktree({ ...MERGED, path: `${BASE}/agent-abc` }, { exec });
+    removeWorktree({ ...MERGED, path: `${BASE}/floor-plan-chat`, isDirty: false }, { exec });
     expect(calls).toEqual([
       ["worktree", "remove", "--force", `${BASE}/agent-abc`],
-      ["worktree", "remove", `${BASE}/floor-plan-chat`],
+      ["-c", "status.showUntrackedFiles=normal", "worktree", "remove", `${BASE}/floor-plan-chat`],
     ]);
   });
 });
@@ -241,7 +243,10 @@ describe("buildReapInventory holds", () => {
       }
       if (cmd === "gh" && args[0] === "issue") return JSON.stringify({ state: issueState });
       if (cmd === "gh" && args.includes("open")) return "[]";
-      if (cmd === "gh") return '[{"number":1,"mergedAt":"2026-12-08T00:00:00Z"}]';
+      if (cmd === "gh") {
+        return '[{"number":1,"mergedAt":"2026-12-08T00:00:00Z","headRefOid":"abc"}]';
+      }
+      if (args[0] === "rev-parse") return "abc\n";
       if (args.includes("status")) return porcelain;
       if (args[0] === "show") return ledger;
       return `worktree ${wtPath}\nHEAD abc\nbranch refs/heads/some-branch\n`;
@@ -307,13 +312,20 @@ describe("hand-created removal against a throwaway repo", () => {
 
     // Untracked files are seen even when the user's git config hides them.
     expect(hasUncommittedWork(wtPath)).toBe(true);
-    git(repoDir, "config", "--unset", "status.showUntrackedFiles");
+    // The config stays set: removal itself must override it (#11411).
+    const tipOid = git(repoDir, "rev-parse", "feat/x").trim();
     expect(() =>
       removeWorktree(
-        { path: wtPath, branch: "feat/x", hasMergedPr: true, isDirty: false },
+        {
+          path: wtPath,
+          branch: "feat/x",
+          hasMergedPr: true,
+          isDirty: false,
+          mergedHeadOids: [tipOid],
+        },
         { cwd: repoDir }
       )
-    ).toThrow();
+    ).toThrow(/worktree remove/);
     expect(fs.existsSync(path.join(wtPath, "late.txt"))).toBe(true);
     expect(git(repoDir, "branch", "--list", "feat/x").trim()).not.toBe("");
   });
