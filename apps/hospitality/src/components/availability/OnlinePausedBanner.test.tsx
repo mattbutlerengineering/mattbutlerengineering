@@ -1,21 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { ToastProvider } from "@mattbutlerengineering/rialto";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import type { AvailabilityConfigState, DateRule } from "@mbe/types";
 
-const reopen = vi.hoisted(() => vi.fn());
-const saveConfig = vi.hoisted(() => vi.fn());
-const refresh = vi.hoisted(() => vi.fn());
-vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useReopenClosure: () => ({ mutateAsync: reopen, isPending: false }),
-}));
-vi.mock("../../hooks/useAvailability.js", () => ({
-  useSaveAvailabilityConfig: () => ({ mutateAsync: saveConfig, isPending: false }),
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 
-import { VenueContext, type VenueContextValue } from "../../contexts/venue-context-object.js";
+import type { VenueContextValue } from "../../contexts/venue-context-object.js";
+import { AVAILABILITY_CONFIG_QUERY_KEY } from "../../hooks/useAvailability.js";
+import { fakeApi, renderWithApi, resetFakeApi } from "./closure-api-test-helpers.js";
 import { OnlinePausedBanner } from "./OnlinePausedBanner.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
 
@@ -34,44 +29,43 @@ function renderBanner(rule: DateRule) {
     version: 7,
     source: "rows",
   };
-  render(
-    <ToastProvider>
-      <main>
-        <OnlinePausedBanner venueId="venue-1" state={state} rule={rule} canResume />
-      </main>
-    </ToastProvider>
+  return renderWithApi(
+    <OnlinePausedBanner venueId="venue-1" state={state} rule={rule} canResume />,
+    null
   );
 }
 
+/** What a refresh after a lost race refetches first. */
+const CONFIG_QUERY = { queryKey: [AVAILABILITY_CONFIG_QUERY_KEY] };
+
 describe("OnlinePausedBanner Resume (#7978)", () => {
   beforeEach(() => {
-    reopen.mockReset().mockResolvedValue({ version: 8, changeId: "c" });
-    saveConfig.mockReset().mockResolvedValue({ version: 8, changeId: "c" });
+    resetFakeApi();
   });
 
   it("removes the whole pause when online is its only channel", async () => {
     renderBanner(pause(["online"]));
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    await waitFor(() => expect(reopen).toHaveBeenCalledTimes(1));
-    expect(reopen.mock.calls[0]![0]).toMatchObject({ ruleId: "pause-1" });
-    expect(saveConfig).not.toHaveBeenCalled();
+    await waitFor(() => expect(fakeApi.availability.reopenClosure).toHaveBeenCalledTimes(1));
+    expect(fakeApi.availability.reopenClosure.mock.calls[0]![1]).toBe("pause-1");
+    expect(fakeApi.availability.saveConfig).not.toHaveBeenCalled();
   });
 
   it("keeps phone and waitlist paused when the pause also covered them", async () => {
     renderBanner(pause(["online", "phone", "waitlist"]));
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    await waitFor(() => expect(saveConfig).toHaveBeenCalledTimes(1));
-    const { body } = saveConfig.mock.calls[0]![0];
+    await waitFor(() => expect(fakeApi.availability.saveConfig).toHaveBeenCalledTimes(1));
+    const body = fakeApi.availability.saveConfig.mock.calls[0]![1];
     expect(body.expectedVersion).toBe(7);
     expect(body.changes.upsert.dateRules).toEqual([
       expect.objectContaining({ id: "pause-1", bookingTypes: ["phone", "waitlist"] }),
     ]);
-    expect(reopen).not.toHaveBeenCalled();
+    expect(fakeApi.availability.reopenClosure).not.toHaveBeenCalled();
     expect(await screen.findByText("Online booking resumed")).toBeTruthy();
   });
 
   it("reloads on a version conflict, so a retry is not stuck on the same version", async () => {
-    saveConfig.mockRejectedValue(
+    fakeApi.availability.saveConfig.mockRejectedValue(
       new ApiClientError(
         {
           type: "about:blank",
@@ -84,19 +78,20 @@ describe("OnlinePausedBanner Resume (#7978)", () => {
         "config"
       )
     );
-    refresh.mockClear();
-    renderBanner(pause(["online", "phone"]));
+    const { invalidate } = renderBanner(pause(["online", "phone"]));
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith(CONFIG_QUERY));
+    expect(
+      invalidate.mock.calls.filter(([f]) => f?.queryKey?.[0] === AVAILABILITY_CONFIG_QUERY_KEY)
+    ).toHaveLength(1);
   });
 
   it("does not reload on a failure that says nothing about the version", async () => {
-    saveConfig.mockRejectedValue(new TypeError("Failed to fetch"));
-    refresh.mockClear();
-    renderBanner(pause(["online", "phone"]));
+    fakeApi.availability.saveConfig.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { invalidate } = renderBanner(pause(["online", "phone"]));
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     expect(await screen.findByText(/Can't reach/)).toBeTruthy();
-    expect(refresh).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalledWith(CONFIG_QUERY);
   });
 });
 
@@ -112,23 +107,18 @@ describe("OnlinePausedBanner for a pause waiting for its time (#8032)", () => {
   const renderAt = (iso: string, rule = fromSix, ...others: DateRule[]) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(iso));
-    render(
-      <VenueContext.Provider value={VENUE}>
-        <ToastProvider>
-          <main>
-            <OnlinePausedBanner
-              venueId="venue-1"
-              state={{ config: fixtureConfig(rule, ...others), version: 7, source: "rows" }}
-              rule={rule}
-              canResume
-            />
-          </main>
-        </ToastProvider>
-      </VenueContext.Provider>
+    renderWithApi(
+      <OnlinePausedBanner
+        venueId="venue-1"
+        state={{ config: fixtureConfig(rule, ...others), version: 7, source: "rows" }}
+        rule={rule}
+        canResume
+      />,
+      VENUE
     );
   };
   beforeEach(() => {
-    reopen.mockReset().mockResolvedValue({ version: 8, changeId: "c" });
+    resetFakeApi();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -146,12 +136,14 @@ describe("OnlinePausedBanner for a pause waiting for its time (#8032)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove pause" }));
 
     await waitFor(() =>
-      expect(reopen).toHaveBeenCalledWith({
-        venueId: "venue-1",
-        ruleId: "pause-1",
-        tellCancelledGuests: false,
-        seen: { rule: expect.objectContaining({ id: "pause-1" }), children: [] },
-      })
+      expect(fakeApi.availability.reopenClosure).toHaveBeenCalledWith(
+        "venue-1",
+        "pause-1",
+        false,
+        undefined,
+        { rule: expect.objectContaining({ id: "pause-1" }), children: [] },
+        undefined
+      )
     );
     expect(await screen.findByText("Online booking pause removed")).toBeTruthy();
   });
