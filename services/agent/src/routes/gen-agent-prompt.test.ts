@@ -399,7 +399,10 @@ describe("chat component reference", () => {
 
     expect(prompt).toContain("- ReservationList:");
     expect(prompt).not.toMatch(/JSONL|"op"/);
-    expect(prompt.length).toBeLessThan(catalog.prompt().length);
+    // Only the component list of the catalog prompt is sent. Never compare total
+    // lengths: the prompt carries today's weekday, which flipped that by the day (#11346).
+    expect(prompt).toContain(chatComponentReference(catalog.prompt()));
+    expect(prompt).not.toContain("AVAILABLE ACTIONS:");
   });
 
   it("tells the model elements go only through render_component", () => {
