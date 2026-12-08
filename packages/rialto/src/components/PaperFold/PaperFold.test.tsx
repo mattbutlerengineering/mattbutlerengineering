@@ -295,6 +295,81 @@ describe("PaperFold", () => {
     }
   );
 
+  /** Every sheet selector that reaches a fold's own flaps, faces and backs. */
+  function selectorsOnOwnParts(fold: Element) {
+    const parts = fold.querySelectorAll(":scope > [data-panel], :scope > [data-panel] > div");
+    return [...parts].map((part) =>
+      sheetRules()
+        .map(({ selector }) => selector)
+        .filter((selector) => matchesSheetSelector(part, selector))
+    );
+  }
+
+  function renderInner(open: boolean, wrap: (inner: React.ReactElement) => React.ReactElement) {
+    const view = render(
+      wrap(
+        <PaperFold start="a" end="b" open={open} data-testid="inner">
+          c
+        </PaperFold>
+      )
+    );
+    return { ...view, inner: screen.getByTestId("inner") };
+  }
+
+  describe.each(["start", "center", "end", "cover"])("nested in the %s slot", (host) => {
+    function hostIn(outerOpen: boolean) {
+      return function wrapInHost(inner: React.ReactElement) {
+        const slot = (name: string) => (host === name ? inner : name);
+        return (
+          <PaperFold
+            start={slot("start")}
+            end={slot("end")}
+            cover={slot("cover")}
+            open={outerOpen}
+            data-testid="outer"
+          >
+            {slot("center")}
+          </PaperFold>
+        );
+      };
+    }
+
+    it.each([
+      [true, false],
+      [false, true],
+    ])("ignores the host's open=%s when its own is %s", (outerOpen, innerOpen) => {
+      const alone = renderInner(innerOpen, (inner) => inner);
+      const expected = selectorsOnOwnParts(alone.inner);
+      alone.unmount();
+
+      const { inner } = renderInner(innerOpen, hostIn(outerOpen));
+      expect(selectorsOnOwnParts(inner)).toEqual(expected);
+    });
+
+    it("ignores the host's reduced-motion class", () => {
+      const alone = renderInner(true, (inner) => inner);
+      alone.inner.classList.remove(styles.reduced!);
+      const expected = selectorsOnOwnParts(alone.inner);
+      alone.unmount();
+
+      const { inner } = renderInner(true, hostIn(true));
+      inner.classList.remove(styles.reduced!);
+      expect(screen.getByTestId("outer")).toHaveClass(styles.reduced!);
+      expect(selectorsOnOwnParts(inner)).toEqual(expected);
+    });
+  });
+
+  it("still applies its own folded and reduced-motion rules", () => {
+    const { container } = renderFold({ open: false });
+    const fold = container.firstElementChild!;
+
+    expect(declared(panel(container, "start"), "transform")).toContain("180deg");
+    expect(declared(panel(container, "end"), "transform")).toContain("-180deg");
+    expect(declared(face(fold, "center"), "opacity", "::after")).toBe("1");
+    expect(declared(panel(container, "start"), "transition")).toBe("none !important");
+    expect(declared(face(fold, "center"), "transition", "::after")).toBe("none !important");
+  });
+
   it("marks reduced-motion state on the root", () => {
     const { container } = renderFold();
     expect(container.firstElementChild).toHaveAttribute("data-reduced-motion", "true");
