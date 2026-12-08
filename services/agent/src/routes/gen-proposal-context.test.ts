@@ -128,6 +128,15 @@ describe("createProposalContext", () => {
     expect(context?.values).not.toHaveProperty("startTime");
   });
 
+  it("prefills an end that keeps the booking's length when only the start moved", async () => {
+    const context = await contextFor(makeApi(RESERVATION))("modify_reservation", {
+      reservationId: "r1",
+      startTime: "20:00",
+    });
+    // The booking runs 23:30-01:00, 90 minutes: the old end would stretch it past a day.
+    expect(context?.values).toMatchObject({ endTime: "21:30" });
+  });
+
   it("survives a failed lookup: the proposal still shows, unlabelled", async () => {
     const context = await contextFor(makeApi(new Error("down")))("mark_no_show", {
       reservationId: "r1",
