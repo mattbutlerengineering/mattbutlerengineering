@@ -26,6 +26,25 @@ on:
     paths:
       - "apps/marketing/**"
       - "apps/hospitality/**"
+      # A diff of vitest tests alone un-skipped `Visual Regression
+      # (hospitality)` (job p50 207s, tail to 860s) plus its publisher, and the
+      # suite never loads one: it drives the BUILT app through Playwright and
+      # compares pixels, and vite never bundles a test file. Replay of real
+      # traffic, 2026-12-08: 7 of the 100 newest `pull_request` dispatches
+      # (1.3 d) and 6 of the 100 newest `push` dispatches (2.6 d) removed,
+      # 40.0 runner-min/day, ZERO widened. Same reasoning as #11475's
+      # `e2e-screenshots.yml` trigger and #11446's `e2e-changed-suites.mjs`,
+      # neither of which this workflow shares. `ci.yml`'s
+      # `Test (Node 22, hospitality)` still runs every one of these tests on
+      # every push, so the protection they are is untouched. Marketing is NOT
+      # narrowed: the same replay read its selections 52 -> 52.
+      - "!apps/hospitality/**.test.ts"
+      - "!apps/hospitality/**.test.tsx"
+      - "!apps/hospitality/**.test.mjs"
+      - "!apps/hospitality/**.md"
+      # LAST, so it wins: this workflow EXECUTES `e2e/visual.spec.ts`, and the
+      # vitest tests of its fixtures live beside it (#9834).
+      - "apps/hospitality/e2e/**"
       - "packages/rialto/src/**"
       # The specs read the route set from the coverage ledger's identity
       # columns, which change only with these sources — never the ledger file
@@ -46,6 +65,25 @@ on:
     paths:
       - "apps/marketing/**"
       - "apps/hospitality/**"
+      # A diff of vitest tests alone un-skipped `Visual Regression
+      # (hospitality)` (job p50 207s, tail to 860s) plus its publisher, and the
+      # suite never loads one: it drives the BUILT app through Playwright and
+      # compares pixels, and vite never bundles a test file. Replay of real
+      # traffic, 2026-12-08: 7 of the 100 newest `pull_request` dispatches
+      # (1.3 d) and 6 of the 100 newest `push` dispatches (2.6 d) removed,
+      # 40.0 runner-min/day, ZERO widened. Same reasoning as #11475's
+      # `e2e-screenshots.yml` trigger and #11446's `e2e-changed-suites.mjs`,
+      # neither of which this workflow shares. `ci.yml`'s
+      # `Test (Node 22, hospitality)` still runs every one of these tests on
+      # every push, so the protection they are is untouched. Marketing is NOT
+      # narrowed: the same replay read its selections 52 -> 52.
+      - "!apps/hospitality/**.test.ts"
+      - "!apps/hospitality/**.test.tsx"
+      - "!apps/hospitality/**.test.mjs"
+      - "!apps/hospitality/**.md"
+      # LAST, so it wins: this workflow EXECUTES `e2e/visual.spec.ts`, and the
+      # vitest tests of its fixtures live beside it (#9834).
+      - "apps/hospitality/e2e/**"
       - "packages/rialto/src/**"
       # The specs read the route set from the coverage ledger's identity
       # columns, which change only with these sources — never the ledger file
