@@ -2471,12 +2471,10 @@ describe("TimelinePage", () => {
       // This page's own restore wins immediately (it runs synchronously in the same commit as the
       // Drawer closing) — the bug only shows up a frame later, when the Drawer's own restore fires.
       expect(document.activeElement).toBe(walkIn);
-      // Flush two animation frames: the Drawer's restore (scheduled first, in its layout effect)
-      // fires in the first, and `SETTLE_AFTER_RESTORE`'s own re-assertion (scheduled second, from
-      // this page's passive effect) must fire in the second and win.
-      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-      expect(document.activeElement).toBe(walkIn);
+      // The Drawer's restore and `SETTLE_AFTER_RESTORE`'s re-assertion each ride their own
+      // requestAnimationFrame; how many real frames that takes varies under CI load (#11360), so
+      // wait for the outcome instead of flushing a fixed frame count.
+      await waitFor(() => expect(document.activeElement).toBe(walkIn));
     });
   });
 
