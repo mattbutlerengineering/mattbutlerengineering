@@ -84,6 +84,10 @@ on:
       - "scripts/visual-diff-*.mjs"
       # Main-derived baselines: fetched by `visual` on PRs, published on main.
       - "scripts/visual-baselines.mjs"
+      # A change to how this workflow installs or runs its suites must run them:
+      # without this, an edit to a job here is first exercised on a later,
+      # unrelated PR.
+      - ".github/workflows/rialto-web-e2e.yml"
 
 concurrency:
   # A second push to a PR used to leave this workflow's first run executing to
@@ -321,7 +325,22 @@ jobs:
       - name: Build rialto (styles + dist export required by rialto-web)
         run: pnpm build --filter @mattbutlerengineering/rialto
       - name: Install Playwright browsers
-        run: pnpm --dir apps/rialto-web exec playwright install --with-deps chromium
+        # No `--with-deps` in THIS job only. The apt half of that flag
+        # installs nine font packages (measured in CI: +10.6 s median, mean
+        # 14.1 s) on top of libraries the ubuntu-latest image already ships.
+        # Fonts decide how text rasterises, so they are load-bearing for the
+        # `visual` job above -- which keeps `--with-deps` -- and worth nothing
+        # here: `functional` runs every e2e/*.spec.ts EXCEPT visual.spec.ts,
+        # and visual.spec.ts is the only one of them carrying a
+        # toHaveScreenshot/toMatchSnapshot assertion. Both halves of that
+        # split are pinned by
+        # scripts/__tests__/playwright-install-font-scope.test.mjs, so a later
+        # change cannot strip the fonts from the baseline job by symmetry.
+        #
+        # This step was 11.8 runner-min/day (p50 20 s, mean 32.8 s, max 486 s,
+        # n=144 over 6.65 d). Nothing is skipped: a genuinely missing library
+        # fails the test run below, where it is diagnosable. Refs #10009.
+        run: pnpm --dir apps/rialto-web exec playwright install chromium
       - name: Run functional e2e tests
         # The spec list is computed here, not enumerated — see the header
         # comment. Exclusions are explicit: visual.spec.ts belongs to the
