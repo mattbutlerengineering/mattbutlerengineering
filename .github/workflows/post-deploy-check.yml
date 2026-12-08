@@ -359,7 +359,30 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright
-        run: npx playwright install --with-deps chromium
+        # No `--with-deps`: this suite asserts behaviour, not pixels, so the
+        # apt half of that flag buys it nothing. Measured in this repo's own
+        # CI (the 28 newest `ci.yml` runs carrying the storybook job, which
+        # splits the two phases into one step): the browser download is ~10 s
+        # and the apt phase adds 10.6 s at the median, mean 14.1 s, installing
+        # nine FONT packages (fonts-freefont-ttf, fonts-ipafont-gothic,
+        # fonts-tlwg-loma-otf, fonts-unifont, fonts-wqy-zenhei,
+        # xfonts-{cyrillic,encodings,scalable,utils}) plus ten upgrades of
+        # libraries the ubuntu-latest image already ships. Fonts change how
+        # text rasterises, which matters to a screenshot baseline and not to
+        # tests/smoke/smoke.spec.ts -- it carries no toHaveScreenshot or
+        # toMatchSnapshot assertion, and `screenshot: "only-on-failure"` in
+        # its config writes a debugging artifact, not a comparison.
+        #
+        # This step was 26.8 runner-min/day over the 475 executions in the
+        # 7.55 days to 2026-12-08 (p50 19 s, mean 25.5 s, p99 165 s, max
+        # 473 s); the tail is apt waiting out a dead mirror (#8678), and
+        # dropping apt removes that failure mode outright rather than
+        # time-boxing it as ci.yml's storybook job has to.
+        #
+        # Nothing is skipped: a shared library that really is missing fails
+        # "Run smoke tests" below, where it is diagnosable. Pinned by
+        # scripts/__tests__/playwright-install-font-scope.test.mjs. Refs #10009.
+        run: npx playwright install chromium
 
       - name: Poll for deploy to land
         id: poll-deploy
