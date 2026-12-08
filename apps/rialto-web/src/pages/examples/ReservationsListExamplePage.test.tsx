@@ -457,7 +457,11 @@ describe("ReservationsListExamplePage — focus after selection actions", () => 
     const focus = vi.spyOn(HTMLElement.prototype, "focus");
     // jsdom has no scrollIntoView, so install one for this assertion only.
     const scrollIntoView = vi.fn();
-    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    const proto = HTMLElement.prototype as HTMLElement & {
+      scrollIntoView?: (options?: ScrollIntoViewOptions) => void;
+    };
+    const previousScrollIntoView = proto.scrollIntoView;
+    proto.scrollIntoView = scrollIntoView;
     try {
       renderPage();
       await user.click(selectAllCheckbox());
@@ -477,7 +481,7 @@ describe("ReservationsListExamplePage — focus after selection actions", () => 
       expect(scrollIntoView.mock.instances).toContain(selectAll);
     } finally {
       focus.mockRestore();
-      delete HTMLElement.prototype.scrollIntoView;
+      proto.scrollIntoView = previousScrollIntoView;
     }
   });
 
