@@ -1649,7 +1649,10 @@ describe("useChatStream", () => {
     });
 
     it("saves the outcome of a confirmed write that finishes after its chat is gone", async () => {
-      const write = heldStream([{ type: "text", content: "Seated at table 4." }]);
+      const write = heldStream([
+        { type: "tool_status", tool: "seat_walk_in", status: "complete" },
+        { type: "text", content: "Seated at table 4." },
+      ]);
       vi.mocked(streamNDJSON)
         .mockReturnValueOnce(mockStream([proposal]))
         .mockReturnValueOnce(write.stream);
