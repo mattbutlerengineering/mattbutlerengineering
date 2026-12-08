@@ -12,6 +12,20 @@ on:
     branches: [main]
     paths:
       - "apps/hospitality/**"
+      # A diff of vitest tests or markdown alone un-skipped a 34.8-minute
+      # unsharded run that never loads one: 7 of the 100 newest push
+      # dispatches (7.43 d to 2026-12-08), all 7 executed. Same reasoning as
+      # #11446's `scripts/e2e-changed-suites.mjs` narrowing, which this
+      # trigger does not share — the app compiles through vite, which never
+      # bundles a test file, and markdown is never served or imported.
+      # `ci.yml`'s Test jobs still run every one of those tests on every push.
+      - "!apps/hospitality/**.test.ts"
+      - "!apps/hospitality/**.test.tsx"
+      - "!apps/hospitality/**.test.mjs"
+      - "!apps/hospitality/**.md"
+      # LAST, so it wins: this workflow EXECUTES the specs under e2e/, and the
+      # vitest tests of their fixtures live beside them (#9834).
+      - "apps/hospitality/e2e/**"
 
 permissions:
   contents: read
