@@ -22,8 +22,6 @@ vi.mock("jose", () => ({
 const URL = `${AVAILABILITY_CONFIG_PREFIX}/venue-1/tonight`;
 const ADMIN = { "x-auth-bypass": "true" };
 const tonightSvc = { set: vi.fn(), end: vi.fn() };
-const noticeSvc = { enqueueForClosure: vi.fn(), enqueueForReopen: vi.fn(), callList: vi.fn() };
-const closureRefunds = { enqueue: vi.fn(), retry: vi.fn() };
 
 const BODY = { expectedVersion: 4, ruleId: "t-new", change: { type: "pause_online" } };
 const RESULT = {
@@ -52,11 +50,7 @@ describe("tonight routes", () => {
     };
     app = await buildApp({
       logger: false,
-      services: {
-        tonightCommandService: tonightSvc as never,
-        closureNoticeService: noticeSvc as never,
-      },
-      closureRefunds,
+      services: { tonightCommandService: tonightSvc as never },
     });
     await app.ready();
     ({ nextTest } = perTestClientIp(app));
@@ -80,7 +74,7 @@ describe("tonight routes", () => {
       app.inject({ method: "POST", url: URL, headers: ADMIN, payload: payload as object });
 
     it("applies the change and returns the result", async () => {
-      tonightSvc.set.mockResolvedValueOnce({ kind: "saved", result: RESULT, postCommit: null });
+      tonightSvc.set.mockResolvedValueOnce({ kind: "saved", result: RESULT });
 
       const res = await post();
 
@@ -93,64 +87,6 @@ describe("tonight routes", () => {
           body: { ...BODY, decisions: [] },
         })
       );
-    });
-
-    describe("post-commit closure jobs", () => {
-      const CLOSE_BODY = { ...BODY, change: { type: "close_early", closeAt: 1260 } };
-      const WITH_OUTCOMES = {
-        ...RESULT,
-        outcomes: { cancel: 2, move: 0, keep_notify: 1, keep_silent: 0 },
-      };
-      const PLAN = {
-        venueId: "venue-1",
-        ruleId: "t-new",
-        carried: [],
-        refunds: true,
-        givenBack: null,
-      };
-      const CLOSED = { kind: "saved", result: WITH_OUTCOMES, postCommit: PLAN };
-
-      it("runs the refunds and notices the close-early owes", async () => {
-        tonightSvc.set.mockResolvedValueOnce(CLOSED);
-
-        expect((await post(CLOSE_BODY)).statusCode).toBe(200);
-
-        expect(closureRefunds.enqueue).toHaveBeenCalledWith("venue-1", "t-new", []);
-        expect(noticeSvc.enqueueForClosure).toHaveBeenCalledWith(
-          expect.objectContaining({ venueId: "venue-1", ruleId: "t-new" })
-        );
-      });
-
-      it("runs nothing when the command says the change owes nothing", async () => {
-        tonightSvc.set.mockResolvedValueOnce({ ...CLOSED, postCommit: null });
-
-        await post(CLOSE_BODY);
-
-        expect(closureRefunds.enqueue).not.toHaveBeenCalled();
-        expect(noticeSvc.enqueueForClosure).not.toHaveBeenCalled();
-      });
-
-      it.each([
-        [{ kind: "decision_required", groupKeys: ["g"] }, 422],
-        [{ kind: "version_conflict", winningChange: null }, 409],
-        [{ kind: "closure_exists" }, 409],
-      ])("enqueues nothing when a close-early is refused: %j", async (outcome, status) => {
-        tonightSvc.set.mockResolvedValueOnce(outcome);
-
-        expect((await post(CLOSE_BODY)).statusCode).toBe(status);
-
-        expect(closureRefunds.enqueue).not.toHaveBeenCalled();
-        expect(noticeSvc.enqueueForClosure).not.toHaveBeenCalled();
-      });
-
-      it("still answers 200, and still enqueues notices, when the refund enqueue fails", async () => {
-        tonightSvc.set.mockResolvedValueOnce(CLOSED);
-        closureRefunds.enqueue.mockRejectedValueOnce(new Error("redis down"));
-        noticeSvc.enqueueForClosure.mockRejectedValueOnce(new Error("redis down"));
-
-        expect((await post(CLOSE_BODY)).statusCode).toBe(200);
-        expect(noticeSvc.enqueueForClosure).toHaveBeenCalled();
-      });
     });
 
     it.each([
