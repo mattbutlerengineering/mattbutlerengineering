@@ -90,15 +90,17 @@ const stateOf = (...rules: DateRule[]): AvailabilityConfigState => ({
 
 function renderHost(ui: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <VenueContext.Provider value={VENUE}>
-        <ToastProvider>
-          <main>{ui}</main>
-        </ToastProvider>
-      </VenueContext.Provider>
-    </QueryClientProvider>
-  );
+  return render(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>
+        <VenueContext.Provider value={VENUE}>
+          <ToastProvider>
+            <main>{children}</main>
+          </ToastProvider>
+        </VenueContext.Provider>
+      </QueryClientProvider>
+    ),
+  });
 }
 
 /** The team read answers who is looking; sections and counts answer what the dialog says. */
@@ -156,19 +158,22 @@ afterEach(() => vi.useRealTimers());
 describe("closure actions: the day drawer's layer", () => {
   function renderLayer(closure: SpecialDateRule) {
     const onFinished = vi.fn();
-    renderHost(
+    const layer = (current: SpecialDateRule) => (
       <ClosureLayerActions
-        rule={closure}
-        date={closure.startsOn}
+        rule={current}
+        date={current.startsOn}
         venueId="venue-1"
-        state={stateOf(closure)}
+        state={stateOf(current)}
         today={TODAY}
         waiting={false}
         reasonId="reason"
         onFinished={onFinished}
       />
     );
-    return { onFinished };
+    const { rerender } = renderHost(layer(closure));
+    /** A background reload hands the drawer the rule as it now is. */
+    const reload = (changed: SpecialDateRule) => rerender(layer(changed));
+    return { onFinished, reload };
   }
 
   it("names the section it reopens, reading the names itself (#11385)", async () => {
@@ -191,6 +196,16 @@ describe("closure actions: the day drawer's layer", () => {
     expect(reopenedWith()[1]).toBe("r-range");
     expect(reopenedWith()[5]).toBe("2026-11-21");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("sends the rule as it was opened when it changes behind the dialog (#11403)", async () => {
+    const { reload } = renderLayer(RANGE);
+    await settled();
+    fireEvent.click(screen.getByRole("button", { name: /Remove closure/ }));
+    reload({ ...RANGE, endsOn: "2026-11-25" });
+    await confirm(screen.getByRole("dialog", { name: /^Reopen/ }), "Reopen");
+    await waitFor(() => expect(api.availability.reopenClosure).toHaveBeenCalled());
+    expect(reopenedWith()[4]).toEqual({ rule: RANGE, children: [] });
   });
 
   it("offers a viewer who is not a Manager no date to pick", async () => {
@@ -259,6 +274,17 @@ describe("closure actions: the hub's Resume", () => {
     renderResume(LONG_PAUSE);
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByRole("combobox")).toBeInTheDocument();
+  });
+
+  it("resumes only the picked date of a bounded pause (#11403)", async () => {
+    const { onClose } = renderResume(LONG_PAUSE);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(await within(dialog).findByRole("combobox"));
+    fireEvent.click(screen.getByRole("option", { name: "Fri, Nov 13" }));
+    await confirm(dialog, /^Resume/);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(reopenedWith()[1]).toBe("r-pause");
+    expect(reopenedWith()[5]).toBe("2026-11-13");
   });
 });
 

@@ -1,48 +1,15 @@
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { ToastProvider } from "@mattbutlerengineering/rialto";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { AvailabilityConfigState } from "@mbe/types";
 
-const saveConfig = vi.hoisted(() => vi.fn());
-const revert = vi.hoisted(() => vi.fn());
-const previewImpacts = vi.hoisted(() => vi.fn());
-const getConfig = vi.hoisted(() => vi.fn());
-
-vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
-vi.mock("../../hooks/useSectionNames.js", () => ({ useSectionNames: () => new Map() }));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useClosureSummaries: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
-  useClosureCallList: () => ({ data: [], isLoading: false, error: null }),
-  useReopenClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  usePreviewClosureImpact: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCreateClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  usePreviewClosureImpacts: () => ({ mutateAsync: previewImpacts, isPending: false }),
-  useCreateClosures: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
-vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => vi.fn() }));
-vi.mock("../../hooks/useAvailability.js", () => ({
-  useSaveAvailabilityConfig: () => ({ mutateAsync: saveConfig, isPending: false }),
-  useRevertAvailabilityChange: () => ({ mutateAsync: revert, isPending: false }),
-}));
-vi.mock("../../hooks/useHolidayDecisions.js", () => ({
-  useHolidayDecisions: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
-  useSetHolidayDecision: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useClearHolidayDecision: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
-vi.mock("../../hooks/useApiClient.js", () => ({
-  useApiClient: () => ({ availability: { getConfig } }),
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }) }));
-vi.mock("./AvailabilityGuestPreview.js", () => ({ AvailabilityGuestPreview: () => null }));
-vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
 
-import { VenueContext, type VenueContextValue } from "../../contexts/venue-context-object.js";
+import { fakeApi, renderWithApi, resetFakeApi } from "./closure-api-test-helpers.js";
 import { SpecialDatesTab, type SpecialDatesTabHandle } from "./SpecialDatesTab.js";
 import { EARLY_DINNER, fixtureConfig } from "./resolved-day-fixtures.js";
 
@@ -53,31 +20,30 @@ import { EARLY_DINNER, fixtureConfig } from "./resolved-day-fixtures.js";
  * there. Friday 2026-12-25 runs Lunch and Dinner in the fixture venue.
  */
 
-const VENUE = {
-  selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-} as VenueContextValue;
 const STATE = { config: fixtureConfig(), version: 7, source: "rows" } as AvailabilityConfigState;
 
 const addHandle = createRef<SpecialDatesTabHandle>();
 
-function renderTab(state: AvailabilityConfigState = STATE) {
-  return render(
-    <VenueContext.Provider value={VENUE}>
-      <ToastProvider>
-        <main>
-          <SpecialDatesTab
-            ref={addHandle}
-            venueId="venue-1"
-            state={state}
-            timezone="America/Los_Angeles"
-            today="2026-12-01"
-            onStale={vi.fn()}
-            isManager
-          />
-        </main>
-      </ToastProvider>
-    </VenueContext.Provider>
+// The version a venue's own save produced outlives a case (`use-reload-hold`), and a later case's
+// version 7 would read as behind it and hold the editor. So each case has its own venue.
+let venueId = "venue-0";
+let venueCount = 0;
+
+async function renderTab(state: AvailabilityConfigState = STATE) {
+  const view = renderWithApi(
+    <SpecialDatesTab
+      ref={addHandle}
+      venueId={venueId}
+      state={state}
+      timezone="America/Los_Angeles"
+      today="2026-12-01"
+      onStale={vi.fn()}
+      isManager
+    />
   );
+  // The list is a skeleton until the closure counts and holiday marks are in.
+  await screen.findByRole("button", { name: /^(Plan|View) holidays$/ });
+  return view;
 }
 
 async function pickDate(iso: string) {
@@ -100,43 +66,46 @@ async function handOffChristmas() {
 
 const originalScrollIntoView = window.HTMLElement.prototype.scrollIntoView;
 beforeEach(() => {
-  vi.clearAllMocks();
+  resetFakeApi();
+  venueCount += 1;
+  venueId = `venue-${venueCount}`;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-01T12:00:00"));
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
-  previewImpacts.mockResolvedValue([]);
-  getConfig.mockResolvedValue({ version: 8 });
-  saveConfig.mockResolvedValue({ version: 8, changeId: "chg-8" });
-  revert.mockResolvedValue({ version: 9, changeId: "chg-9" });
 });
 afterEach(() => {
   vi.useRealTimers();
   window.HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
 });
 
+/** A holiday's "Closed" saves straight through unless something needs the sheet: a failed lookup. */
+const keepSheetUp = () =>
+  fakeApi.availability.getClosureImpact.mockRejectedValue(new Error("Offline"));
+
 describe("Add special dates, Special hours", () => {
   it("opens the day editor on the chosen date, with its hours ready to change, and closes the sheet", async () => {
-    renderTab();
+    await renderTab();
     await handOffChristmas();
     expect(screen.queryByRole("dialog", { name: "Add special dates" })).toBeNull();
     expect(await screen.findByRole("button", { name: "Remove Lunch" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remove Dinner" })).toBeTruthy();
-    expect(previewImpacts).not.toHaveBeenCalled();
+    expect(fakeApi.availability.getClosureImpact).not.toHaveBeenCalled();
   });
 
   it("saves through the day editor and offers Undo on the toast", async () => {
-    renderTab();
+    await renderTab();
     await handOffChristmas();
     fireEvent.click(await screen.findByRole("button", { name: "Remove Lunch" }));
     fireEvent.click(screen.getByRole("button", { name: "Save for this date" }));
 
-    await waitFor(() => expect(saveConfig).toHaveBeenCalledTimes(1));
-    expect(saveConfig.mock.calls[0]![0].body.expectedVersion).toBe(7);
+    await waitFor(() => expect(fakeApi.availability.saveConfig).toHaveBeenCalledTimes(1));
+    expect(fakeApi.availability.saveConfig.mock.calls[0]![1].expectedVersion).toBe(7);
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(revert).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(fakeApi.availability.revertChange).toHaveBeenCalledTimes(1));
   });
   it("from a holiday line, leaves the holiday buttons enabled once the day editor closes", async () => {
-    renderTab();
+    keepSheetUp();
+    await renderTab();
     fireEvent.click(screen.getByRole("button", { name: /^(Plan|View) holidays$/ }));
     const line = await screen.findByRole("group", { name: /^Christmas Day/ });
     fireEvent.click(within(line).getByRole("button", { name: "Closed" }));
@@ -152,8 +121,9 @@ describe("Add special dates, Special hours", () => {
     }
   });
   it("from a holiday already on special hours, saving the editor never removes that rule", async () => {
+    keepSheetUp();
     const own = { ...EARLY_DINNER, id: "r1", startsOn: "2026-12-25", endsOn: "2026-12-25" };
-    renderTab({ ...STATE, config: fixtureConfig(own) });
+    await renderTab({ ...STATE, config: fixtureConfig(own) });
     fireEvent.click(screen.getByRole("button", { name: /^(Plan|View) holidays$/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Decided/ }));
     fireEvent.click(
@@ -170,12 +140,12 @@ describe("Add special dates, Special hours", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remove Lunch" }));
     fireEvent.click(screen.getByRole("button", { name: "Save for this date" }));
 
-    await waitFor(() => expect(saveConfig).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(fakeApi.availability.saveConfig).toHaveBeenCalledTimes(1));
     await screen.findByRole("button", { name: "Undo" });
     // The chain's mocked reads and saves settle in microtasks; give them several turns.
     for (let turn = 0; turn < 10; turn += 1) await act(async () => Promise.resolve());
-    for (const [arg] of saveConfig.mock.calls) {
-      expect(arg.body.changes.remove?.dateRules ?? []).not.toContain("r1");
+    for (const [, body] of fakeApi.availability.saveConfig.mock.calls) {
+      expect(body.changes.remove?.dateRules ?? []).not.toContain("r1");
     }
   });
 });

@@ -1,59 +1,20 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
-import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfig, ClosureSummary } from "@mbe/types";
 
-const save = vi.hoisted(() => vi.fn());
-const reopen = vi.hoisted(() => vi.fn());
-const retry = vi.hoisted(() => vi.fn());
-const summaries = vi.hoisted(() => ({ value: [] as unknown[] }));
-
-vi.mock("../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
-vi.mock("../hooks/useNow.js", () => ({
-  // 10:00 AM in Los Angeles on the fixture's today, Thursday Nov 12.
-  useNow: () => new Date("2026-11-12T18:00:00Z"),
-}));
-vi.mock("../hooks/useFloorPlans.js", () => ({
-  useVenueFloorPlanSections: () => ({
-    data: [{ id: "sec-patio", name: "Patio" }],
-    isLoading: false,
-    error: null,
-  }),
-}));
-vi.mock("../hooks/useTables.js", () => ({ useTables: () => ({ data: [] }) }));
-vi.mock("../hooks/useClosures.js", () => ({
-  useClosureSummaries: () => ({
-    data: summaries.value,
-    isLoading: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
-  useClosureCallList: () => ({ data: [], isLoading: false, error: null }),
-  useReopenClosure: () => ({ mutateAsync: reopen, isPending: false }),
-  useRetryClosureRefunds: () => ({ mutateAsync: retry, isPending: false }),
-  usePreviewClosureImpact: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useClosureImpact: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
-  useClosureImpacts: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
-  useCreateClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCreateClosures: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
-vi.mock("../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => vi.fn() }));
-vi.mock("../hooks/useAvailability.js", () => ({
-  useSaveAvailabilityConfig: () => ({ mutateAsync: save, isPending: false }),
-  useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
-vi.mock("../hooks/useApiClient.js", () => ({
-  useApiClient: () => ({ availability: { getConfig: vi.fn() } }),
-}));
+vi.mock("../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("../components/availability/closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }) }));
-vi.mock("../contexts/VenueContext.js", () => ({
-  useVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
 
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import {
+  fakeApi,
+  renderWithApi,
+  resetFakeApi,
+} from "../components/availability/closure-api-test-helpers.js";
 import {
   testScope,
   type ScopeFields,
@@ -132,13 +93,7 @@ function renderPage(scope: AvailabilityScope) {
     },
   ];
   const router = createMemoryRouter(routes, { initialEntries: ["/availability/closures"] });
-  render(
-    <ToastProvider>
-      <main>
-        <RouterProvider router={router} />
-      </main>
-    </ToastProvider>
-  );
+  renderWithApi(<RouterProvider router={router} />);
 }
 
 const rowOf = (text: string | RegExp) =>
@@ -155,15 +110,16 @@ describe("AvailabilityClosuresPage", () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
-    summaries.value = [
+    resetFakeApi();
+    // 10:00 AM in Los Angeles on the fixture's today, Thursday Nov 12.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-12T18:00:00Z") });
+    fakeApi.floorPlanSections.list.mockResolvedValue([{ id: "sec-patio", name: "Patio" }]);
+    fakeApi.availability.listClosures.mockResolvedValue([
       outcomes("r-nov-26", { total: 16, sent: 12, rebooked: 3, unreachable: 1 }),
       outcomes("r-nov-1", { total: 2, refundFailed: 2 }),
-    ];
-    save.mockResolvedValue({ version: 8, changeId: "chg" });
-    reopen.mockResolvedValue({ version: 8, changeId: "chg" });
-    retry.mockResolvedValue({ enqueued: 2 });
+    ]);
   });
-  afterEach(() => vi.clearAllMocks());
+  afterEach(() => vi.useRealTimers());
 
   it("is headed Closures and pauses, takes focus there, and links back to Availability", () => {
     renderPage(scopeOf());
@@ -171,8 +127,10 @@ describe("AvailabilityClosuresPage", () => {
     expect(screen.queryByRole("link", { name: /^Back to/ })).not.toBeInTheDocument();
   });
 
-  it("groups rows as Now, Upcoming, and Earlier with refunds still open", () => {
+  it("groups rows as Now, Upcoming, and Earlier with refunds still open", async () => {
     renderPage(scopeOf());
+    await screen.findByText("Refund failed (2)");
+    await screen.findByText(/Patio closed/);
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(["Now", "Upcoming", "Earlier, with refunds still open"]);
     expect(within(rowOf("Online booking paused")).getByText(/paused/i)).toBeInTheDocument();
@@ -181,15 +139,16 @@ describe("AvailabilityClosuresPage", () => {
     expect(within(rowOf("Sun, Nov 1")).getByText("Refund failed (2)")).toBeInTheDocument();
   });
 
-  it("says what became of the bookings a closure touched", () => {
+  it("says what became of the bookings a closure touched", async () => {
     renderPage(scopeOf());
     expect(
-      within(rowOf("Thu, Nov 26")).getByText("Sent 12 · Rebooked 3 · Unreachable 1")
+      await within(rowOf("Thu, Nov 26")).findByText("Sent 12 · Rebooked 3 · Unreachable 1")
     ).toBeInTheDocument();
   });
 
-  it("gives a Manager Edit and Reopen on a closure, and Resume (not Reopen) on a pause", () => {
+  it("gives a Manager Edit and Reopen on a closure, and Resume (not Reopen) on a pause", async () => {
     renderPage(scopeOf());
+    await screen.findByText(/Patio closed/);
     const patio = within(rowOf("Patio closed"));
     expect(patio.getByRole("button", { name: /^Edit/ })).toBeInTheDocument();
     expect(patio.getByRole("button", { name: /^Reopen/ })).toBeInTheDocument();
@@ -199,8 +158,11 @@ describe("AvailabilityClosuresPage", () => {
     expect(pause.queryByRole("button", { name: /^Edit/ })).toBeNull();
   });
 
-  it("gives a Host the list and Call list, and no Edit, Reopen, Resume or Retry", () => {
+  it("gives a Host the list and Call list, and no Edit, Reopen, Resume or Retry", async () => {
+    fakeApi.venueTeam.get.mockResolvedValue({ viewerRole: "host" });
     renderPage(scopeOf({ isManager: false }));
+    // The counts are in, so a Retry would be on screen if a Host were offered one.
+    await screen.findByText("Refund failed (2)");
     expect(
       within(rowOf("Thu, Nov 26")).getByRole("button", { name: /^Call list/ })
     ).toBeInTheDocument();
@@ -209,10 +171,10 @@ describe("AvailabilityClosuresPage", () => {
     }
   });
 
-  it("says nothing is closed or paused when nothing is", () => {
-    summaries.value = [];
+  it("says nothing is closed or paused when nothing is", async () => {
+    fakeApi.availability.listClosures.mockResolvedValue([]);
     renderPage(scopeOf({ state: stateOf(venue([])) }));
-    expect(screen.getByText("Nothing is closed or paused.")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing is closed or paused.")).toBeInTheDocument();
   });
 
   it("offers Retry when the config failed to load", () => {
