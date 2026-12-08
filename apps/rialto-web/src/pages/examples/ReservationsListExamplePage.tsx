@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Badge,
   Button,
@@ -310,6 +310,64 @@ export function paginate<T>(rows: T[], page: number, pageSize: number): T[] {
   return rows.slice(start, start + pageSize);
 }
 
+/* ── Focus after a focused control leaves ───── */
+
+type PendingFocus =
+  { readonly kind: "select-all" } | { readonly kind: "row-view"; readonly guest: string };
+
+const RESERVATIONS_TABLE_LABEL = "Reservations";
+const SEARCH_LABEL = "Search reservations";
+
+/** Show the keyboard focus ring without scrolling the list. */
+function focusControl(el: HTMLElement): void {
+  try {
+    el.focus({ preventScroll: true, focusVisible: true });
+  } catch {
+    el.focus({ preventScroll: true });
+  }
+}
+
+/** Header checkbox. Real Checkbox has no aria-label; the name comes from its label. */
+function findSelectAll(root: ParentNode): HTMLElement | null {
+  return root.querySelector<HTMLInputElement>(
+    `table[aria-label="${RESERVATIONS_TABLE_LABEL}"] input[type="checkbox"]:not(:disabled)`
+  );
+}
+
+function findEnabledButton(root: ParentNode, name: string): HTMLButtonElement | null {
+  for (const button of root.querySelectorAll<HTMLButtonElement>("button")) {
+    if (button.disabled) continue;
+    const accessible =
+      button.getAttribute("aria-label") ?? button.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    if (accessible === name) return button;
+  }
+  return null;
+}
+
+/** Mock inputs expose aria-label; the real Input associates a `<label for>`. */
+function findSearch(root: ParentNode): HTMLElement | null {
+  for (const input of root.querySelectorAll<HTMLInputElement>("input")) {
+    if (input.disabled || input.type === "checkbox" || input.type === "hidden") continue;
+    if (input.getAttribute("aria-label") === SEARCH_LABEL) return input;
+    const id = input.id;
+    if (!id) continue;
+    for (const label of root.querySelectorAll("label")) {
+      if (label.htmlFor !== id) continue;
+      const text = label.textContent?.replace(/\s+/g, " ").trim() ?? "";
+      if (text === SEARCH_LABEL || text.startsWith(`${SEARCH_LABEL} `)) return input;
+    }
+  }
+  return null;
+}
+
+function focusTarget(root: HTMLElement, pending: PendingFocus): HTMLElement | null {
+  if (pending.kind === "row-view") {
+    const view = findEnabledButton(root, `View ${pending.guest}`);
+    if (view) return view;
+  }
+  return findSelectAll(root) ?? findEnabledButton(root, "Clear filters") ?? findSearch(root);
+}
+
 /* ── Source snippet + composition notes ──────── */
 
 const SOURCE_JSX = `import { DataTable, Input, Select, Button, Badge, EmptyState, Pagination } from "@mattbutlerengineering/rialto";
@@ -372,6 +430,8 @@ export function ReservationsListExamplePage() {
   const [page, setPage] = useState(1);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [viewState, setViewState] = useState<ViewState>("ready");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const pendingFocusRef = useRef<PendingFocus | null>(null);
 
   const processed = useMemo(
     () => sortReservations(filterByStatus(filterBySearch(rows, search), statusValue), sort),
@@ -400,10 +460,36 @@ export function ReservationsListExamplePage() {
   };
 
   const cancelSelected = () => {
+    pendingFocusRef.current = { kind: "select-all" };
     const targets = new Set(selectedKeys);
     setRows((prev) => prev.map((r) => (targets.has(r.id) ? { ...r, status: "cancelled" } : r)));
     setSelectedKeys([]);
   };
+
+  const clearSelection = () => {
+    pendingFocusRef.current = { kind: "select-all" };
+    setSelectedKeys([]);
+  };
+
+  const cancelRow = (row: Reservation) => {
+    pendingFocusRef.current = { kind: "row-view", guest: row.guest };
+    setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, status: "cancelled" } : r)));
+  };
+
+  // Clear selection unmounts the focused bulk-bar button, which drops focus to
+  // document.body. Cancelling a row disables that Cancel button while it still
+  // holds focus, and unmounts the row when a status filter hides cancelled
+  // reservations. Land on the row's View button when it is still there;
+  // otherwise Select all, Clear filters, or the search field. The layout phase
+  // runs before paint, so focus does not settle on document.body.
+  useLayoutEffect(() => {
+    const pending = pendingFocusRef.current;
+    const root = rootRef.current;
+    if (!pending || !root) return;
+    pendingFocusRef.current = null;
+    const target = focusTarget(root, pending);
+    if (target) focusControl(target);
+  }, [rows, selectedKeys]);
 
   const resetView = () => {
     setSearch("");
@@ -440,11 +526,7 @@ export function ReservationsListExamplePage() {
             size="sm"
             aria-label={`Cancel ${row.guest}`}
             disabled={row.status === "cancelled"}
-            onClick={() =>
-              setRows((prev) =>
-                prev.map((r) => (r.id === row.id ? { ...r, status: "cancelled" } : r))
-              )
-            }
+            onClick={() => cancelRow(row)}
           >
             Cancel
           </Button>
@@ -510,55 +592,57 @@ export function ReservationsListExamplePage() {
       sourceJsx={SOURCE_JSX}
       compositionNotes={COMPOSITION_NOTES}
     >
-      <Stack gap="lg">
-        <div className={styles.toolbar}>
-          <div className={styles.search}>
-            <Input
-              label="Search reservations"
-              placeholder="Search by guest, room, or ID"
-              value={search}
-              onChange={(e) => handleSearch(e.target.value)}
+      <div ref={rootRef}>
+        <Stack gap="lg">
+          <div className={styles.toolbar}>
+            <div className={styles.search}>
+              <Input
+                label="Search reservations"
+                placeholder="Search by guest, room, or ID"
+                value={search}
+                onChange={(e) => handleSearch(e.target.value)}
+              />
+            </div>
+            <Select
+              label="Filter by status"
+              options={STATUS_FILTER_OPTIONS}
+              value={statusValue}
+              onChange={handleStatus}
+            />
+            <Select
+              label="View state"
+              options={VIEW_STATE_OPTIONS}
+              value={viewState}
+              onChange={(value) => setViewState(value as ViewState)}
             />
           </div>
-          <Select
-            label="Filter by status"
-            options={STATUS_FILTER_OPTIONS}
-            value={statusValue}
-            onChange={handleStatus}
-          />
-          <Select
-            label="View state"
-            options={VIEW_STATE_OPTIONS}
-            value={viewState}
-            onChange={(value) => setViewState(value as ViewState)}
-          />
-        </div>
 
-        {selectedKeys.length > 0 && (
-          <div className={styles.bulkBar} role="region" aria-label="Bulk actions">
-            <Text variant="label">{selectedKeys.length} selected</Text>
-            <div className={styles.bulkActions}>
-              <Button variant="secondary" size="sm" onClick={cancelSelected}>
-                Cancel selected
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setSelectedKeys([])}>
-                Clear selection
-              </Button>
+          {selectedKeys.length > 0 && (
+            <div className={styles.bulkBar} role="region" aria-label="Bulk actions">
+              <Text variant="label">{selectedKeys.length} selected</Text>
+              <div className={styles.bulkActions}>
+                <Button variant="secondary" size="sm" onClick={cancelSelected}>
+                  Cancel selected
+                </Button>
+                <Button variant="ghost" size="sm" onClick={clearSelection}>
+                  Clear selection
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        <Card>{content}</Card>
+          <Card>{content}</Card>
 
-        {viewState === "ready" && processed.length > 0 && (
-          <div className={styles.pagination}>
-            <Text variant="caption" color="secondary">
-              Showing {rangeStart}–{rangeEnd} of {processed.length}
-            </Text>
-            <Pagination page={currentPage} totalPages={totalPages} onChange={setPage} />
-          </div>
-        )}
-      </Stack>
+          {viewState === "ready" && processed.length > 0 && (
+            <div className={styles.pagination}>
+              <Text variant="caption" color="secondary">
+                Showing {rangeStart}–{rangeEnd} of {processed.length}
+              </Text>
+              <Pagination page={currentPage} totalPages={totalPages} onChange={setPage} />
+            </div>
+          )}
+        </Stack>
+      </div>
     </ExamplePageLayout>
   );
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import {
   ReservationsListExamplePage,
@@ -410,5 +411,128 @@ describe("ReservationsListExamplePage — composition", () => {
     fireEvent.change(screen.getByLabelText(/view state/i), { target: { value: "empty" } });
     expect(screen.getByTestId("empty-state")).toBeInTheDocument();
     expect(screen.queryAllByTestId("reservations-row")).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Focus — keyboard activation must not leave focus on a control that is gone
+// ---------------------------------------------------------------------------
+
+function selectAllCheckbox() {
+  return screen.getByRole("checkbox", { name: "Select all rows" });
+}
+
+describe("ReservationsListExamplePage — focus after selection actions", () => {
+  it("does not move focus on first mount", () => {
+    renderPage();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("keeps focus on Select all when Space mounts the bulk bar", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const selectAll = selectAllCheckbox();
+    selectAll.focus();
+    await user.keyboard(" ");
+    expect(screen.getByRole("region", { name: /bulk actions/i })).toBeInTheDocument();
+    expect(selectAll).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it("moves focus to Select all after Enter on Clear selection", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(selectAllCheckbox());
+    const clear = screen.getByRole("button", { name: "Clear selection" });
+    clear.focus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
+    expect(selectAllCheckbox()).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it("moves focus to Select all after Enter on Cancel selected", async () => {
+    const user = userEvent.setup();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    renderPage();
+    await user.click(selectAllCheckbox());
+    const cancelSelected = screen.getByRole("button", { name: "Cancel selected" });
+    cancelSelected.focus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
+    expect(selectAllCheckbox()).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+    for (const row of screen.getAllByTestId("reservations-row")) {
+      expect(within(row).getByText("Cancelled")).toBeInTheDocument();
+    }
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true, focusVisible: true });
+    focus.mockRestore();
+  });
+
+  it("moves focus to the row View button after Enter disables that row's Cancel", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const guest = RESERVATIONS[0]!.guest;
+    const cancel = screen.getByRole("button", { name: `Cancel ${guest}` });
+    cancel.focus();
+    await user.keyboard("{Enter}");
+
+    const row = screen.getByText(guest).closest("tr");
+    expect(row).not.toBeNull();
+    expect(within(row!).getByText("Cancelled")).toBeInTheDocument();
+    expect(cancel).toBeDisabled();
+    expect(screen.getByRole("button", { name: `View ${guest}` })).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it("moves focus to Select all when cancelling a row removes it from the status filter", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    fireEvent.change(screen.getByLabelText(/filter by status/i), {
+      target: { value: "confirmed" },
+    });
+    const guest = "Elena Marchetti";
+    const cancel = screen.getByRole("button", { name: `Cancel ${guest}` });
+    cancel.focus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.queryByRole("button", { name: `View ${guest}` })).not.toBeInTheDocument();
+    expect(screen.getByText("Luca Ferreira")).toBeInTheDocument();
+    expect(selectAllCheckbox()).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it("moves focus to Clear filters when Cancel selected empties the filtered list", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    fireEvent.change(screen.getByLabelText(/filter by status/i), {
+      target: { value: "pending" },
+    });
+    await user.click(selectAllCheckbox());
+    const cancelSelected = screen.getByRole("button", { name: "Cancel selected" });
+    cancelSelected.focus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId("empty-state")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear filters" })).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it("moves focus to the search field when Clear selection dismisses the bar with no table", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(selectAllCheckbox());
+    fireEvent.change(screen.getByLabelText(/view state/i), { target: { value: "loading" } });
+    const clear = screen.getByRole("button", { name: "Clear selection" });
+    clear.focus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Select all rows" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Search reservations")).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
   });
 });
