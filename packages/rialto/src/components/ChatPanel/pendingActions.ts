@@ -59,7 +59,9 @@ export function withNoteOnReply(
 ): ChatMessage[] {
   return messages.map((message, i) =>
     i === index && message.role === "assistant"
-      ? { ...message, note: message.note ? `${message.note} ${note}` : note }
+      ? message.note?.includes(note)
+        ? message
+        : { ...message, note: message.note ? `${message.note} ${note}` : note }
       : message
   );
 }
