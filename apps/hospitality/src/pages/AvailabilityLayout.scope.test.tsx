@@ -3,8 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
+import { I18nextProvider } from "react-i18next";
 import type { AvailabilityConfig, AvailabilityConfigState } from "@mbe/types";
 import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import enUS from "../i18n/catalogs/en-US.json";
+import frCA from "../i18n/catalogs/fr-CA.json";
+import { localeRuntime } from "../i18n/runtime.js";
 import { AvailabilityLayout } from "./AvailabilityLayout.js";
 
 /* The four states of the config read, as a child route is handed them (#11331). */
@@ -90,9 +94,11 @@ function renderLayout() {
     { initialEntries: ["/availability/closures"] }
   );
   render(
-    <ToastProvider>
-      <RouterProvider router={router} />
-    </ToastProvider>
+    <I18nextProvider i18n={localeRuntime.i18n}>
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
+    </I18nextProvider>
   );
   return router;
 }
@@ -110,8 +116,9 @@ describe("AvailabilityLayout's read of the config", () => {
     config.error = null;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.useRealTimers();
+    await act(() => localeRuntime.i18n.changeLanguage("en-US"));
   });
 
   it("says no venue, and carries nothing of a config", () => {
@@ -185,6 +192,34 @@ describe("AvailabilityLayout's read of the config", () => {
       loadError: null,
       refreshError: expect.stringMatching(/\w+ \w+/),
     });
+  });
+
+  it.each([
+    { field: "loadError", data: undefined },
+    { field: "refreshError", data: STATE },
+  ])("says $field in the new language after a locale switch", async ({ field, data }) => {
+    config.data = data;
+    config.error = new Error("503");
+    renderLayout();
+    expect(read()).toMatchObject({ [field]: enUS.apiError.unknown });
+
+    localeRuntime.i18n.addResourceBundle("fr-CA", "translation", frCA, true, true);
+    await act(() => localeRuntime.i18n.changeLanguage("fr-CA"));
+
+    expect(read()).toMatchObject({ [field]: frCA.apiError.unknown });
+  });
+
+  it("rolls the service date over once an overnight close passes while mounted", () => {
+    // `useNow` ticks on an interval, so this one fakes the interval as well as the date.
+    vi.useRealTimers();
+    vi.useFakeTimers({ now: new Date("2026-10-29T08:00:00Z") });
+    renderLayout();
+    expect(read()).toMatchObject({ serviceDate: "2026-10-28" });
+
+    // 09:01 UTC is 02:01 in Los Angeles, past the 28th's 02:00 close.
+    act(() => void vi.advanceTimersByTime(61 * 60_000));
+
+    expect(read()).toMatchObject({ serviceDate: "2026-10-29" });
   });
 
   it("observes the config afresh when another screen opens, so a stale one is refetched", async () => {

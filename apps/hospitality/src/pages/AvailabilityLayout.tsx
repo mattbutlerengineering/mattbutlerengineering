@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { Outlet, useLocation } from "react-router";
 import { AvailabilityDialogHost } from "../components/availability/AvailabilityDialogHost.js";
 import { StrandedRevertDialog } from "../components/availability/StrandedRevertDialog.js";
@@ -42,6 +43,7 @@ function ReadOnOpen({ venueId }: { readonly venueId: string | null }) {
  * `rolePending`) and each child words it.
  */
 export function AvailabilityLayout() {
+  const { t } = useTranslation();
   const { selectedVenueId, selectedVenue } = useVenue();
   const timezone = selectedVenue?.ianaTimezone ?? "";
   const now = useNow();
@@ -61,8 +63,9 @@ export function AvailabilityLayout() {
         data: config.data,
         error: config.error,
         serviceDate,
+        t,
       }),
-    [selectedVenueId, config.data, config.error, serviceDate]
+    [selectedVenueId, config.data, config.error, serviceDate, t]
   );
 
   // `refresh` and `offerUndo` keep one identity for the life of the layout, so a child can list

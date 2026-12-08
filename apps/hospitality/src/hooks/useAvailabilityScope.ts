@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useOutletContext } from "react-router";
 import type { AvailabilityConfigSaveResult, AvailabilityConfigState } from "@mbe/types";
 import type { CloseTarget } from "../components/availability/availability-address.js";
@@ -57,14 +58,16 @@ interface AvailabilityReadInput {
   readonly error: Error | null;
   /** The service date to give a config on hand. */
   readonly serviceDate: string;
+  /** The caller's `t`, so a memoized read is worded again after a locale switch. */
+  readonly t: TFunction;
 }
 
 const NOTHING = { state: null, serviceDate: null, loadError: null, refreshError: null } as const;
 
 export function availabilityRead(input: AvailabilityReadInput): AvailabilityRead {
-  const { venueId, data, error, serviceDate } = input;
+  const { venueId, data, error, serviceDate, t } = input;
   if (!venueId) return { load: "noVenue", venueId: null, ...NOTHING };
-  const why = error ? describeApiError(error).detail : null;
+  const why = error ? describeApiError(error, t).detail : null;
   if (!data) {
     return why === null
       ? { load: "loading", venueId, ...NOTHING }
