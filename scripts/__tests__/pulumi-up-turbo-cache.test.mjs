@@ -77,7 +77,7 @@ const job = getJob(PU, "deploy");
 const BUILDS = /\b(?:pnpm|npx|yarn|turbo)\b[^\n]*\bbuild\b/;
 
 /** The root `build` script is `turbo run build`, so these spellings read the cache. */
-const TURBO_ROUTED = /\b(?:pnpm build|(?:pnpm |npx )?turbo run build)\b/;
+const TURBO_ROUTED = /\b(?:pnpm (?:run )?build|turbo (?:run )?build)\b/;
 
 /**
  * pnpm's recursive runner: it runs each package's own `build` script directly
@@ -96,11 +96,19 @@ const indexOfStep = (name) => job.steps.findIndex((s) => (s.name ?? "") === name
 const ciTurboProxy = getStep(getJob(CI, "prepare"), "Cache for Turbo").uses;
 const ciLocalCache = getStep(getJob(CI, "prepare"), "Restore turbo local cache");
 
-/** Every `--filter` argument handed to a turbo-routed build in this job. */
-const turboBuildFilters = () =>
-  (jobRunText(job).match(/^[^\n]*\bpnpm build\b[^\n]*$/gm) ?? []).flatMap((line) =>
-    [...line.matchAll(/--filter[= ]['"]?([^'"\s]+)/g)].map((m) => m[1])
-  );
+/**
+ * Turbo-routed build commands that could build an app itself: those with no
+ * `--filter`, or with any filter not ending in `^...` (#11425). Judged per
+ * command, so a filtered build cannot vouch for an unfiltered one beside it.
+ */
+const unclosedTurboBuilds = (steps) =>
+  steps
+    .flatMap((step) => (step.run ?? "").replace(/\\\n/g, " ").split(/\n|&&|\|\||;/))
+    .filter((command) => TURBO_ROUTED.test(command))
+    .filter((command) => {
+      const filters = [...command.matchAll(/--filter[= ]+['"]?([^'"\s]+)/g)].map((m) => m[1]);
+      return filters.length === 0 || !filters.every((f) => f.endsWith("^..."));
+    });
 
 describe("pulumi-up.yml caches the closure it builds (#10009)", () => {
   it("starts turbo's remote cache proxy on ci.yml's pinned action", () => {
@@ -151,9 +159,30 @@ describe("pulumi-up.yml caches the closure it builds (#10009)", () => {
   });
 
   it("filters every turbo build to the closure with `^...`, never gen itself", () => {
-    const filters = turboBuildFilters();
-    expect(filters.length).toBeGreaterThan(0);
-    for (const f of filters) expect(f).toMatch(/\^\.\.\.$/);
+    expect(job.steps.some((step) => TURBO_ROUTED.test(step.run ?? ""))).toBe(true);
+    expect(unclosedTurboBuilds(job.steps)).toEqual([]);
+  });
+
+  it.each([
+    "pnpm build",
+    "pnpm run build",
+    "pnpm turbo run build --filter=@mbe/gen",
+    "npx turbo run build",
+    "turbo build --filter=@mbe/gen",
+    "pnpm build --filter '@mbe/gen^...' --filter=@mbe/gen",
+    "pnpm build --filter '@mbe/gen^...' && pnpm build",
+    "pnpm build --filter '@mbe/gen^...'\npnpm turbo run build",
+  ])("rejects the turbo build %j (#11425)", (run) => {
+    expect(unclosedTurboBuilds([{ run }])).not.toEqual([]);
+  });
+
+  it.each([
+    "pnpm build --filter '@mbe/gen^...'",
+    "pnpm turbo run build --filter=@mbe/gen^...",
+    "pnpm build \\\n  --filter '@mbe/gen^...'",
+    "pnpm --dir apps/gen build",
+  ])("accepts %j", (run) => {
+    expect(unclosedTurboBuilds([{ run }])).toEqual([]);
   });
 
   it("builds gen with `pnpm --dir`, which runs its own script", () => {
