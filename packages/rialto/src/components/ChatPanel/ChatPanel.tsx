@@ -507,16 +507,18 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         </div>
       )}
       <div className={styles.inputBar}>
-        <textarea
-          ref={inputRef}
-          className={styles.input}
-          aria-label={t.chatInput}
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={t.chatPlaceholder}
-          rows={1}
-        />
+        <div className={styles.composer} data-sizer={inputValue}>
+          <textarea
+            ref={inputRef}
+            className={styles.input}
+            aria-label={t.chatInput}
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={t.chatPlaceholder}
+            rows={1}
+          />
+        </div>
         {isStreaming ? (
           <button
             className={styles.sendButton}
