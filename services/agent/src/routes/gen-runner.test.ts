@@ -153,6 +153,25 @@ describe("createGenRunner", () => {
       });
     });
 
+    it("emits no events for the internal load_tools call (#11378)", async () => {
+      const call = { toolCallId: "call-1", toolName: "load_tools" };
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          { ...call, type: "tool-call", input: { groups: ["menus"] } },
+          { ...call, type: "tool-result", output: { loaded: ["menus"] } },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "menus" }], {}, async (event) => {
+        events.push(event);
+      });
+
+      expect(events.filter((e) => e.type === "tool_status")).toEqual([]);
+    });
+
     it("emits a resource_card with server-derived fields for a mapped read tool, before its complete status", async () => {
       vi.mocked(streamText).mockReturnValueOnce({
         fullStream: mockAsyncIterable([
