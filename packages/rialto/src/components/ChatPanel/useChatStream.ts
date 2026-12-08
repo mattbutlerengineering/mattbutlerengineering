@@ -9,7 +9,6 @@ import {
 import type {
   ChatMessage,
   ChatMessageElement,
-  DomainContext,
   FieldDescriptor,
   PendingAction,
   ResourceCardData,
@@ -41,128 +40,21 @@ import {
 } from "./conversationStore.js";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
-/**
- * The text the server sees for a message. A note rides along with its message
- * so the model learns the outcome (e.g. that the user cancelled), without
- * inventing a turn the server's strict user/assistant alternation would reject.
- */
-function toWireMessage(m: ChatMessage): { role: ChatMessage["role"]; content: string } {
-  return { role: m.role, content: m.note ? `${m.content}\n\n${m.note}` : m.content };
-}
-
 export type { ChatMessage, ChatMessageElement, FieldDescriptor, PendingAction };
 
-export interface PermissionDenial {
-  toolName: string;
-  reason: string;
-}
-
-interface NDJSONLine {
-  fields?: FieldDescriptor[];
-  type:
-    "text" | "tool_status" | "element" | "action_request" | "resource_card" | "permission_denied";
-  cardId?: string;
-  title?: string;
-  reason?: string;
-  content?: string;
-  tool?: string;
-  status?: string;
-  element?: ChatMessageElement;
-  actionId?: string;
-  toolName?: string;
-  toolInput?: Record<string, unknown>;
-  failed?: boolean;
-}
-
-/** Wire data is untyped: a card field must carry the keys ResourceCard reads. */
-function isFieldDescriptor(f: unknown): f is FieldDescriptor {
-  if (typeof f !== "object" || f === null) return false;
-  const { field, kind, label } = f as Record<string, unknown>;
-  return typeof field === "string" && typeof kind === "string" && typeof label === "string";
-}
-
-/** Lets a confirm watch its own reply for the outcome of the write. */
-interface StreamWatcher {
-  /** Return true to consume the line. */
-  onLine: (line: NDJSONLine) => boolean;
-  /** Called once the reply ends, however it ended. */
-  onEnd: () => void;
-}
-
-function toPendingAction(line: NDJSONLine): PendingAction | null {
-  if (line.type !== "action_request" || !line.actionId || !line.toolName) return null;
-  return {
-    actionId: line.actionId,
-    toolName: line.toolName,
-    toolInput: line.toolInput ?? {},
-    ...(line.fields ? { fields: line.fields } : {}),
-  };
-}
-
-/** A streaming request issued by the chat hook. */
-export interface ChatStreamRequest {
-  url: string;
-  body: unknown;
-  headers?: Record<string, string>;
-  signal?: AbortSignal;
-}
-
-/**
- * Transport the host app injects: performs the request and yields each decoded
- * NDJSON line. Rialto owns no HTTP client, so the app supplies one.
- */
-export type ChatStreamFn = (request: ChatStreamRequest) => AsyncIterable<unknown>;
-
-export interface UseChatStreamOptions {
-  api: string;
-  stream: ChatStreamFn;
-  domainContext: DomainContext;
-  getAccessToken: () => string | null | Promise<string | null>;
-  /**
-   * Extra fields the host app merges into every request body, e.g. the
-   * selected venue and its time zone, so the server knows what "tonight" means.
-   */
-  requestContext?: Readonly<Record<string, unknown>>;
-  /**
-   * Called with a queued message that was not sent (the reply was stopped, failed,
-   * or ended on a proposed write), so the host can put it back in the input.
-   */
-  onQueueReturned?: (content: string) => void;
-  /**
-   * Keeps the conversation for the life of the tab under this key, and shares it
-   * with any other mounted chat that uses the same key. Remount the chat (a React
-   * `key`) when this changes. Omit to keep nothing.
-   */
-  storageKey?: string;
-}
-
-export interface UseChatStreamReturn {
-  messages: ChatMessage[];
-  isStreaming: boolean;
-  error: Error | null;
-  /** The write without fields (confirm bar) if there is one, else the newest proposal. */
-  pendingAction: PendingAction | null;
-  /** Pending writes that have fields, each shown as its own card. */
-  proposals: PendingEntry[];
-  /** Proposals saved in this conversation. */
-  saved: SavedAction[];
-  /** Text sent while a reply was streaming; it is sent once that reply finishes. */
-  queued: string | null;
-  /** Name of the tool the server reports as currently running, if any. */
-  activeTool: string | null;
-  /** Tool calls the server refused during the current request. */
-  permissionDenials: PermissionDenial[];
-  send: (content: string) => Promise<void>;
-  stop: () => void;
-  retry: () => Promise<void>;
-  /** True while a confirmed write on this conversation awaits its report; New chat waits. */
-  isConfirming: boolean;
-  /** Ends the conversation and starts an empty one (not while a confirmed write is in flight). */
-  reset: () => void;
-  /** Confirms `actionId` (default: `pendingAction`) with any edited `values`. */
-  confirmAction: (actionId?: string, values?: Record<string, unknown>) => Promise<void>;
-  cancelAction: (actionId?: string) => void;
-}
+import {
+  toPendingAction,
+  toWireMessage,
+  isFieldDescriptor,
+  type NDJSONLine,
+  type StreamWatcher,
+  type PermissionDenial,
+  type ChatStreamRequest,
+  type ChatStreamFn,
+  type UseChatStreamOptions,
+  type UseChatStreamReturn,
+} from "./chatStreamWire.js";
+export type { ChatStreamRequest, ChatStreamFn, UseChatStreamOptions, UseChatStreamReturn };
 
 export function useChatStream({
   api,
