@@ -5,37 +5,18 @@ import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { ApiClientError } from "@mbe/api-client";
 import type { AvailabilityConfigState, ClosureImpact } from "@mbe/types";
 
-const preview = vi.hoisted(() => vi.fn());
-const create = vi.hoisted(() => vi.fn());
-const saveConfig = vi.hoisted(() => vi.fn());
-const revert = vi.hoisted(() => vi.fn());
-const noticePreview = vi.hoisted(() => vi.fn());
-
 // The sheet's chat reads the session; signed out, it renders no chat.
 vi.mock("@mbe/auth/react", () => ({
   useAuth: () => ({ isAuthenticated: false, accessToken: null }),
 }));
-
-vi.mock("../../hooks/useClosures.js", () => ({
-  useClosureNoticePreview: (params: unknown) => {
-    noticePreview(params);
-    return { data: undefined, isLoading: true, error: null, refetch: vi.fn() };
-  },
-  usePreviewClosureImpacts: () => ({ mutateAsync: preview, isPending: false }),
-  useCreateClosures: () => ({ mutateAsync: create, isPending: false }),
-}));
-vi.mock("../../hooks/useAvailability.js", () => ({
-  useSaveAvailabilityConfig: () => ({ mutateAsync: saveConfig, isPending: false }),
-  useRevertAvailabilityChange: () => ({ mutateAsync: revert, isPending: false }),
-}));
-vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 
 import { AddSpecialDatesSheet } from "./AddSpecialDatesSheet.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
 
 const impact = (
   date: string,
@@ -98,7 +79,7 @@ function renderSheet(
       </main>
     </ToastProvider>
   );
-  const view = render(element(config, 7));
+  const view = render(element(config, 7), { wrapper: apiWrapper() });
   /** The config reloaded with `next`: what `onStale` brings back. */
   const reload = (next: typeof config, version: number) => view.rerender(element(next, version));
   return { onClose, onEditDay, onStale, reload };
@@ -116,6 +97,17 @@ async function pickDate(row: number, iso: string) {
   await waitFor(() => expect(document.querySelector("[role=grid]")).toBeNull());
 }
 
+/** The impact lookup's answers, one date after another, as the sheet asks them. */
+const lookups = (...impacts: readonly ClosureImpact[]) =>
+  impacts.forEach((one) => fakeApi.availability.getClosureImpact.mockResolvedValueOnce(one));
+/** What each save sent, as the API got it. */
+const saves = () =>
+  fakeApi.availability.createClosures.mock.calls.map(([venueId, body, idempotencyKey]) => ({
+    venueId,
+    body,
+    idempotencyKey,
+  }));
+
 const addRow = () => fireEvent.click(screen.getByRole("button", { name: "Add another date" }));
 const primary = () => screen.getByTestId("add-dates-primary");
 
@@ -126,10 +118,7 @@ describe("AddSpecialDatesSheet", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-01T12:00:00"));
-    preview.mockReset();
-    create.mockReset();
-    saveConfig.mockReset();
-    revert.mockReset();
+    resetFakeApi();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -151,8 +140,8 @@ describe("AddSpecialDatesSheet", () => {
       fireEvent.click(screen.getByRole("radio", { name: "Special hours" }));
       fireEvent.click(primary());
       expect(onEditDay).toHaveBeenCalledWith("2026-12-25");
-      expect(preview).not.toHaveBeenCalled();
-      expect(create).not.toHaveBeenCalled();
+      expect(fakeApi.availability.getClosureImpact).not.toHaveBeenCalled();
+      expect(fakeApi.availability.createClosures).not.toHaveBeenCalled();
     });
 
     it("needs a date first, as Closed does", () => {
@@ -172,13 +161,13 @@ describe("AddSpecialDatesSheet", () => {
       fireEvent.click(primary());
       expect(screen.getByRole("alert").textContent).toMatch(/One date at a time/);
       expect(onEditDay).not.toHaveBeenCalled();
-      expect(preview).not.toHaveBeenCalled();
+      expect(fakeApi.availability.getClosureImpact).not.toHaveBeenCalled();
     });
   });
 
   it("asks one combined Step 2 for two closures and saves every decision in one call", async () => {
-    preview.mockResolvedValue([impact("2026-12-24", 2), impact("2026-12-25", 3)]);
-    create.mockResolvedValue({
+    lookups(impact("2026-12-24", 2), impact("2026-12-25", 3));
+    fakeApi.availability.createClosures.mockResolvedValue({
       version: 8,
       results: [result("a", 2, 0), result("b", 0, 3)],
     });
@@ -189,8 +178,8 @@ describe("AddSpecialDatesSheet", () => {
 
     fireEvent.click(primary());
     await screen.findByText(/closed · 2 bookings/);
-    expect(preview).toHaveBeenCalledTimes(1);
-    expect(preview.mock.calls[0]![0].rules.map((r: { startsOn: string }) => r.startsOn)).toEqual([
+    expect(fakeApi.availability.getClosureImpact).toHaveBeenCalledTimes(2);
+    expect(fakeApi.availability.getClosureImpact.mock.calls.map(([, r]) => r.startsOn)).toEqual([
       "2026-12-24",
       "2026-12-25",
     ]);
@@ -207,8 +196,8 @@ describe("AddSpecialDatesSheet", () => {
     expect(primary().textContent).toBe("Save 2 dates · cancel 2 · keep 3");
 
     fireEvent.click(primary());
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-    const { body, venueId } = create.mock.calls[0]![0];
+    await waitFor(() => expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(1));
+    const { body, venueId } = saves()[0]!;
     expect(venueId).toBe("venue-1");
     expect(body.expectedVersion).toBe(7);
     expect(body.items).toHaveLength(2);
@@ -220,11 +209,11 @@ describe("AddSpecialDatesSheet", () => {
       rule: { kind: "closure", startsOn: "2026-12-25" },
       decisions: [{ groupKey: "2026-12-25:closed", action: "keep_notify" }],
     });
-    expect(saveConfig).not.toHaveBeenCalled();
+    expect(fakeApi.availability.saveConfig).not.toHaveBeenCalled();
   });
 
   it("previews each date's own message when the rows differ (#7983)", async () => {
-    preview.mockResolvedValue([impact("2026-12-24", 2), impact("2026-12-25", 2)]);
+    lookups(impact("2026-12-24", 2), impact("2026-12-25", 2));
     renderSheet();
     await pickDate(0, "2026-12-24");
     addRow();
@@ -245,16 +234,22 @@ describe("AddSpecialDatesSheet", () => {
       fireEvent.click(button);
     }
 
-    const asked = noticePreview.mock.calls.map(
-      ([params]) => [params.body.closureDate, params.body.message] as const
+    await waitFor(() =>
+      expect(fakeApi.availability.getClosureNoticePreview).toHaveBeenCalledTimes(2)
+    );
+    const asked = fakeApi.availability.getClosureNoticePreview.mock.calls.map(
+      ([, body]) => [body.closureDate, body.message] as const
     );
     expect(asked).toContainEqual(["2026-12-24", "Early close for Christmas Eve"]);
     expect(asked).toContainEqual(["2026-12-25", "Closed for the holiday"]);
   });
 
   it("applies one shared message to every closure", async () => {
-    preview.mockResolvedValue([impact("2026-12-24", 0), impact("2026-12-25", 0)]);
-    create.mockResolvedValue({ version: 9, results: [result("a", 0, 0), result("b", 0, 0)] });
+    lookups(impact("2026-12-24", 0), impact("2026-12-25", 0));
+    fakeApi.availability.createClosures.mockResolvedValue({
+      version: 9,
+      results: [result("a", 0, 0), result("b", 0, 0)],
+    });
     renderSheet();
     await pickDate(0, "2026-12-24");
     addRow();
@@ -265,8 +260,8 @@ describe("AddSpecialDatesSheet", () => {
     });
     fireEvent.click(primary());
 
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-    const { items } = create.mock.calls[0]![0].body;
+    await waitFor(() => expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(1));
+    const { items } = saves()[0]!.body;
     expect(items.map((i: { rule: { guestMessage: string } }) => i.rule.guestMessage)).toEqual([
       "Closed for the holiday",
       "Closed for the holiday",
@@ -274,8 +269,8 @@ describe("AddSpecialDatesSheet", () => {
   });
 
   it("reloads the config on a version conflict and asks again before a retry", async () => {
-    preview.mockResolvedValue([impact("2026-12-24", 0)]);
-    create.mockRejectedValueOnce({
+    fakeApi.availability.getClosureImpact.mockResolvedValue(impact("2026-12-24", 0));
+    fakeApi.availability.createClosures.mockRejectedValueOnce({
       message: "conflict",
       problemDetails: {
         type: "about:blank",
@@ -293,7 +288,7 @@ describe("AddSpecialDatesSheet", () => {
     expect(onStale).toHaveBeenCalledTimes(1);
     // Back on Step 1 with a fresh preview due, not a retry of the stale save.
     expect(primary().textContent).toBe("Next");
-    expect(create).toHaveBeenCalledTimes(1);
+    expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(1);
   });
 
   const problem = (status: number, code: string, reservationIds?: string[]) => ({
@@ -309,10 +304,10 @@ describe("AddSpecialDatesSheet", () => {
   });
 
   it("asks again after a refused move, so the proposals match what the save will do (#7983)", async () => {
-    preview
-      .mockResolvedValueOnce([impact("2026-12-24", 2)])
-      .mockResolvedValueOnce([impact("2026-12-24", 2)]);
-    create.mockRejectedValueOnce(problem(422, "move-unavailable", ["2026-12-24-1"]));
+    lookups(impact("2026-12-24", 2), impact("2026-12-24", 2));
+    fakeApi.availability.createClosures.mockRejectedValueOnce(
+      problem(422, "move-unavailable", ["2026-12-24-1"])
+    );
     renderSheet();
     await pickDate(0, "2026-12-24");
     fireEvent.click(primary());
@@ -321,15 +316,13 @@ describe("AddSpecialDatesSheet", () => {
     fireEvent.click(primary());
 
     expect(await screen.findByText(/Couldn't move Guest 2026-12-24 2/)).toBeTruthy();
-    await waitFor(() => expect(preview).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fakeApi.availability.getClosureImpact).toHaveBeenCalledTimes(2));
     expect(primary().textContent).toBe("Choose for each group");
   });
 
   it("asks again on the fresh bookings when a group changed before the save", async () => {
-    preview
-      .mockResolvedValueOnce([impact("2026-12-24", 2)])
-      .mockResolvedValueOnce([impact("2026-12-24", 3)]);
-    create.mockRejectedValueOnce(problem(422, "decision-required"));
+    lookups(impact("2026-12-24", 2), impact("2026-12-24", 3));
+    fakeApi.availability.createClosures.mockRejectedValueOnce(problem(422, "decision-required"));
     renderSheet();
     await pickDate(0, "2026-12-24");
     fireEvent.click(primary());
@@ -340,19 +333,22 @@ describe("AddSpecialDatesSheet", () => {
     expect(await screen.findByText(/bookings changed while you were deciding/i)).toBeTruthy();
     // The new group replaces the old one, and the old choice is gone.
     await screen.findByText(/closed · 3 bookings/);
-    expect(preview).toHaveBeenCalledTimes(2);
+    expect(fakeApi.availability.getClosureImpact).toHaveBeenCalledTimes(2);
     expect(primary().textContent).toBe("Choose for each group");
     // Deciding again sends the fresh reservation ids, not the first group's.
-    create.mockResolvedValue({ version: 8, results: [result("a", 3, 0)] });
+    fakeApi.availability.createClosures.mockResolvedValue({
+      version: 8,
+      results: [result("a", 3, 0)],
+    });
     fireEvent.click(screen.getByRole("radio", { name: /Cancel, notify & refund/ }));
     fireEvent.click(primary());
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
-    expect(create.mock.calls[1]![0].body.items[0].decisions[0].reservationIds).toHaveLength(3);
+    await waitFor(() => expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(2));
+    expect(saves()[1]!.body.items[0].decisions[0].reservationIds).toHaveLength(3);
   });
 
   it("refreshes and stops when the attempt had already been saved", async () => {
-    preview.mockResolvedValue([impact("2026-12-24", 2)]);
-    create.mockRejectedValueOnce(problem(409, "closure-exists"));
+    fakeApi.availability.getClosureImpact.mockResolvedValue(impact("2026-12-24", 2));
+    fakeApi.availability.createClosures.mockRejectedValueOnce(problem(409, "closure-exists"));
     const { onStale } = renderSheet();
     await pickDate(0, "2026-12-24");
     fireEvent.click(primary());
@@ -369,17 +365,17 @@ describe("AddSpecialDatesSheet", () => {
     const lost = () => new TypeError("Failed to fetch");
     const conflict = () => problem(409, "version-conflict");
     const saveDec24 = async () => {
-      preview.mockResolvedValueOnce([impact("2026-12-24", 2)]);
+      fakeApi.availability.getClosureImpact.mockResolvedValueOnce(impact("2026-12-24", 2));
       await pickDate(0, "2026-12-24");
       fireEvent.click(primary());
       await screen.findByText(/closed · 2 bookings/);
       fireEvent.click(screen.getByRole("radio", { name: /Cancel, notify & refund/ }));
       fireEvent.click(primary());
-      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(1));
     };
 
     it("does not say nothing was cancelled, since it may have been", async () => {
-      create.mockRejectedValueOnce(lost());
+      fakeApi.availability.createClosures.mockRejectedValueOnce(lost());
       renderSheet();
       await saveDec24();
 
@@ -389,7 +385,7 @@ describe("AddSpecialDatesSheet", () => {
     });
 
     it("still says nothing was cancelled when the server answered with a refusal", async () => {
-      create.mockRejectedValueOnce(
+      fakeApi.availability.createClosures.mockRejectedValueOnce(
         new ApiClientError(
           { type: "about:blank", title: "Invalid", status: 422, detail: "Refused." } as never,
           "POST",
@@ -403,7 +399,7 @@ describe("AddSpecialDatesSheet", () => {
     });
 
     it("retries unchanged under the same key and rule ids, which replays the truth", async () => {
-      create.mockRejectedValueOnce(lost()).mockResolvedValueOnce({
+      fakeApi.availability.createClosures.mockRejectedValueOnce(lost()).mockResolvedValueOnce({
         version: 8,
         results: [result("a", 2, 0)],
       });
@@ -412,46 +408,50 @@ describe("AddSpecialDatesSheet", () => {
       await screen.findByRole("alert");
       fireEvent.click(primary());
 
-      await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
-      const [first, second] = create.mock.calls.map((c) => c[0]);
+      await waitFor(() => expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(2));
+      const [first, second] = saves();
       expect(second.idempotencyKey).toBe(first.idempotencyKey);
       expect(second.body.items[0].rule.id).toBe(first.body.items[0].rule.id);
     });
 
     it("sends an edit after the failure as a new attempt, not a replay of the old one", async () => {
-      create.mockRejectedValueOnce(lost()).mockRejectedValueOnce(conflict());
+      fakeApi.availability.createClosures
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(conflict());
       renderSheet();
       await saveDec24();
       await screen.findByRole("alert");
 
       fireEvent.click(screen.getByRole("button", { name: "Back" }));
-      preview.mockResolvedValueOnce([impact("2026-12-26", 1)]);
+      fakeApi.availability.getClosureImpact.mockResolvedValueOnce(impact("2026-12-26", 1));
       await pickDate(0, "2026-12-26");
       fireEvent.click(primary());
       fireEvent.click(await screen.findByRole("radio", { name: /Cancel, notify & refund/ }));
       fireEvent.click(primary());
 
-      await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
-      const [first, second] = create.mock.calls.map((c) => c[0]);
+      await waitFor(() => expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(2));
+      const [first, second] = saves();
       expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
       expect(second.body.items[0].rule.id).not.toBe(first.body.items[0].rule.id);
       expect(second.body.items[0].rule.startsOn).toBe("2026-12-26");
     });
 
     it("shows what really applied once the reload finds the earlier try saved", async () => {
-      create.mockRejectedValueOnce(lost()).mockRejectedValueOnce(conflict());
+      fakeApi.availability.createClosures
+        .mockRejectedValueOnce(lost())
+        .mockRejectedValueOnce(conflict());
       const { reload, onClose, onStale } = renderSheet();
       await saveDec24();
       await screen.findByRole("alert");
-      const saved = create.mock.calls[0]![0].body.items[0].rule;
+      const saved = saves()[0]!.body.items[0].rule;
 
       fireEvent.click(screen.getByRole("button", { name: "Back" }));
-      preview.mockResolvedValueOnce([impact("2026-12-26", 1)]);
+      fakeApi.availability.getClosureImpact.mockResolvedValueOnce(impact("2026-12-26", 1));
       await pickDate(0, "2026-12-26");
       fireEvent.click(primary());
       fireEvent.click(await screen.findByRole("radio", { name: /Cancel, notify & refund/ }));
       fireEvent.click(primary());
-      await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(2));
       await waitFor(() => expect(onStale).toHaveBeenCalled());
 
       reload(fixtureConfig(saved), 8);
@@ -467,7 +467,7 @@ describe("AddSpecialDatesSheet", () => {
     });
 
     it("warns and reloads when the Manager leaves after it", async () => {
-      create.mockRejectedValueOnce(lost());
+      fakeApi.availability.createClosures.mockRejectedValueOnce(lost());
       const { onClose, onStale } = renderSheet();
       await saveDec24();
       await screen.findByRole("alert");
@@ -488,7 +488,7 @@ describe("AddSpecialDatesSheet", () => {
     renderSheet();
     fireEvent.click(primary());
     expect(screen.getByRole("alert").textContent).toMatch(/Pick a date/);
-    expect(preview).not.toHaveBeenCalled();
+    expect(fakeApi.availability.getClosureImpact).not.toHaveBeenCalled();
   });
 
   it("says only 'Pick a date' for an empty date, and moves focus to that field", async () => {
@@ -604,9 +604,7 @@ describe("AddSpecialDatesSheet from a holiday (autoNext, savedTitle, onSaved)", 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-01T12:00:00"));
-    preview.mockReset();
-    create.mockReset();
-    saveConfig.mockReset();
+    resetFakeApi();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -615,8 +613,11 @@ describe("AddSpecialDatesSheet from a holiday (autoNext, savedTitle, onSaved)", 
   const christmas = [{ date: "2026-12-25", name: "Christmas Day", kind: "closed" as const }];
 
   it("saves straight away with no drawer when nothing is affected, and names the holiday in the toast", async () => {
-    preview.mockResolvedValue([impact("2026-12-25", 0)]);
-    create.mockResolvedValue({ version: 8, results: [result("c", 0, 0)] });
+    fakeApi.availability.getClosureImpact.mockResolvedValue(impact("2026-12-25", 0));
+    fakeApi.availability.createClosures.mockResolvedValue({
+      version: 8,
+      results: [result("c", 0, 0)],
+    });
     const onSaved = vi.fn();
     const { onClose } = renderSheet(fixtureConfig(), {
       initialRows: christmas,
@@ -627,8 +628,8 @@ describe("AddSpecialDatesSheet from a holiday (autoNext, savedTitle, onSaved)", 
     // The drawer is never shown while there is nothing to decide.
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-    expect(create.mock.calls[0]![0].body.items[0].rule).toMatchObject({
+    await waitFor(() => expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(1));
+    expect(saves()[0]!.body.items[0].rule).toMatchObject({
       kind: "closure",
       startsOn: "2026-12-25",
     });
@@ -640,9 +641,12 @@ describe("AddSpecialDatesSheet from a holiday (autoNext, savedTitle, onSaved)", 
   });
 
   it("offers Undo on the toast of a holiday closed in one step, and Undo reverts that save", async () => {
-    preview.mockResolvedValue([impact("2026-12-25", 0)]);
-    create.mockResolvedValue({ version: 8, results: [result("c", 0, 0)] });
-    revert.mockResolvedValue({ version: 9, changeId: "chg-undo" });
+    fakeApi.availability.getClosureImpact.mockResolvedValue(impact("2026-12-25", 0));
+    fakeApi.availability.createClosures.mockResolvedValue({
+      version: 8,
+      results: [result("c", 0, 0)],
+    });
+    fakeApi.availability.revertChange.mockResolvedValue({ version: 9, changeId: "chg-undo" });
     renderSheet(fixtureConfig(), {
       initialRows: christmas,
       autoNext: true,
@@ -652,17 +656,16 @@ describe("AddSpecialDatesSheet from a holiday (autoNext, savedTitle, onSaved)", 
     expect(await screen.findByText("Closed on Christmas Day, Fri, Dec 25")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() =>
-      expect(revert).toHaveBeenCalledWith({
-        venueId: "venue-1",
-        changeId: "chg-c",
-        expectedVersion: 8,
-      })
+      expect(fakeApi.availability.revertChange).toHaveBeenCalledWith("venue-1", "chg-c", 8)
     );
   });
 
   it("offers no Undo when something runs after the save, as when Change replaces a decision", async () => {
-    preview.mockResolvedValue([impact("2026-12-25", 0)]);
-    create.mockResolvedValue({ version: 8, results: [result("c", 0, 0)] });
+    fakeApi.availability.getClosureImpact.mockResolvedValue(impact("2026-12-25", 0));
+    fakeApi.availability.createClosures.mockResolvedValue({
+      version: 8,
+      results: [result("c", 0, 0)],
+    });
     const onSaved = vi.fn();
     renderSheet(fixtureConfig(), {
       initialRows: christmas,
@@ -677,8 +680,11 @@ describe("AddSpecialDatesSheet from a holiday (autoNext, savedTitle, onSaved)", 
   });
 
   it("offers no Undo when the save told guests, which the server would refuse to revert", async () => {
-    preview.mockResolvedValue([impact("2026-12-25", 2)]);
-    create.mockResolvedValue({ version: 8, results: [result("c", 2, 0)] });
+    fakeApi.availability.getClosureImpact.mockResolvedValue(impact("2026-12-25", 2));
+    fakeApi.availability.createClosures.mockResolvedValue({
+      version: 8,
+      results: [result("c", 2, 0)],
+    });
     renderSheet(fixtureConfig(), {
       initialRows: christmas,
       autoNext: true,
@@ -692,8 +698,11 @@ describe("AddSpecialDatesSheet from a holiday (autoNext, savedTitle, onSaved)", 
   });
 
   it("opens the drawer on Step 2 when bookings are affected, and saves with the choice", async () => {
-    preview.mockResolvedValue([impact("2026-12-25", 2)]);
-    create.mockResolvedValue({ version: 8, results: [result("c", 2, 0)] });
+    fakeApi.availability.getClosureImpact.mockResolvedValue(impact("2026-12-25", 2));
+    fakeApi.availability.createClosures.mockResolvedValue({
+      version: 8,
+      results: [result("c", 2, 0)],
+    });
     const onSaved = vi.fn();
     renderSheet(fixtureConfig(), {
       initialRows: christmas,
@@ -703,12 +712,12 @@ describe("AddSpecialDatesSheet from a holiday (autoNext, savedTitle, onSaved)", 
     });
 
     await screen.findByText(/closed · 2 bookings/);
-    expect(create).not.toHaveBeenCalled();
+    expect(fakeApi.availability.createClosures).not.toHaveBeenCalled();
     expect(onSaved).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("radio", { name: /Cancel, notify & refund/ }));
     fireEvent.click(primary());
 
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(fakeApi.availability.createClosures).toHaveBeenCalledTimes(1));
     expect(
       await screen.findByText(/Closed on Christmas Day, Fri, Dec 25 · 2 guests notified/)
     ).toBeTruthy();
@@ -716,32 +725,37 @@ describe("AddSpecialDatesSheet from a holiday (autoNext, savedTitle, onSaved)", 
   });
 
   it("shows the drawer with the failure when the impact lookup fails, and calls onSaved on no save", async () => {
-    preview.mockRejectedValue(new Error("down"));
+    fakeApi.availability.getClosureImpact.mockRejectedValue(new Error("down"));
     const onSaved = vi.fn();
     renderSheet(fixtureConfig(), { initialRows: christmas, autoNext: true, onSaved });
 
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(screen.getByText(/couldn.t check/i)).toBeTruthy();
-    expect(create).not.toHaveBeenCalled();
+    expect(fakeApi.availability.createClosures).not.toHaveBeenCalled();
     expect(onSaved).not.toHaveBeenCalled();
   });
 
   it("keeps the drawer open while a retry of the failed impact lookup loads", async () => {
-    preview.mockRejectedValueOnce(new Error("down")).mockReturnValue(new Promise(() => undefined));
+    fakeApi.availability.getClosureImpact
+      .mockRejectedValueOnce(new Error("down"))
+      .mockReturnValue(new Promise(() => undefined));
     renderSheet(fixtureConfig(), { initialRows: christmas, autoNext: true });
     expect(await screen.findByText(/couldn.t check/i)).toBeTruthy();
 
     fireEvent.click(primary());
-    await waitFor(() => expect(preview).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fakeApi.availability.getClosureImpact).toHaveBeenCalledTimes(2));
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("keeps the count toast and the drawer when autoNext is off", async () => {
-    preview.mockResolvedValue([impact("2026-12-25", 0)]);
-    create.mockResolvedValue({ version: 8, results: [result("c", 0, 0)] });
+    fakeApi.availability.getClosureImpact.mockResolvedValue(impact("2026-12-25", 0));
+    fakeApi.availability.createClosures.mockResolvedValue({
+      version: 8,
+      results: [result("c", 0, 0)],
+    });
     renderSheet(fixtureConfig(), { initialRows: christmas });
     expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(preview).not.toHaveBeenCalled();
+    expect(fakeApi.availability.getClosureImpact).not.toHaveBeenCalled();
     fireEvent.click(primary());
     expect(await screen.findByText("1 special date saved")).toBeTruthy();
   });
