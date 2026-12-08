@@ -1,6 +1,412 @@
 {
-  "generatedAt": "2026-12-06T15:32:50.000Z",
+  "generatedAt": "2026-12-07T05:31:45.000Z",
   "features": [
+    {
+      "slug": "typed-endpoints-for-the-guest-manage-booking-routes-10963",
+      "title": "Typed endpoints for the guest manage-booking routes",
+      "trackingIssue": 10963,
+      "proposalIssue": 10826,
+      "proposalEvidence": "The typed-endpoint pilot's latest round closed this week (`#10717`, tracking issue, closed\n2026-11-30 with all 3 children shipped) and its own Notes section explicitly flags what it\ndeliberately left out rather than folded in: the five `/public/v1/reservations/manage`\nroutes — `modify-reservation.ts`, `cancel-reservation.ts`, `confirm-attendance.ts`,\n`deposit-wire.ts`, `deposit-transition-handler.ts` — go through `manageTokenScoped` (not\n`venueScoped`/`requireAuth`) and still validate with hand-written ajv JSON Schema bodies, \"a\ndifferent auth/validation shape than every domain migrated so far.\" These are the exact\nroutes a guest hits from an unsubscribe/manage link to change or cancel a reservation, or\nmove a deposit — with no compile-time guarantee today that the response a route sends\nmatches what the client expects, the same guarantee `#10717`'s own Done-when criterion just\nproved fires for the authenticated reservations/availability domains.",
+      "proposedAt": "2026-12-01T17:12:44.000Z",
+      "firstMergedAt": "2026-12-05T14:48:29.000Z",
+      "lastMergedAt": "2026-12-07T05:31:45.000Z",
+      "wallClockHours": 132.3,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 10959,
+          "title": "[Feature] Typed manage-booking endpoints [1/4]: modify-reservation and cancel-reservation",
+          "prs": [
+            {
+              "number": 10964,
+              "title": "feat(reservations): typed endpoints for modify and cancel manage-booking (mbe-feature-drain #10959)",
+              "mergedAt": "2026-12-05T15:30:55.000Z",
+              "mergeCommit": "17fe7dcdc55af0dd3a60c1d4271b63be26656b3b",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10960,
+          "title": "[Feature] Typed manage-booking endpoints [2/4]: confirm-attendance",
+          "prs": [
+            {
+              "number": 10966,
+              "title": "feat(reservations): typed endpoint for confirm-attendance (mbe-feature-drain #10960)",
+              "mergedAt": "2026-12-05T14:48:29.000Z",
+              "mergeCommit": "fe0c6aec8f85ab4555cb18c746cd70fb494b102d",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10962,
+          "title": "[Feature] Typed manage-booking endpoints [4/4]: prove the compile-time guarantee and confirm the auth model is untouched",
+          "prs": [
+            {
+              "number": 11214,
+              "title": "test(reservations): prove typed manage-booking endpoints reject undeclared statuses",
+              "mergedAt": "2026-12-07T05:31:45.000Z",
+              "mergeCommit": "3e8c74b6807639f5d26ee2be2b7f5de964d93b2e",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "tracking-hospitality-roadmap-every-hospitality-concept-live-chat-first-9497",
+      "title": "Tracking: hospitality roadmap, every /hospitality concept live, chat first",
+      "trackingIssue": 9497,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-11-24T06:47:42.000Z",
+      "lastMergedAt": "2026-12-07T03:27:00.000Z",
+      "wallClockHours": 309.1,
+      "liveUrl": "/hospitality/timeline",
+      "children": [
+        {
+          "issue": 9469,
+          "title": "fix(agent): consecutive $genError failures on POST /api/gen/agent (F40)",
+          "prs": [
+            {
+              "number": 9501,
+              "title": "fix(agent): log provider, step and class of failed chat turns; say when upstream is busy (mbe-feature-drain #9469)",
+              "mergedAt": "2026-11-24T08:12:30.000Z",
+              "mergeCommit": "7a09fbafd2750d890be16bb28888332de89f2eb9",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9470,
+          "title": "fix(agent): verify F36 raw component-call leak with 20 production chat-probe replies",
+          "prs": [
+            {
+              "number": 10518,
+              "title": "fix(agent): resolve a fallback venue and add an F36 verification set to the chat probe",
+              "mergedAt": "2026-11-29T01:45:12.000Z",
+              "mergeCommit": "40693f935e9d0583ba047b5a391ef632ccb50ca3",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9471,
+          "title": "fix(agent): es-MX chat replies show ISO dates and 24-hour times",
+          "prs": [
+            {
+              "number": 9500,
+              "title": "fix(agent): ask for 12-hour times in chat replies (mbe-feature-drain #9471)",
+              "mergedAt": "2026-11-24T07:41:53.000Z",
+              "mergeCommit": "a7574c532f35311c53f1c54ac3b6436b35de6958",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9472,
+          "title": "fix(gen): sort ReservationList rows by date in multi-date chat replies",
+          "prs": [
+            {
+              "number": 9498,
+              "title": "fix(gen): sort ReservationList rows by date in multi-date chat replies (mbe-feature-drain #9472)",
+              "mergedAt": "2026-11-24T06:47:42.000Z",
+              "mergeCommit": "961b7b5414b535b30c83c005894a39f819835195",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9473,
+          "title": "spike(hospitality): run the onboarding kill test against production and record the decision",
+          "prs": [
+            {
+              "number": 11180,
+              "title": "docs(hospitality): record the onboarding kill-test result (pass, 1 of 10)",
+              "mergedAt": "2026-12-07T03:27:00.000Z",
+              "mergeCommit": "b68ca9960d2335397c62f21d6a0507f89315268c",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9474,
+          "title": "feat(hospitality): chat beside the current step's form on the onboarding route",
+          "prs": [
+            {
+              "number": 9535,
+              "title": "feat(hospitality): chat beside the onboarding form, filling it by typed patches (#9474)",
+              "mergedAt": "2026-11-24T21:22:36.000Z",
+              "mergeCommit": "412ad4ec91cb4a0a9faf400b62ea3e094cb28731",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9475,
+          "title": "feat(hospitality): typed onboarding patches for hours, floor plan and the remaining steps",
+          "prs": [
+            {
+              "number": 9554,
+              "title": "feat(hospitality): typed onboarding patches for hours and floor plan, server enum narrowing",
+              "mergedAt": "2026-11-24T22:45:47.000Z",
+              "mergeCommit": "c2a97ae8f98a1344a2e0832b2a3a289afcb4bd1f",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9476,
+          "title": "feat(agent): per-onboarding cost ceiling and cost-per-completed-onboarding report",
+          "prs": [
+            {
+              "number": 9532,
+              "title": "feat(agent): chat-first onboarding route with patch tool and per-onboarding cost ceiling (#9473, #9476)",
+              "mergedAt": "2026-11-24T19:12:13.000Z",
+              "mergeCommit": "0da8bf93136fca1b3d6bf2256fc0f7da48573e3e",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9477,
+          "title": "feat(agent): service hours, special hours and repeating closures from chat",
+          "prs": [
+            {
+              "number": 9533,
+              "title": "feat(agent): change service hours, special hours and repeating closures from chat (#9477)",
+              "mergedAt": "2026-11-24T18:36:48.000Z",
+              "mergeCommit": "82746bb3ec1e02738a5b3d3268c0e7fed68a8d4a",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9478,
+          "title": "feat(agent): create and reorder menus from chat",
+          "prs": [
+            {
+              "number": 9550,
+              "title": "feat(agent): create and reorder menus from chat",
+              "mergedAt": "2026-11-24T21:34:02.000Z",
+              "mergeCommit": "6b4540f4f9460316e07443eb72600ab9772dcfbb",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9479,
+          "title": "feat(agent): booking and table pauses, and venue settings, from chat",
+          "prs": [
+            {
+              "number": 9553,
+              "title": "feat(agent): booking and table pauses, and venue settings, from chat",
+              "mergedAt": "2026-11-24T22:37:21.000Z",
+              "mergeCommit": "5a31fedfd3f1cfa21f105ee199e28fe8687d1b6d",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9480,
+          "title": "feat(agent): read-only deposit status in chat",
+          "prs": [
+            {
+              "number": 9557,
+              "title": "feat(agent): read-only deposit status in chat",
+              "mergedAt": "2026-11-24T23:10:47.000Z",
+              "mergeCommit": "72e3e93909e3eda2227290335686332f89857dc6",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9481,
+          "title": "test(agent): post-deploy live chat probe",
+          "prs": [
+            {
+              "number": 9559,
+              "title": "feat(agent): daily live chat probe",
+              "mergedAt": "2026-11-24T23:17:50.000Z",
+              "mergeCommit": "d01f71126dd9a89cdbf4c1110bc348cc26efa7f2",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9482,
+          "title": "feat(reservations): end-of-service summary (covers, table turns, no-shows)",
+          "prs": [
+            {
+              "number": 9531,
+              "title": "feat(reservations): end-of-service summary endpoint (#9482)",
+              "mergedAt": "2026-11-24T18:27:52.000Z",
+              "mergeCommit": "367a3ce4ac2739a2428897a1807c52bd0a22c569",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9483,
+          "title": "feat(hospitality): closing summary screen and a \"how did tonight go\" chat tool",
+          "prs": [
+            {
+              "number": 9537,
+              "title": "feat(hospitality): the night in numbers, on screen and in chat (#9483)",
+              "mergedAt": "2026-11-24T20:27:04.000Z",
+              "mergeCommit": "d9f5be8d26036e47a41bdf3b792f504b2ff94ee4",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9484,
+          "title": "feat(reservations): record PII-free no-slot availability searches",
+          "prs": [
+            {
+              "number": 9555,
+              "title": "feat(reservations): record PII-free no-slot availability searches",
+              "mergedAt": "2026-11-24T22:41:01.000Z",
+              "mergeCommit": "5a24975e0f65a20793f303ffc3144f91ec7ff302",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9485,
+          "title": "feat(hospitality): turned-away heatmap on the dashboard",
+          "prs": [
+            {
+              "number": 9560,
+              "title": "feat(hospitality): turned-away heatmap on the dashboard (#9485)",
+              "mergedAt": "2026-11-25T00:38:44.000Z",
+              "mergeCommit": "47cdf4a80ffdbf2fae5381b246d0b9dce7cb4374",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9486,
+          "title": "feat(hospitality): \"add a seating at X\" what-if on the Lost Demand Ledger",
+          "prs": [
+            {
+              "number": 9575,
+              "title": "feat(hospitality): add-a-seating what-if on the Lost Demand Ledger",
+              "mergedAt": "2026-11-25T01:48:48.000Z",
+              "mergeCommit": "2378fa185dcf17f25d7a8cf5ba4d5abf5df6df6d",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9490,
+          "title": "feat(agent): night-replay eval harness for Autopilot suggestions",
+          "prs": [
+            {
+              "number": 9567,
+              "title": "feat(agent): night-replay eval harness for Autopilot suggestions",
+              "mergedAt": "2026-11-24T23:54:28.000Z",
+              "mergeCommit": "99e9584e184941de813c3ff87df490e07ec571a9",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9491,
+          "title": "feat(agent): proposal engine for reseats and waitlist offers",
+          "prs": [
+            {
+              "number": 9570,
+              "title": "feat(agent): proposal engine for reseats and waitlist offers",
+              "mergedAt": "2026-11-25T01:08:47.000Z",
+              "mergeCommit": "892038e014700ed8613804b8186c36457bd1c244",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9492,
+          "title": "feat(hospitality): Autopilot side panel with ghost blocks on the tape chart",
+          "prs": [
+            {
+              "number": 9579,
+              "title": "feat(hospitality): Autopilot side panel with ghost blocks on the Timeline",
+              "mergedAt": "2026-11-25T02:46:23.000Z",
+              "mergeCommit": "72ccb13d81b06c36df3f9a329fb2fa6388303402",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 9493,
+          "title": "feat(hospitality): one-tap approve for an Autopilot move",
+          "prs": [
+            {
+              "number": 9589,
+              "title": "feat(hospitality): one-tap approve for an Autopilot move",
+              "mergedAt": "2026-11-25T03:54:27.000Z",
+              "mergeCommit": "bddd031fa9eb42fbefcde8335c1b824a2c098c85",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "marketing-seo-0-63-root-cause-11164",
+      "title": "Marketing SEO 0.63 root cause",
+      "trackingIssue": 11164,
+      "proposalIssue": 10828,
+      "proposalEvidence": "`.metrics-data/lighthouse.jsonl`'s last three weekly collections show a persistent SEO\nscore split that nothing has addressed: on 2026-11-16, 2026-11-23 and 2026-11-30,\n`/index.html` scores SEO 1.0 (0.9 once) while every other collected route —\n`/acmm.html`, `/ai-health.html`, `/metrics.html`, `/shipped.html` — scores exactly **0.63**,\nunchanged across all three weeks. These are precisely the pages PRODUCT.md calls out by\nname as the site's proof of self-improvement. The Lighthouse panel that would have made this\nvisible only shipped this week (#10348/#9656, merged 2026-11-28), so this is the first\nmorning run able to see the gap as a feature-shaped signal rather than a buried metrics row.",
+      "proposedAt": "2026-12-01T17:12:54.000Z",
+      "firstMergedAt": "2026-12-07T01:44:39.000Z",
+      "lastMergedAt": "2026-12-07T01:44:39.000Z",
+      "wallClockHours": 128.5,
+      "liveUrl": "/",
+      "children": [
+        {
+          "issue": 11161,
+          "title": "[Feature] Marketing SEO 0.63 root cause [1/3]: find the failing Lighthouse audits",
+          "prs": [
+            {
+              "number": 11166,
+              "title": "fix(marketing): redirect /<page>.html so prerendered pages are not noindexed (mbe-feature-drain #11161)",
+              "mergedAt": "2026-12-07T01:44:39.000Z",
+              "mergeCommit": "7ab35a121f35086488a361327866928a8bf38c51",
+              "reviewVerdict": null,
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "chat-resources-as-generative-ui-11022",
       "title": "chat resources as generative UI",
@@ -344,6 +750,62 @@
               "title": "feat(hospitality): Explain this day, the availability rules and result for every time on a date",
               "mergedAt": "2026-11-28T05:02:54.000Z",
               "mergeCommit": "17edd6d35ae8b679d84b08600a500effdb4dd070",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "tracking-cut-ci-wall-time-from-45-min-to-under-15-min-10009",
+      "title": "Tracking: cut CI wall time from ~45 min to under 15 min",
+      "trackingIssue": 10009,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-11-27T23:18:05.000Z",
+      "lastMergedAt": "2026-11-27T23:18:36.000Z",
+      "wallClockHours": 1.4,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 10010,
+          "title": "ci: merge the sub-minute ci.yml jobs into 2-3 jobs and run container scans only when Dockerfiles change",
+          "prs": [
+            {
+              "number": 10028,
+              "title": "ci: merge sub-minute ci.yml jobs and gate container scans on Dockerfile changes",
+              "mergedAt": "2026-11-27T23:18:16.000Z",
+              "mergeCommit": "12dcfce0cbde449e813a476739c416d269557fb2",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 10011,
+          "title": "ci: fold the per-PR bookkeeping workflows and narrow their triggers",
+          "prs": [
+            {
+              "number": 10023,
+              "title": "ci: fold per-PR bookkeeping workflows and narrow their triggers",
+              "mergedAt": "2026-11-27T23:18:05.000Z",
+              "mergeCommit": "7599a3bac0bf863fba1a6fb5ac3630fcb581ede7",
+              "reviewVerdict": "pass",
+              "ciGate": "failure"
+            }
+          ]
+        },
+        {
+          "issue": 10018,
+          "title": "docs(adr): ADR-036, PR CI reaches CI Gate in under 15 min at p90, with an automated check",
+          "prs": [
+            {
+              "number": 10039,
+              "title": "docs(adr): ADR-036 PR CI under 15 min at p90, with an automated check",
+              "mergedAt": "2026-11-27T23:18:36.000Z",
+              "mergeCommit": "4321b178fe9928682c4981b637844045a360025f",
               "reviewVerdict": "pass",
               "ciGate": "success"
             }
