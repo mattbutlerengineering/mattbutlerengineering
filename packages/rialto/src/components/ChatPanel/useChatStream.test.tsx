@@ -1040,6 +1040,31 @@ describe("useChatStream", () => {
       expect(again.result.current.messages[1]?.note).toBe("Cancelled. Nothing was changed.");
     });
 
+    it("keeps the pending mark when a second chat mounts beside the one holding the card", async () => {
+      vi.mocked(streamNDJSON).mockReturnValueOnce(
+        mockStream([
+          { type: "text", content: "Seat Lee at lml?" },
+          {
+            type: "action_request",
+            actionId: "call-s",
+            toolName: "seat_walk_in",
+            toolInput: { partySize: 2 },
+          },
+        ])
+      );
+      const drawer = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await drawer.result.current.send("seat Lee");
+      });
+      const page = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      expect(page.result.current.messages[1]?.note).toBeUndefined();
+      page.unmount();
+      drawer.unmount();
+
+      const reloaded = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      expect(reloaded.result.current.messages[1]?.note).toBe("Cancelled. Nothing was changed.");
+    });
+
     it("reset starts an empty conversation with a new id, here and in storage", async () => {
       vi.mocked(streamNDJSON)
         .mockReturnValueOnce(mockStream([{ type: "text", content: "Two bookings." }]))

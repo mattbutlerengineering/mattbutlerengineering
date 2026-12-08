@@ -196,6 +196,7 @@ export function useChatStream({
   const syncedRef = useRef<ChatMessage[] | null>(
     reloadedPending ? null : (stored?.messages ?? null)
   );
+  const ownsPendingRef = useRef(false);
   const syncedPendingRef = useRef(reloadedPending ? "" : (stored?.pending ?? []).join());
 
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -239,6 +240,9 @@ export function useChatStream({
     const pending = [...new Set(entries.map((e) => e.at))].filter((at) => at < settled.length);
     const pendingKey = pending.join();
     const messagesChanged = messages !== syncedRef.current;
+    // A chat that has held no proposal leaves the marks to the chat that does.
+    if (entries.length > 0) ownsPendingRef.current = true;
+    if (!ownsPendingRef.current && !messagesChanged) return;
     if (!messagesChanged && pendingKey === syncedPendingRef.current) return;
     syncedRef.current = messages;
     syncedPendingRef.current = pendingKey;
