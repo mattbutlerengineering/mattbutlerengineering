@@ -6,6 +6,7 @@ import { reportHandledError } from "@mbe/sentry/react";
 import { Button, ChatPanel, Text } from "@mattbutlerengineering/rialto";
 import { useMotionPreset } from "@mattbutlerengineering/rialto/providers";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { useDescribeChatTool } from "../../constants/chatToolLabel.js";
 import { applyFormPatch } from "./apply-form-patch.js";
 import type { FormChatAdapter } from "./form-chat-adapter.js";
 import { createFormChatStream, type RejectedOutcome } from "./form-chat-stream.js";
@@ -113,6 +114,7 @@ export function FormChatPanel({
   notice,
 }: FormChatPanelProps) {
   const { t, i18n } = useTranslation();
+  const describeTool = useDescribeChatTool();
   // The venue's IANA time zone, so "Friday at 7" is read on the venue's clock. Read here, not
   // passed in, so no form can leave it out; empty until a venue is selected.
   const { timeZone } = useVenueFormat();
@@ -209,6 +211,7 @@ export function FormChatPanel({
           getAccessToken={getAccessToken}
           requestContext={requestContext}
           suggestions={suggestions}
+          describeTool={describeTool}
         />
       </div>
       {notice && (

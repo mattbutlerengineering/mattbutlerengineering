@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@mbe/auth/react";
+import { useDescribeChatTool } from "../../constants/chatToolLabel.js";
 import { streamNDJSON } from "@mbe/api-client/streaming";
 import { reportHandledError } from "@mbe/sentry/react";
 import { Button, ChatPanel, Text } from "@mattbutlerengineering/rialto";
@@ -89,6 +90,7 @@ export function OnboardingChat({
   filled,
 }: OnboardingChatProps) {
   const { t, i18n } = useTranslation();
+  const describeTool = useDescribeChatTool();
   const { accessToken } = useAuth();
   const { reduced } = useMotionPreset();
 
@@ -139,6 +141,7 @@ export function OnboardingChat({
           getAccessToken={getAccessToken}
           requestContext={requestContext}
           suggestions={suggestions}
+          describeTool={describeTool}
         />
       </div>
       {filled.length > 0 && (

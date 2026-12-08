@@ -1,0 +1,115 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, it, expect } from "vitest";
+import { ChatPanel } from "./ChatPanel";
+import type { ChatStreamFn } from "./useChatStream.js";
+
+/** A reply the test feeds one line at a time. */
+function manualStream() {
+  let push: (line: unknown) => void = () => {};
+  const stream: ChatStreamFn = async function* () {
+    for (;;) {
+      yield await new Promise<unknown>((resolve) => {
+        push = resolve;
+      });
+    }
+  };
+  const text = (content: string) => act(async () => push({ type: "text", content }));
+  return { stream, text };
+}
+
+/** jsdom has no layout: give the log a height and record where it is scrolled to. */
+function fakeLayout(log: HTMLElement) {
+  const box = { scrollTop: 0, scrollHeight: 1000, clientHeight: 200 };
+  Object.defineProperties(log, {
+    scrollTop: { get: () => box.scrollTop },
+    scrollHeight: { get: () => box.scrollHeight },
+    clientHeight: { get: () => box.clientHeight },
+    scrollTo: {
+      value: ({ top }: { top: number }) => {
+        box.scrollTop = Math.min(top, box.scrollHeight - box.clientHeight);
+        // A browser reports its own scrolls too.
+        log.dispatchEvent(new Event("scroll"));
+      },
+    },
+  });
+  const userScrollsTo = (top: number) => {
+    box.scrollTop = top;
+    fireEvent.scroll(log);
+  };
+  return { box, userScrollsTo };
+}
+
+async function startReply() {
+  const user = userEvent.setup();
+  const { stream, text } = manualStream();
+  render(
+    <ChatPanel
+      standalone
+      onClose={() => {}}
+      api="/api/gen/agent"
+      stream={stream}
+      domainContext={{ schemas: [] }}
+      getAccessToken={() => "token"}
+    />
+  );
+  const layout = fakeLayout(screen.getByRole("log"));
+  const input = screen.getByRole("textbox", { name: /chat input/i });
+  await user.type(input, "Who is in tonight?{Enter}");
+  await text("Tonight: ");
+  return { user, input, text, ...layout };
+}
+
+describe("ChatPanel log scrolling (#11440)", () => {
+  it("follows the reply while the log is at the bottom", async () => {
+    const { box, text } = await startReply();
+    box.scrollHeight = 1400;
+    await text("Ines at 7. ");
+    expect(box.scrollTop).toBe(1200);
+  });
+
+  it("stays where staff scrolled to while the reply keeps streaming", async () => {
+    const { box, text, userScrollsTo } = await startReply();
+    userScrollsTo(0);
+    box.scrollHeight = 1400;
+    await text("Ines at 7. ");
+    expect(box.scrollTop).toBe(0);
+  });
+
+  // A real browser delivers the wheel before the scroll it causes, so the next chunk can land
+  // in between and pull the log back before it has moved.
+  it("stops following as soon as the wheel turns up, before the log has moved", async () => {
+    const { box, text } = await startReply();
+    fireEvent.wheel(screen.getByRole("log"), { deltaY: -100 });
+    box.scrollHeight = 1400;
+    await text("Ines at 7. ");
+    expect(box.scrollTop).toBe(800);
+  });
+
+  // The same gap on the way back: more text lands while the log is still travelling to what
+  // was its end, so it never measures as being there.
+  it("follows again as soon as the wheel asks to go past the end", async () => {
+    const { box, text, userScrollsTo } = await startReply();
+    userScrollsTo(0);
+    fireEvent.wheel(screen.getByRole("log"), { deltaY: 5000 });
+    box.scrollHeight = 1400;
+    await text("Ines at 7. ");
+    expect(box.scrollTop).toBe(1200);
+  });
+
+  it("follows again once staff scroll back to the bottom", async () => {
+    const { box, text, userScrollsTo } = await startReply();
+    userScrollsTo(0);
+    userScrollsTo(800);
+    box.scrollHeight = 1400;
+    await text("Ines at 7. ");
+    expect(box.scrollTop).toBe(1200);
+  });
+
+  it("follows again when staff send another message", async () => {
+    const { user, input, box, userScrollsTo } = await startReply();
+    userScrollsTo(0);
+    await user.type(input, "And tomorrow?{Enter}");
+    expect(box.scrollTop).toBe(800);
+  });
+});

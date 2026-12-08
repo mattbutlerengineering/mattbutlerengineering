@@ -165,6 +165,7 @@ export function DashboardSidebar({
   const currentFor = (item: NavItem, active: boolean): "page" | "true" | undefined =>
     !active ? undefined : subnav && item.id === subnavHost ? "true" : "page";
   const sidebarRef = useRef<HTMLElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
 
   // Persist collapsed state
   useEffect(() => {
@@ -192,6 +193,7 @@ export function DashboardSidebar({
     const panel = sidebarRef.current;
     if (!panel) return undefined;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    openerRef.current = opener;
     const focusable = (): HTMLElement[] =>
       Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
     focusable()[0]?.focus();
@@ -244,10 +246,13 @@ export function DashboardSidebar({
 
   const handleItemClick = useCallback(
     (action: NavAction) => {
+      // What the action opens returns focus to whatever holds it now, and the drawer's items
+      // are about to be hidden.
+      if (isMobileOpen) openerRef.current?.focus();
       onAction(action);
       onMobileClose?.();
     },
-    [onAction, onMobileClose]
+    [isMobileOpen, onAction, onMobileClose]
   );
 
   // The longest item path that holds the active path: when one item's path holds another's, only

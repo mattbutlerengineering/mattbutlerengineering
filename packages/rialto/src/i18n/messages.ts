@@ -255,8 +255,8 @@ export interface RialtoMessages {
   readonly no: string;
   /** ChatPanel drawer title. */
   readonly chat: string;
-  /** ChatPanel tool denial, rendered after the bold tool name. */
-  readonly toolBlocked: (reason: string) => string;
+  /** ChatPanel tool denial: what was refused (from `describeTool`) and what to do instead. */
+  readonly toolBlocked: (action: string) => string;
   /** TapeChart list-row fallback name when a reservation has no guest. */
   readonly reservation: string;
   /** TapeChart list-row date span, e.g. "Mon, Jan 5 to Wed, Jan 7". */
@@ -429,7 +429,7 @@ export const enUS: RialtoMessages = {
   yes: "Yes",
   no: "No",
   chat: "Chat",
-  toolBlocked: (reason) => `was blocked: ${reason}`,
+  toolBlocked: (action) => `${action}: chat is not allowed to do this. Use its page instead.`,
   reservation: "Reservation",
   dateSpan: (start, end) => `${start} to ${end}`,
   selectPlaceholder: "Select…",

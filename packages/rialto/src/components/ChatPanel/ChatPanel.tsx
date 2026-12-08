@@ -6,6 +6,7 @@ import {
   useEffect,
   useRef,
   type KeyboardEvent,
+  type WheelEvent,
   type ReactNode,
 } from "react";
 import { MessageMarkdown } from "./MessageMarkdown.js";
@@ -16,6 +17,7 @@ import { useChatStream, type ChatStreamFn } from "./useChatStream.js";
 import type { DomainContext } from "./types.js";
 import type { ChatMessageElement, PendingAction } from "./useChatStream.js";
 import { sanitizeElementProps } from "./sanitize.js";
+import { noteText } from "./noteText.js";
 import styles from "./ChatPanel.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
@@ -90,6 +92,9 @@ export interface ActionDescription {
   details: ReadonlyArray<{ label: string; value: string }>;
 }
 
+/** How close to the end of the log still counts as reading along. */
+const FOLLOW_SLACK_PX = 24;
+
 function sentenceCase(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -117,6 +122,11 @@ export interface ChatPanelProps {
   domainContext: DomainContext;
   getAccessToken: () => string | null | Promise<string | null>;
   standalone?: boolean;
+  /**
+   * Starts a `standalone` panel with focus in the composer. Leave off where the
+   * panel sits beside a form. The drawer always focuses the composer when it opens.
+   */
+  focusOnMount?: boolean;
   /**
    * Whether the drawer shows. Closing it this way (rather than hiding or
    * unmounting the panel) releases the focus trap and scroll lock while the
@@ -156,6 +166,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     domainContext,
     getAccessToken,
     standalone,
+    focusOnMount,
     open = true,
     registry,
     requestContext,
@@ -167,7 +178,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   },
   ref
 ) {
-  const { messages: t } = useRialtoLocale();
+  const { messages: t, locale } = useRialtoLocale();
   const [inputValue, setInputValue] = useState("");
   // A queued message that was not sent goes back above anything typed since.
   const handleQueueReturned = useCallback((content: string) => {
@@ -207,10 +218,37 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const messagesRef = useRef<HTMLDivElement>(null);
   const { reduced } = useMotionPreset();
 
+  // The log follows the reply only while staff are at its end: scrolling up to read stops that.
+  const followingRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
+  const handleScroll = useCallback(() => {
+    const log = messagesRef.current;
+    if (!log) return;
+    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < FOLLOW_SLACK_PX;
+    // Only an upward move stops following: a smooth scroll to the end passes through the middle.
+    if (atEnd || log.scrollTop < lastScrollTopRef.current) followingRef.current = atEnd;
+    lastScrollTopRef.current = log.scrollTop;
+  }, []);
+  // The wheel arrives before the scroll it causes, and a streaming reply moves the end in
+  // between: go by where the wheel is heading.
+  const handleWheel = useCallback((e: WheelEvent<HTMLDivElement>) => {
+    const log = e.currentTarget;
+    const toEnd = log.scrollHeight - log.scrollTop - log.clientHeight;
+    if (e.deltaY < 0 && log.scrollTop > 0) followingRef.current = false;
+    else if (e.deltaY > 0 && toEnd - e.deltaY < FOLLOW_SLACK_PX) followingRef.current = true;
+  }, []);
+  // A reopened drawer starts at the end again.
+  useEffect(() => {
+    followingRef.current = true;
+  }, [open]);
+
   // Keep the newest message in view as replies stream in.
   useEffect(() => {
+    if (!followingRef.current) return;
     const log = messagesRef.current;
-    log?.scrollTo?.({ top: log.scrollHeight, behavior: reduced ? "auto" : "smooth" });
+    // A smooth scroll per chunk would keep overriding the reader's own scrolling.
+    const behavior = reduced || isStreaming ? "auto" : "smooth";
+    log?.scrollTo?.({ top: log.scrollHeight, behavior });
   }, [
     messages,
     activeTool,
@@ -220,24 +258,39 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     queued,
     error,
     reduced,
+    isStreaming,
     open,
   ]);
+
+  // The drawer has its own h2 title; a standalone panel sits straight under the page's h1.
+  const cardHeadingLevel = standalone ? 2 : 3;
 
   const awaitingReply = isStreaming && !activeTool && messages.at(-1)?.role !== "assistant";
   const showSuggestions = messages.length === 0 && !isStreaming && (suggestions?.length ?? 0) > 0;
 
+  // The button that was used unmounts or is disabled, which would drop focus to the page.
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const focusComposer = useCallback(() => inputRef.current?.focus(), []);
+  // Runs after the drawer's own focus trap, so the composer wins over the first suggestion.
+  useEffect(() => {
+    if (standalone ? focusOnMount : open) focusComposer();
+  }, [standalone, focusOnMount, open, focusComposer]);
+
   const handleSubmit = useCallback(() => {
     const trimmed = inputValue.trim();
     if (!trimmed) return;
+    focusComposer();
     setInputValue("");
+    followingRef.current = true;
     // Mid-stream, send() queues the message until the reply in flight finishes.
     void send(trimmed);
-  }, [inputValue, send]);
+  }, [inputValue, send, focusComposer]);
 
   const handleNewChat = useCallback(() => {
     setProposalEdits({});
     reset();
-  }, [reset]);
+    focusComposer();
+  }, [reset, focusComposer]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -263,7 +316,18 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           </button>
         </div>
       )}
-      <div ref={messagesRef} className={styles.messages} role="log" aria-live="polite">
+      <div
+        ref={messagesRef}
+        className={styles.messages}
+        role="log"
+        aria-live="polite"
+        aria-label={t.chat}
+        // A long reply must be scrollable from the keyboard (axe scrollable-region-focusable).
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+        onScroll={handleScroll}
+        onWheel={handleWheel}
+      >
         {showSuggestions && (
           <div className={styles.suggestions} role="group" aria-label={t.chatSuggestions}>
             {suggestions!.map((suggestion) => (
@@ -271,7 +335,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                 key={suggestion}
                 type="button"
                 className={styles.suggestion}
-                onClick={() => send(suggestion)}
+                onClick={() => {
+                  followingRef.current = true;
+                  focusComposer();
+                  void send(suggestion);
+                }}
               >
                 {suggestion}
               </button>
@@ -289,7 +357,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                 ) : (
                   <span className={styles.messageText}>{msg.content}</span>
                 ))}
-              {msg.note && <span className={styles.messageNote}>{msg.note}</span>}
+              {msg.note && <span className={styles.messageNote}>{noteText(msg.note, locale)}</span>}
               {msg.elements && msg.elements.length > 0 && (
                 <div className={styles.elements} data-testid="chat-elements">
                   {renderElements(msg.elements, registry)}
@@ -299,6 +367,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             {msg.cards?.map((card) => (
               <div key={card.cardId} className={styles.card}>
                 <ResourceCard
+                  headingLevel={cardHeadingLevel}
                   title={card.title}
                   fields={card.fields}
                   icon={resourceIcon?.({
@@ -315,6 +384,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               .map(({ action }) => (
                 <div key={action.actionId} className={styles.card}>
                   <ResourceCard
+                    headingLevel={cardHeadingLevel}
                     title={describeAction(action).title}
                     fields={action.fields}
                     icon={resourceIcon?.(action)}
@@ -326,6 +396,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         {proposals.map(({ action, formError }) => (
           <div key={action.actionId} className={styles.card}>
             <ProposalCard
+              headingLevel={cardHeadingLevel}
               title={describeAction(action).title}
               fields={action.fields ?? []}
               icon={resourceIcon?.(action)}
@@ -337,8 +408,14 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               }
               // `pending` rises in this click (confirmAction sets it before awaiting) and falls
               // when the reply ends, which re-arms Confirm even after an identical failure.
-              onConfirm={(values) => void confirmAction(action.actionId, values)}
-              onCancel={() => cancelAction(action.actionId)}
+              onConfirm={(values) => {
+                focusComposer();
+                void confirmAction(action.actionId, values);
+              }}
+              onCancel={() => {
+                focusComposer();
+                cancelAction(action.actionId);
+              }}
             />
           </div>
         ))}
@@ -364,7 +441,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         {permissionDenials.map((denial, i) => (
           <div key={i} className={styles.assistantMessage} role="alert">
             <span className={styles.messageText}>
-              <strong>{denial.toolName}</strong> {t.toolBlocked(denial.reason)}
+              {/* The server's reason is for logs: it can name tools and internals. */}
+              {t.toolBlocked(sentenceCase(describeTool(denial.toolName)))}
             </span>
           </div>
         ))}
@@ -372,7 +450,15 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           <div className={styles.assistantMessage} role="alert">
             <span className={styles.messageText}>{error.message}</span>
             <div className={styles.confirmActions}>
-              <button className={styles.confirmButton} onClick={retry} aria-label={t.tryAgain}>
+              <button
+                className={styles.confirmButton}
+                onClick={() => {
+                  followingRef.current = true;
+                  focusComposer();
+                  void retry();
+                }}
+                aria-label={t.tryAgain}
+              >
                 {t.tryAgain}
               </button>
             </div>
@@ -399,7 +485,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           <div className={styles.confirmActions}>
             <button
               className={styles.confirmButton}
-              onClick={() => void confirmAction()}
+              onClick={() => {
+                focusComposer();
+                void confirmAction();
+              }}
               // Confirming now would abort the write or reply in flight.
               disabled={isStreaming}
               aria-label={t.confirmAction}
@@ -408,7 +497,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             </button>
             <button
               className={styles.cancelButton}
-              onClick={() => cancelAction()}
+              onClick={() => {
+                focusComposer();
+                cancelAction();
+              }}
               aria-label={t.cancelAction}
             >
               {t.cancel}
@@ -417,17 +509,27 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         </div>
       )}
       <div className={styles.inputBar}>
-        <textarea
-          className={styles.input}
-          aria-label={t.chatInput}
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={t.chatPlaceholder}
-          rows={1}
-        />
+        <div className={styles.composer} data-sizer={inputValue || t.chatPlaceholder}>
+          <textarea
+            ref={inputRef}
+            className={styles.input}
+            aria-label={t.chatInput}
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={t.chatPlaceholder}
+            rows={1}
+          />
+        </div>
         {isStreaming ? (
-          <button className={styles.sendButton} onClick={stop} aria-label={t.stop}>
+          <button
+            className={styles.sendButton}
+            onClick={() => {
+              focusComposer();
+              stop();
+            }}
+            aria-label={t.stop}
+          >
             {t.stop}
           </button>
         ) : (

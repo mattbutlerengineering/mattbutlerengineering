@@ -85,16 +85,20 @@ function dateParts(iso: string): [number, number, number] | null {
 }
 
 /** Formats in UTC from the date parts so the browser time zone never shifts the day. */
-function formatDate(iso: string, locale: string): string {
+export function formatDate(
+  iso: string,
+  locale: string,
+  dateStyle: "long" | "medium" = "long"
+): string {
   const parts = dateParts(iso);
   if (!parts) return iso;
   const [y, mo, d] = parts;
-  return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(
+  return new Intl.DateTimeFormat(locale, { dateStyle, timeZone: "UTC" }).format(
     new Date(Date.UTC(y, mo - 1, d))
   );
 }
 
-function formatTime(hhmm: string, locale: string): string {
+export function formatTime(hhmm: string, locale: string): string {
   const m = /^(\d{2}):(\d{2})/.exec(hhmm);
   if (!m) return hhmm;
   return new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: "UTC" }).format(

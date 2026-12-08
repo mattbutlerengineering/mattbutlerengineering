@@ -21,6 +21,11 @@
   padding: var(--rialto-space-md);
 }
 
+.messages:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
 /* The person's message: a lifted chip, set apart by shadow rather than a border. */
 .userMessage {
   align-self: flex-end;
@@ -238,7 +243,7 @@
 
 .confirmButton {
   background: var(--rialto-accent);
-  color: var(--rialto-surface);
+  color: var(--rialto-text-on-accent);
   border: none;
   border-radius: var(--rialto-radius-default);
   padding: var(--rialto-space-xs) var(--rialto-space-md);
@@ -271,16 +276,42 @@
   padding: var(--rialto-space-sm) var(--rialto-space-md) var(--rialto-space-md);
 }
 
-.input {
+/* The composer grows with its text: a hidden copy of the text shares the textarea's cell, so the
+   cell is as tall as the copy and the textarea stretches to it. */
+.composer {
   flex: 1;
-  resize: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+}
+
+.composer::after {
+  content: attr(data-sizer) " ";
+  white-space: pre-wrap;
+  visibility: hidden;
+  overflow: hidden;
+}
+
+/* Both must wrap the same way. 16px type: iOS zooms the page on focus below that. */
+.input,
+.composer::after {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+  max-block-size: 30vh;
+  box-sizing: border-box;
   border: 1px solid var(--rialto-border);
   border-radius: var(--rialto-radius-default);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
+  font-family: var(--rialto-font-sans);
+  font-size: var(--rialto-text-base);
+  line-height: var(--rialto-leading-normal);
+  overflow-wrap: anywhere;
+}
+
+.input {
+  resize: none;
   background: var(--rialto-surface);
   color: var(--rialto-text-primary);
-  font-family: var(--rialto-font-sans);
-  font-size: var(--rialto-text-sm);
 }
 
 .input:focus {
@@ -291,7 +322,7 @@
 
 .sendButton {
   background: var(--rialto-accent);
-  color: var(--rialto-surface);
+  color: var(--rialto-text-on-accent);
   border: none;
   border-radius: var(--rialto-radius-default);
   padding: var(--rialto-space-xs) var(--rialto-space-md);

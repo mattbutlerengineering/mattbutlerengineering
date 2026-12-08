@@ -101,7 +101,7 @@ export const esMX: RialtoMessages = {
   yes: "Sí",
   no: "No",
   chat: "Conversación",
-  toolBlocked: (reason) => `fue bloqueado: ${reason}`,
+  toolBlocked: (action) => `${action}: no se permite en el chat. Usa su página.`,
   reservation: "Reservación",
   dateSpan: (start, end) => `${start} al ${end}`,
   selectPlaceholder: "Seleccionar…",

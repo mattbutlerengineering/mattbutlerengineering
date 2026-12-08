@@ -9,17 +9,19 @@ export interface ResourceCardProps {
   fields: readonly FieldDescriptor[];
   /** Resource sticker shown beside the title. */
   icon?: ReactNode;
+  /** The title's heading level, to follow the page's outline. Default 3. */
+  headingLevel?: 2 | 3;
 }
 
 /** A saved or looked-up resource in chat: its fields, read-only. */
 export const ResourceCard = forwardRef<HTMLElement, ResourceCardProps>(function ResourceCard(
-  { title, fields, icon },
+  { title, fields, icon, headingLevel },
   ref
 ) {
   const titleId = useId();
   return (
     <section ref={ref} className={styles.card} aria-labelledby={titleId}>
-      <CardHeader titleId={titleId} title={title} icon={icon} />
+      <CardHeader titleId={titleId} title={title} icon={icon} headingLevel={headingLevel} />
       {fields.length > 0 && (
         <dl className={styles.fields}>
           {fields.map((descriptor) => (

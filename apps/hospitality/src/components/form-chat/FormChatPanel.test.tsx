@@ -114,6 +114,17 @@ describe("Fill with chat toggle", () => {
 });
 
 describe("FormChatPanel", () => {
+  it("words a refused tool without its name (#11444)", async () => {
+    streamNDJSON.mockImplementation(() =>
+      linesOf({ type: "permission_denied", toolName: "cancel_reservation", reason: "no" })
+    );
+    render(<Host />);
+    fireEvent.click(toggle());
+    await send("cancel it");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).not.toMatch(/cancel.reservation/i);
+  });
+
   it("sends the form's draft as it is at send time, hand edits included", async () => {
     render(<Host />);
     fireEvent.click(toggle());

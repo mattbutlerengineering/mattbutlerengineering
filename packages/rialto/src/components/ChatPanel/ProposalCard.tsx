@@ -14,6 +14,8 @@ export interface ProposalCardProps {
   onCancel: () => void;
   /** Resource sticker shown beside the title. */
   icon?: ReactNode;
+  /** The title's heading level, to follow the page's outline. Default 3. */
+  headingLevel?: 2 | 3;
   /** Messages keyed by field. A key matching no field is shown as a form error. */
   errors?: Readonly<Record<string, string>>;
   formError?: string;
@@ -64,6 +66,7 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
     onConfirm,
     onCancel,
     icon,
+    headingLevel,
     errors,
     formError,
     pending = false,
@@ -102,7 +105,7 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
 
   return (
     <section ref={ref} className={styles.card} aria-labelledby={titleId}>
-      <CardHeader titleId={titleId} title={title} icon={icon} />
+      <CardHeader titleId={titleId} title={title} icon={icon} headingLevel={headingLevel} />
       {editable ? (
         <fieldset className={styles.controls} disabled={pending}>
           {fields.map((descriptor) => {
