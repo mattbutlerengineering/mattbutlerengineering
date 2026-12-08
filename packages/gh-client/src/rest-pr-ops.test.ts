@@ -294,4 +294,56 @@ describe("prCreate", () => {
     });
     expect(http.mock.calls[2]![0].url).toContain("/issues/42/labels");
   });
+
+  it("reuses the existing PR instead of throwing when GitHub reports one already exists (#11473)", () => {
+    const http = vi
+      .fn()
+      .mockReturnValueOnce({ status: 200, body: JSON.stringify({ default_branch: "main" }) })
+      .mockReturnValueOnce({
+        status: 422,
+        body: JSON.stringify({
+          message: "Validation Failed",
+          errors: [
+            {
+              resource: "PullRequest",
+              code: "custom",
+              message: "A pull request already exists for owner:chaos/branch.",
+            },
+          ],
+        }),
+      })
+      .mockReturnValueOnce({
+        status: 200,
+        body: JSON.stringify([
+          { number: 42, html_url: "https://github.com/owner/repo/pull/42", state: "open" },
+        ]),
+      })
+      .mockReturnValueOnce({ status: 200, body: "{}" });
+    const exec = vi.fn().mockReturnValue("chaos/branch\n");
+
+    const url = prCreate(
+      makeCtx(http),
+      parseArgs(["--title", "t", "--body", "b", "--label", "chaos-audit"]),
+      { exec }
+    );
+
+    expect(url).toBe("https://github.com/owner/repo/pull/42");
+    expect(http.mock.calls[2]![0].url).toContain("head=owner%3Achaos%2Fbranch");
+    expect(http.mock.calls[3]![0].url).toContain("/issues/42/labels");
+  });
+
+  it("rethrows a 422 that isn't the already-exists shape", () => {
+    const http = vi
+      .fn()
+      .mockReturnValueOnce({ status: 200, body: JSON.stringify({ default_branch: "main" }) })
+      .mockReturnValueOnce({
+        status: 422,
+        body: JSON.stringify({ message: "Validation Failed", errors: [{ message: "No commits" }] }),
+      });
+    const exec = vi.fn().mockReturnValue("chaos/branch\n");
+
+    expect(() =>
+      prCreate(makeCtx(http), parseArgs(["--title", "t", "--body", "b"]), { exec })
+    ).toThrow(/No commits/);
+  });
 });

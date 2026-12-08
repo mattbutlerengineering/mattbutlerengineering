@@ -105,18 +105,40 @@ export interface PrCreateOptions {
   exec?: (cmd: string, args: string[]) => string;
 }
 
+/** GitHub's 422 body for a branch that already has an open PR (no error code of its own). */
+function isAlreadyExistsError(err: unknown): boolean {
+  return err instanceof Error && /A pull request already exists for/i.test(err.message);
+}
+
 export function prCreate(ctx: RestContext, parsed: ParsedArgs, opts: PrCreateOptions = {}): string {
   const labels = flagAll(parsed, "label");
   const head = flag(parsed, "head") ?? currentBranch(opts.exec);
   const base = flag(parsed, "base") ?? resolveDefaultBranch(ctx);
 
-  const { json } = apiRequest(ctx, "POST", pullsPath(ctx), {
-    title: flag(parsed, "title") ?? "",
-    body: flag(parsed, "body") ?? "",
-    head,
-    base,
-  });
-  const created = json as { number: number; html_url: string };
+  let created: { number: number; html_url: string };
+  try {
+    const { json } = apiRequest(ctx, "POST", pullsPath(ctx), {
+      title: flag(parsed, "title") ?? "",
+      body: flag(parsed, "body") ?? "",
+      head,
+      base,
+    });
+    created = json as { number: number; html_url: string };
+  } catch (err) {
+    // A prior run already pushed this branch and opened its PR (e.g. a
+    // retried persist-metrics fire committing a second durable change to
+    // the same day's branch, #11473) — reuse it instead of crashing after
+    // the commit and push already landed.
+    if (!isAlreadyExistsError(err)) throw err;
+    const { json } = apiRequest(
+      ctx,
+      "GET",
+      `${pullsPath(ctx)}?head=${encodeURIComponent(`${ctx.owner}:${head}`)}&state=open`
+    );
+    const match = (json as { number: number; html_url: string }[])[0];
+    if (!match) throw err;
+    created = match;
+  }
 
   if (labels.length > 0) {
     apiRequest(ctx, "POST", `/repos/${ctx.owner}/${ctx.repo}/issues/${created.number}/labels`, {
