@@ -20,16 +20,18 @@ acceptance criteria are met. Chat edits (Milestones 1 to 3) never depend on imag
 import, so they ship before the image half. Items marked **BLOCKED ON OWNER**
 wait for the Owner's answer and must not be started or labelled `ready`.
 
+**Scope narrowed 2026-12-07 (Owner, this session):** this run builds chat edits only: the ux.md correction and Milestones 1 to 3 (13 items). The 12 image-import items are marked DEFERRED, carry no checkbox and are not part of this run.
+
 Count: 25 work items in five milestones. 2 are blocked on the Owner (vendor terms, and the enablement gate that waits on the same answer); 1 decision gate (the spike) returns to the Owner if it fails.
 
 ## Milestone 0: Open Owner answer and unverified facts
 
 Nothing demonstrable ships here. The Owner settled partial apply, scope, the seats rule, the import budget and the model on 2026-11-29 (applied in the items below); what is left is the vendor terms answer and one fact check. They are cheap and can run in parallel with Milestone 1.
 
-- [ ] **Verify the DigitalOcean gateway request-size limit for a 10 MB body** — upload a 10 MB body to a deployed agent service environment. (tracker: #10620)
+- DEFERRED: **Verify the DigitalOcean gateway request-size limit for a 10 MB body** — upload a 10 MB body to a deployed agent service environment. (tracker: #10620)
   - Accept: the result (accepted, or the observed limit) is recorded in Notes; if the gateway refuses 10 MB, a design gap is logged for Architect
   - Blocked by: **Add the 10 MB body limit and pre-model checks to `POST /api/gen/floor-plan-import`** (needs a route to hit)
-- [ ] **Confirm Anthropic's retention and training terms for API inputs** — **BLOCKED ON OWNER.** The Owner confirms the terms for customers' floor plan images and records the answer in #10620. (tracker: #10620)
+- DEFERRED: **Confirm Anthropic's retention and training terms for API inputs** — **BLOCKED ON OWNER.** The Owner confirms the terms for customers' floor plan images and records the answer in #10620. (tracker: #10620)
   - Accept: the terms and the Owner's acceptance are recorded in #10620 before the import flag is turned on
   - Blocked by: —
 - [ ] **Correct ux.md's description of Apply** — edit `docs/features/floor-plan-chat/ux.md` so Apply reads: the editor draft holds table positions only; add, delete and seat edits are immediate per-table API calls; Apply is a server write to the proposal endpoint, then a refetch and a `synced` draft action (architecture.md). (tracker: #10620)
@@ -83,34 +85,34 @@ Nothing demonstrable ships here. The Owner settled partial apply, scope, the sea
 
 ## Milestone 4: Image import (demo step one; ships after Milestone 3, gated by the kill test)
 
-- [ ] **Run the 10-image spike (kill test)** — throwaway script outside the production routes, 10 real floor plan images, on the configured model (`claude-haiku-5-5`); measure cost per image and the number reaching an approved bookable plan in under 5 minutes with at most 20 percent of tables fixed by hand. (tracker: #10620)
+- DEFERRED: **Run the 10-image spike (kill test)** — throwaway script outside the production routes, 10 real floor plan images, on the configured model (`claude-haiku-5-5`); measure cost per image and the number reaching an approved bookable plan in under 5 minutes with at most 20 percent of tables fixed by hand. (tracker: #10620)
   - Accept: results table (image, tables found, tables fixed, minutes, cost) recorded in Notes; 7 or more passing continues the milestone; fewer than 7 stops it and returns to the Owner (decision gate: no switch to a pricier model without the Owner's answer); observed cost per image compared with the $0.10 cap
   - Blocked by: —
-- [ ] **Add image input to the configured model call** — reuse the configured provider and model (`claude-haiku-5-5`, #6948) and its rates in `gen-stream.ts`; add an image part to the AI SDK call with a Zod structured output. (tracker: #10620)
+- DEFERRED: **Add image input to the configured model call** — reuse the configured provider and model (`claude-haiku-5-5`, #6948) and its rates in `gen-stream.ts`; add an image part to the AI SDK call with a Zod structured output. (tracker: #10620)
   - Accept: a test fails first, then passes, showing the call carries an image part and the cost uses the existing `GEN_PRICING`; the spike confirms the model reads images
   - Blocked by: **Run the 10-image spike (kill test)**
-- [ ] **Image-to-canvas mapper** — pure `mapImageTablesToCanvas(rows, plan, existingNames)`: contain-fit and centre the image aspect ratio, convert fractions, clamp, snap to `gridSize`, clamp table size to `SHAPE_DEFAULTS`, default seats from size, unique names. (tracker: #10620)
+- DEFERRED: **Image-to-canvas mapper** — pure `mapImageTablesToCanvas(rows, plan, existingNames)`: contain-fit and centre the image aspect ratio, convert fractions, clamp, snap to `gridSize`, clamp table size to `SHAPE_DEFAULTS`, default seats from size, unique names. (tracker: #10620)
   - Accept: unit tests with no model or HTTP types for a wide and a tall image, edge clamping, grid snapping, a label clashing with an existing table name (falls to next free `T<n>`) and seats defaulting when null
   - Blocked by: —
-- [ ] **Cost plumbing changes** — extract `enforceSpendCeiling` into `services/gen-spend-guard.ts` (the factory imports it back); keep `logGenCost` and `genCostMicroUsd` on the configured model (no `modelId` or pricing argument). (tracker: #10620)
+- DEFERRED: **Cost plumbing changes** — extract `enforceSpendCeiling` into `services/gen-spend-guard.ts` (the factory imports it back); keep `logGenCost` and `genCostMicroUsd` on the configured model (no `modelId` or pricing argument). (tracker: #10620)
   - Accept: existing gen route tests pass unchanged; new tests show the import label logs `GEN_MODEL_ID` with the import cost label
   - Blocked by: —
-- [ ] **Own daily budget for image import** — a new env var read in the import route (for example `GEN_IMPORT_DAILY_CEILING_USD`, default 2) with its own spend window, separate from `GEN_DAILY_CEILING_USD` ($0.50 per day), which stays unchanged; the per-import cap stays $0.10. (tracker: #10620)
+- DEFERRED: **Own daily budget for image import** — a new env var read in the import route (for example `GEN_IMPORT_DAILY_CEILING_USD`, default 2) with its own spend window, separate from `GEN_DAILY_CEILING_USD` ($0.50 per day), which stays unchanged; the per-import cap stays $0.10. (tracker: #10620)
   - Accept: a test written first shows imports blocked with a 503 `gen-import-budget-reached` once $2 per day is spent, import spend does not count toward the shared ceiling, shared-ceiling spend does not count toward the import budget, and the shared ceiling default is untouched
   - Blocked by: **Cost plumbing changes**
-- [ ] **Add the 10 MB body limit and pre-model checks to `POST /api/gen/floor-plan-import`** — raw body parser for `image/png`, `image/jpeg`, `image/webp`, route-level `bodyLimit` of 10 MB, plan read with the caller's token, content-type allow-list, magic-byte check, size check. (tracker: #10620)
+- DEFERRED: **Add the 10 MB body limit and pre-model checks to `POST /api/gen/floor-plan-import`** — raw body parser for `image/png`, `image/jpeg`, `image/webp`, route-level `bodyLimit` of 10 MB, plan read with the caller's token, content-type allow-list, magic-byte check, size check. (tracker: #10620)
   - Accept: tests show 415 for a PDF and for a PNG-labelled file with other bytes, 413 over 10 MB, 404 for a plan in another venue, and that the model is never called in any of those cases
   - Blocked by: **Cost plumbing changes**
-- [ ] **Import route model call, cap bound and result lines** — one model call with a Zod structured output, output tokens bounded so `inputBound x inputRate + maxOutputTokens x outputRate <= $0.10`, 10 s keep-alive pulse, 90 s timeout, one result line (`proposal`, `no_tables`, `too_many_tables` over 60, `over_cap`, `unreadable`), checker run with `dryRun: true`, 10 per user per hour, worst-case charge on failure, image bytes never logged or stored. (tracker: #10620)
+- DEFERRED: **Import route model call, cap bound and result lines** — one model call with a Zod structured output, output tokens bounded so `inputBound x inputRate + maxOutputTokens x outputRate <= $0.10`, 10 s keep-alive pulse, 90 s timeout, one result line (`proposal`, `no_tables`, `too_many_tables` over 60, `over_cap`, `unreadable`), checker run with `dryRun: true`, 10 per user per hour, worst-case charge on failure, image bytes never logged or stored. (tracker: #10620)
   - Accept: tests with a stubbed model show each result kind and its HTTP behaviour, nothing saved on any non-proposal kind, an over-cap run drops its rows, the cost log label `gen-floor-plan-import cost log` carries token counts only, the import budget returns 503 `gen-import-budget-reached` before any model call, and the agent's Sentry config is confirmed to drop request bodies
   - Blocked by: **Add image input to the configured model call**, **Own daily budget for image import**, **Image-to-canvas mapper**, **Add the 10 MB body limit and pre-model checks to `POST /api/gen/floor-plan-import`**, **Proposal checker: per-row ok or blocked with bookings**
-- [ ] **Import Dialog in the editor** — Rialto `Dialog` and `FileUpload`, client-side type and size message, maps each result kind and 503 or 429 to its own message (`daily_limit`, `unreadable` for 502), publishes a proposal into the same store; the panel marks it approximate. (tracker: #10620)
+- DEFERRED: **Import Dialog in the editor** — Rialto `Dialog` and `FileUpload`, client-side type and size message, maps each result kind and 503 or 429 to its own message (`daily_limit`, `unreadable` for 502), publishes a proposal into the same store; the panel marks it approximate. (tracker: #10620)
   - Accept: component tests show a distinct message for wrong type, over 10 MB, no tables, too many tables, over cap, daily limit and unreadable; a proposal opens the existing panel; Rialto UI checks pass
   - Blocked by: **Import route model call, cap bound and result lines**, **Proposal panel with per-row checkboxes, Blocked list and Discard**
-- [ ] **Image import feature flag, off until the Owner records vendor terms** — **BLOCKED ON OWNER.** Image import entry point and route ship behind a flag that stays OFF until the Owner records Anthropic's retention and training answer in #10620. (tracker: #10620)
+- DEFERRED: **Image import feature flag, off until the Owner records vendor terms** — **BLOCKED ON OWNER.** Image import entry point and route ship behind a flag that stays OFF until the Owner records Anthropic's retention and training answer in #10620. (tracker: #10620)
   - Accept: a test shows the entry point is hidden and the route refuses with the flag off; the flag is turned on only after the answer is recorded in #10620
   - Blocked by: **Confirm Anthropic's retention and training terms for API inputs**, **Import Dialog in the editor**
-- [ ] **E2E: upload an image, review, approve, then ask for "2-tops"** — Playwright spec for the full demo with the model stubbed. (tracker: #10620)
+- DEFERRED: **E2E: upload an image, review, approve, then ask for "2-tops"** — Playwright spec for the full demo with the model stubbed. (tracker: #10620)
   - Accept: the spec passes in CI; only checked tables are saved; a rejected import leaves the plan unchanged
   - Blocked by: **Import Dialog in the editor**, **Apply: send checked rows, refetch, dispatch `synced`**
 
