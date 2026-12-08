@@ -2095,7 +2095,15 @@
       "limitReached": "Llegaste al límite del chat. Inténtalo más tarde.",
       "limitReachedFor_one": "Llegaste al límite del chat. Inténtalo de nuevo en {{count}} minuto.",
       "limitReachedFor_many": "Llegaste al límite del chat. Inténtalo de nuevo en {{count}} de minutos.",
-      "limitReachedFor_other": "Llegaste al límite del chat. Inténtalo de nuevo en {{count}} minutos."
+      "limitReachedFor_other": "Llegaste al límite del chat. Inténtalo de nuevo en {{count}} minutos.",
+      "agent": {
+        "unsureSave": "No pude confirmar que el cambio se haya guardado. Es posible que sí, así que revísalo antes de volver a intentarlo.",
+        "partialSave": "Parte del cambio ya se guardó. El resto no se hizo, así que revisa la cronología antes de volver a intentarlo.",
+        "saved": "El cambio se guardó, pero no pude terminar mi respuesta. No lo vuelvas a hacer.",
+        "noOutput": "Todavía no tengo una respuesta para eso. Pregunta de nuevo o dilo de otra forma.",
+        "busy": "El asistente está ocupado en este momento. Espera un minuto y vuelve a intentarlo.",
+        "failed": "No pude terminar esa respuesta. Vuelve a intentarlo o pide menos de una sola vez."
+      }
     }
   },
   "availabilitySpecial": {

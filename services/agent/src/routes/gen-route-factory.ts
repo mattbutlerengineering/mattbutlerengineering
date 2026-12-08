@@ -107,10 +107,25 @@ function emptyOutputError(): Error & { statusCode: number } {
   return toError(new Error("Generation completed with no output"));
 }
 
-const UNSURE_SAVE_MESSAGE =
-  "I couldn't confirm that change was saved. It may have been saved, so check before trying again.";
+/**
+ * A `$genError` line. The sentence is English; `code` lets a client say the same
+ * thing in its own locale (#11451).
+ */
+interface GenFailure {
+  readonly $genError: string;
+  readonly code: "unsureSave" | "partialSave" | "saved" | "noOutput" | "busy" | "failed";
+}
 
-const SAVED_MESSAGE = "That change was saved, but I couldn't finish my reply. Don't make it again.";
+const UNSURE_SAVE: GenFailure = {
+  $genError:
+    "I couldn't confirm that change was saved. It may have been saved, so check before trying again.",
+  code: "unsureSave",
+};
+
+const SAVED: GenFailure = {
+  $genError: "That change was saved, but I couldn't finish my reply. Don't make it again.",
+  code: "saved",
+};
 
 /** What the run's write calls reported, for a run that then fails. */
 interface WriteOutcome {
@@ -148,13 +163,16 @@ function trackWrite(outcome: WriteOutcome, event: GenStreamEvent, dropped: boole
  * Copy for a failed run that wrote, or may have: it replaces every other failure
  * line, since inviting a retry would submit the change twice (#11450).
  */
-function writeWarning({ unsure, partial, saved, running }: WriteOutcome): string | undefined {
-  if (unsure) return UNSURE_SAVE_MESSAGE;
+function writeWarning({ unsure, partial, saved, running }: WriteOutcome): GenFailure | undefined {
+  if (unsure) return UNSURE_SAVE;
   if (partial !== undefined) {
-    return `${partial} was already saved. The rest of that change wasn't made — check the timeline before trying again.`;
+    return {
+      $genError: `${partial} was already saved. The rest of that change wasn't made — check the timeline before trying again.`,
+      code: "partialSave",
+    };
   }
-  if (saved) return SAVED_MESSAGE;
-  return running === undefined ? undefined : UNSURE_SAVE_MESSAGE;
+  if (saved) return SAVED;
+  return running === undefined ? undefined : UNSURE_SAVE;
 }
 
 /**
@@ -192,32 +210,42 @@ function isVisibleGenEvent(event: GenStreamEvent): boolean {
  * which answers in prose rather than generating a UI) replace the UI copy with
  * wording that fits its own failure modes (#11043, #11439).
  */
-function generationFailureMessage(
+function generationFailure(
   err: unknown,
   {
     noOutputMessage,
     failureMessage,
   }: { readonly noOutputMessage?: string; readonly failureMessage?: string }
-): string {
+): GenFailure {
   const cause = err instanceof Error && err.cause instanceof Error ? err.cause.message : "";
   const text = `${err instanceof Error ? err.message : ""} ${cause}`;
   if (text.includes("maxOutputTokens")) {
-    return (
-      failureMessage ??
-      "This UI is too large to generate in one pass. Try fewer fields, then generate again."
-    );
+    return {
+      $genError:
+        failureMessage ??
+        "This UI is too large to generate in one pass. Try fewer fields, then generate again.",
+      code: "failed",
+    };
   }
   if (text.includes("no output")) {
-    return noOutputMessage ?? "Generation finished without a UI. Try a simpler description.";
+    return {
+      $genError: noOutputMessage ?? "Generation finished without a UI. Try a simpler description.",
+      code: "noOutput",
+    };
   }
   const status = upstreamStatus(err);
   if (status === 429 || status === 503 || status === 529) {
-    return "The assistant is busy right now. Wait a minute, then try again.";
+    return {
+      $genError: "The assistant is busy right now. Wait a minute, then try again.",
+      code: "busy",
+    };
   }
-  return (
-    failureMessage ??
-    "Generation failed before a UI came back. Your prompt is still here — try again."
-  );
+  return {
+    $genError:
+      failureMessage ??
+      "Generation failed before a UI came back. Your prompt is still here — try again.",
+    code: "failed",
+  };
 }
 
 /** HTTP status of the upstream model call, read from the error, its cause, or a retry error's lastError. */
@@ -669,11 +697,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 controller.error(toError(err));
                 return;
               }
-              end(
-                JSON.stringify({
-                  $genError: writeWarning(writes) ?? generationFailureMessage(err, config),
-                }) + "\n"
-              );
+              end(JSON.stringify(writeWarning(writes) ?? generationFailure(err, config)) + "\n");
             } finally {
               clearInterval(pulse);
             }

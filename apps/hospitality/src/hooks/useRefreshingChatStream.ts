@@ -92,7 +92,7 @@ export function navigateAfterConfirm(
  * then moves to the page that shows what it changed. Failures are worded for staff.
  */
 export function useRefreshingChatStream(): ChatStreamFn {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
@@ -108,8 +108,9 @@ export function useRefreshingChatStream(): ChatStreamFn {
           (to) => void navigate(to),
           () => here
         ),
-        t
+        t,
+        i18n.language
       ),
-    [queryClient, navigate, here, t]
+    [queryClient, navigate, here, t, i18n.language]
   );
 }

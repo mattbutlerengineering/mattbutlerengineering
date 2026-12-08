@@ -2054,7 +2054,15 @@
       "rejected": "Chat couldn't send that. Start a new chat, then try again.",
       "limitReached": "You've reached the chat limit. Try again later.",
       "limitReachedFor_one": "You've reached the chat limit. Try again in {{count}} minute.",
-      "limitReachedFor_other": "You've reached the chat limit. Try again in {{count}} minutes."
+      "limitReachedFor_other": "You've reached the chat limit. Try again in {{count}} minutes.",
+      "agent": {
+        "unsureSave": "I couldn't confirm that change was saved. It may have been saved, so check before trying again.",
+        "partialSave": "Part of that change was already saved. The rest wasn't made, so check the timeline before trying again.",
+        "saved": "That change was saved, but I couldn't finish my reply. Don't make it again.",
+        "noOutput": "I don't have an answer for that yet. Try asking again or rephrasing.",
+        "busy": "The assistant is busy right now. Wait a minute, then try again.",
+        "failed": "I couldn't finish that reply. Try again, or ask for less at once."
+      }
     }
   },
   "availabilitySpecial": {
