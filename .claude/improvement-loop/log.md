@@ -1,3 +1,13 @@
+## 2026-11-21 — mbe-learning-loop
+
+**Sensors:** 17/18 available (e2eStability skipped — stale main / squash-deleted branch SHAs not in local git object store)
+**Regressions:** 1 detected (queueEfficiency.review_coverage_trend: 0.444 → 0.151, -0.293, high), 0 issues created — duplicate of already-open #9308 (`fix(implement-queue): queueEfficiency review_coverage_trend regressed`, opened 2026-11-21, still open)
+**Sentry triage:** skipped — stored MCP access token expired, needs human re-authorization; not actionable from an unattended run
+**Verifications:** 5 checked (48h window), 0 verified, 0 failed/reopened, 5 skipped (no CI runs or Lighthouse/Sentry data to verify against — #9326, #9321, #9319, #9266, #9236)
+**AI issue feedback:** budgets refreshed — ci-fix 16% rejected, audit 17%, sentry 0%, acmm 33%, meta-improvement 0%, agent-failed 100% (n=1), feature 4%, dependencies 0%; all budgets stayed at default 3 (agent-failed at 1), no category crossed the >40% halving line
+**Skill proposals:** 0 (not Friday — skipped Step 4 session-log analysis)
+**Threshold notes:** auto-tuner applied 1 adjustment (acmm 1.812 → 1.832, headroom). 30-day fix-effectiveness (non-skip verifications): 8/9 verified (~89%), well above the 50% floor. Overall false-positive rate across categories ~11%, below the 30% loosen-trigger — no threshold changes recommended this run.
+
 ## 2026-11-22
 
 **queueEfficiency:** composite 0.959 (baseline n/a) — 1 regression(s) detected
