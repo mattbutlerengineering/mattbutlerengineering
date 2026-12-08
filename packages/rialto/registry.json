@@ -840,6 +840,12 @@
           "required": false
         },
         {
+          "name": "focusOnMount",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Starts a `standalone` panel with focus in the composer. Leave off where the\npanel sits beside a form. The drawer always focuses the composer when it opens."
+        },
+        {
           "name": "open",
           "type": "boolean | undefined",
           "required": false,
@@ -4120,6 +4126,12 @@
           "description": "Resource sticker shown beside the title."
         },
         {
+          "name": "headingLevel",
+          "type": "2 | 3 | undefined",
+          "required": false,
+          "description": "The title's heading level, to follow the page's outline. Default 3."
+        },
+        {
           "name": "errors",
           "type": "Readonly<Record<string, string>> | undefined",
           "required": false,
@@ -4341,6 +4353,12 @@
           "type": "ReactNode",
           "required": false,
           "description": "Resource sticker shown beside the title."
+        },
+        {
+          "name": "headingLevel",
+          "type": "2 | 3 | undefined",
+          "required": false,
+          "description": "The title's heading level, to follow the page's outline. Default 3."
         }
       ],
       "slots": []

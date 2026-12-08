@@ -83,6 +83,7 @@ export const generatedSchemas = {
   ChatPanel: z.object({
     api: z.string(),
     standalone: z.boolean().optional(),
+    focusOnMount: z.boolean().optional(),
     open: z.boolean().optional(),
     storageKey: z.string().optional(),
   }),
