@@ -355,12 +355,28 @@ export function useChatStream({
   }, [storageKey, storeSource, dropConversation, t, setMessages, setEntries]);
 
   // A chat that is gone sends nothing more. The reply in flight is left to finish:
-  // aborting it could cancel a confirmed write.
-  useEffect(
-    () => () => {
+  // aborting it could cancel a confirmed write. It saves itself when it ends.
+  const goneRef = useRef(false);
+  useEffect(() => {
+    goneRef.current = false;
+    return () => {
+      goneRef.current = true;
       queuedRef.current = null;
+    };
+  }, []);
+
+  /** Saves the reply of a chat that is gone: no render follows, so no effect will. */
+  const persistGone = useCallback(
+    (id: string) => {
+      // Its cards went with it, so each proposing reply says how its write was left.
+      const left = entriesRef.current;
+      setMessages((prev) =>
+        left.reduce((list, entry) => withNoteOnReply(list, entry.at, abandonNote(entry, t)), prev)
+      );
+      setEntries([]);
+      persist(id);
     },
-    []
+    [persist, t, setMessages, setEntries]
   );
 
   const takeQueued = useCallback((): string | null => {
@@ -562,6 +578,7 @@ export function useChatStream({
         if (!watcher) setError(caughtError);
       } finally {
         watcher?.onEnd();
+        if (goneRef.current) persistGone(turnId);
       }
 
       if (queuedTurn) {
@@ -578,6 +595,7 @@ export function useChatStream({
       storageKey,
       storeSource,
       persist,
+      persistGone,
       setMessages,
       setEntries,
     ]
