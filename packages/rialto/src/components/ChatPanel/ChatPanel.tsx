@@ -261,6 +261,9 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     open,
   ]);
 
+  // The drawer has its own h2 title; a standalone panel sits straight under the page's h1.
+  const cardHeadingLevel = standalone ? 2 : 3;
+
   const awaitingReply = isStreaming && !activeTool && messages.at(-1)?.role !== "assistant";
   const showSuggestions = messages.length === 0 && !isStreaming && (suggestions?.length ?? 0) > 0;
 
@@ -317,6 +320,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         className={styles.messages}
         role="log"
         aria-live="polite"
+        aria-label={t.chat}
+        // A long reply must be scrollable from the keyboard (axe scrollable-region-focusable).
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
         onScroll={handleScroll}
         onWheel={handleWheel}
       >
@@ -359,6 +366,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             {msg.cards?.map((card) => (
               <div key={card.cardId} className={styles.card}>
                 <ResourceCard
+                  headingLevel={cardHeadingLevel}
                   title={card.title}
                   fields={card.fields}
                   icon={resourceIcon?.({
@@ -375,6 +383,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               .map(({ action }) => (
                 <div key={action.actionId} className={styles.card}>
                   <ResourceCard
+                    headingLevel={cardHeadingLevel}
                     title={describeAction(action).title}
                     fields={action.fields}
                     icon={resourceIcon?.(action)}
@@ -386,6 +395,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         {proposals.map(({ action, formError }) => (
           <div key={action.actionId} className={styles.card}>
             <ProposalCard
+              headingLevel={cardHeadingLevel}
               title={describeAction(action).title}
               fields={action.fields ?? []}
               icon={resourceIcon?.(action)}

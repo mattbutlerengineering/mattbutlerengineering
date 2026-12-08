@@ -21,6 +21,11 @@
   padding: var(--rialto-space-md);
 }
 
+.messages:focus-visible {
+  outline: var(--rialto-focus-ring-width) solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}
+
 /* The person's message: a lifted chip, set apart by shadow rather than a border. */
 .userMessage {
   align-self: flex-end;
@@ -238,7 +243,7 @@
 
 .confirmButton {
   background: var(--rialto-accent);
-  color: var(--rialto-surface);
+  color: var(--rialto-text-on-accent);
   border: none;
   border-radius: var(--rialto-radius-default);
   padding: var(--rialto-space-xs) var(--rialto-space-md);
@@ -291,7 +296,7 @@
 
 .sendButton {
   background: var(--rialto-accent);
-  color: var(--rialto-surface);
+  color: var(--rialto-text-on-accent);
   border: none;
   border-radius: var(--rialto-radius-default);
   padding: var(--rialto-space-xs) var(--rialto-space-md);

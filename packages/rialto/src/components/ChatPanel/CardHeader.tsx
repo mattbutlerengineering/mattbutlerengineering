@@ -6,10 +6,11 @@ interface CardHeaderProps {
   titleId: string;
   title: string;
   icon?: ReactNode;
+  headingLevel?: 2 | 3;
 }
 
 /** Title row shared by the proposal and resource cards. The icon is decoration: the title names the resource. */
-export function CardHeader({ titleId, title, icon }: CardHeaderProps) {
+export function CardHeader({ titleId, title, icon, headingLevel = 3 }: CardHeaderProps) {
   return (
     <div className={styles.header}>
       {icon ? (
@@ -17,7 +18,7 @@ export function CardHeader({ titleId, title, icon }: CardHeaderProps) {
           {icon}
         </span>
       ) : null}
-      <Heading level={3} size={6} id={titleId} className={styles.title}>
+      <Heading level={headingLevel} size={6} id={titleId} className={styles.title}>
         {title}
       </Heading>
     </div>
