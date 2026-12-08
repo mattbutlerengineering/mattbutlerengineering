@@ -12,6 +12,7 @@ vi.mock("ai", async (importOriginal) => ({
 import { createGenRunner, GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 import { createAgentTools } from "./gen-agent-tools.js";
 import { genAgentSystemPrompt, genAgentTools } from "./gen-agent.js";
+import { CHAT_PAGE_NAMES } from "./gen-agent-prompt.js";
 import {
   activeToolNames,
   CORE_TOOL_NAMES,
@@ -72,6 +73,14 @@ describe("chat system prompt", () => {
     expect(prompt).toMatch(/Confirm or Cancel button/);
     expect(prompt).toMatch(/couldn't confirm a change/);
     expect(prompt).toMatch(/call load_tools/);
+  });
+
+  it.each([undefined, ...CHAT_PAGE_NAMES])("keeps cross-group rules on page %s", (page) => {
+    const prompt = genAgentSystemPrompt({ page }, CATALOG);
+    expect(prompt).toMatch(
+      /seat_waitlist_party \(load the waitlist group first\), not seat_walk_in/
+    );
+    expect(prompt).toContain("Never list a card's fields.");
   });
 });
 

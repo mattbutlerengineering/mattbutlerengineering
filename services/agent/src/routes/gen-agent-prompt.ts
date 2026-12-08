@@ -1,24 +1,11 @@
 import { todayIn } from "./gen-agent-tools.js";
 import { guidanceFor, initialGroupIds } from "./gen-agent-tool-groups.js";
 import type { ToolGroupId } from "./gen-agent-tool-groups.js";
+import { CHAT_PAGES } from "./gen-agent-pages.js";
+import type { ChatPage } from "./gen-agent-pages.js";
 
-/** The dashboard pages the chat can be opened on, and what each one shows staff. */
-export const CHAT_PAGES = {
-  timeline: "Timeline page (the day's bookings on the floor, table by table)",
-  dashboard: "Dashboard page (today's covers, waitlist and lapsing guests)",
-  reservations: "Reservations page (the booking list)",
-  guests: "Guests page (the guest directory)",
-  waitlist: "Waitlist page (walk-ins waiting for a table)",
-  briefing: "Briefing page (the pre-shift briefing)",
-  night: "Night in numbers page (covers, table turns and no-shows for one service night)",
-  "floor-plans": "Floor plans page (the venue's layouts and tables)",
-  availability: "Availability page (schedules, closures and Tonight changes)",
-  menus: "Menus page (the venue's menus and items)",
-  "booking-widget": "Booking widget page (the guest booking widget preview)",
-  settings: "Settings page (preferences, venue profile and team)",
-} as const;
-export type ChatPage = keyof typeof CHAT_PAGES;
-export const CHAT_PAGE_NAMES = Object.keys(CHAT_PAGES) as [ChatPage, ...ChatPage[]];
+export { CHAT_PAGE_NAMES } from "./gen-agent-pages.js";
+export type { ChatPage } from "./gen-agent-pages.js";
 
 /** The record the page has open; ids come from the app's URL, never from the model. */
 export const CHAT_FOCUS_KINDS = ["reservation", "floorPlan", "menu"] as const;
@@ -134,6 +121,8 @@ export function buildAgentSystemPrompt(ctx: AgentPromptContext): string {
     "Any other lists: show them as a Table.",
     'Tables move AVAILABLE (free) → OCCUPIED (seated) → DIRTY (needs bussing) → READY (cleaned) → AVAILABLE. Only an AVAILABLE table can be seated, so a READY table must be reset to AVAILABLE first. When staff say a table is "clean", that means READY. Describe statuses to staff in plain words, not capitals.',
     "When a booked party arrives, seat them with seat_reservation; seat_walk_in is only for guests with no booking. Mark a party that never came with mark_no_show. Pass cancel_reservation the reason when the user gives one. Deposit status can be read here; charging, refunding or waiving a deposit is done in the booking's details on the Timeline page only. Marking a no-show or cancelling may capture or refund the deposit under the venue's policy, so say so before proposing either for a booking with a deposit.",
+    "A party on the waitlist is seated with seat_waitlist_party (load the waitlist group first), not seat_walk_in, so they also leave the waitlist.",
+    "Never list a card's fields.",
     "Read the Briefing page with get_briefing (the day's seatings, each guest's dietary needs and notes). If it says it couldn't read the briefing, say so and never say there are no bookings.",
     "Dashboard stats: answer covers from get_briefing's covers, the day's bookings from list_today_reservations, open tables from get_table_status, the waitlist count from list_waitlist, and lapsing guests from list_lapsing_guests. Deposits at risk across the day are on the Timeline page; one booking's deposit status comes from get_deposit_status.",
     "Team members and roles are changed on the Settings page only: say so plainly, you have no tool for the team or roles, and never try another tool to change them. The booking widget is set up on the Booking widget page only: say so plainly and point the user to that page.",

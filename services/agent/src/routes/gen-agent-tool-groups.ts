@@ -7,7 +7,7 @@
 import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
-import type { ChatPage } from "./gen-agent-prompt.js";
+import type { ChatPage } from "./gen-agent-pages.js";
 
 export const LOAD_TOOLS = "load_tools";
 
@@ -110,7 +110,7 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
     summary: "Add or update guest profiles and notes, lapsing guests and win-back",
     tools: ["list_lapsing_guests", "add_guest", "update_guest", "add_guest_note", "send_win_back"],
     guidance: [
-      "Change a guest's profile with update_guest (tags, dietary restrictions, contact details) and add staff notes with add_guest_note. Find guests to win back with list_lapsing_guests, then invite one back with send_win_back. Never list a card's fields. Never repeat a guest's email or phone.",
+      "Change a guest's profile with update_guest (tags, dietary restrictions, contact details) and add staff notes with add_guest_note. Find guests to win back with list_lapsing_guests, then invite one back with send_win_back. Never repeat a guest's email or phone.",
     ],
   },
   {
@@ -125,7 +125,7 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
     ],
     guidance: [
       "list_waitlist: a resource card by itself. Never also render_component it, and never repeat the card's rows in your reply.",
-      "Read the waitlist with list_waitlist. To seat a waiting party use seat_waitlist_party, not seat_walk_in, so they also leave the waitlist. Parties are named by guest name; when two share a name, ask for the party size.",
+      "Read the waitlist with list_waitlist. Parties are named by guest name; when two share a name, ask for the party size.",
     ],
   },
   {
