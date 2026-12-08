@@ -22,6 +22,7 @@ import {
   type AvailabilityActor,
 } from "./section-closure-materialise.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
+import { upcomingReservationWhere } from "./upcoming-reservation.js";
 
 type PrismaFloorPlan = {
   id: string;
@@ -95,9 +96,6 @@ function venueUniqueNames(
  */
 export type FloorPlanDeleteOutcome =
   "deleted" | "archived" | "active" | "has_upcoming" | "in_use" | "not_found";
-
-/** Statuses of a booking that is over or never happened: it does not hold a table. */
-const SETTLED_STATUSES = ["CANCELLED", "NO_SHOW", "COMPLETED"] as const;
 
 export const floorPlanService = {
   async list(page: number, limit: number, venueId?: string): Promise<PaginatedResponse<FloorPlan>> {
@@ -322,11 +320,7 @@ export const floorPlanService = {
         });
         const tableIds = tables.map((t) => t.id);
         const upcoming = await tx.reservation.count({
-          where: {
-            tableId: { in: tableIds },
-            status: { notIn: [...SETTLED_STATUSES] },
-            endTime: { gt: new Date() },
-          },
+          where: upcomingReservationWhere(tableIds),
         });
         if (upcoming > 0) return "has_upcoming" as const;
         const [reservations, holds] = await Promise.all([
