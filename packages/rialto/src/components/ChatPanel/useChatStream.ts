@@ -253,13 +253,20 @@ export function useChatStream({
       if (streamingRef.current) return;
       const next = latest.messages;
       syncedRef.current = next;
-      setMessages(next);
+      // A write still waiting here is dropped by the other chat's turn: say so on the
+      // reply that proposed it, so the model's history learns the outcome.
+      setMessages(
+        entriesRef.current.reduce(
+          (list, entry) => withNoteOnReply(list, entry.at, abandonNote(entry, t)),
+          next
+        )
+      );
       setConversationId(latest.conversationId);
       setEntries([]);
       setSaved([]);
       setError(null);
     });
-  }, [storageKey, storeSource, dropConversation]);
+  }, [storageKey, storeSource, dropConversation, t]);
 
   // A chat that is gone sends nothing more. The reply in flight is left to finish:
   // aborting it could cancel a confirmed write.
