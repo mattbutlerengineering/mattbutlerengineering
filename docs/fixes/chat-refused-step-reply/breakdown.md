@@ -20,7 +20,7 @@ Demonstrable at the boundary: a route-level test posts the chat case
 line reads "The arrival was already saved. The rest of that change wasn't
 made — check the timeline before trying again."
 
-- [ ] **WO-0077 — structured `saved` on write-failure results** —
+- [x] **WO-0077 — structured `saved` on write-failure results** —
       `services/agent/src/routes/gen-tool-support.ts`: `describeWriteFailure`
       includes `saved: ctx.saved` on every failure result when `ctx.saved`
       is set (refusal arms and the couldn't-act arm alike); prose unchanged.

@@ -174,6 +174,20 @@ describe("writeFailure", () => {
       writeFailure(refused(422, "Table is occupied."), { action: "seat the party", unsure: UNSURE })
     ).toEqual({ refused: true, error: "Table is occupied. Nothing was changed." });
   });
+
+  it("a refusal after an earlier step saved carries saved as a structured field, prose unchanged", () => {
+    const result = writeFailure(refused(422, "Table is occupied."), {
+      action: "seat the party",
+      unsure: UNSURE,
+      saved: "The arrival",
+    });
+    expect(result).toEqual({
+      refused: true,
+      error:
+        "Table is occupied. The arrival was already saved; check the timeline before trying again.",
+      saved: "The arrival",
+    });
+  });
 });
 
 describe("readFailure", () => {
