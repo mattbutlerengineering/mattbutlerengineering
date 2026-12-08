@@ -5,6 +5,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { VenueSettings } from "@mbe/types";
 import type { AvailabilityScope } from "../../hooks/useAvailabilityScope.js";
+import { testScope, type ScopeFields } from "./availability-scope-test-helpers.js";
 
 const mutateAsync = vi.fn();
 // The page's chat reads the session; signed out, it renders no chat.
@@ -24,21 +25,22 @@ vi.mock("../../contexts/VenueContext.js", () => ({ useVenue: () => venue }));
 
 import { BookingRulesRoute } from "./BookingRulesRoute.js";
 
-const scopeOf = (rest: Partial<AvailabilityScope> = {}): AvailabilityScope => ({
-  venueId: "venue-1",
-  timezone: "America/Los_Angeles",
-  today: "2026-11-12",
-  state: null,
-  load: "ready",
-  loadError: null,
-  isManager: true,
-  rolePending: false,
-  refresh: vi.fn(),
-  offerUndo: vi.fn(),
-  openClose: vi.fn(),
-  openPause: vi.fn(),
-  ...rest,
-});
+const scopeOf = (rest: Partial<ScopeFields> = {}): AvailabilityScope =>
+  testScope({
+    venueId: "venue-1",
+    timezone: "America/Los_Angeles",
+    today: "2026-11-12",
+    state: null,
+    load: "ready",
+    loadError: null,
+    isManager: true,
+    rolePending: false,
+    refresh: vi.fn(),
+    offerUndo: vi.fn(),
+    openClose: vi.fn(),
+    openPause: vi.fn(),
+    ...rest,
+  });
 
 function renderRoute(scope: AvailabilityScope, url = "/availability/booking-rules") {
   const client = new QueryClient();

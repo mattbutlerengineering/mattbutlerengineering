@@ -1,5 +1,5 @@
 import type { Ref } from "react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
@@ -7,11 +7,6 @@ import { ToastProvider } from "@mattbutlerengineering/rialto";
 vi.mock("../hooks/useNow.js", () => ({ useNow: () => new Date("2026-11-12T18:00:00Z") }));
 vi.mock("../hooks/useFloorPlans.js", () => ({
   useVenueFloorPlanSections: () => ({ data: [], isLoading: false, error: null }),
-}));
-// The config query as the page reads it for a failed refresh; a test sets what it returns.
-const config = vi.hoisted(() => ({ current: { data: null as unknown, error: null as unknown } }));
-vi.mock("../hooks/useAvailability.js", () => ({
-  useAvailabilityConfig: () => config.current,
 }));
 const addOpened = vi.hoisted(() => vi.fn());
 vi.mock("../components/availability/SpecialDatesTab.js", async () => {
@@ -38,11 +33,15 @@ vi.mock("../components/availability/SpecialDatesTab.js", async () => {
 });
 
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import {
+  testScope,
+  type ScopeFields,
+} from "../components/availability/availability-scope-test-helpers.js";
 import { venue, TODAY } from "../components/availability/hub/hub-rows-test-helpers.js";
 import { AvailabilitySpecialDatesPage } from "./AvailabilitySpecialDatesPage.js";
 
-function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
-  return {
+function scopeOf(rest: Partial<ScopeFields> = {}): AvailabilityScope {
+  return testScope({
     venueId: "venue-1",
     timezone: "America/Los_Angeles",
     today: TODAY,
@@ -56,7 +55,7 @@ function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
     openClose: vi.fn(),
     openPause: vi.fn(),
     ...rest,
-  };
+  });
 }
 
 function renderPage(scope: AvailabilityScope) {
@@ -85,9 +84,6 @@ function renderPage(scope: AvailabilityScope) {
 describe("AvailabilitySpecialDatesPage", () => {
   beforeAll(() => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
-  });
-  beforeEach(() => {
-    config.current = { data: null, error: null };
   });
 
   it("is headed Special dates, takes focus there, and links back to Availability", () => {
@@ -118,17 +114,14 @@ describe("AvailabilitySpecialDatesPage", () => {
   });
 
   it("tells the list a refresh of the hours on hand failed, and reloads through the scope (#10379)", () => {
-    config.current = { data: { version: 7 }, error: new Error("Network down") };
     const refresh = vi.fn();
-    renderPage(scopeOf({ refresh }));
-    expect(screen.getByTestId("reload-error")).not.toHaveTextContent("none");
-    expect(screen.getByTestId("reload-error")).toHaveTextContent(/\S/);
+    renderPage(scopeOf({ refresh, refreshError: "Network down" }));
+    expect(screen.getByTestId("reload-error")).toHaveTextContent("Network down");
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
     expect(refresh).toHaveBeenCalled();
   });
 
   it("says nothing failed while the refresh has not", () => {
-    config.current = { data: { version: 7 }, error: null };
     renderPage(scopeOf());
     expect(screen.getByTestId("reload-error")).toHaveTextContent("none");
   });

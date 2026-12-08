@@ -14,7 +14,6 @@ const save = vi.hoisted(() => vi.fn());
 vi.mock("../hooks/useAvailability.js", () => ({
   useSaveAvailabilityConfig: () => ({ mutateAsync: save, isPending: false }),
   useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn() }),
-  useAvailabilityConfig: () => ({ data: null, error: null }),
 }));
 vi.mock("../hooks/useAvailabilityPreview.js", () => ({
   useAvailabilityPreview: () => ({ result: null, isFetching: false, error: null, retry: () => {} }),
@@ -31,6 +30,10 @@ vi.mock("../contexts/VenueContext.js", () => ({
 }));
 
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import {
+  testScope,
+  type ScopeFields,
+} from "../components/availability/availability-scope-test-helpers.js";
 import { fixtureConfig } from "../components/availability/resolved-day-fixtures.js";
 import { AvailabilitySeasonalEditorPage } from "./AvailabilitySeasonalEditorPage.js";
 
@@ -58,8 +61,8 @@ function twoSchedules(): AvailabilityConfig {
 const refresh = vi.fn();
 const offerUndo = vi.fn();
 
-function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
-  return {
+function scopeOf(rest: Partial<ScopeFields> = {}): AvailabilityScope {
+  return testScope({
     venueId: "venue-1",
     timezone: "America/Los_Angeles",
     today: TODAY,
@@ -73,7 +76,7 @@ function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
     openClose: vi.fn(),
     openPause: vi.fn(),
     ...rest,
-  };
+  });
 }
 
 /** What the layout does: hands its children the scope. */

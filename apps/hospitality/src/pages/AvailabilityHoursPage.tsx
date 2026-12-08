@@ -13,10 +13,8 @@ import { wasOpenedFromHub } from "../components/availability/opened-from-hub.js"
 import { RegularHoursEditor } from "../components/availability/RegularHoursEditor.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
-import { useAvailabilityConfig } from "../hooks/useAvailability.js";
 import { useAvailabilityScope, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
-import { describeApiError } from "../lib/describe-api-error.js";
 import styles from "./AvailabilityHoursPage.module.css";
 
 /**
@@ -33,30 +31,18 @@ export function AvailabilityHoursPage() {
   const hub = availabilityPath({ view: "hub", ...(from && { from }) });
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
-  const refreshError = useRefreshError(scope.venueId);
   const fromHub = wasOpenedFromHub(location.state);
-  const onSaved = useReturnToHub(scope.state?.version ?? 0, hub, refreshError, fromHub);
+  const onSaved = useReturnToHub(scope.state?.version ?? 0, hub, scope.refreshError, fromHub);
 
   return (
     <div className={styles.page}>
       <PageHeader title={t("availabilityHub.routes.regularHours")} />
-      <HoursBody
-        scope={scope}
-        service={readHoursService(location)}
-        refreshError={refreshError}
-        onSaved={onSaved}
-      />
+      <HoursBody scope={scope} service={readHoursService(location)} onSaved={onSaved} />
     </div>
   );
 }
 
 AvailabilityHoursPage.displayName = "AvailabilityHoursPage";
-
-/** Why the latest refresh of a config on hand failed; `null` while it has not. */
-function useRefreshError(venueId: string | null): string | null {
-  const config = useAvailabilityConfig({ venueId });
-  return config.data && config.error ? describeApiError(config.error).detail : null;
-}
 
 /**
  * After a save, back to the hub once the saved version is the one on hand (or its refresh
@@ -83,19 +69,18 @@ function useReturnToHub(
 interface HoursBodyProps {
   readonly scope: AvailabilityScope;
   readonly service: string | null;
-  readonly refreshError: string | null;
   /** A save landed at this version: the page goes back to the hub. */
   readonly onSaved: (version: number) => void;
 }
 
 /** Below the header: no venue, the load failure, loading, first setup, or the form. */
-function HoursBody({ scope, service, refreshError, onSaved }: HoursBodyProps) {
+function HoursBody({ scope, service, onSaved }: HoursBodyProps) {
   const { t } = useTranslation();
-  const { venueId, state, load, loadError, refresh, today, offerUndo } = scope;
+  const { venueId, state, load, loadError, refreshError, refresh, today, offerUndo } = scope;
   // First setup stays on screen once saved, until the page leaves: the refreshed hours would
   // otherwise swap the card for the form for a moment.
   const [setUp, setSetUp] = useState(false);
-  if (!venueId) {
+  if (load === "noVenue") {
     return (
       <Text variant="body" color="secondary">
         {t("availability.noVenue")}
@@ -111,7 +96,7 @@ function HoursBody({ scope, service, refreshError, onSaved }: HoursBodyProps) {
       />
     );
   }
-  if (state === null) {
+  if (load === "loading") {
     return (
       <div role="status" aria-label={t("availabilityHub.hours.loading")}>
         <Skeleton variant="text" lines={4} />

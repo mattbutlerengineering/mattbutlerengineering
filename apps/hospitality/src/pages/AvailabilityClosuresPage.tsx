@@ -33,7 +33,7 @@ AvailabilityClosuresPage.displayName = "AvailabilityClosuresPage";
 function ClosuresBody({ scope }: { readonly scope: AvailabilityScope }) {
   const { t } = useTranslation();
   const { venueId, state, load, loadError, refresh } = scope;
-  if (!venueId) {
+  if (load === "noVenue") {
     return (
       <Text variant="body" color="secondary">
         {t("availability.noVenue")}
@@ -49,7 +49,7 @@ function ClosuresBody({ scope }: { readonly scope: AvailabilityScope }) {
       />
     );
   }
-  if (state === null) {
+  if (load === "loading") {
     return (
       <div role="status" aria-label={t("availabilityHub.closuresPage.loading")}>
         <Skeleton variant="text" lines={4} />

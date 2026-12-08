@@ -19,7 +19,6 @@ vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability
 vi.mock("../../hooks/useAvailability.js", () => ({
   useSaveAvailabilityConfig: () => ({ mutateAsync: save, isPending: false }),
   useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn() }),
-  useAvailabilityConfig: () => ({ data: undefined, error: null }),
 }));
 vi.mock("../../contexts/VenueContext.js", () => ({
   useVenue: () => ({
@@ -47,6 +46,7 @@ vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
 
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import type { AvailabilityScope } from "../../hooks/useAvailabilityScope.js";
+import { testScope } from "./availability-scope-test-helpers.js";
 import { AvailabilityHoursPage } from "../../pages/AvailabilityHoursPage.js";
 import { demoDraft } from "./quick-setup-demo.fixture.js";
 import { draftToConfig } from "./quick-setup-draft.js";
@@ -119,7 +119,7 @@ const pressSave = () => fireEvent.click(screen.getByRole("button", { name: /^Sav
 
 /** Regular hours at its address, under a layout that provides the scope. */
 function renderPage(state: AvailabilityConfigState) {
-  const scope: AvailabilityScope = {
+  const scope: AvailabilityScope = testScope({
     venueId: "venue-1",
     timezone: "America/Los_Angeles",
     today: TODAY,
@@ -132,7 +132,7 @@ function renderPage(state: AvailabilityConfigState) {
     offerUndo: vi.fn(),
     openClose: vi.fn(),
     openPause: vi.fn(),
-  };
+  });
   const router = createMemoryRouter(
     [
       {

@@ -9,11 +9,9 @@ import {
 } from "../components/availability/SpecialDatesTab.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
-import { useAvailabilityConfig } from "../hooks/useAvailability.js";
 import { useVenueFloorPlanSections } from "../hooks/useFloorPlans.js";
 import { useAvailabilityScope, type AvailabilityScope } from "../hooks/useAvailabilityScope.js";
 import { useFocusAfter } from "../hooks/useFocusAfter.js";
-import { describeApiError } from "../lib/describe-api-error.js";
 import styles from "./AvailabilitySpecialDatesPage.module.css";
 
 /**
@@ -59,17 +57,15 @@ function SpecialDatesBody({
   readonly tabRef: Ref<SpecialDatesTabHandle>;
 }) {
   const { t } = useTranslation();
-  const { venueId, state, load, loadError, refresh } = scope;
+  // `refreshError`: the list's drawers offer Retry (`onStale`) beside it.
+  const { venueId, state, load, loadError, refreshError, refresh } = scope;
   const sections = useVenueFloorPlanSections({ venueId: venueId ?? "" });
   const sectionNames = useMemo(
     () => new Map((sections.data ?? []).map((section) => [section.id, section.name])),
     [sections.data]
   );
   const navigate = useNavigate();
-  // A failed refresh of the hours on hand: the list's drawers offer Retry (`onStale`) beside it.
-  const config = useAvailabilityConfig({ venueId });
-  const reloadError = config.data && config.error ? describeApiError(config.error).detail : null;
-  if (!venueId) {
+  if (load === "noVenue") {
     return (
       <Text variant="body" color="secondary">
         {t("availability.noVenue")}
@@ -85,7 +81,7 @@ function SpecialDatesBody({
       />
     );
   }
-  if (state === null) {
+  if (load === "loading") {
     return (
       <div role="status" aria-label={t("availabilityHub.routes.specialDates")}>
         <Skeleton variant="text" lines={4} />
@@ -100,7 +96,7 @@ function SpecialDatesBody({
       timezone={scope.timezone}
       today={scope.today}
       onStale={refresh}
-      reloadError={reloadError}
+      reloadError={refreshError}
       isManager={scope.isManager}
       sectionNames={sectionNames}
       onOpenDay={(date) => void navigate(availabilityPath({ view: "calendar", date }))}

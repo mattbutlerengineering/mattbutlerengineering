@@ -1,0 +1,196 @@
+import { useEffect } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { ToastProvider } from "@mattbutlerengineering/rialto";
+import type { AvailabilityConfig, AvailabilityConfigState } from "@mbe/types";
+import { useAvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import { AvailabilityLayout } from "./AvailabilityLayout.js";
+
+/* The four states of the config read, as a child route is handed them (#11331). */
+
+const venue = vi.hoisted(() => ({
+  selectedVenueId: "venue-1" as string | null,
+  selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles" } as {
+    id: string;
+    ianaTimezone: string;
+  } | null,
+}));
+const config = vi.hoisted(() => ({
+  data: undefined as unknown,
+  error: null as Error | null,
+  opened: vi.fn(),
+}));
+
+vi.mock("../contexts/VenueContext.js", () => ({ useVenue: () => venue }));
+vi.mock("../hooks/useAvailability.js", () => ({
+  // `opened` counts observers mounting: that is what makes react-query refetch a stale config.
+  useAvailabilityConfig: () => {
+    useEffect(() => config.opened(), []);
+    return { data: config.data, isLoading: false, error: config.error, refetch: vi.fn() };
+  },
+  useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("../hooks/useIsManager.js", () => ({
+  useManagerAccess: () => ({ isManager: true, isPending: false }),
+}));
+vi.mock("../hooks/useFloorPlans.js", () => ({ useFloorPlans: () => ({ data: undefined }) }));
+
+// Every day: one Dinner service 17:00 to 02:00 (past midnight).
+const OVERNIGHT: AvailabilityConfig = {
+  schedules: [{ id: "s1", name: "Regular", kind: "regular", isRegular: true }],
+  venueServices: [{ id: "v1", name: "Dinner", position: 0 }],
+  scheduleServices: [
+    {
+      id: "ss1",
+      scheduleId: "s1",
+      venueServiceId: "v1",
+      opensAt: 1020,
+      lastSeatingAt: 1380,
+      closesAt: 1560,
+      seating: { version: 1, interval: 15 },
+      bookingTypes: ["online", "phone"],
+      weekdays: [],
+      dayHours: { version: 1, sets: [] },
+    },
+  ],
+  assignments: [{ id: "a1", scheduleId: "s1", weekdays: [0, 1, 2, 3, 4, 5, 6], precedence: 0 }],
+  dateRules: [],
+};
+
+const STATE: AvailabilityConfigState = { config: OVERNIGHT, version: 7, source: "rows" };
+
+/** A child route that prints the read it was given. */
+function ReadProbe() {
+  const scope = useAvailabilityScope();
+  const read = {
+    load: scope.load,
+    venueId: scope.venueId,
+    today: scope.today,
+    serviceDate: scope.serviceDate,
+    version: scope.state?.version ?? null,
+    loadError: scope.loadError,
+    refreshError: scope.refreshError,
+  };
+  return <pre data-testid="read">{JSON.stringify(read)}</pre>;
+}
+
+function renderLayout() {
+  const router = createMemoryRouter(
+    [
+      {
+        path: "availability",
+        element: <AvailabilityLayout />,
+        children: [
+          { path: "closures", element: <ReadProbe /> },
+          { path: "hours", element: <ReadProbe /> },
+        ],
+      },
+    ],
+    { initialEntries: ["/availability/closures"] }
+  );
+  render(
+    <ToastProvider>
+      <RouterProvider router={router} />
+    </ToastProvider>
+  );
+  return router;
+}
+
+const read = () => JSON.parse(screen.getByTestId("read").textContent ?? "") as unknown;
+
+describe("AvailabilityLayout's read of the config", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // 08:00 UTC on Oct 29 is 01:00 in Los Angeles, with the 28th's dinner still running.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-29T08:00:00Z") });
+    venue.selectedVenueId = "venue-1";
+    venue.selectedVenue = { id: "venue-1", ianaTimezone: "America/Los_Angeles" };
+    config.data = STATE;
+    config.error = null;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("says no venue, and carries nothing of a config", () => {
+    venue.selectedVenueId = null;
+    venue.selectedVenue = null;
+    config.data = undefined;
+    renderLayout();
+    expect(read()).toMatchObject({
+      load: "noVenue",
+      venueId: null,
+      serviceDate: null,
+      version: null,
+      loadError: null,
+      refreshError: null,
+    });
+  });
+
+  it("says loading until the config first answers", () => {
+    config.data = undefined;
+    renderLayout();
+    expect(read()).toEqual({
+      load: "loading",
+      venueId: "venue-1",
+      today: "2026-10-29",
+      serviceDate: null,
+      version: null,
+      loadError: null,
+      refreshError: null,
+    });
+  });
+
+  it("says failed, with why, when a request failed with no config on hand", () => {
+    config.data = undefined;
+    config.error = new Error("503");
+    renderLayout();
+    expect(read()).toMatchObject({
+      load: "error",
+      venueId: "venue-1",
+      serviceDate: null,
+      version: null,
+      loadError: expect.stringMatching(/\w+ \w+/),
+      refreshError: null,
+    });
+  });
+
+  it("says failed for hours nobody can read, and keeps what it was sent", () => {
+    config.data = { ...STATE, source: "unreadable" };
+    renderLayout();
+    expect(read()).toMatchObject({ load: "error", version: 7, loadError: null });
+  });
+
+  it("says ready, with the calendar date and the service date still running", () => {
+    renderLayout();
+    expect(read()).toEqual({
+      load: "ready",
+      venueId: "venue-1",
+      today: "2026-10-29",
+      serviceDate: "2026-10-28",
+      version: 7,
+      loadError: null,
+      refreshError: null,
+    });
+  });
+
+  it("stays ready when a refresh fails over a config on hand, and says why", () => {
+    config.error = new Error("503");
+    renderLayout();
+    expect(read()).toMatchObject({
+      load: "ready",
+      version: 7,
+      loadError: null,
+      refreshError: expect.stringMatching(/\w+ \w+/),
+    });
+  });
+
+  it("observes the config afresh when another screen opens, so a stale one is refetched", async () => {
+    const router = renderLayout();
+    config.opened.mockClear();
+    await act(() => router.navigate("/availability/hours"));
+    expect(config.opened).toHaveBeenCalledTimes(1);
+  });
+});

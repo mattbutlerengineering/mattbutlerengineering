@@ -16,6 +16,10 @@ vi.mock("../contexts/VenueContext.js", () => ({
 }));
 
 import type { AvailabilityScope } from "../hooks/useAvailabilityScope.js";
+import {
+  testScope,
+  type ScopeFields,
+} from "../components/availability/availability-scope-test-helpers.js";
 import { fixtureConfig } from "../components/availability/resolved-day-fixtures.js";
 import { currentServiceDate } from "../utils/current-service-date.js";
 import { AvailabilitySeasonalListPage } from "./AvailabilitySeasonalListPage.js";
@@ -51,8 +55,8 @@ const stateOf = (config: AvailabilityConfig): AvailabilityConfigState => ({
 const offerUndo = vi.fn();
 const refresh = vi.fn();
 
-function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
-  return {
+function scopeOf(rest: Partial<ScopeFields> = {}): AvailabilityScope {
+  return testScope({
     venueId: "venue-1",
     timezone: "America/Los_Angeles",
     today: TODAY,
@@ -66,7 +70,7 @@ function scopeOf(rest: Partial<AvailabilityScope> = {}): AvailabilityScope {
     openClose: vi.fn(),
     openPause: vi.fn(),
     ...rest,
-  };
+  });
 }
 
 function renderPage(scope: AvailabilityScope, entry = "/availability/seasonal") {
