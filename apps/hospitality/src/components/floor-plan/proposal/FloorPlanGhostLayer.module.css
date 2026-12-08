@@ -1,0 +1,52 @@
+/* Drawn over the Konva stage; the tables underneath keep every click and drag. */
+.layer {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  pointer-events: none;
+}
+
+.outline {
+  fill: none;
+  stroke-width: 2;
+}
+
+.add {
+  stroke: var(--rialto-accent);
+}
+
+.add .outline {
+  stroke-dasharray: 6 4;
+}
+
+.change {
+  stroke: var(--rialto-accent);
+}
+
+.remove {
+  stroke: var(--rialto-error);
+}
+
+.strike {
+  stroke-width: 2;
+}
+
+.blocked {
+  stroke: var(--rialto-warning);
+}
+
+.blocked .outline {
+  stroke-width: 3;
+}
+
+[data-highlighted="true"] .outline {
+  stroke-width: 5;
+}
+
+.label {
+  fill: var(--rialto-text-primary);
+  stroke: none;
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  text-anchor: middle;
+}

@@ -12,7 +12,7 @@
  *   circle    70×70  (diameter of radius=35, unchanged in both — this one matched)
  */
 
-import type { WallLayout } from "@mbe/types";
+import { TABLE_SHAPE_DEFAULTS, type WallLayout } from "@mbe/types";
 
 export const CANVAS_WIDTH = 800;
 export const CANVAS_HEIGHT = 600;
@@ -23,11 +23,8 @@ export const CANVAS_CENTER = {
   y: CANVAS_HEIGHT / 2,
 } as const;
 
-export const SHAPE_DEFAULTS = {
-  rectangle: { width: 80, height: 60 },
-  square: { width: 60, height: 60 },
-  circle: { width: 70, height: 70 },
-} as const;
+/** Shared with the chat's grid placer, so a proposed table is the size the canvas draws. */
+export const SHAPE_DEFAULTS = TABLE_SHAPE_DEFAULTS;
 
 /** A table's centre and footprint, as the canvas stores it. */
 export interface PlacedRect {
