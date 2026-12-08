@@ -92,7 +92,7 @@ trust in a red `Test` job. Present since the race test landed with
   - Accept: the test passes with the competing restore callbacks run in
     any order, and still fails if `SETTLE_AFTER_RESTORE` is removed from
     the page's walk-in close path.
-- [ ] **Sweep the file for other fixed-frame focus asserts** — audit every
+- [x] **Sweep the file for other fixed-frame focus asserts** — audit every
       `document.activeElement` assertion in `TimelinePage.test.tsx`
       (seven `toBe(walkIn)` sites plus the non-walk-in ones, e.g.
       `:1608`) and convert any remaining bare, frame-count-dependent
@@ -128,9 +128,18 @@ times out. This worktree's tool policy allows no scoped vitest invocation
 (only the full `scripts/conductor-gate.sh`), so the RED step was done by
 code-reading rather than by running the old assertion under an injected
 frame delay; the fix was confirmed GREEN via `conductor-gate.sh`
-(636 files, 8775 tests, 0 failures). Item 2's sweep (do any other
-`document.activeElement` assertions in the file ride a fixed frame count)
-found none — covered inline, no separate commit — and item 2's checkbox
-stays unchecked: it is still a distinct, separately-stated acceptance
-criterion this run did not check off. Item 3 (stability evidence,
-`verification.md`) is Verify's, not Implement's.
+(636 files, 8775 tests, 0 failures).
+
+**2026-12-07 — Implement, item 2.** Re-swept all 45 `document.activeElement`
+reads in `TimelinePage.test.tsx` by reading each one's enclosing block (the
+earlier pass matched bare `expect` lines by grep alone, which misses a
+`waitFor(() => { ... })` wrapper opened on a prior line). Every read is
+either inside `waitFor`, or a synchronous follow-on assertion on the same
+tick immediately after a `waitFor` already resolved or a synchronous
+`.focus()`/`.blur()` call — none depends on a fixed count of
+`requestAnimationFrame` callbacks. The only other explicit fixed-frame flush
+in the file (`:2696-2697`, two `requestAnimationFrame` promises) feeds a
+`screen.queryByTestId` assertion about the responsive surface, not a focus
+assertion, so it is out of this item's scope. No conversions were needed;
+checked off. Item 3 (stability evidence, `verification.md`) is Verify's,
+not Implement's.
