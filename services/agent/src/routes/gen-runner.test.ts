@@ -1509,6 +1509,64 @@ describe("createGenRunner", () => {
     });
   });
 
+  describe("floor plan proposal event", () => {
+    const proposal = {
+      proposalId: "p1",
+      floorPlanId: "fp1",
+      rows: [{ op: "remove", tableId: "t1", baseUpdatedAt: "2026-05-01T00:00:00.000Z" }],
+      blocked: [],
+    };
+
+    async function runWith(output: unknown): Promise<GenStreamEvent[]> {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([
+          { type: "tool-result", toolCallId: "c1", toolName: "propose_floor_plan_changes", output },
+          { type: "text-delta", text: "Confirm or cancel it beside the plan." },
+        ]),
+        usage: Promise.resolve({ inputTokens: 1, outputTokens: 1 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      const events: GenStreamEvent[] = [];
+      await runner.run([{ role: "user", content: "x" }], {}, async (event) => {
+        events.push(event);
+      });
+      return events;
+    }
+
+    it("emits a floor_plan_proposal line carrying the proposal", async () => {
+      const events = await runWith({ ok: true, proposal });
+
+      expect(events).toContainEqual({ type: "floor_plan_proposal", proposal });
+    });
+
+    it("emits no proposal line when the tool refused", async () => {
+      const events = await runWith({ executed: false, proposalRejected: true, error: "no" });
+
+      expect(events.some((e) => e.type === "floor_plan_proposal")).toBe(false);
+      expect(events).toContainEqual({
+        type: "tool_status",
+        tool: "propose_floor_plan_changes",
+        status: "complete",
+        failed: true,
+      });
+    });
+
+    it("leaves the final step alone after a proposal step", async () => {
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockAsyncIterable([]),
+        usage: Promise.resolve({ inputTokens: 1, outputTokens: 1 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+      await runner.run([{ role: "user", content: "x" }], {}, async () => {});
+      const { prepareStep } = vi.mocked(streamText).mock.calls[0]![0] as unknown as {
+        prepareStep: (s: unknown) => unknown;
+      };
+      const proposed = { text: "", toolCalls: [{ toolName: "propose_floor_plan_changes" }] };
+
+      expect(prepareStep({ stepNumber: 4, steps: [proposed] })).toBeUndefined();
+    });
+  });
+
   describe("patch tool event map", () => {
     const patch = { form: "newReservation", data: { partySize: "6" } };
 

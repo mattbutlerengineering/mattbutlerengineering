@@ -1,11 +1,12 @@
 import { Output, streamText, stepCountIs } from "ai";
 import { createDeadEndConfirmGuard, NOTHING_PROPOSED_NOTICE } from "./gen-dead-end-confirm.js";
-import type { ActionRequestEvent, ResourceCardEvent } from "@mbe/types";
+import type { ActionRequestEvent, FloorPlanProposalEvent, ResourceCardEvent } from "@mbe/types";
 import { genLanguageModel, genProviderOptions, type GenProviderId } from "./gen-provider.js";
 // Permission policy sourced from agent-core — not duplicated here (security requirement)
 import { GEN_BLOCKED_TOOLS, genIsBashCommandBlocked } from "@mbe/agent-core";
 import { genSystemInstructions } from "./gen-stream.js";
 import { PROPOSE_PATCH_TOOL } from "./gen-onboarding-tools.js";
+import { PROPOSE_FLOOR_PLAN_TOOL } from "./gen-agent-floor-plan-proposal.js";
 import { completeJsonElements } from "./gen-json-elements.js";
 import { catalog } from "@mbe/rialto-catalog/catalog";
 import { describeFields, type ProposalContext } from "./gen-field-descriptors.js";
@@ -96,6 +97,7 @@ export type GenStreamEvent =
   | { readonly type: "element"; readonly element: unknown }
   | Readonly<ActionRequestEvent>
   | Readonly<ResourceCardEvent>
+  | FloorPlanProposalEvent
   | {
       readonly type: "tool_status";
       readonly tool: string;
@@ -358,6 +360,15 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             const out = event.output as { ok?: boolean; patch?: unknown } | undefined;
             if (out?.ok === true) await onEvent({ type: patchType, patch: out.patch });
           }
+          if (event.toolName === PROPOSE_FLOOR_PLAN_TOOL) {
+            const out = event.output as
+              { ok?: boolean; proposal?: FloorPlanProposalEvent["proposal"] } | undefined;
+            if (out?.ok === true && out.proposal) {
+              await onEvent({ type: "floor_plan_proposal", proposal: out.proposal });
+              // The panel is something to act on, so a "confirm or cancel" reply is not a dead end.
+              deadEnd.writeCall(false);
+            }
+          }
           const fieldErrors = fieldErrorsOfResult(event.output);
           if (fieldErrors && GEN_WRITE_TOOLS.has(event.toolName)) {
             // Edited input failed validation: show the proposal again, errors on their fields.
@@ -464,9 +475,13 @@ function stepShowedOutput(step: {
   );
 }
 
-/** A write tool or a no-write patch tool: the calls whose result is a confirm bar or a patch. */
+/** The calls whose result is a confirm bar, a patch or a floor plan proposal. */
 function isProposalTool(toolName: string): boolean {
-  return GEN_WRITE_TOOLS.has(toolName) || toolName in PATCH_TOOL_EVENTS;
+  return (
+    GEN_WRITE_TOOLS.has(toolName) ||
+    toolName in PATCH_TOOL_EVENTS ||
+    toolName === PROPOSE_FLOOR_PLAN_TOOL
+  );
 }
 
 /** Catalog component names, for scrubbing one-hump calls like `Calendar(`. Test mocks may omit them. */

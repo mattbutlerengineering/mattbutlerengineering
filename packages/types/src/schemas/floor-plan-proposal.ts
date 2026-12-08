@@ -98,4 +98,9 @@ export const FloorPlanProposalSchema = z.object({
 export type FloorPlanProposalRow = z.infer<typeof FloorPlanProposalRowSchema>;
 export type FloorPlanBlocked = z.infer<typeof FloorPlanBlockedSchema>;
 export type FloorPlanProposal = z.infer<typeof FloorPlanProposalSchema>;
+/** The chat stream line that carries a proposal to the floor plan editor. */
+export interface FloorPlanProposalEvent {
+  readonly type: "floor_plan_proposal";
+  readonly proposal: FloorPlanProposal;
+}
 export type FloorPlanProposalResult = z.infer<typeof FloorPlanProposalResultSchema>;

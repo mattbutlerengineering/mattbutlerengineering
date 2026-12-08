@@ -195,6 +195,7 @@ function isVisibleGenEvent(event: GenStreamEvent): boolean {
     case "action_request":
     case "onboarding_patch":
     case "form_patch":
+    case "floor_plan_proposal":
     case "permission_denied":
       return true;
     case "tool_status":

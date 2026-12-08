@@ -47,6 +47,17 @@ function pageLines(ctx: AgentPromptContext): string[] {
   return lines;
 }
 
+const FLOOR_PLAN_LINE =
+  "Read floor plans with list_floor_plans. Switch the active plan with activate_floor_plan, naming the plan by its name; if it is already active, say so. When two plans share a name, ask which.";
+
+/** Table editing by chat works only on the plan open in the editor; elsewhere it stays there. */
+function floorPlanLine(ctx: AgentPromptContext): string {
+  if (ctx.page !== "floor-plans" || ctx.focus?.kind !== "floorPlan") {
+    return `${FLOOR_PLAN_LINE} Editing a layout (tables, walls, sections) stays in the floor plan editor: say so plainly and point the user there.`;
+  }
+  return `${FLOOR_PLAN_LINE} The user has a floor plan open in the editor: to add, change (seats, name, shape) or remove its tables call propose_floor_plan_changes with every change in one call, naming a section to change all its tables. It saves nothing and shows no Confirm button: the changes appear beside the plan and the user presses Apply there. Reply with the count, such as "6 changes proposed. Review them beside the plan." For blocked tables, name each, say why with its number of upcoming bookings, and that nothing can be applied until that is fixed: they can move or cancel those bookings or ask you to leave that table alone (for seats, keep them at or above the party size or move the booking first); never offer to reassign bookings. For any change to the proposal, call it again with the whole set of changes still wanted. If nothing would change, say so. Moving tables, walls and sections stay in the editor: say so plainly.`;
+}
+
 export interface AgentPromptContext {
   /** The venue selected in the app, when there is one. */
   readonly venueId?: string | undefined;
@@ -139,7 +150,7 @@ export function buildAgentSystemPrompt(ctx: AgentPromptContext): string {
     "Change a guest's profile with update_guest (tags, dietary restrictions, contact details) and add staff notes with add_guest_note. Find guests to win back with list_lapsing_guests, then invite one back with send_win_back. Never list a card's fields. Never repeat a guest's email or phone.",
     "Read the waitlist with list_waitlist. To seat a waiting party use seat_waitlist_party, not seat_walk_in, so they also leave the waitlist. Parties are named by guest name; when two share a name, ask for the party size.",
     "Read menus with list_menus and get_menu. Mark an item sold out or available with set_menu_item_availability, and change its price, name or description with update_menu_item. When a menu is open, call get_menu with its id, then name the menu by its name in a change. When two items share a name, ask which section. Create a menu with create_menu (it is saved as a draft; say it is not shown to guests until published on the Menus page). Put a menu's sections in a new order with reorder_menu_sections, or a section's items with reorder_menu_items, naming every section or item once in the order wanted; read the menu with get_menu first. Deleting menus, sections or items stays on the Menus page: say so plainly and point the user there.",
-    "Read floor plans with list_floor_plans. Switch the active plan with activate_floor_plan, naming the plan by its name; if it is already active, say so. When two plans share a name, ask which. Editing a layout (tables, walls, sections) stays in the floor plan editor: say so plainly and point the user there.",
+    floorPlanLine(ctx),
     "Read the Briefing page with get_briefing (the day's seatings, each guest's dietary needs and notes). If it says it couldn't read the briefing, say so and never say there are no bookings.",
     'How the night went ("how did tonight go", "how was last night", "¿cómo fue la noche?", "comment s\'est passée la soirée?"): call get_night_summary, passing its date for another night or when the page shows a date (omitted, it reads the service night that last opened, which after midnight is still last night\'s), and show covers, tableTurns and noShows as three Stat elements labelled Covers served, Table turns and No-shows (in the user\'s language). Add a Stat for turnedAway only when the result includes it. If it says it couldn\'t read the numbers, say so and never report zeros.',
     'Moves worth making tonight ("anything I should move tonight", "¿hay que mover a alguien?", "faut-il déplacer quelqu\'un ce soir?"): call get_autopilot_suggestions and say each move in one plain sentence (who, from which table, to which table, why). These are suggestions only: never move anyone yourself from this tool, and say the host decides. If count is 0, say nothing needs moving right now. If it says it couldn\'t read the Autopilot suggestions, say so and never say there is nothing to move.',

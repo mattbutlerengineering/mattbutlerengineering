@@ -465,6 +465,39 @@ describe("floor plans in the prompt", () => {
     expect(prompt).toMatch(/activate_floor_plan/);
     expect(prompt).toMatch(/Editing a layout.*floor plan editor/);
   });
+
+  it("names the proposal tool when a floor plan is open in the editor", () => {
+    const prompt = buildAgentSystemPrompt({
+      venueId: "v",
+      page: "floor-plans",
+      focus: { kind: "floorPlan", id: "fp1" },
+      now: NOW,
+      catalogPrompt: "CATALOG",
+    });
+
+    expect(prompt).toMatch(/propose_floor_plan_changes/);
+    expect(prompt).toMatch(/Apply/);
+    expect(prompt).not.toMatch(/Editing a layout \(tables, walls, sections\)/);
+    expect(prompt).toMatch(/walls and sections.*stay in the editor/i);
+  });
+
+  it.each([
+    ["the plan list", { page: "floor-plans" as const }],
+    [
+      "another page",
+      { page: "timeline" as const, focus: { kind: "reservation" as const, id: "r1" } },
+    ],
+  ])("keeps the editor line on %s", (_label, context) => {
+    const prompt = buildAgentSystemPrompt({
+      venueId: "v",
+      ...context,
+      now: NOW,
+      catalogPrompt: "CATALOG",
+    });
+
+    expect(prompt).toMatch(/Editing a layout \(tables, walls, sections\) stays/);
+    expect(prompt).not.toMatch(/propose_floor_plan_changes/);
+  });
 });
 
 // #7973: the briefing, the dashboard's headline stats, and what stays page-only.
