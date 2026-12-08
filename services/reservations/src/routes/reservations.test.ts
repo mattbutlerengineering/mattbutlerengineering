@@ -2745,6 +2745,11 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
  */
 describe("Reservation Routes — venue authorization pins (ADR-020)", () => {
   let app: FastifyInstance;
+  // All 18 tests below only vary the JWT claims (already request-time via the
+  // jwtVerify mock) and this lookup, so the app (and its ~30 registered route
+  // plugins) is built once in beforeAll instead of paying a full cold
+  // buildApp() per test (measured: ~105-144ms/test, ~2.1s for this block).
+  let currentLookup: VenueMembershipLookup = () => Promise.resolve(false);
   const originalEnv = process.env;
   const RESERVATIONS_URL = "/api/v1/reservations";
   const NOT_FOUND = {
@@ -2766,19 +2771,12 @@ describe("Reservation Routes — venue authorization pins (ADR-020)", () => {
     detail: "You do not have access to this venue",
   };
 
-  async function buildAs(
-    claims: { permissions: string[]; email?: string; email_verified?: boolean },
-    lookup: VenueMembershipLookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false)
-  ) {
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
     };
-    vi.mocked(jwtVerify).mockResolvedValue({
-      payload: createMockJWTPayload({ sub: "auth0|operator", ...claims }),
-      protectedHeader: { alg: "RS256" },
-    } as never);
     app = await buildApp({
       services: {
         reservationService,
@@ -2787,13 +2785,29 @@ describe("Reservation Routes — venue authorization pins (ADR-020)", () => {
         depositService: injectedDeposits,
       },
       logger: false,
-      venueMembershipLookup: lookup,
+      venueMembershipLookup: (sub, venueId) => currentLookup(sub, venueId),
       jobs: {
         schedule: vi.fn().mockResolvedValue("job"),
         cancel: vi.fn().mockResolvedValue(false),
       },
     });
     await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  function buildAs(
+    claims: { permissions: string[]; email?: string; email_verified?: boolean },
+    lookup: VenueMembershipLookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false)
+  ) {
+    currentLookup = lookup;
+    vi.mocked(jwtVerify).mockResolvedValue({
+      payload: createMockJWTPayload({ sub: "auth0|operator", ...claims }),
+      protectedHeader: { alg: "RS256" },
+    } as never);
   }
 
   const memberOf = (venue: string) =>
@@ -2805,12 +2819,10 @@ describe("Reservation Routes — venue authorization pins (ADR-020)", () => {
     vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
   });
 
-  afterEach(async () => {
-    await app?.close();
+  afterEach(() => {
     vi.clearAllMocks();
     vi.mocked(reservationService.getById).mockReset();
     vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
-    process.env = originalEnv;
   });
 
   const OWNER_ROUTES = [
