@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { ChatStreamFn } from "@mattbutlerengineering/rialto";
 import { FloorPlanProposalSchema, type FloorPlanProposal } from "@mbe/types";
@@ -13,17 +13,37 @@ export interface FloorPlanProposalStore {
   /** Replaces whatever proposal is open: proposals never stack. */
   readonly publish: (proposal: FloorPlanProposal) => void;
   readonly clear: () => void;
+  /** The layout says how to open the chat; the review panel uses it on Escape. */
+  readonly setChatOpener: (open: () => void) => void;
+  readonly returnToChat: () => void;
 }
 
-const NO_STORE: FloorPlanProposalStore = { proposal: null, publish: () => {}, clear: () => {} };
+const NO_STORE: FloorPlanProposalStore = {
+  proposal: null,
+  publish: () => {},
+  clear: () => {},
+  setChatOpener: () => {},
+  returnToChat: () => {},
+};
 
 const FloorPlanProposalContext = createContext<FloorPlanProposalStore>(NO_STORE);
 
 export function FloorPlanProposalProvider({ children }: { readonly children: ReactNode }) {
   const [proposal, setProposal] = useState<FloorPlanProposal | null>(null);
+  const openChat = useRef<() => void>(() => {});
+  const setChatOpener = useCallback((open: () => void) => {
+    openChat.current = open;
+  }, []);
+  const returnToChat = useCallback(() => openChat.current(), []);
   const store = useMemo(
-    () => ({ proposal, publish: setProposal, clear: () => setProposal(null) }),
-    [proposal]
+    () => ({
+      proposal,
+      publish: setProposal,
+      clear: () => setProposal(null),
+      setChatOpener,
+      returnToChat,
+    }),
+    [proposal, setChatOpener, returnToChat]
   );
   return <FloorPlanProposalContext value={store}>{children}</FloorPlanProposalContext>;
 }

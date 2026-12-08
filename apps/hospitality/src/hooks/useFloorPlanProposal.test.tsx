@@ -92,6 +92,16 @@ describe("floor plan proposals from the chat stream", () => {
     expect(result.current.store.proposal).toBeNull();
   });
 
+  it("opens the chat the layout registered", () => {
+    const open = vi.fn();
+    const { result } = setup();
+
+    result.current.store.setChatOpener(open);
+    result.current.store.returnToChat();
+
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
   it("holds nothing outside a provider", () => {
     const { result } = renderHook(() => useFloorPlanProposal());
 

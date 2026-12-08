@@ -6,7 +6,10 @@ import type {
   CreateTableRequest,
   Table,
   UpdateTableRequest,
+  FloorPlanProposalRow,
+  FloorPlanProposalResult,
 } from "@mbe/types";
+import { useQueryClient } from "@tanstack/react-query";
 import type { useApiClient } from "./useApiClient.js";
 import { buildQueryKey, createQueryHook, type QueryHookResult } from "./create-query-hook.js";
 import { createMutationHook } from "./create-mutation-hook.js";
@@ -107,6 +110,34 @@ export const useBulkUpdatePositions = createMutationHook<BulkUpdatePositionsPayl
     queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
   },
 });
+
+/* ── useApplyFloorPlanProposal mutation ──────────────── */
+
+const useApplyProposalMutation = createMutationHook<
+  { floorPlanId: string; rows: FloorPlanProposalRow[] },
+  FloorPlanProposalResult
+>({
+  invalidateKeys: [],
+  mutationFn: (api, { floorPlanId, rows }) => api.floorPlans.propose(floorPlanId, { rows }),
+  onSuccess: (queryClient, _data, variables) => {
+    queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
+  },
+});
+
+/** Applies a proposal's rows, all or none; a refusal re-reads the plan to show what changed. */
+export function useApplyFloorPlanProposal() {
+  const mutation = useApplyProposalMutation();
+  const queryClient = useQueryClient();
+  const mutateAsync = async (variables: { floorPlanId: string; rows: FloorPlanProposalRow[] }) => {
+    try {
+      return await mutation.mutateAsync(variables);
+    } catch (err) {
+      void queryClient.invalidateQueries({ queryKey: floorPlanQueryKey(variables.floorPlanId) });
+      throw err;
+    }
+  };
+  return { mutateAsync, isPending: mutation.isPending };
+}
 
 /* ── useAddTable mutation ────────────────────────────── */
 
