@@ -155,9 +155,10 @@ describe("classifyWorktreeCategory", () => {
 
 // ---------------------------------------------------------------------------
 // decideWorktreeReap — the whole safety gate. The two refusals that matter
-// most: a live owning process, and an open PR. Neither dirtiness nor git
-// ancestry ("merged into main") is a decision input at all — squash merges
-// make ancestry meaningless and the prettier hook makes dirtiness universal.
+// most: a live owning process, and an open PR. Git ancestry ("merged into
+// main") is never a decision input (squash merges make it meaningless), and
+// dirtiness is not one for "agent" worktrees (the prettier hook makes it
+// universal). Hand-created holds live in reap-worktree-holds.test.mjs.
 //
 // #4122: the gate is now category-aware (`classifyWorktreeCategory`).
 // "agent" worktrees keep the original rules verbatim. "hand-created"
@@ -258,7 +259,7 @@ describe("decideWorktreeReap — hand-created worktrees", () => {
   const handCreatedPath =
     "/Users/mbutler/github/mattbutlerengineering/.claude/worktrees/3169-node20-eslint";
 
-  test("eligible when not live, no open PR, no recent activity, and the branch has a merged PR", () => {
+  test("eligible when not live, no open PR, no recent activity, clean, and the branch has a merged PR", () => {
     const decision = decideWorktreeReap({
       path: handCreatedPath,
       branch: "fix/3169-node20-eslint-guardrail",
@@ -266,6 +267,7 @@ describe("decideWorktreeReap — hand-created worktrees", () => {
       hasOpenPr: false,
       isRecentlyActive: false,
       hasMergedPr: true,
+      isDirty: false,
     });
     expect(decision).toEqual({ eligible: true, reason: "eligible-merged" });
   });
@@ -860,7 +862,12 @@ describe("removeWorktree integration (throwaway repo)", () => {
     expect(fs.existsSync(worktreePath)).toBe(true);
 
     removeWorktree(
-      { path: worktreePath, branch: "fix/3169-node20-eslint-guardrail", hasMergedPr: true },
+      {
+        path: worktreePath,
+        branch: "fix/3169-node20-eslint-guardrail",
+        hasMergedPr: true,
+        isDirty: false,
+      },
       { cwd: repoDir }
     );
 
