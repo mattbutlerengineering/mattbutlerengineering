@@ -364,7 +364,8 @@ describe("closure actions: Special dates", () => {
     renderTab(PATIO);
     await settled();
     fireEvent.click(await screen.findByRole("button", { name: /Remove closure for/ }));
-    expect(screen.getByRole("dialog", { name: "Reopen the Patio?" })).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Reopen the Patio?" });
+    expect(within(dialog).getByRole("button", { name: "Reopen the Patio" })).toBeInTheDocument();
   });
 
   it("offers a Manager one date of a range", async () => {
@@ -381,7 +382,9 @@ describe("closure actions: Special dates", () => {
       summary("r-patio", { total: 1, refundFailed: 1 }),
     ]);
     renderTab(PATIO);
-    fireEvent.click(await screen.findByRole("button", { name: "Retry refunds" }));
+    const retry = await screen.findByRole("button", { name: "Retry refunds" });
+    expect(screen.getByText("Refund failed (1)")).toBeInTheDocument();
+    fireEvent.click(retry);
     await waitFor(() =>
       expect(api.availability.retryClosureRefunds).toHaveBeenCalledWith("venue-1", "r-patio")
     );
@@ -401,10 +404,9 @@ describe("closure actions: Special dates", () => {
     renderTab(MONDAYS, SKIP);
     fireEvent.click(await screen.findByRole("button", { name: "Restore Mon, Dec 7" }));
     await waitFor(() => expect(api.availability.saveConfig).toHaveBeenCalled());
-    expect(api.availability.saveConfig.mock.calls[0]).toMatchObject([
-      "venue-1",
-      { expectedVersion: 7, changes: { upsert: {}, remove: { dateRules: ["r-skip"] } } },
-    ]);
+    const [venueId, body] = api.availability.saveConfig.mock.calls[0]!;
+    expect([venueId, body.expectedVersion]).toEqual(["venue-1", 7]);
+    expect(body.changes).toEqual({ upsert: {}, remove: { dateRules: ["r-skip"] } });
     expect(
       await screen.findByText("Mon, Dec 7 restored. The series closes it again.")
     ).toBeInTheDocument();
