@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ContextMenu } from "./ContextMenu";
 import { Text } from "../Text/Text";
-import { within, userEvent, expect } from "@storybook/test";
+import { within, userEvent, expect } from "storybook/test";
 
 const meta: Meta<typeof ContextMenu> = {
   title: "Overlay/ContextMenu",

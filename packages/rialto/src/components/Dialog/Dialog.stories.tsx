@@ -4,7 +4,7 @@ import { Button } from "../Button/Button";
 import { Input } from "../Input/Input";
 import { Stack } from "../Stack/Stack";
 import { useState } from "react";
-import { within, userEvent, expect } from "@storybook/test";
+import { within, userEvent, expect } from "storybook/test";
 
 const meta: Meta<typeof Dialog> = {
   title: "Overlay/Dialog",
