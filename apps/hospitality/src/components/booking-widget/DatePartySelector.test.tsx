@@ -412,4 +412,44 @@ describe("DatePartySelector", () => {
       expect(screen.getByRole("status").textContent).toBe("");
     });
   });
+
+  describe("closedDatesCoverageEnd (#11476-shaped)", () => {
+    const weeklyClosedSunday = {
+      sunday: { open: "00:00", close: "00:00", closed: true },
+    };
+
+    it("trusts an empty feed within its covered range, even over a weekly closed day", () => {
+      render(
+        <DatePartySelector
+          {...defaultProps}
+          selectedDate="2026-12-20"
+          minDate="2026-12-01"
+          maxDate="2026-12-31"
+          closedDates={{}}
+          fallbackOperatingHours={weeklyClosedSunday}
+          closedDatesCoverageEnd="2026-12-10"
+        />
+      );
+      // 2026-12-06 is a Sunday within the feed's covered range; the feed found
+      // no closure for it, so that wins over the weekly rule.
+      expect(dayCell("2026-12-06").getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("still disables a weekly closed day past what the feed covered", () => {
+      render(
+        <DatePartySelector
+          {...defaultProps}
+          selectedDate="2026-12-20"
+          minDate="2026-12-01"
+          maxDate="2026-12-31"
+          closedDates={{}}
+          fallbackOperatingHours={weeklyClosedSunday}
+          closedDatesCoverageEnd="2026-12-10"
+        />
+      );
+      // 2026-12-13 is a Sunday past the feed's covered range: never confirmed
+      // open or closed, so the weekly rule still protects it.
+      expect(dayCell("2026-12-13").getAttribute("aria-disabled")).toBe("true");
+    });
+  });
 });
