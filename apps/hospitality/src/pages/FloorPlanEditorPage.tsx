@@ -13,6 +13,7 @@ import type { CreateTableRequest, FloorMaterial, WallLayout } from "@mbe/types";
 import { AddTableDialog, FloorPlanCanvas } from "../components/floor-plan";
 import { TableDetailsForm } from "../components/floor-plan/TableDetailsForm.js";
 import { WallsPanel } from "../components/floor-plan/WallsPanel.js";
+import { useEditorProposal } from "../components/floor-plan/proposal/useEditorProposal.js";
 import { SectionMaterialPicker } from "../components/floor-plan/SectionMaterialPicker.js";
 import { PlanFloorMaterialPicker } from "../components/floor-plan/PlanFloorMaterialPicker.js";
 import {
@@ -159,6 +160,11 @@ function LiveFloorPlanEditorPage() {
     isSaving,
     saveFailure,
   } = useFloorPlanDraft({ serverTables: floorPlan?.tables, persist });
+  const chatProposal = useEditorProposal({
+    floorPlanId: floorPlan?.id,
+    serverTables: floorPlan?.tables,
+    tables,
+  });
   const guestSignalBadges = useTableGuestSignalBadges(floorPlan?.venueId);
   const draftSaveError = saveFailure ? describeApiError(saveFailure.error, t).detail : null;
   const saveError = draftSaveError ?? actionError;
@@ -352,6 +358,7 @@ function LiveFloorPlanEditorPage() {
 
       {/* Inline save/mutation error — shown without replacing the editor */}
       {saveError && <ErrorRetryBanner error={saveError} onRetry={handleSave} />}
+      {chatProposal.announcement}
 
       {/* Add Table dialog */}
       {showAddDialog && (
@@ -390,11 +397,13 @@ function LiveFloorPlanEditorPage() {
             tableStatuses={tableStatuses}
             guestSignalBadges={guestSignalBadges}
             isStale={isStale}
+            ghosts={chatProposal.ghosts}
           />
         </div>
 
         {/* Sidebar - Table details */}
         <div className={styles.sidebar}>
+          {chatProposal.panel}
           <Heading className={styles.sidebarTitle}>{t("floorPlan.editor.detailsTitle")}</Heading>
 
           {selectedTable ? (

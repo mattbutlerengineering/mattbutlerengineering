@@ -76,6 +76,7 @@ export function TableSelectionOverlay({
             <button
               type="button"
               className={styles.tableButton}
+              data-table-id={table.id}
               style={{
                 left: x * scale,
                 top: y * scale,

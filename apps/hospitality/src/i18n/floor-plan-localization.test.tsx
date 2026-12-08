@@ -66,6 +66,7 @@ vi.mock("../hooks/useFloorPlans.js", () => ({
   useFloorPlan: () => ({ data: FLOOR_PLAN, isLoading: false, error: null, refetch: vi.fn() }),
   useActivateFloorPlan: () => ({ mutateAsync: vi.fn() }),
   useBulkUpdatePositions: () => ({ mutateAsync: vi.fn() }),
+  useApplyFloorPlanProposal: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAddTable: () => ({ mutateAsync: vi.fn() }),
   useDeleteTable: () => ({ mutateAsync: vi.fn() }),
   useUpdateTable: () => ({ mutateAsync: vi.fn(), isPending: false }),

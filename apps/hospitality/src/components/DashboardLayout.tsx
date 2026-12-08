@@ -26,7 +26,7 @@ import {
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
-import { FloorPlanProposalProvider } from "../hooks/useFloorPlanProposal.js";
+import { FloorPlanProposalProvider, useFloorPlanProposal } from "../hooks/useFloorPlanProposal.js";
 import { getSessionLapseCopy } from "../constants/session-lapse-copy.js";
 import { useCommandPalette } from "../hooks/use-command-palette.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
@@ -266,6 +266,16 @@ function DashboardLayoutInner() {
     setChatMounted(true);
     setChatOpen((prev) => !prev);
   }, []);
+
+  const { setChatOpener } = useFloorPlanProposal();
+  useEffect(
+    () =>
+      setChatOpener(() => {
+        setChatMounted(true);
+        setChatOpen(true);
+      }),
+    [setChatOpener]
+  );
 
   // One resolver for every surface (sidebar, command palette) — no sentinel paths to intercept.
   const runAction = useCallback(

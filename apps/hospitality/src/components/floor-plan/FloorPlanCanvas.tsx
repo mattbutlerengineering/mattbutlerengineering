@@ -297,6 +297,7 @@ export function FloorPlanCanvas({
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         data-testid="floor-plan-canvas-wrapper"
+        data-floor-plan-canvas=""
         className={styles.canvasWrapper}
         style={planMaterial ? undefined : gridStyle}
       >
