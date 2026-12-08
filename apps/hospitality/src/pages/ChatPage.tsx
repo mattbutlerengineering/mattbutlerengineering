@@ -14,6 +14,7 @@ import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
+import { LoadingPage } from "./LoadingPage.js";
 import styles from "./ChatPage.module.css";
 
 // Standalone mode never renders ChatPanel's own close control (that's a
@@ -36,22 +37,27 @@ export function ChatPage() {
   return (
     <div className={styles.container}>
       <PageHeader title={t("chat.title")} />
-      <ChatPanel
-        key={storageKey}
-        storageKey={storageKey}
-        standalone
-        onClose={NOOP}
-        api="/api/gen/agent"
-        stream={chatStream}
-        domainContext={HOSPITALITY_DOMAIN_CONTEXT}
-        getAccessToken={getAccessToken}
-        registry={registry}
-        requestContext={requestContext}
-        suggestions={suggestions}
-        describeAction={describeAction}
-        resourceIcon={chatResourceIcon}
-        describeTool={describeTool}
-      />
+      {/* The panel remounts when its key changes: wait, so nothing typed before is lost. */}
+      {storageKey ? (
+        <ChatPanel
+          key={storageKey}
+          storageKey={storageKey}
+          standalone
+          onClose={NOOP}
+          api="/api/gen/agent"
+          stream={chatStream}
+          domainContext={HOSPITALITY_DOMAIN_CONTEXT}
+          getAccessToken={getAccessToken}
+          registry={registry}
+          requestContext={requestContext}
+          suggestions={suggestions}
+          describeAction={describeAction}
+          resourceIcon={chatResourceIcon}
+          describeTool={describeTool}
+        />
+      ) : (
+        <LoadingPage />
+      )}
     </div>
   );
 }

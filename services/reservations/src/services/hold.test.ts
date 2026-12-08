@@ -1,3 +1,4 @@
+import { refusalDetail, type Refused } from "./booking-refusal.js";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type * as SlotRules from "./slot-rules.js";
@@ -96,6 +97,11 @@ function makePrismaTable() {
   };
 }
 
+const detailOf = (result: object) =>
+  refusalDetail((result as Refused).refusal as Parameters<typeof refusalDetail>[0]);
+
+const ok = <T extends { success: boolean }>(result: T) => result as Extract<T, { success: true }>;
+
 describe("holdService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -150,8 +156,7 @@ describe("holdService", () => {
 
         expect(result).toEqual({
           success: false,
-          error: "The requested table does not belong to this venue",
-          tableNotInVenue: true,
+          refusal: { kind: "table_not_in_venue" },
         });
         expect(availabilityService.fetchConflictData).not.toHaveBeenCalled();
         expect(assertBookable).not.toHaveBeenCalled();
@@ -178,7 +183,7 @@ describe("holdService", () => {
         const result = await holdService.create(request("2026-05-05T17:30:00Z"), "session-abc"); // NOW - 30min
 
         expect(result.success).toBe(false);
-        expect(result.error).toMatch(/booking window/i);
+        expect(detailOf(result)).toMatch(/booking window/i);
         expect(availabilityService.fetchConflictData).not.toHaveBeenCalled();
         expect(prisma.$transaction).not.toHaveBeenCalled();
       });
@@ -193,7 +198,7 @@ describe("holdService", () => {
         const result = await holdService.create(request("2026-05-05T19:00:00Z"), "session-abc");
 
         expect(result.success).toBe(false);
-        expect(result.error).toMatch(/booking window/i);
+        expect(detailOf(result)).toMatch(/booking window/i);
       });
 
       it("rejects a slot beyond maxAdvanceBooking", async () => {
@@ -209,7 +214,7 @@ describe("holdService", () => {
         );
 
         expect(result.success).toBe(false);
-        expect(result.error).toMatch(/booking window/i);
+        expect(detailOf(result)).toMatch(/booking window/i);
       });
     });
 
@@ -280,7 +285,7 @@ describe("holdService", () => {
         const result = await holdService.create(request("2026-05-10"), "session-abc");
 
         expect(result.success).toBe(false);
-        expect(result.error).toMatch(/booking window/i);
+        expect(detailOf(result)).toMatch(/booking window/i);
       });
 
       it("refuses a member slot past memberLeadDays", async () => {
@@ -295,7 +300,7 @@ describe("holdService", () => {
         });
 
         expect(result.success).toBe(false);
-        expect(result.error).toMatch(/booking window/i);
+        expect(detailOf(result)).toMatch(/booking window/i);
       });
     });
 
@@ -313,7 +318,7 @@ describe("holdService", () => {
       );
 
       expect(result.success).toBe(false);
-      expect(result.error).toBe("Venue not found");
+      expect(detailOf(result)).toBe("Venue not found");
     });
 
     it("auto-assigns table when tableId not provided", async () => {
@@ -354,7 +359,7 @@ describe("holdService", () => {
       );
 
       expect(result.success).toBe(true);
-      expect(result.hold).toBeDefined();
+      expect(ok(result).hold).toBeDefined();
       expect(availabilityService.findBestTable).toHaveBeenCalled();
     });
 
@@ -377,7 +382,7 @@ describe("holdService", () => {
       );
 
       expect(result.success).toBe(false);
-      expect(result.error).toContain("No available tables");
+      expect(detailOf(result)).toContain("No available tables");
     });
 
     it("checks conflict and pacing via assertBookable when tableId is provided", async () => {
@@ -456,7 +461,7 @@ describe("holdService", () => {
         expect.objectContaining({ table: { capacity: 2, minCovers: 1, maxCovers: null } })
       );
       expect(result.success).toBe(false);
-      expect(result.partyDoesNotFit).toBe(true);
+      expect(result).toMatchObject({ success: false, refusal: { kind: "party_does_not_fit" } });
     });
 
     it("returns error when specified table has conflict (assertBookable returns CONFLICT)", async () => {
@@ -482,7 +487,7 @@ describe("holdService", () => {
       );
 
       expect(result.success).toBe(false);
-      expect(result.error).toContain("not available");
+      expect(detailOf(result)).toContain("not available");
     });
 
     it("leaves pacing to the availability gate: the named-table pre-check runs with settings null", async () => {
@@ -549,7 +554,7 @@ describe("holdService", () => {
       );
 
       expect(result.success).toBe(false);
-      expect(result.error).toContain("not available");
+      expect(detailOf(result)).toContain("not available");
     });
 
     it("refuses a hold the availability gate rejects, judged online inside the transaction", async () => {
@@ -585,7 +590,10 @@ describe("holdService", () => {
         "session-abc"
       );
 
-      expect(result).toMatchObject({ success: false, rejection });
+      expect(result).toMatchObject({
+        success: false,
+        refusal: { kind: "gate_rejected", rejection },
+      });
       expect(judgeBooking).toHaveBeenCalledWith(
         tx,
         expect.objectContaining({ channel: "online", excludeSessionId: "session-abc" })

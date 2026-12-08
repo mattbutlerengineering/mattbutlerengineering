@@ -12,11 +12,17 @@ export interface StoredConversation {
   messages: ChatMessage[];
   /** Indexes of the replies that proposed a write still waiting for an answer. */
   pending?: number[];
+  /** The same for a write that was confirmed and not reported saved: it may have run. */
+  unconfirmed?: number[];
 }
 
 type Listener = () => void;
 
 const listeners = new Map<string, Map<object, Listener>>();
+
+function isIndexList(value: unknown): value is number[] {
+  return Array.isArray(value) && value.every((at) => Number.isInteger(at));
+}
 
 function isChatMessage(value: unknown): value is ChatMessage {
   if (typeof value !== "object" || value === null) return false;
@@ -34,10 +40,13 @@ export function loadConversation(key: string): StoredConversation | null {
     const { conversationId, messages } = parsed as Record<string, unknown>;
     if (typeof conversationId !== "string" || !Array.isArray(messages)) return null;
     if (!messages.every(isChatMessage)) return null;
-    const { pending } = parsed as Record<string, unknown>;
-    return Array.isArray(pending) && pending.every((at) => Number.isInteger(at))
-      ? { conversationId, messages, pending: pending as number[] }
-      : { conversationId, messages };
+    const { pending, unconfirmed } = parsed as Record<string, unknown>;
+    return {
+      conversationId,
+      messages,
+      ...(isIndexList(pending) ? { pending } : {}),
+      ...(isIndexList(unconfirmed) ? { unconfirmed } : {}),
+    };
   } catch {
     // Unreadable or blocked storage: start a fresh conversation.
     return null;
@@ -72,6 +81,18 @@ export function saveConversation(
     return;
   }
   if (notify) notifyOthers(key, source);
+}
+
+/**
+ * Marks that a turn is about to start, and returns the id of the conversation it
+ * belongs to: the stored one if another chat began it. A turn is only saved while
+ * its conversation is still there, so clearing it (New chat, sign-out) is final.
+ */
+export function claimConversation(key: string, conversationId: string, source: object): string {
+  const kept = loadConversation(key);
+  if (kept) return kept.conversationId;
+  saveConversation(key, { conversationId, messages: [] }, source, false);
+  return conversationId;
 }
 
 export function clearConversation(key: string, source: object): void {

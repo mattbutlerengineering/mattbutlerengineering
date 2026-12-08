@@ -2,7 +2,7 @@ import { prisma } from "./database.js";
 import { calculatePosition, estimateWaitMinutes, recalculatePositions } from "./waitlist-utils.js";
 import { Prisma } from "../generated/prisma/index.js";
 import type { WaitlistStatus } from "../generated/prisma/index.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { bookableTableWhere } from "./bookable-tables.js";
 import { estimateWaitFromTurnover } from "./waitlist-estimate.js";
 import type { VenueSettings } from "@mbe/types";
@@ -111,8 +111,7 @@ async function recalculateVenuePositions(
   // auto-wrap (`$`-prefixed methods pass through unwrapped, on purpose) —
   // open its own explicit transaction and set app.venue_id there (ADR-026
   // part 6), using the already-known venueId parameter.
-  await prisma.$transaction(async (tx) => {
-    await setVenueContext(tx, venueId);
+  await inVenueTransaction(prisma, venueId, async (tx) => {
     return tx.$executeRaw`
       UPDATE "waitlist_entries" AS w
       SET position = v.position,

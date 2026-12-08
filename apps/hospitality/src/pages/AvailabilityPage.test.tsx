@@ -196,6 +196,7 @@ import { AvailabilityPage } from "./AvailabilityPage.js";
 import { AvailabilityHubPage } from "./AvailabilityHubPage.js";
 import { AvailabilityLayout } from "./AvailabilityLayout.js";
 import { SubnavSlotContext } from "../components/availability/rail/subnav-slot.js";
+import { tabCloseAsks } from "../components/availability/draft-leave-testing.js";
 
 // jsdom cannot compute colour contrast; token contrast is covered in rialto.
 const AXE_OPTIONS = { rules: { "color-contrast": { enabled: false } } };
@@ -1815,5 +1816,59 @@ describe("the Availability route table", () => {
     const router = renderRoutes("/availability?action=addSchedule&from=setup");
     expect(await screen.findByText("New seasonal hours page")).toBeInTheDocument();
     expect(address(router)).toBe("/availability/seasonal/new?from=setup");
+  });
+
+  describe("a calendar draft", () => {
+    beforeEach(() => {
+      daysQuery.value = {
+        data: ["2026-10-29", "2026-10-30"].map(summaryFor),
+        isLoading: false,
+        error: null,
+      };
+      resolved.services = [
+        {
+          venueServiceId: "vs1",
+          name: "Dinner",
+          opensAt: 1020,
+          lastSeatingAt: 1260,
+          closesAt: 1320,
+          seating: { version: 1, interval: 15 },
+          bookingTypes: ["online"],
+          scheduleServiceId: null,
+        },
+      ];
+    });
+
+    const editDinner = () => {
+      fireEvent.click(screen.getByRole("button", { name: "Edit Dinner" }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove Dinner" }));
+    };
+
+    it("asks before Back and before the tab closes", async () => {
+      const router = renderRoutes("/availability/calendar");
+      fireEvent.click(screen.getByRole("button", { name: /Friday, October 30/ }));
+      expect(tabCloseAsks()).toBe(false);
+      editDinner();
+      expect(tabCloseAsks()).toBe(true);
+      await act(() => router.navigate(-1));
+      expect(
+        screen.getByRole("alertdialog", { name: "Discard changes to Friday, October 30?" })
+      ).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/availability/calendar");
+    });
+
+    // The leave prompt names the same draft the drawer's own prompt does (#11328).
+    it("names the selection when Back would drop a draft over several dates", async () => {
+      const router = renderRoutes("/availability/calendar");
+      for (const day of [/Thursday, October 29/, /Friday, October 30/]) {
+        fireEvent.click(screen.getByRole("button", { name: day }), { ctrlKey: true });
+      }
+      fireEvent.click(screen.getByRole("button", { name: "Edit hours" }));
+      editDinner();
+      await act(() => router.navigate(-1));
+      expect(
+        screen.getByRole("alertdialog", { name: "Discard changes to the 2 selected dates?" })
+      ).toBeInTheDocument();
+    });
   });
 });

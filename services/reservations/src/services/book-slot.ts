@@ -7,7 +7,7 @@ import {
   activeHoldWindow,
   NOT_BOOKED_STATUSES,
 } from "./slot-rules.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import type { BookingChannel, SoftLimit } from "@mbe/availability";
 import { judgeBooking, type GateRejection } from "./assert-bookable.js";
 
@@ -147,12 +147,8 @@ export async function bookSlot<T>(intent: BookSlotIntent<T>): Promise<SlotWriteR
   } = intent;
   const serviceDays = serviceDayConflictWindow(date);
 
-  return prisma.$transaction(async (tx): Promise<SlotWriteResult<T>> => {
-    // This `prisma.$transaction` call bypasses the per-call auto-wrap
-    // `services/venue-scoped-prisma.ts` gives the `prisma` export — set
-    // app.venue_id on THIS transaction's own `tx` explicitly (ADR-026 part
-    // 6), using the intent's own (already-resolved) venueId.
-    await setVenueContext(tx, venueId);
+  return inVenueTransaction(prisma, venueId, async (tx): Promise<SlotWriteResult<T>> => {
+    // Scoped to the intent's own (already-resolved) venueId (ADR-026 part 6).
 
     // Gated writes take the venue row first (share), the order the closure command uses
     // (venue row, then table locks), so the two can never wait on each other in a cycle.

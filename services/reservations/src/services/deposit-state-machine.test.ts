@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { depositMachine } from "./deposit-state-machine.js";
+import {
+  depositMachine,
+  transitionDeposit,
+  DepositTransitionError,
+} from "./deposit-state-machine.js";
 
 /**
  * Domain-rule assertions: verifies the DEPOSIT transition graph is correct.
@@ -72,6 +76,29 @@ describe("deposit state machine — domain rules", () => {
 
     it("pending -> uncollectable is not allowed (must go via held)", () => {
       expect(depositMachine.canTransition("pending", "uncollectable")).toBe(false);
+    });
+  });
+
+  describe("transitionDeposit (wraps depositMachine.transition for deposit.ts's call sites)", () => {
+    it("returns the target state on a valid transition", () => {
+      expect(transitionDeposit("held", "applied")).toBe("applied");
+    });
+
+    it("throws DepositTransitionError on an invalid transition", () => {
+      expect(() => transitionDeposit("pending", "applied")).toThrow(DepositTransitionError);
+    });
+
+    it("the thrown error names the attempted and allowed transitions", () => {
+      try {
+        transitionDeposit("applied", "refunded");
+        expect.unreachable("expected transitionDeposit to throw");
+      } catch (err) {
+        expect(err).toBeInstanceOf(DepositTransitionError);
+        const transitionError = err as InstanceType<typeof DepositTransitionError>;
+        expect(transitionError.from).toBe("applied");
+        expect(transitionError.to).toBe("refunded");
+        expect(transitionError.allowed).toEqual([]);
+      }
     });
   });
 });

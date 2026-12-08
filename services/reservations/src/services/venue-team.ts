@@ -1,6 +1,6 @@
 import type { TeamRole, VenueTeam } from "@mbe/types";
 import type { PrismaClient, VenueRole } from "../generated/prisma/index.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { prisma } from "./database.js";
 
 /** Owners and managers are a Manager; staff are a Host (no new enum value). */
@@ -89,8 +89,7 @@ export function createVenueTeamService(client: PrismaClient = prisma) {
       role: TeamRole,
       caller: TeamCaller
     ): Promise<{ userSub: string; role: TeamRole } | null> {
-      return client.$transaction(async (tx) => {
-        await setVenueContext(tx, venueId);
+      return inVenueTransaction(client, venueId, async (tx) => {
         await tx.$queryRaw`SELECT id FROM venue_memberships WHERE venue_id = ${venueId} FOR UPDATE`;
         const key = { userSub_venueId: { userSub, venueId } };
         const current = await tx.venueMembership.findUnique({ where: key });

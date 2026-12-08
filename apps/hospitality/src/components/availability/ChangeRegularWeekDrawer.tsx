@@ -13,14 +13,13 @@ import {
   OverlapChoice,
   OwnChangesChoice,
   SaveFailure,
-  ScheduleDraftGuard,
   useWeekdaySummary,
 } from "./ScheduleFormParts.js";
 import { DraftPreview } from "./DraftPreview.js";
 import { draftRows, FormConflictDialog } from "./FormConflictDialog.js";
 import { NameSuggestionChip } from "./NameSuggestionChip.js";
 import { QuickSetupForm } from "./QuickSetupForm.js";
-import { useDiscardGuard } from "./use-discard-guard.js";
+import { useDraftGuard } from "./use-draft-guard.js";
 import { useRegularWeekEdit } from "./use-regular-week-edit.js";
 import styles from "./ScheduleFormParts.module.css";
 
@@ -100,7 +99,11 @@ export function ChangeRegularWeekDrawer(props: ChangeRegularWeekDrawerProps) {
     initialStartsOn,
   });
   // Escape, the backdrop and Cancel all ask first while there is something to lose.
-  const guard = useDiscardGuard<void>(onClose, dirty);
+  const guard = useDraftGuard({
+    dirty,
+    onMove: onClose,
+    title: t("availabilitySchedules.discard.title"),
+  });
   const blockedId = useId();
   // Cancel is always there: it takes focus when a conflict's answer leaves Save disabled.
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -265,12 +268,7 @@ export function ChangeRegularWeekDrawer(props: ChangeRegularWeekDrawerProps) {
         onDiscard={onClose}
         returnFocus={cancelRef}
       />
-      <ScheduleDraftGuard
-        dirty={dirty}
-        asking={guard.pending !== null}
-        onDiscard={guard.confirmDiscard}
-        onKeepEditing={guard.keepEditing}
-      />
+      {guard.element}
     </>
   );
 }

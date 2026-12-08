@@ -4,8 +4,7 @@ import { availabilityChangesService } from "./availability-changes.js";
 import { holidayDecisionService } from "./holiday-decision.js";
 import { closureImpactService } from "./closure-impact-store.js";
 import type { ClosureNoticeService } from "./closure-notice-service.js";
-import { closureCommandService } from "./closure-command.js";
-import { tonightCommandService } from "./tonight-command.js";
+import type { ClosureCommandService, TonightCommandService } from "./closure-verbs.js";
 import { venueService, venueGroupService } from "./venue.js";
 import { tableService } from "./table.js";
 import { reservationService } from "./reservation.js";
@@ -36,8 +35,8 @@ import { accessTokenAuditService } from "./access-token-audit.js";
  * and tests inject fakes through `buildApp({ services })` — no `vi.mock` ring needed.
  *
  * The default composition ({@link defaultDomainServices}) is exactly the existing
- * production singletons, so runtime wiring is unchanged — except `depositService`,
- * which `buildApp` constructs over the one payments adapter.
+ * production singletons, so runtime wiring is unchanged — except the members
+ * `buildApp` constructs over its own adapters ({@link BuiltInApp}).
  *
  * Adoption is complete: `routes/domain-services-adoption.test.ts` fails if any
  * route imports one of these singletons at value level.
@@ -48,10 +47,12 @@ export interface DomainServices {
   availabilityChangesService: typeof availabilityChangesService;
   holidayDecisionService: typeof holidayDecisionService;
   closureImpactService: typeof closureImpactService;
-  closureCommandService: typeof closureCommandService;
+  /** Built in `buildApp` over the after-commit effect ports — never a module singleton. */
+  closureCommandService: ClosureCommandService;
   /** Built in `buildApp` over the notifier scheduler — never a module singleton. */
   closureNoticeService: ClosureNoticeService;
-  tonightCommandService: typeof tonightCommandService;
+  /** Built in `buildApp` over the after-commit effect ports — never a module singleton. */
+  tonightCommandService: TonightCommandService;
   venueService: typeof venueService;
   venueGroupService: typeof venueGroupService;
   tableService: typeof tableService;
@@ -71,22 +72,21 @@ export interface DomainServices {
   accessTokenAuditService: typeof accessTokenAuditService;
 }
 
+/** The members with no module singleton: `buildApp` builds each over its adapters. */
+type BuiltInApp =
+  "depositService" | "closureNoticeService" | "closureCommandService" | "tonightCommandService";
+
 /**
  * Production wiring: the existing Prisma-backed module singletons. `buildApp`
  * spreads any `options.services` overrides on top of this, so callers that pass
  * nothing get identical runtime behaviour.
  */
-export const defaultDomainServices: Omit<
-  DomainServices,
-  "depositService" | "closureNoticeService"
-> = {
+export const defaultDomainServices: Omit<DomainServices, BuiltInApp> = {
   availabilityService,
   availabilityConfigService,
   availabilityChangesService,
   holidayDecisionService,
   closureImpactService,
-  closureCommandService,
-  tonightCommandService,
   venueService,
   venueGroupService,
   tableService,

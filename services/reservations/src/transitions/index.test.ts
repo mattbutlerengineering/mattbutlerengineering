@@ -201,7 +201,10 @@ describe("reservation transitions — verbs", () => {
 
   it("updateByStaff passes the patch through and plans from before/after", async () => {
     const { transitions, reservationService, events } = setup();
-    reservationService.updateWithConflictCheck.mockResolvedValue({ success: false, error: "nope" });
+    reservationService.updateWithConflictCheck.mockResolvedValue({
+      success: false,
+      refusal: { kind: "unavailable", detail: "nope" },
+    });
     await transitions.updateByStaff(reservation, { notes: "x" });
     expect(reservationService.updateWithConflictCheck).toHaveBeenCalledWith(
       "res-1",
@@ -227,9 +230,18 @@ describe("reservation transitions — verbs", () => {
       status: 409,
       detail: "x",
     } as never);
-    reservationService.updateWithConflictCheck.mockResolvedValue({ success: false, error: "n" });
-    reservationService.createWalkIn.mockResolvedValue({ success: false, error: "n" });
-    reservationService.createWithConflictCheck.mockResolvedValue({ success: false, error: "n" });
+    reservationService.updateWithConflictCheck.mockResolvedValue({
+      success: false,
+      refusal: { kind: "unavailable", detail: "n" },
+    });
+    reservationService.createWalkIn.mockResolvedValue({
+      success: false,
+      refusal: { kind: "unavailable", detail: "n" },
+    });
+    reservationService.createWithConflictCheck.mockResolvedValue({
+      success: false,
+      refusal: { kind: "unavailable", detail: "n" },
+    });
 
     await transitions.cancel(reservation, { ...cancelOptions, actor });
     await transitions.noShow(reservation, log, actor);

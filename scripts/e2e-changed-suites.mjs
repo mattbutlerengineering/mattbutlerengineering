@@ -56,6 +56,36 @@ export const E2E_SUITE_FILTERS = Object.freeze({
 
 const SUITES = Object.keys(E2E_SUITE_FILTERS);
 
+/**
+ * Paths inside a suite's trees that cannot change what the suite executes, so
+ * a diff holding only these un-skips nothing (#10009). Measured 2026-12-08:
+ * 9 of the 35 hospitality-triggering dispatches in the preceding 0.64 d
+ * carried nothing else, at 3 shards x 19.4 min p50 each.
+ *
+ * Why each is safe, not merely plausible:
+ * - a vitest test file is read by vitest alone. The services compile through
+ *   `tsconfig.build.json`, which excludes `src/**\/*.test.ts`, and the apps
+ *   compile through vite, which never bundles one. `ci.yml`'s Test jobs still
+ *   run them on every push, so the protection they are is untouched.
+ * - markdown is never served, imported or executed.
+ *
+ * `e2e/` is carved out whole, because narrowing a gate is the direction this
+ * one deliberately does not fail in (#9834): the Playwright specs, their
+ * fixtures and the vitest tests OF those fixtures (`e2e/fixtures/*.test.ts`)
+ * all live there, so a path under it keeps its suite whatever it is named.
+ */
+export const E2E_IRRELEVANT_PATTERNS = Object.freeze([
+  /(^|\/)[^/]+\.test\.(ts|tsx|mts)$/,
+  /(^|\/)__tests__\//,
+  /\.md$/,
+]);
+
+/** @param {string} path */
+export function isE2eIrrelevant(path) {
+  if (path.split("/").includes("e2e")) return false;
+  return E2E_IRRELEVANT_PATTERNS.some((pattern) => pattern.test(path));
+}
+
 function matches(path, entry) {
   return entry.endsWith("/") ? path.startsWith(entry) : path === entry;
 }
@@ -65,10 +95,11 @@ function matches(path, entry) {
  * @returns {{ hospitality: boolean, marketing: boolean, gen: boolean }}
  */
 export function suitesForPaths(changedPaths) {
+  const relevant = changedPaths.filter((path) => !isE2eIrrelevant(path));
   return Object.fromEntries(
     SUITES.map((suite) => [
       suite,
-      changedPaths.some((path) => E2E_SUITE_FILTERS[suite].some((e) => matches(path, e))),
+      relevant.some((path) => E2E_SUITE_FILTERS[suite].some((e) => matches(path, e))),
     ])
   );
 }

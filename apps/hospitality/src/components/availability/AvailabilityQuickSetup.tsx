@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import type { AvailabilityConfigSaveResult, AvailabilityConfigState } from "@mbe/types";
 import { useAvailabilityUndo } from "../../hooks/useAvailabilityUndo.js";
 import { refusalSentence, useAvailabilitySaver } from "./availability-saver.js";
-import { LeaveGuard } from "./LeaveGuard.js";
 import { QuickSetupCard } from "./QuickSetupCard.js";
 import { useWeekdaySummary } from "./ScheduleFormParts.js";
+import { useDraftGuard } from "./use-draft-guard.js";
 import { coveredDays, draftToChanges, type QuickSetupDraft } from "./quick-setup-draft.js";
 
 export interface AvailabilityQuickSetupProps {
@@ -29,6 +29,7 @@ export function AvailabilityQuickSetup({ venueId, state, onSaved }: Availability
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // Hours typed but not saved: closing the tab or leaving the page asks first.
   const [dirty, setDirty] = useState(false);
+  const guard = useDraftGuard({ dirty, title: t("availabilitySchedules.discard.title") });
 
   const onSave = async (draft: QuickSetupDraft) => {
     const result = await saver.save({
@@ -54,7 +55,7 @@ export function AvailabilityQuickSetup({ venueId, state, onSaved }: Availability
   return (
     <>
       <QuickSetupCard onSave={onSave} errorMessage={errorMessage} onDirtyChange={setDirty} />
-      <LeaveGuard active={dirty} date={null} title={t("availabilitySchedules.discard.title")} />
+      {guard.element}
     </>
   );
 }

@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { Skeleton, Text } from "@mattbutlerengineering/rialto";
 import { availabilityPath } from "../components/availability/availability-address.js";
 import { CompareServices } from "../components/availability/CompareServices.js";
-import { ScheduleDraftGuard } from "../components/availability/ScheduleFormParts.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useAvailabilityConfig } from "../hooks/useAvailability.js";
@@ -27,7 +26,6 @@ export function AvailabilitySeasonalComparePage() {
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
   const config = useAvailabilityConfig({ venueId: scope.venueId });
   const refreshError = config.data && config.error ? describeApiError(config.error).detail : null;
-  const [dirty, setDirty] = useState(false);
   const { venueId, state, load, loadError, refresh, today, timezone } = scope;
   const serviceDate = useMemo(
     () => (state ? currentServiceDate(state.config, timezone, new Date()) : today),
@@ -65,7 +63,6 @@ export function AvailabilitySeasonalComparePage() {
         serviceDate={serviceDate}
         onStale={refresh}
         refreshError={refreshError}
-        onDirtyChange={setDirty}
         headingLevel={2}
         onEditSchedule={(scheduleId) =>
           void navigate(availabilityPath({ view: "seasonal", screen: "edit", scheduleId }))
@@ -78,12 +75,6 @@ export function AvailabilitySeasonalComparePage() {
     <div className={styles.page}>
       <PageHeader title={t("availabilityHub.routes.seasonalCompare")} />
       {body}
-      <ScheduleDraftGuard
-        dirty={dirty}
-        asking={false}
-        onDiscard={() => {}}
-        onKeepEditing={() => {}}
-      />
     </div>
   );
 }

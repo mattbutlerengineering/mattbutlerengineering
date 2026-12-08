@@ -60,12 +60,10 @@ const SAVED = {
     changeId: "chg-1",
     outcomes: { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 },
   },
-  postCommit: null,
 };
 const REOPENED = {
   kind: "reopened",
   result: { version: 6, changeId: "chg-2", notified: 0, stillClosed: null },
-  notice: null,
 };
 
 describe("write-scoped token on the closure routes (#9778)", () => {

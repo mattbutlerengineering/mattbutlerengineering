@@ -1,4 +1,11 @@
-import { useState, useRef, useCallback, useEffect, useSyncExternalStore } from "react";
+import {
+  useState,
+  useRef,
+  useCallback,
+  useEffect,
+  useSyncExternalStore,
+  type SetStateAction,
+} from "react";
 import type {
   ChatMessage,
   ChatMessageElement,
@@ -11,6 +18,7 @@ import {
   abandonNote,
   addPending,
   isAlreadyPending,
+  pendingMarks,
   removePending,
   replacePending,
   withFormError,
@@ -21,6 +29,7 @@ import {
 } from "./pendingActions.js";
 import {
   beginConfirm,
+  claimConversation,
   clearConversation,
   hasLiveChat,
   isConfirmInFlight,
@@ -164,22 +173,25 @@ export function useChatStream({
 }: UseChatStreamOptions): UseChatStreamReturn {
   const { messages: t } = useRialtoLocale();
   const [stored] = useState(() => (storageKey ? loadConversation(storageKey) : null));
-  // After a reload the cards are gone: say on each reply that proposed a write that it
-  // was cancelled. Another mounted chat still shows them, so leave those replies alone.
-  const [reloadedPending] = useState(() =>
-    storageKey && stored?.pending?.length && !hasLiveChat(storageKey) ? stored.pending : null
-  );
-  const [messages, setMessages] = useState<ChatMessage[]>(() =>
-    reloadedPending
-      ? reloadedPending.reduce(
-          (list, at) => withNoteOnReply(list, at, t.actionCancelled),
-          stored?.messages ?? []
-        )
-      : (stored?.messages ?? [])
+  // After a reload the cards are gone: say on each reply that proposed a write how it was
+  // left. Another mounted chat still shows them, so leave those replies alone.
+  const [reloadedNotes] = useState(() => {
+    if (!storageKey || hasLiveChat(storageKey)) return null;
+    const notes = [
+      ...(stored?.pending ?? []).map((at) => ({ at, note: t.actionCancelled })),
+      ...(stored?.unconfirmed ?? []).map((at) => ({ at, note: t.actionNotSaved })),
+    ];
+    return notes.length > 0 ? notes : null;
+  });
+  const [messages, setMessagesState] = useState<ChatMessage[]>(() =>
+    (reloadedNotes ?? []).reduce(
+      (list, { at, note }) => withNoteOnReply(list, at, note),
+      stored?.messages ?? []
+    )
   );
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  const [entries, setEntries] = useState<PendingEntry[]>([]);
+  const [entries, setEntriesState] = useState<PendingEntry[]>([]);
   const [saved, setSaved] = useState<SavedAction[]>([]);
   const pendingEntry = entries.find((e) => !e.action.fields) ?? entries.at(-1);
   const [activeTool, setActiveTool] = useState<string | null>(null);
@@ -198,11 +210,14 @@ export function useChatStream({
   const [storeSource] = useState(() => ({}));
   // The messages last read from the store: saving them again would only echo.
   // Null after a reload that added notes, so the effect below keeps them.
-  const syncedRef = useRef<ChatMessage[] | null>(
-    reloadedPending ? null : (stored?.messages ?? null)
-  );
+  const syncedRef = useRef<ChatMessage[] | null>(reloadedNotes ? null : (stored?.messages ?? null));
   const ownsPendingRef = useRef(false);
-  const syncedPendingRef = useRef(reloadedPending ? "" : (stored?.pending ?? []).join());
+  const syncedPendingRef = useRef(
+    JSON.stringify({
+      pending: (!reloadedNotes && stored?.pending) || [],
+      unconfirmed: (!reloadedNotes && stored?.unconfirmed) || [],
+    })
+  );
 
   const abortControllerRef = useRef<AbortController | null>(null);
   // A confirmed write in flight, here or in another chat with the same key.
@@ -215,8 +230,19 @@ export function useChatStream({
   const getAccessTokenRef = useRef(getAccessToken);
   const streamRef = useRef(stream);
   const requestContextRef = useRef(requestContext);
+  // Written with the state, not after a render: what is stored is read from these.
   const messagesRef = useRef(messages);
   const entriesRef = useRef(entries);
+  // How many stored turns this chat has seen: any beyond that came from another chat.
+  const knownRef = useRef(stored?.messages.length ?? 0);
+  const setMessages = useCallback((next: SetStateAction<ChatMessage[]>) => {
+    messagesRef.current = typeof next === "function" ? next(messagesRef.current) : next;
+    setMessagesState(messagesRef.current);
+  }, []);
+  const setEntries = useCallback((next: SetStateAction<PendingEntry[]>) => {
+    entriesRef.current = typeof next === "function" ? next(entriesRef.current) : next;
+    setEntriesState(entriesRef.current);
+  }, []);
   // Indexes of the replies that followed a saved write (each saved action's `after`).
   const savedAfterRef = useRef(new Set<number>());
   const lastRequestRef = useRef<{
@@ -237,34 +263,68 @@ export function useChatStream({
   }, [requestContext]);
 
   useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
-
-  useEffect(() => {
     onQueueReturnedRef.current = onQueueReturned;
   }, [onQueueReturned]);
 
+  /** Puts turns another chat saved meanwhile ahead of this chat's own newer ones. */
+  const takeIn = useCallback(
+    (theirs: ChatMessage[]) => {
+      const from = knownRef.current;
+      const shift = (index: number) => (index < from ? index : index + theirs.length);
+      const mine = messagesRef.current;
+      const merged = [...mine.slice(0, from), ...theirs, ...mine.slice(from)];
+      setMessages(merged);
+      setEntries((prev) => prev.map((e) => ({ ...e, at: shift(e.at) })));
+      setSaved((prev) => prev.map((s) => ({ ...s, after: shift(s.after - 1) + 1 })));
+      savedAfterRef.current = new Set([...savedAfterRef.current].map(shift));
+      // A retry must not replay the history from before their turns.
+      const last = lastRequestRef.current;
+      if (last) {
+        const base = merged.slice(0, merged.map((m) => m.role).lastIndexOf("user") + 1);
+        lastRequestRef.current = {
+          body: { ...last.body, messages: base.map(toWireMessage) },
+          baseMessages: base,
+        };
+      }
+    },
+    [setMessages, setEntries]
+  );
+
   // Keep settled turns only: a turn with no reply would restore as two user turns in a row.
+  const persist = useCallback(
+    (id: string) => {
+      if (!storageKey) return;
+      const latest = loadConversation(storageKey);
+      // Cleared or replaced since this chat's turn began: never bring it back.
+      if (latest?.conversationId !== id) return;
+      const theirs = latest.messages.slice(knownRef.current);
+      if (theirs.length > 0) takeIn(theirs);
+      const all = messagesRef.current;
+      const settled = all.slice(0, all.map((m) => m.role).lastIndexOf("assistant") + 1);
+      if (settled.length === 0) return;
+      const marks = pendingMarks(entriesRef.current, settled.length);
+      const pendingKey = JSON.stringify(marks);
+      const messagesChanged = all !== syncedRef.current;
+      // A chat that has held no proposal leaves the marks to the chat that does.
+      if (entriesRef.current.length > 0) ownsPendingRef.current = true;
+      if (!ownsPendingRef.current && !messagesChanged) return;
+      if (!messagesChanged && pendingKey === syncedPendingRef.current) return;
+      syncedRef.current = all;
+      syncedPendingRef.current = pendingKey;
+      knownRef.current = settled.length;
+      saveConversation(
+        storageKey,
+        { conversationId: id, messages: settled, ...marks },
+        storeSource,
+        messagesChanged
+      );
+    },
+    [storageKey, storeSource, takeIn]
+  );
+
   useEffect(() => {
-    if (!storageKey || isStreaming) return;
-    const settled = messages.slice(0, messages.map((m) => m.role).lastIndexOf("assistant") + 1);
-    if (settled.length === 0) return;
-    const pending = [...new Set(entries.map((e) => e.at))].filter((at) => at < settled.length);
-    const pendingKey = pending.join();
-    const messagesChanged = messages !== syncedRef.current;
-    // A chat that has held no proposal leaves the marks to the chat that does.
-    if (entries.length > 0) ownsPendingRef.current = true;
-    if (!ownsPendingRef.current && !messagesChanged) return;
-    if (!messagesChanged && pendingKey === syncedPendingRef.current) return;
-    syncedRef.current = messages;
-    syncedPendingRef.current = pendingKey;
-    saveConversation(
-      storageKey,
-      { conversationId, messages: settled, pending },
-      storeSource,
-      messagesChanged
-    );
-  }, [storageKey, isStreaming, messages, entries, conversationId, storeSource]);
+    if (!isStreaming) persist(conversationId);
+  }, [isStreaming, messages, entries, conversationId, persist]);
 
   const dropConversation = useCallback(() => {
     abortControllerRef.current?.abort();
@@ -274,6 +334,7 @@ export function useChatStream({
     savedAfterRef.current = new Set();
     lastRequestRef.current = null;
     syncedRef.current = null;
+    knownRef.current = 0;
     setQueued(null);
     setIsStreaming(false);
     setMessages([]);
@@ -283,7 +344,7 @@ export function useChatStream({
     setActiveTool(null);
     setPermissionDenials([]);
     setConversationId(crypto.randomUUID());
-  }, []);
+  }, [setMessages, setEntries]);
 
   // Another chat with the same key finished a turn or started over: show what it shows.
   useEffect(() => {
@@ -296,6 +357,7 @@ export function useChatStream({
       if (streamingRef.current) return;
       const next = latest.messages;
       syncedRef.current = next;
+      knownRef.current = next.length;
       // A write still waiting here is dropped by the other chat's turn: say so on the
       // reply that proposed it, so the model's history learns the outcome.
       setMessages(
@@ -309,15 +371,31 @@ export function useChatStream({
       setSaved([]);
       setError(null);
     });
-  }, [storageKey, storeSource, dropConversation, t]);
+  }, [storageKey, storeSource, dropConversation, t, setMessages, setEntries]);
 
   // A chat that is gone sends nothing more. The reply in flight is left to finish:
-  // aborting it could cancel a confirmed write.
-  useEffect(
-    () => () => {
+  // aborting it could cancel a confirmed write. It saves itself when it ends.
+  const goneRef = useRef(false);
+  useEffect(() => {
+    goneRef.current = false;
+    return () => {
+      goneRef.current = true;
       queuedRef.current = null;
+    };
+  }, []);
+
+  /** Saves the reply of a chat that is gone: no render follows, so no effect will. */
+  const persistGone = useCallback(
+    (id: string) => {
+      // Its cards went with it, so each proposing reply says how its write was left.
+      const left = entriesRef.current;
+      setMessages((prev) =>
+        left.reduce((list, entry) => withNoteOnReply(list, entry.at, abandonNote(entry, t)), prev)
+      );
+      setEntries([]);
+      persist(id);
     },
-    []
+    [persist, t, setMessages, setEntries]
   );
 
   const takeQueued = useCallback((): string | null => {
@@ -331,10 +409,6 @@ export function useChatStream({
     const content = takeQueued();
     if (content !== null) onQueueReturnedRef.current?.(content);
   }, [takeQueued]);
-
-  useEffect(() => {
-    entriesRef.current = entries;
-  }, [entries]);
 
   const streamRequestRef = useRef<
     | ((
@@ -356,7 +430,15 @@ export function useChatStream({
     ): Promise<void> => {
       abortControllerRef.current?.abort();
       const context = requestContextRef.current;
-      const body: Record<string, unknown> = { ...context, conversationId, ...requestBody };
+      const turnId = storageKey
+        ? claimConversation(storageKey, conversationId, storeSource)
+        : conversationId;
+      if (turnId !== conversationId) setConversationId(turnId);
+      const body: Record<string, unknown> = {
+        ...context,
+        conversationId: turnId,
+        ...requestBody,
+      };
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
@@ -494,11 +576,9 @@ export function useChatStream({
         const blocked = !replied || proposedHere || entriesRef.current.length > 0;
         if (next !== null && blocked) onQueueReturnedRef.current?.(next);
         if (next !== null && !blocked) {
-          queuedTurn = [...finalMessages, { role: "user", content: next }];
           // Streaming never pauses between the two turns, so keep the finished one now.
-          if (storageKey) {
-            saveConversation(storageKey, { conversationId, messages: finalMessages }, storeSource);
-          }
+          persist(turnId);
+          queuedTurn = [...messagesRef.current, { role: "user", content: next }];
         } else {
           streamingRef.current = false;
           setIsStreaming(false);
@@ -520,6 +600,7 @@ export function useChatStream({
         if (!watcher) setError(caughtError);
       } finally {
         watcher?.onEnd();
+        if (goneRef.current) persistGone(turnId);
         onReplyEnd?.();
       }
 
@@ -528,7 +609,19 @@ export function useChatStream({
         await streamRequestRef.current?.({ messages: queuedTurn.map(toWireMessage) }, queuedTurn);
       }
     },
-    [api, t, conversationId, takeQueued, returnQueued, storageKey, storeSource]
+    [
+      api,
+      t,
+      conversationId,
+      takeQueued,
+      returnQueued,
+      storageKey,
+      storeSource,
+      persist,
+      persistGone,
+      setMessages,
+      setEntries,
+    ]
   );
 
   useEffect(() => {
@@ -559,7 +652,7 @@ export function useChatStream({
 
       await streamRequest({ messages: updatedMessages.map(toWireMessage) }, updatedMessages);
     },
-    [streamRequest, t]
+    [streamRequest, t, setMessages, setEntries]
   );
 
   /** Follows a confirmed proposal until the server says whether it was written. */
@@ -604,7 +697,7 @@ export function useChatStream({
         },
       };
     },
-    [t]
+    [t, setEntries]
   );
 
   const confirmAction = useCallback(
@@ -630,6 +723,16 @@ export function useChatStream({
       );
 
       const currentMsgs = messagesRef.current;
+      // The write may run from here on: a reload mid-reply must not read it as cancelled.
+      const kept = storageKey ? loadConversation(storageKey) : null;
+      if (storageKey && kept) {
+        const others = removePending(entriesRef.current, confirmed.actionId);
+        const marks = pendingMarks(
+          [...others, { ...entry, attempted: confirmed }],
+          kept.messages.length
+        );
+        saveConversation(storageKey, { ...kept, ...marks }, storeSource, false);
+      }
       const endConfirm = beginConfirm(confirmKey);
       try {
         await streamRequest(
@@ -649,7 +752,7 @@ export function useChatStream({
         endConfirm();
       }
     },
-    [streamRequest, watchSave, confirmKey]
+    [streamRequest, watchSave, confirmKey, storageKey, storeSource, setEntries]
   );
 
   const cancelAction = useCallback(
@@ -664,7 +767,7 @@ export function useChatStream({
       // Mark the proposing reply, so the UI and the next request both say so.
       setMessages((prev) => withNoteOnReply(prev, entry.at, abandonNote(entry, t)));
     },
-    [t]
+    [t, setMessages, setEntries]
   );
 
   const stop = useCallback(() => {
@@ -686,7 +789,7 @@ export function useChatStream({
     // The replayed request proposes again. An attempted write stays: it may have run.
     setEntries((prev) => prev.filter((e) => e.attempted));
     await streamRequest(last.body, last.baseMessages);
-  }, [streamRequest]);
+  }, [streamRequest, setEntries]);
 
   return {
     messages,

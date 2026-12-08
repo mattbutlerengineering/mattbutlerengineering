@@ -2,7 +2,7 @@ import type { VenueSettings, ConfirmHoldRequest, GuestNoticeLocale, Reservation 
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { assessMemberWindowAccess } from "./guest-reliability.js";
-import type { GateRejection } from "./assert-bookable.js";
+import { refused, type Refused } from "./booking-refusal.js";
 import { bookSlot } from "./book-slot.js";
 import { toReservation } from "./serializers.js";
 import {
@@ -11,17 +11,6 @@ import {
   SYSTEM_ACTOR,
   type ReservationEventActor,
 } from "./reservation-events.js";
-
-type ConfirmHoldErrorCode =
-  | "NOT_FOUND"
-  | "EXPIRED"
-  | "SESSION_MISMATCH"
-  | "CONFLICT"
-  | "PACING_EXCEEDED"
-  | "NOT_BOOKABLE"
-  | "MEMBER_REQUIRED"
-  | "MEMBER_CAP_REACHED"
-  | "MEMBER_SUSPENDED";
 
 export interface ConfirmHoldInput {
   holdId: string;
@@ -62,15 +51,7 @@ export interface ConfirmHoldInput {
   inTransaction?: (tx: Prisma.TransactionClient, reservationId: string) => Promise<void>;
 }
 
-export type ConfirmHoldResult =
-  | { success: true; reservation: Reservation }
-  | {
-      success: false;
-      error: string;
-      errorCode: ConfirmHoldErrorCode;
-      /** Set with `NOT_BOOKABLE`: the availability gate's refusal (route answers 422). */
-      rejection?: GateRejection;
-    };
+export type ConfirmHoldResult = { success: true; reservation: Reservation } | Refused;
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
@@ -87,10 +68,7 @@ const DEFAULT_MEMBER_WEEKLY_CAP = 2;
  * Refuses a member-window booking past the venue's weekly cap, or from a member suspended by
  * no-shows plus late cancels (a cancel inside 24h of the start) of member-window bookings (#9628).
  */
-async function memberWindowRefusal(
-  venueId: string,
-  guestEmail: string
-): Promise<{ error: string; errorCode: ConfirmHoldErrorCode } | null> {
+async function memberWindowRefusal(venueId: string, guestEmail: string): Promise<Refused | null> {
   const email = normalizeEmail(guestEmail);
   const now = new Date();
   const weekAgo = new Date(now.getTime() - 7 * MS_PER_DAY);
@@ -123,16 +101,10 @@ async function memberWindowRefusal(
       settings
     ).suspended
   ) {
-    return {
-      error: "Early booking is paused for this member; please book in the public window",
-      errorCode: "MEMBER_SUSPENDED",
-    };
+    return refused({ kind: "member_suspended" });
   }
   if (weekly >= (settings?.memberWeeklyBookingCap ?? DEFAULT_MEMBER_WEEKLY_CAP)) {
-    return {
-      error: "This member has reached the weekly limit for early bookings",
-      errorCode: "MEMBER_CAP_REACHED",
-    };
+    return refused({ kind: "member_cap_reached" });
   }
   return null;
 }
@@ -162,37 +134,29 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
   });
 
   if (!hold) {
-    return { success: false, error: "Hold not found", errorCode: "NOT_FOUND" };
+    return refused({ kind: "hold_not_found" });
   }
 
   // Step 1.5: Venue scoping (only when venueId is provided — slug-scoped public path)
   if (venueId !== undefined && hold.venueId !== venueId) {
-    return { success: false, error: "Hold not found", errorCode: "NOT_FOUND" };
+    return refused({ kind: "hold_not_found" });
   }
 
   // Step 2: Session validation (only when sessionId is provided — internal path)
   if (sessionId !== undefined && hold.sessionId !== sessionId) {
-    return {
-      success: false,
-      error: "Session ID does not match the hold",
-      errorCode: "SESSION_MISMATCH",
-    };
+    return refused({ kind: "hold_session_mismatch" });
   }
 
   // Step 2.5: A member-window hold (#9625) books only for the verified member it was made for,
   // so a leaked hold id cannot turn the early window public. The hold survives for a retry.
   if (hold.memberWindow && !isMemberBooking(input.memberEmail, guestDetails.guestEmail)) {
-    return {
-      success: false,
-      error: "A valid member link for this email is required to book this time",
-      errorCode: "MEMBER_REQUIRED",
-    };
+    return refused({ kind: "member_required" });
   }
 
   // Step 2.6: Abuse limits on the early window (#9628), checked before the slot is written.
   if (hold.memberWindow && guestDetails.guestEmail) {
     const refusal = await memberWindowRefusal(hold.venueId, guestDetails.guestEmail);
-    if (refusal) return { success: false, ...refusal };
+    if (refusal) return refusal;
   }
 
   // Step 3: Atomic slot write under the advisory lock + transaction.
@@ -269,13 +233,12 @@ export async function confirmHold(input: ConfirmHoldInput): Promise<ConfirmHoldR
   if (!result.ok) {
     const { conflict } = result;
     if (conflict.code === "NOT_BOOKABLE") {
-      const { message: error, rejection } = conflict;
-      return { success: false, error, errorCode: "NOT_BOOKABLE", rejection };
+      return refused({ kind: "gate_rejected", rejection: conflict.rejection });
     }
     if (conflict.code === "EXPIRED") {
-      return { success: false, error: "Hold has expired", errorCode: "EXPIRED" };
+      return refused({ kind: "hold_expired" });
     }
-    return { success: false, error: "Time slot is no longer available", errorCode: "CONFLICT" };
+    return refused({ kind: "unavailable", detail: "Time slot is no longer available" });
   }
 
   // Step 4: Map to domain type

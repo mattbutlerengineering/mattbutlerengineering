@@ -9,7 +9,7 @@ import {
 } from "@mbe/availability";
 import type { AvailabilityConfig } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "../services/in-venue-transaction.js";
 import { db } from "../services/database.js";
 import { diffConfig, type ConfigDiff } from "../services/availability-config-plan.js";
 import { readStoredConfig, writeConfigDiff } from "../services/availability-config-rows.js";
@@ -118,8 +118,7 @@ export async function collapseVenue(
   options: { apply: boolean; now?: Date }
 ): Promise<CollapseOutcome> {
   const now = options.now ?? new Date();
-  return prisma.$transaction(async (tx) => {
-    await setVenueContext(tx, venueId);
+  return inVenueTransaction(prisma, venueId, async (tx) => {
     const venue = await tx.venue.findUnique({
       where: { id: venueId },
       select: { availabilityVersion: true },

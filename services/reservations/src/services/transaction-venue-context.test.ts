@@ -12,9 +12,10 @@ import ts from "typescript";
  * entirely (#8656, `c17b303a6`). Array-form `$transaction([...])` is out of
  * scope: each wrapped call carries its own scope.
  *
- * A callback is scoped when the first thing it does with its transaction
- * parameter is pass it to `setVenueContext(...)` or to a function listed in
- * `VENUE_CONTEXT_HELPERS`. Anything else must be in `UNSCOPED_TRANSACTIONS`,
+ * An `inVenueTransaction(...)` call is scoped by construction. A raw callback is
+ * scoped when the first thing it does with its transaction parameter is pass it
+ * to `setVenueContext(...)` or to a function listed in `VENUE_CONTEXT_HELPERS`.
+ * Anything else must be in `UNSCOPED_TRANSACTIONS`,
  * keyed `"<file relative to src>:<enclosing function>"` (no line numbers, so
  * edits do not churn it). Unlisted sites and stale entries both fail.
  */
@@ -150,6 +151,14 @@ function scanSource(
         });
       }
     }
+    // Scoped by construction: the function sets context before its `work` runs.
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "inVenueTransaction"
+    ) {
+      sites.push({ key: `${rel}:${enclosingName(node)}`, scoped: true });
+    }
     ts.forEachChild(node, visit);
   };
   visit(source);
@@ -170,6 +179,14 @@ describe("explicit $transaction venue context", () => {
 
   it("finds the call sites (guards against a scanner that matches nothing)", () => {
     expect(sites.length).toBeGreaterThan(20);
+  });
+
+  it("proves inVenueTransaction itself sets venue context first", () => {
+    // Every inVenueTransaction call is trusted on the strength of this one site.
+    expect(sites).toContainEqual({
+      key: "services/in-venue-transaction.ts:inVenueTransaction",
+      scoped: true,
+    });
   });
 
   it("sets venue context first, or is listed in UNSCOPED_TRANSACTIONS", () => {
@@ -233,6 +250,14 @@ describe("scanSource", () => {
         });
       }`);
     expect(sites).toEqual([{ key: "x.ts:run", scoped: false }]);
+  });
+
+  it("counts an inVenueTransaction call as a scoped site", () => {
+    const sites = scan(`
+      export function run(client: C) {
+        return inVenueTransaction(client, "v", (tx) => tx.table.findMany());
+      }`);
+    expect(sites).toEqual([{ key: "x.ts:run", scoped: true }]);
   });
 
   it("accepts a listed helper and ignores array-form batches", () => {

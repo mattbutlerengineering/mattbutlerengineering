@@ -85,8 +85,23 @@ function displayDateTime(raw: string, locale: string | undefined): string {
 }
 
 const CLOCK_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
-// A 24-hour clock after a date in words ("Nov 3, 21:15"). An ISO date is left to displayDateTime.
-const WORDED_DATE_THEN_CLOCK = /^(?!\d{4}-)(.*[,\s])((?:[01]\d|2[0-3]):[0-5]\d)$/;
+// Month names and their short forms in the three shipped locales (en-US, es-MX, fr-CA).
+const MONTH = [
+  "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?",
+  "sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?",
+  "ene(?:ro)?|febrero|marzo|abr(?:il)?|mayo|junio|julio|ago(?:sto)?|septiembre",
+  "octubre|noviembre|dic(?:iembre)?",
+  "janv(?:ier)?|févr(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|août|septembre",
+  "octobre|novembre|déc(?:embre)?",
+].join("|");
+const MONTH_WORD = `(?<!\\p{L})(?:${MONTH})(?!\\p{L})\\.?`;
+// A 24-hour clock right after a date in words ("Nov 3, 21:15", "3 de nov. 21:15").
+// A range ("17:00 - 22:00") or a duration ("Wait 01:30") has no date before its clock.
+const WORDED_DATE_THEN_CLOCK = new RegExp(
+  `^(.*?(?:${MONTH_WORD}\\s+\\d{1,2}|(?<!\\d)\\d{1,2}\\s+(?:de\\s+)?${MONTH_WORD})` +
+    `(?:,?\\s+\\d{4})?,?\\s+(?:(?:at|à|a las)\\s+)?)((?:[01]\\d|2[0-3]):[0-5]\\d)$`,
+  "iu"
+);
 
 function formatClock(hour: number, minute: number, locale: string | undefined): string {
   return new Intl.DateTimeFormat(locale, {

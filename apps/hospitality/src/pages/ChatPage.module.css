@@ -1,7 +1,21 @@
+/* The shell's <main> is a scrolling block, so a full-height child would sit below the breadcrumb
+   bar and overflow by its height (#11339). While the chat is in it, <main> is a column and the chat
+   takes what is left. Not `>`: a display:contents wrapper sits between the two. */
+main:has(.container) {
+  display: flex;
+  flex-direction: column;
+}
+
 .container {
-  block-size: 100%;
+  flex: 1;
+  min-block-size: 0;
   width: 100%;
   display: flex;
   flex-direction: column;
   background: var(--rialto-surface);
+}
+
+/* The panel under the header: let it shrink below its content so a long log scrolls inside it. */
+.container > :last-child {
+  min-block-size: 0;
 }

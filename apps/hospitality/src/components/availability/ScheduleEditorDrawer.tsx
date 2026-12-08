@@ -11,14 +11,13 @@ import {
   OverlapChoice,
   OwnChangesChoice,
   SaveFailure,
-  ScheduleDraftGuard,
 } from "./ScheduleFormParts.js";
 import { AlsoApplyTo } from "./AlsoApplyTo.js";
 import { DraftPreview } from "./DraftPreview.js";
 import { draftRows, FormConflictDialog } from "./FormConflictDialog.js";
 import { NameSuggestionChip } from "./NameSuggestionChip.js";
 import { QuickSetupForm } from "./QuickSetupForm.js";
-import { useDiscardGuard } from "./use-discard-guard.js";
+import { useDraftGuard } from "./use-draft-guard.js";
 import {
   useScheduleEditor,
   type ScheduleEditorInput,
@@ -85,7 +84,11 @@ export function ScheduleEditorDrawer(props: ScheduleEditorDrawerProps) {
     dayName,
   } = e;
   // Escape, the backdrop and Cancel all ask first while there is something to lose.
-  const guard = useDiscardGuard<void>(onClose, dirty);
+  const guard = useDraftGuard({
+    dirty,
+    onMove: onClose,
+    title: t("availabilitySchedules.discard.title"),
+  });
   const blockedId = useId();
   // Cancel is always there: it takes focus when a conflict's answer leaves Save disabled.
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -221,12 +224,7 @@ export function ScheduleEditorDrawer(props: ScheduleEditorDrawerProps) {
         onDiscard={onClose}
         returnFocus={cancelRef}
       />
-      <ScheduleDraftGuard
-        dirty={dirty}
-        asking={guard.pending !== null}
-        onDiscard={guard.confirmDiscard}
-        onKeepEditing={guard.keepEditing}
-      />
+      {guard.element}
     </>
   );
 }

@@ -470,8 +470,10 @@ describe("Reservation Routes", () => {
     it("returns 422 soft-limit when the booking gate reports a soft limit", async () => {
       vi.mocked(reservationService.createWithConflictCheck).mockResolvedValueOnce({
         success: false,
-        error: "Requested time is outside the venue's availability",
-        rejection: { code: "soft-limit", limits: ["after_last_seating"] },
+        refusal: {
+          kind: "gate_rejected",
+          rejection: { code: "soft-limit", limits: ["after_last_seating"] },
+        },
       });
 
       const response = await app.inject({
@@ -673,8 +675,10 @@ describe("Reservation Routes", () => {
     it("returns 409 when conflict exists", async () => {
       vi.mocked(reservationService.createWithConflictCheck).mockResolvedValueOnce({
         success: false,
-        error: "Time slot has a conflict with an existing reservation or hold",
-        conflict: { hasConflict: true, conflictingReservationId: "res-456" },
+        refusal: {
+          kind: "unavailable",
+          detail: "Time slot has a conflict with an existing reservation or hold",
+        },
       });
 
       const response = await app.inject({
@@ -724,8 +728,10 @@ describe("Reservation Routes", () => {
       vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);
       vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
         success: false,
-        error: "Requested time is outside the venue's availability",
-        rejection: { code: "outside-availability", reason: "outside_service" },
+        refusal: {
+          kind: "gate_rejected",
+          rejection: { code: "outside-availability", reason: "outside_service" },
+        },
       });
 
       const response = await app.inject({
@@ -747,8 +753,7 @@ describe("Reservation Routes", () => {
       vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);
       vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
         success: false,
-        error: "The requested table does not belong to this venue",
-        tableNotInVenue: true,
+        refusal: { kind: "table_not_in_venue" },
       });
 
       const response = await app.inject({
@@ -770,8 +775,10 @@ describe("Reservation Routes", () => {
       vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);
       vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
         success: false,
-        error: "Party size 12 exceeds table capacity of 2",
-        capacityExceeded: true,
+        refusal: {
+          kind: "party_does_not_fit",
+          detail: "Party size 12 exceeds table capacity of 2",
+        },
       });
 
       // Built from segments so this test adds no hardcodedRoutes ratchet count.
@@ -845,8 +852,7 @@ describe("Reservation Routes", () => {
       vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);
       vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
         success: false,
-        error: "Update conflicts with another reservation",
-        conflict: { hasConflict: true, conflictingReservationId: "res-456" },
+        refusal: { kind: "unavailable", detail: "Update conflicts with another reservation" },
       });
 
       const response = await app.inject({
@@ -874,8 +880,7 @@ describe("Reservation Routes", () => {
       vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);
       vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
         success: false,
-        error: "Reservation changed meanwhile; reload and retry",
-        conflict: { hasConflict: true },
+        refusal: { kind: "unavailable", detail: "Reservation changed meanwhile; reload and retry" },
       });
 
       const response = await app.inject({
@@ -1416,7 +1421,7 @@ describe("Reservation Routes", () => {
 
       vi.mocked(reservationService.createWalkIn).mockResolvedValueOnce({
         success: false,
-        error: "Table is not available",
+        refusal: { kind: "unavailable", detail: "Table is not available" },
       });
       expect((await send()).statusCode).toBe(409);
       expect(recalculate).not.toHaveBeenCalled();
@@ -1444,8 +1449,7 @@ describe("Reservation Routes", () => {
         .mockResolvedValue(undefined);
       vi.mocked(reservationService.createWalkIn).mockResolvedValueOnce({
         success: false,
-        error: "Waitlist party is no longer waiting",
-        waitlistEntryNotWaiting: true,
+        refusal: { kind: "waitlist_party_not_waiting" },
       });
 
       const response = await app.inject({
@@ -2687,11 +2691,7 @@ describe("POST /v1/reservations — member gate and guest linking (booking-guest
   // with the same 403 problem as the sibling cross-entity checks in
   // tables.ts / floor-plans.ts — never the 409 that would reveal whether the
   // other venue's slot is taken.
-  const TABLE_NOT_IN_VENUE = {
-    success: false,
-    error: "The requested table does not belong to this venue",
-    tableNotInVenue: true,
-  } as const;
+  const TABLE_NOT_IN_VENUE = { success: false, refusal: { kind: "table_not_in_venue" } } as const;
 
   it("member of the venue + another venue's table → 403 problem, never a 409", async () => {
     signInAsStaff();
