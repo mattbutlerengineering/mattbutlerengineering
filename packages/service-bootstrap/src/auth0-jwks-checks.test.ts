@@ -7,7 +7,7 @@
  * deliberately pin quirks too — notably that the two endpoints resolve the URL
  * with DIFFERENT precedence when AUTH0_JWKS_URL and AUTH_AUTHORITY disagree.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 import fp from "fastify-plugin";
 import type * as ObservabilityModule from "./observability/index.js";
@@ -130,8 +130,8 @@ describe("Auth0 JWKS checks via createServiceApp", () => {
     vi.useRealTimers();
   });
 
-  async function ready() {
-    const res = await app!.inject({ method: "GET", url: "/ready" });
+  async function ready(target: FastifyInstance) {
+    const res = await target.inject({ method: "GET", url: "/ready" });
     const body = JSON.parse(res.body) as {
       ready: boolean;
       checks: { name: string; status: string; message?: string }[];
@@ -139,8 +139,8 @@ describe("Auth0 JWKS checks via createServiceApp", () => {
     return { res, body, auth: body.checks.find((c) => c.name === "auth")! };
   }
 
-  async function health() {
-    const res = await app!.inject({ method: "GET", url: "/health" });
+  async function health(target: FastifyInstance) {
+    const res = await target.inject({ method: "GET", url: "/health" });
     const body = JSON.parse(res.body) as {
       status: string;
       checks: { auth0: { status: string; latency: number; message?: string } };
@@ -149,129 +149,165 @@ describe("Auth0 JWKS checks via createServiceApp", () => {
   }
 
   describe("/ready", () => {
-    it("is ready when the JWKS endpoint answers 200", async () => {
-      const fetchMock = vi.fn().mockResolvedValue(okResponse);
-      globalThis.fetch = fetchMock as never;
-      app = await buildApp();
+    // None of these tests set AUTH_AUTHORITY/AUTH0_JWKS_URL before building
+    // the app (the /ready check reads them once at registration, pinned by
+    // the "resolves the URL once at registration" test below), so one
+    // buildApp() shared across all 5 is behaviourally identical to a fresh
+    // one per test. Measured: rebuilding per test cost ~19ms/test here.
+    describe("default registration (no AUTH_AUTHORITY/AUTH0_JWKS_URL set)", () => {
+      let sharedApp: FastifyInstance;
 
-      const { res, auth } = await ready();
-
-      expect(res.statusCode).toBe(200);
-      expect(auth).toEqual({ name: "auth", status: "ok" });
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(fetchMock.mock.calls[0]?.[1]).toEqual({ signal: expect.any(AbortSignal) });
-    });
-
-    it("is not ready on a non-2xx answer, after exactly one retry", async () => {
-      const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 503 });
-      globalThis.fetch = fetchMock as never;
-      app = await buildApp();
-
-      vi.useFakeTimers();
-      const readyPromise = ready();
-      await vi.advanceTimersByTimeAsync(50);
-      const { res, body, auth } = await readyPromise;
-      vi.useRealTimers();
-
-      expect(res.statusCode).toBe(503);
-      expect(body.ready).toBe(false);
-      expect(auth).toEqual({ name: "auth", status: "error", message: "JWKS returned 503" });
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
-
-    it("is not ready when the endpoint is unreachable, reporting the raw error", async () => {
-      const fetchMock = vi.fn().mockRejectedValue(new Error("getaddrinfo ENOTFOUND"));
-      globalThis.fetch = fetchMock as never;
-      app = await buildApp();
-
-      const { res, auth } = await ready();
-
-      expect(res.statusCode).toBe(503);
-      expect(auth).toEqual({
-        name: "auth",
-        status: "error",
-        message: "getaddrinfo ENOTFOUND",
+      beforeAll(async () => {
+        delete process.env.AUTH_AUTHORITY;
+        delete process.env.AUTH_AUDIENCE;
+        delete process.env.AUTH0_JWKS_URL;
+        delete process.env.NODE_ENV;
+        delete process.env.SENTRY_DSN;
+        sharedApp = await buildApp();
       });
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      afterAll(async () => {
+        await sharedApp.close();
+      });
+
+      it("is ready when the JWKS endpoint answers 200", async () => {
+        const fetchMock = vi.fn().mockResolvedValue(okResponse);
+        globalThis.fetch = fetchMock as never;
+
+        const { res, auth } = await ready(sharedApp);
+
+        expect(res.statusCode).toBe(200);
+        expect(auth).toEqual({ name: "auth", status: "ok" });
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0]?.[1]).toEqual({ signal: expect.any(AbortSignal) });
+      });
+
+      it("is not ready on a non-2xx answer, after exactly one retry", async () => {
+        const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 503 });
+        globalThis.fetch = fetchMock as never;
+
+        vi.useFakeTimers();
+        const readyPromise = ready(sharedApp);
+        await vi.advanceTimersByTimeAsync(50);
+        const { res, body, auth } = await readyPromise;
+        vi.useRealTimers();
+
+        expect(res.statusCode).toBe(503);
+        expect(body.ready).toBe(false);
+        expect(auth).toEqual({ name: "auth", status: "error", message: "JWKS returned 503" });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+      });
+
+      it("is not ready when the endpoint is unreachable, reporting the raw error", async () => {
+        const fetchMock = vi.fn().mockRejectedValue(new Error("getaddrinfo ENOTFOUND"));
+        globalThis.fetch = fetchMock as never;
+
+        const { res, auth } = await ready(sharedApp);
+
+        expect(res.statusCode).toBe(503);
+        expect(auth).toEqual({
+          name: "auth",
+          status: "error",
+          message: "getaddrinfo ENOTFOUND",
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+      });
+
+      it("recovers when the retry succeeds after one transient failure", async () => {
+        const fetchMock = vi
+          .fn()
+          .mockRejectedValueOnce(new Error("blip"))
+          .mockResolvedValueOnce(okResponse);
+        globalThis.fetch = fetchMock as never;
+
+        const { res, auth } = await ready(sharedApp);
+
+        expect(res.statusCode).toBe(200);
+        expect(auth.status).toBe("ok");
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+      });
+
+      it("looks up global fetch per call (a thunk), so a later stub is honoured", async () => {
+        const first = vi.fn().mockResolvedValue(okResponse);
+        globalThis.fetch = first as never;
+        const second = vi.fn().mockResolvedValue(okResponse);
+        globalThis.fetch = second as never;
+
+        await ready(sharedApp);
+
+        expect(first).not.toHaveBeenCalled();
+        expect(second).toHaveBeenCalledTimes(1);
+      });
     });
 
-    it("recovers when the retry succeeds after one transient failure", async () => {
-      const fetchMock = vi
-        .fn()
-        .mockRejectedValueOnce(new Error("blip"))
-        .mockResolvedValueOnce(okResponse);
-      globalThis.fetch = fetchMock as never;
-      app = await buildApp();
+    describe("env set before registration", () => {
+      it("resolves the URL once at registration, not per request", async () => {
+        process.env.AUTH0_JWKS_URL = EXPLICIT_JWKS;
+        const fetchMock = vi.fn().mockResolvedValue(okResponse);
+        globalThis.fetch = fetchMock as never;
+        app = await buildApp();
+        process.env.AUTH0_JWKS_URL = "https://changed.example.com/jwks.json";
 
-      const { res, auth } = await ready();
+        await ready(app);
 
-      expect(res.statusCode).toBe(200);
-      expect(auth.status).toBe("ok");
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
+        expect(fetchMock.mock.calls[0]?.[0]).toBe(EXPLICIT_JWKS);
+      });
 
-    it("resolves the URL once at registration, not per request", async () => {
-      process.env.AUTH0_JWKS_URL = EXPLICIT_JWKS;
-      const fetchMock = vi.fn().mockResolvedValue(okResponse);
-      globalThis.fetch = fetchMock as never;
-      app = await buildApp();
-      process.env.AUTH0_JWKS_URL = "https://changed.example.com/jwks.json";
+      it("probes AUTH_AUTHORITY's JWKS url first", async () => {
+        process.env.AUTH_AUTHORITY = `${AUTHORITY}/`;
+        process.env.AUTH0_JWKS_URL = EXPLICIT_JWKS;
+        const fetchMock = vi.fn().mockResolvedValue(okResponse);
+        globalThis.fetch = fetchMock as never;
+        app = await buildApp();
 
-      await ready();
+        await ready(app);
 
-      expect(fetchMock.mock.calls[0]?.[0]).toBe(EXPLICIT_JWKS);
-    });
+        expect(fetchMock.mock.calls[0]?.[0]).toBe(AUTHORITY_JWKS);
+      });
 
-    it("looks up global fetch per call (a thunk), so a later stub is honoured", async () => {
-      const first = vi.fn().mockResolvedValue(okResponse);
-      globalThis.fetch = first as never;
-      app = await buildApp();
-      const second = vi.fn().mockResolvedValue(okResponse);
-      globalThis.fetch = second as never;
+      it("falls back to AUTH0_JWKS_URL, then the dev tenant", async () => {
+        process.env.AUTH0_JWKS_URL = EXPLICIT_JWKS;
+        const a = vi.fn().mockResolvedValue(okResponse);
+        globalThis.fetch = a as never;
+        app = await buildApp();
+        await ready(app);
+        expect(a.mock.calls[0]?.[0]).toBe(EXPLICIT_JWKS);
+        await app.close();
 
-      await ready();
-
-      expect(first).not.toHaveBeenCalled();
-      expect(second).toHaveBeenCalledTimes(1);
-    });
-
-    it("probes AUTH_AUTHORITY's JWKS url first", async () => {
-      process.env.AUTH_AUTHORITY = `${AUTHORITY}/`;
-      process.env.AUTH0_JWKS_URL = EXPLICIT_JWKS;
-      const fetchMock = vi.fn().mockResolvedValue(okResponse);
-      globalThis.fetch = fetchMock as never;
-      app = await buildApp();
-
-      await ready();
-
-      expect(fetchMock.mock.calls[0]?.[0]).toBe(AUTHORITY_JWKS);
-    });
-
-    it("falls back to AUTH0_JWKS_URL, then the dev tenant", async () => {
-      process.env.AUTH0_JWKS_URL = EXPLICIT_JWKS;
-      const a = vi.fn().mockResolvedValue(okResponse);
-      globalThis.fetch = a as never;
-      app = await buildApp();
-      await ready();
-      expect(a.mock.calls[0]?.[0]).toBe(EXPLICIT_JWKS);
-      await app.close();
-
-      delete process.env.AUTH0_JWKS_URL;
-      const b = vi.fn().mockResolvedValue(okResponse);
-      globalThis.fetch = b as never;
-      app = await buildApp();
-      await ready();
-      expect(b.mock.calls[0]?.[0]).toEqual(DEV_URL);
+        delete process.env.AUTH0_JWKS_URL;
+        const b = vi.fn().mockResolvedValue(okResponse);
+        globalThis.fetch = b as never;
+        app = await buildApp();
+        await ready(app);
+        expect(b.mock.calls[0]?.[0]).toEqual(DEV_URL);
+      });
     });
   });
 
   describe("/health", () => {
+    // /health resolves the JWKS URL fresh on every request (pinned by the
+    // "resolves the URL on every request" test below), so build-time env
+    // never matters here: one buildApp() shared across all 7 tests.
+    let sharedApp: FastifyInstance;
+
+    beforeAll(async () => {
+      delete process.env.AUTH_AUTHORITY;
+      delete process.env.AUTH_AUDIENCE;
+      delete process.env.AUTH0_JWKS_URL;
+      delete process.env.NODE_ENV;
+      delete process.env.SENTRY_DSN;
+      sharedApp = await buildApp();
+    });
+
+    afterAll(async () => {
+      await sharedApp.close();
+    });
+
     it("reports ok with a latency when the JWKS endpoint answers 200", async () => {
       const fetchMock = vi.fn().mockResolvedValue(okResponse);
       globalThis.fetch = fetchMock as never;
-      app = await buildApp();
 
-      const { auth0 } = await health();
+      const { auth0 } = await health(sharedApp);
 
       expect(auth0.status).toBe("ok");
       expect(typeof auth0.latency).toBe("number");
@@ -282,9 +318,8 @@ describe("Auth0 JWKS checks via createServiceApp", () => {
     it("reports degraded with the status code, without retrying", async () => {
       const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 502 });
       globalThis.fetch = fetchMock as never;
-      app = await buildApp();
 
-      const { res, auth0 } = await health();
+      const { res, auth0 } = await health(sharedApp);
 
       expect(res.statusCode).toBe(200);
       expect(auth0).toMatchObject({ status: "degraded", message: "Auth0 JWKS returned 502" });
@@ -294,9 +329,8 @@ describe("Auth0 JWKS checks via createServiceApp", () => {
     it("reports unreachable with the raw error message, without retrying", async () => {
       const fetchMock = vi.fn().mockRejectedValue(new Error("socket hang up"));
       globalThis.fetch = fetchMock as never;
-      app = await buildApp();
 
-      const { auth0 } = await health();
+      const { auth0 } = await health(sharedApp);
 
       expect(auth0).toMatchObject({
         status: "degraded",
@@ -309,9 +343,8 @@ describe("Auth0 JWKS checks via createServiceApp", () => {
       const abort = new Error("aborted");
       abort.name = "AbortError";
       globalThis.fetch = vi.fn().mockRejectedValue(abort) as never;
-      app = await buildApp();
 
-      const { auth0 } = await health();
+      const { auth0 } = await health(sharedApp);
 
       expect(auth0).toMatchObject({
         status: "degraded",
@@ -322,14 +355,13 @@ describe("Auth0 JWKS checks via createServiceApp", () => {
     it("resolves the URL on every request and fetch per call", async () => {
       const first = vi.fn().mockResolvedValue(okResponse);
       globalThis.fetch = first as never;
-      app = await buildApp();
-      await health();
+      await health(sharedApp);
       expect(first.mock.calls[0]?.[0]).toEqual(DEV_URL);
 
       const second = vi.fn().mockResolvedValue(okResponse);
       globalThis.fetch = second as never;
       process.env.AUTH0_JWKS_URL = EXPLICIT_JWKS;
-      await health();
+      await health(sharedApp);
       expect(second.mock.calls[0]?.[0]).toBe(EXPLICIT_JWKS);
     });
 
@@ -338,13 +370,12 @@ describe("Auth0 JWKS checks via createServiceApp", () => {
       process.env.AUTH0_JWKS_URL = EXPLICIT_JWKS;
       const fetchMock = vi.fn().mockResolvedValue(okResponse);
       globalThis.fetch = fetchMock as never;
-      app = await buildApp();
 
-      await health();
+      await health(sharedApp);
       delete process.env.AUTH0_JWKS_URL;
-      await health();
+      await health(sharedApp);
       delete process.env.AUTH_AUTHORITY;
-      await health();
+      await health(sharedApp);
 
       expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
         EXPLICIT_JWKS,
@@ -356,10 +387,9 @@ describe("Auth0 JWKS checks via createServiceApp", () => {
     it("degrades without fetching in production when nothing is configured", async () => {
       const fetchMock = vi.fn().mockResolvedValue(okResponse);
       globalThis.fetch = fetchMock as never;
-      app = await buildApp();
       process.env.NODE_ENV = "production";
 
-      const { auth0 } = await health();
+      const { auth0 } = await health(sharedApp);
 
       expect(auth0).toEqual({
         status: "degraded",
@@ -378,8 +408,8 @@ describe("Auth0 JWKS checks via createServiceApp", () => {
       globalThis.fetch = fetchMock as never;
       app = await buildApp();
 
-      await health();
-      await ready();
+      await health(app);
+      await ready(app);
 
       expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([EXPLICIT_JWKS, AUTHORITY_JWKS]);
     });
