@@ -107,12 +107,51 @@ jobs:
           node-version: 22
           cache: "pnpm"
 
-      - name: Install and build
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Without these two the job compiled the app's whole workspace closure
+      # from cold on every run, and no cache could have helped it: the build
+      # was `pnpm --filter "$PKG..." build`, pnpm's own recursive runner, which
+      # never consults turbo. The exact key never matches here (it carries
+      # `github.sha`), so the `restore-keys` prefix is what makes it hit: it
+      # reads the default branch's entry. Keyed on task inputs and on turbo's
+      # declared `VITE_*`/`PUBLIC_*` env, so a package the diff changed still
+      # rebuilds. Measured on a 4-vCPU box, cold against the split below:
+      # hospitality 61.0s → 37.8s, marketing 36.3 → 16.4s, rialto-web
+      # 44.4 → 23.6s. Same root cause #10603 fixed in `e2e.yml` and #10606 in
+      # the visual and screenshot jobs. Pinned by
+      # scripts/__tests__/preview-deploy-turbo-cache.test.mjs. Refs #10009.
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+
+      - name: Restore turbo local cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
+
+      # `^...` is the closure WITHOUT the app, and the split is the whole
+      # safety argument. The app's own `dist/` is what the wrangler step
+      # uploads, and `@mbe/<app>#build`'s turbo inputs cover neither
+      # `index.html` nor `public/**`, which vite copies into `dist` — so a
+      # replayed app task would serve a bundle without the PR's change (a PR
+      # touching only `apps/marketing/public/sitemap.xml`, or adding a `<link>`
+      # to `index.html`, hashes identically). `rialto-web-e2e.yml`'s CSP build
+      # records the same decision; `e2e.yml` and `apps-visual.yml` cache the
+      # closure the same way and build the app separately.
+      - name: Build the app's workspace closure
         env:
           PKG: ${{ matrix.package }}
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm --filter "$PKG..." build
+        run: pnpm build --filter "$PKG^..."
+
+      - name: Build the app
+        env:
+          APP: ${{ matrix.app }}
+        run: pnpm --dir "apps/$APP" build
 
       - name: Deploy preview Worker
         id: deploy
