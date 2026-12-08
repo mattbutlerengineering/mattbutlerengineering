@@ -3,6 +3,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, DateRule } from "@mbe/types";
 
+vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
+vi.mock("../../hooks/useSectionNames.js", () => ({ useSectionNames: () => new Map() }));
 vi.mock("../../hooks/useFloorPlans.js", () => ({
   useVenueFloorPlanSections: () => ({
     data: [{ id: "sec-bar", name: "Bar" }],

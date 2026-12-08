@@ -21,7 +21,7 @@
  * The decided policy (Matt, 2026-08-12): a hand-created worktree is only
  * ever removable on POSITIVE merged-branch evidence — `gh pr list --head
  * <branch> --state all` reporting a non-null `mergedAt` (`hasMergedPr`,
- * see `hasMergedPrForBranch`) — never on git ancestry (see below) and never
+ * see `readMergeSignals`) — never on git ancestry (see below) and never
  * assumed when that evidence is simply absent. No evidence ⇒ retained,
  * fail closed. `classifyWorktreeCategory` is the named-state mechanism that
  * keeps this straight: "agent" (original rules, unchanged), "hand-created"
@@ -46,11 +46,15 @@
  *
  * What this deliberately does NOT check, and why:
  *
- *   - Working-tree dirtiness. The PostToolUse prettier hook reformats the
- *     whole tree on every edit, so every worktree is permanently "dirty"
- *     (~171 files). Dirtiness cannot distinguish real unpushed work from
- *     that expected noise, so it is not a safety signal here — removal
- *     always uses `git worktree remove --force`.
+ *   - Working-tree dirtiness, for "agent" worktrees only. The PostToolUse
+ *     prettier hook reformats the whole tree on every edit, so they are
+ *     permanently "dirty" (~171 files). Dirtiness cannot distinguish real
+ *     unpushed work from that expected noise, so it is not a safety signal
+ *     for them — their removal uses `git worktree remove --force`.
+ *     "hand-created" worktrees are the opposite (#11409): uncommitted or
+ *     untracked files retain them, they are removed without `--force`, and
+ *     conductor item worktrees are further held while their batch or issue
+ *     is open (see `reap-worktree-holds.mjs`).
  *   - Git ancestry ("merged into main"). PRs in this repo are squash-merged,
  *     so a worker branch's tip commit is never literally an ancestor of
  *     `main` even after a real merge (see `branch-cleanup.mjs`'s
@@ -115,6 +119,10 @@
  * as refusal-only signals (they still shield a just-merged worker that is
  * wrapping up).
  *
+ * #11411: "the work already landed" holds only for the commits the PR carried,
+ * so the local branch tip must also equal a merged PR's `headRefOid`. Known
+ * cost: a PR whose head moved on GitHub (e.g. `update-branch`) is retained.
+ *
  * All three checks fail SAFE: any error (missing `lsof`, `gh` auth failure,
  * network blip, an unreadable worktree directory) is treated as "refuse to
  * reap", never as "safe to remove". A reaper that removes too little is an
@@ -129,6 +137,12 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  findHoldReason,
+  isMergedHead,
+  readBranchTip,
+  readHoldSignals,
+} from "./reap-worktree-holds.mjs";
 
 // ---------------------------------------------------------------------------
 // Pure logic — no side effects below this section boundary comment.
@@ -186,8 +200,9 @@ export function isInTreeWorktreePath(worktreePath) {
  *     additionally requires a merged PR.
  *   - "hand-created": `.claude/worktrees/<anything else>` — may hold
  *     uncommitted human work. Only removable on POSITIVE merged-branch
- *     evidence (a merged PR reported by `gh`), never on ancestry or
- *     dirtiness (see module header). No evidence ⇒ retained, fail closed.
+ *     evidence (a merged PR reported by `gh`), never on ancestry, and only
+ *     with no hold from `findHoldReason`. No evidence ⇒ retained, fail
+ *     closed.
  *   - "out-of-tree": registered somewhere other than this repo's
  *     `.claude/worktrees/` (a sibling checkout, a tmp dir, etc.) — reported
  *     for visibility only. Never examined (no isLive/hasOpenPr/hasMergedPr
@@ -220,11 +235,13 @@ export function classifyWorktreeCategory(worktreePath) {
  *     fine" from any other signal. Until 2026-08-28 "agent" worktrees were
  *     eligible on clearing the three refusals alone — an absence-of-evidence
  *     default that was measured reaping a live worker (see module header).
+ *   - BOTH also need the local branch tip to be a merged PR's head (#11411).
+ *   - "hand-created" worktrees must also clear `findHoldReason` (#11409).
  *   - "out-of-tree" worktrees are refused unconditionally, before any of
  *     the above checks even run — they are never examined, by design, so a
  *     never-examined worktree can never read as "eligible".
  *
- * @param {{path: string, branch: string|null, isLive: boolean, hasOpenPr: boolean, isRecentlyActive?: boolean, hasMergedPr?: boolean}} worktree
+ * @param {{path: string, branch: string|null, isLive: boolean, hasOpenPr: boolean, isRecentlyActive?: boolean, hasMergedPr?: boolean, tipOid?: string|null, mergedHeadOids?: string[], isDirty?: boolean, batchClosed?: boolean, issueClosed?: boolean}} worktree
  * @returns {{eligible: boolean, reason: string}}
  */
 export function decideWorktreeReap(worktree) {
@@ -247,11 +264,18 @@ export function decideWorktreeReap(worktree) {
   // retaining a dead worktree merely costs disk — so eligibility can never
   // rest on an absence of evidence of life (all three refusals above were
   // measured false simultaneously on a live worker; see module header).
-  // A merged PR means the work is preserved server-side, bounding even a
-  // mistimed removal to inconvenience, never loss.
-  return worktree.hasMergedPr === true
-    ? { eligible: true, reason: "eligible-merged" }
-    : { eligible: false, reason: "no-merge-evidence" };
+  // A merged PR whose head is the local tip means the commits are preserved
+  // server-side, bounding even a mistimed removal to inconvenience.
+  if (worktree.hasMergedPr !== true) {
+    return { eligible: false, reason: "no-merge-evidence" };
+  }
+  if (!isMergedHead(worktree.tipOid, worktree.mergedHeadOids)) {
+    return { eligible: false, reason: "tip-not-merged-head" };
+  }
+  const holdReason = category === "hand-created" ? findHoldReason(worktree) : null;
+  return holdReason
+    ? { eligible: false, reason: holdReason }
+    : { eligible: true, reason: "eligible-merged" };
 }
 
 /**
@@ -371,34 +395,43 @@ export function hasOpenPrForBranch(branch, { exec = execFileSync } = {}) {
   }
 }
 
-/**
- * Side effect (#4122): true only when GitHub reports at least one PR for
- * `branch` with a non-null `mergedAt` — positive, server-side evidence,
- * chosen specifically because this repo squash-merges (a branch tip is
- * never literally an ancestor of `main`, so `git merge-base --is-ancestor`
- * would false-negative every real merge; see `branch-cleanup.mjs`'s
- * `hasMergedPr` for the same lesson applied to branch cleanup). Fails safe
- * to `false` — no evidence, including on error or a missing/null branch
- * name — because absence of proof of a merge is not proof of absence of
- * one; the caller (`decideWorktreeReap`) treats `false` as "retain".
- *
- * @param {string|null} branch
- * @param {{exec?: Function}} [opts]
- * @returns {boolean}
- */
-export function hasMergedPrForBranch(branch, { exec = execFileSync } = {}) {
-  if (!branch) return false;
+/** Side effect: the merged PRs of `branch`; empty on any error. */
+function listMergedPrs(branch, { exec }) {
+  if (!branch) return [];
   try {
     const raw = exec(
       "gh",
-      ["pr", "list", "--head", branch, "--state", "all", "--json", "number,mergedAt"],
+      ["pr", "list", "--head", branch, "--state", "all", "--json", "number,mergedAt,headRefOid"],
       { encoding: "utf8" }
     );
     const prs = JSON.parse(raw);
-    return Array.isArray(prs) && prs.some((pr) => pr.mergedAt != null);
+    return Array.isArray(prs) ? prs.filter((pr) => pr.mergedAt != null) : [];
   } catch {
-    return false;
+    return [];
   }
+}
+
+/**
+ * Side effect (#4122, #11411): merged-PR evidence plus the local tip it has to
+ * match. `hasMergedPr` is true only when GitHub reports a PR for `branch` with
+ * a non-null `mergedAt` — server-side evidence, because this repo squash-merges
+ * (a branch tip is never an ancestor of `main`, so `git merge-base
+ * --is-ancestor` would miss every real merge; see `branch-cleanup.mjs`'s
+ * `hasMergedPr`). Fails safe to `false`, including on error or a null branch;
+ * `decideWorktreeReap` treats that as "retain".
+ *
+ * @param {string|null} branch
+ * @param {{cwd?: string, exec?: Function}} [opts]
+ * @returns {{hasMergedPr: boolean, mergedHeadOids?: string[], tipOid?: string|null}}
+ */
+export function readMergeSignals(branch, { cwd, exec = execFileSync } = {}) {
+  const merged = listMergedPrs(branch, { exec });
+  if (merged.length === 0) return { hasMergedPr: false };
+  return {
+    hasMergedPr: true,
+    mergedHeadOids: merged.map((pr) => pr.headRefOid).filter(Boolean),
+    tipOid: readBranchTip(branch, { cwd, exec }),
+  };
 }
 
 /**
@@ -506,15 +539,16 @@ export function hasRecentFileActivity(
  * worktrees never enter this inventory at all — they are reported
  * separately by the caller, never queried here.
  *
- * `hasMergedPr` is fetched (one `gh` call) ONLY for a worktree that has
+ * `hasMergedPr` (with `mergedHeadOids` and the local `tipOid`) is fetched ONLY for a worktree that has
  * already cleared the live/open-pr/recent-activity refusals — those
  * refusals decide the outcome regardless of merge evidence, so fetching it
  * earlier would just be a wasted API call. Since 2026-08-28 BOTH in-tree
  * categories require it (see `decideWorktreeReap`), so it is fetched for
- * "agent" candidates too, not just "hand-created" ones.
+ * "agent" candidates too, not just "hand-created" ones. The hold signals
+ * (`readHoldSignals`) are read only for a merged "hand-created" candidate.
  *
  * @param {{cwd?: string, exec?: Function}} [opts]
- * @returns {Array<{path:string, branch:string|null, category:string, isLive:boolean, hasOpenPr:boolean, isRecentlyActive:boolean, hasMergedPr?:boolean}>}
+ * @returns {Array<{path:string, branch:string|null, category:string, isLive:boolean, hasOpenPr:boolean, isRecentlyActive:boolean, hasMergedPr?:boolean, tipOid?:string|null, mergedHeadOids?:string[], isDirty?:boolean, batchClosed?:boolean, issueClosed?:boolean}>}
  */
 export function buildReapInventory({ cwd = process.cwd(), exec = execFileSync } = {}) {
   return listWorktrees({ cwd, exec })
@@ -525,7 +559,11 @@ export function buildReapInventory({ cwd = process.cwd(), exec = execFileSync } 
       const hasOpenPr = hasOpenPrForBranch(w.branch, { exec });
       const isRecentlyActive = hasRecentFileActivity(w.path);
       const needsMergeEvidence = !isLive && !hasOpenPr && !isRecentlyActive;
-      const hasMergedPr = needsMergeEvidence ? hasMergedPrForBranch(w.branch, { exec }) : undefined;
+      const merge = needsMergeEvidence ? readMergeSignals(w.branch, { cwd, exec }) : {};
+      const holds =
+        category === "hand-created" && merge.hasMergedPr
+          ? readHoldSignals(w.path, { cwd, exec })
+          : {};
       return {
         path: w.path,
         branch: w.branch,
@@ -533,7 +571,8 @@ export function buildReapInventory({ cwd = process.cwd(), exec = execFileSync } 
         isLive,
         hasOpenPr,
         isRecentlyActive,
-        hasMergedPr,
+        ...merge,
+        ...holds,
       };
     });
 }
@@ -549,31 +588,44 @@ export function buildReapInventory({ cwd = process.cwd(), exec = execFileSync } 
  * must carry `hasMergedPr === true` — never inferred from the path, and
  * never satisfied by any other field on `worktree`. Everything else
  * ("out-of-tree", or any in-tree path without that exact evidence) throws,
- * hard, with no override.
+ * hard, with no override. A "hand-created" path must also carry the signals
+ * that clear `findHoldReason` (#11409).
  *
- * @param {{path:string, hasMergedPr?: boolean}} worktree
+ * @param {{path:string, hasMergedPr?: boolean, isDirty?: boolean, batchClosed?: boolean, issueClosed?: boolean}} worktree
  */
 function assertSafeWorktreeRemoval(worktree) {
-  if (isInTreeWorktreePath(worktree.path) && worktree.hasMergedPr === true) {
-    return;
+  if (!isInTreeWorktreePath(worktree.path) || worktree.hasMergedPr !== true) {
+    throw new Error(
+      `refusing to remove worktree path without positive merge evidence: ${worktree.path}`
+    );
   }
-  throw new Error(
-    `refusing to remove worktree path without positive merge evidence: ${worktree.path}`
-  );
+  const holdReason = isAgentWorktreePath(worktree.path) ? null : findHoldReason(worktree);
+  if (holdReason) {
+    throw new Error(`refusing to remove held worktree (${holdReason}): ${worktree.path}`);
+  }
 }
 
 /**
- * Side effect: removes a worktree (`git worktree remove --force`) and
- * deletes its local branch (`git branch -D`). Always force-removes: see the
- * module header for why dirtiness/ancestry are not blockers here. Re-checks
- * safety via `assertSafeWorktreeRemoval` as a defense-in-depth guard.
+ * Side effect: removes a worktree (`git worktree remove`) and deletes its
+ * local branch (`git branch -D`). Only "agent" worktrees are force-removed
+ * (see the module header); for the rest git itself refuses if files appeared
+ * since the inventory, with `status.showUntrackedFiles` pinned so user config
+ * cannot hide them. Re-checks safety via `assertSafeWorktreeRemoval`, and
+ * re-reads the branch tip so a commit made since the inventory is kept.
  *
- * @param {{path:string, branch:string|null, hasMergedPr?: boolean}} worktree
+ * @param {{path:string, branch:string|null, hasMergedPr?: boolean, mergedHeadOids?: string[], isDirty?: boolean, batchClosed?: boolean, issueClosed?: boolean}} worktree
  * @param {{cwd?: string, exec?: Function}} [opts]
  */
 export function removeWorktree(worktree, { cwd = process.cwd(), exec = execFileSync } = {}) {
   assertSafeWorktreeRemoval(worktree);
-  exec("git", ["worktree", "remove", "--force", worktree.path], { cwd, stdio: "inherit" });
+  const tipOid = readBranchTip(worktree.branch, { cwd, exec });
+  if (!isMergedHead(tipOid, worktree.mergedHeadOids)) {
+    throw new Error(`refusing to remove worktree (tip-not-merged-head): ${worktree.path}`);
+  }
+  const args = isAgentWorktreePath(worktree.path)
+    ? ["worktree", "remove", "--force"]
+    : ["-c", "status.showUntrackedFiles=normal", "worktree", "remove"];
+  exec("git", [...args, worktree.path], { cwd, stdio: "inherit" });
   if (worktree.branch) {
     try {
       exec("git", ["branch", "-D", worktree.branch], { cwd, stdio: "inherit" });

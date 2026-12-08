@@ -11,13 +11,16 @@ import {
   planReap,
   parseWorktreeListPorcelain,
   hasOpenPrForBranch,
-  hasMergedPrForBranch,
+  readMergeSignals,
   isWorktreeLive,
   hasRecentFileActivity,
   findUnregisteredOnDiskWorktrees,
   buildReapReport,
   removeWorktree,
 } from "../reap-worktrees.mjs";
+
+// #11411: the local branch tip is the merged PR's head.
+const AT_MERGED_HEAD = { tipOid: "abc123", mergedHeadOids: ["abc123"] };
 
 // ---------------------------------------------------------------------------
 // isAgentWorktreePath — pure path predicate: only a direct
@@ -155,9 +158,10 @@ describe("classifyWorktreeCategory", () => {
 
 // ---------------------------------------------------------------------------
 // decideWorktreeReap — the whole safety gate. The two refusals that matter
-// most: a live owning process, and an open PR. Neither dirtiness nor git
-// ancestry ("merged into main") is a decision input at all — squash merges
-// make ancestry meaningless and the prettier hook makes dirtiness universal.
+// most: a live owning process, and an open PR. Git ancestry ("merged into
+// main") is never a decision input (squash merges make it meaningless), and
+// dirtiness is not one for "agent" worktrees (the prettier hook makes it
+// universal). Hand-created holds live in reap-worktree-holds.test.mjs.
 //
 // #4122: the gate is now category-aware (`classifyWorktreeCategory`).
 // "agent" worktrees keep the original rules verbatim. "hand-created"
@@ -211,6 +215,7 @@ describe("decideWorktreeReap", () => {
       isLive: false,
       hasOpenPr: false,
       hasMergedPr: true,
+      ...AT_MERGED_HEAD,
     });
     expect(decision).toEqual({ eligible: true, reason: "eligible-merged" });
   });
@@ -242,6 +247,7 @@ describe("decideWorktreeReap", () => {
       hasOpenPr: false,
       isRecentlyActive: false,
       hasMergedPr: true,
+      ...AT_MERGED_HEAD,
     });
     expect(decision).toEqual({ eligible: true, reason: "eligible-merged" });
   });
@@ -258,7 +264,7 @@ describe("decideWorktreeReap — hand-created worktrees", () => {
   const handCreatedPath =
     "/Users/mbutler/github/mattbutlerengineering/.claude/worktrees/3169-node20-eslint";
 
-  test("eligible when not live, no open PR, no recent activity, and the branch has a merged PR", () => {
+  test("eligible when not live, no open PR, no recent activity, clean, and the branch has a merged PR", () => {
     const decision = decideWorktreeReap({
       path: handCreatedPath,
       branch: "fix/3169-node20-eslint-guardrail",
@@ -266,6 +272,8 @@ describe("decideWorktreeReap — hand-created worktrees", () => {
       hasOpenPr: false,
       isRecentlyActive: false,
       hasMergedPr: true,
+      ...AT_MERGED_HEAD,
+      isDirty: false,
     });
     expect(decision).toEqual({ eligible: true, reason: "eligible-merged" });
   });
@@ -386,6 +394,7 @@ describe("planReap", () => {
         isLive: false,
         hasOpenPr: false,
         hasMergedPr: true,
+        ...AT_MERGED_HEAD,
       },
     ];
     const snapshot = JSON.stringify(worktrees);
@@ -518,7 +527,7 @@ describe("hasOpenPrForBranch", () => {
 });
 
 // ---------------------------------------------------------------------------
-// hasMergedPrForBranch — #4122 positive-evidence check for the hand-created
+// readMergeSignals(...).hasMergedPr — #4122 positive-evidence check for the hand-created
 // removal policy. Fails safe to FALSE (no evidence ⇒ do not remove), the
 // mirror image of hasOpenPrForBranch's fail-safe-to-true: both directions
 // land on "refuse to reap", just from opposite defaults, because absence of
@@ -529,34 +538,34 @@ describe("hasOpenPrForBranch", () => {
 // merge — see branch-cleanup.mjs's `hasMergedPr` for the same lesson.
 // ---------------------------------------------------------------------------
 
-describe("hasMergedPrForBranch", () => {
+describe("readMergeSignals hasMergedPr", () => {
   test("returns true when gh reports a PR with a non-null mergedAt", () => {
     const exec = () => JSON.stringify([{ number: 4127, mergedAt: "2026-08-12T02:00:00Z" }]);
-    expect(hasMergedPrForBranch("3169-node20-eslint", { exec })).toBe(true);
+    expect(readMergeSignals("3169-node20-eslint", { exec }).hasMergedPr).toBe(true);
   });
 
   test("returns false when every PR entry has mergedAt: null (closed without merging)", () => {
     const exec = () => JSON.stringify([{ number: 4127, mergedAt: null }]);
-    expect(hasMergedPrForBranch("3169-node20-eslint", { exec })).toBe(false);
+    expect(readMergeSignals("3169-node20-eslint", { exec }).hasMergedPr).toBe(false);
   });
 
   test("returns false when gh reports no PR at all for the branch", () => {
     const exec = () => JSON.stringify([]);
-    expect(hasMergedPrForBranch("3169-node20-eslint", { exec })).toBe(false);
+    expect(readMergeSignals("3169-node20-eslint", { exec }).hasMergedPr).toBe(false);
   });
 
   test("fails safe to false when gh errors", () => {
     const exec = () => {
       throw new Error("gh: command failed");
     };
-    expect(hasMergedPrForBranch("3169-node20-eslint", { exec })).toBe(false);
+    expect(readMergeSignals("3169-node20-eslint", { exec }).hasMergedPr).toBe(false);
   });
 
   test("fails safe to false for a null/empty branch (cannot query)", () => {
     const exec = () => {
       throw new Error("should not be called");
     };
-    expect(hasMergedPrForBranch(null, { exec })).toBe(false);
+    expect(readMergeSignals(null, { exec }).hasMergedPr).toBe(false);
   });
 });
 
@@ -822,8 +831,17 @@ describe("removeWorktree integration (throwaway repo)", () => {
 
     // 2026-08-28: agent removal now also requires the positive merged-PR
     // evidence attached to the exact call, same as hand-created below.
+    const tip = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: worktreePath,
+      encoding: "utf8",
+    }).trim();
     removeWorktree(
-      { path: worktreePath, branch: "worktree-agent-fixture01", hasMergedPr: true },
+      {
+        path: worktreePath,
+        branch: "worktree-agent-fixture01",
+        hasMergedPr: true,
+        mergedHeadOids: [tip],
+      },
       { cwd: repoDir }
     );
 
@@ -859,8 +877,18 @@ describe("removeWorktree integration (throwaway repo)", () => {
 
     expect(fs.existsSync(worktreePath)).toBe(true);
 
+    const tip = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: worktreePath,
+      encoding: "utf8",
+    }).trim();
     removeWorktree(
-      { path: worktreePath, branch: "fix/3169-node20-eslint-guardrail", hasMergedPr: true },
+      {
+        path: worktreePath,
+        branch: "fix/3169-node20-eslint-guardrail",
+        hasMergedPr: true,
+        mergedHeadOids: [tip],
+        isDirty: false,
+      },
       { cwd: repoDir }
     );
 
@@ -924,6 +952,7 @@ describe("decideWorktreeReap — agent worktrees require positive evidence of de
       hasOpenPr: false,
       isRecentlyActive: false,
       hasMergedPr: true,
+      ...AT_MERGED_HEAD,
     });
     expect(decision).toEqual({ eligible: true, reason: "eligible-merged" });
   });
@@ -962,6 +991,7 @@ describe("buildReapInventory", () => {
   function makeExec(wtPath, calls) {
     return (cmd, args) => {
       calls.push([cmd, ...args]);
+      if (cmd === "git" && args[0] === "rev-parse") return "abc123\n";
       if (cmd === "git") {
         return [
           `worktree ${wtPath}`,
@@ -978,7 +1008,9 @@ describe("buildReapInventory", () => {
       }
       if (cmd === "gh" && args.includes("open")) return "[]";
       if (cmd === "gh" && args.includes("all")) {
-        return JSON.stringify([{ number: 4650, mergedAt: "2026-08-27T00:00:00Z" }]);
+        return JSON.stringify([
+          { number: 4650, mergedAt: "2026-08-27T00:00:00Z", headRefOid: "abc123" },
+        ]);
       }
       throw new Error(`unexpected exec: ${cmd} ${args.join(" ")}`);
     };

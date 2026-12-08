@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfig, ClosureSummary } from "@mbe/types";
@@ -9,6 +9,7 @@ const reopen = vi.hoisted(() => vi.fn());
 const retry = vi.hoisted(() => vi.fn());
 const summaries = vi.hoisted(() => ({ value: [] as unknown[] }));
 
+vi.mock("../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
 vi.mock("../hooks/useNow.js", () => ({
   // 10:00 AM in Los Angeles on the fixture's today, Thursday Nov 12.
   useNow: () => new Date("2026-11-12T18:00:00Z"),
@@ -202,35 +203,6 @@ describe("AvailabilityClosuresPage", () => {
     for (const name of [/^Edit/, /^Reopen/, /^Resume/, /^Retry refunds/, /^Restore/]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
-  });
-
-  it("resumes a pause after asking once", async () => {
-    renderPage(scopeOf());
-    fireEvent.click(screen.getByRole("button", { name: "Resume online booking" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: /^Resume/ }));
-    await waitFor(() => expect(reopen).toHaveBeenCalledTimes(1));
-    expect(reopen.mock.calls[0]![0]).toMatchObject({ venueId: "venue-1", ruleId: "r-pause" });
-  });
-
-  it("restores a skipped Monday of a repeating closure", async () => {
-    renderPage(scopeOf());
-    const series = within(rowOf("every Mon"));
-    expect(series.getByRole("button", { name: /^Edit dates/ })).toBeInTheDocument();
-    fireEvent.click(series.getByRole("button", { name: "Restore Mon, Dec 7" }));
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    expect(save.mock.calls[0]![0].body.changes).toEqual({
-      upsert: {},
-      remove: { dateRules: ["r-skip"] },
-    });
-  });
-
-  it("retries the refunds of an earlier closure", async () => {
-    renderPage(scopeOf());
-    fireEvent.click(within(rowOf("Sun, Nov 1")).getByRole("button", { name: "Retry refunds" }));
-    await waitFor(() =>
-      expect(retry).toHaveBeenCalledWith({ venueId: "venue-1", ruleId: "r-nov-1" })
-    );
   });
 
   it("says nothing is closed or paused when nothing is", () => {

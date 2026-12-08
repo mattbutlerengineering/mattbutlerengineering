@@ -200,7 +200,6 @@ export function EditReservationDrawer({
                 venueId={venueId ?? ""}
                 tables={activeTables}
                 date={reservation.date.split("T")[0]}
-                timeZone={timeZone}
               />
             )}
           </div>

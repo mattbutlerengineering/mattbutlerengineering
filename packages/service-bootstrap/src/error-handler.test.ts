@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import Fastify from "fastify";
+import { describe, it, expect, beforeAll } from "vitest";
+import Fastify, { type FastifyInstance } from "fastify";
 import { errorHandlerPlugin } from "./error-handler.js";
 
 interface TestError extends Error {
@@ -9,20 +9,47 @@ interface TestError extends Error {
 }
 
 describe("errorHandlerPlugin", () => {
-  const buildApp = async () => {
-    const app = Fastify({ logger: false });
-    await app.register(errorHandlerPlugin);
-    return app;
-  };
+  // The fixed-route tests below each throw from their own URL and never
+  // mutate the app, so one instance built once (instead of a fresh Fastify +
+  // plugin registration per test) serves all of them.
+  let app: FastifyInstance;
 
-  it("handles custom statusCode errors", async () => {
-    const app = await buildApp();
+  beforeAll(async () => {
+    app = Fastify({ logger: false });
+    await app.register(errorHandlerPlugin);
     app.get("/error", async () => {
       const err = new Error("Custom not found") as TestError;
       err.statusCode = 404;
       throw err;
     });
+    app.get("/prisma-404", async () => {
+      const err = new Error("An error occurred") as TestError;
+      err.name = "PrismaClientKnownRequestError";
+      err.code = "P2025";
+      err.meta = { cause: "No record was found for a delete.", modelName: "Venue" };
+      throw err;
+    });
+    app.get("/prisma-409-unique", async () => {
+      const err = new Error("An error occurred") as TestError;
+      err.name = "PrismaClientKnownRequestError";
+      err.code = "P2002";
+      err.meta = { target: ["name", "slug"] };
+      throw err;
+    });
+    app.get("/prisma-409-foreign", async () => {
+      const err = new Error("An error occurred") as TestError;
+      err.name = "PrismaClientKnownRequestError";
+      err.code = "P2003";
+      err.meta = { field_name: "reservations_table_id_fkey (index)" };
+      throw err;
+    });
+    app.get("/uncaught", async () => {
+      throw new Error("Something blew up");
+    });
+    await app.ready();
+  });
 
+  it("handles custom statusCode errors", async () => {
     const res = await app.inject({ method: "GET", url: "/error" });
     expect(res.statusCode).toBe(404);
 
@@ -74,15 +101,6 @@ describe("errorHandlerPlugin", () => {
   });
 
   it("handles Prisma P2025 error (Record not found)", async () => {
-    const app = await buildApp();
-    app.get("/prisma-404", async () => {
-      const err = new Error("An error occurred") as TestError;
-      err.name = "PrismaClientKnownRequestError";
-      err.code = "P2025";
-      err.meta = { cause: "No record was found for a delete.", modelName: "Venue" };
-      throw err;
-    });
-
     const res = await app.inject({ method: "GET", url: "/prisma-404" });
     expect(res.statusCode).toBe(404);
 
@@ -97,15 +115,6 @@ describe("errorHandlerPlugin", () => {
   });
 
   it("handles Prisma P2002 error (Unique constraint failed)", async () => {
-    const app = await buildApp();
-    app.get("/prisma-409-unique", async () => {
-      const err = new Error("An error occurred") as TestError;
-      err.name = "PrismaClientKnownRequestError";
-      err.code = "P2002";
-      err.meta = { target: ["name", "slug"] };
-      throw err;
-    });
-
     const res = await app.inject({ method: "GET", url: "/prisma-409-unique" });
     expect(res.statusCode).toBe(409);
 
@@ -120,15 +129,6 @@ describe("errorHandlerPlugin", () => {
   });
 
   it("handles Prisma P2003 error (Foreign key constraint failed)", async () => {
-    const app = await buildApp();
-    app.get("/prisma-409-foreign", async () => {
-      const err = new Error("An error occurred") as TestError;
-      err.name = "PrismaClientKnownRequestError";
-      err.code = "P2003";
-      err.meta = { field_name: "reservations_table_id_fkey (index)" };
-      throw err;
-    });
-
     const res = await app.inject({ method: "GET", url: "/prisma-409-foreign" });
     expect(res.statusCode).toBe(409);
 
@@ -166,11 +166,6 @@ describe("errorHandlerPlugin", () => {
   });
 
   it("handles other uncaught errors as 500 without leaking the raw exception message", async () => {
-    const app = await buildApp();
-    app.get("/uncaught", async () => {
-      throw new Error("Something blew up");
-    });
-
     const res = await app.inject({ method: "GET", url: "/uncaught" });
     expect(res.statusCode).toBe(500);
 

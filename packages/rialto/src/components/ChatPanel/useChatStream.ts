@@ -21,6 +21,7 @@ import {
 } from "./pendingActions.js";
 import {
   clearConversation,
+  hasLiveChat,
   loadConversation,
   saveConversation,
   subscribeToConversation,
@@ -160,7 +161,19 @@ export function useChatStream({
 }: UseChatStreamOptions): UseChatStreamReturn {
   const { messages: t } = useRialtoLocale();
   const [stored] = useState(() => (storageKey ? loadConversation(storageKey) : null));
-  const [messages, setMessages] = useState<ChatMessage[]>(() => stored?.messages ?? []);
+  // After a reload the cards are gone: say on each reply that proposed a write that it
+  // was cancelled. Another mounted chat still shows them, so leave those replies alone.
+  const [reloadedPending] = useState(() =>
+    storageKey && stored?.pending?.length && !hasLiveChat(storageKey) ? stored.pending : null
+  );
+  const [messages, setMessages] = useState<ChatMessage[]>(() =>
+    reloadedPending
+      ? reloadedPending.reduce(
+          (list, at) => withNoteOnReply(list, at, t.actionCancelled),
+          stored?.messages ?? []
+        )
+      : (stored?.messages ?? [])
+  );
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [entries, setEntries] = useState<PendingEntry[]>([]);
@@ -181,7 +194,12 @@ export function useChatStream({
   // Identifies this chat to the store, which does not echo a save back to its saver.
   const [storeSource] = useState(() => ({}));
   // The messages last read from the store: saving them again would only echo.
-  const syncedRef = useRef<ChatMessage[] | null>(stored?.messages ?? null);
+  // Null after a reload that added notes, so the effect below keeps them.
+  const syncedRef = useRef<ChatMessage[] | null>(
+    reloadedPending ? null : (stored?.messages ?? null)
+  );
+  const ownsPendingRef = useRef(false);
+  const syncedPendingRef = useRef(reloadedPending ? "" : (stored?.pending ?? []).join());
 
   const abortControllerRef = useRef<AbortController | null>(null);
   // A confirmed write in flight: dropping the chat would abort it and lose its report.
@@ -221,12 +239,25 @@ export function useChatStream({
 
   // Keep settled turns only: a turn with no reply would restore as two user turns in a row.
   useEffect(() => {
-    if (!storageKey || isStreaming || messages === syncedRef.current) return;
+    if (!storageKey || isStreaming) return;
     const settled = messages.slice(0, messages.map((m) => m.role).lastIndexOf("assistant") + 1);
     if (settled.length === 0) return;
+    const pending = [...new Set(entries.map((e) => e.at))].filter((at) => at < settled.length);
+    const pendingKey = pending.join();
+    const messagesChanged = messages !== syncedRef.current;
+    // A chat that has held no proposal leaves the marks to the chat that does.
+    if (entries.length > 0) ownsPendingRef.current = true;
+    if (!ownsPendingRef.current && !messagesChanged) return;
+    if (!messagesChanged && pendingKey === syncedPendingRef.current) return;
     syncedRef.current = messages;
-    saveConversation(storageKey, { conversationId, messages: settled }, storeSource);
-  }, [storageKey, isStreaming, messages, conversationId, storeSource]);
+    syncedPendingRef.current = pendingKey;
+    saveConversation(
+      storageKey,
+      { conversationId, messages: settled, pending },
+      storeSource,
+      messagesChanged
+    );
+  }, [storageKey, isStreaming, messages, entries, conversationId, storeSource]);
 
   const dropConversation = useCallback(() => {
     abortControllerRef.current?.abort();
@@ -258,13 +289,20 @@ export function useChatStream({
       if (streamingRef.current) return;
       const next = latest.messages;
       syncedRef.current = next;
-      setMessages(next);
+      // A write still waiting here is dropped by the other chat's turn: say so on the
+      // reply that proposed it, so the model's history learns the outcome.
+      setMessages(
+        entriesRef.current.reduce(
+          (list, entry) => withNoteOnReply(list, entry.at, abandonNote(entry, t)),
+          next
+        )
+      );
       setConversationId(latest.conversationId);
       setEntries([]);
       setSaved([]);
       setError(null);
     });
-  }, [storageKey, storeSource, dropConversation]);
+  }, [storageKey, storeSource, dropConversation, t]);
 
   // A chat that is gone sends nothing more. The reply in flight is left to finish:
   // aborting it could cancel a confirmed write.

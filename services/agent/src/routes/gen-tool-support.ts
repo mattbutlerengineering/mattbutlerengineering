@@ -186,19 +186,27 @@ export function writeFailure(err: unknown, ctx: WriteFailureContext) {
 function describeWriteFailure(
   err: unknown,
   { action, unsure, saved }: WriteFailureContext
-): { readonly error: string; readonly refused?: true } {
+): { readonly error: string; readonly refused?: true; readonly saved?: string } {
   const outcome = saved
     ? `${saved} was already saved; check the timeline before trying again.`
     : "Nothing was changed.";
+  const savedField = saved ? { saved } : {};
   const refusal = refusalOf(err);
   if (!refusal) {
     if (unsure) return { error: saved ? `${saved} was already saved. ${unsure}` : unsure };
-    return { error: `Couldn't ${action} right now. ${outcome} Ask the user to try again shortly.` };
+    return {
+      error: `Couldn't ${action} right now. ${outcome} Ask the user to try again shortly.`,
+      ...savedField,
+    };
   }
   if (refusal.status === 403) {
-    return { refused: true, error: `The user doesn't have permission to do this. ${outcome}` };
+    return {
+      refused: true,
+      error: `The user doesn't have permission to do this. ${outcome}`,
+      ...savedField,
+    };
   }
-  return { refused: true, error: `${refusal.detail} ${outcome}` };
+  return { refused: true, error: `${refusal.detail} ${outcome}`, ...savedField };
 }
 
 /**

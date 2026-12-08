@@ -113,6 +113,44 @@ describe("explain_availability", () => {
     expect(result.times[3]!.why).toMatch(/no single table.*6.*never combined/i);
   });
 
+  it.each([
+    [{ code: "booking_paused", channel: "online" }, /online booking is paused for this day/i],
+    [{ code: "channel_not_offered", channel: "phone" }, /doesn't take phone bookings/i],
+    [
+      { code: "closure", ruleId: "r1", targetKind: "venue", from: 0, to: 1440 },
+      /a closure covers this time/i,
+    ],
+    [{ code: "nonexistent_local_time" }, /doesn't exist that day \(daylight saving\)/i],
+    [{ code: "before_earliest", earliest: "17:00" }, /earliest bookable time is 17:00/i],
+    [
+      { code: "after_latest_date", latestLocalDate: "2026-12-20" },
+      /last bookable date is 2026-12-20/i,
+    ],
+  ])("explains a removed time with reason code %j", async (reason, expected) => {
+    const { run } = build(
+      vi.fn().mockResolvedValue({
+        ...trace,
+        times: [
+          {
+            serviceId: "d",
+            serviceName: "Dinner",
+            minute: 1020,
+            time: "17:00",
+            outcome: "removed",
+            reason,
+          },
+        ],
+      })
+    );
+
+    const result = (await run({ date: "2026-12-11", partySize: 6 })) as {
+      times: { code?: string; why?: string }[];
+    };
+
+    expect(result.times[0]).toMatchObject({ code: reason.code });
+    expect(result.times[0]!.why).toMatch(expected);
+  });
+
   it("lists the day's layers so closures and special hours can be named", async () => {
     const { run } = build();
 

@@ -1,5 +1,23 @@
 # @mattbutlerengineering/rialto
 
+## 3.5.0
+
+### Minor Changes
+
+- [#11275](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11275) [`c5d19c2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/c5d19c2d112417c0fa91d7b857759134a3d7a27f) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add the paper family: `PaperTicket`, `PaperStamp`, `PaperEnvelope`, `StickerPeel` and `PaperLoader`. They share one paper surface with `PaperFold`.
+
+- [#11300](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11300) [`d31573c`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d31573c34cba0cc183d6345f3dbb8378a1f94dee) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add `PaperReceipt` and `PaperTear` to the paper family.
+
+### Patch Changes
+
+- [#11270](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11270) [`22a2503`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/22a2503a7c18bf1b31aafa52edb53d1a73326034) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - PaperFold with `dir="ltr"` on its own root no longer mirrors its swing, flap origins or crease shading inside a `dir="rtl"` ancestor.
+
+- [#11266](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11266) [`8ea39a3`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/8ea39a329f6bd69830e3e2d773d07fd2873cf7f2) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - PaperFold swings the right way when `dir="rtl"` is set on its own root, not only on an ancestor.
+
+- [#11337](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11337) [`e372efb`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/e372efbcf722199ef3d62605066c3c0359d937ae) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Stories import from `storybook/test`, and the outdated `@storybook/test` dev dependency is removed. No change to the published library.
+
+- [#11289](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11289) [`4c188ff`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/4c188ff0fb4ac560048dabfaf5f4403c6cde048f) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `PaperStamp` presses in from a smaller scale, so it no longer scrolls a narrow page sideways.
+
 ## 3.4.0
 
 ### Minor Changes
