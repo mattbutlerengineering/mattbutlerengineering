@@ -50,7 +50,7 @@ describe.each([
   { file: ".github/workflows/e2e.yml", consumerMatcher: (step) => step.name === "Run E2E tests" },
   {
     file: ".github/workflows/deploy-static.yml",
-    consumerMatcher: (step) => step.run?.includes("pnpm build --filter=@mbe/hospitality"),
+    consumerMatcher: (step) => step.run?.includes("pnpm --dir apps/hospitality build"),
   },
   // e2e-screenshots.yml runs the same hospitality E2E suite as e2e.yml (via
   // `pnpm --dir apps/hospitality test:e2e`), so it hits the same spec files —

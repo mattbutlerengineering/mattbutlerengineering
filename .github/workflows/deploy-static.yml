@@ -194,7 +194,38 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - run: pnpm build --filter=@mbe/marketing
+      # Without these two steps the job compiled the app's whole workspace
+      # closure from cold on every push to main. The key is ci.yml's, so the
+      # prefix fallback reads whatever entry the lockfile last produced — this
+      # job races ci.yml's run on the same push, so the sha-exact entry may not
+      # exist yet. Measured locally: the marketing closure costs 12.4s cold and
+      # 0.63s replayed. Pinned by
+      # scripts/__tests__/deploy-static-turbo-cache.test.mjs. Refs #10009.
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+
+      - name: Restore turbo local cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
+
+      # `^...` is the closure WITHOUT the app, and the split is the whole
+      # safety argument. `dist/` is what the wrangler step uploads, and
+      # `@mbe/marketing#build`'s turbo inputs cover neither `index.html` nor
+      # `public/**`, which vite copies into `dist` — so a replayed app task
+      # would deploy a bundle without the commit's change, to production. The
+      # closure carries no VITE_* value, so all three jobs share one entry.
+      # `preview-deploy.yml`, `rialto-web-e2e.yml`, `e2e.yml` and
+      # `apps-visual.yml` all record the same split.
+      - name: Build the app's workspace closure
+        run: pnpm build --filter '@mbe/marketing^...'
+
+      - name: Build marketing
+        run: pnpm --dir apps/marketing build
         env:
           # Only marketing sets this: apps/marketing/index.html alone reads it,
           # for scripts/check-deploy-sha.mjs.
@@ -277,8 +308,27 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # See the marketing job above for why the closure is cached and the app's
+      # own build is not. The hospitality closure costs 18.5s cold and 0.57s
+      # replayed. Pinned by
+      # scripts/__tests__/deploy-static-turbo-cache.test.mjs. Refs #10009.
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+
+      - name: Restore turbo local cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
+
+      - name: Build the app's workspace closure
+        run: pnpm build --filter '@mbe/hospitality^...'
+
       - name: Build hospitality
-        run: pnpm build --filter=@mbe/hospitality
+        run: pnpm --dir apps/hospitality build
         env:
           VITE_AUTH_AUTHORITY: ${{ secrets.VITE_AUTH_AUTHORITY || 'https://dev-ytbgmz5ls3wh4xdx.us.auth0.com' }}
           VITE_AUTH_CLIENT_ID: ${{ secrets.AUTH0_HOSPITALITY_CLIENT_ID }}
@@ -341,7 +391,27 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm build --filter=@mbe/rialto-web
+      # See the marketing job above for why the closure is cached and the app's
+      # own build is not. The rialto-web closure costs 14.3s cold and 0.66s
+      # replayed. Pinned by
+      # scripts/__tests__/deploy-static-turbo-cache.test.mjs. Refs #10009.
+      - name: Cache for Turbo
+        uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+
+      - name: Restore turbo local cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-turbo-
+
+      - name: Build the app's workspace closure
+        run: pnpm build --filter '@mbe/rialto-web^...'
+
+      - name: Build rialto-web
+        run: pnpm --dir apps/rialto-web build
         env:
           # See the marketing build step above for why all four are required
           # together and why this app reports to `mattbutlerengineering`, not
