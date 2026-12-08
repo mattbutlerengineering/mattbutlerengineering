@@ -83,6 +83,18 @@ export function saveConversation(
   if (notify) notifyOthers(key, source);
 }
 
+/**
+ * Marks that a turn is about to start, and returns the id of the conversation it
+ * belongs to: the stored one if another chat began it. A turn is only saved while
+ * its conversation is still there, so clearing it (New chat, sign-out) is final.
+ */
+export function claimConversation(key: string, conversationId: string, source: object): string {
+  const kept = loadConversation(key);
+  if (kept) return kept.conversationId;
+  saveConversation(key, { conversationId, messages: [] }, source, false);
+  return conversationId;
+}
+
 export function clearConversation(key: string, source: object): void {
   try {
     sessionStorage.removeItem(key);

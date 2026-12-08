@@ -1183,7 +1183,7 @@ describe("useChatStream", () => {
       });
 
       expect(streamNDJSON).toHaveBeenCalledTimes(1);
-      expect(sessionStorage.getItem(KEY)).toBeNull();
+      expect(sessionStorage.getItem(KEY)).not.toContain("and free?");
     });
 
     it("New chat in one panel ends the reply another panel is still streaming", async () => {
@@ -1213,6 +1213,7 @@ describe("useChatStream", () => {
       toolInput: { partySize: 2 },
     };
     const panel = () => renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+    const CANCELLED = "Cancelled. Nothing was changed.";
     const UNCONFIRMED = "Couldn’t confirm the save. Check before trying again.";
 
     it("does not restore a write confirmed but still streaming as cancelled", async () => {
@@ -1253,6 +1254,74 @@ describe("useChatStream", () => {
 
       const notes = panel().result.current.messages.map((m) => m.note);
       expect(notes.filter(Boolean)).toEqual([UNCONFIRMED]);
+    });
+
+    const contents = (chat: ReturnType<typeof panel>) =>
+      chat.result.current.messages.map((m) => m.content);
+
+    it("keeps both turns when two chats send at once", async () => {
+      const one = heldStream([{ type: "text", content: "Two bookings." }]);
+      const two = heldStream([{ type: "text", content: "Six tables." }]);
+      vi.mocked(streamNDJSON).mockReturnValueOnce(one.stream).mockReturnValueOnce(two.stream);
+      const drawer = panel();
+      const page = panel();
+      await act(async () => {
+        void drawer.result.current.send("tonight?");
+        await tick();
+        void page.result.current.send("tables?");
+        await tick();
+      });
+      await act(async () => {
+        one.end();
+        await tick();
+      });
+      await act(async () => {
+        two.end();
+        await tick();
+      });
+
+      const both = ["tonight?", "Two bookings.", "tables?", "Six tables."];
+      expect(contents(drawer)).toEqual(both);
+      expect(contents(page)).toEqual(both);
+      expect(contents(panel())).toEqual(both);
+      expect(conversationIdOfCall(1)).toBe(conversationIdOfCall(0));
+    });
+
+    it("keeps a card on its own reply when another chat's turn lands first", async () => {
+      const one = heldStream([{ type: "text", content: "Two bookings." }]);
+      const two = heldStream([{ type: "text", content: "Seat them?" }, proposal]);
+      vi.mocked(streamNDJSON).mockReturnValueOnce(one.stream).mockReturnValueOnce(two.stream);
+      const drawer = panel();
+      const page = panel();
+      await act(async () => {
+        void drawer.result.current.send("tonight?");
+        await tick();
+        void page.result.current.send("walk-in for 2");
+        await tick();
+      });
+      await act(async () => {
+        one.end();
+        await tick();
+      });
+      await act(async () => {
+        two.end();
+        await tick();
+      });
+      expect(page.result.current.pendingAction?.actionId).toBe("w1");
+      act(() => {
+        page.result.current.cancelAction();
+      });
+
+      expect(page.result.current.messages.at(-1)).toMatchObject({
+        content: "Seat them?",
+        note: CANCELLED,
+      });
+      expect(contents(drawer)).toEqual([
+        "tonight?",
+        "Two bookings.",
+        "walk-in for 2",
+        "Seat them?",
+      ]);
     });
 
     it("stores nothing without a storageKey", async () => {
