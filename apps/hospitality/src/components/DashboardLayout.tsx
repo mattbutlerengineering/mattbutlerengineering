@@ -26,6 +26,7 @@ import {
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
+import { FloorPlanProposalProvider } from "../hooks/useFloorPlanProposal.js";
 import { getSessionLapseCopy } from "../constants/session-lapse-copy.js";
 import { useCommandPalette } from "../hooks/use-command-palette.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
@@ -558,7 +559,9 @@ export function DashboardLayout() {
     <VenueProvider>
       <SSESyncProvider>
         <VenueThemeProvider>
-          <DashboardLayoutInner />
+          <FloorPlanProposalProvider>
+            <DashboardLayoutInner />
+          </FloorPlanProposalProvider>
         </VenueThemeProvider>
       </SSESyncProvider>
     </VenueProvider>
