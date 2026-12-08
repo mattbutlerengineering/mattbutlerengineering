@@ -46,7 +46,9 @@ function mockApi() {
       propose: vi.fn().mockResolvedValue({ applied: [], blocked: [] }),
     },
     floorPlanSections: { list: vi.fn().mockResolvedValue([{ id: "sec-patio", name: "Patio" }]) },
-    tables: { list: vi.fn().mockResolvedValue({ data: TABLES }) },
+    tables: {
+      list: vi.fn().mockResolvedValue({ data: TABLES, pagination: { totalPages: 1 } }),
+    },
   };
 }
 
@@ -276,6 +278,53 @@ describe("two changes to one table", () => {
 
     expect(result.proposal?.rows).toEqual([
       { op: "remove", tableId: "id-P1", baseUpdatedAt: UPDATED_AT },
+      { op: "update", tableId: "id-P2", baseUpdatedAt: UPDATED_AT, seats: 6 },
+    ]);
+  });
+});
+
+describe("edge cases (#11476)", () => {
+  it("keeps a new table off one being removed, which the manager may keep", async () => {
+    api.floorPlans.getById.mockResolvedValue({ ...PLAN, tables: [table("T1")] });
+
+    const result = await run([
+      { op: "remove", table: "T1" },
+      { op: "add", seats: 4, shape: "square" },
+    ]);
+
+    const add = result.proposal!.rows[1] as { x: number; y: number };
+    // T1 is a 60x60 square at (40, 40); one 20px grid square must stay clear.
+    expect(Math.abs(add.x - 40) >= 80 || Math.abs(add.y - 40) >= 80).toBe(true);
+  });
+
+  it("names a new table clear of venue tables beyond the first page", async () => {
+    api.tables.list.mockImplementation(async ({ page = 1 }: { page?: number }) => ({
+      data: page === 1 ? TABLES : [table("T2")],
+      pagination: { page, limit: 100, total: 101, totalPages: 2 },
+    }));
+
+    const result = await run([{ op: "add", seats: 2 }]);
+
+    expect(result.proposal!.rows).toEqual([expect.objectContaining({ name: "T3" })]);
+  });
+
+  it.each([
+    ["a later add asks for", { op: "add", seats: 2, name: "T2" }],
+    ["a rename asks for", { op: "update", table: "P1", name: "T2" }],
+  ])("does not give an unnamed add the name %s", async (_label, named) => {
+    const result = await run([{ op: "add", seats: 2 }, named]);
+
+    const names = (result.proposal!.rows as Array<{ name?: string }>).map((r) => r.name);
+    expect(names.sort()).toEqual(["T2", "T3"]);
+  });
+
+  it("lets a later change put a table back to how it is now", async () => {
+    const result = await run([
+      { op: "update", section: "Patio", seats: 6 },
+      { op: "update", table: "P1", seats: 4 },
+    ]);
+
+    expect(result.proposal!.rows).toEqual([
       { op: "update", tableId: "id-P2", baseUpdatedAt: UPDATED_AT, seats: 6 },
     ]);
   });

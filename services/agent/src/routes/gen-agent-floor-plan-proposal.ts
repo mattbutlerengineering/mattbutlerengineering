@@ -150,49 +150,55 @@ function addRow(
   };
 }
 
-/** One row per table: later changes add to earlier ones, and a remove wins. */
-function mergeByTable(rows: readonly ChangeRow[]): ChangeRow[] {
-  const byTable = rows.reduce((merged, row) => {
-    const earlier = merged.get(row.tableId);
+/**
+ * One row per table. The ops are merged before they are compared with the table,
+ * so a later change can undo an earlier one; a remove wins.
+ */
+function changeRows(state: PlanState, ops: readonly Op[]): ChangeRow[] {
+  const asked = ops
+    .filter((op) => op.op !== "add")
+    .flatMap((op) => targets(state, op).map((table) => ({ op, table })));
+  const byTable = asked.reduce((merged, { op, table }) => {
+    const earlier = merged.get(table.id)?.op;
     if (earlier?.op === "remove") return merged;
-    const next = earlier && row.op === "update" ? { ...earlier, ...row } : row;
-    return new Map([...merged, [row.tableId, next]]);
-  }, new Map<string, ChangeRow>());
-  return [...byTable.values()];
+    const next = op.op === "update" ? { ...earlier, ...op } : op;
+    return new Map([...merged, [table.id, { table, op: next }]]);
+  }, new Map<string, { readonly table: Table; readonly op: Op }>());
+  return [...byTable.values()].flatMap(({ op, table }) => {
+    if (op.op === "remove") {
+      return [{ op: "remove" as const, tableId: table.id, baseUpdatedAt: table.updatedAt }];
+    }
+    const row = updateRow(op, table);
+    return row ? [row] : [];
+  });
 }
 
 function buildRows(state: PlanState, ops: readonly Op[]): FloorPlanProposalRow[] {
-  const asked = ops
-    .filter((op) => op.op !== "add")
-    .flatMap((op) =>
-      targets(state, op).flatMap((table) => {
-        if (op.op === "remove") {
-          return [{ op: "remove" as const, tableId: table.id, baseUpdatedAt: table.updatedAt }];
-        }
-        const row = updateRow(op, table);
-        return row ? [row] : [];
-      })
-    );
-  const changes = mergeByTable(asked);
-  const removed = new Set(changes.flatMap((r) => (r.op === "remove" ? [r.tableId] : [])));
-  const standing = state.tables.flatMap((t) =>
-    t.shapeMetadata && !removed.has(t.id) ? [t.shapeMetadata] : []
-  );
+  const changes = changeRows(state, ops);
+  // A removed table still takes its space: the manager may uncheck the remove.
+  const standing = state.tables.flatMap((t) => (t.shapeMetadata ? [t.shapeMetadata] : []));
+  // An unnamed add keeps clear of the names other ops ask for, earlier or later.
+  const taken = [...state.venueNames, ...ops.flatMap((op) => (op.name ? [op.name] : []))];
   const adds = ops
     .filter((op) => op.op === "add")
     .reduce<Extract<FloorPlanProposalRow, { op: "add" }>[]>(
       (done, op) => [
         ...done,
-        addRow(
-          state,
-          op,
-          [...standing, ...done],
-          [...state.venueNames, ...done.map((r) => r.name)]
-        ),
+        addRow(state, op, [...standing, ...done], [...taken, ...done.map((r) => r.name)]),
       ],
       []
     );
   return [...changes, ...adds];
+}
+
+/** Every table of the venue: a name is unique across all of them, not one page. */
+async function venueTables(api: ApiClient, venueId: string): Promise<readonly Table[]> {
+  const read = (page: number) => api.tables.list({ venueId, page, limit: VENUE_TABLES_PAGE });
+  const first = await read(1);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(first.pagination.totalPages - 1, 0) }, (_, i) => read(i + 2))
+  );
+  return [first, ...rest].flatMap((page) => page.data);
 }
 
 async function readPlan(
@@ -202,16 +208,16 @@ async function readPlan(
 ): Promise<PlanState | null> {
   const plan = await api.floorPlans.getById(floorPlanId);
   if (plan.venueId !== venueId) return null;
-  const [sections, venueTables] = await Promise.all([
+  const [sections, allTables] = await Promise.all([
     api.floorPlanSections.list(venueId, floorPlanId),
-    api.tables.list({ venueId, limit: VENUE_TABLES_PAGE }),
+    venueTables(api, venueId),
   ]);
   const tables = plan.tables ?? [];
   return {
     plan,
     tables,
     sections,
-    venueNames: [...venueTables.data, ...tables].map((t) => t.name),
+    venueNames: [...allTables, ...tables].map((t) => t.name),
   };
 }
 
