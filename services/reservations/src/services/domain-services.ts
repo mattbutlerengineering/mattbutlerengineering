@@ -10,6 +10,7 @@ import { tableService } from "./table.js";
 import { reservationService } from "./reservation.js";
 import { guestService } from "./guest.js";
 import { floorPlanService } from "./floor-plan.js";
+import { floorPlanProposalService } from "./floor-plan-proposal.js";
 import { menuService } from "./menu.js";
 import { floorPlanSectionService } from "./floor-plan-section.js";
 import { holdService } from "./hold.js";
@@ -59,6 +60,7 @@ export interface DomainServices {
   reservationService: typeof reservationService;
   guestService: typeof guestService;
   floorPlanService: typeof floorPlanService;
+  floorPlanProposalService: typeof floorPlanProposalService;
   menuService: typeof menuService;
   floorPlanSectionService: typeof floorPlanSectionService;
   holdService: typeof holdService;
@@ -93,6 +95,7 @@ export const defaultDomainServices: Omit<DomainServices, BuiltInApp> = {
   reservationService,
   guestService,
   floorPlanService,
+  floorPlanProposalService,
   menuService,
   floorPlanSectionService,
   holdService,

@@ -76,7 +76,7 @@ function mapPrismaFloorPlan(floorPlan: PrismaFloorPlan): FloorPlan {
  * cloned table cannot keep its source's name (#8255). `T1` → `T1-2` matches the
  * scheme `apply-room-template.ts` already uses for a venue's later plans.
  */
-function venueUniqueNames(
+export function venueUniqueNames(
   desired: readonly string[],
   taken: readonly string[],
   candidate: (name: string, n: number) => string

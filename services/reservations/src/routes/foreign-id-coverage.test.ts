@@ -80,6 +80,14 @@ const FOREIGN_ID_GUARDS: Readonly<Record<string, Guard>> = {
       "floorPlanSectionService.assignTables: tables filtered by venueId and the section's plan",
     provenBy: "routes/floor-plan-sections.test.ts",
   },
+  "POST /api/v1/floor-plans/:id/proposal body.rows[].sectionId": {
+    guard: "floor-plan-proposal.ts: every sectionId must be a section of the scoped plan",
+    provenBy: "services/floor-plan-proposal.integration.test.ts",
+  },
+  "POST /api/v1/floor-plans/:id/proposal body.rows[].tableId": {
+    guard: "floor-plan-proposal.ts: tables are read with the scoped plan's floorPlanId",
+    provenBy: "services/floor-plan-proposal.integration.test.ts",
+  },
   "POST /api/v1/floor-plans/tables/:tableId/assign body.floorPlanId": {
     guard: "floor-plans.ts: scope + cross-venue check (#5008)",
     provenBy: "routes/floor-plans.test.ts",
@@ -262,7 +270,7 @@ function entityIdFields(spec: OpenApiSpec) {
   return [...new Set(found)].sort();
 }
 
-const EXPECTED_FIELD_COUNT = 46;
+const EXPECTED_FIELD_COUNT = 48;
 
 describe("entityIdFields", () => {
   const spec = {

@@ -27,8 +27,9 @@ const later = new Date("2026-05-01T20:00:00Z");
 const earlier = new Date("2026-05-01T18:00:00Z");
 
 describe("upcomingReservationWhere", () => {
+  // There is no SEATED status: a seated party is a CONFIRMED booking that has started.
   it("counts a seated booking still in progress", () => {
-    expect(matches({ tableId: "t1", status: "SEATED", endTime: later })).toBe(true);
+    expect(matches({ tableId: "t1", status: "CONFIRMED", endTime: later })).toBe(true);
   });
 
   it.each(["CANCELLED", "NO_SHOW", "COMPLETED"])("ignores a %s booking", (status) => {

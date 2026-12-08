@@ -1083,6 +1083,7 @@ jobs:
             src/services/closure-reopen-date.integration.test.ts \
             src/services/availability-day-scope.integration.test.ts \
             src/services/floor-plan-lifecycle.integration.test.ts \
+            src/services/floor-plan-proposal.integration.test.ts \
             src/services/bookable-tables.integration.test.ts \
             src/services/venue-delete-availability-cascade.integration.test.ts \
             src/services/date-rule-section-migration.integration.test.ts \
