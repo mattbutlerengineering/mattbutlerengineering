@@ -100,7 +100,7 @@ trust in a red `Test` job. Present since the race test landed with
       sites alone.
   - Accept: no assertion in the file reads `document.activeElement`
     outside `waitFor` or an explicitly drained rAF queue.
-- [ ] **Stability evidence** — run the touched describe blocks repeatedly
+- [x] **Stability evidence** — run the touched describe blocks repeatedly
       (e.g. `pnpm --dir apps/hospitality exec vitest run src/pages/TimelinePage.test.tsx --repeat=25`
       or the repo's equivalent) and record zero failures in
       `verification.md`.
@@ -143,3 +143,8 @@ in the file (`:2696-2697`, two `requestAnimationFrame` promises) feeds a
 assertion, so it is out of this item's scope. No conversions were needed;
 checked off. Item 3 (stability evidence, `verification.md`) is Verify's,
 not Implement's.
+
+**2026-12-07 — Verify, item 3.** Ran
+`pnpm --dir apps/hospitality exec vitest run src/pages/TimelinePage.test.tsx`
+25 times in a row: 25 of 25 passed, 0 failures. Recorded in
+`verification.md`; checked off.
