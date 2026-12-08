@@ -34,52 +34,52 @@ Nothing demonstrable ships here. The Owner settled partial apply, scope, the sea
 - DEFERRED: **Confirm Anthropic's retention and training terms for API inputs** — **BLOCKED ON OWNER.** The Owner confirms the terms for customers' floor plan images and records the answer in #10620. (tracker: #10620)
   - Accept: the terms and the Owner's acceptance are recorded in #10620 before the import flag is turned on
   - Blocked by: —
-- [ ] **Correct ux.md's description of Apply** — edit `docs/features/floor-plan-chat/ux.md` so Apply reads: the editor draft holds table positions only; add, delete and seat edits are immediate per-table API calls; Apply is a server write to the proposal endpoint, then a refetch and a `synced` draft action (architecture.md). (tracker: #10620)
+- [x] **Correct ux.md's description of Apply** — edit `docs/features/floor-plan-chat/ux.md` so Apply reads: the editor draft holds table positions only; add, delete and seat edits are immediate per-table API calls; Apply is a server write to the proposal endpoint, then a refetch and a `synced` draft action (architecture.md). (tracker: #10620)
   - Accept: ux.md no longer says Apply writes into the draft with autosave persisting it; a grep of ux.md for the draft-and-autosave claim finds nothing; change is its own docs commit
   - Blocked by: —
 
 ## Milestone 1: Reservation-safe apply endpoint (demonstrable by API call)
 
-- [ ] **Extract the upcoming-reservation rule into one exported function** — move the rule `floorPlanService.delete` uses (status not in CANCELLED, NO_SHOW, COMPLETED and endTime later than now) into one function both callers use. (tracker: #10620)
+- [x] **Extract the upcoming-reservation rule into one exported function** — move the rule `floorPlanService.delete` uses (status not in CANCELLED, NO_SHOW, COMPLETED and endTime later than now) into one function both callers use. (tracker: #10620)
   - Accept: a test fails first, then passes, for a seated in-progress booking (blocks), a cancelled booking (does not block) and a past booking (does not block); the existing `floorPlanService.delete` tests still pass unchanged
   - Blocked by: —
-- [ ] **Proposal checker: per-row ok or blocked with bookings** — in the reservations service, decide each row `ok` or `blocked` (`has_upcoming`, `seats_below_party`; the seats rule is confirmed by the Owner) and return the `Blocked[]` shape with reservation id, guest name, date, start time and party size. (tracker: #10620)
+- [x] **Proposal checker: per-row ok or blocked with bookings** — in the reservations service, decide each row `ok` or `blocked` (`has_upcoming`, `seats_below_party`; the seats rule is confirmed by the Owner) and return the `Blocked[]` shape with reservation id, guest name, date, start time and party size. (tracker: #10620)
   - Accept: tests cover remove and move of a table with and without upcoming bookings, and seats reduced below an upcoming party size (blocked) versus at or above it (ok); each blocked entry lists every affected booking
   - Blocked by: **Extract the upcoming-reservation rule into one exported function**
-- [ ] **`POST /api/v1/floor-plans/:id/proposal` with `dryRun: true`** — `requireAuth`, `venueScoped`, max 60 rows, returns `{ applied: [], blocked }` and writes nothing. (tracker: #10620)
+- [x] **`POST /api/v1/floor-plans/:id/proposal` with `dryRun: true`** — `requireAuth`, `venueScoped`, max 60 rows, returns `{ applied: [], blocked }` and writes nothing. (tracker: #10620)
   - Accept: tests show 200 with blocked list, 400 on a bad row, a duplicate venue table name or more than 60 rows, 404 for a plan in another venue, and an unchanged database after the call
   - Blocked by: **Proposal checker: per-row ok or blocked with bookings**
-- [ ] **Apply endpoint writes: one transaction under a plan-row lock** — with `dryRun` false, recheck under `FOR UPDATE` on the plan row and write all rows or none; 409 `blocked`, 409 `stale` on a `baseUpdatedAt` mismatch; remove hard-deletes a table with no history, otherwise detaches and deactivates it. (tracker: #10620)
+- [x] **Apply endpoint writes: one transaction under a plan-row lock** — with `dryRun` false, recheck under `FOR UPDATE` on the plan row and write all rows or none; 409 `blocked`, 409 `stale` on a `baseUpdatedAt` mismatch; remove hard-deletes a table with no history, otherwise detaches and deactivates it. (tracker: #10620)
   - Accept: tests show all-or-nothing on a mid-batch failure, a booking created between dry run and apply returns 409 `blocked` with nothing written, a changed table returns 409 `stale`, a table with history is deactivated not deleted, and repeating the same adds fails on the name check without duplicating
   - Blocked by: **`POST /api/v1/floor-plans/:id/proposal` with `dryRun: true`**
 
 ## Milestone 2: Chat proposes floor plan edits (demonstrable in the agent stream)
 
-- [ ] **Grid placer for new tables** — pure function that returns the first free grid cell scanning left to right then top to bottom, sized from `SHAPE_DEFAULTS`. (tracker: #10620)
+- [x] **Grid placer for new tables** — pure function that returns the first free grid cell scanning left to right then top to bottom, sized from `SHAPE_DEFAULTS`. (tracker: #10620)
   - Accept: unit tests for an empty plan, a partly full plan and a full row wrapping to the next row, and for a plan with no free cell returning a clear error
   - Blocked by: —
-- [ ] **`propose_floor_plan_changes` read-only tool** — in `gen-agent-floor-plan-tools.ts`; maps name-based ops to id-based rows, places adds with the grid placer, calls the checker with `dryRun: true`, returns the `Proposal`; not in `GEN_WRITE_TOOL_NAMES`. (tracker: #10620)
+- [x] **`propose_floor_plan_changes` read-only tool** — in `gen-agent-floor-plan-tools.ts`; maps name-based ops to id-based rows, places adds with the grid placer, calls the checker with `dryRun: true`, returns the `Proposal`; not in `GEN_WRITE_TOOL_NAMES`. (tracker: #10620)
   - Accept: tests show a valid proposal, `{ executed: false, error }` for an unknown or ambiguous table name, more than 40 ops, and no floor plan focus (pointing to the editor); the tool writes nothing; the model never supplies x or y
   - Blocked by: **Grid placer for new tables**, **`POST /api/v1/floor-plans/:id/proposal` with `dryRun: true`**
-- [ ] **`floor_plan_proposal` stream event and prompt update** — `gen-runner.ts` emits the event as it does `onboarding_patch`; `gen-agent-prompt.ts` stops saying layout editing stays in the editor, for the editor page only; focus plan id is passed into `createAgentTools`. (tracker: #10620)
+- [x] **`floor_plan_proposal` stream event and prompt update** — `gen-runner.ts` emits the event as it does `onboarding_patch`; `gen-agent-prompt.ts` stops saying layout editing stays in the editor, for the editor page only; focus plan id is passed into `createAgentTools`. (tracker: #10620)
   - Accept: a runner test shows the event emitted with the proposal payload; a prompt test shows the editor-page prompt names the proposal tool and other pages keep the old line
   - Blocked by: **`propose_floor_plan_changes` read-only tool**
 
 ## Milestone 3: Preview and approve in the editor (demo step two works end to end)
 
-- [ ] **Proposal store and `FloorPlanProposalProvider`** — in `DashboardLayout` above `ChatPanel` and the routed page; `tapProposals` wraps the chat `ChatStreamFn` in `useRefreshingChatStream.ts`, strips `floor_plan_proposal` events from what `ChatPanel` sees and publishes them; a new proposal replaces the open one. (tracker: #10620)
+- [x] **Proposal store and `FloorPlanProposalProvider`** — in `DashboardLayout` above `ChatPanel` and the routed page; `tapProposals` wraps the chat `ChatStreamFn` in `useRefreshingChatStream.ts`, strips `floor_plan_proposal` events from what `ChatPanel` sees and publishes them; a new proposal replaces the open one. (tracker: #10620)
   - Accept: tests show the event reaches the store and not `ChatPanel`, other events pass through unchanged, and a second proposal replaces the first
   - Blocked by: **`floor_plan_proposal` stream event and prompt update**
-- [ ] **Ghost layer in `FloorPlanCanvas`** — read-only SVG after the tables, `pointer-events: none`, outline styles for add, change and remove from ux.md. (tracker: #10620)
+- [x] **Ghost layer in `FloorPlanCanvas`** — read-only SVG after the tables, `pointer-events: none`, outline styles for add, change and remove from ux.md. (tracker: #10620)
   - Accept: component test shows ghosts render for each row kind and receive no pointer events; ghosts do not change the draft
   - Blocked by: **Proposal store and `FloorPlanProposalProvider`**
-- [ ] **Proposal panel with per-row checkboxes, Blocked list and Discard** — on `FloorPlanEditorPage`; while any row is blocked Apply is disabled and says why, and each blocked row shows its fix guidance (`has_upcoming`: move or cancel the listed bookings, or ask chat to leave that table alone; `seats_below_party`: keep seats at or above the party size, or move the booking first) per ADR-044; Rialto components only; keyboard operable, labelled, 44px targets; a row whose `updatedAt` differs shows "Changed since proposed" and unchecks. (tracker: #10620)
+- [x] **Proposal panel with per-row checkboxes, Blocked list and Discard** — on `FloorPlanEditorPage`; while any row is blocked Apply is disabled and says why, and each blocked row shows its fix guidance (`has_upcoming`: move or cancel the listed bookings, or ask chat to leave that table alone; `seats_below_party`: keep seats at or above the party size, or move the booking first) per ADR-044; Rialto components only; keyboard operable, labelled, 44px targets; a row whose `updatedAt` differs shows "Changed since proposed" and unchecks. (tracker: #10620)
   - Accept: component tests show rows toggle by keyboard, the Blocked list shows each booking and its guidance, Apply is disabled while any row is blocked, Discard clears the proposal and leaves the plan unchanged, a stale row unchecks; the repo's Rialto UI checks pass
   - Blocked by: **Proposal store and `FloorPlanProposalProvider`**
-- [ ] **Apply: send checked rows, refetch, dispatch `synced`** — hook to the proposal endpoint; on 409 `blocked` move those rows to Blocked (Apply disabled, nothing saved, guidance shown), on 409 `stale` mark the rows and let the manager retry; on success invalidate the plan query and dispatch `synced`. (tracker: #10620)
+- [x] **Apply: send checked rows, refetch, dispatch `synced`** — hook to the proposal endpoint; on 409 `blocked` move those rows to Blocked (Apply disabled, nothing saved, guidance shown), on 409 `stale` mark the rows and let the manager retry; on success invalidate the plan query and dispatch `synced`. (tracker: #10620)
   - Accept: tests show only checked rows are sent, success refetches and clears the proposal, 409 `blocked` moves rows to Blocked with Apply disabled and nothing saved, and an unchecked row is never written
   - Blocked by: **Proposal panel with per-row checkboxes, Blocked list and Discard**, **Apply endpoint writes: one transaction under a plan-row lock**, **Correct ux.md's description of Apply**
-- [ ] **E2E: "make the patio tables 2-tops", preview, approve, reject** — Playwright spec for the chat half of the demo, covering a blocked table. (tracker: #10620)
+- [x] **E2E: "make the patio tables 2-tops", preview, approve, reject** — Playwright spec for the chat half of the demo, covering a blocked table. (tracker: #10620)
   - Accept: the spec passes in CI and is picked up by the functional list in `rialto-web-e2e.yml` conventions for hospitality e2e; rejecting leaves the saved plan unchanged; a table with an upcoming booking shows in Blocked with Apply disabled and nothing saved
   - Blocked by: **Apply: send checked rows, refetch, dispatch `synced`**
 
