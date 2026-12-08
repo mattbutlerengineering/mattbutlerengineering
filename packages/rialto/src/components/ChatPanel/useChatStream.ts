@@ -68,9 +68,10 @@ export function useChatStream({
   const { messages: t } = useRialtoLocale();
   const [stored] = useState(() => (storageKey ? loadConversation(storageKey) : null));
   // After a reload the cards are gone: say on each reply that proposed a write how it was
-  // left. Another mounted chat still shows them, so leave those replies alone.
+  // left. Another mounted chat still shows them, so leave those replies alone. So does a
+  // confirmed write still in flight: the chat that sent it says how it went when it ends.
   const [reloadedNotes] = useState(() => {
-    if (!storageKey || hasLiveChat(storageKey)) return null;
+    if (!storageKey || hasLiveChat(storageKey) || isConfirmInFlight(storageKey)) return null;
     const notes = [
       ...(stored?.pending ?? []).map((at) => ({ at, note: t.actionCancelled })),
       ...(stored?.unconfirmed ?? []).map((at) => ({ at, note: t.actionNotSaved })),

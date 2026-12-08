@@ -241,6 +241,8 @@ export interface RialtoMessages {
   readonly chatSaving: string;
   /** ChatPanel: why Send is disabled while another chat's confirmed write is in flight. */
   readonly chatSavingElsewhere: string;
+  /** ChatPanel: why Confirm and Retry are disabled during another chat's confirmed write. */
+  readonly chatHeldElsewhere: string;
   /** ChatPanel note under a message that waits for the reply in flight to finish. */
   readonly chatQueued: string;
   /** ChatPanel accessible name for the starter-suggestion group. */
@@ -427,6 +429,7 @@ export const enUS: RialtoMessages = {
   chatSaving:
     "Saving a change. Start a new chat once it finishes. If it does not, reload and check that it saved.",
   chatSavingElsewhere: "Another chat is saving a change. Send once it finishes.",
+  chatHeldElsewhere: "Another chat is saving a change. Wait for it to finish.",
   chatQueued: "Sends when the reply finishes",
   chatSuggestions: "Suggested questions",
   actionCancelled: "Cancelled. Nothing was changed.",
@@ -436,7 +439,8 @@ export const enUS: RialtoMessages = {
   yes: "Yes",
   no: "No",
   chat: "Chat",
-  toolBlocked: (action) => `${action}: chat is not allowed to do this. Use its page instead.`,
+  toolBlocked: (action) =>
+    `${action}: chat is not allowed to do this. Do it yourself outside chat.`,
   reservation: "Reservation",
   dateSpan: (start, end) => `${start} to ${end}`,
   selectPlaceholder: "Select…",

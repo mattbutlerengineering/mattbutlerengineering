@@ -211,4 +211,79 @@ describe("useChatStream concurrency", () => {
       });
     });
   });
+
+  // A chat that has answered a proposal of its own manages the marks from then on. Taking in the
+  // other chat's turns makes it save twice, and the second save must not clear that chat's mark.
+  it("keeps another chat's in-flight mark through its own later saves (#11484)", async () => {
+    const mine = held({ type: "text", content: "Busy." });
+    const write = held(SAVED);
+    stream
+      .mockReturnValueOnce(lines(proposal("b1", "Bob")))
+      .mockReturnValueOnce(mine.stream)
+      .mockReturnValueOnce(lines(proposal("a1", "Ada")))
+      .mockReturnValueOnce(write.stream);
+    const options = { ...props(), storageKey: KEY };
+    const drawer = renderHook(() => useChatStream(options));
+    const page = renderHook(() => useChatStream(options));
+    await act(async () => {
+      await page.result.current.send("book Bob");
+    });
+    await act(async () => page.result.current.cancelAction("b1"));
+    let replying!: Promise<void>;
+    await act(async () => {
+      replying = page.result.current.send("how busy are we?");
+      await tick();
+    });
+    await act(async () => {
+      await drawer.result.current.send("book Ada");
+    });
+    await act(async () => {
+      void drawer.result.current.confirmAction("a1");
+      await tick();
+    });
+    const marked = JSON.parse(sessionStorage.getItem(KEY)!).unconfirmed;
+    expect(marked).toHaveLength(1);
+
+    await act(async () => {
+      mine.end();
+      await replying;
+    });
+
+    expect(JSON.parse(sessionStorage.getItem(KEY)!).unconfirmed).toEqual(marked);
+    await act(async () => {
+      write.end();
+      await tick();
+    });
+  });
+
+  it.each([
+    ["saved", [SAVED], 0],
+    ["not saved", [], 1],
+  ])(
+    "says nothing about a write still in flight in a chat that remounted, then it is %s (#11484)",
+    async (_outcome, report, notes) => {
+      const write = held(...report);
+      stream.mockReturnValueOnce(lines(proposal("a1", "Ada"))).mockReturnValueOnce(write.stream);
+      const options = { ...props(), storageKey: KEY };
+      const first = renderHook(() => useChatStream(options));
+      await act(async () => {
+        await first.result.current.send("book Ada");
+      });
+      await act(async () => {
+        void first.result.current.confirmAction("a1");
+        await tick();
+      });
+      first.unmount();
+
+      const second = renderHook(() => useChatStream(options));
+      const noted = () => second.result.current.messages.filter((m) => m.note);
+      expect(noted()).toEqual([]);
+
+      await act(async () => {
+        write.end();
+        await tick();
+      });
+      expect(noted()).toHaveLength(notes);
+    }
+  );
 });

@@ -1524,7 +1524,14 @@ describe("useChatStream", () => {
       });
       first.unmount();
 
-      expect(panel().result.current.messages.at(-1)?.note).toBe(UNCONFIRMED);
+      // A reload keeps what is stored and forgets which writes were in flight, which a
+      // copy under a new key does too.
+      sessionStorage.setItem("chat:reloaded", sessionStorage.getItem(KEY)!);
+      const reloaded = renderHook(() =>
+        useChatStream({ ...createMockProps(), storageKey: "chat:reloaded" })
+      );
+
+      expect(reloaded.result.current.messages.at(-1)?.note).toBe(UNCONFIRMED);
       await act(async () => {
         write.end();
         await tick();
