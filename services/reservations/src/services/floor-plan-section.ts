@@ -16,7 +16,7 @@ import {
   materialiseSectionClosures,
   type AvailabilityActor,
 } from "./section-closure-materialise.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 
 interface PrismaFloorPlanSection {
   id: string;
@@ -106,8 +106,7 @@ export const floorPlanSectionService = {
     now: Date = new Date()
   ): Promise<boolean> {
     // Explicit transaction: bypasses the per-call auto-wrap, so set the venue ourselves.
-    return prisma.$transaction(async (tx) => {
-      await setVenueContext(tx, venueId);
+    return inVenueTransaction(prisma, venueId, async (tx) => {
       const owned = await tx.floorPlanSection.count({ where: { id: sectionId, venueId } });
       if (owned === 0) return false;
       await materialiseSectionClosures(tx, { venueId, sectionIds: [sectionId], now, actor });
@@ -128,8 +127,7 @@ export const floorPlanSectionService = {
   ): Promise<FloorPlanSection[] | null> {
     if (new Set(ids).size !== ids.length) return null;
     // Explicit transaction: bypasses the per-call auto-wrap, so set the venue ourselves.
-    return prisma.$transaction(async (tx) => {
-      await setVenueContext(tx, venueId);
+    return inVenueTransaction(prisma, venueId, async (tx) => {
       const owned = await tx.floorPlanSection.count({
         where: { id: { in: ids }, floorPlanId, venueId },
       });
@@ -166,8 +164,7 @@ export const floorPlanSectionService = {
     });
     if (!section) return null;
     const ids = [...new Set(tableIds)];
-    return prisma.$transaction(async (tx) => {
-      await setVenueContext(tx, venueId);
+    return inVenueTransaction(prisma, venueId, async (tx) => {
       const where = { id: { in: ids }, venueId, floorPlanId: section.floorPlanId };
       if ((await tx.table.count({ where })) !== ids.length) return null;
       await tx.table.updateMany({

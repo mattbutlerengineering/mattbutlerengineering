@@ -9,7 +9,7 @@ import {
 } from "@mbe/availability";
 import type { AvailabilityConfig, VenueSettings } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 
 /**
  * Legacy `Venue.operatingHours` -> availability rows (docs/features/
@@ -209,8 +209,7 @@ export async function migrateVenue(
   options: { apply: boolean; now?: Date }
 ): Promise<VenueMigrationOutcome> {
   const now = options.now ?? new Date();
-  return prisma.$transaction(async (tx) => {
-    await setVenueContext(tx, venueId);
+  return inVenueTransaction(prisma, venueId, async (tx) => {
     const venue = await tx.venue.findUnique({
       where: { id: venueId },
       select: { operatingHours: true, settings: true, ianaTimezone: true },

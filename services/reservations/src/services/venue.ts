@@ -23,7 +23,7 @@ import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 import { getMemberVenueIds } from "./member-venues.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
 
 /**
@@ -560,9 +560,8 @@ export const venueService = {
    * an INSERT. The id is generated up front (`randomUUID()`, overriding the
    * schema's client-side `@default(cuid())`, which is inert if a caller
    * already supplies `data.id`) so it can be set as `app.venue_id` on the
-   * SAME transaction that inserts the row — `setVenueContext(tx, id)` as the
-   * transaction's first statement, matching the explicit-transaction pattern
-   * `reservation.ts`/`floor-plan.ts` already use, never
+   * SAME transaction that inserts the row — `inVenueTransaction` with that
+   * id, never
    * `app.cross_venue` (that marker is for reads that cannot name a single
    * venue; this INSERT names exactly one, the venue it is creating).
    * Previously this used the top-level `prisma` export for the ownerSub-less
@@ -589,17 +588,16 @@ export const venueService = {
     };
 
     if (!ownerSub) {
-      const venue = await prisma.$transaction(async (tx) => {
-        await setVenueContext(tx, venueData.id);
+      const venue = await inVenueTransaction(prisma, venueData.id, async (tx) => {
         return tx.venue.create({ data: venueData, include: { venueGroup: true } });
       });
       return mapPrismaVenue(venue);
     }
 
-    const venue = await prisma.$transaction(
+    const venue = await inVenueTransaction(
+      prisma,
+      venueData.id,
       async (tx) => {
-        await setVenueContext(tx, venueData.id);
-
         // The preHandler guard reads membership OUTSIDE this transaction, so
         // two concurrent bootstraps can both pass it. This re-check is the
         // authority; Serializable isolation below closes the remaining window
@@ -682,8 +680,7 @@ export const venueService = {
    */
   async delete(id: string): Promise<VenueDeleteOutcome> {
     try {
-      await prisma.$transaction(async (tx) => {
-        await setVenueContext(tx, id);
+      await inVenueTransaction(prisma, id, async (tx) => {
         await tx.table.deleteMany({
           where: { OR: [{ venueId: id }, { floorPlan: { venueId: id } }] },
         });

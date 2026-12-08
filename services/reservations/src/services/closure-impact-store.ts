@@ -1,7 +1,7 @@
 import { SCOPE_HORIZON_DAYS, addDays, expandSectionRules, validateConfig } from "@mbe/availability";
 import type { ClosureAlongside, ClosureImpact, DateRule } from "@mbe/types";
 import type { PrismaClient } from "../generated/prisma/index.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { referenceIssues } from "./availability-config-plan.js";
 import { loadConfigState, stillToServeWhere, type ConfigState } from "./availability-config.js";
 import { civilDateIn } from "./availability-migration.js";
@@ -193,8 +193,7 @@ export async function getClosureImpact(
   client: StoreClient = prisma,
   alongside?: ClosureAlongside
 ): Promise<ClosureImpactOutcome> {
-  return client.$transaction(async (tx) => {
-    await setVenueContext(tx, venueId);
+  return inVenueTransaction(client, venueId, async (tx) => {
     const state = await loadConfigState(tx, venueId, now);
     if (!state) return { kind: "not_found" as const };
     const found = await impactInTransaction(tx, venueId, state, rule, now, alongside);

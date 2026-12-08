@@ -12,7 +12,7 @@ import type {
   StrandedReservation,
 } from "@mbe/types";
 import type { Prisma, PrismaClient, ReservationStatus } from "../generated/prisma/index.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import {
   affectedRange,
   diffConfig,
@@ -150,8 +150,7 @@ export async function loadConfigState(
 }
 
 function readState(client: StoreClient, venueId: string, now: Date): Promise<ConfigState | null> {
-  return client.$transaction(async (tx) => {
-    await setVenueContext(tx, venueId);
+  return inVenueTransaction(client, venueId, async (tx) => {
     return loadConfigState(tx, venueId, now);
   });
 }
@@ -181,8 +180,7 @@ export async function getAvailabilityConfig(
   legacyNotes?: LegacyNotes;
   legacyProblem?: { reason: string; detail: string };
 } | null> {
-  const read = await client.$transaction(async (tx) => {
-    await setVenueContext(tx, venueId);
+  const read = await inVenueTransaction(client, venueId, async (tx) => {
     const loaded = await loadConfigState(tx, venueId, now);
     const migrated = loaded?.source === "rows" && (await isCarriedOver(tx, venueId));
     return { loaded, migrated };
@@ -520,8 +518,7 @@ export async function previewAvailabilityConfig(
   client: StoreClient = prisma
 ): Promise<PreviewOutcome> {
   const { venueId, body, now } = input;
-  const run = client.$transaction(async (tx): Promise<PreviewOutcome> => {
-    await setVenueContext(tx, venueId);
+  const run = inVenueTransaction(client, venueId, async (tx): Promise<PreviewOutcome> => {
     const state = await loadConfigState(tx, venueId, now);
     if (!state) return { kind: "not_found" };
     const [bookings, tables, sections, ruleIds] = await Promise.all([

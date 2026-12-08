@@ -4,7 +4,7 @@ import type {
   ConflictChangesSince,
   StrandedReservation,
 } from "@mbe/types";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import type { ReferenceIssue } from "./availability-config-plan.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
 
@@ -69,10 +69,7 @@ export async function inAvailabilityTransaction<T, R extends { kind: string } = 
   work: (tx: Prisma.TransactionClient) => Promise<T>
 ): Promise<T | R> {
   try {
-    return await client.$transaction(async (tx) => {
-      await setVenueContext(tx, venueId);
-      return work(tx);
-    });
+    return await inVenueTransaction(client, venueId, work);
   } catch (error) {
     // Invariant: only `refuse` and the commands' own `Refused` throw it, with an outcome the caller's T or R names.
     if (error instanceof Refused) return error.outcome as T | R;
