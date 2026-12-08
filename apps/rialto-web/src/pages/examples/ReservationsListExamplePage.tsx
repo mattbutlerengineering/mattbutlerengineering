@@ -318,13 +318,19 @@ type PendingFocus =
 const RESERVATIONS_TABLE_LABEL = "Reservations";
 const SEARCH_LABEL = "Search reservations";
 
-/** Show the keyboard focus ring without scrolling the list. */
+/**
+ * Show the keyboard focus ring and reveal the target.
+ *
+ * `preventScroll` blocks the browser's default focus scroll, which can jump
+ * the page. On a narrow viewport the table scroller may already be parked on
+ * the Actions column, so Select all would stay off screen. Scroll only as far
+ * as needed to bring the target into view.
+ */
 function focusControl(el: HTMLElement): void {
-  try {
-    el.focus({ preventScroll: true, focusVisible: true });
-  } catch {
-    el.focus({ preventScroll: true });
-  }
+  el.focus({ preventScroll: true, focusVisible: true });
+  // jsdom does not implement scrollIntoView. Browsers do, and that call is
+  // what brings an off-screen Select all back into the table scroller.
+  el.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 }
 
 /** Header checkbox. Real Checkbox has no aria-label; the name comes from its label. */

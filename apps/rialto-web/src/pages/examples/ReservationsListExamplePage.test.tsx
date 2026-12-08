@@ -455,20 +455,30 @@ describe("ReservationsListExamplePage — focus after selection actions", () => 
   it("moves focus to Select all after Enter on Cancel selected", async () => {
     const user = userEvent.setup();
     const focus = vi.spyOn(HTMLElement.prototype, "focus");
-    renderPage();
-    await user.click(selectAllCheckbox());
-    const cancelSelected = screen.getByRole("button", { name: "Cancel selected" });
-    cancelSelected.focus();
-    await user.keyboard("{Enter}");
+    // jsdom has no scrollIntoView, so install one for this assertion only.
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      renderPage();
+      await user.click(selectAllCheckbox());
+      const cancelSelected = screen.getByRole("button", { name: "Cancel selected" });
+      cancelSelected.focus();
+      await user.keyboard("{Enter}");
 
-    expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
-    expect(selectAllCheckbox()).toHaveFocus();
-    expect(document.body).not.toHaveFocus();
-    for (const row of screen.getAllByTestId("reservations-row")) {
-      expect(within(row).getByText("Cancelled")).toBeInTheDocument();
+      const selectAll = selectAllCheckbox();
+      expect(screen.queryByRole("region", { name: /bulk actions/i })).not.toBeInTheDocument();
+      expect(selectAll).toHaveFocus();
+      expect(document.body).not.toHaveFocus();
+      for (const row of screen.getAllByTestId("reservations-row")) {
+        expect(within(row).getByText("Cancelled")).toBeInTheDocument();
+      }
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true, focusVisible: true });
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+      expect(scrollIntoView.mock.instances).toContain(selectAll);
+    } finally {
+      focus.mockRestore();
+      delete HTMLElement.prototype.scrollIntoView;
     }
-    expect(focus).toHaveBeenCalledWith({ preventScroll: true, focusVisible: true });
-    focus.mockRestore();
   });
 
   it("moves focus to the row View button after Enter disables that row's Cancel", async () => {
