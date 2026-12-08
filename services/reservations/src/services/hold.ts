@@ -8,9 +8,10 @@ import type { ReservationHold as PrismaHold } from "../generated/prisma/index.js
 import { prisma } from "./database.js";
 import { availabilityService } from "./availability.js";
 import { estimateDuration, bookingWindow, isSlotInBookingWindow } from "./slot-rules.js";
-import { assertBookable, type GateRejection } from "./assert-bookable.js";
+import { assertBookable } from "./assert-bookable.js";
 import { bookSlot } from "./book-slot.js";
-import { isTableInVenue, loadTableFit, TABLE_NOT_IN_VENUE_DETAIL } from "./table-venue.js";
+import { isTableInVenue, loadTableFit } from "./table-venue.js";
+import { refused, type Refused } from "./booking-refusal.js";
 
 const BOOKING_WINDOW_ERROR = "Requested time is outside the venue's booking window";
 
@@ -32,17 +33,9 @@ function mapPrismaHold(hold: PrismaHold): ReservationHold {
   };
 }
 
-export interface CreateHoldResult {
-  success: boolean;
-  hold?: ReservationHold;
-  error?: string;
-  /** The requested table is missing or belongs to another venue (route answers 403). */
-  tableNotInVenue?: boolean;
-  /** The party does not fit the caller-named table (route answers 422). */
-  partyDoesNotFit?: boolean;
-  /** The availability gate refused the slot (route answers 422 via `gateProblem`). */
-  rejection?: GateRejection;
-}
+export type CreateHoldResult = { success: true; hold: ReservationHold } | Refused;
+
+const unavailable = (detail: string) => refused({ kind: "unavailable", detail });
 
 export const holdService = {
   /**
@@ -61,7 +54,7 @@ export const holdService = {
     });
 
     if (!venue) {
-      return { success: false, error: "Venue not found" };
+      return refused({ kind: "venue_not_found" });
     }
 
     const settings = venue.settings as VenueSettings | null;
@@ -90,7 +83,7 @@ export const holdService = {
         bookingWindow(settings, now, venue.ianaTimezone, { member: true })
       );
     if (!inPublicWindow && !memberWindow) {
-      return { success: false, error: BOOKING_WINDOW_ERROR };
+      return unavailable(BOOKING_WINDOW_ERROR);
     }
     const duration = estimateDuration(partySize, settings);
     const endTime = new Date(startTime.getTime() + duration * 60 * 1000);
@@ -101,7 +94,7 @@ export const holdService = {
     // bookings. confirmHold books the hold's own tableId, so this also keeps a
     // confirmed reservation inside its venue.
     if (tableId && !(await isTableInVenue(tableId, venueId))) {
-      return { success: false, error: TABLE_NOT_IN_VENUE_DETAIL, tableNotInVenue: true };
+      return refused({ kind: "table_not_in_venue" });
     }
 
     // Fetch reservations + holds once for both the conflict and pacing pre-checks.
@@ -120,7 +113,7 @@ export const holdService = {
       );
 
       if (!table) {
-        return { success: false, error: "No available tables for this time slot" };
+        return unavailable("No available tables for this time slot");
       }
       selectedTableId = table.id;
     } else {
@@ -139,11 +132,9 @@ export const holdService = {
       });
 
       if (bookingError) {
-        return {
-          success: false,
-          error: bookingError.message,
-          ...(bookingError.code === "PARTY_DOES_NOT_FIT" && { partyDoesNotFit: true }),
-        };
+        return bookingError.code === "PARTY_DOES_NOT_FIT"
+          ? refused({ kind: "party_does_not_fit", detail: bookingError.message })
+          : unavailable(bookingError.message);
       }
     }
 
@@ -180,14 +171,9 @@ export const holdService = {
     });
 
     if (!result.ok) {
-      if (result.conflict.code === "NOT_BOOKABLE") {
-        return {
-          success: false,
-          error: result.conflict.message,
-          rejection: result.conflict.rejection,
-        };
-      }
-      return { success: false, error: "Table is not available for this time slot" };
+      return result.conflict.code === "NOT_BOOKABLE"
+        ? refused({ kind: "gate_rejected", rejection: result.conflict.rejection })
+        : unavailable("Table is not available for this time slot");
     }
 
     return { success: true, hold: mapPrismaHold(result.value) };

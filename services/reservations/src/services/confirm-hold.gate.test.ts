@@ -219,11 +219,13 @@ describe("booking gate on the hold path", () => {
 
     expect(result).toMatchObject({
       success: false,
-      errorCode: "NOT_BOOKABLE",
-      rejection: {
-        code: "outside-availability",
-        reason: "closed",
-        message: "Closed for a private event",
+      refusal: {
+        kind: "gate_rejected",
+        rejection: {
+          code: "outside-availability",
+          reason: "closed",
+          message: "Closed for a private event",
+        },
       },
     });
     expect(world.reservations).toEqual([]);
@@ -242,8 +244,10 @@ describe("booking gate on the hold path", () => {
 
     expect(result).toMatchObject({
       success: false,
-      errorCode: "NOT_BOOKABLE",
-      rejection: { code: "outside-availability", reason: "booking_closed" },
+      refusal: {
+        kind: "gate_rejected",
+        rejection: { code: "outside-availability", reason: "booking_closed" },
+      },
     });
     expect(world.reservations).toEqual([]);
   });
@@ -255,7 +259,10 @@ describe("booking gate on the hold path", () => {
 
     expect(result).toMatchObject({
       success: false,
-      rejection: { code: "outside-availability", reason: "closed" },
+      refusal: {
+        kind: "gate_rejected",
+        rejection: { code: "outside-availability", reason: "closed" },
+      },
     });
     expect(world.holds).toEqual([]);
   });

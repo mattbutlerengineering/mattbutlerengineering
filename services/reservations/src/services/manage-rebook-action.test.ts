@@ -167,7 +167,9 @@ describe("rebookVenueCancelled", () => {
   it("reports the booking gate's refusal when the hold is refused", async () => {
     const rejection = { code: "closed", message: "closed" };
     const deps = makeDeps({
-      createHold: vi.fn().mockResolvedValue({ success: false, error: "no", rejection }),
+      createHold: vi
+        .fn()
+        .mockResolvedValue({ success: false, refusal: { kind: "gate_rejected", rejection } }),
     });
     const offer = await firstOffer(deps);
     const result = await rebookVenueCancelled(original, "v1", offer.id, NOW, deps);
@@ -176,7 +178,9 @@ describe("rebookVenueCancelled", () => {
 
   it("reports a taken slot when no hold can be made", async () => {
     const deps = makeDeps({
-      createHold: vi.fn().mockResolvedValue({ success: false, error: "taken" }),
+      createHold: vi
+        .fn()
+        .mockResolvedValue({ success: false, refusal: { kind: "unavailable", detail: "taken" } }),
     });
     const offer = await firstOffer(deps);
     const result = await rebookVenueCancelled(original, "v1", offer.id, NOW, deps);
@@ -200,7 +204,7 @@ describe("rebookVenueCancelled", () => {
     const deps = makeDeps({
       confirmHold: vi
         .fn()
-        .mockResolvedValue({ success: false, error: "gone", errorCode: "CONFLICT" }),
+        .mockResolvedValue({ success: false, refusal: { kind: "unavailable", detail: "gone" } }),
     });
     const offer = await firstOffer(deps);
     const result = await rebookVenueCancelled(original, "v1", offer.id, NOW, deps);
