@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T01:40:49.598Z",
+  "generated_at": "2026-12-08T19:05:11.190Z",
   "period": {
     "start": "2026-12-01",
     "end": "2026-12-08"
@@ -9,9 +9,9 @@
       "available": true,
       "level": 5,
       "level_name": "Semi-Automated",
-      "criteria_met": 72,
+      "criteria_met": 73,
       "criteria_total": 83,
-      "last_run": "2026-12-07T14:49:30.484Z",
+      "last_run": "2026-12-08T15:17:49.702Z",
       "capped": false,
       "failing_gates": []
     },
@@ -42,71 +42,71 @@
         {
           "metric": "review-burden",
           "state": "fresh",
-          "age_days": 0.04,
+          "age_days": 0.77,
           "latest": "2026-12-08T00:38:41.674Z",
           "max_age_days": 3
         },
         {
           "metric": "queue-telemetry",
           "state": "fresh",
-          "age_days": 0.02,
+          "age_days": 0.74,
           "latest": "2026-12-08T01:13:50.000Z",
           "max_age_days": 3
         },
         {
           "metric": "queueEfficiency",
           "state": "fresh",
-          "age_days": 0.07,
+          "age_days": 0.8,
           "latest": "2026-12-08T00:00:00.000Z",
           "max_age_days": 5
         },
         {
           "metric": "sdlcSpeed",
           "state": "fresh",
-          "age_days": 2.07,
+          "age_days": 2.8,
           "latest": "2026-12-06T00:00:00.000Z",
           "max_age_days": 14
         },
         {
           "metric": "lighthouse",
           "state": "fresh",
-          "age_days": 1.07,
+          "age_days": 1.8,
           "latest": "2026-12-07T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "audit-coverage",
           "state": "fresh",
-          "age_days": 7.07,
-          "latest": "2026-12-01T00:00:00.000Z",
+          "age_days": 0.8,
+          "latest": "2026-12-08T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "mutation-score",
           "state": "fresh",
-          "age_days": 1.07,
+          "age_days": 1.8,
           "latest": "2026-12-07T00:00:00.000Z",
           "max_age_days": 21
         },
         {
           "metric": "ai-issue-feedback",
           "state": "fresh",
-          "age_days": 0.04,
+          "age_days": 0.77,
           "latest": "2026-12-08T00:41:31.951Z",
           "max_age_days": 5
         },
         {
           "metric": "shipped-features",
           "state": "fresh",
-          "age_days": 1.42,
-          "latest": "2026-12-06T15:32:50.000Z",
+          "age_days": 1.56,
+          "latest": "2026-12-07T05:31:45.000Z",
           "max_age_days": 14
         },
         {
           "metric": "marketing-metrics",
           "state": "fresh",
-          "age_days": 0.45,
-          "latest": "2026-12-07T14:49:34.156Z",
+          "age_days": 0.16,
+          "latest": "2026-12-08T15:17:52.866Z",
           "max_age_days": 3
         }
       ]
@@ -126,95 +126,90 @@
     },
     "productionHealth": {
       "available": true,
-      "collected_at": "2026-12-08T01:16:59Z",
+      "collected_at": "2026-12-08T17:40:27Z",
       "endpoints": [
         {
           "name": "users-health",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 406
+          "latency_ms": 468
         },
         {
           "name": "marketing-site",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 311
+          "latency_ms": 660
         },
         {
           "name": "hospitality-site",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 158
+          "latency_ms": 608
         },
         {
           "name": "rialto-storybook",
           "status": "healthy",
           "http_code": 200,
-          "latency_ms": 136
+          "latency_ms": 163
         }
       ]
     },
     "prCategoryMetrics": {
       "available": true,
-      "total_prs": 92,
-      "total_merged": 86,
-      "total_closed_without_merge": 6,
+      "total_prs": 97,
+      "total_merged": 94,
+      "total_closed_without_merge": 3,
       "by_category": {
         "tier:standard": {
-          "merged": 31,
-          "closed_without_merge": 3,
-          "acceptance_rate": 0.91
-        },
-        "priority:critical": {
-          "merged": 0,
-          "closed_without_merge": 1,
-          "acceptance_rate": 0
+          "merged": 43,
+          "closed_without_merge": 0,
+          "acceptance_rate": 1
         },
         "tier:sensitive": {
           "merged": 37,
           "closed_without_merge": 0,
           "acceptance_rate": 1
         },
-        "dependencies": {
-          "merged": 6,
-          "closed_without_merge": 1,
-          "acceptance_rate": 0.86
-        },
         "tier:trivial": {
-          "merged": 6,
-          "closed_without_merge": 0,
-          "acceptance_rate": 1
-        },
-        "tier:critical": {
-          "merged": 5,
+          "merged": 7,
           "closed_without_merge": 0,
           "acceptance_rate": 1
         },
         "audit": {
           "merged": 1,
+          "closed_without_merge": 1,
+          "acceptance_rate": 0.5
+        },
+        "tier:critical": {
+          "merged": 2,
           "closed_without_merge": 0,
           "acceptance_rate": 1
         },
-        "unlabeled": {
+        "priority:critical": {
           "merged": 0,
           "closed_without_merge": 1,
           "acceptance_rate": 0
+        },
+        "dependencies": {
+          "merged": 4,
+          "closed_without_merge": 1,
+          "acceptance_rate": 0.8
         }
       }
     },
     "agentCost": {
       "available": true,
       "attribution_only": true,
-      "spend_today_usd": 0,
-      "spend_7d_usd": 2.54,
-      "sessions_7d": 7,
+      "spend_today_usd": 0.35,
+      "spend_7d_usd": 2.89,
+      "sessions_7d": 8,
       "avg_cost_per_session": 0.36,
-      "total_input_tokens_7d": 124,
-      "total_output_tokens_7d": 21226,
-      "avg_turns_per_session": 9,
+      "total_input_tokens_7d": 136,
+      "total_output_tokens_7d": 22427,
+      "avg_turns_per_session": 8.625,
       "queue": {
         "sessions_7d": 27,
-        "sessions_without_usage_7d": 105,
+        "sessions_without_usage_7d": 92,
         "tokens_7d": 3698527,
         "cost_7d_usd": null,
         "cost_known_sessions_7d": 0
@@ -225,36 +220,36 @@
       "spend_today_usd": 0,
       "spend_7d_usd": 0,
       "spend_30d_usd": 0,
-      "cache_read_tokens": 17308290,
-      "output_tokens": 72755,
-      "cache_creation_tokens": 265909,
-      "cache_hit_rate": 0.9849,
+      "cache_read_tokens": 256196,
+      "output_tokens": 808,
+      "cache_creation_tokens": 26005,
+      "cache_hit_rate": 0.9078,
       "by_model": {
         "claude-sonnet-5": {
           "cost": 0,
-          "input_tokens": 268,
-          "output_tokens": 72755,
-          "cache_read_tokens": 17308290,
-          "cache_creation_tokens": 265909
+          "input_tokens": 6,
+          "output_tokens": 808,
+          "cache_read_tokens": 256196,
+          "cache_creation_tokens": 26005
         }
       }
     },
     "ciHealth": {
       "available": true,
       "total_runs": 30,
-      "completed": 27,
+      "completed": 30,
       "passed": 11,
       "failed": 0,
       "phantom": 0,
       "pass_rate_pct": 100,
       "most_recent": {
-        "databaseId": 47964584703,
-        "status": "queued",
-        "conclusion": null,
-        "createdAt": "2026-12-08T01:40:53Z",
-        "name": "tier-classifier",
+        "databaseId": 48137828707,
+        "status": "completed",
+        "conclusion": "skipped",
+        "createdAt": "2026-12-08T19:05:01Z",
+        "name": "Claude",
         "headBranch": "main",
-        "headSha": "16d5d18b38b86def5d420b90f1092a4887eb203d"
+        "headSha": "42c5b401039a52b6ff2651e0b997a1416efb7e56"
       }
     },
     "lighthouse": {
@@ -461,11 +456,11 @@
     },
     "issues": {
       "available": true,
-      "open": 52,
+      "open": 64,
       "created_7d": 200,
       "closed_7d": 200,
       "closure_rate": 100,
-      "queue_depth": 3,
+      "queue_depth": 4,
       "agent_failed": 0
     },
     "issueFeedback": {
@@ -537,23 +532,23 @@
     },
     "sessionLogs": {
       "available": true,
-      "total_logs": 4,
-      "logs_7d": 4,
-      "total_commits_7d": 80,
+      "total_logs": 0,
+      "logs_7d": 0,
+      "total_commits_7d": 0,
       "unique_branches_7d": 0,
       "branches_7d": []
     },
     "codeChurn": {
       "available": true,
-      "churn_rate": 0.001,
-      "total_lines_added_7d": 1252788,
-      "lines_churned_7d": 1115,
+      "churn_rate": 0.003,
+      "total_lines_added_7d": 1264622,
+      "lines_churned_7d": 3313,
       "window_days": 7,
       "churn_threshold": 0.3
     },
     "auditCoverage": {
       "available": true,
-      "last_run": "2026-12-01",
+      "last_run": "2026-12-08",
       "zones": {
         "marketing": {
           "surfaces": 1,
@@ -605,32 +600,51 @@
     },
     "flakyTests": {
       "available": true,
-      "flaky_count": 0,
-      "flaky_tests": [],
-      "total_runs": 1444172,
-      "window_shas": 82
+      "flaky_count": 3,
+      "flaky_tests": [
+        {
+          "testName": "src/pages/TimelinePage.test.tsx > TimelinePage > Seat now while viewing another day returns focus to the opener > keeps focus on the Walk-in button after the phone Drawer's own close restore races it",
+          "sha": "69c0bfb59e374e84d7c1532a0de4f9a0dbca98be",
+          "passCount": 1,
+          "failCount": 1
+        },
+        {
+          "testName": "src/pages/TimelinePage.test.tsx > TimelinePage > Seat now while viewing another day returns focus to the opener > keeps focus on the Walk-in button after the phone Drawer's own close restore races it",
+          "sha": "bb8381225ed0db19829cc4300656c8696e5c9be3",
+          "passCount": 1,
+          "failCount": 1
+        },
+        {
+          "testName": "src/pages/TimelinePage.test.tsx > TimelinePage > Seat now while viewing another day returns focus to the opener > keeps focus on the Walk-in button after the phone Drawer's own close restore races it",
+          "sha": "d7d9d1ba6eee6cc429c1058093aa351195efa1c6",
+          "passCount": 1,
+          "failCount": 1
+        }
+      ],
+      "total_runs": 1442225,
+      "window_shas": 86
     },
     "e2eStability": {
       "available": true,
       "consecutive_failures": 0,
       "total_runs": 30,
-      "total_non_frontend_runs": 7,
-      "summary": "E2E stable: no consecutive failures on non-frontend runs (7 runs checked)"
+      "total_non_frontend_runs": 8,
+      "summary": "E2E stable: no consecutive failures on non-frontend runs (8 runs checked)"
     },
     "queueEfficiency": {
       "available": true,
-      "composite": 0.902,
+      "composite": 0.899,
       "sub_metrics": {
-        "issues_merged": 143,
-        "first_pass_success_rate": 0.853,
-        "median_time_to_merge_hours": 0.3,
+        "issues_merged": 166,
+        "first_pass_success_rate": 0.849,
+        "median_time_to_merge_hours": 0.4,
         "median_rework_cycles": 0,
         "cost_per_issue_usd": null,
         "cost_coverage_n": 0,
-        "review_coverage": 0.688,
-        "review_coverage_n": 125,
-        "review_coverage_unmeasured_n": 35,
-        "review_coverage_unmeasured_share": 0.28,
+        "review_coverage": 0.563,
+        "review_coverage_n": 144,
+        "review_coverage_unmeasured_n": 28,
+        "review_coverage_unmeasured_share": 0.194,
         "review_coverage_trail": [
           {
             "value": 0.692,
@@ -641,31 +655,36 @@
             "n": 110
           },
           {
-            "value": 0.688,
-            "n": 125
+            "value": 0.563,
+            "n": 144
           }
         ]
       },
       "distribution": {
         "size:xs": {
-          "count": 49,
-          "avg_commits": 1.1,
+          "count": 51,
+          "avg_commits": 1.2,
           "avg_ttm_hours": 0.6
         },
-        "size:s": {
-          "count": 60,
-          "avg_commits": 1.7,
-          "avg_ttm_hours": 1.4
-        },
         "size:m": {
-          "count": 22,
-          "avg_commits": 2.2,
-          "avg_ttm_hours": 2.3
+          "count": 30,
+          "avg_commits": 2.6,
+          "avg_ttm_hours": 2.4
+        },
+        "size:s": {
+          "count": 68,
+          "avg_commits": 1.8,
+          "avg_ttm_hours": 1.3
         },
         "size:l": {
-          "count": 12,
-          "avg_commits": 4.1,
-          "avg_ttm_hours": 2.6
+          "count": 14,
+          "avg_commits": 3.7,
+          "avg_ttm_hours": 3.3
+        },
+        "size:xl": {
+          "count": 3,
+          "avg_commits": 1.7,
+          "avg_ttm_hours": 5.8
         }
       },
       "baseline": null,
@@ -685,11 +704,11 @@
   },
   "regressions": [
     {
-      "sensor": "lighthouse",
-      "metric": "/ai-health.html:performance",
-      "current": 0.92,
-      "previous": 0.99,
-      "delta": -0.07,
+      "sensor": "queueEfficiency",
+      "metric": "review_coverage_trend",
+      "current": 0.563,
+      "previous": 0.692,
+      "delta": -0.129,
       "severity": "medium"
     }
   ],
