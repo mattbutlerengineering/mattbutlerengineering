@@ -38,6 +38,7 @@ vi.mock("@mbe/auth/fastify", () => ({
 
 import { streamText } from "ai";
 import { createGenRoute } from "./gen-route-factory.js";
+import { trackGenSpend } from "../services/gen-spend-ceiling.js";
 
 const PATH = "/test/chat";
 
@@ -90,6 +91,7 @@ describe("fallback when Google is primary", () => {
 
   beforeEach(() => {
     vi.mocked(streamText).mockReset();
+    vi.mocked(trackGenSpend).mockClear();
     vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
     vi.stubEnv("ANTHROPIC_API_KEY", "test-anthropic-key");
   });
@@ -117,6 +119,18 @@ describe("fallback when Google is primary", () => {
     expect(response.body).toContain("Hello from backup");
     expect(response.body).not.toContain("$genError");
     expect(calledModels()).toEqual(["gemini-3.1-flash-lite", "claude-haiku-5-5"]);
+    expect(logLines.find((l) => l.msg === "test-chat cost log")).toMatchObject({
+      modelId: "claude-haiku-5-5",
+    });
+    // Gemini worst case, then 10 input and 2 output tokens at Haiku rates.
+    expect(vi.mocked(trackGenSpend).mock.calls.map(([cost]) => cost)).toEqual([6144, 2]);
+  });
+
+  it("names Haiku on the cost line when the fallback run fails too", async () => {
+    vi.mocked(streamText).mockReturnValueOnce(overloaded()).mockReturnValueOnce(overloaded());
+
+    await post();
+
     expect(logLines.find((l) => l.msg === "test-chat cost log")).toMatchObject({
       modelId: "claude-haiku-5-5",
     });

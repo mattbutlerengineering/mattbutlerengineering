@@ -384,6 +384,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
           // onFinish never logged this run, so the cost line is emitted here, zeroed.
           logGenCost(request.log, {
             userId: request.user?.id,
+            modelId: GEN_MODELS[activeProvider],
             usage: {},
             label: costLogLabel,
             telemetry: telemetry(finishReason),
