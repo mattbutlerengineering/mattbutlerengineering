@@ -44,6 +44,7 @@ import {
   type ApiClient,
   type Refusal,
 } from "./gen-tool-support.js";
+import type { RunOnce } from "./gen-confirmed-runs.js";
 
 export { todayIn } from "./gen-tool-support.js";
 
@@ -57,6 +58,8 @@ export interface ConfirmedAction {
 
 export interface CreateAgentToolsOptions {
   readonly confirmedAction?: ConfirmedAction | undefined;
+  /** Remembers the confirmed write across requests; without it, once per request only. */
+  readonly runOnce?: RunOnce | undefined;
   /** The venue the user has selected in the app; every venue-scoped tool is pinned to it. */
   readonly venueId?: string | undefined;
   /** The venue's IANA time zone, so "today" means the venue's today rather than UTC's. */
@@ -385,7 +388,8 @@ function gateWriteTools(
   tools: ToolSet,
   log: FastifyBaseLogger,
   describeProposal: DescribeProposal,
-  confirmedAction?: ConfirmedAction
+  confirmedAction?: ConfirmedAction,
+  runOnce: RunOnce = (_input, execute) => execute()
 ): ToolSet {
   let consumed = false;
   const gated: ToolSet = { ...tools };
@@ -426,11 +430,13 @@ function gateWriteTools(
           };
         }
         consumed = true;
-        log.info(
-          { toolName: name, actionId: confirmedAction.actionId },
-          "executing user-confirmed action"
-        );
-        const result = await originalExecute(parsed.data as never, ctx);
+        const result = await runOnce(parsed.data, async () => {
+          log.info(
+            { toolName: name, actionId: confirmedAction.actionId },
+            "executing user-confirmed action"
+          );
+          return originalExecute(parsed.data as never, ctx);
+        });
         return releaseIfNotExecuted(result, () => {
           consumed = false;
         });
@@ -835,7 +841,7 @@ export function createAgentTools(
     ...(options.confirmedAction ? { confirmedTool: options.confirmedAction.toolName } : {}),
   });
   return withProposalContext(
-    gateWriteTools(tools, log, describeProposal, options.confirmedAction),
+    gateWriteTools(tools, log, describeProposal, options.confirmedAction, options.runOnce),
     describeProposal,
     GEN_WRITE_TOOLS
   );
