@@ -69,6 +69,23 @@ describe("evaluateCancellationFee", () => {
       expect(result.feeAmountCents).toBe(329);
       expect(result.refundAmountCents).toBe(999 - 329);
     });
+
+    it("defaults to 0% (full refund) when lateCancellationFeePercent is null", () => {
+      const nullLateFeePolicy: CancellationPolicy = {
+        depositAmountCents: BASE_DEPOSIT_CENTS,
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: null,
+        noShowFeePercent: 100,
+      };
+      const cancellationTime = new Date("2026-06-20T07:00:00Z"); // inside the late window
+
+      const result = evaluateCancellationFee(nullLateFeePolicy, reservationTime, cancellationTime);
+
+      expect(result.feeType).toBe("late");
+      expect(result.feeAmountCents).toBe(0);
+      expect(result.refundAmountCents).toBe(BASE_DEPOSIT_CENTS);
+      expect(result.depositAction).toBe("refund_partial");
+    });
   });
 
   describe("no-show (cancellation at or after reservation time)", () => {
@@ -119,6 +136,27 @@ describe("evaluateCancellationFee", () => {
       const result = evaluateCancellationFee(policy, reservationTime, cancellationTime);
 
       expect(result.feeType).toBe("noshow");
+      expect(result.refundAmountCents).toBe(0);
+      expect(result.depositAction).toBe("forfeit");
+    });
+
+    it("defaults to a full 100% forfeit when noShowFeePercent is null", () => {
+      const nullNoShowFeePolicy: CancellationPolicy = {
+        depositAmountCents: BASE_DEPOSIT_CENTS,
+        freeCancellationHours: 24,
+        lateCancellationFeePercent: 50,
+        noShowFeePercent: null,
+      };
+      const cancellationTime = new Date("2026-06-20T19:00:00Z"); // at reservation time
+
+      const result = evaluateCancellationFee(
+        nullNoShowFeePolicy,
+        reservationTime,
+        cancellationTime
+      );
+
+      expect(result.feeType).toBe("noshow");
+      expect(result.feeAmountCents).toBe(BASE_DEPOSIT_CENTS);
       expect(result.refundAmountCents).toBe(0);
       expect(result.depositAction).toBe("forfeit");
     });
