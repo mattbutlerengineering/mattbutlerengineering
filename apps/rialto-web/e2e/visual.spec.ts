@@ -8,8 +8,21 @@
  */
 
 import { test, expect } from "@playwright/test";
+import { routeFrozenFonts } from "./support/frozen-fonts";
 
 /* ── Shared setup ──────────────────────────────── */
+
+// Fonts come from the repo, never from Google (#11434). Registered first, so it
+// is in place before any navigation below.
+let missingFonts: readonly string[] = [];
+
+test.beforeEach(async ({ page }) => {
+  missingFonts = await routeFrozenFonts(page);
+});
+
+test.afterEach(() => {
+  expect(missingFonts, "font requests with no frozen copy").toEqual([]);
+});
 
 test.beforeEach(async ({ page }) => {
   // Force reduced motion BEFORE navigation so animations never start
