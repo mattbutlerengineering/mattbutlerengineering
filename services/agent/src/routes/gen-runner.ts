@@ -64,6 +64,16 @@ function resultReportsUnsureSave(output: unknown): boolean {
   );
 }
 
+/** A write held for the user's confirmation: nothing ran. */
+function resultAwaitsConfirmation(output: unknown): boolean {
+  return (output as { pendingConfirmation?: unknown } | null)?.pendingConfirmation === true;
+}
+
+/** A write that found nothing to change, so wrote nothing. */
+function resultReportsUnchanged(output: unknown): boolean {
+  return (output as { unchanged?: unknown } | null)?.unchanged === true;
+}
+
 /** What an earlier step of the same write already saved, when the result reports failure. */
 function savedOfResult(output: unknown): string | undefined {
   if (!resultReportsFailure(output)) return undefined;
@@ -96,6 +106,10 @@ export type GenStreamEvent =
       readonly unsure?: true;
       /** Set with `failed` when the tool's result names what an earlier step already saved. */
       readonly saved?: string;
+      /** Set on `complete` when a write was only proposed: it awaits confirmation and did not run. */
+      readonly pending?: true;
+      /** Set on `complete` when a write ran but found nothing to change. */
+      readonly unchanged?: true;
     }
   | {
       /** A validated, client-applied onboarding patch (no server write); `patch` is `{ step, data }`. */
@@ -386,6 +400,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             ...(resultReportsFailure(event.output) ? { failed: true as const } : {}),
             ...(resultReportsUnsureSave(event.output) ? { unsure: true as const } : {}),
             ...(saved !== undefined ? { saved } : {}),
+            ...(resultAwaitsConfirmation(event.output) ? { pending: true as const } : {}),
+            ...(resultReportsUnchanged(event.output) ? { unchanged: true as const } : {}),
           });
         } else if (
           (event.type === "finish-step" || event.type === "finish") &&

@@ -110,16 +110,51 @@ function emptyOutputError(): Error & { statusCode: number } {
 const UNSURE_SAVE_MESSAGE =
   "I couldn't confirm that change was saved. It may have been saved, so check before trying again.";
 
-/** No-output error for a run whose write could not confirm its save: warn instead of inviting a retry. */
-function unsureSaveError(): Error & { statusCode: number } {
-  return toError(new Error("Generation completed with no output: unconfirmed write"));
+const SAVED_MESSAGE = "That change was saved, but I couldn't finish my reply. Don't make it again.";
+
+/** What the run's write calls reported, for a run that then fails. */
+interface WriteOutcome {
+  readonly unsure: boolean;
+  readonly partial: string | undefined;
+  readonly saved: boolean;
+  /** The confirmed write tool still awaiting its result. */
+  readonly running: string | undefined;
 }
 
-/** No-output error for a run whose later step was refused after an earlier step saved: carries what was saved. */
-function partialSaveError(saved: string): Error & { statusCode: number; saved: string } {
-  return Object.assign(toError(new Error("Generation completed with no output: partial save")), {
-    saved,
-  });
+const NO_WRITE: WriteOutcome = {
+  unsure: false,
+  partial: undefined,
+  saved: false,
+  running: undefined,
+};
+
+function trackWrite(outcome: WriteOutcome, event: GenStreamEvent, dropped: boolean): WriteOutcome {
+  // The only write proposal a route drops is the confirmed one, which is executing now.
+  if (event.type === "action_request" && dropped && GEN_WRITE_TOOLS.has(event.toolName)) {
+    return { ...outcome, running: event.toolName };
+  }
+  if (event.type !== "tool_status" || event.status !== "complete") return outcome;
+  if (!GEN_WRITE_TOOLS.has(event.tool) || event.pending) return outcome;
+  return {
+    unsure: outcome.unsure || event.unsure === true,
+    partial: event.saved ?? outcome.partial,
+    // `unchanged` still settles the running call; it just saved nothing.
+    saved: outcome.saved || (!event.failed && !event.unchanged),
+    running: outcome.running === event.tool ? undefined : outcome.running,
+  };
+}
+
+/**
+ * Copy for a failed run that wrote, or may have: it replaces every other failure
+ * line, since inviting a retry would submit the change twice (#11450).
+ */
+function writeWarning({ unsure, partial, saved, running }: WriteOutcome): string | undefined {
+  if (unsure) return UNSURE_SAVE_MESSAGE;
+  if (partial !== undefined) {
+    return `${partial} was already saved. The rest of that change wasn't made — check the timeline before trying again.`;
+  }
+  if (saved) return SAVED_MESSAGE;
+  return running === undefined ? undefined : UNSURE_SAVE_MESSAGE;
 }
 
 /**
@@ -171,11 +206,6 @@ function generationFailureMessage(
       failureMessage ??
       "This UI is too large to generate in one pass. Try fewer fields, then generate again."
     );
-  }
-  if (text.includes("unconfirmed write")) return UNSURE_SAVE_MESSAGE;
-  const saved = err instanceof Error ? (err as { saved?: unknown }).saved : undefined;
-  if (text.includes("partial save") && typeof saved === "string") {
-    return `${saved} was already saved. The rest of that change wasn't made — check the timeline before trying again.`;
   }
   if (text.includes("no output")) {
     return noOutputMessage ?? "Generation finished without a UI. Try a simpler description.";
@@ -564,8 +594,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
         const ndjsonStream = new ReadableStream({
           async start(controller) {
             let emitted = false;
-            let unsureSave = false;
-            let partialSave: string | undefined;
+            let writes = NO_WRITE;
             let sent = false;
             const lines: unknown[] = [];
             const write = (bytes: Uint8Array) => {
@@ -595,12 +624,9 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 tools,
                 async (event) => {
                   const line = serializeEvent(event);
+                  writes = trackWrite(writes, event, line === undefined);
                   if (line === undefined) return;
                   if (isVisibleGenEvent(event)) emitted = true;
-                  if (event.type === "tool_status" && event.unsure) unsureSave = true;
-                  if (event.type === "tool_status" && event.saved !== undefined) {
-                    partialSave = event.saved;
-                  }
                   markEmitted();
                   lines.push(line);
                   write(encoder.encode(JSON.stringify(line) + "\n"));
@@ -612,12 +638,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 await chargeIfUnreported("aborted");
                 return;
               }
-              if (!emitted) {
-                if (unsureSave) throw unsureSaveError();
-                throw partialSave === undefined
-                  ? emptyOutputError()
-                  : partialSaveError(partialSave);
-              }
+              if (!emitted) throw emptyOutputError();
               // Only a run that finished cleanly reaches here: errors and the
               // maxOutputTokens truncation both throw out of runner.run above.
               if (cacheKey) {
@@ -650,7 +671,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
               }
               end(
                 JSON.stringify({
-                  $genError: generationFailureMessage(err, config),
+                  $genError: writeWarning(writes) ?? generationFailureMessage(err, config),
                 }) + "\n"
               );
             } finally {

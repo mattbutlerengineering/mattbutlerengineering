@@ -937,6 +937,110 @@ describe("createGenRoute factory", () => {
       expect(response.body).not.toContain("I don't have an answer");
     });
 
+    // #11450: the run throws after a confirmed write; "try again" would submit it twice.
+    describe("a later model step throws after a write (#11450)", () => {
+      const call = {
+        type: "tool-call",
+        toolCallId: "t1",
+        toolName: "create_reservation",
+        input: { partySize: 2 },
+      };
+      const result = (output: unknown) => ({
+        type: "tool-result",
+        toolCallId: "t1",
+        toolName: "create_reservation",
+        output,
+      });
+      const failing = (statusCode: number) => ({
+        type: "error",
+        error: Object.assign(new Error("upstream detail"), { statusCode }),
+      });
+      const truncated = { type: "finish-step", finishReason: "length" };
+      const saved = result({ reservation: { id: "r1" } });
+      const unsure = result({
+        error:
+          "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
+      });
+      const half = result({ error: "No table fits.", refused: true, saved: "The arrival" });
+
+      async function reply(parts: unknown[], serializeEvent = dropConfirmedActionRequest) {
+        vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+        app = buildTestApp();
+        await app.register(
+          createGenRoute({
+            path: TEST_PATH.empty,
+            costLogLabel: "test-empty cost log",
+            rateLimit: { max: 50, timeWindow: "1 hour" },
+            schema: ChatSchema,
+            streamFormat: "ndjson",
+            maxSteps: 5,
+            failureMessage: "I couldn't finish that reply. Try again, or ask for less at once.",
+            serializeEvent,
+            getTools: async () => ({}),
+          })
+        );
+        await app.ready();
+        vi.mocked(streamText).mockReturnValueOnce({ fullStream: mockStream(parts) } as never);
+        const response = await app.inject({
+          method: "POST",
+          url: TEST_PATH.empty,
+          payload: { messages: [{ role: "user", content: "book a table for 2" }] },
+        });
+        const last = JSON.parse(response.body.trim().split("\n").at(-1)!) as { $genError?: string };
+        return last.$genError;
+      }
+
+      const SAVED = "That change was saved, but I couldn't finish my reply. Don't make it again.";
+      const UNSURE =
+        "I couldn't confirm that change was saved. It may have been saved, so check before trying again.";
+      const PARTIAL =
+        "The arrival was already saved. The rest of that change wasn't made — check the timeline before trying again.";
+
+      it.each([
+        ["saved, then busy 529", [call, saved, failing(529)], SAVED],
+        ["saved, then 429", [call, saved, failing(429)], SAVED],
+        ["saved, then 503", [call, saved, failing(503)], SAVED],
+        ["saved, then the output limit", [call, saved, truncated], SAVED],
+        [
+          "saved, then closing text and an error",
+          [call, saved, { type: "text-delta", text: "Booked." }, failing(500)],
+          SAVED,
+        ],
+        ["unconfirmed, then 503", [call, unsure, failing(503)], UNSURE],
+        ["unconfirmed, then the output limit", [call, unsure, truncated], UNSURE],
+        ["half saved, then 429", [call, half, failing(429)], PARTIAL],
+        ["still running when the model fails", [call, failing(529)], UNSURE],
+      ])("answers for the write: %s", async (_name, parts, expected) => {
+        expect(await reply(parts)).toBe(expected);
+        // The provider fallback must never replay a write.
+        expect(streamText).toHaveBeenCalledTimes(1);
+      });
+
+      it("keeps the ordinary reply when the confirmed write found nothing to change", async () => {
+        const toolName = "activate_floor_plan";
+        const parts = [
+          { ...call, toolName, input: { floorPlan: "Patio" } },
+          { ...result({ alreadyActive: true, floorPlan: "Patio", unchanged: true }), toolName },
+          failing(529),
+        ];
+        // The confirmed call's action_request is dropped, as on the real resend.
+        expect(
+          await reply(parts, (event) => (event.type === "action_request" ? undefined : event))
+        ).toMatch(/busy/i);
+      });
+
+      it.each([
+        [
+          "only proposed",
+          result({ pendingConfirmation: true, message: "Ask the user to confirm." }),
+        ],
+        ["refused", result({ error: "No table fits. Nothing was changed.", refused: true })],
+      ])("keeps the ordinary reply when the write was %s", async (_name, output) => {
+        // No action_request is dropped on an unconfirmed turn.
+        expect(await reply([call, output, failing(529)], (event) => event)).toMatch(/busy/i);
+      });
+    });
+
     it("lets a route override the no-output message (#11043)", async () => {
       app = buildTestApp();
       await app.register(

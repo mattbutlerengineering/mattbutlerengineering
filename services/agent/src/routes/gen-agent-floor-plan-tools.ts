@@ -91,7 +91,12 @@ export function createFloorPlanTools(
           const found = findPlan(data, floorPlan);
           if ("error" in found) return notExecuted(found);
           if (found.plan.isActive) {
-            return notExecuted({ alreadyActive: true, floorPlan: found.plan.name });
+            // `unchanged`: no `error` to show, but nothing was written either.
+            return notExecuted({
+              alreadyActive: true,
+              floorPlan: found.plan.name,
+              unchanged: true,
+            });
           }
           unsure = saveUnsure("list_floor_plans");
           await api.floorPlans.setActive(found.plan.id);
