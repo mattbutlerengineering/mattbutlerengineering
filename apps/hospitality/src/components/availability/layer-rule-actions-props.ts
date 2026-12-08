@@ -13,6 +13,8 @@ export interface LayerRuleActionsProps {
   /** An editor is open, or a reload is due: a save now would conflict with one of ours. */
   readonly waiting: boolean;
   readonly reasonId: string;
+  /** Section names by id, so reopening a section closure names the section (ADR-032). */
+  readonly sectionNames?: ReadonlyMap<string, string>;
   /** The rule was removed or its dates changed and saved; the drawer closes. */
   readonly onFinished: () => void;
   /** Edit special hours: focus the editor, for the whole rule or part of it when `scope` is set. */

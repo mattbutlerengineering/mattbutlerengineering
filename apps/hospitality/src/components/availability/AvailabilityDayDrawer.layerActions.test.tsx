@@ -92,7 +92,12 @@ describe("AvailabilityDayDrawer: Remove and Edit in Why this day (#7981)", () =>
   const editorInput = () => document.querySelector("fieldset input") as HTMLElement;
 
   function renderDrawer(
-    opts: { role?: "manager" | "host"; rules?: DateRule[]; today?: string } = {}
+    opts: {
+      role?: "manager" | "host";
+      rules?: DateRule[];
+      today?: string;
+      sectionNames?: ReadonlyMap<string, string>;
+    } = {}
   ) {
     const rules = opts.rules ?? [EARLY_DINNER];
     const onFinished = vi.fn();
@@ -107,6 +112,7 @@ describe("AvailabilityDayDrawer: Remove and Edit in Why this day (#7981)", () =>
             error={null}
             viewerRole={opts.role ?? "manager"}
             onClose={vi.fn()}
+            sectionNames={opts.sectionNames}
             editing={{
               venueId: "venue-1",
               state: state(rules),
@@ -303,6 +309,42 @@ describe("AvailabilityDayDrawer: Remove and Edit in Why this day (#7981)", () =>
     fireEvent.click(within(ask).getByRole("button", { name: "Reopen" }));
     await waitFor(() => expect(onFinished).toHaveBeenCalledWith(true));
     expect(reopen.mock.calls[0]?.[0]).toMatchObject({ venueId: "venue-1", ruleId: "r-party" });
+  });
+
+  const BAR_CLOSURE: DateRule = {
+    ...VENUE_CLOSURE,
+    id: "r-bar",
+    targetKind: "tables",
+    sectionId: "sec-bar",
+  };
+
+  it("names the section when it reopens a section closure (#11385, ADR-032)", () => {
+    renderDrawer({ rules: [BAR_CLOSURE], sectionNames: new Map([["sec-bar", "Bar"]]) });
+    fireEvent.click(screen.getByRole("button", { name: /Remove closure/ }));
+    const ask = screen.getByRole("dialog", { name: "Reopen the Bar?" });
+    expect(within(ask).getByRole("button", { name: "Reopen the Bar" })).toBeInTheDocument();
+  });
+
+  it("reopens one date of a range from the drawer (#11385)", async () => {
+    reopen.mockResolvedValue({ version: 8, changeId: "chg-2", notified: 0 });
+    renderDrawer({ rules: [{ ...VENUE_CLOSURE, endsOn: "2026-11-01" }] });
+    fireEvent.click(screen.getByRole("button", { name: /Remove closure/ }));
+    const ask = screen.getByRole("dialog", { name: /^Reopen/ });
+    fireEvent.click(within(ask).getByRole("combobox", { name: "What to reopen" }));
+    fireEvent.click(screen.getByRole("option", { name: "Sat, Oct 31" }));
+    fireEvent.click(within(ask).getByRole("button", { name: "Reopen" }));
+    await waitFor(() => expect(reopen).toHaveBeenCalled());
+    expect(reopen.mock.calls[0]?.[0]).toMatchObject({ ruleId: "r-venue", date: "2026-10-31" });
+  });
+
+  it.each([
+    ["a one-date closure", VENUE_CLOSURE],
+    ["a repeating closure", WEEKLY_CLOSURE],
+  ])("offers no date to pick on %s (#11385)", (_name, rule) => {
+    renderDrawer({ rules: [rule], today: "2026-10-20" });
+    fireEvent.click(screen.getByRole("button", { name: /Remove closure/ }));
+    const ask = screen.getByRole("dialog", { name: /^Reopen/ });
+    expect(within(ask).queryByRole("combobox")).toBeNull();
   });
 
   it("leaves the drawer open when the reopen is cancelled", () => {
