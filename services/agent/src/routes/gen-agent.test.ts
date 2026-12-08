@@ -210,6 +210,7 @@ describe("POST /api/gen/agent", () => {
       "list_tonight_changes",
       "list_upcoming_changes",
       "list_waitlist",
+      "load_tools",
       "lookup_reservation",
       "mark_no_show",
       "modify_reservation",

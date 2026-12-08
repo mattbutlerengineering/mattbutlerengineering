@@ -15,6 +15,7 @@ import {
 } from "./gen-stream.js";
 import { genFallbackProvider, type GenProviderId } from "./gen-provider.js";
 import { createSanitizedStream } from "@mbe/agent-core";
+import { logGenRequestSize } from "./gen-request-size.js";
 import { createGenRunner, genRunnerSystemPrompt, GEN_WRITE_TOOLS } from "./gen-runner.js";
 import { conversationIdFromBody, venueIdOf, withGenRunSpan } from "./gen-telemetry.js";
 import {
@@ -27,7 +28,12 @@ import {
   trackGenSpend,
 } from "../services/gen-spend-ceiling.js";
 import { genSpecCacheKey, getCachedSpec, putCachedSpec } from "../services/gen-spec-cache.js";
-import type { GenToolMap, GenStreamEvent, GenRunnerConfig } from "./gen-runner.js";
+import type {
+  ActiveToolSelector,
+  GenToolMap,
+  GenStreamEvent,
+  GenRunnerConfig,
+} from "./gen-runner.js";
 
 // Memoize catalog prompt at module load — avoid re-generating per request
 const SYSTEM_PROMPT = catalog.prompt();
@@ -41,6 +47,8 @@ export interface GenRouteConfig<TSchema extends z.ZodType> {
   /** "text" → text/plain passthrough; "ndjson" → application/x-ndjson line framing */
   readonly streamFormat: "text" | "ndjson";
   readonly maxSteps: number;
+  /** Per-request tool scoping (see GenRunnerConfig.getActiveTools). */
+  readonly getActiveTools?: (parsed: z.infer<TSchema>) => ActiveToolSelector;
   /** Overrides the catalog prompt (default: catalog.prompt()). */
   readonly systemPrompt?: string;
   /**
@@ -461,6 +469,17 @@ export function createGenRoute<TSchema extends z.ZodType>(
         });
 
         const tools = await getTools(request, parsed);
+        const getActiveTools = config.getActiveTools?.(parsed);
+        if (getActiveTools) {
+          // Chars sent on step 1, so growth shows in the logs beside the cost line (#11378).
+          await logGenRequestSize(
+            request.log,
+            costLogLabel,
+            systemPrompt,
+            tools,
+            getActiveTools([])
+          );
+        }
         // A run that errors before onFinish still consumed tokens: charge the worst case.
         let usageReported = false;
         const chargeIfUnreported = async (finishReason = "error") => {
@@ -494,6 +513,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
             maxOutputTokens: GEN_MAX_OUTPUT_TOKENS,
             telemetryFunctionId: costLogLabel,
             maxSteps,
+            ...(getActiveTools ? { getActiveTools } : {}),
             toolChoice: config.toolChoice,
             failOnToolError: config.failOnToolError,
             onFinish: async ({ usage, providerMetadata, finishReason }) => {

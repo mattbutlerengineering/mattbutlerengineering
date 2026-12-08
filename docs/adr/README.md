@@ -56,6 +56,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-048](ADR-048-breadcrumb-labels-match-sidebar-and-page-titles.md)             | Breadcrumb Labels Match the Sidebar and the Page Title                                           | active                        | 2026-11-30 |
 | [ADR-049](ADR-049-hospitality-pages-share-one-body-state-and-overlay-pattern.md)  | Hospitality Pages Share One Body, State and Overlay Pattern                                      | active                        | 2026-12-01 |
 | [ADR-050](ADR-050-hospitality-styles-use-tokens-for-every-scale.md)               | Hospitality Styles Use Tokens for Every Scale                                                    | active                        | 2026-12-01 |
+| [ADR-051](ADR-051-chat-tools-load-by-group-and-request-size-is-budgeted.md)       | Chat Tools Load by Group and Request Size Is Budgeted                                            | active                        | 2026-12-08 |
 
 ## Format
 

@@ -133,6 +133,12 @@ export interface GenFinishPayload {
   readonly finishReason?: string;
 }
 
+export type ActiveToolSelector = (
+  steps: ReadonlyArray<{
+    readonly toolCalls: ReadonlyArray<{ readonly toolName: string; readonly input?: unknown }>;
+  }>
+) => readonly string[];
+
 export interface GenRunnerConfig {
   readonly systemPrompt: string;
   /** Vendor that serves `modelId`. Omit for Anthropic. */
@@ -141,6 +147,8 @@ export interface GenRunnerConfig {
   /** Output-token ceiling per model call; hitting it fails the run (never a partial result). */
   readonly maxOutputTokens: number;
   readonly maxSteps: number;
+  /** Tool names to offer on the step after `steps`; every tool when unset. */
+  readonly getActiveTools?: ActiveToolSelector;
   readonly onFinish?: (payload: GenFinishPayload) => Promise<void>;
   /**
    * Forces a specific tool call (e.g. `{ type: "tool", toolName: "render_component" }`)
@@ -257,14 +265,17 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         prepareStep:
           config.maxSteps > 1 && !config.toolChoice
             ? ({ stepNumber, steps }) => {
+                // #11378: only the tools this run needs are sent, when the route scopes them.
+                const active = config.getActiveTools?.(steps);
+                const scoped = active ? { activeTools: [...active] } : undefined;
                 if (stepNumber !== config.maxSteps - 1 || steps.some(stepShowedOutput)) {
-                  return undefined;
+                  return scoped;
                 }
                 // Only proposals stay on offer: the model may still propose a write on
                 // this step or answer in text, but cannot spend it on reads or panels.
-                const proposalTools = Object.keys(tools).filter(isProposalTool);
+                const proposalTools = (active ?? Object.keys(tools)).filter(isProposalTool);
                 return proposalTools.length > 0
-                  ? { activeTools: proposalTools }
+                  ? { activeTools: [...proposalTools] }
                   : { toolChoice: "none" as const };
               }
             : undefined,
@@ -392,6 +403,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
               ...card,
             });
           }
+          if (event.toolName === "load_tools") continue;
           const saved = savedOfResult(event.output);
           await onEvent({
             type: "tool_status",
@@ -582,6 +594,8 @@ async function handleToolCall(
     });
     return false;
   }
+
+  if (toolName === "load_tools") return false;
 
   // Read/status tools emit running status
   await onEvent({ type: "tool_status", tool: toolName, status: "running" });
