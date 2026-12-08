@@ -1,36 +1,17 @@
 import { StrictMode } from "react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, DateRule } from "@mbe/types";
 
-vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
-vi.mock("../../hooks/useSectionNames.js", () => ({ useSectionNames: () => new Map() }));
-vi.mock("../../hooks/useAvailability.js", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  useSaveAvailabilityConfig: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn() }),
-}));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useClosureSummaries: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
-  useClosureCallList: () => ({ data: [], isLoading: false, error: null }),
-  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useReopenClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useClosureImpact: () => ({ data: undefined, isLoading: true, error: null, refetch: vi.fn() }),
-  useClosureImpacts: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
-  useCreateClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCreateClosures: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  usePreviewClosureImpact: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }) }));
-vi.mock("./AvailabilityGuestPreview.js", () => ({ AvailabilityGuestPreview: () => null }));
-vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
 
+import { apiWrapper, renderWithApi, resetFakeApi } from "./closure-api-test-helpers.js";
 import { isEditorOpen } from "./editor-open.js";
 import { SpecialHoursEditDrawer } from "./SpecialHoursEditDrawer.js";
 import {
@@ -44,6 +25,7 @@ describe("SpecialHoursEditDrawer", () => {
   beforeAll(() => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
   });
+  beforeEach(resetFakeApi);
 
   it("makes Copy wait as soon as its editor is open, like the calendar's drawer", () => {
     const state: AvailabilityConfigState = {
@@ -51,20 +33,16 @@ describe("SpecialHoursEditDrawer", () => {
       version: 4,
       source: "rows",
     };
-    render(
-      <ToastProvider>
-        <main>
-          <SpecialHoursEditDrawer
-            venueId="venue-1"
-            state={state}
-            timezone={FIXTURE_TIMEZONE}
-            today="2026-10-28"
-            date={FIXTURE_DATE}
-            onStale={vi.fn()}
-            onClose={vi.fn()}
-          />
-        </main>
-      </ToastProvider>
+    renderWithApi(
+      <SpecialHoursEditDrawer
+        venueId="venue-1"
+        state={state}
+        timezone={FIXTURE_TIMEZONE}
+        today="2026-10-28"
+        date={FIXTURE_DATE}
+        onStale={vi.fn()}
+        onClose={vi.fn()}
+      />
     );
     const copy = () => screen.getByRole("button", { name: "Copy hours…" });
     expect(copy()).not.toHaveAttribute("aria-disabled");
@@ -95,7 +73,8 @@ describe("SpecialHoursEditDrawer", () => {
             />
           </main>
         </ToastProvider>
-      </StrictMode>
+      </StrictMode>,
+      { wrapper: apiWrapper() }
     );
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy hours…" })).toHaveAttribute(
@@ -122,21 +101,17 @@ describe("SpecialHoursEditDrawer", () => {
       version: 4,
       source: "rows",
     };
-    render(
-      <ToastProvider>
-        <main>
-          <SpecialHoursEditDrawer
-            venueId="venue-1"
-            state={state}
-            timezone={FIXTURE_TIMEZONE}
-            today="2026-10-28"
-            date={FIXTURE_DATE}
-            sectionNames={new Map([["sec-bar", "Bar"]])}
-            onStale={vi.fn()}
-            onClose={vi.fn()}
-          />
-        </main>
-      </ToastProvider>
+    renderWithApi(
+      <SpecialHoursEditDrawer
+        venueId="venue-1"
+        state={state}
+        timezone={FIXTURE_TIMEZONE}
+        today="2026-10-28"
+        date={FIXTURE_DATE}
+        sectionNames={new Map([["sec-bar", "Bar"]])}
+        onStale={vi.fn()}
+        onClose={vi.fn()}
+      />
     );
     expect(screen.getByText("Bar closed")).toBeInTheDocument();
   });
@@ -172,7 +147,7 @@ describe("SpecialHoursEditDrawer", () => {
         ],
         { initialEntries: ["/availability", "/availability/special-dates"], initialIndex: 1 }
       );
-      render(<RouterProvider router={router} />);
+      render(<RouterProvider router={router} />, { wrapper: apiWrapper() });
       return router;
     }
 

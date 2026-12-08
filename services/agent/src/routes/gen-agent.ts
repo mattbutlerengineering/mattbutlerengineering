@@ -1,3 +1,5 @@
+import type { ToolSet } from "ai";
+import { activeToolNames, createLoadToolsTool, LOAD_TOOLS } from "./gen-agent-tool-groups.js";
 /// <reference types="@fastify/rate-limit" />
 // eslint-disable-next-line no-restricted-imports -- agent tools call reservation API on behalf of authenticated user
 import { createApiClient } from "@mbe/api-client";
@@ -10,6 +12,7 @@ import {
   type AgentPromptContext,
 } from "./gen-agent-prompt.js";
 import { createAgentTools } from "./gen-agent-tools.js";
+import { createConfirmedRuns } from "./gen-confirmed-runs.js";
 import { createGenRoute } from "./gen-route-factory.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 
@@ -90,7 +93,7 @@ const GenAgentBodySchema = z.object({
    */
   actionConfirm: z
     .object({
-      actionId: z.string(),
+      actionId: z.string().max(128),
       toolName: z.enum(GEN_WRITE_TOOL_NAMES),
       toolInput: z.record(z.string(), z.unknown()),
     })
@@ -99,7 +102,9 @@ const GenAgentBodySchema = z.object({
 
 /** The chat's system prompt: assistant guidance plus the component list only. */
 export function genAgentSystemPrompt(
-  parsed: Pick<AgentPromptContext, "venueId" | "timeZone" | "page" | "focus" | "focusDate">,
+  parsed: Pick<AgentPromptContext, "venueId" | "timeZone" | "page" | "focus" | "focusDate"> & {
+    readonly actionConfirm?: { readonly toolName: string } | undefined;
+  },
   catalogPrompt: string
 ): string {
   return buildAgentSystemPrompt({
@@ -108,10 +113,18 @@ export function genAgentSystemPrompt(
     page: parsed.page,
     focus: parsed.focus,
     focusDate: parsed.focusDate,
+    confirmedTool: parsed.actionConfirm?.toolName,
     now: new Date(),
     catalogPrompt: chatComponentReference(catalogPrompt),
   });
 }
+
+/** The chat's tool set: every domain tool plus load_tools (chat only, not MCP). */
+export function genAgentTools(tools: ToolSet): ToolSet {
+  return { ...tools, [LOAD_TOOLS]: createLoadToolsTool() };
+}
+
+const confirmedRuns = createConfirmedRuns();
 
 export const genAgentRoutes = createGenRoute({
   path: "/api/gen/agent",
@@ -122,12 +135,15 @@ export const genAgentRoutes = createGenRoute({
   },
   schema: GenAgentBodySchema,
   streamFormat: "ndjson",
-  maxSteps: 5,
+  // One more than before, for a load_tools step (#11378).
+  maxSteps: 6,
   // Chat answers in prose, not a generated UI: the factory default ("no UI
   // produced") reads like onboarding/form-fill copy here (#11043).
   noOutputMessage: "I don't have an answer for that yet. Try asking again or rephrasing.",
   failureMessage: "I couldn't finish that reply. Try again, or ask for less at once.",
   getSystemPrompt: genAgentSystemPrompt,
+  getActiveTools: (parsed) => (steps) =>
+    activeToolNames({ page: parsed.page, confirmedTool: parsed.actionConfirm?.toolName }, steps),
   toMessages: (parsed) =>
     parsed.actionConfirm
       ? [
@@ -155,12 +171,20 @@ export const genAgentRoutes = createGenRoute({
       baseUrl: agentApiOrigin(process.env.API_BASE_URL),
       getAccessToken: () => token,
     });
-    return createAgentTools(request.log, api, {
-      confirmedAction: parsed.actionConfirm,
+    const confirmed = parsed.actionConfirm;
+    const tools = createAgentTools(request.log, api, {
+      confirmedAction: confirmed,
+      // A resent Confirm must not write twice (#11494).
+      runOnce:
+        confirmed &&
+        confirmedRuns(
+          JSON.stringify([request.user?.id, parsed.venueId, confirmed.toolName, confirmed.actionId])
+        ),
       venueId: parsed.venueId,
       timeZone: parsed.timeZone,
       locale: parsed.locale,
       floorPlanId: parsed.focus?.kind === "floorPlan" ? parsed.focus.id : undefined,
     });
+    return genAgentTools(tools);
   },
 });

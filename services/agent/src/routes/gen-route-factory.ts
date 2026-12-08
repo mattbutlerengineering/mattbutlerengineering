@@ -15,6 +15,7 @@ import {
 } from "./gen-stream.js";
 import { genFallbackProvider, type GenProviderId } from "./gen-provider.js";
 import { createSanitizedStream } from "@mbe/agent-core";
+import { logGenRequestSize } from "./gen-request-size.js";
 import { createGenRunner, genRunnerSystemPrompt, GEN_WRITE_TOOLS } from "./gen-runner.js";
 import { conversationIdFromBody, venueIdOf, withGenRunSpan } from "./gen-telemetry.js";
 import {
@@ -27,7 +28,13 @@ import {
   trackGenSpend,
 } from "../services/gen-spend-ceiling.js";
 import { genSpecCacheKey, getCachedSpec, putCachedSpec } from "../services/gen-spec-cache.js";
-import type { GenToolMap, GenStreamEvent, GenRunnerConfig } from "./gen-runner.js";
+import type {
+  ActiveToolSelector,
+  GenToolMap,
+  GenStreamEvent,
+  GenRunnerConfig,
+} from "./gen-runner.js";
+import type { SavedSteps } from "./gen-tool-support.js";
 
 // Memoize catalog prompt at module load — avoid re-generating per request
 const SYSTEM_PROMPT = catalog.prompt();
@@ -41,6 +48,8 @@ export interface GenRouteConfig<TSchema extends z.ZodType> {
   /** "text" → text/plain passthrough; "ndjson" → application/x-ndjson line framing */
   readonly streamFormat: "text" | "ndjson";
   readonly maxSteps: number;
+  /** Per-request tool scoping (see GenRunnerConfig.getActiveTools). */
+  readonly getActiveTools?: (parsed: z.infer<TSchema>) => ActiveToolSelector;
   /** Overrides the catalog prompt (default: catalog.prompt()). */
   readonly systemPrompt?: string;
   /**
@@ -114,6 +123,8 @@ function emptyOutputError(): Error & { statusCode: number } {
 interface GenFailure {
   readonly $genError: string;
   readonly code: "unsureSave" | "partialSave" | "saved" | "noOutput" | "busy" | "failed";
+  /** With `partialSave`: what was saved, so the client can name it (#11470). */
+  readonly steps?: SavedSteps;
 }
 
 const UNSURE_SAVE: GenFailure = {
@@ -130,7 +141,7 @@ const SAVED: GenFailure = {
 /** What the run's write calls reported, for a run that then fails. */
 interface WriteOutcome {
   readonly unsure: boolean;
-  readonly partial: string | undefined;
+  readonly partial: { readonly text: string; readonly steps?: SavedSteps } | undefined;
   readonly saved: boolean;
   /** The confirmed write tool still awaiting its result. */
   readonly running: string | undefined;
@@ -152,7 +163,8 @@ function trackWrite(outcome: WriteOutcome, event: GenStreamEvent, dropped: boole
   if (!GEN_WRITE_TOOLS.has(event.tool) || event.pending) return outcome;
   return {
     unsure: outcome.unsure || event.unsure === true,
-    partial: event.saved ?? outcome.partial,
+    partial:
+      event.saved === undefined ? outcome.partial : { text: event.saved, steps: event.savedSteps },
     // `unchanged` still settles the running call; it just saved nothing.
     saved: outcome.saved || (!event.failed && !event.unchanged),
     running: outcome.running === event.tool ? undefined : outcome.running,
@@ -167,8 +179,9 @@ function writeWarning({ unsure, partial, saved, running }: WriteOutcome): GenFai
   if (unsure) return UNSURE_SAVE;
   if (partial !== undefined) {
     return {
-      $genError: `${partial} was already saved. The rest of that change wasn't made — check the timeline before trying again.`,
+      $genError: `${partial.text} was already saved. The rest of that change wasn't made — check the timeline before trying again.`,
       code: "partialSave",
+      steps: partial.steps,
     };
   }
   if (saved) return SAVED;
@@ -462,6 +475,17 @@ export function createGenRoute<TSchema extends z.ZodType>(
         });
 
         const tools = await getTools(request, parsed);
+        const getActiveTools = config.getActiveTools?.(parsed);
+        if (getActiveTools) {
+          // Chars sent on step 1, so growth shows in the logs beside the cost line (#11378).
+          await logGenRequestSize(
+            request.log,
+            costLogLabel,
+            systemPrompt,
+            tools,
+            getActiveTools([])
+          );
+        }
         // A run that errors before onFinish still consumed tokens: charge the worst case.
         let usageReported = false;
         const chargeIfUnreported = async (finishReason = "error") => {
@@ -495,6 +519,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
             maxOutputTokens: GEN_MAX_OUTPUT_TOKENS,
             telemetryFunctionId: costLogLabel,
             maxSteps,
+            ...(getActiveTools ? { getActiveTools } : {}),
             toolChoice: config.toolChoice,
             failOnToolError: config.failOnToolError,
             onFinish: async ({ usage, providerMetadata, finishReason }) => {

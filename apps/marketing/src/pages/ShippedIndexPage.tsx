@@ -4,6 +4,7 @@ import { SHIPPED_FEATURES } from "../data/shipped-features.js";
 import type { ShippedFeature } from "../data/shipped-features.js";
 import { latestShippedVideo } from "../data/shipped-videos.js";
 import { ShippedVideo } from "../components/ShippedVideo.js";
+import { FactoryFloor } from "../components/factory/FactoryFloor.js";
 import snapshot from "../data/shipped-features.json";
 import { formatDate, formatWallClock } from "../utils/formatters.js";
 import styles from "./ShippedIndexPage.module.css";
@@ -55,6 +56,8 @@ export function ShippedIndexPage() {
       <Text className={styles.asOf}>
         Live marks features with a page you can open; internal tooling has no badge.
       </Text>
+
+      <FactoryFloor />
 
       {latestVideo !== undefined && (
         <section className={styles.latest}>

@@ -65,6 +65,14 @@ export interface BookingFlowData {
    * days from `venueConfig.operatingHours` (#9949).
    */
   closedDatesLoaded: boolean;
+  /**
+   * The last date (YYYY-MM-DD) the closed-dates feed has confirmed, inclusive
+   * — null until a fetch succeeds. The feed's own lookahead is capped
+   * (`CLOSED_DATES_LOOKAHEAD_DAYS`), so a venue whose booking window reaches
+   * further has dates past this the feed never saw; `DatePartySelector` still
+   * falls back to the weekly schedule for those (#11476).
+   */
+  closedDatesCoverageEnd: string | null;
   /** Online booking is paused venue-wide; from the latest listing. */
   bookingPaused: BookingPaused | null;
   closedMidBooking: ClosedMidBooking | null;
@@ -124,7 +132,7 @@ type BookingFlowAction =
   | { type: "SET_SLOTS"; listing: SlotListing }
   | { type: "CLOSED_MID_BOOKING"; message: string }
   | { type: "CLOSED_DATES_REQUESTED" }
-  | { type: "SET_CLOSED_DATES"; closures: Record<string, string> }
+  | { type: "SET_CLOSED_DATES"; closures: Record<string, string>; through: string }
   | { type: "SET_SLOTS_ERROR"; error: string }
   | { type: "HOLD_START"; slot: TimeSlot }
   | { type: "HOLD_SUCCESS"; hold: ReservationHold; slot: TimeSlot }
@@ -153,6 +161,7 @@ const INITIAL_DATA: BookingFlowData = {
   slotsError: null,
   closures: {},
   closedDatesLoaded: false,
+  closedDatesCoverageEnd: null,
   bookingPaused: null,
   closedMidBooking: null,
   hold: null,
@@ -289,7 +298,10 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
 
     case "CLOSED_DATES_REQUESTED":
       // A new (wider) window is loading: the weekly fallback covers it until it lands.
-      return { ...state, data: { ...state.data, closedDatesLoaded: false } };
+      return {
+        ...state,
+        data: { ...state.data, closedDatesLoaded: false, closedDatesCoverageEnd: null },
+      };
 
     case "SET_CLOSED_DATES":
       // What a listing already learned about a date wins over the upfront list.
@@ -299,6 +311,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           ...state.data,
           closures: { ...action.closures, ...state.data.closures },
           closedDatesLoaded: true,
+          closedDatesCoverageEnd: action.through,
         },
       };
 
@@ -431,6 +444,7 @@ function reducer(state: BookingFlowState, action: BookingFlowAction): BookingFlo
           venueConfigSettled: state.data.venueConfigSettled,
           closures: state.data.closures,
           closedDatesLoaded: state.data.closedDatesLoaded,
+          closedDatesCoverageEnd: state.data.closedDatesCoverageEnd,
         },
       };
 
@@ -688,6 +702,7 @@ export function useBookingFlow({
         dispatch({
           type: "SET_CLOSED_DATES",
           closures: Object.fromEntries(dates.map(({ date, closure }) => [date, closure.message])),
+          through: to,
         });
       })
       .catch(() => undefined);

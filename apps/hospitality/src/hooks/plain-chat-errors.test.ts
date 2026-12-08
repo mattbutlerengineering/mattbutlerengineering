@@ -145,6 +145,46 @@ describe("plainChatErrors", () => {
     expect(expected).not.toBe(enUS.chat.errors.agent[code as keyof typeof enUS.chat.errors.agent]);
   });
 
+  // #11470: the line names what was saved, from the step data.
+  const halfSaved = (steps: unknown) => Object.assign(agentError("partialSave"), { steps });
+
+  it.each(["es-MX", "fr-CA"])("names each saved step in %s", async (locale) => {
+    const catalog = (locale === "es-MX" ? esMX : frCA).chat.errors.agent;
+    const message = async (steps: unknown) =>
+      (await failureOf(halfSaved(steps), ASK, locale)).message;
+
+    expect(await message({ confirmed: true })).toBe(catalog.partialSaveConfirmed);
+    expect(await message({ table: "T4" })).toBe(
+      catalog.partialSaveMoved.replace("{{table}}", "T4")
+    );
+    expect(await message({ confirmed: true, table: "T4" })).toBe(
+      catalog.partialSaveConfirmedMoved.replace("{{table}}", "T4")
+    );
+  });
+
+  // #11483: the table label is usually the full name, so the line adds no noun.
+  it.each([
+    ["en-US", enUS, "Table 1", /table table/i],
+    ["es-MX", esMX, "Mesa 1", /mesa mesa/i],
+    ["fr-CA", frCA, "Table 1", /table table/i],
+  ])("does not double the table noun in %s", (_locale, catalog, name, doubled) => {
+    const { partialSaveMoved, partialSaveConfirmedMoved } = catalog.chat.errors.agent;
+
+    for (const line of [partialSaveMoved, partialSaveConfirmedMoved]) {
+      expect(line.replace("{{table}}", name)).toContain(name);
+      expect(line.replace("{{table}}", name)).not.toMatch(doubled);
+    }
+  });
+
+  it.each([undefined, null, "T4", {}, { confirmed: "yes", table: 4 }, { table: "" }])(
+    "falls back to the unnamed partial-save line for steps %j",
+    async (steps) => {
+      const error = await failureOf(halfSaved(steps), ASK, "es-MX");
+
+      expect(error.message).toBe(esMX.chat.errors.agent.partialSave);
+    }
+  );
+
   it.each(["en-US", "en-GB"])("keeps the agent's own words in %s", async (locale) => {
     const original = agentError("partialSave");
 

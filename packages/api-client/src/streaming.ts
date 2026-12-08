@@ -40,7 +40,7 @@ export class StreamRequestError extends Error {
 }
 
 // A line, or undefined if blank/malformed. `$genError` throws a `GenStreamError`
-// carrying the line's `code`, for a caller that words the failure itself.
+// carrying the line's `code` and `steps`, for a caller that words the failure itself.
 function parseLine(line: string): unknown {
   let parsed: unknown;
   try {
@@ -48,18 +48,38 @@ function parseLine(line: string): unknown {
   } catch {
     return undefined;
   }
-  const { $genError: message, code } = (parsed ?? {}) as { $genError?: unknown; code?: unknown };
+  const {
+    $genError: message,
+    code,
+    steps,
+  } = (parsed ?? {}) as { $genError?: unknown; code?: unknown; steps?: unknown };
   if (typeof message === "string" && message) {
     throw Object.assign(new Error(message), {
       name: "GenStreamError",
       ...(typeof code === "string" ? { code } : {}),
+      ...(steps !== undefined ? { steps } : {}),
     });
   }
   return parsed;
 }
 
+/** The server writes a blank line every 10 s, so this much silence means the request is dead. */
+const IDLE_TIMEOUT_MS = 45_000;
+/** For a run that keeps the connection warm but never ends. */
+const MAX_STREAM_MS = 5 * 60_000;
+
+function timeoutError(): Error {
+  return Object.assign(
+    new Error(
+      "The reply took too long and was stopped. Check anything it was changing, then try again."
+    ),
+    { name: "StreamTimeoutError" }
+  );
+}
+
 /**
  * Stream NDJSON from a POST endpoint, yielding one parsed object per line.
+ * Throws a `StreamTimeoutError` rather than wait on a request that never settles.
  *
  * Callers are responsible for:
  * - Building the request body
@@ -74,6 +94,33 @@ function parseLine(line: string): unknown {
  * ```
  */
 export async function* streamNDJSON<T>(config: StreamConfig): AsyncGenerator<T> {
+  const timeout = new AbortController();
+  const expire = () => timeout.abort(timeoutError());
+  const total = setTimeout(expire, MAX_STREAM_MS);
+  let idle = setTimeout(expire, IDLE_TIMEOUT_MS);
+  const heard = () => {
+    clearTimeout(idle);
+    idle = setTimeout(expire, IDLE_TIMEOUT_MS);
+  };
+  const signal = config.signal ? AbortSignal.any([config.signal, timeout.signal]) : timeout.signal;
+  try {
+    yield* readNDJSON<T>(config, signal, heard);
+  } catch (error) {
+    // Some browsers reject an aborted fetch with their own AbortError, which reads as a stop.
+    if (timeout.signal.aborted && !config.signal?.aborted) throw timeout.signal.reason;
+    throw error;
+  } finally {
+    clearTimeout(total);
+    clearTimeout(idle);
+  }
+}
+
+/** `heard` is called each time the server sends something. */
+async function* readNDJSON<T>(
+  config: StreamConfig,
+  signal: AbortSignal,
+  heard: () => void
+): AsyncGenerator<T> {
   const response = await fetch(config.url, {
     method: "POST",
     headers: {
@@ -81,8 +128,9 @@ export async function* streamNDJSON<T>(config: StreamConfig): AsyncGenerator<T> 
       ...config.headers,
     },
     body: JSON.stringify(config.body),
-    signal: config.signal,
+    signal,
   });
+  heard();
 
   if (!response.ok) {
     let detail = response.statusText || `HTTP ${response.status}`;
@@ -113,6 +161,7 @@ export async function* streamNDJSON<T>(config: StreamConfig): AsyncGenerator<T> 
   try {
     while (true) {
       const { done, value } = await reader.read();
+      heard();
 
       if (done) {
         break;

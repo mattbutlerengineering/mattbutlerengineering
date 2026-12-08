@@ -13,6 +13,7 @@ import { describeFields, type ProposalContext } from "./gen-field-descriptors.js
 import type { DescribeProposal } from "./gen-proposal-context.js";
 import { describeReadResult } from "./gen-read-cards.js";
 import { genTelemetryOptions } from "./gen-telemetry.js";
+import type { SavedSteps } from "./gen-tool-support.js";
 import {
   createComponentCallScrubber,
   createRestatementFilter,
@@ -45,7 +46,7 @@ async function proposalContextOf(
 }
 
 /** A tool result shaped `{ error: string }`: the tool caught a failure and handed it to the model. */
-function resultReportsFailure(output: unknown): boolean {
+export function resultReportsFailure(output: unknown): boolean {
   return (
     typeof output === "object" &&
     output !== null &&
@@ -57,7 +58,7 @@ function resultReportsFailure(output: unknown): boolean {
  * The write tool could not confirm its save ("Couldn't confirm..." copy, alone or after what an
  * earlier step of the same write saved): the change may have gone through.
  */
-function resultReportsUnsureSave(output: unknown): boolean {
+export function resultReportsUnsureSave(output: unknown): boolean {
   if (!resultReportsFailure(output)) return false;
   const { error } = output as { error: string };
   return (
@@ -76,10 +77,17 @@ function resultReportsUnchanged(output: unknown): boolean {
 }
 
 /** What an earlier step of the same write already saved, when the result reports failure. */
-function savedOfResult(output: unknown): string | undefined {
+export function savedOfResult(output: unknown): string | undefined {
   if (!resultReportsFailure(output)) return undefined;
   const { saved } = output as { saved?: unknown };
   return typeof saved === "string" ? saved : undefined;
+}
+
+/** The same steps as data, when the tool sent them. */
+function savedStepsOfResult(output: unknown): SavedSteps | undefined {
+  if (savedOfResult(output) === undefined) return undefined;
+  const { savedSteps } = output as { savedSteps?: unknown };
+  return typeof savedSteps === "object" && savedSteps !== null ? savedSteps : undefined;
 }
 
 /** The per-field errors a write tool's gate returned for invalid edited input, if any. */
@@ -108,6 +116,8 @@ export type GenStreamEvent =
       readonly unsure?: true;
       /** Set with `failed` when the tool's result names what an earlier step already saved. */
       readonly saved?: string;
+      /** `saved` as data, for a client that words the steps itself. */
+      readonly savedSteps?: SavedSteps;
       /** Set on `complete` when a write was only proposed: it awaits confirmation and did not run. */
       readonly pending?: true;
       /** Set on `complete` when a write ran but found nothing to change. */
@@ -135,6 +145,12 @@ export interface GenFinishPayload {
   readonly finishReason?: string;
 }
 
+export type ActiveToolSelector = (
+  steps: ReadonlyArray<{
+    readonly toolCalls: ReadonlyArray<{ readonly toolName: string; readonly input?: unknown }>;
+  }>
+) => readonly string[];
+
 export interface GenRunnerConfig {
   readonly systemPrompt: string;
   /** Vendor that serves `modelId`. Omit for Anthropic. */
@@ -143,6 +159,8 @@ export interface GenRunnerConfig {
   /** Output-token ceiling per model call; hitting it fails the run (never a partial result). */
   readonly maxOutputTokens: number;
   readonly maxSteps: number;
+  /** Tool names to offer on the step after `steps`; every tool when unset. */
+  readonly getActiveTools?: ActiveToolSelector;
   readonly onFinish?: (payload: GenFinishPayload) => Promise<void>;
   /**
    * Forces a specific tool call (e.g. `{ type: "tool", toolName: "render_component" }`)
@@ -259,14 +277,17 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
         prepareStep:
           config.maxSteps > 1 && !config.toolChoice
             ? ({ stepNumber, steps }) => {
+                // #11378: only the tools this run needs are sent, when the route scopes them.
+                const active = config.getActiveTools?.(steps);
+                const scoped = active ? { activeTools: [...active] } : undefined;
                 if (stepNumber !== config.maxSteps - 1 || steps.some(stepShowedOutput)) {
-                  return undefined;
+                  return scoped;
                 }
                 // Only proposals stay on offer: the model may still propose a write on
                 // this step or answer in text, but cannot spend it on reads or panels.
-                const proposalTools = Object.keys(tools).filter(isProposalTool);
+                const proposalTools = (active ?? Object.keys(tools)).filter(isProposalTool);
                 return proposalTools.length > 0
-                  ? { activeTools: proposalTools }
+                  ? { activeTools: [...proposalTools] }
                   : { toolChoice: "none" as const };
               }
             : undefined,
@@ -403,7 +424,9 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
               ...card,
             });
           }
+          if (event.toolName === "load_tools") continue;
           const saved = savedOfResult(event.output);
+          const savedSteps = savedStepsOfResult(event.output);
           await onEvent({
             type: "tool_status",
             tool: event.toolName,
@@ -411,6 +434,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             ...(resultReportsFailure(event.output) ? { failed: true as const } : {}),
             ...(resultReportsUnsureSave(event.output) ? { unsure: true as const } : {}),
             ...(saved !== undefined ? { saved } : {}),
+            ...(savedSteps ? { savedSteps } : {}),
             ...(resultAwaitsConfirmation(event.output) ? { pending: true as const } : {}),
             ...(resultReportsUnchanged(event.output) ? { unchanged: true as const } : {}),
           });
@@ -597,6 +621,8 @@ async function handleToolCall(
     });
     return false;
   }
+
+  if (toolName === "load_tools") return false;
 
   // Read/status tools emit running status
   await onEvent({ type: "tool_status", tool: toolName, status: "running" });

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { ChatPanel } from "./ChatPanel";
 import type { ChatStreamFn } from "./useChatStream.js";
 
@@ -111,5 +111,78 @@ describe("ChatPanel log scrolling (#11440)", () => {
     userScrollsTo(0);
     await user.type(input, "And tomorrow?{Enter}");
     expect(box.scrollTop).toBe(800);
+  });
+});
+
+const BAR = { type: "action_request", actionId: "b1", toolName: "seat", toolInput: {} };
+const CARD = { ...BAR, fields: [{ field: "table", kind: "text", label: "Table", value: "4" }] };
+
+describe("ChatPanel log scrolling follow-ups (#11468)", () => {
+  it("stays put after an upward scroll that ends close to the bottom", async () => {
+    const { box, text, userScrollsTo } = await startReply();
+    userScrollsTo(790);
+    box.scrollHeight = 1400;
+    await text("Ines at 7. ");
+    expect(box.scrollTop).toBe(790);
+  });
+
+  // The browser moves the log up by itself when its content shrinks.
+  it("keeps following when the content shrinks under the log", async () => {
+    const { box, text, userScrollsTo } = await startReply();
+    box.scrollHeight = 900;
+    userScrollsTo(700);
+    box.scrollHeight = 1400;
+    await text("Ines at 7. ");
+    expect(box.scrollTop).toBe(1200);
+  });
+
+  it("stays at the end when the composer grows and the log gets shorter", async () => {
+    const { user, input, box } = await startReply();
+    box.clientHeight = 150;
+    await user.type(input, "a");
+    expect(box.scrollTop).toBe(850);
+  });
+
+  it("leaves a reader who scrolled up where they are while they type", async () => {
+    const { user, input, box, userScrollsTo } = await startReply();
+    userScrollsTo(0);
+    box.clientHeight = 150;
+    await user.type(input, "a");
+    expect(box.scrollTop).toBe(0);
+  });
+
+  it.each([
+    ["confirm bar", "Confirm", BAR],
+    ["confirm bar", "Cancel", BAR],
+    ["proposal card", "Confirm", CARD],
+    ["proposal card", "Cancel", CARD],
+  ])("follows again after %s %s, so the result is in view", async (_where, name, proposal) => {
+    const user = userEvent.setup();
+    const stream = vi
+      .fn<ChatStreamFn>()
+      .mockImplementationOnce(async function* () {
+        yield proposal;
+      })
+      .mockImplementation(async function* () {
+        yield { type: "text", content: "Seated." };
+      });
+    render(
+      <ChatPanel
+        standalone
+        onClose={() => {}}
+        api="/api/gen/agent"
+        stream={stream}
+        domainContext={{ schemas: [] }}
+        getAccessToken={() => "token"}
+      />
+    );
+    const { box, userScrollsTo } = fakeLayout(screen.getByRole("log"));
+    await user.type(screen.getByRole("textbox", { name: /chat input/i }), "seat them{Enter}");
+    userScrollsTo(0);
+    box.scrollHeight = 1400;
+
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${name} action`, "i") }));
+
+    expect(box.scrollTop).toBe(1200);
   });
 });

@@ -81,7 +81,8 @@
   transition: opacity var(--rialto-duration-scene) var(--rialto-ease-smooth);
 }
 
-/* Child combinators: a fold nested in a panel must not take the host's crease. */
+/* Every selector that reads a root or panel state uses child combinators: a
+   fold nested in a panel must not take the host's crease, open or motion state. */
 .start > .face::after {
   background: linear-gradient(
     to var(--paperfold-left, left),
@@ -107,7 +108,7 @@
   );
 }
 
-.paperFold[data-open="false"] .face::after {
+.paperFold[data-open="false"] > * > .face::after {
   opacity: 1;
 }
 
@@ -157,45 +158,45 @@
   transition: transform var(--rialto-duration-scene) var(--rialto-ease-precision);
 }
 
-.paperFold[data-open="true"] .start {
+.paperFold[data-open="true"] > .start {
   transition-delay: var(--rialto-duration-slow);
 }
 
 /* ── Folding: quicker, start flap tucks in first ── */
-.paperFold[data-open="false"] .flap {
+.paperFold[data-open="false"] > .flap {
   transition-duration: var(--rialto-duration-slow);
 }
 
-.paperFold[data-open="false"] .end {
+.paperFold[data-open="false"] > .end {
   transition-delay: var(--rialto-duration-standard);
 }
 
-.paperFold[data-open="false"] .start {
+.paperFold[data-open="false"] > .start {
   transform: rotateY(calc(var(--paperfold-dir, 1) * 180deg));
 }
 
-.paperFold[data-open="false"] .end {
+.paperFold[data-open="false"] > .end {
   transform: rotateY(calc(var(--paperfold-dir, 1) * -180deg));
 }
 
 /* First appearance: begin folded so the sheet opens itself on mount. */
 @starting-style {
-  .paperFold[data-open="true"] .start {
+  .paperFold[data-open="true"] > .start {
     transform: rotateY(calc(var(--paperfold-dir, 1) * 180deg));
   }
 
-  .paperFold[data-open="true"] .end {
+  .paperFold[data-open="true"] > .end {
     transform: rotateY(calc(var(--paperfold-dir, 1) * -180deg));
   }
 
-  .paperFold[data-open="true"] .face::after {
+  .paperFold[data-open="true"] > * > .face::after {
     opacity: 1;
   }
 }
 
 /* ── Reduced motion: snap between states ─────── */
-.reduced .flap,
-.reduced .face::after {
+.reduced > .flap,
+.reduced > * > .face::after {
   transition: none !important;
 }
 

@@ -72,6 +72,18 @@ describe("describeLimitError", () => {
     expect(describeTimeoutError(withStatus(500))).toBeNull();
   });
 
+  it("treats the client's own stream timeout as transport, in this app's words", () => {
+    // What streamNDJSON throws (packages/api-client/src/streaming.ts).
+    const error = Object.assign(new Error("Check anything it was changing."), {
+      name: "StreamTimeoutError",
+    });
+    expect(isTransportError(error)).toBe(true);
+    expect(describeTimeoutError(error)).toMatch(/took too long.*prompt is still.*try again/i);
+    expect(describeTimeoutError(error)).not.toMatch(/changing/i);
+    // Unlike a gateway 504, it leaves no "failed" history entry.
+    expect(isTimeoutError(error)).toBe(false);
+  });
+
   it("returns null for other failures", () => {
     expect(describeLimitError(withStatus(500))).toBeNull();
     expect(describeLimitError(withStatus(503))).toBeNull();

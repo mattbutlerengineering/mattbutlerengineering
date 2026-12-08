@@ -4149,6 +4149,12 @@
           "description": "True while the confirmed write is in flight."
         },
         {
+          "name": "heldReason",
+          "type": "string | undefined",
+          "required": false,
+          "description": "Why the card cannot be answered right now. Disables it, with this text beside the buttons."
+        },
+        {
           "name": "editable",
           "type": "boolean | undefined",
           "required": false,

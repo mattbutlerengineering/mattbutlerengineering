@@ -131,7 +131,11 @@ test.describe("scroll position on navigation", () => {
       const href = await page.evaluate(() => {
         const link = [...document.querySelectorAll("main a[href^='/shipped/']")].find((anchor) => {
           const box = anchor.getBoundingClientRect();
-          return box.top >= 80 && box.bottom <= window.innerHeight;
+          // "Latest release" repeats one card's href, so skip links that are not unique.
+          const matches = document.querySelectorAll(
+            `main a[href="${anchor.getAttribute("href")}"]`
+          );
+          return matches.length === 1 && box.top >= 80 && box.bottom <= window.innerHeight;
         });
         return link?.getAttribute("href") ?? null;
       });

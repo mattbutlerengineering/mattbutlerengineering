@@ -165,6 +165,13 @@ export function failedBeforeWrite<T extends object>(unsure: string | undefined, 
   return unsure === undefined ? notExecuted(result) : result;
 }
 
+/** `saved` as data, for a client that words the steps itself (#11470). */
+export interface SavedSteps {
+  readonly confirmed?: true;
+  /** Label of the table the booking was moved to. */
+  readonly table?: string;
+}
+
 export interface WriteFailureContext {
   /** What the tool was doing, as a verb phrase: "seat the party". */
   readonly action: string;
@@ -172,6 +179,7 @@ export interface WriteFailureContext {
   readonly unsure: string | undefined;
   /** What an earlier step of a multi-write tool already saved: "The arrival". */
   readonly saved?: string;
+  readonly savedSteps?: SavedSteps;
 }
 
 /**
@@ -185,12 +193,17 @@ export function writeFailure(err: unknown, ctx: WriteFailureContext) {
 
 function describeWriteFailure(
   err: unknown,
-  { action, unsure, saved }: WriteFailureContext
-): { readonly error: string; readonly refused?: true; readonly saved?: string } {
+  { action, unsure, saved, savedSteps }: WriteFailureContext
+): {
+  readonly error: string;
+  readonly refused?: true;
+  readonly saved?: string;
+  readonly savedSteps?: SavedSteps;
+} {
   const outcome = saved
     ? `${saved} was already saved; check the timeline before trying again.`
     : "Nothing was changed.";
-  const savedField = saved ? { saved } : {};
+  const savedField = saved ? { saved, ...(savedSteps ? { savedSteps } : {}) } : {};
   const refusal = refusalOf(err);
   if (!refusal) {
     if (unsure) return { error: saved ? `${saved} was already saved. ${unsure}` : unsure };

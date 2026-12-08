@@ -1,9 +1,17 @@
 import { describe, it, expect } from "vitest";
 import { catalog } from "@mbe/rialto-catalog/catalog";
-import { buildAgentSystemPrompt, chatComponentReference } from "./gen-agent-prompt.js";
+import {
+  buildAgentSystemPrompt as buildScopedPrompt,
+  chatComponentReference,
+} from "./gen-agent-prompt.js";
+import { TOOL_GROUP_IDS } from "./gen-agent-tool-groups.js";
 import { genAgentSystemPrompt } from "./gen-agent.js";
 
 const NOW = new Date("2026-10-25T02:00:00Z"); // Sat Oct 24, 7pm Pacific
+
+// Domain lines are asserted with their group active; scoping itself is in gen-agent-tool-groups.test.ts.
+const buildAgentSystemPrompt = (ctx: Parameters<typeof buildScopedPrompt>[0]) =>
+  buildScopedPrompt({ groups: TOOL_GROUP_IDS, ...ctx });
 
 describe("buildAgentSystemPrompt", () => {
   it("anchors relative dates to the venue's today, not UTC's", () => {

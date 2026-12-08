@@ -53,6 +53,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Why the card's controls are disabled, in text beside them (ADR-044). */
+.heldReason {
+  margin: 0;
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-text-secondary);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

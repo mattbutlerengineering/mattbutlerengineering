@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useId,
   type KeyboardEvent,
   type WheelEvent,
   type ReactNode,
@@ -198,6 +199,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     stop,
     retry,
     isConfirming,
+    isConfirmingElsewhere,
     reset,
     confirmAction,
     cancelAction,
@@ -216,6 +218,10 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     Readonly<Record<string, Readonly<Record<string, unknown>>>>
   >({});
   const messagesRef = useRef<HTMLDivElement>(null);
+  const savingId = useId();
+  const elsewhereId = useId();
+  const barHeldId = useId();
+  const retryHeldId = useId();
   const { reduced } = useMotionPreset();
 
   // The log follows the reply only while staff are at its end: scrolling up to read stops that.
@@ -224,9 +230,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const handleScroll = useCallback(() => {
     const log = messagesRef.current;
     if (!log) return;
-    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < FOLLOW_SLACK_PX;
-    // Only an upward move stops following: a smooth scroll to the end passes through the middle.
-    if (atEnd || log.scrollTop < lastScrollTopRef.current) followingRef.current = atEnd;
+    const toEnd = log.scrollHeight - log.scrollTop - log.clientHeight;
+    // Only an upward move stops following (a smooth scroll to the end passes through the middle),
+    // even one that ends close to the end. Shrinking content also moves the log up, but leaves it
+    // at the very end.
+    if (log.scrollTop < lastScrollTopRef.current) followingRef.current = toEnd < 1;
+    else if (toEnd < FOLLOW_SLACK_PX) followingRef.current = true;
     lastScrollTopRef.current = log.scrollTop;
   }, []);
   // The wheel arrives before the scroll it causes, and a streaming reply moves the end in
@@ -262,6 +271,12 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     open,
   ]);
 
+  // A growing composer shortens the log. Instant, because this runs on every keystroke.
+  useEffect(() => {
+    const log = messagesRef.current;
+    if (followingRef.current) log?.scrollTo?.({ top: log.scrollHeight, behavior: "auto" });
+  }, [inputValue]);
+
   // The drawer has its own h2 title; a standalone panel sits straight under the page's h1.
   const cardHeadingLevel = standalone ? 2 : 3;
 
@@ -271,6 +286,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   // The button that was used unmounts or is disabled, which would drop focus to the page.
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const focusComposer = useCallback(() => inputRef.current?.focus(), []);
+  // Answering a proposal: the result lands at the end of the log, so follow it there.
+  const followResult = useCallback(() => {
+    followingRef.current = true;
+    focusComposer();
+  }, [focusComposer]);
   // Runs after the drawer's own focus trap, so the composer wins over the first suggestion.
   useEffect(() => {
     if (standalone ? focusOnMount : open) focusComposer();
@@ -278,13 +298,13 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   const handleSubmit = useCallback(() => {
     const trimmed = inputValue.trim();
-    if (!trimmed) return;
+    if (!trimmed || isConfirmingElsewhere) return;
     focusComposer();
     setInputValue("");
     followingRef.current = true;
     // Mid-stream, send() queues the message until the reply in flight finishes.
     void send(trimmed);
-  }, [inputValue, send, focusComposer]);
+  }, [inputValue, send, focusComposer, isConfirmingElsewhere]);
 
   const handleNewChat = useCallback(() => {
     setProposalEdits({});
@@ -306,11 +326,17 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     <div className={styles.body}>
       {storageKey && messages.length > 0 && (
         <div className={styles.toolbar}>
+          {isConfirming && (
+            <span id={savingId} className={styles.savingNote}>
+              {t.chatSaving}
+            </span>
+          )}
           <button
             type="button"
             className={styles.newChat}
             onClick={handleNewChat}
             disabled={isConfirming}
+            aria-describedby={isConfirming ? savingId : undefined}
           >
             {t.newChat}
           </button>
@@ -402,6 +428,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               icon={resourceIcon?.(action)}
               formError={formError}
               pending={isStreaming}
+              heldReason={isConfirmingElsewhere ? t.chatHeldElsewhere : undefined}
               initialEdits={proposalEdits[action.actionId]}
               onEditsChange={(edits) =>
                 setProposalEdits((current) => ({ ...current, [action.actionId]: edits }))
@@ -409,11 +436,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               // `pending` rises in this click (confirmAction sets it before awaiting) and falls
               // when the reply ends, which re-arms Confirm even after an identical failure.
               onConfirm={(values) => {
-                focusComposer();
+                followResult();
                 void confirmAction(action.actionId, values);
               }}
               onCancel={() => {
-                focusComposer();
+                followResult();
                 cancelAction(action.actionId);
               }}
             />
@@ -449,6 +476,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
         {error && (
           <div className={styles.assistantMessage} role="alert">
             <span className={styles.messageText}>{error.message}</span>
+            {isConfirmingElsewhere && (
+              <span id={retryHeldId} className={styles.savingNote}>
+                {t.chatHeldElsewhere}
+              </span>
+            )}
             <div className={styles.confirmActions}>
               <button
                 className={styles.confirmButton}
@@ -457,6 +489,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                   focusComposer();
                   void retry();
                 }}
+                disabled={isConfirmingElsewhere}
+                aria-describedby={isConfirmingElsewhere ? retryHeldId : undefined}
                 aria-label={t.tryAgain}
               >
                 {t.tryAgain}
@@ -482,15 +516,21 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               </>
             );
           })()}
+          {isConfirmingElsewhere && (
+            <span id={barHeldId} className={styles.savingNote}>
+              {t.chatHeldElsewhere}
+            </span>
+          )}
           <div className={styles.confirmActions}>
             <button
               className={styles.confirmButton}
               onClick={() => {
-                focusComposer();
+                followResult();
                 void confirmAction();
               }}
               // Confirming now would abort the write or reply in flight.
-              disabled={isStreaming}
+              disabled={isStreaming || isConfirmingElsewhere}
+              aria-describedby={isConfirmingElsewhere ? barHeldId : undefined}
               aria-label={t.confirmAction}
             >
               {t.confirm}
@@ -498,7 +538,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             <button
               className={styles.cancelButton}
               onClick={() => {
-                focusComposer();
+                followResult();
                 cancelAction();
               }}
               aria-label={t.cancelAction}
@@ -506,6 +546,11 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               {t.cancel}
             </button>
           </div>
+        </div>
+      )}
+      {isConfirmingElsewhere && (
+        <div id={elsewhereId} className={styles.composerNote}>
+          {t.chatSavingElsewhere}
         </div>
       )}
       <div className={styles.inputBar}>
@@ -536,7 +581,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
           <button
             className={styles.sendButton}
             onClick={handleSubmit}
-            disabled={!inputValue.trim()}
+            disabled={!inputValue.trim() || isConfirmingElsewhere}
+            aria-describedby={isConfirmingElsewhere ? elsewhereId : undefined}
             aria-label={t.send}
           >
             {t.send}

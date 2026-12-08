@@ -30,15 +30,31 @@ const AGENT_FAILURES = {
   failed: "chat.errors.agent.failed",
 } as const;
 
+/** The partial-save line, naming the saved steps the agent sent (#11470). */
+function partialSaveText(steps: unknown, t: TFunction): string {
+  const { confirmed, table } = (steps ?? {}) as { confirmed?: unknown; table?: unknown };
+  const isConfirmed = confirmed === true;
+  if (typeof table === "string" && table) {
+    return isConfirmed
+      ? t("chat.errors.agent.partialSaveConfirmedMoved", { table })
+      : t("chat.errors.agent.partialSaveMoved", { table });
+  }
+  return t(isConfirmed ? "chat.errors.agent.partialSaveConfirmed" : AGENT_FAILURES.partialSave);
+}
+
 /**
  * The agent writes its mid-stream messages in English, so an English dashboard keeps
  * them (they can name what was saved). Other locales get the line for the code (#11451).
  * An unnamed failure passes through: it may be a warning that a change was saved.
  */
 function agentFailure(error: Error, t: TFunction, locale: string): Error {
-  const { code } = error as Error & { code?: string };
+  const { code, steps } = error as Error & { code?: string; steps?: unknown };
   if (locale.startsWith("en") || !code || !Object.hasOwn(AGENT_FAILURES, code)) return error;
-  return new Error(t(AGENT_FAILURES[code as keyof typeof AGENT_FAILURES]), { cause: error });
+  const text =
+    code === "partialSave"
+      ? partialSaveText(steps, t)
+      : t(AGENT_FAILURES[code as keyof typeof AGENT_FAILURES]);
+  return new Error(text, { cause: error });
 }
 
 /**

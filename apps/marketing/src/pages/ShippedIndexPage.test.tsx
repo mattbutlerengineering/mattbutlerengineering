@@ -31,6 +31,10 @@ vi.mock("../components/ShippedVideo.js", () => ({
   ShippedVideo: () => <div data-testid="promo-video" />,
 }));
 
+vi.mock("../components/factory/FactoryFloor.js", () => ({
+  FactoryFloor: () => <div data-testid="factory-floor" />,
+}));
+
 import { ShippedIndexPage } from "./ShippedIndexPage.js";
 
 function feature(slug: string, over: Partial<ShippedFeature> = {}): ShippedFeature {
@@ -76,6 +80,11 @@ describe("ShippedIndexPage", () => {
   beforeEach(() => {
     mockData.features = [];
     videoData.video = undefined;
+  });
+
+  it("shows the factory floor on the page (#11471)", () => {
+    renderPage();
+    expect(screen.getByTestId("factory-floor")).toBeDefined();
   });
 
   it("renders an explicit empty state", () => {

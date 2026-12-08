@@ -89,6 +89,10 @@ export const frCA: RialtoMessages = {
   send: "Envoyer",
   stop: "Arrêter",
   newChat: "Nouvelle conversation",
+  chatSaving:
+    "Enregistrement en cours. Attendez la fin pour recommencer. Sinon, rechargez et vérifiez l’enregistrement.",
+  chatSavingElsewhere: "Un autre clavardage enregistre un changement. Envoyez ensuite.",
+  chatHeldElsewhere: "Un autre clavardage enregistre un changement. Attendez la fin.",
   chatQueued: "Sera envoyé à la fin de la réponse",
   chatSuggestions: "Questions suggérées",
   actionCancelled: "Annulé. Rien n’a été modifié.",
@@ -98,7 +102,8 @@ export const frCA: RialtoMessages = {
   yes: "Oui",
   no: "Non",
   chat: "Clavardage",
-  toolBlocked: (action) => `${action} : non autorisé dans le clavardage. Passez par sa page.`,
+  toolBlocked: (action) =>
+    `${action} : non autorisé dans le clavardage. Faites-le hors du clavardage.`,
   reservation: "Réservation",
   dateSpan: (start, end) => `${start} au ${end}`,
   selectPlaceholder: "Sélectionner…",

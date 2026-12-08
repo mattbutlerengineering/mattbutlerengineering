@@ -45,6 +45,17 @@ export interface DatePartySelectorProps {
    * (#9949). Omit once the feed succeeds, so it alone decides.
    */
   fallbackOperatingHours?: OperatingHours | null;
+  /**
+   * The last date (YYYY-MM-DD) the closed-dates feed has confirmed, inclusive.
+   * A date at or before it trusts `closedDates` alone — the feed sees one-off
+   * exceptions a weekly rule can't, so a day it didn't flag is open even if
+   * `fallbackOperatingHours` marks its weekday closed. Past it, or while null
+   * (nothing has loaded yet), `fallbackOperatingHours` still applies: the
+   * feed's own lookahead is capped (#9950), so a venue whose maxAdvanceBooking
+   * reaches further must not show those later weekly closed days as open
+   * just because the feed loaded (#11476).
+   */
+  closedDatesCoverageEnd?: string | null;
 }
 
 /** Upper bound on how many numbered buttons the grid ever renders (#4979) — a
@@ -69,6 +80,7 @@ export function DatePartySelector({
   venueTimezone,
   closedDates = {},
   fallbackOperatingHours,
+  closedDatesCoverageEnd = null,
 }: DatePartySelectorProps) {
   const { t } = useTranslation();
   const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
@@ -136,7 +148,8 @@ export function DatePartySelector({
                 iso < effectiveMinDate ||
                 iso > effectiveMaxDate ||
                 iso in closedDates ||
-                isWeeklyClosedDay(fallbackOperatingHours, iso)
+                ((closedDatesCoverageEnd == null || iso > closedDatesCoverageEnd) &&
+                  isWeeklyClosedDay(fallbackOperatingHours, iso))
               }
               getDateLabel={(iso) =>
                 iso in closedDates

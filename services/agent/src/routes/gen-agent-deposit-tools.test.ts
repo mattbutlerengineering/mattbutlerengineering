@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import { createAgentTools } from "./gen-agent-tools.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
-import { buildAgentSystemPrompt } from "./gen-agent-prompt.js";
+import { buildAgentSystemPrompt as buildScopedPrompt } from "./gen-agent-prompt.js";
+import { TOOL_GROUP_IDS } from "./gen-agent-tool-groups.js";
 
 function createMockLogger(): FastifyBaseLogger {
   return {
@@ -66,6 +67,10 @@ function deposit(fields: Record<string, unknown> = {}) {
     ...fields,
   };
 }
+
+// Domain lines are asserted with their group active; scoping itself is in gen-agent-tool-groups.test.ts.
+const buildAgentSystemPrompt = (ctx: Parameters<typeof buildScopedPrompt>[0]) =>
+  buildScopedPrompt({ groups: TOOL_GROUP_IDS, ...ctx });
 
 describe("get_deposit_status", () => {
   let log: FastifyBaseLogger;
