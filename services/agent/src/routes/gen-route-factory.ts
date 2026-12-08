@@ -82,6 +82,11 @@ export interface GenRouteConfig<TSchema extends z.ZodType> {
    * chat — #11043).
    */
   readonly noOutputMessage?: string;
+  /**
+   * ndjson only: client-visible copy for a failed or over-long run, in place of
+   * the UI-generation lines. The busy and save warnings still apply (#11439).
+   */
+  readonly failureMessage?: string;
   readonly getTools: (
     request: FastifyRequest,
     parsed: z.infer<TSchema>
@@ -148,15 +153,24 @@ function isVisibleGenEvent(event: GenStreamEvent): boolean {
 
 /**
  * Client-visible copy for a run that already flushed keepalive bytes.
- * Upstream text stays server-side. `noOutputOverride` lets a route (e.g.
- * chat, which answers in prose rather than generating a UI) replace the
- * default "no UI" copy with wording that fits its own failure mode (#11043).
+ * Upstream text stays server-side. The two overrides let a route (e.g. chat,
+ * which answers in prose rather than generating a UI) replace the UI copy with
+ * wording that fits its own failure modes (#11043, #11439).
  */
-function generationFailureMessage(err: unknown, noOutputOverride?: string): string {
+function generationFailureMessage(
+  err: unknown,
+  {
+    noOutputMessage,
+    failureMessage,
+  }: { readonly noOutputMessage?: string; readonly failureMessage?: string }
+): string {
   const cause = err instanceof Error && err.cause instanceof Error ? err.cause.message : "";
   const text = `${err instanceof Error ? err.message : ""} ${cause}`;
   if (text.includes("maxOutputTokens")) {
-    return "This UI is too large to generate in one pass. Try fewer fields, then generate again.";
+    return (
+      failureMessage ??
+      "This UI is too large to generate in one pass. Try fewer fields, then generate again."
+    );
   }
   if (text.includes("unconfirmed write")) return UNSURE_SAVE_MESSAGE;
   const saved = err instanceof Error ? (err as { saved?: unknown }).saved : undefined;
@@ -164,13 +178,16 @@ function generationFailureMessage(err: unknown, noOutputOverride?: string): stri
     return `${saved} was already saved. The rest of that change wasn't made — check the timeline before trying again.`;
   }
   if (text.includes("no output")) {
-    return noOutputOverride ?? "Generation finished without a UI. Try a simpler description.";
+    return noOutputMessage ?? "Generation finished without a UI. Try a simpler description.";
   }
   const status = upstreamStatus(err);
   if (status === 429 || status === 503 || status === 529) {
     return "The assistant is busy right now. Wait a minute, then try again.";
   }
-  return "Generation failed before a UI came back. Your prompt is still here — try again.";
+  return (
+    failureMessage ??
+    "Generation failed before a UI came back. Your prompt is still here — try again."
+  );
 }
 
 /** HTTP status of the upstream model call, read from the error, its cause, or a retry error's lastError. */
@@ -633,7 +650,7 @@ export function createGenRoute<TSchema extends z.ZodType>(
               }
               end(
                 JSON.stringify({
-                  $genError: generationFailureMessage(err, config.noOutputMessage),
+                  $genError: generationFailureMessage(err, config),
                 }) + "\n"
               );
             } finally {
