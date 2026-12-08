@@ -1316,3 +1316,20 @@ Reverts (7d): 0.
 
 **context:** median 127k tokens/worker, n=23 (prior 204k, -38%) · prompt 126 KB
 **tooling:** nothing new — searched Claude Code changelog (compaction/worktrees/subagents) and skill progressive disclosure/tool search; no official, dated 2026-12 change with a concrete, measurable effect on this queue found (skill-search parity with Tool Search is proposed in a user-filed GitHub issue, not shipped).
+
+## 2026-12-08 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger` existed; merged `origin/main` 801649a, `metrics/ui-quality-ledger.jsonl` resolved by rule).
+- **Routes:** 40 due / 39 captured / 39 audited (marketing 5, rialto-web 33, hospitality 1). Unreachable: 34 `unreachable:auth` (hospitality), 1 `unreachable:build` (`rialto-web *`, no fixture). All three app builds and capture runs exited 0.
+- **Judge:** 39 routes judged, 0 unjudged, 0 dropped tells, 0 judged findings.
+- **Mechanical:** 0 findings (5 `/gen/` links skipped as out of inventory, mounted by apps/gen).
+- **Calibration stamp:** `failed` (claude-opus-5-5 at rubric v3: agreement 0.4, 3 inversions; pass mark 0.8 / 0). Rating pairs and record skipped. Calibration not re-run.
+- **Rubric migration:** `migrate --from 1 --to 3` and `--from 2 --to 3`: nothing re-keyed, nothing retired.
+- **Issue states:** 38 ledger issues, all closed. 43 `ui-quality`-labelled issues, all closed.
+- **Plan:** exit 0, no actions. Issues created 0 / reopened 0 / commented 0. Seeds 0. Checkpoint committed and pushed.
+- **Fix PRs:** none (no candidate).
+- **P1 SLA:** 0 open P1 issues, 0 breaches, 0 escalated.
+- **Coverage before this fire:** 95.4% (147/154; uncovered: the seven rialto-web paper-*/sticker-peel components, all captured and judged this fire). After this fire: 100% (154/154).
+- **Seen but not rubric tells (not filed):** at 375px `components/navbar` contained navbar escapes its demo frame and covers the page title; `components/segmented-control`, `components/popover` and `components/tape-chart` overflow the right edge at 375px; blank area below the fold on `examples/reservations`, `components/letterboard`, `components/master-override`, `components/pin-input` and `components/pagination` (maybe a capture artefact).
+- **Carry-over:** the 12-07 planned create (`marketing|shipped|r3|bugs/failed-request`) stays unfiled; `shipped` was not due this fire.
+- No blocker, no pipeline bug.
