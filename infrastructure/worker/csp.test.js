@@ -57,7 +57,10 @@ describe("buildCspDirectives", () => {
     const frameSrc = buildCspDirectives(nonce)
       .split("; ")
       .find((d) => d.startsWith("frame-src "));
-    expect(frameSrc.split(" ").filter((source) => source.includes("github.io"))).toEqual([
+    expect(frameSrc.split(" ")).toEqual([
+      "frame-src",
+      "https://js.stripe.com",
+      "https://hooks.stripe.com",
       "https://mattbutlerengineering.github.io/mattbutlerengineering/assembly-line/",
     ]);
   });
