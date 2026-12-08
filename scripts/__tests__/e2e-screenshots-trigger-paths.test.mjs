@@ -11,6 +11,11 @@
 // served, imported or executed. `ci.yml`'s Test jobs still run every one of
 // those tests on every push, so the protection they are is untouched.
 //
+// The negated extensions are the ones that exist under `apps/hospitality` and
+// that its `vitest.config.ts` collects: `src/**/*.test.{ts,tsx}` and
+// `scripts/**/*.test.mjs`. There is no `.test.mts` file, so no pattern is
+// written for one; a new extension over-fires, which is the safe direction.
+//
 // `apps/hospitality/e2e/**` is re-included LAST and so wins, because the
 // Playwright specs this workflow executes and the vitest tests OF their
 // fixtures both live there (#9834: narrowing a gate is the direction this one
@@ -74,7 +79,7 @@ describe("e2e-screenshots.yml push paths (#10009)", () => {
       "apps/hospitality/src/components/LocalePicker/LocalePicker.test.tsx",
       "apps/hospitality/src/utils/seating.test.ts",
       "apps/hospitality/playwright-workers.test.ts",
-      "apps/hospitality/src/i18n/locale.test.mts",
+      "apps/hospitality/scripts/check-chunk-coverage.test.mjs",
       "apps/hospitality/docs/RUNBOOK.md",
       "apps/hospitality/README.md",
     ]) {

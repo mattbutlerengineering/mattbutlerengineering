@@ -21,7 +21,7 @@ on:
       # `ci.yml`'s Test jobs still run every one of those tests on every push.
       - "!apps/hospitality/**.test.ts"
       - "!apps/hospitality/**.test.tsx"
-      - "!apps/hospitality/**.test.mts"
+      - "!apps/hospitality/**.test.mjs"
       - "!apps/hospitality/**.md"
       # LAST, so it wins: this workflow EXECUTES the specs under e2e/, and the
       # vitest tests of their fixtures live beside them (#9834).
