@@ -24,6 +24,7 @@ import {
   claimConversation,
   clearConversation,
   hasLiveChat,
+  hasOtherLiveChat,
   loadConversation,
   saveConversation,
   subscribeToConversation,
@@ -283,7 +284,16 @@ export function useChatStream({
       const all = messagesRef.current;
       const settled = all.slice(0, all.map((m) => m.role).lastIndexOf("assistant") + 1);
       if (settled.length === 0) return;
-      const marks = pendingMarks(entriesRef.current, settled.length);
+      // A chat that has held no proposal keeps the marks another chat stored, not empty ones.
+      const marks =
+        entriesRef.current.length === 0 &&
+        !ownsPendingRef.current &&
+        hasOtherLiveChat(storageKey, storeSource)
+          ? {
+              ...(latest.pending ? { pending: latest.pending } : {}),
+              ...(latest.unconfirmed ? { unconfirmed: latest.unconfirmed } : {}),
+            }
+          : pendingMarks(entriesRef.current, settled.length);
       const pendingKey = JSON.stringify(marks);
       const messagesChanged = all !== syncedRef.current;
       // A chat that has held no proposal leaves the marks to the chat that does.

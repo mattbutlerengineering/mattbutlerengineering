@@ -94,6 +94,13 @@ describe("displayClockTime", () => {
     expect(displayClockTime("3 décembre à 21:15", "fr-CA")).toMatch(/à 21\sh\s15$/);
   });
 
+  it("reads ordinal days and a Spanish 'de' before the year", () => {
+    expect(displayClockTime("1er décembre à 21:15", "fr-CA")).toMatch(/à 21\sh\s15$/);
+    expect(displayClockTime("1 de diciembre de 2026 a las 21:15", "es-MX")).toMatch(/9:15\s?p/);
+    expect(displayClockTime("3 de noviembre de 2026, 21:15", "es-MX")).toMatch(/9:15\s?p/);
+    expect(displayClockTime("Nov 3rd, 21:15", "en-US")).toMatch(/^Nov 3rd, 9:15\sPM$/);
+  });
+
   it("passes datetimes it cannot read as venue-local through unchanged", () => {
     for (const raw of [
       "2026-13-16 09:26",

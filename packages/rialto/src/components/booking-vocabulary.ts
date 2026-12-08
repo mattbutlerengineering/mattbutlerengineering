@@ -95,11 +95,13 @@ const MONTH = [
   "octobre|novembre|déc(?:embre)?",
 ].join("|");
 const MONTH_WORD = `(?<!\\p{L})(?:${MONTH})(?!\\p{L})\\.?`;
+// A day's ordinal suffix in the shipped locales: "3rd", "1er".
+const ORDINAL = "(?:st|nd|rd|th|er)?";
 // A 24-hour clock right after a date in words ("Nov 3, 21:15", "3 de nov. 21:15").
 // A range ("17:00 - 22:00") or a duration ("Wait 01:30") has no date before its clock.
 const WORDED_DATE_THEN_CLOCK = new RegExp(
-  `^(.*?(?:${MONTH_WORD}\\s+\\d{1,2}|(?<!\\d)\\d{1,2}\\s+(?:de\\s+)?${MONTH_WORD})` +
-    `(?:,?\\s+\\d{4})?,?\\s+(?:(?:at|à|a las)\\s+)?)((?:[01]\\d|2[0-3]):[0-5]\\d)$`,
+  `^(.*?(?:${MONTH_WORD}\\s+\\d{1,2}${ORDINAL}|(?<!\\d)\\d{1,2}${ORDINAL}\\s+(?:de\\s+)?${MONTH_WORD})` +
+    `(?:,?\\s+(?:de\\s+)?\\d{4})?,?\\s+(?:(?:at|à|a las)\\s+)?)((?:[01]\\d|2[0-3]):[0-5]\\d)$`,
   "iu"
 );
 
