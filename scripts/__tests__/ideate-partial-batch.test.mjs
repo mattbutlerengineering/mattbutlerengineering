@@ -45,6 +45,30 @@ describe("/ideate partial batch", () => {
     expect(sweep).toContain("partial or not");
   });
 
+  // #11490: a flip past the timeout would restart the 28-day clock.
+  it("flips nothing past the batch timeout", () => {
+    const flip = section(
+      "### 3. Flip proposals past the veto window (max 2 per run, minus open feature runs)"
+    );
+
+    expect(flip).toContain("Past the 28/31-day batch timeout (step 4), flip nothing");
+  });
+
+  // #11490
+  it("defers and closes undecomposed proposals when the batch times out", () => {
+    const sweep = section("### 4. Completion sweep");
+
+    expect(sweep).toContain("label every open undecomposed proposal `deferred` and close it");
+  });
+
+  // #11490: an old orphan's `createdAt` + 66h is already past.
+  it("says an orphan older than the veto window can be decomposed now", () => {
+    const find = section("### 1. Find the current batch");
+
+    expect(find).toContain("already older than 66h");
+    expect(find).toContain("can be decomposed now");
+  });
+
   it("recovers proposals left open with no batch issue instead of aborting", () => {
     const gate = section("### 1. WIP gate (defense in depth)");
 

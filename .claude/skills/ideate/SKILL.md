@@ -61,8 +61,9 @@ timeout wins, and the batch is force-completed and closed.
 3. Update the batch body (`gh issue edit <B> --body-file <path>`) and comment
    `partial batch: had N of 4, now M`, followed by the URL of each proposal
    added to the list and its veto window (close it or label it `vetoed` before
-   `createdAt` + 66h; give that time in UTC). If M is still under 4, say why in
-   that comment and in the run report; the next run retries.
+   `createdAt` + 66h; give that time in UTC). For one already older than 66h,
+   give no past deadline: say it can be decomposed now. If M is still under 4,
+   say why in that comment and in the run report; the next run retries.
 
 ### 2. Honor vetoes
 
@@ -83,6 +84,9 @@ closed/`vetoed` state immediately before flipping.
 Eligible: open, `feature-proposal`, not `vetoed`, `createdAt` older than
 **66 hours** (nominal 72h window; 66h ensures the third daily run flips it
 instead of slipping to day 4).
+
+Past the 28/31-day batch timeout (step 4), flip nothing: a new decomposition
+would restart the 28-day clock and hold the batch open.
 
 **Feature-run WIP cap (#8743):** first count open issues labeled `tracking`
 whose title starts with `[Feature]` and that are not labeled `ideation-batch`.
@@ -122,8 +126,8 @@ For each decomposed proposal's tracking issue `#T` (open ones only):
 - **Batch timeout:** 28 days after the last proposal was decomposed (fallback:
   31 days after batch `createdAt`) → force-complete: label all remaining open
   children `deferred` (removing `ready`), close remaining tracking issues with
-  a "batch timed out" comment, and proceed. This closes the batch, partial or
-  not.
+  a "batch timed out" comment, label every open undecomposed proposal
+  `deferred` and close it, and proceed. This closes the batch, partial or not.
 
 ### 5. Close the batch when done
 
