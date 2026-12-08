@@ -1446,6 +1446,58 @@ describe("useChatStream", () => {
       expect(storedUnconfirmed()).toEqual([]);
     });
 
+    it("forgets its own marks on New chat, so a later send keeps another panel's", async () => {
+      const held = heldStream([{ type: "text", content: "Seated." }]);
+      vi.mocked(streamNDJSON)
+        .mockReturnValueOnce(
+          mockStream([
+            { type: "text", content: "Book Ana?" },
+            {
+              type: "action_request",
+              actionId: "call-h",
+              toolName: "create_reservation",
+              toolInput: { guestName: "Ana" },
+              fields: [{ field: "guestName", kind: "text", label: "Guest" }],
+            },
+          ])
+        )
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Not sure that saved." }]))
+        .mockReturnValueOnce(proposeSeat("call-i"))
+        .mockReturnValueOnce(held.stream)
+        .mockReturnValueOnce(mockStream([{ type: "text", content: "Tables." }]));
+      const a = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await a.result.current.send("book Ana");
+      });
+      await act(async () => {
+        await a.result.current.confirmAction();
+      });
+      expect(storedUnconfirmed()).toEqual([1]);
+      await act(async () => {
+        a.result.current.reset();
+      });
+      const b = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await b.result.current.send("seat Lee");
+      });
+      await act(async () => {
+        void b.result.current.confirmAction();
+        await tick();
+      });
+      expect(storedUnconfirmed()).toEqual([1]);
+
+      await act(async () => {
+        await a.result.current.send("free?");
+      });
+      const whileBWrites = storedUnconfirmed();
+      await act(async () => {
+        held.end();
+        await tick();
+      });
+
+      expect(whileBWrites).toEqual([1]);
+    });
+
     it("New chat in one panel ends the reply another panel is still streaming", async () => {
       const held = heldStream([{ type: "text", content: "Two bookings." }]);
       vi.mocked(streamNDJSON).mockReturnValueOnce(held.stream);

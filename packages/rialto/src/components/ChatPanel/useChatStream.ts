@@ -349,6 +349,7 @@ export function useChatStream({
     lastRequestRef.current = null;
     syncedRef.current = null;
     knownRef.current = 0;
+    ownMarksRef.current = JSON.stringify({ pending: [], unconfirmed: [] });
     setQueued(null);
     setIsStreaming(false);
     setMessages([]);
