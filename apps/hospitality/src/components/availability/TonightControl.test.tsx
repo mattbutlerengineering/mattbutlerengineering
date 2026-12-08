@@ -15,8 +15,6 @@ import type {
 
 const setTonight = vi.hoisted(() => vi.fn());
 const endTonight = vi.hoisted(() => vi.fn());
-const impactState = vi.hoisted(() => ({ value: null as unknown }));
-const impactCalls = vi.hoisted(() => [] as unknown[]);
 const viewport = vi.hoisted(() => ({ value: "desktop" as "desktop" | "phone" }));
 
 vi.mock("../../hooks/useTonight.js", () => ({
@@ -27,34 +25,10 @@ const refresh = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }) }));
 vi.mock("../../hooks/useViewport.js", () => ({ useViewport: () => viewport.value }));
-// A real refetch is a promise; the session waits on it.
-const refetchImpact = vi.hoisted(() => vi.fn(() => Promise.resolve({})));
-const impactError = vi.hoisted(() => ({ value: null as unknown }));
-const callListState = vi.hoisted(() => ({ ruleIds: [] as unknown[] }));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useClosureImpact: (args: unknown) => ({
-    data: (impactCalls.push(args), impactState.value),
-    isLoading: false,
-    error: impactError.value,
-    refetch: refetchImpact,
-  }),
-  useClosureCallList: (args: { ruleId: string | null }) => {
-    callListState.ruleIds.push(args.ruleId);
-    return {
-      data: [
-        {
-          outcomeId: "o1",
-          guestName: "Guest 1",
-          partySize: 3,
-          startTime: "2026-10-31T05:30:00Z",
-          guestPhone: "555-0100",
-        },
-      ],
-      isLoading: false,
-      error: null,
-    };
-  },
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("./CloseDialog.js", () => ({
   CloseDialog: (props: { hostLocked?: boolean; onClose: () => void }) => (
     <div role="dialog" aria-label="Close dialog" data-host-locked={String(!!props.hostLocked)}>
@@ -67,6 +41,7 @@ vi.mock("./CloseDialog.js", () => ({
 
 import { TonightControl, type TonightControlProps } from "./TonightControl.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
 
 const AXE_OPTIONS = { rules: { "color-contrast": { enabled: false } } };
 const TODAY = "2026-10-30"; // a Friday, the fixture's regular service day
@@ -204,7 +179,7 @@ function controlElement(props: Partial<TonightControlProps> = {}) {
 }
 
 function renderControl(props: Partial<TonightControlProps> = {}) {
-  return render(controlElement(props));
+  return render(controlElement(props), { wrapper: apiWrapper() });
 }
 
 function open() {
@@ -217,9 +192,18 @@ describe("TonightControl", () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
-    impactState.value = null;
-    impactError.value = null;
-    callListState.ruleIds = [];
+    resetFakeApi();
+    // No answer yet, until a case gives one.
+    fakeApi.availability.getClosureImpact.mockReturnValue(new Promise(() => {}));
+    fakeApi.availability.closureCallList.mockResolvedValue([
+      {
+        outcomeId: "o1",
+        guestName: "Guest 1",
+        partySize: 3,
+        startTime: "2026-10-31T05:30:00Z",
+        guestPhone: "555-0100",
+      },
+    ]);
     viewport.value = "desktop";
     setTonight.mockResolvedValue({
       outcomes: { cancel: 0, move: 0, keep_notify: 0, keep_silent: 0 },
@@ -551,14 +535,14 @@ describe("TonightControl", () => {
     ] as const)(
       "asks what to do with the bookings after the close, then resends with decisions (%s)",
       async (_who, role) => {
-        impactState.value = IMPACT;
+        fakeApi.availability.getClosureImpact.mockResolvedValue(IMPACT);
         setTonight.mockRejectedValueOnce(decisionRequired());
         renderControl(role);
         open();
         fireEvent.click(screen.getAllByRole("button", { name: "Apply" })[0]!);
 
         const step2 = await screen.findByRole("dialog", { name: "Bookings after the new close" });
-        expect(within(step2).getByText(/Guest 1/)).toBeInTheDocument();
+        expect(await within(step2).findByText(/Guest 1/)).toBeInTheDocument();
         fireEvent.click(within(step2).getByRole("radio", { name: /Cancel, notify & refund/ }));
         fireEvent.click(within(step2).getByRole("button", { name: "Close and cancel 2" }));
 
@@ -585,36 +569,37 @@ describe("TonightControl", () => {
     const STEP2 = { name: "Bookings after the new close" };
 
     async function toStep2() {
-      impactState.value = IMPACT;
+      fakeApi.availability.getClosureImpact.mockResolvedValue(IMPACT);
       setTonight.mockRejectedValueOnce(decisionRequired());
       renderControl();
       open();
       fireEvent.click(screen.getAllByRole("button", { name: "Apply" })[0]!);
       const step2 = await screen.findByRole("dialog", STEP2);
-      fireEvent.click(within(step2).getByRole("radio", { name: /Cancel, notify & refund/ }));
+      fireEvent.click(await within(step2).findByRole("radio", { name: /Cancel, notify & refund/ }));
       return step2;
     }
 
     it("drops the stale choice and reloads the bookings when a group changed", async () => {
       const step2 = await toStep2();
+      fakeApi.availability.getClosureImpact.mockClear();
       setTonight.mockRejectedValueOnce(decisionRequired());
       fireEvent.click(within(step2).getByRole("button", { name: "Close and cancel 2" }));
 
       expect(
         await within(step2).findByText(/bookings changed while you were deciding/i)
       ).toBeTruthy();
-      expect(refetchImpact).toHaveBeenCalled();
+      await waitFor(() => expect(fakeApi.availability.getClosureImpact).toHaveBeenCalled());
       expect(within(step2).getByRole("button", { name: "Choose for each group" })).toBeDisabled();
     });
 
     it("reloads the bookings after a refused move, so Move cannot be picked again blind (#7983)", async () => {
       const step2 = await toStep2();
-      refetchImpact.mockClear();
+      fakeApi.availability.getClosureImpact.mockClear();
       setTonight.mockRejectedValueOnce(moveUnavailable());
       fireEvent.click(within(step2).getByRole("button", { name: "Close and cancel 2" }));
 
       expect(await within(step2).findByText(/Nothing was saved, no guest was told/)).toBeTruthy();
-      expect(refetchImpact).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(fakeApi.availability.getClosureImpact).toHaveBeenCalledTimes(1));
       expect(within(step2).getByRole("button", { name: "Choose for each group" })).toBeDisabled();
     });
 
@@ -669,13 +654,15 @@ describe("TonightControl", () => {
       });
 
       it("shows what really applied once the reload finds the earlier try saved", async () => {
-        impactState.value = IMPACT;
+        fakeApi.availability.getClosureImpact.mockResolvedValue(IMPACT);
         setTonight.mockRejectedValueOnce(decisionRequired());
         const view = renderControl();
         open();
         fireEvent.click(screen.getAllByRole("button", { name: "Apply" })[0]!);
         const step2 = await screen.findByRole("dialog", STEP2);
-        fireEvent.click(within(step2).getByRole("radio", { name: /Cancel, notify & refund/ }));
+        fireEvent.click(
+          await within(step2).findByRole("radio", { name: /Cancel, notify & refund/ })
+        );
         await lostThenKeep(step2);
         await waitFor(() => expect(refresh).toHaveBeenCalled());
 
@@ -694,7 +681,7 @@ describe("TonightControl", () => {
         expect(within(step2).queryByRole("button", KEEP)).toBeNull();
         fireEvent.click(within(step2).getByRole("button", { name: "Call list" }));
         expect(await screen.findByRole("dialog", { name: "Call list" })).toBeInTheDocument();
-        expect(callListState.ruleIds).toContain(ruleIdOf(1));
+        expect(fakeApi.availability.closureCallList).toHaveBeenCalledWith("venue-1", ruleIdOf(1));
       });
 
       it("says nothing was closed after a refusal that decided nothing (#7978)", async () => {
@@ -762,7 +749,7 @@ describe("TonightControl", () => {
       });
 
       it("leaves without asking or reloading when nothing was saved or chosen", async () => {
-        impactState.value = IMPACT;
+        fakeApi.availability.getClosureImpact.mockResolvedValue(IMPACT);
         setTonight.mockRejectedValueOnce(decisionRequired());
         renderControl();
         open();
@@ -790,20 +777,24 @@ describe("TonightControl", () => {
       ).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Call list" }));
       expect(await screen.findByRole("dialog", { name: "Call list" })).toBeInTheDocument();
-      expect(callListState.ruleIds).toContain(setTonight.mock.calls[0]![0].body.ruleId);
+      expect(fakeApi.availability.closureCallList).toHaveBeenCalledWith(
+        "venue-1",
+        setTonight.mock.calls[0]![0].body.ruleId
+      );
     });
 
     it("does not tell the Manager to change a field when the bookings could not be read", async () => {
-      impactError.value = new Error("boom");
-      impactState.value = null;
+      fakeApi.availability.getClosureImpact.mockRejectedValue(new Error("boom"));
       setTonight.mockRejectedValueOnce(decisionRequired());
       renderControl();
       open();
       fireEvent.click(screen.getAllByRole("button", { name: "Apply" })[0]!);
       const step2 = await screen.findByRole("dialog", STEP2);
       expect(within(step2).queryByText(/Change a field/)).toBeNull();
-      fireEvent.click(within(step2).getByRole("button", { name: "Try again" }));
-      expect(refetchImpact).toHaveBeenCalled();
+      const retry = await within(step2).findByRole("button", { name: "Try again" });
+      fakeApi.availability.getClosureImpact.mockClear();
+      fireEvent.click(retry);
+      await waitFor(() => expect(fakeApi.availability.getClosureImpact).toHaveBeenCalled());
     });
   });
 
@@ -911,7 +902,7 @@ describe("TonightControl", () => {
     });
 
     it("previews the close-early rule on the service day", async () => {
-      impactState.value = IMPACT;
+      fakeApi.availability.getClosureImpact.mockResolvedValue(IMPACT);
       setTonight.mockRejectedValueOnce(decisionRequired());
       renderControl({ state: nightState(1560), now: AFTER_MIDNIGHT });
       open();
@@ -919,10 +910,17 @@ describe("TonightControl", () => {
       expect(
         await screen.findByRole("dialog", { name: "Bookings after the new close" })
       ).toBeInTheDocument();
-      expect(impactCalls.at(-1)).toMatchObject({
-        venueId: "venue-1",
-        rule: { kind: "tonight", startsOn: "2026-10-29", endsOn: "2026-10-29" },
-      });
+      await waitFor(() =>
+        expect(fakeApi.availability.getClosureImpact).toHaveBeenLastCalledWith(
+          "venue-1",
+          expect.objectContaining({
+            kind: "tonight",
+            startsOn: "2026-10-29",
+            endsOn: "2026-10-29",
+          }),
+          undefined
+        )
+      );
     });
 
     it("starts the close-early and stop pickers inside a 5 PM to 9 PM day", async () => {
