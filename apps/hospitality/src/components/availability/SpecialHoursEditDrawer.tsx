@@ -3,6 +3,7 @@ import { resolveDay } from "@mbe/availability";
 import type { AvailabilityConfigState } from "@mbe/types";
 import { AvailabilityDayDrawer } from "./AvailabilityDayDrawer.js";
 import { DiscardChangesDialog } from "./DiscardChangesDialog.js";
+import { LeaveGuard } from "./LeaveGuard.js";
 import type { SeriesScope } from "./series-edit.js";
 import { useDiscardGuard } from "./use-discard-guard.js";
 
@@ -31,7 +32,7 @@ export interface SpecialHoursEditDrawerProps {
 /**
  * Edit on a special-hours row (ux.md F6): the same day drawer and editor the calendar uses, so
  * the save, the stranded-bookings refusal, the version check and Undo are the ones already
- * there. Closing with an unsaved draft asks first.
+ * there. Closing, leaving the page or closing the tab with an unsaved draft asks first.
  */
 export function SpecialHoursEditDrawer(props: SpecialHoursEditDrawerProps) {
   const { venueId, state, timezone, today, date, ruleScope, onStale, reloadError, onClose } = props;
@@ -73,6 +74,7 @@ export function SpecialHoursEditDrawer(props: SpecialHoursEditDrawerProps) {
         onDiscard={guard.confirmDiscard}
         onKeepEditing={guard.keepEditing}
       />
+      <LeaveGuard active={guard.dirty} date={date} />
     </>
   );
 }
