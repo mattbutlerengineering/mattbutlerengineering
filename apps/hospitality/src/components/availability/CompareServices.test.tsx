@@ -459,6 +459,46 @@ describe("CompareServices against a colleague's change to the same row (#7999)",
     expect(rows.map((r: ScheduleService) => r.id)).toEqual(["ss-lunch"]);
   });
 
+  it.each([
+    [
+      "makes the same change",
+      atV5,
+      withRows(6, (r) => (r.id === "ss-lunch" ? { ...r, bookingTypes: ["phone"] } : r)),
+    ],
+    [
+      "removes the only edited row",
+      threeSchedules,
+      {
+        ...threeSchedules,
+        version: 6,
+        config: {
+          ...threeSchedules.config,
+          scheduleServices: threeSchedules.config.scheduleServices.filter(
+            (r) => r.id !== "ss-lunch"
+          ),
+        },
+      },
+    ],
+  ])("stops guarding once a refetch shows a colleague %s", async (_what, before, after) => {
+    const leavingAsks = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const { rerender } = render(ui(before));
+    editWeekendBooking();
+    await listClosed();
+    expect(leavingAsks()).toBe(true);
+
+    rerender(ui(after));
+
+    expect(leavingAsks()).toBe(false);
+    fireEvent.click(screen.getByRole("combobox", { name: "Service" }));
+    fireEvent.click(screen.getByRole("option", { name: "Dinner" }));
+    expect(screen.getByRole("combobox", { name: "Service" })).toHaveTextContent("Dinner");
+    expect(screen.queryByRole("button", { name: "Keep editing" })).not.toBeInTheDocument();
+  });
+
   it("drops the edits on Start over and shows the latest rows", async () => {
     save.mockRejectedValueOnce(conflict);
     const { rerender } = render(ui(atV5));
