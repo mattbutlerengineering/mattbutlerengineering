@@ -1,9 +1,6 @@
-import { useTranslation } from "react-i18next";
+import { useEffect } from "react";
 import type { AvailabilityConfigState } from "@mbe/types";
-import { useClosureSummaries } from "../../../hooks/useClosures.js";
-import { useVenueFormat } from "../../../hooks/useVenueFormat.js";
-import { ReopenClosureDialog } from "../ReopenClosureDialog.js";
-import { closureKindOf, closureSubject } from "../rule-subjects.js";
+import { useClosureActions } from "../closure-actions.js";
 import type { SpecialDateRule } from "../special-dates.js";
 
 export interface ResumePauseDialogProps {
@@ -26,27 +23,11 @@ export function ResumePauseDialog({
   today,
   onClose,
 }: ResumePauseDialogProps) {
-  const { t } = useTranslation();
-  const format = useVenueFormat();
-  const summaries = useClosureSummaries({ venueId });
-  const summary = summaries.data?.find((s) => s.ruleId === rule.id);
-  const { dateRules, venueServices } = state.config;
-  return (
-    <ReopenClosureDialog
-      venueId={venueId}
-      ruleId={rule.id}
-      subject={closureSubject(rule, format, t)}
-      closes={closureKindOf(rule)}
-      cancelled={summaries.error || !summaries.data ? null : (summary?.cancelled ?? 0)}
-      notifiable={summary?.upcomingCancelled ?? null}
-      countFailed={summaries.error != null}
-      subjectIsSpan={rule.endsOn !== rule.startsOn || rule.repeat != null}
-      onRetryCount={() => void summaries.refetch()}
-      rules={dateRules}
-      rule={rule}
-      today={today}
-      services={venueServices}
-      onClose={onClose}
-    />
-  );
+  const { open, dialogs } = useClosureActions({ venueId, state, today });
+  // Mounted means asked: open once, on the pause as it was read.
+  useEffect(() => {
+    open("reopen", rule, { onClose });
+    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps
+  }, []);
+  return dialogs;
 }

@@ -323,7 +323,6 @@ export function AvailabilityDayDrawer(props: AvailabilityDayDrawerProps) {
                       today={editing.today}
                       waiting={waiting}
                       reasonId={reasonId}
-                      sectionNames={props.sectionNames}
                       onFinished={() => editing.onFinished(true)}
                       onEditHours={editHours}
                       onEditSchedule={editing.onEditSchedule}

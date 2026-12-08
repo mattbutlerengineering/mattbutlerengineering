@@ -7,6 +7,8 @@ const saveConfig = vi.hoisted(() => vi.fn());
 const clearDecision = vi.hoisted(() => vi.fn());
 const decisions = vi.hoisted(() => ({ value: [] as unknown[] }));
 
+vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
+vi.mock("../../hooks/useSectionNames.js", () => ({ useSectionNames: () => new Map() }));
 vi.mock("../../hooks/useClosures.js", () => ({
   useClosureSummaries: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
   useClosureCallList: () => ({ data: [], isLoading: false, error: null }),
