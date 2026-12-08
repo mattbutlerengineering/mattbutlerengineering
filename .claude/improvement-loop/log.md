@@ -1307,3 +1307,12 @@ Reverts (7d): 0.
 ### Skipped Issues
 
 0 `agent-skip` issues open — nothing to review.
+
+## 2026-12-08
+
+**queueEfficiency:** composite 0.902 (baseline n/a) — healthy
+**Difficulty distribution:** size:xs:49, size:s:60, size:m:22, size:l:12
+**Issues filed:** 0
+
+**context:** median 127k tokens/worker, n=23 (prior 204k, -38%) · prompt 126 KB
+**tooling:** nothing new — searched Claude Code changelog (compaction/worktrees/subagents) and skill progressive disclosure/tool search; no official, dated 2026-12 change with a concrete, measurable effect on this queue found (skill-search parity with Tool Search is proposed in a user-filed GitHub issue, not shipped).
