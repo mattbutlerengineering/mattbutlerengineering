@@ -115,6 +115,11 @@ describe.each(ARMS)("apps-visual.yml %s paths (#10009)", (_arm, paths) => {
       "packages/rialto/src/index.ts",
       "scripts/ui-quality/routes.mjs",
       "scripts/visual-baselines.mjs",
+      // The publisher and the pure modules it runs (#11498).
+      "scripts/publish-visual-diffs.mjs",
+      "scripts/visual-diff-comment.mjs",
+      "scripts/visual-diff-report.mjs",
+      "scripts/visual-diff-refs.mjs",
       ".github/workflows/apps-visual.yml",
     ]) {
       expect(fires(path), path).toBe(true);
