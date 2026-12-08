@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { DropdownMenu } from "./DropdownMenu";
 import { Button } from "../Button/Button";
-import { within, userEvent, expect } from "storybook/test";
+import { within, userEvent, expect } from "@storybook/test";
 
 const meta: Meta<typeof DropdownMenu> = {
   title: "Overlay/DropdownMenu",

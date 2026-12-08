@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { within, userEvent, expect } from "storybook/test";
+import { within, userEvent, expect } from "@storybook/test";
 import { DateRange } from "../DateRange/DateRange";
 import { DateRangePicker } from "./DateRangePicker";
 import type { DateRangeValue } from "../DateRange/DateRange";

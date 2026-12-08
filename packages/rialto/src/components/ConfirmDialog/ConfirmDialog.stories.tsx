@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Button } from "../Button/Button";
 import { useState } from "react";
-import { within, userEvent, expect } from "storybook/test";
+import { within, userEvent, expect } from "@storybook/test";
 
 const meta: Meta<typeof ConfirmDialog> = {
   title: "Overlay/ConfirmDialog",

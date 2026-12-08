@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { within, userEvent, expect } from "storybook/test";
+import { within, userEvent, expect } from "@storybook/test";
 import { DatePicker } from "./DatePicker";
 
 const meta: Meta<typeof DatePicker> = {

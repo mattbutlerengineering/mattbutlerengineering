@@ -10,6 +10,12 @@ const dirname =
 
 // More info at: https://storybook.js.org/docs/writing-tests/integrations/vitest-addon
 export default defineConfig({
+  resolve: {
+    alias: {
+      // In Storybook 10, @storybook/test was folded into the storybook package
+      "@storybook/test": "storybook/test",
+    },
+  },
   test: {
     reporters: ["default", "junit"],
     outputFile: { junit: "test-results/junit-storybook.xml" },

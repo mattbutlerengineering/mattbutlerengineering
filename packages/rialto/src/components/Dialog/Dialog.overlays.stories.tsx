@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { within, userEvent, expect, waitFor } from "storybook/test";
+import { within, userEvent, expect, waitFor } from "@storybook/test";
 import { Dialog } from "./Dialog";
 import { Button } from "../Button/Button";
 import { Combobox } from "../Combobox/Combobox";
