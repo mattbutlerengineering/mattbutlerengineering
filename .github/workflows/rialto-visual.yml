@@ -7,6 +7,23 @@ on:
       - "packages/rialto/src/**"
       - "packages/rialto/.storybook/**"
       - "packages/rialto/playwright.visual.config.ts"
+      # A diff of rialto vitest tests alone un-skipped `Visual Regression
+      # (Storybook)` (job p50 ~150s) plus its publisher, and the suite never
+      # loads one: it drives the BUILT Storybook through Playwright and
+      # compares pixels, and vite never bundles a test file -- root
+      # `turbo.json` says the same, negating `src/**/*.test.ts{,x}` from the
+      # `build` task's inputs. Replay of real traffic, 2026-12-09: 7 of the 200
+      # newest `push` dispatches (20.98 d) and 5 of the 200 newest
+      # `pull_request` dispatches (10.38 d) removed, ZERO widened, 4 billed
+      # runner-min each. Same root cause and same two patterns as #11527
+      # (`rialto-web-e2e.yml`) and #11546 (`preview-deploy.yml`). `ci.yml`'s
+      # `Test (Node 22, rest)` still runs every one of these tests on every
+      # push and pull request, so the protection they are is untouched.
+      - "!packages/rialto/src/**/*.test.ts"
+      - "!packages/rialto/src/**/*.test.tsx"
+      # LAST of the rialto patterns, so it wins: this workflow EXECUTES
+      # `src/test/visual/visual.spec.ts`, and the vitest tests of its fixtures
+      # live beside it (#9834).
       - "packages/rialto/src/test/visual/**"
       - "packages/rialto/package.json"
       - "pnpm-lock.yaml"
@@ -20,6 +37,23 @@ on:
       - "packages/rialto/src/**"
       - "packages/rialto/.storybook/**"
       - "packages/rialto/playwright.visual.config.ts"
+      # A diff of rialto vitest tests alone un-skipped `Visual Regression
+      # (Storybook)` (job p50 ~150s) plus its publisher, and the suite never
+      # loads one: it drives the BUILT Storybook through Playwright and
+      # compares pixels, and vite never bundles a test file -- root
+      # `turbo.json` says the same, negating `src/**/*.test.ts{,x}` from the
+      # `build` task's inputs. Replay of real traffic, 2026-12-09: 7 of the 200
+      # newest `push` dispatches (20.98 d) and 5 of the 200 newest
+      # `pull_request` dispatches (10.38 d) removed, ZERO widened, 4 billed
+      # runner-min each. Same root cause and same two patterns as #11527
+      # (`rialto-web-e2e.yml`) and #11546 (`preview-deploy.yml`). `ci.yml`'s
+      # `Test (Node 22, rest)` still runs every one of these tests on every
+      # push and pull request, so the protection they are is untouched.
+      - "!packages/rialto/src/**/*.test.ts"
+      - "!packages/rialto/src/**/*.test.tsx"
+      # LAST of the rialto patterns, so it wins: this workflow EXECUTES
+      # `src/test/visual/visual.spec.ts`, and the vitest tests of its fixtures
+      # live beside it (#9834).
       - "packages/rialto/src/test/visual/**"
       - "packages/rialto/package.json"
       - "pnpm-lock.yaml"
