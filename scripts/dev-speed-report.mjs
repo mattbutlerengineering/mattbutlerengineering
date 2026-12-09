@@ -189,6 +189,84 @@ export function summarizeJobs(runs, window = null) {
 }
 
 /**
+ * GitHub bills each JOB separately, rounding its run time UP to the whole
+ * minute — so a job that does nothing still costs a minute, and a run of N
+ * trivial jobs costs N minutes however few seconds they take.
+ *
+ * This matters because it is the unit the standing goal is denominated in
+ * (#11122, "Actions Linux minutes per day"), and it is NOT what every other
+ * statistic in this report measures. Those sum wall seconds, which understates
+ * the bill by the whole per-job rounding remainder and — worse — MIS-RANKS
+ * levers: a workflow firing 200x/day with one 10-second job reads as 33 wall
+ * minutes/day and bills 200. Ranking on wall seconds is how that class of cost
+ * stayed invisible (see issue #10180's ledger).
+ *
+ * @param {number} runSeconds a job's measured run time
+ * @returns {number} billed minutes, or 0 for a duration that cannot be read
+ */
+export function billedMinutes(runSeconds) {
+  if (!Number.isFinite(runSeconds) || runSeconds < 0) return 0;
+  return Math.max(1, Math.ceil(runSeconds / 60));
+}
+
+/**
+ * A cancelled job occupied a runner, so it is billed; a skipped job never
+ * started one, so it is not. `jobTimes` above keeps only success|failure, so
+ * every other statistic here drops cancelled jobs — the bill must not.
+ */
+const BILLED_CONCLUSIONS = new Set(["success", "failure", "cancelled"]);
+
+/**
+ * What the sampled runs BILL, beside what they spend.
+ *
+ * @param {Array<{ run: object, jobs: object[] }>} runs
+ * @param {{ runsPerDay?: number }} [rate] the run rate to scale by. Pass
+ *   `listedRuns / window.coveredDays` — never the requested `--days`, which a
+ *   truncated listing does not cover.
+ * @returns `minPerRun` billed, `wallMinPerRun` actually spent,
+ *   `roundingTaxShare` of the bill that is pure per-job rounding, `minPerDay`
+ *   at the given rate, and `byJob` ranked by the minutes each job bills.
+ */
+export function summarizeBilled(runs, { runsPerDay = 0 } = {}) {
+  const byName = new Map();
+  let billedTotal = 0;
+  let wallTotal = 0;
+  for (const { jobs } of runs) {
+    for (const job of jobs ?? []) {
+      if (!BILLED_CONCLUSIONS.has(job?.conclusion)) continue;
+      const secs = (ms(job.completed_at) - ms(job.started_at)) / 1000;
+      const billed = billedMinutes(secs);
+      if (!billed) continue;
+      billedTotal += billed;
+      wallTotal += secs / 60;
+      const prev = byName.get(job.name) ?? { n: 0, billed: 0, wall: 0 };
+      byName.set(job.name, {
+        n: prev.n + 1,
+        billed: prev.billed + billed,
+        wall: prev.wall + secs / 60,
+      });
+    }
+  }
+  const n = runs.length;
+  const minPerRun = n ? round2(billedTotal / n) : 0;
+  return {
+    runs: n,
+    minPerRun,
+    wallMinPerRun: n ? round2(wallTotal / n) : 0,
+    roundingTaxShare: billedTotal ? round2(1 - wallTotal / billedTotal) : 0,
+    minPerDay: round2(minPerRun * runsPerDay),
+    byJob: [...byName]
+      .map(([name, v]) => ({
+        name,
+        n: v.n,
+        billedMinPerRun: round2(v.billed / n),
+        wallMinPerRun: round2(v.wall / n),
+      }))
+      .sort((a, b) => b.billedMinPerRun - a.billedMinPerRun || (a.name < b.name ? -1 : 1)),
+  };
+}
+
+/**
  * Push -> CI Gate wall time, and how much of it was waiting: one minus the run
  * time of the critical chain over the wall time. `queueShareSlowest` is the same
  * share over the runs at or above p90, where ADR-036's goal is decided.
@@ -353,6 +431,8 @@ export function renderMarkdown({
   backlog,
   deploys,
   window: w,
+  // Optional so a caller built before `billed` existed still renders.
+  billed = null,
 }) {
   const deployLine = deploys
     ? `merge→deploy p50 ${deploys.leadP50}m p90 ${deploys.leadP90}m · ${deploys.deployed}/${deploys.runs} deployed · ${deploys.undeployed} undeployed (oldest ${deploys.oldestUndeployedMin}m)`
@@ -367,6 +447,14 @@ export function renderMarkdown({
   const head = [
     `window ${days}d · ${wall.runs} PR runs · CI wall p50 ${wall.p50}m p90 ${wall.p90}m (queue ${pct(wall.queueShareSlowest)} at p90) · newest ${round1(byRecency.cutoffDays)}d p50 ${byRecency.recent.p50}m p90 ${byRecency.recent.p90}m over ${byRecency.recent.runs} runs, older p50 ${byRecency.earlier.p50}m p90 ${byRecency.earlier.p90}m over ${byRecency.earlier.runs} runs${covered}`,
     `backlog now: median queue ${backlog.medianQueueMin}m over ${backlog.jobs} jobs`,
+    // The goal's own unit (#11122), beside the wall figures above: `ci.yml`
+    // bills every job rounded up to the minute, so these diverge by the
+    // rounding remainder and rank levers differently.
+    ...(billed
+      ? [
+          `ci.yml billed: ${billed.minPerRun} min/run (${billed.wallMinPerRun} spent, ${pct(billed.roundingTaxShare)} pure per-job rounding) · ${billed.minPerDay} billed min/day`,
+        ]
+      : []),
     deployLine,
   ];
   // Each statistic sits next to the same statistic over the newest side of the
@@ -439,13 +527,14 @@ function main(argv) {
   const deployRuns = fetchRuns(DEPLOY_WORKFLOW, `branch=main&created=>=${day}`)
     .slice(0, MAX_DEPLOY_RUNS)
     .map((run) => ({ ...run, jobs: fetchJobs(run.id) }));
+  const coveredDays = round1(sampleCoveredDays(sampled, now.getTime(), days));
   const report = {
     date: now.toISOString(),
     days,
     listedRuns: listed.length,
     window: {
       requestedDays: days,
-      coveredDays: round1(sampleCoveredDays(sampled, now.getTime(), days)),
+      coveredDays,
       oldestRun:
         sampled
           .map(({ run }) => run?.created_at)
@@ -454,6 +543,11 @@ function main(argv) {
       listingCeilingHit: listed.length >= LISTING_CEILING,
     },
     wall: attributeWall(sampled),
+    // Scaled by the span the listing actually covers, never the requested
+    // `--days`: a truncated listing covers fewer (see `sampleCoveredDays`).
+    billed: summarizeBilled(sampled, {
+      runsPerDay: coveredDays ? round1(listed.length / coveredDays) : 0,
+    }),
     wallByRecency: wallByRecency(sampled, now.getTime(), days),
     jobs: summarizeJobs(sampled, { now: now.getTime(), days }),
     backlog: backlogNow(liveJobs, now),
