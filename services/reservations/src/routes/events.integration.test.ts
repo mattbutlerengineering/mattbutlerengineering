@@ -37,6 +37,17 @@ const { jwtVerify } = await import("jose");
 describe("SSE Event Stream Integration", () => {
   let app: FastifyInstance;
 
+  // Keeps buildApp() per test — do not hoist to beforeAll (#10190's
+  // one-app-per-file direction). Several tests below assert an exact
+  // app.reservationEvents.getConnectionCount(), and the route's cleanup
+  // (events.ts's request.raw.on("close", ...)) never fires under
+  // app.inject(): light-my-request's mocked request never emits "close",
+  // so nothing ever decrements that counter. Sharing one app leaks every
+  // test's connection into the next one's count, and its
+  // vi.waitFor(() => ...toBe(1)) then hangs — confirmed locally: 5 of 9
+  // tests here fail deterministically (not flakily) on a beforeAll
+  // conversion, with or without an afterEach drain, because the
+  // decrement this needs structurally cannot run.
   beforeEach(async () => {
     process.env.AUTH_AUTHORITY = "https://test.auth0.com";
     process.env.AUTH_AUDIENCE = "https://api.test.com";
