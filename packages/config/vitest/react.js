@@ -10,11 +10,22 @@ import { buildVitestPreset } from "#vitest-base";
  * @param {import("./react.js").ReactVitestPresetOptions} options
  * @returns {import("vitest/config").ViteUserConfig}
  */
-export function defineVitestConfig({ domInclude, domPool, domPoolExclude, ...options }) {
+export function defineVitestConfig({
+  domInclude,
+  domPool,
+  domPoolExclude,
+  nodeIsolate,
+  ...options
+}) {
   if (domPool && !domInclude) {
     // Without the split there is no dom project to put the pool on, and silently
     // dropping it would leave a caller believing their suite changed pool.
     throw new Error("domPool requires domInclude: there is no dom project without it");
+  }
+  if (nodeIsolate !== undefined && !domInclude) {
+    // Without the split every file runs in one project, so this would drop isolation for
+    // the dom files too -- which breaks them (see splitByDom). Refusing says so.
+    throw new Error("nodeIsolate requires domInclude: there is no node project without it");
   }
   if (domPoolExclude?.length && !domPool) {
     // With no pool to opt out of, the third project is the dom project with extra
@@ -23,7 +34,7 @@ export function defineVitestConfig({ domInclude, domPool, domPoolExclude, ...opt
     throw new Error("domPoolExclude requires domPool: there is no pool to opt out of");
   }
   const config = buildVitestPreset({ environment: "jsdom", ...options }, { plugins: [react()] });
-  return domInclude ? splitByDom(config, domInclude, domPool, domPoolExclude) : config;
+  return domInclude ? splitByDom(config, domInclude, domPool, domPoolExclude, nodeIsolate) : config;
 }
 
 /**
@@ -43,6 +54,14 @@ export function defineVitestConfig({ domInclude, domPool, domPoolExclude, ...opt
  * per-worker pool (`vmThreads`) builds it once per worker instead while keeping per-file
  * isolation; the node project never builds jsdom, so it stays on the default pool.
  *
+ * `nodeIsolate` sets the node project's `isolate` only. Vitest spawns one worker per test
+ * file to isolate it; `false` reuses workers across the project's files instead, which costs
+ * the node project nothing it relies on -- it builds no jsdom, loads no setup file and so
+ * holds no per-file global state. The dom project MUST keep isolation: measured on
+ * `apps/hospitality` 2026-12-09, dropping it there shares jsdom globals, the i18next
+ * singleton and the mounted DOM across files and fails 2,381 assertions, while also running
+ * slower than the isolated baseline.
+ *
  * `domPoolExclude` names the `domInclude` files that cannot run under `domPool` — under
  * `vmThreads` a VM window's `[LegacyUnforgeable]` globals (`location` and its `reload`)
  * are non-configurable and non-writable, so a test that stubs one cannot run there at
@@ -52,7 +71,7 @@ export function defineVitestConfig({ domInclude, domPool, domPoolExclude, ...opt
  * sharing the module registry with `isolate: false` — would drop a live protection to
  * buy the pool (#10009).
  */
-function splitByDom(config, domInclude, domPool, domPoolExclude) {
+function splitByDom(config, domInclude, domPool, domPoolExclude, nodeIsolate) {
   const { test, ...vite } = config;
   const { coverage, reporters, outputFile, include, setupFiles, environment, ...shared } = test;
   const baseExclude = shared.exclude ?? configDefaults.exclude;
@@ -77,6 +96,7 @@ function splitByDom(config, domInclude, domPool, domPoolExclude) {
     ...shared,
     name: "node",
     environment: "node",
+    ...(nodeIsolate === undefined ? {} : { isolate: nodeIsolate }),
     ...(include ? { include } : {}),
     // Every dom glob, pooled or not, stays out of node: an unpooled file still needs
     // jsdom, and falling to node would fail it with "document is not defined".

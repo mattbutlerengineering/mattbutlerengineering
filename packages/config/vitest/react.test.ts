@@ -168,6 +168,50 @@ describe("defineVitestConfig (react preset)", () => {
       expect(byName("node").test?.pool).toBeUndefined();
     });
 
+    describe("nodeIsolate", () => {
+      const withNodeIsolate = (nodeIsolate?: boolean) =>
+        defineVitestConfig({
+          include: ["src/**/*.test.{ts,tsx}"],
+          domInclude: ["src/**/*.test.tsx"],
+          ...(nodeIsolate === undefined ? {} : { nodeIsolate }),
+          coverage: { include: ["src/**/*.tsx"], exclude: [], thresholds: { lines: 70 } },
+        });
+      const named = (config: ReturnType<typeof withNodeIsolate>, name: string) => {
+        const found = (config.test?.projects ?? []).find(
+          (entry) => typeof entry === "object" && "test" in entry && entry.test?.name === name
+        );
+        if (!found || typeof found !== "object" || !("test" in found)) {
+          throw new Error(`no inline project named ${name}`);
+        }
+        return found;
+      };
+
+      it("drops per-file isolation on the node project only, never on dom", () => {
+        const config = withNodeIsolate(false);
+
+        expect(named(config, "node").test?.isolate).toBe(false);
+        // The dom project shares jsdom globals and the i18next singleton across files
+        // when isolation goes, which breaks it: it must never inherit this.
+        expect(named(config, "dom").test?.isolate).toBeUndefined();
+      });
+
+      it("leaves isolation at the vitest default when nodeIsolate is omitted", () => {
+        const config = withNodeIsolate();
+
+        expect(named(config, "node").test?.isolate).toBeUndefined();
+        expect(named(config, "dom").test?.isolate).toBeUndefined();
+      });
+
+      it("refuses nodeIsolate without domInclude, rather than silently dropping it", () => {
+        expect(() =>
+          defineVitestConfig({
+            nodeIsolate: false,
+            coverage: { include: ["src/**/*.tsx"], exclude: [], thresholds: { lines: 70 } },
+          })
+        ).toThrow(/nodeIsolate requires domInclude/);
+      });
+    });
+
     describe("domPoolExclude", () => {
       const withExclude = () =>
         defineVitestConfig({

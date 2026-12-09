@@ -25,6 +25,14 @@ export interface ReactVitestPresetOptions extends VitestPresetOptions {
    * which a `vmThreads` VM window makes non-configurable and non-writable.
    */
   domPoolExclude?: string[];
+  /**
+   * `isolate` for the node project only (required together with `domInclude` — passing
+   * this alone throws, rather than silently dropping isolation for the dom files too).
+   * `false` reuses workers across the node project's files instead of spawning one per
+   * file; that project builds no jsdom and loads no setup file, so it holds no per-file
+   * global state to leak. The dom project always keeps per-file isolation.
+   */
+  nodeIsolate?: boolean;
 }
 
 /** React vitest preset: jsdom environment (overridable) + @vitejs/plugin-react. */
