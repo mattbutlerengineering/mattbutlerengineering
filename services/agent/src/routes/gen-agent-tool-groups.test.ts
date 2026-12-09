@@ -105,6 +105,16 @@ describe("load_tools", () => {
     expect(result).toEqual({ loaded: ["waitlist"], guidance: guidanceFor(["waitlist"]) });
   });
 
+  it.each([
+    ["schedule", ["adding or removing services", "seating pattern"]],
+    ["settings", ["postal address", "theme"]],
+    ["menus", ["delete menus, sections or items"]],
+    ["insights", ["heatmap"]],
+  ])("names the requests whose page pointer lives in the %s group", (id, phrases) => {
+    const group = TOOL_GROUPS.find((g) => g.id === id);
+    for (const phrase of phrases) expect(group?.summary.toLowerCase()).toContain(phrase);
+  });
+
   it("is a chat tool only: MCP's createAgentTools does not have it", () => {
     const tools = createAgentTools(LOG, {} as Parameters<typeof createAgentTools>[1]);
     expect(Object.keys(tools)).not.toContain(LOAD_TOOLS);

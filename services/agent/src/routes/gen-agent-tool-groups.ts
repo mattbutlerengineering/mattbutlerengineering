@@ -83,7 +83,8 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
   },
   {
     id: "schedule",
-    summary: "Repeating weekday closures and regular opening hours",
+    summary:
+      "Repeating weekday closures and regular opening hours; adding or removing services and the seating pattern stay on the Availability page",
     tools: ["close_repeating_days", "set_regular_hours"],
     guidance: [
       "To close on chosen weekdays between two dates, such as every Monday from Jan 5 to Jan 26, use close_repeating_days with English weekday names and both dates; it needs an end date and can't be reopened from chat. To change a service's regular opening hours use set_regular_hours, for every day it runs or only the weekdays named; adding or removing services, a service that already has different hours on some days, and the seating pattern stay on the Availability page. Both save only when no booking is affected: when the result says it affects bookings, tell the user plainly and point them to the Availability page. Say in words exactly what will change before proposing either.",
@@ -99,7 +100,8 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
   },
   {
     id: "settings",
-    summary: "Read and change booking settings and the venue profile",
+    summary:
+      "Read and change booking settings and the venue profile; the postal address and theme stay on the Settings page",
     tools: ["get_venue_settings", "update_venue_settings", "update_venue_profile"],
     guidance: [
       "Read the venue's booking settings and profile with get_venue_settings, change booking settings with update_venue_settings and the venue's name, type, cuisines, website or description with update_venue_profile, naming only what changes. Every result lists the previous values: to undo a settings or profile change, propose the same tool again with those previous values (null clears one). The postal address and the theme stay on the Settings page.",
@@ -130,7 +132,8 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
   },
   {
     id: "menus",
-    summary: "Read menus, mark items sold out, change price, name or description",
+    summary:
+      "Read menus, mark items sold out, change price, name or description; delete menus, sections or items stays on the Menus page",
     tools: ["list_menus", "get_menu", "set_menu_item_availability", "update_menu_item"],
     guidance: [
       "Menus from list_menus or get_menu: show each as a Card, its items as DataList rows, a sold out item with a Badge.",
@@ -156,7 +159,8 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
   },
   {
     id: "insights",
-    summary: "How a night went, Autopilot table moves, turned-away demand, adding a seating",
+    summary:
+      "How a night went, Autopilot table moves, turned-away demand (the Dashboard heatmap), adding a seating",
     tools: [
       "get_night_summary",
       "get_autopilot_suggestions",
