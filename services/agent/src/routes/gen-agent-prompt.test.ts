@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { catalog } from "@mbe/rialto-catalog/catalog";
 import {
   buildAgentSystemPrompt as buildScopedPrompt,
+  CHAT_COMPONENTS,
   chatComponentReference,
 } from "./gen-agent-prompt.js";
 import { TOOL_GROUP_IDS } from "./gen-agent-tool-groups.js";
@@ -388,6 +389,16 @@ describe("chat component reference", () => {
     expect(reference.startsWith("AVAILABLE COMPONENTS (")).toBe(true);
     for (const name of ["ReservationList", "TimeSlots", "GuestCards", "StatusLED", "Text"]) {
       expect(reference).toContain(`- ${name}:`);
+    }
+  });
+
+  it("lists only the chat components, each one the catalog still has (#11502)", () => {
+    const listed = reference.split("\n").filter((l) => l.startsWith("- "));
+    expect(listed).toHaveLength(CHAT_COMPONENTS.length);
+    for (const name of CHAT_COMPONENTS) expect(reference).toContain(`- ${name}:`);
+    expect(reference.startsWith(`AVAILABLE COMPONENTS (${CHAT_COMPONENTS.length}):`)).toBe(true);
+    for (const dropped of ["Navbar", "Sidebar", "Dialog", "Input", "Button", "CommandPalette"]) {
+      expect(reference).not.toContain(`- ${dropped}:`);
     }
   });
 
