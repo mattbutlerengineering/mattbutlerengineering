@@ -169,6 +169,8 @@ export function GuestDrawer({
   }, [guest?.id, open]);
 
   const handleTagInputKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
+    // Enter that confirms an IME candidate must not add a half-composed tag.
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter" || e.key === ",") {
       e.preventDefault();
       dispatch({ type: "add_tag" });

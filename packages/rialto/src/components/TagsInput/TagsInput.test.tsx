@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TagsInput } from "./TagsInput";
@@ -122,5 +122,16 @@ describe("TagsInput", () => {
     const c = screen.getByText("c").closest("li");
     await user.click(screen.getByRole("button", { name: "Remove a" }));
     expect(screen.getByText("c").closest("li")).toBe(c);
+  });
+
+  it("does not commit a half-composed tag when Enter confirms an IME candidate (#11584)", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<TagsInput label="Dietary" onValueChange={onValueChange} />);
+    const input = screen.getByLabelText("Dietary");
+    await user.type(input, "ベジ");
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(input).toHaveValue("ベジ");
   });
 });

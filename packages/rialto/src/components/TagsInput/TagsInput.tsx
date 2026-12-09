@@ -134,6 +134,8 @@ export const TagsInput = forwardRef<HTMLInputElement, TagsInputProps>(
     };
 
     const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+      // Enter that confirms an IME candidate must not commit a half-composed tag.
+      if (e.nativeEvent.isComposing) return;
       if (e.key === "Enter" || e.key === ",") {
         if (e.key === "," || draft.trim()) e.preventDefault();
         commit([draft]);

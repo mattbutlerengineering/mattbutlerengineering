@@ -2,7 +2,7 @@
  * Unit tests for the Combobox component.
  */
 import { describe, it, expect, vi, beforeAll } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { Combobox } from "./Combobox";
@@ -543,5 +543,19 @@ describe("Combobox — filtering performance", () => {
     rerender(<Combobox label="Fruit" options={opts} inputValue="ap" className="b" />);
     expect(filterSpy.mock.calls.length).toBe(callsAfterMount);
     filterSpy.mockRestore();
+  });
+});
+
+describe("Combobox — IME (#11584)", () => {
+  it("does not select the focused option when Enter confirms an IME candidate", async () => {
+    const onChange = vi.fn();
+    render(<Combobox label="Fruit" options={options} onChange={onChange} />);
+    const input = screen.getByRole("combobox");
+    input.focus();
+    await user.keyboard("{ArrowDown}");
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("apple");
   });
 });
