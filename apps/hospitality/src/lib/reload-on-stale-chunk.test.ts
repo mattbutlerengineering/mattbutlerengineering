@@ -20,7 +20,12 @@ describe("installStaleChunkReload", () => {
     dispose = installStaleChunkReload({ target: window, storage, reload, now: () => now });
   });
 
-  afterEach(() => dispose());
+  afterEach(() => {
+    dispose();
+    // Restored here, not at the end of the one test that fakes the clock: a failing
+    // assertion there would otherwise leave it faked for the next file in a shared worker.
+    vi.useRealTimers();
+  });
 
   it("reloads once when a chunk fails to load and cancels the error", () => {
     const event = preloadError();
@@ -153,7 +158,6 @@ describe("installStaleChunkReload", () => {
 
     expect(reload).toHaveBeenCalledTimes(1);
     document.head.innerHTML = "";
-    vi.useRealTimers();
   });
 
   it("stops listening after dispose", () => {

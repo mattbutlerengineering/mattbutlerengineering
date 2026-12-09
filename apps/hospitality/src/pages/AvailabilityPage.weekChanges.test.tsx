@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
@@ -148,6 +148,10 @@ describe("AvailabilityPage: Next 7 days", () => {
     read.config = withRules(closure("sat", "2026-11-07"));
     team.value = { viewerRole: "manager" };
     team.isLoading = false;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("shows a Manager a closure 3 days out", () => {
