@@ -1,3 +1,9 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import { needsCiDispatch } from "../ci-dispatch-needed.mjs";
@@ -78,5 +84,73 @@ describe("needsCiDispatch", () => {
   it("fails safe on a non-array: dispatch rather than risk no CI Gate", () => {
     expect(needsCiDispatch(undefined)).toBe(true);
     expect(needsCiDispatch(null)).toBe(true);
+  });
+});
+
+/**
+ * The predicate above is only half the guarantee: the workflows read the CLI's
+ * EXIT CODE, and only an exact 1 suppresses the dispatch. These pin each code
+ * at the process level, because a future edit that flips them — or drops the
+ * empty-SHA guard — would leave an automation PR with no `CI Gate` while every
+ * predicate test above still passed.
+ */
+describe("ci-dispatch-needed CLI exit codes", () => {
+  const script = fileURLToPath(new URL("../ci-dispatch-needed.mjs", import.meta.url));
+
+  /** Runs the CLI with a stub `gh` first on PATH. Returns its exit code. */
+  function runCli(ghScript, args) {
+    const dir = mkdtempSync(join(tmpdir(), "ci-dispatch-needed-"));
+    try {
+      const stub = join(dir, "gh");
+      writeFileSync(stub, ghScript, { mode: 0o755 });
+      const result = spawnSync(process.execPath, [script, ...args], {
+        env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+        encoding: "utf-8",
+      });
+      return result.status;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  const COVERED = `#!/bin/sh
+case "$2" in
+  *"/jobs"*) echo '{"total_count": 9}' ;;
+  *) echo '{"workflow_runs": [{"id": 1, "event": "pull_request", "conclusion": "success"}]}' ;;
+esac
+`;
+  const ZERO_JOB = `#!/bin/sh
+case "$2" in
+  *"/jobs"*) echo '{"total_count": 0}' ;;
+  *) echo '{"workflow_runs": [{"id": 1, "event": "pull_request", "conclusion": "failure"}]}' ;;
+esac
+`;
+  const BROKEN = `#!/bin/sh
+echo "gh: boom" >&2
+exit 1
+`;
+
+  const fast = ["--repo", "o/r", "--timeout-seconds", "1", "--interval-seconds", "1"];
+
+  it("exits 1 — and only 1 — when a gate-reporting pull_request run covers the SHA", () => {
+    expect(runCli(COVERED, [...fast, "--sha", "abc123"])).toBe(1);
+  });
+
+  it("exits 0 when the only pull_request run ran zero jobs", () => {
+    expect(runCli(ZERO_JOB, [...fast, "--sha", "abc123"])).toBe(0);
+  });
+
+  it("exits 0 when the gh call fails, so a broken guard still dispatches", () => {
+    expect(runCli(BROKEN, [...fast, "--sha", "abc123"])).toBe(0);
+  });
+
+  it("exits 0 when no --sha is given, rather than suppressing on a missing input", () => {
+    expect(runCli(COVERED, ["--repo", "o/r"])).toBe(0);
+  });
+
+  it("terminates rather than hanging when nothing ever covers the SHA", () => {
+    expect(runCli(`#!/bin/sh\necho '{"workflow_runs": []}'\n`, [...fast, "--sha", "abc123"])).toBe(
+      0
+    );
   });
 });
