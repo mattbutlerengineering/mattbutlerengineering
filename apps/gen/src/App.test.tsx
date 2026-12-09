@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { MemoryRouter, Routes, Route, useLocation } from "react-router";
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  RouterProvider,
+  Routes,
+  Route,
+  useLocation,
+} from "react-router";
 import type { ElementType, ReactNode } from "react";
 import type { AuthGate } from "@mbe/auth/react";
 import { App, CallbackRedirect } from "./App.js";
@@ -46,15 +53,18 @@ const signIn = vi.fn();
 const renderAt = (gate: AuthGate, path = "/") => {
   mockUseAuthGate.mockReturnValue(gate);
   window.history.replaceState({}, "", path);
-  return render(
-    <MemoryRouter>
-      <Routes>
-        <Route element={<App />}>
-          <Route path="*" element={<div data-testid="outlet" />} />
-        </Route>
-      </Routes>
-    </MemoryRouter>
+  // App calls useMatches, which needs a data router. The catch-all has no
+  // not-found handle, so these cases stay on the landing / outlet paths.
+  const router = createMemoryRouter(
+    [
+      {
+        element: <App />,
+        children: [{ path: "*", element: <div data-testid="outlet" /> }],
+      },
+    ],
+    { initialEntries: [path] }
   );
+  return render(<RouterProvider router={router} />);
 };
 
 describe("App", () => {
@@ -89,14 +99,18 @@ describe("App", () => {
     renderAt({ phase: "error", error: new Error("Auth failed"), onCallback: false });
     expect(screen.getByRole("link", { name: "MBE" }).getAttribute("href")).toBe("/");
     expect(screen.getByRole("contentinfo")).toBeDefined();
-    expect(screen.getByRole("main")).toBeDefined();
+    const main = screen.getByRole("main");
+    expect(main.id).toBe("main-content");
+    expect(main.tabIndex).toBe(-1);
   });
 
   it("keeps a way back to the site (header home link + footer) and a main landmark on the session-expired screen", () => {
     renderAt({ phase: "expired" });
     expect(screen.getByRole("link", { name: "MBE" }).getAttribute("href")).toBe("/");
     expect(screen.getByRole("contentinfo")).toBeDefined();
-    expect(screen.getByRole("main")).toBeDefined();
+    const main = screen.getByRole("main");
+    expect(main.id).toBe("main-content");
+    expect(main.tabIndex).toBe(-1);
   });
 
   it("renders a session-expired screen whose Sign In re-enters sign-in", () => {

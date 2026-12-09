@@ -1,39 +1,19 @@
 import "@mattbutlerengineering/rialto/styles";
 import "./index.css";
-import { StrictMode, Suspense, lazy } from "react";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter, RouterProvider, Navigate } from "react-router";
-import { ErrorBoundary, RialtoProvider, Text, ToastProvider } from "@mattbutlerengineering/rialto";
+import { createBrowserRouter, RouterProvider } from "react-router";
+import { ErrorBoundary, RialtoProvider, ToastProvider } from "@mattbutlerengineering/rialto";
 import { AuthProvider } from "@mbe/auth/react";
 import { initSentry, handleErrorBoundary } from "@mbe/sentry/react";
-import { App, CallbackRedirect } from "./App";
 import { buildGenAuthConfig } from "./auth-config.js";
+import { genRoutes } from "./routes.js";
 
 initSentry({
   appName: "gen",
   dsn: import.meta.env.VITE_SENTRY_DSN,
   environment: import.meta.env.MODE,
 });
-
-// Lazy-loaded route components — each becomes its own chunk
-const PlaygroundPage = lazy(() =>
-  import("./pages/PlaygroundPage.js").then((m) => ({ default: m.PlaygroundPage }))
-);
-const SharedSpecPage = lazy(() =>
-  import("./pages/SharedSpecPage.js").then((m) => ({ default: m.SharedSpecPage }))
-);
-
-function LoadingFallback() {
-  return (
-    <div
-      style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh" }}
-    >
-      <Text variant="body" color="secondary">
-        Loading...
-      </Text>
-    </div>
-  );
-}
 
 // Auth config from environment. Sign-out returns to /gen (an Allowed Logout
 // URL), not /gen/callback, which Auth0 rejects with HTTP 400.
@@ -66,34 +46,7 @@ function ThemedApp() {
  * Uses createBrowserRouter (React Router v7 recommended API) instead of
  * BrowserRouter to ensure basename is correctly applied on deep links.
  */
-const router = createBrowserRouter(
-  [
-    {
-      element: <App />,
-      children: [
-        { path: "callback", element: <CallbackRedirect /> },
-        {
-          index: true,
-          element: (
-            <Suspense fallback={<LoadingFallback />}>
-              <PlaygroundPage />
-            </Suspense>
-          ),
-        },
-        {
-          path: "s/:id",
-          element: (
-            <Suspense fallback={<LoadingFallback />}>
-              <SharedSpecPage />
-            </Suspense>
-          ),
-        },
-        { path: "*", element: <Navigate to="/" replace /> },
-      ],
-    },
-  ],
-  { basename: "/gen" }
-);
+const router = createBrowserRouter(genRoutes, { basename: "/gen" });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

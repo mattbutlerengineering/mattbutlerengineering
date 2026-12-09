@@ -9,6 +9,7 @@ import {
   useUIEnvironment,
 } from "@mattbutlerengineering/rialto";
 import { SiteChrome } from "./SiteChrome.js";
+import { mainContentProps } from "../main-content.js";
 import styles from "./LoginLanding.module.css";
 
 /** The four visible stages of the Gen pipeline: prompt -> spec -> JSX -> live preview. */
@@ -37,7 +38,7 @@ export function LoginLanding() {
   return (
     <RialtoProvider vibe="transacting" theme={theme}>
       <SiteChrome>
-        <main id="main-content" className={styles.landing}>
+        <main {...mainContentProps} className={styles.landing}>
           <Hero
             eyebrow="Generative UI"
             minHeight="auto"

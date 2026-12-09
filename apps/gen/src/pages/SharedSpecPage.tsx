@@ -154,7 +154,7 @@ export function SharedSpecPage() {
     <div className={styles.page}>
       {/* ── Top bar ── */}
       <nav className={styles.topBar}>
-        <Link to="/gen/" className={styles.logoLink}>
+        <Link to="/" className={styles.logoLink}>
           <Text variant="body" color="primary" className={styles.logoText}>
             Gen
           </Text>
@@ -187,7 +187,7 @@ export function SharedSpecPage() {
               heading="Spec not found"
               description={errorMessage ?? "This shared spec could not be loaded."}
               action={
-                <Link to="/gen/">
+                <Link to="/">
                   <Button variant="primary">Back to Gen Playground</Button>
                 </Link>
               }
@@ -226,7 +226,7 @@ export function SharedSpecPage() {
                       {copyButtonLabel()}
                     </Text>
                   </Button>
-                  <Link to="/gen/">
+                  <Link to="/">
                     <Button variant="secondary" size="sm">
                       Open in Playground
                     </Button>
@@ -259,7 +259,7 @@ export function SharedSpecPage() {
             <footer className={styles.footer}>
               <Text variant="caption" color="tertiary">
                 Made with{" "}
-                <Link to="/gen/" className={styles.footerLink}>
+                <Link to="/" className={styles.footerLink}>
                   Gen Playground
                 </Link>
               </Text>

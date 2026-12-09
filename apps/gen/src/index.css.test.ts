@@ -28,4 +28,12 @@ describe("index.css body font rule", () => {
     expect(bodyRule).not.toBeNull();
     expect(bodyRule![1]).toMatch(/font-family:\s*var\(--rialto-font-sans\)/);
   });
+
+  it("replaces the skip-link target's outline with the focus ring", () => {
+    const rest = css.match(/#main-content\s*\{([^}]*)\}/)?.[1] ?? "";
+    const focus = css.match(/#main-content:focus-visible\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(rest).toMatch(/outline:\s*none/);
+    expect(focus).toMatch(/outline:\s*none/);
+    expect(focus).toMatch(/box-shadow:\s*var\(--rialto-shadow-focus\)/);
+  });
 });

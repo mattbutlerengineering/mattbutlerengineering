@@ -3,6 +3,8 @@ import { useAuth, useAuthGate, signinReturnTo } from "@mbe/auth/react";
 import { Stack, Text, Button } from "@mattbutlerengineering/rialto";
 import { LoginLanding } from "./components/LoginLanding.js";
 import { SiteChrome } from "./components/SiteChrome.js";
+import { mainContentProps } from "./main-content.js";
+import { useIsNotFoundRoute } from "./not-found-route.js";
 import styles from "./App.module.css";
 
 function LoadingScreen() {
@@ -19,7 +21,7 @@ function SessionExpiredScreen() {
   const { signIn } = useAuth();
   return (
     <SiteChrome>
-      <main id="main-content" className={styles.chromeMessage}>
+      <main {...mainContentProps} className={styles.chromeMessage}>
         <Stack gap="md" align="center">
           <Text as="h1" variant="display" color="primary">
             Session expired
@@ -46,6 +48,8 @@ export function App() {
   const gate = useAuthGate();
   // Bypass auth gate for shared spec permalinks (/gen/s/:id)
   const isSharedSpec = window.location.pathname.includes("/gen/s/");
+  // An unknown URL is not the landing page, signed in or out.
+  const notFound = useIsNotFoundRoute();
 
   switch (gate.phase) {
     case "loading":
@@ -55,7 +59,7 @@ export function App() {
     case "error":
       return (
         <SiteChrome>
-          <main id="main-content" className={styles.chromeMessage}>
+          <main {...mainContentProps} className={styles.chromeMessage}>
             <Stack gap="md" align="center">
               <Text as="h1" variant="display" color="primary">
                 Authentication Error
@@ -71,8 +75,10 @@ export function App() {
         </SiteChrome>
       );
     case "expired":
+      if (notFound) return <Outlet />;
       return isSharedSpec ? <Outlet /> : <SessionExpiredScreen />;
     case "signed-out":
+      if (notFound) return <Outlet />;
       return isSharedSpec ? <Outlet /> : <LoginLanding />;
     case "ready":
       return <Outlet />;

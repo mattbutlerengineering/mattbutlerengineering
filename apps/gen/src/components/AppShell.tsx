@@ -19,6 +19,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import type { CommandItem } from "@mattbutlerengineering/rialto";
 import { useAuth } from "@mbe/auth/react";
+import { mainContentProps } from "../main-content.js";
 import { useTheme } from "../contexts/ThemeContext.js";
 import { usePanelLayout } from "../hooks/usePanelLayout.js";
 import { shortcutKeys } from "../lib/shortcuts.js";
@@ -250,7 +251,7 @@ export function AppShell({
             </div>
           }
         />
-        <main id="main-content" className={styles.content}>
+        <main {...mainContentProps} className={styles.content}>
           <Text as="h1" className={styles.visuallyHidden}>
             Gen Playground
           </Text>

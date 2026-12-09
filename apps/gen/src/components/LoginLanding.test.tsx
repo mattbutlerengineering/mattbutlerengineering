@@ -137,4 +137,12 @@ describe("LoginLanding", () => {
     expect(within(nav).getByRole("link", { name: "MBE" }).getAttribute("href")).toBe("/");
     expect(screen.getByRole("contentinfo")).toBeDefined();
   });
+
+  it("makes main the skip-link target without putting it in the Tab order", () => {
+    render(<LoginLanding />);
+    const main = screen.getByRole("main");
+    expect(main.id).toBe("main-content");
+    // tabindex -1 is what lets the browser move focus on Enter; 0 would steal the first Tab.
+    expect(main.tabIndex).toBe(-1);
+  });
 });
