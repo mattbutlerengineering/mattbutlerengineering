@@ -64,6 +64,10 @@ const venue = vi.hoisted(() => ({
   selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
 }));
 
+vi.mock("../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("../components/availability/closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("../hooks/useFloorPlans.js", () => ({
   useFloorPlans: () => ({ data: undefined }),
   useVenueFloorPlanSections: () => ({
@@ -73,7 +77,8 @@ vi.mock("../hooks/useFloorPlans.js", () => ({
   }),
 }));
 vi.mock("../hooks/useTables.js", () => ({ useTables: () => ({ data: [] }) }));
-vi.mock("../hooks/useAvailability.js", () => ({
+vi.mock("../hooks/useAvailability.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   useAvailabilityDays: (params: unknown) => {
     daysHook(params);
     return { ...daysQuery.value, refetch };
@@ -103,29 +108,15 @@ vi.mock("../hooks/useAvailability.js", () => ({
   },
   useSaveAvailabilityConfig: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn() }),
-  AVAILABILITY_CONFIG_QUERY_KEY: "availabilityConfig",
-  AVAILABILITY_DAYS_QUERY_KEY: "availabilityDays",
 }));
 vi.mock("../hooks/useHolidayDecisions.js", () => ({
   useHolidayDecisions: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
   useSetHolidayDecision: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useClearHolidayDecision: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("../hooks/useApiClient.js", () => ({
-  useApiClient: () => ({ availability: { getConfig: vi.fn() } }),
-}));
 vi.mock("../hooks/useVenues.js", async (importOriginal) => ({
   ...(await importOriginal<typeof Venues>()),
   useUpdateVenue: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
-vi.mock("../hooks/useClosures.js", () => ({
-  useClosureSummaries: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
-  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useClosureImpact: () => ({ data: null, isLoading: false, error: null, refetch: vi.fn() }),
-  useClosureImpacts: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
-  useCreateClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCreateClosures: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useReopenClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("../components/availability/AvailabilityQuickSetup.js", () => ({
   AvailabilityQuickSetup: ({ venueId }: { venueId: string }) => (
@@ -197,6 +188,7 @@ import { AvailabilityHubPage } from "./AvailabilityHubPage.js";
 import { AvailabilityLayout } from "./AvailabilityLayout.js";
 import { SubnavSlotContext } from "../components/availability/rail/subnav-slot.js";
 import { tabCloseAsks } from "../components/availability/draft-leave-testing.js";
+import { apiWrapper, resetFakeApi } from "../components/availability/closure-api-test-helpers.js";
 
 // jsdom cannot compute colour contrast; token contrast is covered in rialto.
 const AXE_OPTIONS = { rules: { "color-contrast": { enabled: false } } };
@@ -268,8 +260,10 @@ Object.defineProperty(window, "matchMedia", {
 });
 
 function renderPage(url?: string) {
-  return render(page(url));
+  return render(page(url), { wrapper: apiWrapper() });
 }
+
+beforeEach(resetFakeApi);
 
 describe("AvailabilityPage", () => {
   beforeEach(() => {
@@ -1770,7 +1764,8 @@ describe("the Availability route table", () => {
         <main>
           <RouterProvider router={router} />
         </main>
-      </ToastProvider>
+      </ToastProvider>,
+      { wrapper: apiWrapper() }
     );
     return router;
   }

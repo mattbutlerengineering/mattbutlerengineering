@@ -12,38 +12,14 @@ vi.mock("@mbe/api-client/streaming", () => ({
   streamNDJSON: (request: unknown) => streamNDJSON(request),
 }));
 
-const create = vi.hoisted(() => vi.fn());
-const createMany = vi.hoisted(() => vi.fn());
-vi.mock("../../hooks/useFloorPlans.js", () => ({
-  useVenueFloorPlanSections: () => ({ data: [], isLoading: false, error: null }),
-}));
-vi.mock("../../hooks/useTables.js", () => ({ useTables: () => ({ data: [] }) }));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useCreateClosure: () => ({ mutateAsync: create, isPending: false }),
-  useCreateClosures: () => ({ mutateAsync: createMany, isPending: false }),
-  useClosureImpacts: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
-  useClosureNoticePreview: () => ({ data: undefined, isLoading: true, error: null }),
-  useClosureImpact: () => ({
-    data: { reservations: 0, covers: 0, depositsHeld: 0, groups: [] },
-    isLoading: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
-}));
-vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => vi.fn() }));
-vi.mock("../../contexts/venue-context-object.js", () => ({
-  useOptionalVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
-vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 
 import { CloseDialog } from "./CloseDialog.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { apiWrapper, fakeApi, resetFakeApi, flushPending } from "./closure-api-test-helpers.js";
 
 function renderDialog(extra: Partial<React.ComponentProps<typeof CloseDialog>> = {}) {
   const state: AvailabilityConfigState = { config: fixtureConfig(), version: 7, source: "rows" };
@@ -60,7 +36,8 @@ function renderDialog(extra: Partial<React.ComponentProps<typeof CloseDialog>> =
           {...extra}
         />
       </main>
-    </ToastProvider>
+    </ToastProvider>,
+    { wrapper: apiWrapper() }
   );
 }
 
@@ -88,6 +65,7 @@ describe("CloseDialog chat", () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    resetFakeApi();
     auth.isAuthenticated = true;
     streamPatch({});
   });
@@ -124,8 +102,9 @@ describe("CloseDialog chat", () => {
     expect(body).toContain('"service":"Dinner"');
     expect(body).toContain('"from":"2026-12-24"');
     expect(body).toContain('"to":"2026-12-26"');
-    expect(create).not.toHaveBeenCalled();
-    expect(createMany).not.toHaveBeenCalled();
+    await flushPending();
+    expect(fakeApi.availability.createClosure).not.toHaveBeenCalled();
+    expect(fakeApi.availability.createClosures).not.toHaveBeenCalled();
   });
 
   it("refuses a service the venue does not have, and a date in the past", async () => {
@@ -138,6 +117,7 @@ describe("CloseDialog chat", () => {
     streamPatch({ when: "date", date: "2026-11-30" });
     await sendToChat("close yesterday");
     expect(await screen.findByText(/is in the past/)).toBeInTheDocument();
-    expect(create).not.toHaveBeenCalled();
+    await flushPending();
+    expect(fakeApi.availability.createClosure).not.toHaveBeenCalled();
   });
 });

@@ -19,9 +19,13 @@ import {
 } from "../components/availability/availability-scope-test-helpers.js";
 import type { VenueReadiness } from "../hooks/useVenueReadiness.js";
 import { AvailabilityHubPage } from "./AvailabilityHubPage.js";
+import {
+  apiWrapper,
+  fakeApi,
+  resetFakeApi,
+} from "../components/availability/closure-api-test-helpers.js";
 
 const selected = vi.hoisted(() => ({ settings: {} as Record<string, unknown> }));
-const reopen = vi.hoisted(() => vi.fn());
 // 10:00 AM in Los Angeles on the fixtures' today.
 const NOW = vi.hoisted(() => new Date("2026-11-12T18:00:00Z"));
 const OPERATIONAL: VenueReadiness = {
@@ -44,19 +48,10 @@ vi.mock("../hooks/useFloorPlans.js", () => ({
   useVenueFloorPlanSections: () => ({ data: [{ id: "sec-patio", name: "Patio" }] }),
 }));
 // Resume asks once in the Reopen dialog, which reads the outcome counts and reopens.
-vi.mock("../hooks/useClosures.js", () => ({
-  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useClosureSummaries: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
-  useReopenClosure: () => ({ mutateAsync: reopen, isPending: false }),
-}));
-vi.mock("../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => vi.fn() }));
-vi.mock("../hooks/useAvailability.js", () => ({
-  useSaveAvailabilityConfig: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useRevertAvailabilityChange: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
-vi.mock("../hooks/useApiClient.js", () => ({
-  useApiClient: () => ({ availability: { getConfig: vi.fn() } }),
-}));
+vi.mock("../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("../components/availability/closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("../hooks/useHolidayDecisions.js", () => ({
   useHolidayDecisions: () => ({ data: [] }),
 }));
@@ -121,7 +116,8 @@ function renderHub(scope: AvailabilityScope, url = "/availability") {
       <main>
         <RouterProvider router={router} />
       </main>
-    </ToastProvider>
+    </ToastProvider>,
+    { wrapper: apiWrapper() }
   );
   return router;
 }
@@ -134,6 +130,7 @@ const hrefOf = (link: HTMLElement) => link.getAttribute("href");
 describe("AvailabilityHubPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetFakeApi();
     selected.settings = {};
     readiness.current = OPERATIONAL;
   });
@@ -271,15 +268,19 @@ describe("AvailabilityHubPage", () => {
     const paused = () => scopeOf({ state: stateOf(venue([PAUSE])) });
 
     it("puts Resume on row 4 while online booking is paused, and asks once before it resumes", async () => {
-      reopen.mockResolvedValue({ version: 8, changeId: "chg" });
       renderHub(paused());
       const resume = within(row(4)).getByRole("button", { name: "Resume online booking" });
       expect(within(row(4)).getByRole("link", { name: "View Closures and pauses" })).toBeVisible();
       fireEvent.click(resume);
       const dialog = await screen.findByRole("dialog");
-      fireEvent.click(within(dialog).getByRole("button", { name: /^Resume/ }));
-      await waitFor(() => expect(reopen).toHaveBeenCalledTimes(1));
-      expect(reopen.mock.calls[0]![0]).toMatchObject({ venueId: "venue-1", ruleId: "r-pause" });
+      const confirm = within(dialog).getByRole("button", { name: /^Resume/ });
+      await waitFor(() => expect(confirm).toBeEnabled());
+      fireEvent.click(confirm);
+      await waitFor(() => expect(fakeApi.availability.reopenClosure).toHaveBeenCalledTimes(1));
+      expect(fakeApi.availability.reopenClosure.mock.calls[0]!.slice(0, 2)).toEqual([
+        "venue-1",
+        "r-pause",
+      ]);
     });
 
     it("offers no Resume when nothing is paused", () => {

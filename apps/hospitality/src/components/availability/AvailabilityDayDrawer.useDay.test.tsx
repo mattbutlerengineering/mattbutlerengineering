@@ -18,10 +18,10 @@ vi.mock("../../hooks/useAvailability.js", async (importOriginal) => ({
 vi.mock("../../hooks/useAvailabilityPreview.js", () => ({
   useAvailabilityPreview: () => ({ result: null, isFetching: false, error: null, retry: () => {} }),
 }));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useClosureSummaries: () => ({ data: [], error: null, isLoading: false, refetch: vi.fn() }),
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("./AvailabilityGuestPreview.js", () => ({ AvailabilityGuestPreview: () => null }));
 vi.mock("../../contexts/VenueContext.js", () => ({
   useVenue: () => ({
@@ -38,6 +38,7 @@ import {
   fixtureConfig,
   resolveFixtureDay,
 } from "./resolved-day-fixtures.js";
+import { apiWrapper, resetFakeApi } from "./closure-api-test-helpers.js";
 
 /** "Use other hours…" in the drawer's actions (ux.md F2, availability-hub ux.md:379). */
 describe("AvailabilityDayDrawer: use another day's hours (#7981)", () => {
@@ -46,6 +47,7 @@ describe("AvailabilityDayDrawer: use another day's hours (#7981)", () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    resetFakeApi();
     save.mockResolvedValue({ version: 8, changeId: "chg-1" });
   });
 
@@ -98,7 +100,8 @@ describe("AvailabilityDayDrawer: use another day's hours (#7981)", () => {
             }}
           />
         </main>
-      </ToastProvider>
+      </ToastProvider>,
+      { wrapper: apiWrapper() }
     );
     return { onFinished, onStale };
   }

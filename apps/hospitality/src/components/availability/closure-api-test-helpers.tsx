@@ -1,5 +1,5 @@
 import { vi, type Mock, type MockInstance } from "vitest";
-import { render, type RenderResult } from "@testing-library/react";
+import { act, render, type RenderResult } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
@@ -35,6 +35,13 @@ export const fakeApi = {
   floorPlanSections: fns("list"),
   tables: fns("list"),
 };
+
+/**
+ * Lets queued reads, saves and their renders run. The real hooks reach the API a turn later than a
+ * mocked hook did, so an absence or an exact count read before this passes whatever the code does.
+ */
+export const flushPending = (): Promise<void> =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve)));
 
 const NO_IMPACT = { reservations: 0, covers: 0, depositsHeld: 0, groups: [] };
 
