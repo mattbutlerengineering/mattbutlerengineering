@@ -539,6 +539,7 @@ export const generatedSchemas = {
     error: z.boolean().optional(),
     autoResize: z.boolean().optional(),
     maxLength: z.number().optional(),
+    countGraphemes: z.boolean().optional(),
     disabledReason: z.string().max(120).optional(),
     showOptional: z.boolean().optional(),
   }),

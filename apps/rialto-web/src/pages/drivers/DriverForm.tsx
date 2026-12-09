@@ -246,6 +246,7 @@ export function DriverForm({
               onChange={(e) => update({ bio: e.target.value })}
               autoResize
               maxLength={500}
+              countGraphemes
               showOptional
               hint="Brief career summary"
             />

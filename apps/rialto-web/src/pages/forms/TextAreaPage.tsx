@@ -34,6 +34,7 @@ function TextAreaPlayground() {
           rows={Number(rows)}
           autoResize={autoResize}
           maxLength={maxLength ? 140 : undefined}
+          countGraphemes={maxLength}
           error={error}
           hint={error ? "Session notes are required" : maxLength ? "Keep it concise" : undefined}
           disabled={disabled}
@@ -89,6 +90,7 @@ export function TextAreaPage() {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             maxLength={140}
+            countGraphemes
           />
         </Stack>
       </Section>
@@ -142,6 +144,7 @@ export function TextAreaPage() {
               rows={4}
               autoResize
               maxLength={500}
+              countGraphemes
             />
             <TextArea
               label="Engineer Notes"

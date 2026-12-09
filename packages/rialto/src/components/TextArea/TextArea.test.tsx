@@ -80,7 +80,7 @@ describe("TextArea — aria-invalid when over the character limit", () => {
   });
 });
 
-describe("TextArea — user-perceived character count", () => {
+describe("TextArea — character count", () => {
   const counter = (text: string) => screen.getByText(text, { selector: "span" });
 
   it("counts plain ASCII the same in the counter, status text, and validity", () => {
@@ -93,16 +93,32 @@ describe("TextArea — user-perceived character count", () => {
     expect(textarea).not.toHaveAttribute("maxlength");
   });
 
-  it("counts 100 emoji as 100 of 140, not over the limit", () => {
+  it("counts UTF-16 code units by default, matching String.length limits", () => {
     render(<TextArea label="Bio" maxLength={140} value={"😀".repeat(100)} onChange={() => {}} />);
+    expect(counter("200/140")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("200 of 140 characters, over limit");
+    expect(screen.getByLabelText("Bio")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Bio")).not.toHaveAttribute("maxlength");
+  });
+
+  it("counts 100 emoji as 100 of 140 when countGraphemes is set", () => {
+    render(
+      <TextArea
+        label="Bio"
+        maxLength={140}
+        countGraphemes
+        value={"😀".repeat(100)}
+        onChange={() => {}}
+      />
+    );
     expect(counter("100/140")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("100 of 140 characters");
     expect(screen.getByRole("status")).not.toHaveTextContent("over limit");
     expect(screen.getByLabelText("Bio")).not.toHaveAttribute("aria-invalid");
   });
 
-  it("counts a combined family emoji as one character", () => {
-    render(<TextArea label="Bio" maxLength={140} value="👨‍👩‍👧" onChange={() => {}} />);
+  it("counts a combined family emoji as one character when countGraphemes is set", () => {
+    render(<TextArea label="Bio" maxLength={140} countGraphemes value="👨‍👩‍👧" onChange={() => {}} />);
     expect(counter("1/140")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("1 of 140 characters");
     expect(screen.getByRole("status")).not.toHaveTextContent("over limit");
@@ -111,21 +127,35 @@ describe("TextArea — user-perceived character count", () => {
 
   it("marks over limit only after the grapheme count passes maxLength", () => {
     const { rerender } = render(
-      <TextArea label="Bio" maxLength={2} value={"😀".repeat(2)} onChange={() => {}} />
+      <TextArea
+        label="Bio"
+        maxLength={2}
+        countGraphemes
+        value={"😀".repeat(2)}
+        onChange={() => {}}
+      />
     );
     expect(counter("2/2")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("2 of 2 characters");
     expect(screen.getByRole("status")).not.toHaveTextContent("over limit");
     expect(screen.getByLabelText("Bio")).not.toHaveAttribute("aria-invalid");
 
-    rerender(<TextArea label="Bio" maxLength={2} value={"😀".repeat(3)} onChange={() => {}} />);
+    rerender(
+      <TextArea
+        label="Bio"
+        maxLength={2}
+        countGraphemes
+        value={"😀".repeat(3)}
+        onChange={() => {}}
+      />
+    );
     expect(counter("3/2")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("3 of 2 characters, over limit");
     expect(screen.getByLabelText("Bio")).toHaveAttribute("aria-invalid", "true");
   });
 
   it("counts graphemes while typing in an uncontrolled textarea", () => {
-    render(<TextArea label="Bio" maxLength={140} />);
+    render(<TextArea label="Bio" maxLength={140} countGraphemes />);
     fireEvent.change(screen.getByLabelText("Bio"), { target: { value: "👨‍👩‍👧😀" } });
     expect(counter("2/140")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("2 of 140 characters");
