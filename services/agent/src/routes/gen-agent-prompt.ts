@@ -68,6 +68,35 @@ const COMPONENTS_START = "AVAILABLE COMPONENTS (";
 const COMPONENTS_END = "\n\nAVAILABLE ACTIONS:";
 
 /**
+ * The components the chat can show: the data views the prompt maps tool results
+ * to, plus the layout and status primitives that group them. The chat has no
+ * navigation, form, overlay or page chrome to render, and each catalog entry
+ * costs ~400 characters on every model step (#11502).
+ */
+export const CHAT_COMPONENTS = [
+  "Alert",
+  "Badge",
+  "BarChart",
+  "Card",
+  "DataList",
+  "Divider",
+  "EmptyState",
+  "GuestCards",
+  "Heading",
+  "Meter",
+  "Progress",
+  "ReservationList",
+  "Stack",
+  "Stat",
+  "StatusLED",
+  "Table",
+  "Tag",
+  "Text",
+  "TimeSlots",
+  "Timeline",
+] as const;
+
+/**
  * The component list from json-render's catalog prompt, without the rest of it.
  * That prompt is a /gen generator spec ("Output ONLY JSONL patches", /state,
  * repeat, sample data); appended whole to the chat, it led the model to write
@@ -84,7 +113,12 @@ export function chatComponentReference(catalogPrompt: string): string {
       `catalog prompt layout changed: expected "${COMPONENTS_START}" followed by "AVAILABLE ACTIONS:"`
     );
   }
-  return catalogPrompt.slice(start, end);
+  const block = catalogPrompt.slice(start, end);
+  const header = `${COMPONENTS_START}${CHAT_COMPONENTS.length}):`;
+  const kept = block
+    .split("\n")
+    .filter((line) => CHAT_COMPONENTS.some((name) => line.startsWith(`- ${name}:`)));
+  return [header, "", ...kept].join("\n");
 }
 
 export function weekdayIn(timeZone: string, now: Date): string {
