@@ -54,6 +54,75 @@ describe("PublicMenusPage", () => {
       "/menu/grand/brunch"
     );
     expect(mockListPublic).toHaveBeenCalledWith("grand");
+    expect(mockGetPublic).not.toHaveBeenCalled();
+  });
+
+  it("shows the only menu's sections and prices, instead of a card that hides them", async () => {
+    mockListPublic.mockResolvedValue([
+      {
+        id: "m1",
+        name: "Dinner",
+        slug: "dinner",
+        description: "Seasonal plates from the Demo Bistro kitchen.",
+        displayOrder: 0,
+      },
+    ]);
+    mockGetPublic.mockResolvedValue({
+      id: "m1",
+      name: "Dinner",
+      slug: "dinner",
+      description: "Seasonal plates from the Demo Bistro kitchen.",
+      displayOrder: 0,
+      currencyCode: "USD",
+      sections: [
+        {
+          id: "s1",
+          name: "Starters",
+          displayOrder: 0,
+          items: [
+            {
+              id: "i1",
+              name: "Burrata & Heirloom Tomato",
+              description: "Basil oil, grilled sourdough",
+              priceCents: 1400,
+              status: "AVAILABLE",
+              displayOrder: 0,
+            },
+          ],
+        },
+      ],
+    });
+    renderPage();
+    expect(await screen.findByRole("heading", { level: 1, name: "Dinner" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Starters" })).toBeTruthy();
+    expect(screen.getByText("Burrata & Heirloom Tomato")).toBeTruthy();
+    expect(screen.getByText("$14.00")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Dinner/ })).toBeNull();
+    expect(mockGetPublic).toHaveBeenCalledWith("grand", "dinner");
+  });
+
+  it("keeps showing a loading state until the single menu's items arrive", async () => {
+    mockListPublic.mockResolvedValue([
+      { id: "m1", name: "Dinner", slug: "dinner", description: "Evening plates", displayOrder: 0 },
+    ]);
+    mockGetPublic.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    expect(await screen.findByText("Loading menu...")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Dinner/ })).toBeNull();
+    expect(screen.queryByText("Evening plates")).toBeNull();
+  });
+
+  it("shows not-found, not the summary card, when the only menu's detail fails", async () => {
+    mockListPublic.mockResolvedValue([
+      { id: "m1", name: "Dinner", slug: "dinner", description: "Evening plates", displayOrder: 0 },
+    ]);
+    mockGetPublic.mockRejectedValue(
+      new Error("GET /public/v1/venues/grand/menus/dinner failed: 404")
+    );
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Menu not found")).toBeTruthy());
+    expect(screen.queryByText(/public\/v1/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /Dinner/ })).toBeNull();
   });
 
   it("shows an empty state when the venue has no active menus", async () => {

@@ -607,7 +607,7 @@
           "name": "isDateDisabled",
           "type": "((isoDate: string) => boolean) | undefined",
           "required": false,
-          "description": "Predicate deciding whether a date is disabled. When supplied it is\nauthoritative and wins over `min`/`max`; range bounds apply only when no\npredicate is given."
+          "description": "Predicate deciding whether a date is disabled. When supplied it is\nauthoritative for each day and wins over `min`/`max`: a day inside the\nrange can be disabled, and a day outside it can be enabled. `min` and\n`max` still bound which months the previous/next buttons and the keyboard\ncan reach, so a window encoded only in the predicate cannot page into\nmonths that sit entirely outside it."
         },
         {
           "name": "getDateLabel",

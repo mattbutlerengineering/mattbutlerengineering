@@ -369,21 +369,49 @@ describe("Calendar — bounded month", () => {
     );
   });
 
-  it("keeps month navigation when a predicate replaces min and max", async () => {
+  it("keeps a predicate-disabled day focusable, and does not page past min/max", async () => {
     const { container } = renderCalendar({
       value: "2024-06-10",
       min: "2024-06-05",
       max: "2024-06-20",
       isDateDisabled: (iso) => iso === "2024-06-12",
     });
-    expect(screen.getByRole("button", { name: /previous month/i })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /next month/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /previous month/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /next month/i })).toBeDisabled();
     act(() => cell(container, "2024-06-10").focus());
     await user.keyboard("{ArrowRight}{ArrowRight}");
     expect(activeIso()).toBe("2024-06-12");
     expect(cell(container, "2024-06-12")).toHaveAttribute("aria-disabled", "true");
     await user.keyboard("{PageDown}");
-    expect(activeIso()).toBe("2024-07-12");
+    expect(activeIso()).toBe("2024-06-20");
+    expect(screen.getByRole("grid")).toHaveAttribute("aria-label", expect.stringContaining("June"));
+  });
+
+  it("still pages months when a predicate disables a day and no min or max is set", async () => {
+    const { container } = renderCalendar({
+      value: "2024-06-10",
+      isDateDisabled: (iso) => iso === "2024-06-12",
+    });
+    expect(screen.getByRole("button", { name: /previous month/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /next month/i })).toBeEnabled();
+    act(() => cell(container, "2024-06-10").focus());
+    await user.keyboard("{PageDown}");
+    expect(activeIso()).toBe("2024-07-10");
+  });
+
+  it("leaves the next month enabled while max still overlaps it, even with a predicate", async () => {
+    const { container } = renderCalendar({
+      value: "2024-06-18",
+      min: "2024-06-01",
+      max: "2024-07-10",
+      isDateDisabled: (iso) => iso === "2024-06-12",
+    });
+    expect(screen.getByRole("button", { name: /previous month/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /next month/i })).toBeEnabled();
+    act(() => cell(container, "2024-06-18").focus());
+    await user.keyboard("{PageDown}");
+    expect(activeIso()).toBe("2024-07-10");
+    expect(screen.getByRole("button", { name: /next month/i })).toBeDisabled();
   });
 
   it("lands on the first in-range day when the previous month only partly overlaps", async () => {

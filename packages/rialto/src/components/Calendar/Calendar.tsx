@@ -53,8 +53,11 @@ export interface CalendarProps extends Omit<HTMLAttributes<HTMLDivElement>, "onC
   max?: string;
   /**
    * Predicate deciding whether a date is disabled. When supplied it is
-   * authoritative and wins over `min`/`max`; range bounds apply only when no
-   * predicate is given.
+   * authoritative for each day and wins over `min`/`max`: a day inside the
+   * range can be disabled, and a day outside it can be enabled. `min` and
+   * `max` still bound which months the previous/next buttons and the keyboard
+   * can reach, so a window encoded only in the predicate cannot page into
+   * months that sit entirely outside it.
    */
   isDateDisabled?: (isoDate: string) => boolean;
   /**
@@ -117,10 +120,13 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(function Calen
   // selected date wins over both.
   const minIso = boundIso(min);
   const maxIso = boundIso(max);
-  // A predicate replaces min/max for which days, and therefore which months,
-  // can be reached. Day disabling already treats the predicate as authoritative.
-  const rangeMin = isDateDisabled ? null : minIso;
-  const rangeMax = isDateDisabled ? null : maxIso;
+  // Day disabling treats a predicate as authoritative (see isDisabled). Month
+  // navigation still follows min/max when they are set, including alongside a
+  // predicate: a closed day must not open every month, and a booking window
+  // must not page into months with no in-range day. With neither bound, every
+  // month stays reachable.
+  const rangeMin = minIso;
+  const rangeMax = maxIso;
   const validIso = (iso: string | null | undefined) => (iso && parseIsoDate(iso) ? iso : null);
   const opening =
     validIso(value) ??
