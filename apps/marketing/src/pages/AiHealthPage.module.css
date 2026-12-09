@@ -113,20 +113,12 @@
   opacity: 0.75;
 }
 
-/* Names the Lighthouse table and states its scale, directly above it. */
+/* Names the table above which it sits and states what its numbers cover. */
 .tableCaption {
   margin-block-end: var(--rialto-space-sm);
   font-size: 0.8125rem;
   line-height: 1.5;
   color: var(--rialto-text-secondary);
-}
-
-/* A below-good Lighthouse score: the number, then its band in words, on one
-   line so every row keeps the same height. */
-.lowScore {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rialto-space-xs);
 }
 
 /* Sensor status list */

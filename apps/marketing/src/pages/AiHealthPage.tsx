@@ -19,11 +19,8 @@ import {
   type QueueEfficiencyMetrics,
   type ReviewBurdenMetrics,
   type ProductionHealthMetrics,
-  LIGHTHOUSE_CATEGORIES,
-  type LighthouseMetrics,
-  type LighthouseRoute,
-  type LighthouseScore,
-  type LighthouseTrend,
+  type SentryErrorsMetrics,
+  type SentryErrorProject,
   type AcmmMetrics,
   type PrCategoryBreakdownMetrics,
   type PrCategoryBreakdownStats,
@@ -240,122 +237,44 @@ function ProductionHealthPanel({
 }
 
 /**
- * One Lighthouse score on its 0–100 scale. A score below the good band keeps
- * its number and gains the band in words, so it is never read as fine and
- * colour is never the only carrier. An unscored category is said, not zeroed.
+ * Change since the previous collection as words plus a signed number, never
+ * colour alone. A project the previous collection did not list says so rather
+ * than reading as a change from zero.
  */
-function LighthouseScoreCell({ score }: { score: LighthouseScore | null }) {
-  if (score == null) return <Text as="span">Not measured</Text>;
-  if (score.band === "good") return <Text as="span">{score.value}</Text>;
-  return (
-    <Text className={styles.lowScore}>
-      <Text as="span">{score.value}</Text>
-      <Badge variant={score.band === "poor" ? "error" : "warning"} size="sm">
-        {score.band === "poor" ? "Poor" : "Needs improvement"}
-      </Badge>
-    </Text>
-  );
+function describeErrorChange(change: number | null): string {
+  if (change == null) return "No earlier count";
+  if (change === 0) return "No change";
+  const sign = change > 0 ? "+" : "−";
+  return `${change > 0 ? "Up" : "Down"} ${Math.abs(change)} (${sign}${Math.abs(change)})`;
 }
 
-const LIGHTHOUSE_COLUMNS = [
-  { key: "url", header: "Route" },
-  ...LIGHTHOUSE_CATEGORIES.map(({ key, label }) => ({
-    key,
-    header: label,
-    render: (route: LighthouseRoute) => <LighthouseScoreCell score={route[key]} />,
-  })),
+const SENTRY_COLUMNS = [
+  { key: "project", header: "Project" },
+  {
+    key: "errors",
+    header: "Errors",
+    render: (row: SentryErrorProject) => <Text as="span">{row.errors}</Text>,
+  },
+  {
+    key: "change",
+    header: "Since last collection",
+    render: (row: SentryErrorProject) => <Text as="span">{describeErrorChange(row.change)}</Text>,
+  },
 ];
 
 /**
- * Each matched route's moved categories as words plus a signed number, never
- * colour alone. "No score changed" is only said of scores that were compared:
- * with none scored on both sides the note says so, and a category scored on
- * one side only is named rather than read as unchanged (#10359).
+ * Sentry error-event counts per project over the collection window (#11515).
+ * Errors only: the Sentry plan carries no performance data.
  */
-function LighthouseTrendNotes({ trend }: { trend: LighthouseTrend }) {
-  const since =
-    trend.previousOn == null ? "the previous collection" : formatMeasuredAt(trend.previousOn);
-  const comparedCount = Object.values(trend.changes).reduce(
-    (count, byCategory) => count + Object.keys(byCategory).length,
-    0
-  );
-  const newlyScored = Object.entries(trend.newlyScored).flatMap(([url, byCategory]) =>
-    LIGHTHOUSE_CATEGORIES.flatMap(({ key, label }) =>
-      byCategory[key] == null ? [] : [`${url} ${label} ${byCategory[key]}`]
-    )
-  );
-  const noLongerScored = Object.entries(trend.noLongerScored).flatMap(([url, byCategory]) =>
-    LIGHTHOUSE_CATEGORIES.flatMap(({ key, label }) =>
-      byCategory[key] == null ? [] : [`${url} ${label} (was ${byCategory[key]})`]
-    )
-  );
-  const oneSided = newlyScored.length + noLongerScored.length > 0;
-  const lines = Object.entries(trend.changes).flatMap(([url, byCategory]) =>
-    LIGHTHOUSE_CATEGORIES.flatMap(({ key, label }) => {
-      const delta = byCategory[key];
-      if (delta == null || delta === 0) return [];
-      const sign = delta > 0 ? "+" : "−";
-      return [
-        `${url} ${label}: ${delta > 0 ? "up" : "down"} ${Math.abs(delta)} (${sign}${Math.abs(delta)})`,
-      ];
-    })
-  );
-  return (
-    <div data-testid="lighthouse-trend">
-      {lines.length === 0 ? (
-        <Text className={styles.panelNote}>
-          {comparedCount === 0
-            ? `No score could be compared with ${
-                trend.previousOn == null ? since : `the collection from ${since}`
-              }.`
-            : `No ${oneSided ? "compared score" : "score"} changed since ${since}.`}
-        </Text>
-      ) : (
-        <>
-          <Text className={styles.panelNote}>Change since {since}, in points out of 100:</Text>
-          <ul>
-            {lines.map((line) => (
-              <li key={line}>
-                <Text as="span">{line}</Text>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {newlyScored.length > 0 && (
-        <Text className={styles.panelNote}>Newly scored: {newlyScored.join(", ")}.</Text>
-      )}
-      {noLongerScored.length > 0 && (
-        <Text className={styles.panelNote}>No longer scored: {noLongerScored.join(", ")}.</Text>
-      )}
-      {trend.newRoutes.length > 0 && (
-        <Text className={styles.panelNote}>
-          No earlier score for: {trend.newRoutes.join(", ")}.
-        </Text>
-      )}
-      {trend.droppedRoutes.length > 0 && (
-        <Text className={styles.panelNote}>
-          No longer measured: {trend.droppedRoutes.join(", ")}.
-        </Text>
-      )}
-    </div>
-  );
-}
-
-/**
- * The latest Lighthouse collection, one row per measured route (#9656). When
- * the sensor entry also carries the collection before it, the change since
- * then is stated under the table (#10350); with one collection, no trend is.
- */
-function LighthousePanel({ lighthouse }: { lighthouse: LighthouseMetrics }) {
+function SentryErrorsPanel({ sentryErrors }: { sentryErrors: SentryErrorsMetrics }) {
   const captionId = useId();
 
-  if (!lighthouse.available) {
+  if (!sentryErrors.available) {
     return (
-      <div data-testid="lighthouse-panel">
+      <div data-testid="sentry-errors-panel">
         <div className={styles.sensorGrid}>
           <div className={styles.sensorRow}>
-            <Text className={styles.sensorName}>{sensorLabel("lighthouse")}</Text>
+            <Text className={styles.sensorName}>{sensorLabel("sentryErrors")}</Text>
             <div className={styles.sensorBadge}>
               <Badge variant="warning" size="sm">
                 Unavailable
@@ -363,54 +282,47 @@ function LighthousePanel({ lighthouse }: { lighthouse: LighthouseMetrics }) {
             </div>
           </div>
         </div>
-        {lighthouse.unavailableReason != null && (
-          <Text className={styles.panelNote}>{lighthouse.unavailableReason}</Text>
+        {sentryErrors.unavailableReason != null && (
+          <Text className={styles.panelNote}>{sentryErrors.unavailableReason}</Text>
         )}
       </div>
     );
   }
 
-  if (lighthouse.routes.length === 0) {
+  if (sentryErrors.projects.length === 0) {
     return (
-      <div data-testid="lighthouse-panel">
-        <Text className={styles.panelNote}>No routes reported.</Text>
+      <div data-testid="sentry-errors-panel">
+        <Text className={styles.panelNote}>No projects reported.</Text>
       </div>
     );
   }
 
-  const routeCount = lighthouse.routes.length;
+  const total = sentryErrors.projects.reduce((sum, row) => sum + row.errors, 0);
+  const windowText =
+    sentryErrors.windowDays == null ? "" : ` in the last ${sentryErrors.windowDays} days`;
 
   return (
-    <div data-testid="lighthouse-panel">
+    <div data-testid="sentry-errors-panel">
       <div role="group" aria-labelledby={captionId}>
         <Text id={captionId} className={styles.tableCaption}>
-          Lighthouse scores by route
-          {lighthouse.collectedOn == null
+          Sentry error events by project{windowText}
+          {sentryErrors.collectedAt == null
             ? ""
-            : `, collected ${formatMeasuredAt(lighthouse.collectedOn)}`}
-          . Each score is out of 100; 90 or above is good.
+            : `, collected ${formatMeasuredAt(sentryErrors.collectedAt)}`}
+          .
         </Text>
-        <Table<LighthouseRoute>
-          columns={LIGHTHOUSE_COLUMNS}
-          data={[...lighthouse.routes]}
-          rowKey={(route) => route.url}
+        <Table<SentryErrorProject>
+          columns={SENTRY_COLUMNS}
+          data={[...sentryErrors.projects]}
+          rowKey={(row) => row.project}
           density="compact"
         />
       </div>
-      {lighthouse.trend != null && <LighthouseTrendNotes trend={lighthouse.trend} />}
-      {lighthouse.belowGood.length === 0 ? (
-        <Text className={styles.panelNote}>Every score is 90 or above.</Text>
-      ) : (
-        // The routes are named here as well as in the table: on a narrow screen
-        // the table scrolls sideways, and a low score must not sit off-screen.
-        lighthouse.belowGood.map(({ label, urls }) => (
-          <Text key={label} className={styles.panelNote}>
-            {`${label} is below 90 on ${urls.length} of ${routeCount} ${
-              routeCount === 1 ? "route" : "routes"
-            }: ${urls.join(", ")}.`}
-          </Text>
-        ))
-      )}
+      <Text className={styles.panelNote}>
+        {total === 0
+          ? `No error events${windowText}.`
+          : `${total} error ${total === 1 ? "event" : "events"} across ${sentryErrors.projects.length} projects${windowText}.`}
+      </Text>
     </div>
   );
 }
@@ -712,8 +624,8 @@ export function AiHealthPage() {
       </section>
 
       <section className={styles.section}>
-        <Heading level={2}>Lighthouse</Heading>
-        <LighthousePanel lighthouse={metrics.lighthouse} />
+        <Heading level={2}>Sentry Errors</Heading>
+        <SentryErrorsPanel sentryErrors={metrics.sentryErrors} />
       </section>
 
       <section className={styles.section}>
