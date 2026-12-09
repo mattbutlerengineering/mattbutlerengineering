@@ -1925,6 +1925,32 @@ describe("Venue Routes", () => {
 describe("Venue Routes — venueGroupId reassignment is admin-only (#5515)", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
+  // Every test here only varies the membership/role lookup, so the app is
+  // built once in beforeAll and each test reassigns this indirection instead
+  // of paying a cold buildApp() per test (same technique as #11353/#11358).
+  let currentMembershipLookup: VenueMembershipLookup = () => Promise.resolve(false);
+  let currentRoleLookup: VenueRoleLookup = () => Promise.resolve(null);
+
+  beforeAll(async () => {
+    // AUTH_AUTHORITY/AUTH_AUDIENCE are read once, at plugin registration, so
+    // they must be set before this one buildApp() call, not per test.
+    process.env = {
+      ...originalEnv,
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+    };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: (sub, venueId) => currentMembershipLookup(sub, venueId),
+      venueRoleLookup: (sub, venueId) => currentRoleLookup(sub, venueId),
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
 
   beforeEach(() => {
     // Prior suites queue mockResolvedValueOnce payloads that the auth bypass
@@ -1932,31 +1958,20 @@ describe("Venue Routes — venueGroupId reassignment is admin-only (#5515)", () 
     vi.mocked(jwtVerify).mockReset();
   });
 
-  afterEach(async () => {
-    await app?.close();
+  afterEach(() => {
     vi.clearAllMocks();
-    process.env = originalEnv;
+    currentMembershipLookup = () => Promise.resolve(false);
+    currentRoleLookup = () => Promise.resolve(null);
   });
 
   /** A non-admin caller who IS a Manager of the venue being edited (#7509). */
-  async function buildAppAsVenueMember(): Promise<FastifyInstance> {
-    process.env = {
-      ...originalEnv,
-      AUTH_AUTHORITY: "https://test.auth0.com",
-      AUTH_AUDIENCE: "https://api.example.com",
-    };
+  function asVenueMember(): void {
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: { ...mockJWTPayload, sub: "auth0|venue-staff", permissions: ["staff"] },
       protectedHeader: { alg: "RS256" },
     } as never);
-    const lookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(true);
-    const built = await buildApp({
-      logger: false,
-      venueMembershipLookup: lookup,
-      venueRoleLookup: vi.fn<VenueRoleLookup>().mockResolvedValue("manager"),
-    });
-    await built.ready();
-    return built;
+    currentMembershipLookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(true);
+    currentRoleLookup = vi.fn<VenueRoleLookup>().mockResolvedValue("manager");
   }
 
   it("returns 403 when a non-admin venue member changes venueGroupId", async () => {
@@ -1967,7 +1982,7 @@ describe("Venue Routes — venueGroupId reassignment is admin-only (#5515)", () 
       ...mockVenue,
       venueGroupId: "group-someone-else",
     });
-    app = await buildAppAsVenueMember();
+    asVenueMember();
 
     const response = await app.inject({
       method: "PATCH",
@@ -1985,7 +2000,7 @@ describe("Venue Routes — venueGroupId reassignment is admin-only (#5515)", () 
   it("lets the same non-admin member update name in the same request shape", async () => {
     vi.mocked(venueService.getById).mockResolvedValue(mockVenue);
     vi.mocked(venueService.update).mockResolvedValue({ ...mockVenue, name: "Renamed" });
-    app = await buildAppAsVenueMember();
+    asVenueMember();
 
     const response = await app.inject({
       method: "PATCH",
@@ -2001,11 +2016,6 @@ describe("Venue Routes — venueGroupId reassignment is admin-only (#5515)", () 
   });
 
   it("allows a platform admin to change venueGroupId", async () => {
-    process.env = {
-      ...originalEnv,
-      AUTH_AUTHORITY: "https://test.auth0.com",
-      AUTH_AUDIENCE: "https://api.example.com",
-    };
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: { ...mockJWTPayload, sub: "auth0|platform-admin", permissions: ["admin"] },
       protectedHeader: { alg: "RS256" },
@@ -2015,11 +2025,7 @@ describe("Venue Routes — venueGroupId reassignment is admin-only (#5515)", () 
       ...mockVenue,
       venueGroupId: "group-456",
     });
-    app = await buildApp({
-      logger: false,
-      venueMembershipLookup: vi.fn<VenueMembershipLookup>().mockResolvedValue(false),
-    });
-    await app.ready();
+    currentMembershipLookup = vi.fn<VenueMembershipLookup>().mockResolvedValue(false);
 
     const response = await app.inject({
       method: "PATCH",
@@ -2039,6 +2045,31 @@ describe("Venue Routes — settings.tonightNote is owner-only (#8652)", () => {
   let app: FastifyInstance;
   const originalEnv = process.env;
   const NOTE_URL = ["", "api", "v1", "venues", "venue-123"].join("/");
+  // Every test here is a member of the same venue, varying only their role,
+  // so the app is built once in beforeAll and each test reassigns this
+  // indirection instead of paying a cold buildApp() per test.
+  let currentRole: "owner" | "manager" = "manager";
+
+  beforeAll(async () => {
+    // AUTH_AUTHORITY/AUTH_AUDIENCE are read once, at plugin registration, so
+    // they must be set before this one buildApp() call, not per test.
+    process.env = {
+      ...originalEnv,
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+    };
+    app = await buildApp({
+      logger: false,
+      venueMembershipLookup: () => Promise.resolve(true),
+      venueRoleLookup: () => Promise.resolve(currentRole),
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
 
   beforeEach(() => {
     vi.mocked(jwtVerify).mockReset();
@@ -2049,29 +2080,16 @@ describe("Venue Routes — settings.tonightNote is owner-only (#8652)", () => {
     for (const fn of Object.values(venueGroupService)) vi.mocked(fn).mockReset();
   });
 
-  afterEach(async () => {
-    await app?.close();
+  afterEach(() => {
     vi.clearAllMocks();
-    process.env = originalEnv;
   });
 
-  async function buildAppAs(role: "owner" | "manager"): Promise<FastifyInstance> {
-    process.env = {
-      ...originalEnv,
-      AUTH_AUTHORITY: "https://test.auth0.com",
-      AUTH_AUDIENCE: "https://api.example.com",
-    };
+  function buildAppAs(role: "owner" | "manager"): void {
     vi.mocked(jwtVerify).mockResolvedValue({
       payload: { ...mockJWTPayload, sub: "auth0|venue-member", permissions: ["staff"] },
       protectedHeader: { alg: "RS256" },
     } as never);
-    const built = await buildApp({
-      logger: false,
-      venueMembershipLookup: vi.fn<VenueMembershipLookup>().mockResolvedValue(true),
-      venueRoleLookup: vi.fn<VenueRoleLookup>().mockResolvedValue(role),
-    });
-    await built.ready();
-    return built;
+    currentRole = role;
   }
 
   const patch = (note: string) =>
@@ -2084,7 +2102,7 @@ describe("Venue Routes — settings.tonightNote is owner-only (#8652)", () => {
 
   it("rejects a manager who sets a tonight note with 403", async () => {
     vi.mocked(venueService.update).mockResolvedValue(mockVenue);
-    app = await buildAppAs("manager");
+    buildAppAs("manager");
     const res = await patch("Park on Elm St");
     expect(res.statusCode).toBe(403);
     expect(venueService.update).not.toHaveBeenCalled();
@@ -2096,7 +2114,7 @@ describe("Venue Routes — settings.tonightNote is owner-only (#8652)", () => {
       settings: { tonightNote: "Park on Elm St" },
     });
     vi.mocked(venueService.update).mockResolvedValue(mockVenue);
-    app = await buildAppAs("manager");
+    buildAppAs("manager");
     for (const settings of [{}, null, { maxPartySize: 8 }]) {
       const res = await app.inject({
         method: "PATCH",
@@ -2115,7 +2133,7 @@ describe("Venue Routes — settings.tonightNote is owner-only (#8652)", () => {
       settings: { tonightNote: "Park on Elm St" },
     });
     vi.mocked(venueService.update).mockResolvedValue(mockVenue);
-    app = await buildAppAs("manager");
+    buildAppAs("manager");
     const res = await app.inject({
       method: "PATCH",
       url: NOTE_URL,
@@ -2127,7 +2145,7 @@ describe("Venue Routes — settings.tonightNote is owner-only (#8652)", () => {
 
   it("lets an owner set a tonight note", async () => {
     vi.mocked(venueService.update).mockResolvedValue(mockVenue);
-    app = await buildAppAs("owner");
+    buildAppAs("owner");
     const res = await patch("Park on Elm St");
     expect(res.statusCode).toBe(200);
     expect(venueService.update).toHaveBeenCalledWith("venue-123", {
@@ -2136,7 +2154,7 @@ describe("Venue Routes — settings.tonightNote is owner-only (#8652)", () => {
   });
 
   it("rejects a note over 200 characters with a 400 naming the limit", async () => {
-    app = await buildAppAs("owner");
+    buildAppAs("owner");
     const res = await patch("x".repeat(201));
     expect(res.statusCode).toBe(400);
     expect(res.body).toContain("200");
