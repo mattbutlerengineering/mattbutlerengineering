@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { billedMinutes, summarizeBilled } from "../dev-speed-report.mjs";
+import { billedMinutes, summarizeBilled, renderMarkdown } from "../dev-speed-report.mjs";
 
 const at = (min) => new Date(Date.UTC(2026, 11, 9, 12, 0, 0) + min * 60_000).toISOString();
 
@@ -93,6 +93,20 @@ describe("summarizeBilled", () => {
     expect(out.byJob[1].billedMinPerRun).toBe(1);
   });
 
+  // A job cancelled while still queueing never occupied a runner, so GitHub
+  // bills it nothing — and billing it the one-minute floor would inflate this
+  // instrument in the same direction as its own headline claim.
+  it("does not bill a cancelled job that never ran", () => {
+    const out = summarizeBilled([
+      {
+        run: { id: 4, created_at: at(0) },
+        jobs: [job("ran", 0, 1), job("cancelled at once", 0, 0, "cancelled")],
+      },
+    ]);
+    expect(out.minPerRun).toBe(1);
+    expect(out.byJob.map((j) => j.name)).toEqual(["ran"]);
+  });
+
   it("returns a zeroed summary for an empty sample", () => {
     const out = summarizeBilled([]);
     expect(out).toEqual({
@@ -103,5 +117,51 @@ describe("summarizeBilled", () => {
       minPerDay: 0,
       byJob: [],
     });
+  });
+});
+
+describe("renderMarkdown with a billed block", () => {
+  // The ledger's `Updated:` line quotes "the three header lines
+  // dev-speed-report.mjs prints" verbatim (docs/routines/mbe-dev-speed.md), so
+  // the billed figures must ride on an existing line. A fourth header line
+  // would silently push the deploy line out of what a fire copies — and the
+  // sibling suite's "keeps the header at three lines" cannot catch it, because
+  // its fixture carries no `billed` key.
+  const reportWithBilled = {
+    days: 7,
+    wall: { runs: 57, p50: 6.2, p90: 10.6, queueShare: 0.17, queueShareSlowest: 0.21 },
+    wallByRecency: {
+      cutoffDays: 3.5,
+      recent: { runs: 50, p50: 6.5, p90: 10.6 },
+      earlier: { runs: 7, p50: 4.2, p90: 11.1 },
+    },
+    jobs: [],
+    backlog: { jobs: 31, medianQueueMin: 0 },
+    deploys: {
+      runs: 30,
+      deployed: 27,
+      leadP50: 14,
+      leadP90: 27.4,
+      failuresByStep: {},
+      undeployed: 0,
+      oldestUndeployedMin: 0,
+    },
+    window: { requestedDays: 7, coveredDays: 7, oldestRun: null, listingCeilingHit: false },
+    billed: {
+      runs: 60,
+      minPerRun: 16.18,
+      wallMinPerRun: 13.06,
+      roundingTaxShare: 0.19,
+      minPerDay: 1386.63,
+      byJob: [],
+    },
+  };
+
+  it("keeps the header at three lines", () => {
+    const head = renderMarkdown(reportWithBilled).split("\n\n")[0].split("\n");
+    expect(head).toHaveLength(3);
+    expect(head[1]).toContain("ci.yml billed 16.18 min/run");
+    // The deploy line must still be the third, not pushed out of the quote.
+    expect(head[2]).toContain("merge→deploy");
   });
 });

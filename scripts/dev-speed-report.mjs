@@ -235,6 +235,12 @@ export function summarizeBilled(runs, { runsPerDay = 0 } = {}) {
     for (const job of jobs ?? []) {
       if (!BILLED_CONCLUSIONS.has(job?.conclusion)) continue;
       const secs = (ms(job.completed_at) - ms(job.started_at)) / 1000;
+      // A job cancelled before it occupied a runner reports `started_at` equal
+      // to `completed_at` and no steps, and GitHub bills it nothing. Billing it
+      // the one-minute floor would inflate this instrument in the same
+      // direction as its own headline (e.g. run 48144634491's `Dispatch E2E for
+      // a dispatched CI run`, cancelled at 0s with `steps: []`).
+      if (job.conclusion === "cancelled" && secs <= 0) continue;
       const billed = billedMinutes(secs);
       if (!billed) continue;
       billedTotal += billed;
@@ -446,15 +452,18 @@ export function renderMarkdown({
     : "";
   const head = [
     `window ${days}d · ${wall.runs} PR runs · CI wall p50 ${wall.p50}m p90 ${wall.p90}m (queue ${pct(wall.queueShareSlowest)} at p90) · newest ${round1(byRecency.cutoffDays)}d p50 ${byRecency.recent.p50}m p90 ${byRecency.recent.p90}m over ${byRecency.recent.runs} runs, older p50 ${byRecency.earlier.p50}m p90 ${byRecency.earlier.p90}m over ${byRecency.earlier.runs} runs${covered}`,
-    `backlog now: median queue ${backlog.medianQueueMin}m over ${backlog.jobs} jobs`,
-    // The goal's own unit (#11122), beside the wall figures above: `ci.yml`
-    // bills every job rounded up to the minute, so these diverge by the
-    // rounding remainder and rank levers differently.
-    ...(billed
-      ? [
-          `ci.yml billed: ${billed.minPerRun} min/run (${billed.wallMinPerRun} spent, ${pct(billed.roundingTaxShare)} pure per-job rounding) · ${billed.minPerDay} billed min/day`,
-        ]
-      : []),
+    // The goal's own unit (#11122) rides on the backlog line rather than
+    // adding a fourth: `ci.yml` bills every job rounded up to the minute, so
+    // billed and wall diverge by the rounding remainder and rank levers
+    // differently — but the ledger quotes these three lines verbatim, and a
+    // fourth would silently push the deploy line out of what a fire copies
+    // (`docs/routines/mbe-dev-speed.md`; pinned by "keeps the header at three
+    // lines").
+    `backlog now: median queue ${backlog.medianQueueMin}m over ${backlog.jobs} jobs${
+      billed
+        ? ` · ci.yml billed ${billed.minPerRun} min/run (${billed.wallMinPerRun} spent, ${pct(billed.roundingTaxShare)} per-job rounding) · ${billed.minPerDay} billed min/day`
+        : ""
+    }`,
     deployLine,
   ];
   // Each statistic sits next to the same statistic over the newest side of the
