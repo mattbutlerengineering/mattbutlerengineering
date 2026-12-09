@@ -99,6 +99,8 @@ export const esMX: RialtoMessages = {
   chatQueued: "Se envía cuando termine la respuesta",
   chatSuggestions: "Preguntas sugeridas",
   actionCancelled: "Cancelado. No se cambió nada.",
+  actionWontResend:
+    "Esta tarjeta no lo enviará de nuevo. Para reintentar, vuelve a pedir el cambio.",
   actionNotSaved: "No pudimos confirmar que se guardó. Revisa antes de intentar de nuevo.",
   actionProposed: "Propuesto para tu confirmación.",
   notSet: "Sin definir",

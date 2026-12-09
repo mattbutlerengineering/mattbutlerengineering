@@ -66,6 +66,11 @@ export function resultReportsUnsureSave(output: unknown): boolean {
   );
 }
 
+/** The failure says this card can never send its action again (#11510). */
+export function resultReportsWontResend(output: unknown): boolean {
+  return resultReportsFailure(output) && (output as { wontResend?: unknown }).wontResend === true;
+}
+
 /** A write held for the user's confirmation: nothing ran. */
 function resultAwaitsConfirmation(output: unknown): boolean {
   return (output as { pendingConfirmation?: unknown } | null)?.pendingConfirmation === true;
@@ -114,6 +119,8 @@ export type GenStreamEvent =
       readonly failed?: true;
       /** Set with `failed` when the write's save could not be confirmed: it may have gone through. */
       readonly unsure?: true;
+      /** Set with `failed` when the action is on record, so the card can never send it again. */
+      readonly wontResend?: true;
       /** Set with `failed` when the tool's result names what an earlier step already saved. */
       readonly saved?: string;
       /** `saved` as data, for a client that words the steps itself. */
@@ -433,6 +440,7 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
             status: "complete",
             ...(resultReportsFailure(event.output) ? { failed: true as const } : {}),
             ...(resultReportsUnsureSave(event.output) ? { unsure: true as const } : {}),
+            ...(resultReportsWontResend(event.output) ? { wontResend: true as const } : {}),
             ...(saved !== undefined ? { saved } : {}),
             ...(savedSteps ? { savedSteps } : {}),
             ...(resultAwaitsConfirmation(event.output) ? { pending: true as const } : {}),

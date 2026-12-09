@@ -36,6 +36,8 @@ export interface NDJSONLine {
   toolName?: string;
   toolInput?: Record<string, unknown>;
   failed?: boolean;
+  /** With `failed`: the action is on record, so this card can never send it again. */
+  wontResend?: boolean;
   /** The call was held for confirmation: nothing ran. */
   pending?: boolean;
 }

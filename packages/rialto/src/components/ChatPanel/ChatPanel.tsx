@@ -419,7 +419,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               ))}
           </Fragment>
         ))}
-        {proposals.map(({ action, formError }) => (
+        {proposals.map(({ action, formError, wontResend }) => (
           <div key={action.actionId} className={styles.card}>
             <ProposalCard
               headingLevel={cardHeadingLevel}
@@ -428,7 +428,13 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
               icon={resourceIcon?.(action)}
               formError={formError}
               pending={isStreaming}
-              heldReason={isConfirmingElsewhere ? t.chatHeldElsewhere : undefined}
+              heldReason={
+                wontResend
+                  ? t.actionWontResend
+                  : isConfirmingElsewhere
+                    ? t.chatHeldElsewhere
+                    : undefined
+              }
               initialEdits={proposalEdits[action.actionId]}
               onEditsChange={(edits) =>
                 setProposalEdits((current) => ({ ...current, [action.actionId]: edits }))

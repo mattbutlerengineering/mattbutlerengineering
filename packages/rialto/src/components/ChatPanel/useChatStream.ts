@@ -604,6 +604,16 @@ export function useChatStream({
             });
             return true;
           }
+          if (
+            line.type === "tool_status" &&
+            line.tool === toolName &&
+            line.failed &&
+            line.wontResend
+          ) {
+            setEntries((prev) =>
+              prev.map((e) => (e.action.actionId === actionId ? { ...e, wontResend: true } : e))
+            );
+          }
           if (isSaveReport(line, toolName) && !settled && confirmed.fields) {
             settled = true;
             const action = { ...confirmed, fields: confirmed.fields };

@@ -28,7 +28,7 @@ const WONT_RESEND = "This card won't send it again. To retry, ask for the change
 /** `failure` for a card whose action is on record, so Confirm can never send it. */
 function wontResend(failure: unknown): object {
   const { error, ...rest } = failure as { readonly error: string };
-  return { ...rest, error: `${error} ${WONT_RESEND}` };
+  return { ...rest, error: `${error} ${WONT_RESEND}`, wontResend: true };
 }
 
 /** Runs a confirmed write, or answers with what the same action already did. */

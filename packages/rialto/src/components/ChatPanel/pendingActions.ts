@@ -11,6 +11,8 @@ export interface PendingEntry {
   attempted?: PendingAction;
   /** Set when a confirmed write was not reported as saved. */
   formError?: string;
+  /** The server will not send this action again: Confirm stays off. */
+  wontResend?: boolean;
 }
 
 /** A proposal that was confirmed and saved, shown as a read-only card. */

@@ -1,3 +1,4 @@
+import { resultReportsWontResend } from "./gen-runner.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- the agent's tools call the reservation API through it
 import { createApiClient } from "@mbe/api-client";
@@ -91,7 +92,7 @@ describe("a resent confirm (#11494)", () => {
     expect(first["error"]).toMatch(/^Couldn't confirm/);
     expect(first["error"]).not.toMatch(WONT_RESEND);
     const second = await confirm("unsure");
-    expect(second).toEqual({ error: expect.stringMatching(WONT_RESEND) });
+    expect(second).toEqual({ wontResend: true, error: expect.stringMatching(WONT_RESEND) });
     expect(second["error"]).toContain(first["error"]);
     expect(updateStatus).toHaveBeenCalledTimes(1);
   });
@@ -134,6 +135,8 @@ describe("a resent confirm (#11494)", () => {
     expect(second.saved).toBe("The arrival");
     expect(second.error.startsWith(partial.error)).toBe(true);
     expect(second.error).toMatch(WONT_RESEND);
+    expect(resultReportsWontResend(second)).toBe(true);
+    expect(resultReportsWontResend(partial)).toBe(false);
     expect(execute).toHaveBeenCalledTimes(1);
   });
 

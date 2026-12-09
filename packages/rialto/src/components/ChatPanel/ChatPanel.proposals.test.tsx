@@ -110,6 +110,31 @@ describe("ChatPanel proposals", () => {
     expect(screen.queryByRole("definition")).not.toBeInTheDocument();
   });
 
+  it("says the card will not send again, and disables Confirm, when the server held the action (#11510)", async () => {
+    stream
+      .mockReturnValueOnce(lines(proposal("a1", "Ada")))
+      .mockReturnValueOnce(lines({ ...REFUSED, wontResend: true }));
+    renderPanel();
+    const user = await say("book Ada");
+
+    await user.click(confirmButton());
+
+    expect(screen.getByRole("alert")).toHaveTextContent(NOT_SAVED);
+    expect(screen.getByText(/this card won’t send it again/i)).toBeInTheDocument();
+    expect(confirmButton()).toBeDisabled();
+  });
+
+  it("keeps Confirm armed after an ordinary refusal", async () => {
+    stream.mockReturnValueOnce(lines(proposal("a1", "Ada"))).mockReturnValueOnce(lines(REFUSED));
+    renderPanel();
+    const user = await say("book Ada");
+
+    await user.click(confirmButton());
+
+    expect(screen.queryByText(/won’t send it again/i)).not.toBeInTheDocument();
+    expect(confirmButton()).toBeEnabled();
+  });
+
   it("re-arms Confirm after an identical failure repeats", async () => {
     stream
       .mockReturnValueOnce(lines(proposal("a1", "Ada")))
