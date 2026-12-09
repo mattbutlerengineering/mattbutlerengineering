@@ -343,6 +343,42 @@ describe("evaluateWorkflowCoverage", () => {
   });
 });
 
+describe("ALLOWLIST staleness vs an un-analyzable workflow (#10009)", () => {
+  // A stale entry means "the gap is gone, so delete the paperwork". For a
+  // workflow whose filter the audit cannot model — today, any filter using a
+  // `!` negation — the gap is UNMEASURABLE, not absent: `liveAllowlistHits`
+  // never records it, so every entry for that workflow read as stale and the
+  // audit failed closed the moment a negation was added to a filter that had
+  // an accepted gap. Calling that "gap no longer present" is a false positive,
+  // and deleting the entry on its word would drop real paperwork.
+  const trackedFiles = ["scripts/guard.mjs", "apps/web/src/index.ts", "apps/web/e2e/a.spec.ts"];
+  const packageDirs = ["apps/web"];
+  const allowlist = {
+    "wf.yml": {
+      "scripts/guard.mjs": {
+        reason: "gate helper; a change to it must not fire this workflow",
+        guardedBy: "scripts/__tests__/check-workflow-paths-coverage.test.mjs",
+      },
+    },
+  };
+
+  it("does not call an entry stale just because its workflow stopped being analyzable", () => {
+    const { notAnalyzable, staleAllowlist } = runAudit({
+      root: "/nonexistent-so-no-real-workflows-are-read",
+      trackedFiles,
+      packageDirs,
+      allowlist,
+    });
+    // No workflow files exist at this root, so nothing was analyzed at all —
+    // the same state a negated filter puts a real workflow in.
+    expect(notAnalyzable).toEqual([]);
+    expect(
+      staleAllowlist,
+      "An entry for a workflow the audit never analyzed is unmeasurable, not stale."
+    ).toEqual([]);
+  });
+});
+
 describe("the real repo tree", () => {
   it("has no filtered workflow exercising a path its filter can never fire on", () => {
     const { findings, staleAllowlist } = runAudit({

@@ -470,11 +470,20 @@ export function runAudit({ root, trackedFiles, packageDirs, allowlist = ALLOWLIS
     }
   }
 
-  const staleAllowlist = Object.entries(allowlist).flatMap(([workflow, paths]) =>
-    Object.keys(paths)
-      .filter((path) => !liveAllowlistHits.has(`${workflow}::${path}`))
-      .map((path) => `${workflow}: ${path}`)
-  );
+  // Staleness is only decidable for a workflow this run actually analyzed.
+  // Where the filter could not be modelled (today: any filter using a `!`
+  // negation) no gap is ever recorded, so an untouched entry means "the gap is
+  // unmeasurable", not "the gap is gone" — reporting it stale would be a false
+  // positive, and acting on it would delete paperwork that still applies
+  // (#10009).
+  const analyzedSet = new Set(analyzed);
+  const staleAllowlist = Object.entries(allowlist)
+    .filter(([workflow]) => analyzedSet.has(workflow))
+    .flatMap(([workflow, paths]) =>
+      Object.keys(paths)
+        .filter((path) => !liveAllowlistHits.has(`${workflow}::${path}`))
+        .map((path) => `${workflow}: ${path}`)
+    );
 
   const brokenGuardClaims = verifyAllowlistGuards(allowlist, {
     exists: (path) => existsSync(join(root, path)),
