@@ -55,6 +55,12 @@ export const ROUTE_META: readonly RouteMeta[] = [
       "Live metrics for the AI agent system: sensors, CI, pull requests, queue efficiency and review burden.",
   },
   {
+    pattern: "/observability",
+    title: `Observability — ${SITE_NAME}`,
+    description:
+      "What Sentry, Langfuse, Grafana and OpenTelemetry each collect, and how a request flows through them.",
+  },
+  {
     pattern: "/shipped",
     title: `Shipped by the Factory — ${SITE_NAME}`,
     description:
