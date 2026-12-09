@@ -30,7 +30,11 @@ function createMockBinding(name, extraHeaders = {}) {
       const url = new URL(request.url);
       return new Response(`<html>${name}: ${url.pathname}</html>`, {
         status: 200,
-        headers: { "Content-Type": "text/html", ...extraHeaders },
+        headers: {
+          // A real asset is never HTML; the router treats HTML there as missing (#11512).
+          "Content-Type": url.pathname.startsWith("/assets/") ? "text/javascript" : "text/html",
+          ...extraHeaders,
+        },
       });
     }),
   };

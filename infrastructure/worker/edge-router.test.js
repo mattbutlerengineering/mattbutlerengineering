@@ -623,6 +623,28 @@ describe("Edge Router", () => {
     });
   });
 
+  describe("Missing assets (#11512)", () => {
+    // Workers Static Assets answers any missing path with the SPA shell and 200.
+    const spaShell = () =>
+      new Response("<html></html>", { status: 200, headers: { "Content-Type": "text/html" } });
+
+    it.each([
+      "/assets/Gone-abc123.js",
+      "/hospitality/assets/Gone-abc123.js",
+      "/rialto/assets/Gone-abc123.css",
+    ])("answers %s with an uncached 404 instead of the SPA shell", async (path) => {
+      for (const binding of Object.values(env)) {
+        if (binding?.fetch) binding.fetch = vi.fn(async () => spaShell());
+      }
+
+      const response = await edgeRouter.fetch(makeRequest(path), env);
+
+      expect(response.status).toBe(404);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(response.headers.get("Content-Type")).not.toContain("text/html");
+    });
+  });
+
   describe("Health endpoint", () => {
     it("returns coarse health response without auth token", async () => {
       const response = await edgeRouter.fetch(makeRequest("/health/system"), env);

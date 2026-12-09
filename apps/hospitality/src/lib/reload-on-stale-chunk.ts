@@ -5,6 +5,9 @@
  * the route white-screens (#10892). Vite fires `vite:preloadError` for that failure; reloading
  * fetches the fresh HTML and the new hashes.
  *
+ * A reload alone is not enough when the browser already cached that HTML under the chunk URL as
+ * immutable (#11512), so the failed URL and the preloaded assets are refetched first.
+ *
  * One reload per guard window: if the fresh HTML also points at a missing chunk (a genuinely
  * broken deploy), the second error is left to surface instead of looping.
  */
@@ -17,6 +20,8 @@ export interface StaleChunkReloadOptions {
   storage?: Pick<Storage, "getItem" | "setItem">;
   reload?: () => void;
   now?: () => number;
+  /** Replaces the HTTP cache entry for `url` with a fresh response. */
+  refetch?: (url: string) => Promise<unknown>;
 }
 
 function reloadedRecently(storage: StaleChunkReloadOptions["storage"], now: number): boolean {
@@ -51,18 +56,38 @@ function defaultStorage(): Storage | undefined {
   }
 }
 
+/** The failed chunk named in the error, plus the dependencies Vite linked into the page. */
+function suspectAssets(event: Event): string[] {
+  const message = (event as Event & { payload?: Error }).payload?.message ?? "";
+  const failed = /https?:\/\/\S+|\/\S*\/assets\/\S+/.exec(message)?.[0];
+  const linked = Array.from(
+    document.querySelectorAll<HTMLLinkElement>(
+      'link[rel="modulepreload"][href*="/assets/"], link[rel="stylesheet"][href*="/assets/"]'
+    ),
+    (link) => link.href
+  );
+  return failed ? [failed, ...linked] : linked;
+}
+
 /** Returns a function that removes the listener. */
 export function installStaleChunkReload({
   target = window,
   storage = defaultStorage(),
   reload = () => window.location.reload(),
   now = Date.now,
+  refetch = (url) => fetch(url, { cache: "reload" }),
 }: StaleChunkReloadOptions = {}): () => void {
   function onPreloadError(event: Event) {
     const at = now();
     if (reloadedRecently(storage, at) || !recordReload(storage, at)) return;
     event.preventDefault();
-    reload();
+    const suspects = suspectAssets(event);
+    if (suspects.length === 0) {
+      reload();
+      return;
+    }
+    // allSettled: a refetch that fails must not stop the reload.
+    void Promise.allSettled(suspects.map(async (url) => refetch(url))).then(() => reload());
   }
 
   target.addEventListener("vite:preloadError", onPreloadError);
