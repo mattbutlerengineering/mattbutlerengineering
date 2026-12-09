@@ -50,14 +50,19 @@ export function buildErrorCountRow({ stats, projects, now = new Date() }) {
   if (!Array.isArray(stats?.groups)) {
     throw new Error("Sentry stats_v2 response has no groups array");
   }
+  // A group with no numeric total means the response shape changed. Fail rather
+  // than record it as zero errors. A project with no group at all really is 0.
   const totalsById = new Map(
-    stats.groups.map((group) => [String(group?.by?.project), Number(group?.totals?.[TOTAL_FIELD])])
+    stats.groups.map((group) => {
+      const total = group?.totals?.[TOTAL_FIELD];
+      if (typeof total !== "number" || !Number.isFinite(total)) {
+        throw new Error(`Sentry stats_v2 group has no numeric ${TOTAL_FIELD} total`);
+      }
+      return [String(group?.by?.project), total];
+    })
   );
   const rows = projects
-    .map(({ id, slug }) => {
-      const errors = totalsById.get(String(id)) ?? 0;
-      return { project: slug, errors: Number.isFinite(errors) ? errors : 0 };
-    })
+    .map(({ id, slug }) => ({ project: slug, errors: totalsById.get(String(id)) ?? 0 }))
     .sort((a, b) => a.project.localeCompare(b.project));
   return {
     date: now.toISOString().slice(0, 10),

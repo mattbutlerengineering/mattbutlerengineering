@@ -58,6 +58,13 @@ describe("buildErrorCountRow", () => {
     expect(() => buildErrorCountRow({ stats: {}, projects, now })).toThrow(/groups/);
   });
 
+  it("throws when a group has no numeric total (a renamed field is not zero errors)", () => {
+    for (const totals of [{}, { count: 5 }, { "sum(quantity)": "n/a" }, undefined]) {
+      const renamed = { groups: [{ by: { project: 11 }, totals }] };
+      expect(() => buildErrorCountRow({ stats: renamed, projects, now })).toThrow(/total/);
+    }
+  });
+
   it("throws on an empty project list", () => {
     expect(() => buildErrorCountRow({ stats, projects: [], now })).toThrow(/projects/);
   });
