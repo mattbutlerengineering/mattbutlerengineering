@@ -18,6 +18,7 @@ import {
   Stack,
   Text,
 } from "@mattbutlerengineering/rialto";
+import { useInvalidSubmitFocus } from "../auth/use-invalid-submit-focus";
 import { CompositionNote, ExamplePageLayout } from "./ExamplePageLayout";
 import styles from "./CheckoutExamplePage.module.css";
 
@@ -160,6 +161,10 @@ const COMPOSITION_NOTES: ReactNode = (
       wired to its field via <code>aria-describedby</code> for free.
     </CompositionNote>
     <CompositionNote>
+      A failed submit moves focus to the first invalid field, the same way the sign-up form does, so
+      the error is announced next and stays on screen at a narrow width.
+    </CompositionNote>
+    <CompositionNote>
       Submitting flips through pending (via <code>Button</code>&apos;s own <code>isLoading</code>),
       then success or error. Entering the well-known test-network decline number swaps the outcome
       to error so both terminal states are reachable without leaving the page — no Stripe, no
@@ -245,6 +250,7 @@ interface PaymentFormProps {
   onChange: (patch: Partial<PaymentDetails>) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   resultRef: Ref<HTMLDivElement>;
+  formRef: Ref<HTMLFormElement>;
 }
 
 function PaymentForm({
@@ -255,12 +261,13 @@ function PaymentForm({
   onChange,
   onSubmit,
   resultRef,
+  formRef,
 }: PaymentFormProps) {
   const field = (key: keyof PaymentDetails) => (event: ChangeEvent<HTMLInputElement>) =>
     onChange({ [key]: event.target.value });
 
   return (
-    <form onSubmit={onSubmit}>
+    <form ref={formRef} onSubmit={onSubmit}>
       <Stack gap="md">
         {status === "error" && (
           <div ref={resultRef} tabIndex={-1} className={styles.resultTarget}>
@@ -330,14 +337,18 @@ export function CheckoutExamplePage() {
   const [status, setStatus] = useState<CheckoutStatus>("idle");
   const successHeadingRef = useRef<HTMLElement>(null);
   const declinePanelRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const announcedStatusRef = useRef(status);
+  // A failed validation leaves status at "idle", so the result effect below
+  // does not run. This moves focus to the first aria-invalid field after
+  // paint, including a repeat submit, and scrolls that field into view.
+  const focusFirstInvalid = useInvalidSubmitFocus(formRef);
 
   // Pay is disabled while the charge is pending — browsers move focus to
   // document.body when the focused control is disabled — and the button
   // unmounts when success replaces the form. Move focus to the result once
   // it is on screen: the success heading, or the decline panel. The refs
-  // start in sync, so the first render is left alone, and a failed
-  // validation (status stays "idle") does not take focus off Pay.
+  // start in sync, so the first render is left alone.
   // preventScroll keeps a pointer click from jumping the page to the result.
   useEffect(() => {
     if (announcedStatusRef.current === status) return;
@@ -356,7 +367,10 @@ export function CheckoutExamplePage() {
     event.preventDefault();
     const fieldErrors = validatePayment(payment);
     setErrors(fieldErrors);
-    if (Object.keys(fieldErrors).length > 0) return;
+    if (Object.keys(fieldErrors).length > 0) {
+      focusFirstInvalid();
+      return;
+    }
 
     setStatus("pending");
     const declined = payment.cardNumber.trim() === DECLINE_CARD_NUMBER;
@@ -397,6 +411,7 @@ export function CheckoutExamplePage() {
                 onChange={patchPayment}
                 onSubmit={handleSubmit}
                 resultRef={declinePanelRef}
+                formRef={formRef}
               />
             )}
           </Card>

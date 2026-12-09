@@ -346,7 +346,10 @@ describe("CheckoutExamplePage — validation", () => {
     setField("Security code", "123");
     submit();
 
-    expect(screen.getByLabelText("Expiry (MM/YY)")).toHaveAttribute("aria-invalid", "true");
+    const expiry = screen.getByLabelText("Expiry (MM/YY)");
+    expect(expiry).toHaveAttribute("aria-invalid", "true");
+    expect(expiry).toHaveFocus();
+    expect(screen.getByLabelText("Name on card")).not.toHaveAttribute("aria-invalid", "true");
     expect(screen.getByText(/expiry date is in the past/i)).toBeInTheDocument();
     expect(screen.queryByText(/you.re all set/i)).not.toBeInTheDocument();
   });
@@ -365,15 +368,60 @@ describe("CheckoutExamplePage — validation", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("keeps focus on Pay when on-submit validation fails", () => {
+  it("moves focus to Name on card when Pay is activated with every field empty", () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
     render(<CheckoutExamplePage />);
+    const pay = screen.getByRole("button", { name: /^pay /i });
+    pay.focus();
+    focus.mockClear();
+    fireEvent.click(pay);
+
+    const name = screen.getByLabelText("Name on card");
+    expect(name).toHaveFocus();
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Card number")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Expiry (MM/YY)")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Security code")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText(/name on card is required/i)).toBeInTheDocument();
+    expect(screen.getByText(/16-digit card number/i)).toBeInTheDocument();
+    expect(screen.getByText(/expiry as mm\/yy/i)).toBeInTheDocument();
+    expect(screen.getByText(/3 or 4-digit security code/i)).toBeInTheDocument();
+    expect(pay).not.toHaveFocus();
+    // Default focus scrolls the field into view. preventScroll would leave
+    // the first error above the fold on a narrow viewport.
+    expect(focus).toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalledWith({ preventScroll: true });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    focus.mockRestore();
+  });
+
+  it("moves focus to the card number when that is the first invalid field", () => {
+    render(<CheckoutExamplePage />);
+    setField("Name on card", "Ada Lovelace");
     const pay = screen.getByRole("button", { name: /^pay /i });
     pay.focus();
     fireEvent.click(pay);
 
-    expect(screen.getByLabelText("Security code")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByText(/3 or 4-digit security code/i)).toBeInTheDocument();
-    expect(pay).toHaveFocus();
+    const cardNumber = screen.getByLabelText("Card number");
+    expect(cardNumber).toHaveFocus();
+    expect(cardNumber).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Name on card")).not.toHaveAttribute("aria-invalid", "true");
+    expect(pay).not.toHaveFocus();
+  });
+
+  it("returns focus to the first invalid field when the same invalid Pay is repeated", () => {
+    render(<CheckoutExamplePage />);
+    const pay = screen.getByRole("button", { name: /^pay /i });
+    pay.focus();
+    fireEvent.click(pay);
+    expect(screen.getByLabelText("Name on card")).toHaveFocus();
+
+    pay.focus();
+    fireEvent.click(pay);
+
+    expect(screen.getByLabelText("Name on card")).toHaveFocus();
+    expect(pay).not.toHaveFocus();
+    expect(screen.getByText(/name on card is required/i)).toBeInTheDocument();
   });
 
   it("accepts a security code and expiry padded with spaces", async () => {

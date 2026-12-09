@@ -56,21 +56,31 @@ vi.mock("@mattbutlerengineering/rialto", () => {
     label,
     value,
     onChange,
+    error,
+    hint,
   }: {
     label?: string;
     value?: number;
     onChange?: (value: number) => void;
-  }) => (
-    <label>
-      {label}
-      <input
-        aria-label={label}
-        type="number"
-        value={value}
-        onChange={(e) => onChange?.(Number(e.target.value))}
-      />
-    </label>
-  );
+    error?: boolean;
+    hint?: string;
+  }) => {
+    const hintId = hint && label ? `${label.replaceAll(" ", "-")}-hint` : undefined;
+    return (
+      <label>
+        {label}
+        <input
+          aria-label={label}
+          type="number"
+          value={value}
+          onChange={(e) => onChange?.(Number(e.target.value))}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error && hintId ? hintId : undefined}
+        />
+        {error && hint ? <span id={hintId}>{hint}</span> : null}
+      </label>
+    );
+  };
 
   const Select = ({
     label,
@@ -401,23 +411,31 @@ describe("TeamCreate — step-change focus", () => {
     expect(screen.getByLabelText("Chassis Designation")).toHaveValue("SN-01");
   });
 
-  it("shows the field summary when Next is clicked with every field empty", () => {
+  it("moves focus to Team Name when Next is clicked with every field empty", () => {
     renderTeamCreate();
     const next = screen.getByRole("button", { name: /^next$/i });
     expect(next.closest("form")).toHaveAttribute("novalidate");
     next.focus();
     fireEvent.click(next);
 
+    const name = screen.getByLabelText("Team Name");
     expect(screen.getByText("Please fix the following:")).toBeInTheDocument();
-    expect(screen.getByText("Team name is required.")).toBeInTheDocument();
-    expect(screen.getByText("Base city is required.")).toBeInTheDocument();
-    expect(screen.getByText("Team principal is required.")).toBeInTheDocument();
+    expect(screen.getAllByText("Team name is required.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Base city is required.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Team principal is required.").length).toBeGreaterThan(0);
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(name).toHaveAccessibleDescription("Team name is required.");
+    expect(screen.getByLabelText("Base City")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Team Principal")).toHaveAttribute("aria-invalid", "true");
     expect(screen.queryByLabelText("Chassis Designation")).not.toBeInTheDocument();
     expect(stepHeading("Team Info")).not.toHaveFocus();
-    expect(next).toHaveFocus();
+    expect(name).toHaveFocus();
+    expect(next).not.toHaveFocus();
 
+    next.focus();
     fireEvent.click(next);
-    expect(screen.getByText("Team name is required.")).toBeInTheDocument();
+    expect(name).toHaveFocus();
+    expect(screen.getAllByText("Team name is required.").length).toBeGreaterThan(0);
     expect(screen.queryByLabelText("Chassis Designation")).not.toBeInTheDocument();
   });
 
@@ -429,22 +447,40 @@ describe("TeamCreate — step-change focus", () => {
     fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
 
     expect(screen.getByText("Please fix the following:")).toBeInTheDocument();
-    expect(screen.getByText("Team name is required.")).toBeInTheDocument();
-    expect(screen.getByText("Base city is required.")).toBeInTheDocument();
-    expect(screen.getByText("Team principal is required.")).toBeInTheDocument();
+    expect(screen.getAllByText("Team name is required.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Base city is required.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Team principal is required.").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Team Name")).toHaveFocus();
     expect(screen.queryByLabelText("Chassis Designation")).not.toBeInTheDocument();
   });
 
   it("drops a corrected team-info field from the summary before the next submit", () => {
     renderTeamCreate();
     fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
-    expect(screen.getByText("Team name is required.")).toBeInTheDocument();
+    expect(screen.getAllByText("Team name is required.").length).toBeGreaterThan(0);
 
     fireEvent.change(screen.getByLabelText("Team Name"), { target: { value: "Scuderia Nova" } });
 
     expect(screen.queryByText("Team name is required.")).not.toBeInTheDocument();
-    expect(screen.getByText("Base city is required.")).toBeInTheDocument();
-    expect(screen.getByText("Team principal is required.")).toBeInTheDocument();
+    expect(screen.getAllByText("Base city is required.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Team principal is required.").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Team Name")).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByLabelText("Chassis Designation")).not.toBeInTheDocument();
+  });
+
+  it("moves focus to Founded when that is the only invalid team-info field", () => {
+    renderTeamCreate();
+    fillTeamInfoStep();
+    fireEvent.change(screen.getByLabelText("Founded"), { target: { value: "1900" } });
+    const next = screen.getByRole("button", { name: /^next$/i });
+    next.focus();
+    fireEvent.click(next);
+
+    const founded = screen.getByLabelText("Founded");
+    expect(founded).toHaveFocus();
+    expect(founded).toHaveAttribute("aria-invalid", "true");
+    expect(founded).toHaveAccessibleDescription("Founded year must be 1950–2026.");
+    expect(screen.getByLabelText("Team Name")).not.toHaveAttribute("aria-invalid");
     expect(screen.queryByLabelText("Chassis Designation")).not.toBeInTheDocument();
   });
 
@@ -464,7 +500,7 @@ describe("TeamCreate — step-change focus", () => {
     expect(screen.queryByRole("heading", { name: "Review" })).not.toBeInTheDocument();
   });
 
-  it("keeps the step-2 error alert and leaves focus on Next when the step does not change", () => {
+  it("moves focus to the first invalid car-setup field and does not change step", () => {
     renderTeamCreate();
     fillTeamInfoStep();
     advanceStep();
@@ -474,9 +510,29 @@ describe("TeamCreate — step-change focus", () => {
     next.focus();
     fireEvent.click(next);
 
+    const engine = screen.getByLabelText("Engine Supplier");
     expect(screen.getByText("Please fix the following:")).toBeInTheDocument();
     expect(screen.getAllByText(/engine supplier is required/i).length).toBeGreaterThan(0);
-    expect(next).toHaveFocus();
+    expect(engine).toHaveFocus();
+    expect(engine).toHaveAttribute("aria-invalid", "true");
+    expect(next).not.toHaveFocus();
+    expect(stepHeading("Car Setup")).not.toHaveFocus();
+    expect(screen.queryByRole("heading", { name: "Review" })).not.toBeInTheDocument();
+  });
+
+  it("moves focus to Chassis Designation when Next is clicked with car setup empty", () => {
+    renderTeamCreate();
+    fillTeamInfoStep();
+    advanceStep();
+
+    const next = screen.getByRole("button", { name: /^next$/i });
+    next.focus();
+    fireEvent.click(next);
+
+    const chassis = screen.getByLabelText("Chassis Designation");
+    expect(chassis).toHaveFocus();
+    expect(chassis).toHaveAttribute("aria-invalid", "true");
+    expect(next).not.toHaveFocus();
     expect(stepHeading("Car Setup")).not.toHaveFocus();
   });
 
