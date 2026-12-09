@@ -4,6 +4,9 @@ import { Heading, type HeadingLevel } from "../Heading/Heading";
 import styles from "./ErrorBoundary.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
+/**
+ * @keyboard Enter / Space - Reloads, on the fallback's refresh button
+ */
 export interface ErrorBoundaryProps {
   /** Content to render when no error has occurred. */
   readonly children: ReactNode;

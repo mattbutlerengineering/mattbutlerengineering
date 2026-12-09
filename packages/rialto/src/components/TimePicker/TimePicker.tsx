@@ -23,6 +23,12 @@ const DEFAULT_STEP_MINUTES = 15;
  * @example
  * const [time, setTime] = useState<string | null>(null);
  * <TimePicker label="Arrival" value={time} onChange={setTime} step={30} min="09:00" />
+ * @keyboard Enter / Space / ArrowDown - Opens the list from the field
+ * @keyboard ArrowDown / ArrowUp - Moves through the times
+ * @keyboard Home / End - Moves to the first or last time
+ * @keyboard Enter / Space - Picks the focused time
+ * @keyboard Escape - Closes the list
+ * @keyboard focus - Moves into the list on open, stays trapped, returns to the trigger on close
  */
 export interface TimePickerProps {
   /** Selected time as a 24h `HH:mm` string, or `null` when empty. */

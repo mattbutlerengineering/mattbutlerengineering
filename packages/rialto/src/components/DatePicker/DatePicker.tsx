@@ -53,6 +53,11 @@ type Placement = "top" | "bottom" | "left" | "right";
  * const [date, setDate] = useState<string | null>(null);
  * <DatePicker label="Check-in" value={date} onChange={setDate} min="2026-01-01" />
  * <DatePicker label="Check-out" value={end} onChange={setEnd} editable defaultMonth={date ?? undefined} />
+ * @keyboard Enter / Space - Opens the calendar from a read-only field
+ * @keyboard ArrowDown - Opens the calendar from an editable field
+ * @keyboard Enter - In an editable field, commits the typed date
+ * @keyboard Escape - Closes the calendar
+ * @keyboard focus - Moves into the calendar grid on open, stays trapped, returns to the trigger on close
  */
 export interface DatePickerProps {
   /** Selected date as a `yyyy-mm-dd` ISO string, or `null` when empty. */

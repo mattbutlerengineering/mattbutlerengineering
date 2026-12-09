@@ -17,6 +17,8 @@ type TagVariant = "default" | "accent" | "success" | "error";
  * <Tag variant="accent" dismissible onDismiss={() => remove(id)}>
  *   Telemetry
  * </Tag>
+ * @keyboard Enter / Space - Activates a clickable tag, or removes it on the dismiss button
+ * @keyboard focus - After removal, moves to a neighbouring tag or the tag group
  */
 export interface TagProps {
   children: string;
@@ -168,6 +170,8 @@ Tag.displayName = "Tag";
  *     </AnimatedTag>
  *   ))}
  * </TagGroup>
+ * @keyboard Enter / Space - Activates a clickable tag, or removes it on the dismiss button
+ * @keyboard focus - After removal, moves to a neighbouring tag or the tag group
  */
 export interface AnimatedTagProps extends TagProps {
   /** Unique key for AnimatePresence */

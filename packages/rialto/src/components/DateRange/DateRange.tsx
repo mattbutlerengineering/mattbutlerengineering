@@ -45,6 +45,12 @@ export interface DateRangeValue {
  * @example
  * const [range, setRange] = useState<DateRangeValue>({ start: null, end: null });
  * <DateRange value={range} onChange={setRange} />
+ * @keyboard ArrowLeft / ArrowRight - Moves one day (mirrored in right-to-left)
+ * @keyboard ArrowUp / ArrowDown - Moves one week
+ * @keyboard Home / End - Moves to the start or end of the week
+ * @keyboard PageUp / PageDown - Moves one month
+ * @keyboard Enter / Space - Sets the start of the range, then its end
+ * @keyboard focus - The grid is one tab stop
  */
 export interface DateRangeProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
   /** The selected range. `end` is `null` while the second endpoint is being picked. */

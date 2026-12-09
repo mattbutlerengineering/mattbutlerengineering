@@ -59,15 +59,23 @@ Select (div.wrapper)
 
 > See `registry.json` for authoritative prop types.
 
-| Prop             | Type                      | Default     | Required | Description                                               |
-| ---------------- | ------------------------- | ----------- | -------- | --------------------------------------------------------- |
-| `options`        | `SelectOption[]`          | —           | Yes      | Array of `{ value, label, disabled? }`                    |
-| `value`          | `string`                  | `undefined` | No       | Currently selected value (controlled)                     |
-| `onChange`       | `(value: string) => void` | `undefined` | No       | Called when a selection is made                           |
-| `placeholder`    | `string`                  | `"Select…"` | No       | Placeholder shown when no value is selected               |
-| `label`          | `string`                  | `undefined` | No       | Field label rendered above the trigger                    |
-| `disabled`       | `boolean`                 | `undefined` | No       | Disables all interactions                                 |
-| `disabledReason` | `string`                  | `undefined` | No       | Tooltip text explaining why disabled; requires `disabled` |
+| Prop              | Type                      | Default     | Required | Description                                               |
+| ----------------- | ------------------------- | ----------- | -------- | --------------------------------------------------------- |
+| `options`         | `SelectOption[]`          | —           | Yes      | Array of `{ value, label, disabled? }`                    |
+| `value`           | `string`                  | `undefined` | No       | Currently selected value (controlled)                     |
+| `onChange`        | `(value: string) => void` | `undefined` | No       | Called when a selection is made                           |
+| `placeholder`     | `string`                  | `"Select…"` | No       | Placeholder shown when no value is selected               |
+| `label`           | `string`                  | `undefined` | No       | Field label rendered above the trigger                    |
+| `disabled`        | `boolean`                 | `undefined` | No       | Disables all interactions                                 |
+| `disabledReason`  | `string`                  | `undefined` | No       | Tooltip text explaining why disabled; requires `disabled` |
+| `hint`            | `string`                  | —           | No       | Help text below the control                               |
+| `error`           | `boolean`                 | —           | No       | Marks the control as invalid                              |
+| `required`        | `boolean`                 | —           | No       | Marks the field as required                               |
+| `id`              | `string`                  | —           | No       | Id of the trigger                                         |
+| `showOptional`    | `boolean`                 | —           | No       | Shows "(optional)" when not required                      |
+| `className`       | `string`                  | —           | No       | Extra class on the root element                           |
+| `aria-label`      | `string`                  | —           | No       | Name when no visible label is rendered                    |
+| `aria-labelledby` | `string`                  | —           | No       | Id of an external labelling element                       |
 
 ### SelectOption shape
 

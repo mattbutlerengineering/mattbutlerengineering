@@ -59,7 +59,7 @@ Same form as Create but pre-filled. Tracks dirty state. ConfirmDialog on navigat
 
 ### Delete — via ConfirmDialog from Read/List
 
-Not a separate page. ConfirmDialog with `variant="danger"` triggered from Read or List. On confirm, removes driver, shows Toast with undo action, navigates to List.
+Not a separate page. ConfirmDialog with `variant="destructive"` triggered from Read or List. On confirm, removes driver, shows Toast with undo action, navigates to List.
 
 **Components**: ConfirmDialog, Toast, Button
 

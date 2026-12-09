@@ -36,12 +36,16 @@ export interface Segment {
  * `role="radiogroup"` rather than the outer wrapper — a name on the wrapper
  * leaves the radiogroup itself unnamed, which axe does not flag.
  *
+ * Not for: switching content panels (use Tabs) or many options (use Select).
  * @example
  * <SegmentedControl
  *   segments={[{ id: "day", label: "Day" }, { id: "week", label: "Week" }]}
  *   value={view}
  *   onChange={setView}
  * />
+ * @keyboard Arrow keys - Move to and select the next or previous segment, wrapping
+ * @keyboard Home / End - Selects the first or last segment
+ * @keyboard focus - The control is one tab stop
  */
 export interface SegmentedControlProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
   segments: Segment[];

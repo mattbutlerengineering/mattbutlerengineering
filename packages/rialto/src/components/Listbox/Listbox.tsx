@@ -12,6 +12,9 @@ import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { cn } from "../../utils/class-composer";
 import styles from "./Listbox.module.css";
 
+/**
+ * One option in a `Listbox`: a stored value, its label and a disabled flag.
+ */
 export interface ListboxOption {
   value: string;
   label: string;
@@ -23,8 +26,17 @@ export interface ListboxOption {
  * listbox and `aria-activedescendant` tracks the active option. Single selection
  * follows focus; `multiple` adds Space, Shift+Arrow and Ctrl/Cmd+A.
  *
+ * Not for: a compact form field (use Select or Combobox).
  * @example
  * <Listbox aria-label="Section" options={[{ value: "bar", label: "Bar" }]} onValueChange={setSection} />
+ * @keyboard ArrowDown / ArrowUp - Moves, selecting as it goes when single-select
+ * @keyboard Shift+ArrowDown / Shift+ArrowUp - Extends a multiple selection
+ * @keyboard Home / End - Moves to the first or last option
+ * @keyboard Space - Selects, or toggles when multiple
+ * @keyboard Ctrl+A / Meta+A - Selects all when multiple
+ * @keyboard Printable characters - Jump to the matching option
+ * @keyboard focus - The list is one tab stop
+ * @invalid `defaultValue` with `value`: `value` wins.
  */
 export interface ListboxProps extends Omit<
   HTMLAttributes<HTMLDivElement>,

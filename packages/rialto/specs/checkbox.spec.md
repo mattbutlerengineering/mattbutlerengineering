@@ -55,15 +55,20 @@ This file also exports `Radio` and `RadioGroup` from the same module.
 
 > See `registry.json` for authoritative prop types.
 
-| Prop              | Type                         | Default     | Required | Description                                               |
-| ----------------- | ---------------------------- | ----------- | -------- | --------------------------------------------------------- |
-| `label`           | `string`                     | —           | Yes      | Visible label text                                        |
-| `checked`         | `boolean`                    | `false`     | No       | Checked state (controlled)                                |
-| `indeterminate`   | `boolean`                    | `false`     | No       | Shows a dash — for "select all" with partial selection    |
-| `onCheckedChange` | `(checked: boolean) => void` | `undefined` | No       | Called when the checkbox is toggled                       |
-| `disabled`        | `boolean`                    | `false`     | No       | Disables the checkbox                                     |
-| `disabledReason`  | `string`                     | `undefined` | No       | Tooltip text explaining why disabled; requires `disabled` |
-| `description`     | `string`                     | `undefined` | No       | Secondary text below the label                            |
+| Prop               | Type                         | Default     | Required | Description                                               |
+| ------------------ | ---------------------------- | ----------- | -------- | --------------------------------------------------------- |
+| `label`            | `string`                     | —           | Yes      | Visible label text                                        |
+| `checked`          | `boolean`                    | `false`     | No       | Checked state (controlled)                                |
+| `indeterminate`    | `boolean`                    | `false`     | No       | Shows a dash — for "select all" with partial selection    |
+| `onCheckedChange`  | `(checked: boolean) => void` | `undefined` | No       | Called when the checkbox is toggled                       |
+| `disabled`         | `boolean`                    | `false`     | No       | Disables the checkbox                                     |
+| `disabledReason`   | `string`                     | `undefined` | No       | Tooltip text explaining why disabled; requires `disabled` |
+| `description`      | `string`                     | `undefined` | No       | Secondary text below the label                            |
+| `aria-describedby` | `string`                     | —           | No       | Id of external text describing the box                    |
+| `aria-invalid`     | `boolean`                    | —           | No       | Marks the checkbox as failing validation                  |
+| `defaultChecked`   | `boolean`                    | —           | No       | Initial state for uncontrolled use                        |
+| `required`         | `boolean`                    | —           | No       | Marks the checkbox as required                            |
+| `className`        | `string`                     | —           | No       | Extra class on the root element                           |
 
 ## Accessibility
 

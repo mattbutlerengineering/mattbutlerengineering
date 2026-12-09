@@ -62,6 +62,7 @@ function isSidebarSection(entry: SidebarItem | SidebarSection): entry is Sidebar
  *   collapsed={false}
  *   onCollapse={(c) => setCollapsed(c)}
  * />
+ * @keyboard Enter / Space - Activates the focused item; Enter follows an item with an href
  */
 export interface SidebarProps extends HTMLAttributes<HTMLElement> {
   /** Flat items or grouped sections to render in the sidebar. */

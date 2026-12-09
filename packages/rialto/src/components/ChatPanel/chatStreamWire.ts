@@ -117,6 +117,9 @@ export interface UseChatStreamOptions {
   storageKey?: string;
 }
 
+/**
+ * State and actions returned by the `useChatStream` hook.
+ */
 export interface UseChatStreamReturn {
   messages: ChatMessage[];
   isStreaming: boolean;

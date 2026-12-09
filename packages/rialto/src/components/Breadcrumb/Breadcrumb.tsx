@@ -38,6 +38,7 @@ export interface BreadcrumbItem {
  *   ]}
  *   maxItems={3}
  * />
+ * @keyboard Enter - Follows the focused crumb; the current page is not a tab stop
  */
 export interface BreadcrumbProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
   items: BreadcrumbItem[];

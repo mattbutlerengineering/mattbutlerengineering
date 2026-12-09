@@ -22,6 +22,9 @@ import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
  * two-position switch beneath. Designed for destructive or irreversible actions
  * that warrant a deliberate, tactile commitment — the digital equivalent of a
  * missile-silo arming switch.
+ * @keyboard Enter / Space - Opens or closes the cover, then flips the switch
+ * @keyboard Enter / Space (held) - Turns the switch on when requireHold is set
+ * @keyboard focus - Moves to the switch when the cover opens, back to the cover when it closes
  */
 export interface MasterOverrideProps {
   /** Current switch position — true = engaged */

@@ -16,6 +16,7 @@ type MotionButtonProps = HTMLMotionProps<"button">;
  * <Button variant="primary" size="md" onClick={handleSave}>
  *   Save changes
  * </Button>
+ * @keyboard Enter / Space - Activates the button
  */
 export interface ButtonProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,

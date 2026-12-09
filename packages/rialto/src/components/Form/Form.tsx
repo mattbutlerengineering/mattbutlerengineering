@@ -12,6 +12,10 @@ import { cn } from "../../utils/class-composer";
 import { FormContext } from "./FormContext";
 import styles from "./Form.module.css";
 
+/**
+ * @keyboard Enter - Submits from a single-line field when the form has a submit button
+ * @keyboard focus - Does not move when validation fails; the error summary is announced
+ */
 export interface FormProps extends Omit<FormHTMLAttributes<HTMLFormElement>, "onSubmit"> {
   /** Called with the submit event once every registered field passes validation. */
   onValidSubmit?: (event: FormEvent<HTMLFormElement>) => void;

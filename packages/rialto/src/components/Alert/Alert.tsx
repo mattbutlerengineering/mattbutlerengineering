@@ -15,11 +15,15 @@ type AlertVariant = "info" | "success" | "warning" | "error";
  *
  * Dismissible alerts animate out and call `onDismiss` after the exit transition completes.
  *
+ * Not for: a page-wide notice (use Banner) or a passing confirmation (use ToastProvider).
  * @example
  * <Alert variant="warning" title="Unsaved changes" dismissible>
  *   You have edits that haven't been saved yet.
  *   <Button size="sm">Save now</Button>
  * </Alert>
+ * @keyboard Enter / Space - Dismisses, on the dismiss button of a dismissible alert
+ * @keyboard focus - After dismissing, moves to the next focusable control, else the previous one
+ * @invalid `onDismiss` without `dismissible`: there is no dismiss button, so it never runs.
  */
 export interface AlertProps {
   variant?: AlertVariant;
