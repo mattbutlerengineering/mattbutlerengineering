@@ -958,6 +958,7 @@ describe("createGenRoute factory", () => {
       const truncated = { type: "finish-step", finishReason: "length" };
       const saved = result({ reservation: { id: "r1" } });
       const unsure = result({
+        unsure: true,
         error:
           "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
       });

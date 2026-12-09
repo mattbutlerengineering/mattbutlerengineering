@@ -10,8 +10,33 @@ import {
   writeFailure,
   readFailure,
   resolveTable,
+  unsureFailure,
   type NamedTable,
 } from "./gen-tool-support.js";
+import { resultReportsUnsureSave } from "./gen-runner.js";
+
+describe("an unsure save is a structured flag, not wording (#11326)", () => {
+  it("unsureFailure marks a failure without touching its copy", () => {
+    expect(unsureFailure({ error: "anything at all" })).toEqual({
+      error: "anything at all",
+      unsure: true,
+    });
+  });
+
+  it("the runner reads the flag, so reworded copy is still unsure", () => {
+    expect(resultReportsUnsureSave({ error: "Not sure it went through.", unsure: true })).toBe(
+      true
+    );
+  });
+
+  it("the runner ignores the old marker wording without the flag", () => {
+    expect(resultReportsUnsureSave({ error: saveUnsure("get_menu") })).toBe(false);
+  });
+
+  it("a result with no failure is never unsure", () => {
+    expect(resultReportsUnsureSave({ unsure: true })).toBe(false);
+  });
+});
 
 describe("todayIn", () => {
   it("renders YYYY-MM-DD for the given instant in the venue's time zone", () => {
@@ -147,7 +172,7 @@ describe("writeFailure", () => {
 
   it("a transient error after a write was sent: the unsure text, never marked, never 'Nothing was changed'", () => {
     const result = writeFailure(timeout, { action: "seat the party", unsure: UNSURE });
-    expect(result).toEqual({ error: UNSURE });
+    expect(result).toEqual({ error: UNSURE, unsure: true });
     expect(result).not.toHaveProperty("notExecuted");
     expect(result.error).not.toContain("Nothing was changed");
   });
@@ -158,7 +183,7 @@ describe("writeFailure", () => {
       unsure: UNSURE,
       saved: "The arrival",
     });
-    expect(result).toEqual({ error: `The arrival was already saved. ${UNSURE}` });
+    expect(result).toEqual({ error: `The arrival was already saved. ${UNSURE}`, unsure: true });
   });
 
   it("a 403 says the user lacks permission, and nothing changed", () => {

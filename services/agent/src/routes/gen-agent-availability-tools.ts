@@ -29,6 +29,7 @@ import {
   saveUnsure,
   resolveTable,
   todayIn,
+  unsureFailure,
   type ApiClient,
 } from "./gen-tool-support.js";
 import { describeWeekChanges, sectionIdsOf } from "./gen-agent-week-changes.js";
@@ -306,7 +307,9 @@ function undoableOf(
 function availabilityWriteFailure(err: unknown, action: string, unsure: string | undefined) {
   const refusal = refusalOf(err);
   if (!refusal) {
-    return { error: unsure ?? `Couldn't ${action} right now. Ask the user to try again shortly.` };
+    return unsure
+      ? unsureFailure({ error: unsure })
+      : { error: `Couldn't ${action} right now. Ask the user to try again shortly.` };
   }
   const base = { refused: true, ...(refusal.code ? { code: refusal.code } : {}) };
   switch (refusal.code ?? (refusal.status === 403 ? "forbidden" : undefined)) {

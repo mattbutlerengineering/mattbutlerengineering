@@ -94,7 +94,12 @@ describe("a resent confirm (#11494)", () => {
     expect(first["error"]).toMatch(/^Couldn't confirm/);
     expect(first["error"]).not.toMatch(WONT_RESEND);
     const second = await confirm("unsure");
-    expect(second).toEqual({ wontResend: true, error: expect.stringMatching(WONT_RESEND) });
+    expect(first["unsure"]).toBe(true);
+    expect(second).toEqual({
+      unsure: true,
+      wontResend: true,
+      error: expect.stringMatching(WONT_RESEND),
+    });
     expect(second["error"]).toContain(first["error"]);
     expect(updateStatus).toHaveBeenCalledTimes(1);
   });

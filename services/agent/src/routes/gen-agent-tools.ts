@@ -40,6 +40,7 @@ import {
   resolveTable,
   saveUnsure,
   todayIn,
+  unsureFailure,
   writeFailure,
   type ApiClient,
   type Refusal,
@@ -268,7 +269,7 @@ const FINAL_REFUSAL_STATUSES: ReadonlySet<number> = new Set([409, 422]);
 
 function createFailureResult(err: unknown) {
   const refusal = refusalOf(err);
-  if (!refusal) return { error: saveUnsure("lookup_reservation") };
+  if (!refusal) return unsureFailure({ error: saveUnsure("lookup_reservation") });
   if (!FINAL_REFUSAL_STATUSES.has(refusal.status)) {
     // e.g. a 400 from our own malformed request: not the venue's decision.
     return { error: `Failed to create reservation: ${refusal.detail}` };

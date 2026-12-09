@@ -448,6 +448,7 @@ describe("createAgentTools", () => {
       expect(await tools.create_reservation!.execute!(input, toolCtx)).toEqual({
         error:
           "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
+        unsure: true,
       });
     });
 
@@ -1020,6 +1021,7 @@ describe("createAgentTools", () => {
       expect(result).toEqual({
         error:
           "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
+        unsure: true,
       });
     });
   });
@@ -1164,6 +1166,7 @@ describe("createAgentTools", () => {
       expect(result).toEqual({
         error:
           "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
+        unsure: true,
       });
     });
 
@@ -1208,6 +1211,7 @@ describe("createAgentTools", () => {
       expect(result).toEqual({
         error:
           "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
+        unsure: true,
       });
     });
   });
@@ -1267,6 +1271,7 @@ describe("createAgentTools", () => {
 
       expect(result).toEqual({
         error: "Couldn't confirm the change was saved. Check get_table_status before trying again.",
+        unsure: true,
       });
     });
 
@@ -1694,6 +1699,7 @@ describe("createAgentTools", () => {
 
       expect(await tools.update_table_status!.execute!(input, toolCtx)).toEqual({
         error: "Couldn't confirm the change was saved. Check get_table_status before trying again.",
+        unsure: true,
       });
     });
   });

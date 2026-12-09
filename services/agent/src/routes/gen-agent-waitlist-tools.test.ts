@@ -338,6 +338,7 @@ describe("waitlist chat tools", () => {
 
         expect(result).toEqual({
           error: `Couldn't confirm the change was saved. Check ${check} before trying again.`,
+          unsure: true,
         });
       });
     });

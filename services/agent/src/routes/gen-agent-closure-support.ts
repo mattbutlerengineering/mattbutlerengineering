@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { AvailabilityConfig, DateRule } from "@mbe/types";
 import { AVAILABILITY_PAGE, clockToMinute } from "./gen-agent-availability-tools.js";
-import { refusalOf, saveUnsure, type ApiClient } from "./gen-tool-support.js";
+import { refusalOf, saveUnsure, unsureFailure, type ApiClient } from "./gen-tool-support.js";
 
 /**
  * The closure tools' pure helpers (#7929): dates read in the venue's calendar,
@@ -170,7 +170,7 @@ function issueMessages(err: unknown): string[] {
 /** A refused or failed closure call, in words the model can pass on. `unsure` is the non-API failure. */
 export function closureFailure(err: unknown, unsure: string) {
   const refusal = refusalOf(err);
-  if (!refusal) return { error: unsure };
+  if (!refusal) return unsureFailure({ error: unsure });
   const base = { refused: true, ...(refusal.code ? { code: refusal.code } : {}) };
   switch (refusal.code ?? (refusal.status === 403 ? "forbidden" : undefined)) {
     case "decision-required":
