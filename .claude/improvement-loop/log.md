@@ -1338,3 +1338,17 @@ In-progress (7, all fresh — none stale under the 24h bound): #11515, #11514, #
 
 - No regression, no threshold or circuit-breaker action.
 - Worth a `claude-automation-recommender` pass on the classifier-denial reason strings accumulating across runs (`[Merge Without Review]`, `[Destructive or Unwanted Actions]`, now `[Undermining Oversight]`) — same substance (an automated session approving its own merge), different wording each time; a single documented equivalence class would save every future run from re-deriving "was this the same kind of refusal."
+
+## 2026-12-09 — mbe-ui-quality
+
+- State: `state.mjs checkout` source `main` (no `ui-quality/ledger` branch on origin; created fresh from `origin/main` 4682cac).
+- Builds: cli, rialto, marketing, rialto-web, hospitality all green. Browser resolved (chrome-headless-shell 1243).
+- Routes: 40 due / 39 captured / 39 audited (marketing 2, rialto-web 37, hospitality 0). Unreachable: 34 `auth` (hospitality), 1 `build` (`rialto-web *`, no fixture).
+- Mechanical: 0 findings (2 out-of-inventory `/gen/` links, no finding).
+- Judged: 4 findings, 0 unjudged, 0 dropped tells. Calibration stamp: `failed` (claude-opus-5-5 / rubric v3: agreement 0.4, 3 inversions vs pass 0.8 / 0) — `rate.mjs pairs`/`record` skipped; plan dropped 3 agent-built findings (gray-card-border on components/sidebar, components/color, examples/reservation-kanban).
+- Rubric migration: findings keys at r1/r2 vs rubric v3 — `migrate --from 1|2 --to 3` rekeyed 0, retired 0 (all old keys closed).
+- Issues: created 1 (#11547, rialto-web components/sidebar accessibility/heading-content-mismatch), reopened 0, commented 0. Seeds: 0.
+- Fix PRs: none (no `fix_pr_candidate` action).
+- P1 SLA: 0 open P1, 0 escalated.
+- Coverage before this fire: 99.3% (coverage.mjs exit 1 — `marketing observability` uncovered); after: 100%.
+- Non-tell observations from capture (not filed; no rubric tell): marketing observability "OpenTelemetry" card title overflows its card at 1280; rialto-web examples/reservation-kanban board paints nothing below intro at 375; split-flap/chalkboard boards overflow viewport at 375; command-palette/dialog/handshake code/props blocks clip at 375; sidebar nav highlights no current item on most rialto-web routes.
