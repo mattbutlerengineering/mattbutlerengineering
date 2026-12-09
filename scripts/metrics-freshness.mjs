@@ -124,6 +124,15 @@ export const FRESHNESS_POLICY = [
     producer: ".github/workflows/lighthouse.yml (scripts/record-summary-row.mjs)",
   },
   {
+    // Daily (sentry-error-counts.yml, #11515). 5 days = the same tolerance as
+    // the other daily collectors; the script exits non-zero on a missing
+    // token, so a dark collector goes stale here instead of writing empty rows.
+    metric: "sentry-errors",
+    timestampField: "date",
+    maxAgeDays: 5,
+    producer: ".github/workflows/sentry-error-counts.yml (scripts/sentry-error-counts.mjs)",
+  },
+  {
     // Weekly (audit-sweep.yml, Monday, recorded by record-summary-rows.yml);
     // same tolerance as lighthouse (#8419).
     metric: "audit-coverage",

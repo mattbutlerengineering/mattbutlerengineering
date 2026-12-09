@@ -1,0 +1,53 @@
+name: Sentry Error Counts
+
+# Daily collector for the /ai-health page's Sentry panel (#11515): one row of
+# 7-day error-event totals per Sentry project, pushed to the metrics-data
+# branch where the `sentryErrors` sensor reads it. The script exits non-zero
+# without SENTRY_AUTH_TOKEN, so a missing secret is a red run, not a quiet zero
+# (scripts/metrics-freshness.mjs also watches the output).
+
+on:
+  schedule:
+    # 13:47 UTC daily: off the hour, after sentry-heartbeat (13:23).
+    - cron: "47 13 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: sentry-error-counts
+  cancel-in-progress: false
+
+permissions:
+  # contents: push to the metrics-data branch.
+  contents: write
+
+jobs:
+  collect:
+    name: Collect Sentry error counts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Check out metrics-data
+        run: node scripts/metrics-data.mjs pull
+
+      - name: Collect Sentry error counts
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          set -o pipefail
+          node scripts/sentry-error-counts.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Push metrics to metrics-data
+        env:
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+        run: 'node scripts/metrics-data.mjs push -m "chore(metrics): sentry error counts"'

@@ -1027,6 +1027,56 @@ describe("sensors-registry", () => {
       });
     });
 
+    describe("sentryErrors sensor (#11515)", () => {
+      const sentryRoot = (rows) => {
+        const root = mkdtempSync(join(tmpdir(), "sentry-errors-"));
+        mkdirSync(join(root, ".metrics-data"));
+        writeFileSync(
+          join(root, ".metrics-data", "sentry-errors.jsonl"),
+          rows.map((r) => JSON.stringify(r)).join("\n") + "\n"
+        );
+        return root;
+      };
+      const sensor = () => SENSORS.find((s) => s.id === "sentryErrors");
+      const row = (date, errors) => ({
+        date,
+        collected_at: `${date}T13:30:00.000Z`,
+        window_days: 7,
+        projects: [{ project: "users-api", errors }],
+      });
+
+      it("participates in the sensor report", () => {
+        expect(typeof sensor().collect).toBe("function");
+      });
+
+      it("names the missing committed rows", () => {
+        const emptyRoot = mkdtempSync(join(tmpdir(), "sentry-errors-empty-"));
+        expect(sensor().collect({ root: emptyRoot })).toEqual({
+          available: false,
+          reason: "summary_missing",
+        });
+      });
+
+      it("reports the latest row and the one before it", () => {
+        const root = sentryRoot([row("2026-12-08", 3), row("2026-12-09", 5)]);
+        expect(sensor().collect({ root })).toEqual({
+          available: true,
+          collected_at: "2026-12-09T13:30:00.000Z",
+          window_days: 7,
+          projects: [{ project: "users-api", errors: 5 }],
+          previous: {
+            collected_at: "2026-12-08T13:30:00.000Z",
+            projects: [{ project: "users-api", errors: 3 }],
+          },
+        });
+      });
+
+      it("has no previous with only one collection", () => {
+        const root = sentryRoot([row("2026-12-09", 5)]);
+        expect(sensor().collect({ root })).not.toHaveProperty("previous");
+      });
+    });
+
     it("flakyTests collects runs via ghClient.workflow.runs scoped to the CI workflow", () => {
       const ghClient = { workflow: { runs: vi.fn().mockReturnValue([]) } };
       const sensor = SENSORS.find((s) => s.id === "flakyTests");
@@ -1744,6 +1794,7 @@ describe("metricsFreshness sensor (#5529)", () => {
   const FRESH_COLLECTORS = {
     "lighthouse.jsonl": `${JSON.stringify({ date: "2026-09-20" })}\n`,
     "mutation-score.jsonl": `${JSON.stringify({ date: "2026-09-20" })}\n`,
+    "sentry-errors.jsonl": `${JSON.stringify({ date: "2026-09-20" })}\n`,
     "audit-coverage.jsonl": `${JSON.stringify({ date: "2026-09-20" })}\n`,
     "process-metrics.jsonl": `${JSON.stringify({ date: "2026-09-20", sensor: "queueEfficiency", available: true })}\n${JSON.stringify({ date: "2026-09-20", sensor: "sdlcSpeed", available: true })}\n`,
     "ai-issue-feedback.json": JSON.stringify({
@@ -1794,7 +1845,7 @@ describe("metricsFreshness sensor (#5529)", () => {
     });
 
     expect(data.available).toBe(true);
-    expect(data.stale_count).toBe(10);
+    expect(data.stale_count).toBe(11);
 
     const regressions = sensor().detectRegression(data, undefined, {});
     expect(regressions.map((r) => r.metric).sort()).toEqual([
@@ -1807,6 +1858,7 @@ describe("metricsFreshness sensor (#5529)", () => {
       "queueEfficiency",
       "review-burden",
       "sdlcSpeed",
+      "sentry-errors",
       "shipped-features",
     ]);
     expect(regressions.every((r) => r.sensor === "metricsFreshness")).toBe(true);

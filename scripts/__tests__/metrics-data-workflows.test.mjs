@@ -23,6 +23,7 @@ const DATA_ONLY_WRITERS = [
   "stale-human-blocked",
   "acmm-cold-start",
   "pr-metrics",
+  "sentry-error-counts",
 ];
 /** Also commits a main-located file through a PR (none today). */
 const MIXED_WRITERS = [];
