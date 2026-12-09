@@ -13,6 +13,8 @@ import { createConfirmedRuns } from "./gen-confirmed-runs.js";
 // The route config itself, so each call below is one request's tool set.
 vi.mock("./gen-route-factory.js", () => ({ createGenRoute: (config: unknown) => config }));
 vi.mock("@mbe/api-client", () => ({ createApiClient: vi.fn() }));
+// The route's durable record is exercised in gen-confirmed-runs.test.ts; here it is memory only.
+vi.mock("../services/gen-confirmed-run-store.js", () => ({ prismaConfirmedRunStore: undefined }));
 
 const list = vi.fn();
 const updateStatus = vi.fn();
