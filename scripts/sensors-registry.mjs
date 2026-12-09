@@ -1139,6 +1139,34 @@ export const SENSORS = [
       `${name}: ${data.mutation_score}% (${data.killed}/${data.total_mutants} killed, threshold ${data.threshold}%) ${data.passes_threshold ? "PASS" : "BELOW TARGET"}`,
   },
   {
+    id: "sentryErrors",
+    category: "availability",
+    collect: ({ root }) => {
+      // Newest row of metrics/sentry-errors.jsonl, appended daily by
+      // sentry-error-counts.yml (#11515). Distinct from the `sentry` entry,
+      // which only routes issue labels.
+      const row = safe(() => lastEntry("sentry-errors", { root }));
+      if (!Array.isArray(row?.projects)) return { available: false, reason: "summary_missing" };
+
+      const prior = safe(() => previousEntry("sentry-errors", { root }));
+      const previous = Array.isArray(prior?.projects)
+        ? { collected_at: prior.collected_at ?? null, projects: prior.projects }
+        : null;
+
+      return {
+        available: true,
+        collected_at: row.collected_at ?? null,
+        window_days: row.window_days ?? null,
+        projects: row.projects,
+        ...(previous ? { previous } : {}),
+      };
+    },
+    format: (data, name) => {
+      const total = data.projects.reduce((n, p) => n + (p.errors ?? 0), 0);
+      return `${name}: ${total} error events across ${data.projects.length} projects (${data.window_days}d)`;
+    },
+  },
+  {
     id: "flakyTests",
     category: "quality",
     collect: ({ ghClient }) => {

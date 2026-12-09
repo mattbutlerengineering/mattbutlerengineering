@@ -142,6 +142,7 @@ describe("FRESHNESS_POLICY", () => {
       "process-metrics", // sdlcSpeed (#6654)
       "queue-telemetry",
       "review-burden",
+      "sentry-errors", // daily, #11515
       "shipped-features", // weekly snapshot file, #8204
     ]);
   });

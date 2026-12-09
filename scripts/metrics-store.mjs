@@ -92,6 +92,10 @@ export const METRICS = {
   // checkout can read (#7581). Builders: scripts/metrics-summary-rows.mjs.
   lighthouse: { file: "lighthouse.jsonl", format: "jsonl", durable: true },
   "mutation-score": { file: "mutation-score.jsonl", format: "jsonl", durable: true },
+  // One row per daily sentry-error-counts.yml run: error-event totals per
+  // Sentry project over 7 days, read by the `sentryErrors` sensor (#11515).
+  // Builder: scripts/sentry-error-counts.mjs.
+  "sentry-errors": { file: "sentry-errors.jsonl", format: "jsonl", durable: true },
   // One row per weekly audit-sweep.yml run: per-surface status for every zone,
   // so "zone never recorded" is derivable from tracked files (#8419).
   // Builder: scripts/audit-coverage.mjs.

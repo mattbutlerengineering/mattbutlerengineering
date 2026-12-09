@@ -53,6 +53,10 @@ const SENSORS: Readonly<Record<string, { label: string; description: string }>> 
     description: "How efficiently the agent work queue turns issues into merged PRs",
   },
   sentry: { label: "Sentry", description: "Unresolved production errors reported to Sentry" },
+  sentryErrors: {
+    label: "Sentry error counts",
+    description: "Error events per Sentry project over the last 7 days",
+  },
   cors: {
     label: "CORS checks",
     description: "Cross-origin request configuration of live services",

@@ -145,6 +145,7 @@ reports/mutation-reservations/
 !/metrics/review-burden.json
 !/metrics/routine-liveness.jsonl
 !/metrics/sensor-report.jsonl
+!/metrics/sentry-errors.jsonl
 !/metrics/service-health.jsonl
 !/metrics/stale-human-blocked.jsonl
 !/metrics/threshold-changes.jsonl

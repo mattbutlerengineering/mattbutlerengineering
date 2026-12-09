@@ -32,6 +32,7 @@ describe("sensor labels", () => {
       "flakyTests",
       "e2eStability",
       "queueEfficiency",
+      "sentryErrors",
     ]) {
       expect(describeSensor(key), key).toBeTruthy();
       expect(sensorLabel(key), key).not.toMatch(/[a-z][A-Z]/);
