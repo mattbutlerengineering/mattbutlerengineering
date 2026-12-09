@@ -1,0 +1,54 @@
+.container {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.heading {
+  margin-bottom: 0.5rem;
+}
+
+.subtitle {
+  color: var(--rialto-text-secondary);
+  margin-bottom: 2rem;
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 2.5rem;
+}
+
+.card {
+  padding: 1rem;
+}
+
+.toolName {
+  margin-bottom: 0.25rem;
+}
+
+.collects {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.detail {
+  color: var(--rialto-text-secondary);
+}
+
+.sectionHeading {
+  margin-bottom: 0.75rem;
+}
+
+.flow {
+  margin: 0 0 2.5rem;
+  padding-left: 1.5rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.link {
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
+}

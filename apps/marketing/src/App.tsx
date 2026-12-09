@@ -12,10 +12,18 @@ const HomePage = lazyPage(() => import("./pages/HomePage"), "HomePage");
 const StatusPage = lazyPage(() => import("./pages/StatusPage"), "StatusPage");
 const NotFoundPage = lazyPage(() => import("./pages/NotFoundPage"), "NotFoundPage");
 
-const HTML_ALIASES = ["status", "metrics", "acmm", "ai-health", "shipped"] as const;
+const HTML_ALIASES = [
+  "status",
+  "metrics",
+  "acmm",
+  "ai-health",
+  "observability",
+  "shipped",
+] as const;
 const MetricsPage = lazyPage(() => import("./pages/MetricsPage"), "MetricsPage");
 const AcmmPage = lazyPage(() => import("./pages/AcmmPage"), "AcmmPage");
 const AiHealthPage = lazyPage(() => import("./pages/AiHealthPage"), "AiHealthPage");
+const ObservabilityPage = lazyPage(() => import("./pages/ObservabilityPage"), "ObservabilityPage");
 const ShippedIndexPage = lazyPage(() => import("./pages/ShippedIndexPage"), "ShippedIndexPage");
 const ShippedStoryPage = lazyPage(() => import("./pages/ShippedStoryPage"), "ShippedStoryPage");
 
@@ -101,6 +109,7 @@ export function App({ theme, onThemeToggle }: AppProps) {
             <Route path="/metrics" element={<MetricsPage />} />
             <Route path="/acmm" element={<AcmmPage />} />
             <Route path="/ai-health" element={<AiHealthPage />} />
+            <Route path="/observability" element={<ObservabilityPage />} />
             <Route path="/shipped" element={<ShippedIndexPage />} />
             <Route path="/shipped/:slug" element={<ShippedStoryPage />} />
             {/* Fallback for edge router failure or local dev */}

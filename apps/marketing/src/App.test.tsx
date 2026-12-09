@@ -117,6 +117,7 @@ describe("App", () => {
       "/status",
       "/ai-health",
       "/acmm",
+      "/observability",
     ]);
     const current = Array.from(menu.children).filter(
       (li) => li.getAttribute("data-current") === "true"
@@ -143,6 +144,7 @@ describe("App", () => {
       "/status",
       "/ai-health",
       "/acmm",
+      "/observability",
     ]);
   });
 

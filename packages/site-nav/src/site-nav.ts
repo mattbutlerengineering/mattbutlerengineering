@@ -24,6 +24,7 @@ export const ENGINEERING_PAGES: readonly NavLink[] = [
   { label: "Status", href: "/status" },
   { label: "AI health", href: "/ai-health" },
   { label: "ACMM", href: "/acmm" },
+  { label: "Observability", href: "/observability" },
 ];
 
 /** True when `pathname` is the page or one of its children (`/shipped/:slug`). */

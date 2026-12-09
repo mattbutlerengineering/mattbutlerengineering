@@ -19,6 +19,7 @@ vi.mock("./pages/StatusPage", () => ({ StatusPage: () => null }));
 vi.mock("./pages/MetricsPage", () => ({ MetricsPage: () => null }));
 vi.mock("./pages/AcmmPage", () => ({ AcmmPage: () => null }));
 vi.mock("./pages/AiHealthPage", () => ({ AiHealthPage: () => null }));
+vi.mock("./pages/ObservabilityPage", () => ({ ObservabilityPage: () => null }));
 vi.mock("./pages/ShippedIndexPage", () => ({ ShippedIndexPage: () => null }));
 
 const DEFAULT_TITLE = "Matt Butler Engineering";
@@ -137,7 +138,14 @@ describe("marketing route metadata", () => {
 
   it("finds the router config routes", () => {
     expect(routePaths()).toEqual(
-      expect.arrayContaining(["/", "/status", "/metrics", "/ai-health", "/shipped"])
+      expect.arrayContaining([
+        "/",
+        "/status",
+        "/metrics",
+        "/ai-health",
+        "/observability",
+        "/shipped",
+      ])
     );
   });
 
