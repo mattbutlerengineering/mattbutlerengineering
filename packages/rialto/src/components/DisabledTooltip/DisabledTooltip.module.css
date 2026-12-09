@@ -1,0 +1,10 @@
+/* Flex, so the wrapped control keeps the sizing it had as the tooltip's own child. */
+.target {
+  display: flex;
+  border-radius: var(--rialto-radius-default);
+}
+
+.target:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--rialto-shadow-focus);
+}

@@ -47,9 +47,14 @@ Tooltip renders **only** when both `disabled && disabledReason` are truthy. Othe
 
 ---
 
-## Known a11y limitation
+## Keyboard and screen readers
 
-`DisabledTooltip` passes `showOnFocus={false}` to its inner `Tooltip`. Keyboard-only users — the population most likely to need to know _why_ an action is unavailable — cannot see the reason. Flagged in [`docs/ui-audit.md`](../ui-audit.md) at `src/components/DisabledTooltip/DisabledTooltip.tsx:13`. When authoring a new form component, route through `DisabledTooltip` rather than duplicating its limitation in a custom wrapper.
+The reason shows on hover and on keyboard focus, and Escape hides it.
+
+- A control that still takes focus (`aria-disabled`, such as `Select`) gets the reason added to its `aria-describedby`.
+- A natively disabled control cannot take focus, so the wrapper around it becomes the tab stop (`role="group"`, named by the reason). The control itself stays disabled.
+
+When authoring a new form component, route through `DisabledTooltip` rather than writing a custom wrapper.
 
 ---
 

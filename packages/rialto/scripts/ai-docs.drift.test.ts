@@ -30,7 +30,6 @@ const NON_INTERACTIVE = new Set([
   "Contour",
   "DataList",
   "DepartureBoard",
-  "DisabledTooltip",
   "Divider",
   "DustMotes",
   "Ember",

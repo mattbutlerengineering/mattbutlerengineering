@@ -455,13 +455,13 @@ describe("Tooltip / DisabledTooltip — focus stays on the trigger", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("DisabledTooltip never moves focus off its trigger and Escape dismisses it", () => {
-    const { getByText, queryByRole } = render(
+  it("DisabledTooltip never moves focus off its trigger and Escape dismisses it", async () => {
+    const { getByRole, queryByRole } = render(
       <DisabledTooltip disabled disabledReason="Not allowed">
         <button aria-disabled="true">Locked</button>
       </DisabledTooltip>
     );
-    const trigger = getByText("Locked");
+    const trigger = getByRole("button", { name: "Locked" });
     trigger.focus();
     fireEvent.mouseEnter(trigger.parentElement!);
     act(() => {
@@ -471,7 +471,10 @@ describe("Tooltip / DisabledTooltip — focus stays on the trigger", () => {
     expect(active()).toBe(trigger);
 
     press("Escape");
-    expect(trigger).not.toHaveAttribute("aria-describedby");
+    await act(() => vi.runAllTimersAsync());
+    expect(queryByRole("tooltip")).not.toBeInTheDocument();
+    // The reason stays as the control's description with the bubble gone.
+    expect(trigger).toHaveAccessibleDescription("Not allowed");
     expect(active()).toBe(trigger);
   });
 });
