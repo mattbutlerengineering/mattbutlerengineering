@@ -39,6 +39,7 @@ export interface TextAreaProps extends Omit<
   maxLength?: number;
   /**
    * Count maxLength in user-perceived characters (grapheme clusters). Off by default, so the counter matches String.length and Zod .max() on fields a server still limits in UTF-16 code units. Turn it on only where nothing else rejects the value by code units.
+   * @default false
    */
   countGraphemes?: boolean;
   /** Explains why the textarea is disabled. Shown in a tooltip; requires `disabled` to be true. */
