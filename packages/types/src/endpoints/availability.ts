@@ -31,6 +31,12 @@ const venueParams = z.object({ venueId: z.string().describe("The venue ID") });
  */
 const SlotWireSchema = TimeSlotSchema.omit({ service: true }).extend({
   tables: z.array(AvailableTableSchema).optional(),
+  /**
+   * The smallest and largest party the slot takes (#11537), on an available slot; staff only,
+   * so it is declared here and not on the guest-facing `TimeSlotSchema`. Optional: older
+   * servers omit it.
+   */
+  partySizes: z.object({ min: z.number().int(), max: z.number().int() }).optional(),
 });
 
 const venueForbidden = problem("Forbidden: no access to the venue");

@@ -69,6 +69,7 @@ export type { VenueProfile } from "./schemas/venue.js";
 // Availability types
 export type {
   TimeSlot,
+  PartySizeBounds,
   AvailableTable,
   DateAvailability,
   AvailabilityQuery,
