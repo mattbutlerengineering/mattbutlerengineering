@@ -17,7 +17,6 @@ import type {
 } from "@mbe/types";
 import { STRANDED_ISSUE_DETAIL_MAX } from "@mbe/types";
 import type { Prisma, PrismaClient } from "../generated/prisma/index.js";
-import { setVenueContext } from "../middleware/venue-context.js";
 import { carryOutcomes, type CarriedOutcomes } from "./closure-carry-outcomes.js";
 import { givenBackGuests, type GivenBackGuests } from "./closure-given-back.js";
 import { carryByDate, rangeAround } from "./closure-reopen-date.js";
@@ -55,6 +54,7 @@ import {
   type RefusalIssue,
 } from "./availability-refusal.js";
 import { prisma } from "./database.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 
 /**
  * The closure command (docs/features/venue-availability/architecture.md
@@ -246,8 +246,7 @@ export function mayClose(
   now: Date,
   client: StoreClient = prisma
 ): Promise<boolean | null> {
-  return client.$transaction(async (tx) => {
-    await setVenueContext(tx, venueId);
+  return inVenueTransaction(client, venueId, async (tx) => {
     return mayCloseFor(tx, venueId, { isManager }, rule, now);
   });
 }
@@ -665,8 +664,7 @@ export async function createClosure(
   const { venueId, caller, body, idempotencyKey: key, now } = input;
   const ruleKinds = input.ruleKinds ?? CLOSURE_RULE_KINDS;
   try {
-    const saved = await client.$transaction(async (tx) => {
-      await setVenueContext(tx, venueId);
+    const saved = await inVenueTransaction(client, venueId, async (tx) => {
       return commit(tx, { venueId, caller, body, key, now, ruleKinds });
     });
     return { kind: "saved", ...saved };
@@ -701,8 +699,7 @@ export async function createClosures(
   const { venueId, caller, body, idempotencyKey: key, now } = input;
   if (!caller.isManager) return { kind: "forbidden" };
   try {
-    const saved = await client.$transaction(async (tx) => {
-      await setVenueContext(tx, venueId);
+    const saved = await inVenueTransaction(client, venueId, async (tx) => {
       const items: Saved[] = [];
       const batch: BatchShape = {
         count: body.items.length,
