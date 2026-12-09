@@ -107,7 +107,7 @@ src/components/ComponentName/
 
 ### Props conventions
 
-- `variant` — visual style (`"primary"`, `"secondary"`, `"ghost"`, `"destructive"`)
+- `variant` — visual style; the allowed values differ per component (Button: `"primary"`, `"secondary"`, `"ghost"`). Read them from `values` in `registry.json`
 - `size` — dimensions (`"sm"`, `"md"`, `"lg"`)
 - `disabled` — boolean for disabled state
 - All components use `forwardRef`

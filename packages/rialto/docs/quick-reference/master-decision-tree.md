@@ -169,7 +169,7 @@ What structural need?
 | Scenario              | Pattern                          |
 | --------------------- | -------------------------------- |
 | Page loading          | `Skeleton` matching final layout |
-| Button action pending | `Button` with `loading` prop     |
+| Button action pending | `Button` with `isLoading` prop   |
 | Data fetch in flight  | `Spinner` inside content area    |
 | Upload/download       | `Progress` with percentage       |
 | Empty result set      | `EmptyState` with CTA            |
