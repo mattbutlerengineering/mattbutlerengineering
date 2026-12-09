@@ -93,10 +93,33 @@ jobs:
         # GITHUB_TOKEN-authored pushes/PRs don't trigger other workflows
         # (anti-recursion), so the pull_request CI run never fires and the PR
         # sits BLOCKED. workflow_dispatch is the documented exception.
+        #
+        # With AUTOMATION_PAT set the PR fires its own `pull_request` run and
+        # this dispatch duplicated a full ci.yml run on the same SHA (#10009);
+        # ci-dispatch-needed.mjs decides per SHA and fails safe (dispatches)
+        # in every unclear case, so the BLOCKED-PR guarantee above holds.
         if: steps.create-pr.outputs.pull-request-number
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run ci.yml --ref automation/shipped-features
+          HEAD_SHA: ${{ steps.create-pr.outputs.pull-request-head-sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Only exit 42 (COVERED_EXIT_CODE in the script) means "a
+          # pull_request run already covers this SHA". Node exits 1 for a
+          # throw, missing module or syntax error, so every other code must
+          # dispatch, or a broken guard would leave the PR with no CI Gate.
+          # The `if` condition is exempt from errexit, and the else arm
+          # captures the real code without a bare assignment whose status
+          # a later line reads (scripts/__tests__/workflow-set-e-assignment.test.mjs).
+          if node scripts/ci-dispatch-needed.mjs --repo "$REPO" --sha "$HEAD_SHA"; then
+            rc=0
+          else
+            rc=$?
+          fi
+          if [ "$rc" -ne 42 ]; then
+            gh workflow run ci.yml --ref automation/shipped-features
+          fi
 
       - name: Dispatch tier-classifier on the automation branch
         # Same anti-recursion gap; the eligibility gate below fails closed
