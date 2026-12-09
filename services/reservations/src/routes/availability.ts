@@ -60,7 +60,8 @@ export const availabilityRoutes: FastifyPluginAsync = async (fastify) => {
         venueId,
         date,
         partySizeResult.value,
-        durationNum
+        durationNum,
+        { partySizeBounds: true }
       );
 
       return {

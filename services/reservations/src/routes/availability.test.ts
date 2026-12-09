@@ -139,7 +139,8 @@ describe("Availability Routes", () => {
         "venue-123",
         "2024-02-15",
         4,
-        undefined
+        undefined,
+        { partySizeBounds: true }
       );
     });
 
@@ -182,7 +183,8 @@ describe("Availability Routes", () => {
         "venue-123",
         "2024-02-15",
         4,
-        120
+        120,
+        { partySizeBounds: true }
       );
     });
 

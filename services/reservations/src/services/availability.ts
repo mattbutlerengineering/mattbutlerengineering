@@ -3,6 +3,7 @@ import type { SeatingRefusal } from "./lost-demand.js";
 import type {
   TimeSlot,
   AvailableTable,
+  PartySizeBounds,
   DateAvailability,
   AvailabilityClosure,
   BookingPaused,
@@ -36,6 +37,7 @@ import {
   type SnapshotLogger,
 } from "./availability-snapshot.js";
 import { dayNotices } from "./availability-notices.js";
+import { partySizeBoundsBySlot, slotKey } from "./slot-party-sizes.js";
 
 // Re-export pure types and functions for callers that import them from this module.
 export type { ReservationSlim, HoldSlim };
@@ -55,6 +57,11 @@ export interface ListingOptions {
   logger?: SnapshotLogger;
   /** The caller holds a verified Regulars Club member token: the booking window opens `memberLeadDays` wider (#9625). */
   member?: boolean;
+  /**
+   * Staff listing (#11537): label each available slot with the party sizes it takes. Costs one
+   * `listSlots` per size, so the guest routes leave it off and their slots stay as they were.
+   */
+  partySizeBounds?: boolean;
 }
 
 /** One date for the guest: its slots plus what to tell them when there are none. */
@@ -103,7 +110,12 @@ function serviceNames(loaded: LoadedSnapshot): ReadonlyMap<string, string> {
   return new Map(loaded.snapshot.config.venueServices.map((v) => [v.id, v.name]));
 }
 
-function toTimeSlot(slot: Slot, names: ReadonlyMap<string, string>): TimeSlot {
+function toTimeSlot(
+  slot: Slot,
+  names: ReadonlyMap<string, string>,
+  bounds?: ReadonlyMap<string, PartySizeBounds>
+): TimeSlot {
+  const partySizes = bounds?.get(slotKey(slot));
   const tables: AvailableTable[] = slot.tables.map((t) => ({
     id: t.id,
     name: t.name,
@@ -117,6 +129,7 @@ function toTimeSlot(slot: Slot, names: ReadonlyMap<string, string>): TimeSlot {
     available: slot.available,
     tables: tables.length > 0 ? tables : undefined,
     ...(name ? { service: { id: slot.venueServiceId, name } } : {}),
+    ...(partySizes ? { partySizes } : {}),
   };
 }
 
@@ -216,8 +229,15 @@ async function getDayAvailability(
     s.reason ? [{ minute: s.minute, reason: s.reason === "no_table" ? "tables" : "pacing" }] : []
   );
   const names = serviceNames(loaded);
+  const bounds = options.partySizeBounds
+    ? partySizeBoundsBySlot(
+        (size) => dayView(withDuration(loaded.snapshot, size, durationOverride), date),
+        date,
+        now
+      )
+    : undefined;
   return {
-    slots: offered.map((slot) => toTimeSlot(slot, names)),
+    slots: offered.map((slot) => toTimeSlot(slot, names, bounds)),
     ...noticesFor(loaded, date, seatings.length),
     demand: { hasSeatings: seatings.length > 0, refusals },
   };

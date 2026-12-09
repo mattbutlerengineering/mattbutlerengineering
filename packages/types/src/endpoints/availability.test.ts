@@ -37,12 +37,17 @@ describe("availabilityEndpoints", () => {
     expect(query.safeParse({ startDate: "2026-12-01", endDate: "2026-12-07" }).success).toBe(false);
   });
 
-  it("slots 200 wire body: exact keys, no service member", () => {
+  it("slots 200 wire body: exact keys (partySizes is the optional additive one), no service member", () => {
     const schema = toResponseJsonSchema(successBody(availabilityEndpoints.slots)) as {
       properties: { data: { items: { properties: Record<string, unknown> } } };
     };
     const item = schema.properties.data.items;
-    expect(Object.keys(item.properties).sort()).toEqual(["available", "tables", "time"]);
+    expect(Object.keys(item.properties).sort()).toEqual([
+      "available",
+      "partySizes",
+      "tables",
+      "time",
+    ]);
   });
 
   it("dates 200 wire body: exact keys", () => {

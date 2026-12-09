@@ -6,6 +6,17 @@ export interface TimeSlot {
   tables?: AvailableTable[];
   /** The venue service the slot belongs to; absent for legacy-hours venues. See `TimeSlotSchema`. */
   service?: { id: string; name: string };
+  /**
+   * Staff listing only, and only on an available slot: the smallest and largest party the
+   * engine seats at this start. Absent from the guest listing and from older servers.
+   */
+  partySizes?: PartySizeBounds;
+}
+
+/** The smallest and largest party a slot takes. */
+export interface PartySizeBounds {
+  min: number;
+  max: number;
 }
 
 export interface AvailableTable {
