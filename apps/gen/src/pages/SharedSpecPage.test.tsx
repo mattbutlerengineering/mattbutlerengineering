@@ -35,6 +35,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
   EmptyState: ({
     heading,
     description,
+    action,
   }: {
     heading: string;
     description: string;
@@ -44,6 +45,7 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
     <div data-testid="empty-state">
       <div>{heading}</div>
       <div>{description}</div>
+      {action}
     </div>
   ),
   ThemeToggle: ({ onToggle }: { onToggle: () => void; theme: string }) => (
@@ -246,6 +248,23 @@ describe("SharedSpecPage", () => {
     mockRequest.mockResolvedValue({ data: MOCK_SPEC });
     renderWithRoute("abc-123");
     expect(screen.getByTestId("theme-toggle")).toBeDefined();
+  });
+
+  it("links back to /gen under the app basename, not /gen/gen", async () => {
+    mockRequest.mockRejectedValue(new MockApiClientError(404, "Not Found"));
+    render(
+      <MemoryRouter basename="/gen" initialEntries={["/gen/s/missing"]}>
+        <Routes>
+          <Route path="s/:id" element={<SharedSpecPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "Back to Gen Playground" })).toBeDefined();
+    });
+    const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(hrefs.length).toBeGreaterThan(0);
+    expect(hrefs).toEqual(hrefs.map(() => "/gen"));
   });
 
   it("renders Generated with AI badge on success", async () => {

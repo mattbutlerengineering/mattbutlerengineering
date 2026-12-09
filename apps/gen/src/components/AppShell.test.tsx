@@ -207,6 +207,8 @@ describe("AppShell", () => {
     render(<AppShell>{child}</AppShell>);
     const main = screen.getByRole("main");
     expect(main.id).toBe("main-content");
+    // Out of the Tab order, but focusable so the skip link can move focus here.
+    expect(main.tabIndex).toBe(-1);
     expect(within(main).getByTestId("child-content")).toBeDefined();
   });
 
