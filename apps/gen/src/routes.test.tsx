@@ -99,6 +99,16 @@ describe("gen routes", () => {
     }
   });
 
+  it("keeps a trailing slash on the callback and a shared spec", async () => {
+    renderAt("/gen/callback/", { phase: "signed-out", afterSignOut: true });
+    expect(screen.getByTestId("login-landing")).toBeDefined();
+    expect(screen.queryByRole("heading", { name: "Page not found" })).toBeNull();
+
+    renderAt("/gen/s/abc123/", { phase: "signed-out", afterSignOut: false });
+    expect(await screen.findByTestId("shared-spec")).toBeDefined();
+    expect(screen.queryByRole("heading", { name: "Page not found" })).toBeNull();
+  });
+
   it("keeps a shared spec reachable while signed out", async () => {
     renderAt("/gen/s/abc123", { phase: "signed-out", afterSignOut: false });
     expect(await screen.findByTestId("shared-spec")).toBeDefined();

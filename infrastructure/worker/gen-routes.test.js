@@ -25,6 +25,7 @@ describe("isKnownGenPath", () => {
       }
       const sample = path.includes(":") ? path.replace(/:[^/]+/g, "abc") : path;
       expect(isKnownGenPath(`/gen/${sample}`), path).toBe(true);
+      expect(isKnownGenPath(`/gen/${sample}/`), path).toBe(true);
     }
   });
 
@@ -34,16 +35,17 @@ describe("isKnownGenPath", () => {
     expect(isKnownGenPath("/gen/S/AbC-123")).toBe(true);
   });
 
-  it("rejects unknown paths, panel names, and a trailing slash the router does not match", () => {
+  it("rejects unknown paths and panel names, including a trailing slash", () => {
     for (const path of [
       "/gen/does-not-exist",
+      "/gen/does-not-exist/",
       "/gen/history",
       "/gen/templates",
       "/gen/settings",
-      "/gen/callback/",
       "/gen/s",
       "/gen/s/",
       "/gen/s/abc/extra",
+      "/gen/s/abc/extra/",
     ]) {
       expect(isKnownGenPath(path), path).toBe(false);
     }
@@ -85,8 +87,10 @@ describe("edge router gen status", () => {
       "/gen",
       "/gen/",
       "/gen/callback",
+      "/gen/callback/",
       "/gen/Callback",
       "/gen/s/abc",
+      "/gen/s/abc/",
       "/gen/S/AbC",
     ]) {
       const res = await get(path, envWith(html("<html>SPA</html>")));

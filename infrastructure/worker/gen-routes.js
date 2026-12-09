@@ -8,14 +8,14 @@
  * are in-page panels on the playground, not routes. gen-routes.test.js fails
  * if a route is added there and left off this list.
  *
- * React Router matches static segments case-insensitively. A trailing slash
- * matches only the index (`/gen/`); `/gen/callback/` does not match `callback`.
+ * React Router matches static segments case-insensitively, and a route with
+ * `end: true` also matches an optional trailing slash (`/gen/callback/`).
  */
 
 /** @param {string} pathname `url.pathname` of a request routed to the gen app. */
 export function isKnownGenPath(pathname) {
   const lower = pathname.toLowerCase();
-  if (lower === "/gen" || lower === "/gen/") return true;
-  if (lower === "/gen/callback") return true;
-  return /^\/gen\/s\/[^/]+$/.test(lower);
+  const stripped = lower.length > 1 ? lower.replace(/\/+$/, "") : lower;
+  if (stripped === "/gen" || stripped === "/gen/callback") return true;
+  return /^\/gen\/s\/[^/]+$/.test(stripped);
 }
