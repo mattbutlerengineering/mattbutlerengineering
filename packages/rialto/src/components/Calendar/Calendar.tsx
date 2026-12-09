@@ -53,8 +53,13 @@ export interface CalendarProps extends Omit<HTMLAttributes<HTMLDivElement>, "onC
   max?: string;
   /**
    * Predicate deciding whether a date is disabled. When supplied it is
-   * authoritative and wins over `min`/`max`; range bounds apply only when no
-   * predicate is given.
+   * authoritative for each day and wins over `min`/`max`: a day inside the
+   * range can be disabled, and a day outside it can be enabled. `min` and
+   * `max` still bound which months the previous/next buttons and the keyboard
+   * can reach, so a window encoded only in the predicate cannot page into
+   * months that sit entirely outside it. Keyboard focus passes `min`/`max`
+   * only onto an enabled day in the focused month, so an enabled day in an
+   * adjacent month, or beyond a disabled day, may be reachable by pointer only.
    */
   isDateDisabled?: (isoDate: string) => boolean;
   /**
@@ -111,21 +116,21 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(function Calen
   // event handlers — never synced from a `useEffect` body.
   // With no value, open on today clamped into [min, max] so the grid is not a
   // month of disabled days. A future min wins over a past max (an inverted
-  // range still opens on min). An isDateDisabled predicate replaces max for
-  // that guess, but a future min still names the month — a "To" field after a
-  // chosen "From". An explicit defaultMonth wins over the guess, and a
-  // selected date wins over both.
+  // range still opens on min). This holds with an isDateDisabled predicate too:
+  // navigation is bounded by min/max, so opening outside them would strand the
+  // grid between two disabled month buttons. An explicit defaultMonth wins over
+  // the guess, and a selected date wins over both.
   const minIso = boundIso(min);
   const maxIso = boundIso(max);
-  // A predicate replaces min/max for which days, and therefore which months,
-  // can be reached. Day disabling already treats the predicate as authoritative.
-  const rangeMin = isDateDisabled ? null : minIso;
-  const rangeMax = isDateDisabled ? null : maxIso;
+  // Day disabling treats a predicate as authoritative (see isDisabled). Month
+  // navigation still follows min/max when they are set, including alongside a
+  // predicate: a closed day must not open every month, and a booking window
+  // must not page into months with no in-range day. With neither bound, every
+  // month stays reachable.
+  const rangeMin = minIso;
+  const rangeMax = maxIso;
   const validIso = (iso: string | null | undefined) => (iso && parseIsoDate(iso) ? iso : null);
-  const opening =
-    validIso(value) ??
-    validIso(defaultMonth) ??
-    openingAnchor(today, minIso, maxIso, Boolean(isDateDisabled));
+  const opening = validIso(value) ?? validIso(defaultMonth) ?? openingAnchor(today, minIso, maxIso);
   const [visibleMonth, setVisibleMonth] = useState<CalendarMonth>(() =>
     monthOfIso(opening ?? today)
   );
@@ -179,7 +184,20 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(function Calen
 
   const moveFocus = useCallback(
     (next: string) => {
-      const landed = clampIsoToBounds(next, rangeMin, rangeMax);
+      // A day the predicate enables past min/max is clickable, so let a move
+      // within the focused month onto it. A month change still clamps.
+      const nextMonth = monthOfIso(next);
+      const focusedMonth = monthOfIso(focusedDate);
+      const enabledByPredicate =
+        isDateDisabled !== undefined &&
+        !isDateDisabled(next) &&
+        nextMonth.year === focusedMonth.year &&
+        nextMonth.month === focusedMonth.month &&
+        monthIntersectsBounds(nextMonth, rangeMin, rangeMax);
+      const landed = enabledByPredicate ? next : clampIsoToBounds(next, rangeMin, rangeMax);
+      // Without a move the focus effect never runs, and a pending flag left set
+      // would pull focus into the grid on the next month-button click.
+      if (landed === focusedDate) return;
       pendingFocusRef.current = true;
       setFocusedDate(landed);
       setVisibleMonth((current) => {
@@ -187,7 +205,7 @@ export const Calendar = forwardRef<HTMLDivElement, CalendarProps>(function Calen
         return target.year === current.year && target.month === current.month ? current : target;
       });
     },
-    [rangeMin, rangeMax]
+    [focusedDate, isDateDisabled, rangeMin, rangeMax]
   );
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {

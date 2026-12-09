@@ -144,6 +144,8 @@ export function DatePartySelector({
             <Calendar
               value={selectedDate}
               onChange={(value) => value && onDateChange(value)}
+              min={effectiveMinDate}
+              max={effectiveMaxDate}
               isDateDisabled={(iso) =>
                 iso < effectiveMinDate ||
                 iso > effectiveMaxDate ||

@@ -189,9 +189,6 @@ describe("boundIso / clampIsoToBounds / monthIntersectsBounds / openingAnchor", 
     expect(openingAnchor("2026-07-10", "2026-07-05", "2026-07-25")).toBeNull();
     // A future min wins over a past max, including an inverted range.
     expect(openingAnchor("2099-03-10", "2099-05-10", "2099-05-01")).toBe("2099-05-10");
-    // A predicate replaces max, but a future min still names the opening month.
-    expect(openingAnchor("2026-11-18", "2026-07-05", "2026-07-25", true)).toBeNull();
-    expect(openingAnchor("2026-03-01", "2026-07-05", "2026-07-25", true)).toBe("2026-07-05");
   });
 });
 

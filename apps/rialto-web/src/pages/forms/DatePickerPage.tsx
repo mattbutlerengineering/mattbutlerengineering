@@ -55,8 +55,8 @@ function BoundedExample() {
       </Card>
       <Text variant="caption" color="secondary">
         Bounded to 5–25 July 2026 (inclusive). For arbitrary per-date rules pass{" "}
-        <code>isDateDisabled</code> instead — it is authoritative and replaces <code>min</code>/
-        <code>max</code> when both are supplied.
+        <code>isDateDisabled</code> — it decides each day, even when <code>min</code>/
+        <code>max</code> are also supplied; those still bound the months the calendar can reach.
       </Text>
     </Stack>
   );

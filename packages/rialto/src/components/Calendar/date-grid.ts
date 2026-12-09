@@ -112,17 +112,15 @@ export function monthIntersectsBounds(
  * Date an empty calendar opens on when today sits outside `[min, max]`.
  * `null` means today is already in range (the caller keeps today).
  * A future `min` wins over a past `max`, so an inverted range still opens on
- * `min`. `ignoreMax` is for an `isDateDisabled` predicate, which replaces
- * `max` for that guess; a future `min` still names the opening month.
+ * `min`.
  */
 export function openingAnchor(
   today: string,
   min: string | null,
-  max: string | null,
-  ignoreMax = false
+  max: string | null
 ): string | null {
   if (min !== null && today < min) return min;
-  if (!ignoreMax && max !== null && today > max) return max;
+  if (max !== null && today > max) return max;
   return null;
 }
 

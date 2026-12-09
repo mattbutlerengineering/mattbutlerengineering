@@ -17,7 +17,7 @@ describe("public menu pages contrast", () => {
 
   // CSS opacity on an ancestor composites its whole subtree against the page
   // background as one layer — a descendant's own full opacity can't undo it.
-  // .itemSoldOut is the class PublicMenuPage.tsx puts on the sold-out item's
+  // .itemSoldOut is the class PublicMenuDocument.tsx puts on the sold-out item's
   // <li>, an ancestor of the "Sold Out" badge (.soldOut, the accent fill
   // checked above). Dimming .itemSoldOut itself would mute that badge along
   // with it, dropping its contrast-checked pair from ~5.2:1 under WCAG AA's

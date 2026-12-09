@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { DatePartySelector } from "./DatePartySelector.js";
 import React from "react";
@@ -410,6 +410,71 @@ describe("DatePartySelector", () => {
       expect(screen.getByRole("status").textContent).toContain("Closed for a private event");
       fireEvent.click(dayCell("2026-12-23"));
       expect(screen.getByRole("status").textContent).toBe("");
+    });
+  });
+
+  describe("booking horizon month bounds", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function renderOn(day: Date, maxDate: string) {
+      vi.useFakeTimers();
+      vi.setSystemTime(day);
+      render(<DatePartySelector {...defaultProps} maxDate={maxDate} />);
+    }
+
+    it("disables the previous month on the current month and the next month past the horizon", () => {
+      // 9 Dec 2026, bookable through 8 Jan 2027 (30 days). November is entirely
+      // before today; February is entirely after the horizon.
+      renderOn(new Date(2026, 11, 9, 12, 0, 0), "2027-01-08");
+      const previous = screen.getByRole("button", { name: /previous month/i });
+      const next = screen.getByRole("button", { name: /next month/i });
+      expect(previous).toHaveProperty("disabled", true);
+      expect(next).toHaveProperty("disabled", false);
+      expect(dayCell("2026-12-08").getAttribute("aria-disabled")).toBe("true");
+      expect(dayCell("2026-12-09").getAttribute("aria-disabled")).toBeNull();
+
+      fireEvent.click(next);
+      expect(screen.getByRole("grid").getAttribute("aria-label")).toMatch(/January\s+2027/);
+      expect(screen.getByRole("button", { name: /next month/i })).toHaveProperty("disabled", true);
+      expect(screen.getByRole("button", { name: /previous month/i })).toHaveProperty(
+        "disabled",
+        false
+      );
+      expect(dayCell("2027-01-08").getAttribute("aria-disabled")).toBeNull();
+      expect(dayCell("2027-01-09").getAttribute("aria-disabled")).toBe("true");
+
+      fireEvent.click(screen.getByRole("button", { name: /next month/i }));
+      expect(screen.getByRole("grid").getAttribute("aria-label")).toMatch(/January\s+2027/);
+    });
+
+    it("keeps keyboard month changes inside the horizon, including onto a closed day", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 11, 9, 12, 0, 0));
+      render(
+        <DatePartySelector
+          {...defaultProps}
+          maxDate="2027-01-08"
+          closedDates={{ "2026-12-14": "Closed for a private event" }}
+        />
+      );
+      const grid = screen.getByRole("grid");
+      fireEvent.keyDown(grid, { key: "ArrowLeft" });
+      // Today is the earliest day; ArrowLeft does not open November.
+      expect(dayCell("2026-12-09").getAttribute("tabindex")).toBe("0");
+      expect(screen.getByRole("grid").getAttribute("aria-label")).toMatch(/December\s+2026/);
+
+      for (let step = 0; step < 5; step += 1) fireEvent.keyDown(grid, { key: "ArrowRight" });
+      expect(dayCell("2026-12-14").getAttribute("tabindex")).toBe("0");
+      expect(dayCell("2026-12-14").getAttribute("aria-disabled")).toBe("true");
+
+      fireEvent.keyDown(grid, { key: "PageDown" });
+      expect(screen.getByRole("grid").getAttribute("aria-label")).toMatch(/January\s+2027/);
+      expect(dayCell("2027-01-08").getAttribute("tabindex")).toBe("0");
+      fireEvent.keyDown(grid, { key: "PageDown" });
+      expect(dayCell("2027-01-08").getAttribute("tabindex")).toBe("0");
+      expect(screen.getByRole("button", { name: /next month/i })).toHaveProperty("disabled", true);
     });
   });
 
