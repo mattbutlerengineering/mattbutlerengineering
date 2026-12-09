@@ -181,6 +181,19 @@ test.describe("scroll position on navigation", () => {
       const listOffset = await scrollTo(page, 3400);
       expect(listOffset).toBeGreaterThan(2500);
 
+      // Chrome's scroll anchoring moves scrollY when content above the viewport
+      // changes height late (under load it shifted this page by 969px after
+      // the jump above). The offset Back must restore is the one at the click,
+      // not the one the jump returned (#11518).
+      await page.evaluate(() => {
+        window.addEventListener(
+          "click",
+          () => {
+            (window as unknown as { __offsetAtClick?: number }).__offsetAtClick = window.scrollY;
+          },
+          { capture: true, once: true }
+        );
+      });
       const href = await page.evaluate(() => {
         const link = [...document.querySelectorAll("main a[href^='/shipped/']")].find((anchor) => {
           const box = anchor.getBoundingClientRect();
@@ -197,6 +210,10 @@ test.describe("scroll position on navigation", () => {
       await page.locator(`main a[href="${href}"]`).click();
       await expect(page).toHaveURL(new RegExp(`${href}$`));
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      const clickOffset = await page.evaluate(
+        () => (window as unknown as { __offsetAtClick?: number }).__offsetAtClick ?? -1
+      );
+      expect(clickOffset).toBeGreaterThan(1500);
       const title = await page.getByRole("heading", { level: 1 }).boundingBox();
       expect(title).not.toBeNull();
       expect(title!.y).toBeGreaterThanOrEqual(0);
@@ -243,7 +260,7 @@ test.describe("scroll position on navigation", () => {
       const onIndex = trace.filter((sample) => sample.index);
       expect(onIndex.length).toBeGreaterThan(0);
       for (const sample of onIndex) {
-        expect(Math.abs(sample.y - listOffset)).toBeLessThan(2);
+        expect(Math.abs(sample.y - clickOffset)).toBeLessThan(2);
       }
 
       await page.goForward();
