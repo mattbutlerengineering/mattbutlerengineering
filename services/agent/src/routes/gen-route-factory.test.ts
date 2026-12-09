@@ -1112,6 +1112,47 @@ describe("createGenRoute factory", () => {
       expect(response.body).not.toMatch(/without a UI/i);
     });
 
+    it("counts a run that streams just a floor_plan_proposal as output", async () => {
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.empty,
+          costLogLabel: "test-empty cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 5,
+          noOutputMessage: "I don't have an answer for that yet. Try asking again or rephrasing.",
+          getTools: async () => ({}),
+        })
+      );
+      await app.ready();
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([
+          {
+            type: "tool-result",
+            toolCallId: "t1",
+            toolName: "propose_floor_plan_changes",
+            output: {
+              ok: true,
+              proposal: { proposalId: "p1", floorPlanId: "fp1", rows: [], blocked: [] },
+            },
+          },
+        ]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.empty,
+        payload: { messages: [{ role: "user", content: "make T1 a 2-top" }] },
+      });
+
+      expect(response.body).toContain('"type":"floor_plan_proposal"');
+      expect(response.body).not.toContain("I don't have an answer");
+    });
+
     it("counts a read-only run that streams just a resource_card as output (#11105)", async () => {
       app = buildTestApp();
       await app.register(

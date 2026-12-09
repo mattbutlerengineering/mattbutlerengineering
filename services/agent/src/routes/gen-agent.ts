@@ -183,6 +183,7 @@ export const genAgentRoutes = createGenRoute({
       venueId: parsed.venueId,
       timeZone: parsed.timeZone,
       locale: parsed.locale,
+      floorPlanId: parsed.focus?.kind === "floorPlan" ? parsed.focus.id : undefined,
     });
     return genAgentTools(tools);
   },

@@ -23,6 +23,10 @@ vi.mock("../services/floor-plan.js", () => ({
   },
 }));
 
+vi.mock("../services/floor-plan-proposal.js", () => ({
+  floorPlanProposalService: { propose: vi.fn() },
+}));
+
 // Mock the venue service (needed for app registration)
 vi.mock("../services/venue.js", () => ({
   venueService: {
@@ -117,6 +121,7 @@ vi.mock("@mbe/auth/fastify", async () => {
 
 import { floorPlanService } from "../services/floor-plan.js";
 import { tableService } from "../services/table.js";
+import { floorPlanProposalService } from "../services/floor-plan-proposal.js";
 import { jwtVerify } from "jose";
 import { requireAuth } from "@mbe/auth/fastify";
 import type { VenueMembershipLookup } from "@mbe/auth/fastify";
@@ -192,6 +197,7 @@ function resetServiceMocks(): void {
   vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
   for (const fn of Object.values(floorPlanService)) vi.mocked(fn).mockReset();
   for (const fn of Object.values(tableService)) vi.mocked(fn).mockReset();
+  vi.mocked(floorPlanProposalService.propose).mockReset();
 }
 
 describe("Floor Plan Routes", () => {
@@ -683,6 +689,143 @@ describe("Floor Plan Routes", () => {
       });
 
       expect(response.statusCode).toBe(404);
+    });
+  });
+
+  describe("POST /api/v1/floor-plans/:id/proposal", () => {
+    const row = { op: "remove", tableId: "table-123", baseUpdatedAt: "2026-01-25T00:00:00.000Z" };
+    const blocked = [
+      {
+        tableId: "table-123",
+        tableName: "T7",
+        reason: "has_upcoming" as const,
+        bookings: [
+          {
+            reservationId: "r1",
+            guestName: "Ana Ruiz",
+            date: "2099-01-01",
+            startTime: "2099-01-01T19:00:00.000Z",
+            partySize: 4,
+          },
+        ],
+      },
+    ];
+    const post = (payload: unknown) =>
+      app.inject({
+        method: "POST",
+        url: `${FLOOR_PLANS_URL}/floor-plan-123/proposal`,
+        headers: { "x-auth-bypass": "true" },
+        payload: payload as object,
+      });
+
+    it("answers a dry run with the blocked list", async () => {
+      vi.mocked(floorPlanProposalService.propose).mockResolvedValueOnce({
+        kind: "ok",
+        applied: [],
+        blocked,
+      });
+
+      const response = await post({ rows: [row], dryRun: true });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ applied: [], blocked });
+      expect(floorPlanProposalService.propose).toHaveBeenCalledWith("floor-plan-123", [row], {
+        dryRun: true,
+      });
+    });
+
+    it("applies unless asked for a dry run", async () => {
+      vi.mocked(floorPlanProposalService.propose).mockResolvedValueOnce({
+        kind: "ok",
+        applied: [mockTable],
+        blocked: [],
+      });
+
+      const response = await post({ rows: [row] });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().applied).toEqual([expect.objectContaining({ id: "table-123" })]);
+      expect(floorPlanProposalService.propose).toHaveBeenCalledWith("floor-plan-123", [row], {
+        dryRun: false,
+      });
+    });
+
+    it("answers 409 blocked with the bookings", async () => {
+      vi.mocked(floorPlanProposalService.propose).mockResolvedValueOnce({
+        kind: "blocked",
+        blocked,
+      });
+
+      const response = await post({ rows: [row] });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: "blocked", status: 409, blocked });
+      expect(response.json().detail).toMatch(/move or cancel/i);
+    });
+
+    it("answers 409 stale with the changed tables", async () => {
+      vi.mocked(floorPlanProposalService.propose).mockResolvedValueOnce({
+        kind: "stale",
+        tableIds: ["table-123"],
+      });
+
+      const response = await post({ rows: [row] });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: "stale", staleTableIds: ["table-123"] });
+    });
+
+    it("answers 400 with the service's words for a row it cannot write", async () => {
+      vi.mocked(floorPlanProposalService.propose).mockResolvedValueOnce({
+        kind: "invalid",
+        detail: "A table called T7 already exists",
+      });
+
+      const response = await post({ rows: [row] });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().detail).toBe("A table called T7 already exists");
+    });
+
+    it("answers 404 for a plan that is gone", async () => {
+      vi.mocked(floorPlanProposalService.propose).mockResolvedValueOnce({ kind: "not_found" });
+
+      const response = await post({ rows: [row] });
+
+      expect(response.statusCode).toBe(404);
+    });
+
+    it.each([
+      ["a bad row", { rows: [{ op: "remove", tableId: "table-123" }] }],
+      ["no rows", {}],
+      ["more than 60 rows", { rows: Array.from({ length: 61 }, () => row) }],
+    ])("answers 400 for %s without asking the service", async (_label, payload) => {
+      const response = await post(payload);
+
+      expect(response.statusCode).toBe(400);
+      expect(floorPlanProposalService.propose).not.toHaveBeenCalled();
+    });
+
+    it("refuses a caller who is not a member of the plan's venue", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      const lookup: VenueMembershipLookup = vi.fn().mockResolvedValue(null);
+      const scopedApp = await buildApp({ logger: false, venueMembershipLookup: lookup });
+      await scopedApp.ready();
+
+      const response = await scopedApp.inject({
+        method: "POST",
+        url: `${FLOOR_PLANS_URL}/floor-plan-123/proposal`,
+        headers: { authorization: "Bearer outsider-token" },
+        payload: { rows: [row] },
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(floorPlanProposalService.propose).not.toHaveBeenCalled();
+
+      await scopedApp.close();
     });
   });
 

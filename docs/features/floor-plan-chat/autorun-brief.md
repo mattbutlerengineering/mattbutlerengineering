@@ -1,7 +1,7 @@
 # Autorun brief: floor-plan-chat
 
 run: feature:floor-plan-chat
-stop-after: decompose
+stop-after: ship
 date: 2026-11-29
 
 ## What and why
@@ -50,3 +50,12 @@ No. Prepare and stop.
 ## operate
 
 skip
+
+## Resume 2026-12-07 (Owner, this session)
+
+These answers override anything above that conflicts with them.
+
+- Scope: chat edits only (the ux.md correction and breakdown Milestones 1 to 3). Image import is out of this run.
+- #10620 was deferred on 2026-12-06 (stay on the free Gemini tier, no new model spend). The Owner lifts the deferral for chat edits only.
+- Model: use the chat model already in production. No new paid model and no new model spend. Decision 5 above names `claude-haiku-5-5`; treat that model assumption as out of date. Free-tier failures under load are an accepted risk.
+- Release authorization: unchanged. No. Prepare and stop.

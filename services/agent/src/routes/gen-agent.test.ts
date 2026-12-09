@@ -217,6 +217,7 @@ describe("POST /api/gen/agent", () => {
       "notify_waitlist_party",
       "pause_online_booking",
       "pause_tables",
+      "propose_floor_plan_changes",
       "remove_from_waitlist",
       "render_component",
       "reopen_closure",

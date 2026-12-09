@@ -999,3 +999,41 @@ describe("FloorPlanCanvas", () => {
     });
   });
 });
+
+describe("FloorPlanCanvas proposal ghosts", () => {
+  const floorPlan = {
+    id: "fp1",
+    name: "Main",
+    isActive: false,
+    layoutJson: { width: 800, height: 600 },
+  } as unknown as FloorPlan;
+
+  it("draws the ghosts over the stage without moving a table", () => {
+    const onTableMove = vi.fn();
+    const { container } = render(
+      <FloorPlanCanvas
+        floorPlan={floorPlan}
+        tables={[]}
+        onTableMove={onTableMove}
+        onTableSelect={vi.fn()}
+        selectedTableId={null}
+        ghosts={[
+          {
+            key: "g1",
+            kind: "add",
+            shape: "square",
+            x: 100,
+            y: 100,
+            width: 60,
+            height: 60,
+            label: "T21",
+            highlighted: false,
+          },
+        ]}
+      />
+    );
+
+    expect(container.querySelector('[data-ghost="add"]')).not.toBeNull();
+    expect(onTableMove).not.toHaveBeenCalled();
+  });
+});

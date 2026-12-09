@@ -1,0 +1,83 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.title {
+  font-size: var(--rialto-text-base);
+}
+
+.rows,
+.bookings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  min-block-size: 44px;
+  align-items: center;
+}
+
+.blocked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+  padding: var(--rialto-space-sm);
+  background: var(--rialto-warning-muted);
+  border-radius: var(--rialto-radius-default);
+}
+
+.groupTitle {
+  font-weight: var(--rialto-weight-medium);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--rialto-text-primary);
+  font-size: var(--rialto-text-sm);
+  text-decoration: underline;
+}
+
+/* Apply stays in reach while a long list scrolls under it. */
+.footer {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs);
+  padding-block: var(--rialto-space-xs);
+  background: var(--rialto-surface);
+}
+
+.action {
+  min-block-size: 44px;
+}
+
+/* Phone: a bottom sheet, with the canvas and its outlines still visible above. */
+@media (max-width: 767px) {
+  .panel {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: var(--rialto-z-dropdown);
+    max-block-size: 60vh;
+    overflow: auto;
+    padding-inline: var(--rialto-space-md);
+    padding-block-start: var(--rialto-space-md);
+    background: var(--rialto-surface);
+    box-shadow: var(--rialto-shadow-lg);
+  }
+}
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

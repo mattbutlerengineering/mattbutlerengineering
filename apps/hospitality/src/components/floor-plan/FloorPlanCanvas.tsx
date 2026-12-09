@@ -25,6 +25,8 @@ import { floorPlanGridStyle } from "./floor-plan-grid.js";
 import type { TableDisplayStatus } from "./table-status.js";
 import type { GuestSignalBadge } from "../timeline/guest-signal-badge.js";
 import { TableStatusLegend } from "./TableStatusLegend.js";
+import { FloorPlanGhostLayer } from "./proposal/FloorPlanGhostLayer.js";
+import type { TableGhost } from "./proposal/proposal-ghosts.js";
 import styles from "./FloorPlanCanvas.module.css";
 
 const ARROW_DELTAS: Readonly<Record<string, readonly [number, number]>> = {
@@ -106,6 +108,8 @@ export interface FloorPlanCanvasProps {
   onWallSelect?: (wallId: string | null) => void;
   /** Pointer drag of a selected wall's endpoint handle; omitted = walls are not draggable. */
   onWallEndpointMove?: (wallId: string, end: WallEnd, p: Point) => void;
+  /** Outlines of a chat proposal's changes, drawn over the tables; omitted = none. */
+  ghosts?: readonly TableGhost[];
 }
 
 export function FloorPlanCanvas({
@@ -125,6 +129,7 @@ export function FloorPlanCanvas({
   selectedWallId = null,
   onWallSelect,
   onWallEndpointMove,
+  ghosts = [],
 }: FloorPlanCanvasProps) {
   const { t } = useTranslation();
   const instructionsId = useId();
@@ -292,6 +297,7 @@ export function FloorPlanCanvas({
         tabIndex={-1}
         onKeyDown={handleKeyDown}
         data-testid="floor-plan-canvas-wrapper"
+        data-floor-plan-canvas=""
         className={styles.canvasWrapper}
         style={planMaterial ? undefined : gridStyle}
       >
@@ -377,6 +383,15 @@ export function FloorPlanCanvas({
         {/* An opaque plan floor would hide the wrapper's grid, so with one the
           grid is drawn above the canvas instead; it ignores the pointer. */}
         {planMaterial && gridStyle && <div className={styles.gridOverlay} style={gridStyle} />}
+
+        {/* Proposed changes (read-only): never takes the pointer, never touches the draft. */}
+        <FloorPlanGhostLayer
+          ghosts={ghosts}
+          planWidth={planWidth}
+          planHeight={planHeight}
+          width={dimensions.width}
+          height={dimensions.height}
+        />
 
         {/* Keyboard-only table selection — Konva's canvas isn't natively
           focusable, so this DOM overlay gives Tab/Enter access to the same

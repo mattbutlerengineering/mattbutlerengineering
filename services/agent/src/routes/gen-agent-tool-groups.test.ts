@@ -64,6 +64,15 @@ describe("activeToolNames", () => {
 });
 
 describe("chat system prompt", () => {
+  it("offers floor plan proposals on the floor plans page (#10620)", () => {
+    expect(activeToolNames({ page: "floor-plans" }, [])).toContain("propose_floor_plan_changes");
+  });
+
+  it.each([undefined, ...CHAT_PAGE_NAMES])("points layout edits to the editor on %s", (page) => {
+    const prompt = genAgentSystemPrompt({ page }, CATALOG);
+    expect(prompt).toMatch(/Editing a layout \(tables, walls, sections\) stays/);
+  });
+
   it("carries only the active groups' guidance, and the safety rules always", () => {
     const prompt = genAgentSystemPrompt({ page: "menus" }, CATALOG);
     for (const group of TOOL_GROUPS) {

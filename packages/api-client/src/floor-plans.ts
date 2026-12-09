@@ -6,6 +6,7 @@ import type {
   UpdateTablePositionRequest,
   Table,
   PaginatedResponse,
+  FloorPlanProposalResult,
 } from "@mbe/types";
 import { floorPlanEndpoints } from "@mbe/types";
 import type { ApiClient } from "./client.js";
@@ -83,6 +84,21 @@ export class FloorPlansClient {
         body: { floorPlanId, positions },
       })
     ).data;
+  }
+
+  /**
+   * Checks a floor plan proposal (`dryRun`) or applies it. An apply is sent once:
+   * replaying one that committed would be answered as a conflict.
+   */
+  async propose(
+    id: string,
+    body: EndpointInput<typeof floorPlanEndpoints.proposal>["body"]
+  ): Promise<FloorPlanProposalResult> {
+    return this.client.call(
+      floorPlanEndpoints.proposal,
+      { params: { id }, body },
+      body.dryRun ? undefined : { maxRetries: 0 }
+    );
   }
 
   async clone(id: string): Promise<FloorPlan> {

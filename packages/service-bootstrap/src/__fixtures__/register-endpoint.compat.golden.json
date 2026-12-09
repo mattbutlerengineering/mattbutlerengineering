@@ -967,6 +967,18 @@
     "requestSha256": "66a877be5a415b8313cb50bc75970264eede157dca01ade646ab196402cc55cd",
     "responseSha256": "b5407997920593a0c7c4cce9992278c617f743ce96dc14ff8b36d51dfdb6e836"
   },
+  "floorPlanEndpoints.proposal": {
+    "method": "POST",
+    "url": "/api/v1/floor-plans/:id/proposal",
+    "request": {
+      "params": ["id"],
+      "body": ["dryRun", "rows"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "f37930cd56ddb8c30ac974ab71579c0dca36fb0586e2a9ca4f3420afe8d7a8a0",
+    "responseSha256": "5b3c8a103155d0958ab9ea70e3233573e5a74baa2e6eb7cb2863088a8bcff298"
+  },
   "floorPlanEndpoints.delete": {
     "method": "DELETE",
     "url": "/api/v1/floor-plans/:id",

@@ -148,10 +148,10 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
   },
   {
     id: "floor_plans",
-    summary: "List floor plans and switch the active one",
-    tools: ["list_floor_plans", "activate_floor_plan"],
+    summary: "List floor plans, switch the active one, and propose table changes on the open one",
+    tools: ["list_floor_plans", "activate_floor_plan", "propose_floor_plan_changes"],
     guidance: [
-      "Read floor plans with list_floor_plans. Switch the active plan with activate_floor_plan, naming the plan by its name; if it is already active, say so. When two plans share a name, ask which. Editing a layout (tables, walls, sections) stays in the floor plan editor: say so plainly and point the user there.",
+      "Read floor plans with list_floor_plans. Switch the active plan with activate_floor_plan, naming the plan by its name; if it is already active, say so. When two plans share a name, ask which.",
     ],
   },
   {

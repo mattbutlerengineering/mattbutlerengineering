@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import {
+  FloorPlanProposalBodySchema,
   type CreateFloorPlanRequest,
   type UpdateFloorPlanRequest,
   createProblemDetails,
@@ -21,6 +22,13 @@ const DELETE_REFUSED = {
   has_upcoming:
     "Move or cancel the upcoming reservations on this floor plan's tables before deleting it",
   in_use: "A table on this floor plan was just booked. Try deleting it again.",
+} as const;
+/** 409 `detail`s for a proposal that wrote nothing (ADR-044: each says what to do). */
+const PROPOSAL_REFUSED = {
+  blocked:
+    "Nothing was saved. Move or cancel the bookings on the blocked tables, or leave those tables out",
+  stale:
+    "Nothing was saved. Some tables changed since this was proposed: review them and try again",
 } as const;
 /** 404 `detail` for a table addressed by `:tableId`. */
 const TABLE_NOT_FOUND = "Table not found";
@@ -54,7 +62,7 @@ const tableParamVenue = {
 export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
   // Domain services come from the buildApp seam (issue #3357); tests inject fakes
   // via buildApp({ services }).
-  const { floorPlanService, tableService } = fastify.services;
+  const { floorPlanService, floorPlanProposalService, tableService } = fastify.services;
 
   registerEndpoint(fastify, floorPlanEndpoints.list, {
     docs: {
@@ -259,6 +267,54 @@ export const floorPlanRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.code(404).send(createProblemDetails(404, "Not Found", TABLE_NOT_FOUND));
       }
       return { data: table };
+    }),
+  });
+
+  registerEndpoint(fastify, floorPlanEndpoints.proposal, {
+    docs: {
+      summary: "Check or apply a floor plan proposal",
+      description:
+        "Checks table adds, changes and removals against upcoming reservations. With " +
+        "`dryRun` nothing is written; otherwise every row is written in one transaction, or none.",
+    },
+    preHandler: requireAuth,
+    handler: venueScoped({ venue: floorPlanVenue }, async (request, reply) => {
+      // The route's JSON schema drops most constraints; the Zod schema holds them all.
+      const body = FloorPlanProposalBodySchema.safeParse(request.body);
+      if (!body.success) {
+        const issue = body.error.issues[0]!;
+        return reply
+          .code(400)
+          .send(
+            createProblemDetails(
+              400,
+              titleForStatus(400),
+              `${issue.path.join(".")}: ${issue.message}`
+            )
+          );
+      }
+      const outcome = await floorPlanProposalService.propose(request.params.id, body.data.rows, {
+        dryRun: body.data.dryRun ?? false,
+      });
+      switch (outcome.kind) {
+        case "ok":
+          return { applied: outcome.applied, blocked: outcome.blocked };
+        case "not_found":
+          return reply.code(404).send(createProblemDetails(404, "Not Found", FLOOR_PLAN_NOT_FOUND));
+        case "invalid":
+          return reply
+            .code(400)
+            .send(createProblemDetails(400, titleForStatus(400), outcome.detail));
+        case "blocked":
+        case "stale":
+          return reply.code(409).send({
+            ...createProblemDetails(409, titleForStatus(409), PROPOSAL_REFUSED[outcome.kind]),
+            code: outcome.kind,
+            ...(outcome.kind === "blocked"
+              ? { blocked: outcome.blocked }
+              : { staleTableIds: outcome.tableIds }),
+          });
+      }
     }),
   });
 

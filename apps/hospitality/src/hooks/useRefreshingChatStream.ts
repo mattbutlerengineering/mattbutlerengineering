@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { streamNDJSON } from "@mbe/api-client/streaming";
 import type { ChatStreamFn } from "@mattbutlerengineering/rialto";
 import { chatActionDestination } from "../constants/chatActionDestination.js";
+import { tapProposals, useFloorPlanProposal } from "./useFloorPlanProposal.js";
 
 const CHAT_PATH = "/chat";
 
@@ -89,7 +90,8 @@ export function navigateAfterConfirm(
 
 /**
  * The chat transport for the dashboard: refetches every active query after a confirmed write,
- * then moves to the page that shows what it changed. Failures are worded for staff.
+ * then moves to the page that shows what it changed. Floor plan proposals go to their store,
+ * and failures are worded for staff.
  */
 export function useRefreshingChatStream(): ChatStreamFn {
   const { t, i18n } = useTranslation();
@@ -97,20 +99,24 @@ export function useRefreshingChatStream(): ChatStreamFn {
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const here = `${pathname}${search}`;
+  const { publish } = useFloorPlanProposal();
 
   // Rebuilt on navigation so "already there" is judged against the page the request started on.
   // The chat reads its transport through a ref, so a new function costs nothing.
   return useMemo(
     () =>
       plainChatErrors(
-        navigateAfterConfirm(
-          refreshAfterConfirm(streamNDJSON, () => void queryClient.invalidateQueries()),
-          (to) => void navigate(to),
-          () => here
+        tapProposals(
+          navigateAfterConfirm(
+            refreshAfterConfirm(streamNDJSON, () => void queryClient.invalidateQueries()),
+            (to) => void navigate(to),
+            () => here
+          ),
+          publish
         ),
         t,
         i18n.language
       ),
-    [queryClient, navigate, here, t, i18n.language]
+    [queryClient, navigate, here, publish, t, i18n.language]
   );
 }

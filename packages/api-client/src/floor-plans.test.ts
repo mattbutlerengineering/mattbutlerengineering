@@ -202,6 +202,32 @@ describe("FloorPlansClient", () => {
     });
   });
 
+  describe("propose", () => {
+    const rows = [
+      { op: "remove" as const, tableId: "t1", baseUpdatedAt: "2026-01-01T00:00:00.000Z" },
+    ];
+
+    it("sends POST /api/v1/floor-plans/:id/proposal with the rows and returns the result", async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ applied: [], blocked: [] }));
+
+      const result = await makeClient().propose("fp1", { rows, dryRun: true });
+
+      const [url, options] = mockFetch.mock.calls[0]!;
+      expect(url).toBe("https://api.test.com/api/v1/floor-plans/fp1/proposal");
+      expect(options?.method).toBe("POST");
+      expect(JSON.parse(options?.body as string)).toEqual({ rows, dryRun: true });
+      expect(result).toEqual({ applied: [], blocked: [] });
+    });
+
+    it("never replays an apply: a repeat of one that committed would be refused", async () => {
+      mockFetch.mockResolvedValue(jsonResponse({ detail: "gateway" }, 503));
+
+      await expect(makeClient().propose("fp1", { rows })).rejects.toThrow();
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("clone", () => {
     it("sends POST /api/v1/floor-plans/:id/clone", async () => {
       const cloned = { ...fakeFloorPlan, id: "fp2" };

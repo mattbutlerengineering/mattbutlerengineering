@@ -25,7 +25,7 @@ assumptions:
 ### 1. Photo to bookable plan (the demo and the kill test)
 
 - Actor and goal: venue owner, new venue, empty plan; wants a bookable plan in under 5 minutes with at most 20 percent of tables fixed by hand.
-- Steps: open the floor plan in the editor (empty state shows Import from image) -> Import from image -> pick a PNG in the Dialog -> Read plan -> wait on the Reading state -> the Proposal panel opens with 14 added tables and ghosts on the canvas -> uncheck 2 rows that are not tables (a plant, a door) -> click a row, the ghost highlights; fix one seat count by editing the row's seats -> Apply 12 tables -> tables become real, autosave runs, header shows Saved.
+- Steps: open the floor plan in the editor (empty state shows Import from image) -> Import from image -> pick a PNG in the Dialog -> Read plan -> wait on the Reading state -> the Proposal panel opens with 14 added tables and ghosts on the canvas -> uncheck 2 rows that are not tables (a plant, a door) -> click a row, the ghost highlights; fix one seat count by editing the row's seats -> Apply 12 tables -> the server saves them, the plan refetches and the tables become real.
 - Result: completes.
 
 ### 2. Chat edit with preview ("make the patio tables 2-tops")
@@ -84,7 +84,7 @@ assumptions:
 3. Read plan sends it. The Dialog shows Reading (cancellable).
 4. On success the Dialog closes and the Proposal panel opens with Added rows and ghosts on the canvas.
 5. Manager unchecks, edits seats or name in a row, or clicks a row to see it on the canvas.
-6. Apply N tables writes the checked rows into the editor draft; autosave persists. Discard closes the proposal and changes nothing.
+6. Apply N tables is a server write of the checked rows to the proposal endpoint, then a refetch and a `synced` draft action. The editor draft holds table positions only; adding, deleting and seat edits are immediate per-table API calls. Discard closes the proposal and changes nothing.
 
 ### Secondary flow: chat edit
 
@@ -166,7 +166,7 @@ Zero tables: a card with "Start from a photo" (Import from image, primary) and "
 ## Conventions to match
 
 - Rialto only: `Dialog`, `FileUpload`, `Checkbox`, `Button`, `Banner`, `Skeleton`, `ErrorRetryBanner` (existing app component). Tokens only, display font for headings, no gradients or card grids (`.claude/rules/ui-quality.md`).
-- Typed patch then local draft, nothing written until confirmed, matching chat-first onboarding.
+- A typed proposal held in client state, nothing written until Apply, as chat-first onboarding writes nothing until its wizard saves.
 - Strings in i18n files, not inline; 44 px touch targets; every control labelled; reduced motion through `useMotionPreset()`; ghost appearance is not an animation.
 - No `docs/ux-patterns.md` in this repo; suggestion to run `ux-patterns` noted, not a gate.
 

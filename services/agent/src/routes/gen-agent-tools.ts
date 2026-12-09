@@ -66,6 +66,8 @@ export interface CreateAgentToolsOptions {
   readonly timeZone?: string | undefined;
   /** The dashboard's BCP 47 locale, for the date and time the model quotes; en-US when absent. */
   readonly locale?: string | undefined;
+  /** The floor plan open in the editor, which floor plan proposals are made against. */
+  readonly floorPlanId?: string | undefined;
 }
 
 /** The reservations API's page-size ceiling. */
@@ -830,7 +832,7 @@ export function createAgentTools(
     ...createWaitlistTools(log, api, { venueId, timeZone }),
     ...createMenuTools(log, api, { venueId }),
     ...createMenuStructureTools(log, api, { venueId }),
-    ...createFloorPlanTools(log, api, { venueId }),
+    ...createFloorPlanTools(log, api, { venueId, floorPlanId: options.floorPlanId }),
     ...createTimelineTools(log, api, { venueId }),
     ...createDepositTools(log, api, { venueId }),
     ...createBriefingTools(log, api, { venueId, timeZone }),

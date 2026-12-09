@@ -10,6 +10,7 @@ import {
   endOfServiceEndpoints,
   guestsEndpoints,
   lostDemandEndpoints,
+  FLOOR_PLANS_PREFIX,
 } from "@mbe/types";
 
 /**
@@ -1683,6 +1684,29 @@ const floorPlanFixtures: Record<string, RouteFixture> = {
   "POST /api/v1/floor-plans/:id/activate": okEntityMutation(
     createDisposableFloorPlan,
     (id) => ({ method: "POST", url: `/api/v1/floor-plans/${id}/activate` }),
+    (ctx) => ctx.floorPlanB
+  ),
+  "POST /api/v1/floor-plans/:id/proposal": okEntityMutation(
+    createDisposableFloorPlan,
+    (id) => ({
+      method: "POST",
+      url: `${FLOOR_PLANS_PREFIX}/${id}/proposal`,
+      payload: {
+        rows: [
+          {
+            op: "add",
+            // A table name is capped at 50 characters; the id's tail keeps it unique.
+            name: `Sweep ${id.slice(-30)}`,
+            seats: 2,
+            shape: "square",
+            x: 40,
+            y: 40,
+            width: 60,
+            height: 60,
+          },
+        ],
+      },
+    }),
     (ctx) => ctx.floorPlanB
   ),
 };
