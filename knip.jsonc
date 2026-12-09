@@ -82,6 +82,8 @@
         "src/components/*/index.ts",
         "src/components/*/*.catalog.ts",
         "src/showcase/main.tsx",
+        // Read through the TS compiler by generate-registry.test.ts, never imported.
+        "scripts/fixtures/tagged-components/src/components/index.ts",
       ],
       // eslint-plugin-storybook: loaded from eslint.config.js (ignored above).
       // axe-core is imported by Dialog.overlays.stories.tsx.
