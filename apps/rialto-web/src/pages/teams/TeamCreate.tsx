@@ -18,6 +18,7 @@ import {
   useToast,
 } from "@mattbutlerengineering/rialto";
 import { DEMO_ROUTES } from "../../data/demo-routes";
+import { useInvalidSubmitFocus } from "../auth/use-invalid-submit-focus";
 import styles from "./TeamCreate.module.css";
 
 /** Simulated network round-trip for team registration — demo-only. */
@@ -83,6 +84,10 @@ const STEP_ITEMS = [
 
 const STEP_HEADING_ID = "register-team-step-heading";
 
+const NAME_REQUIRED = "Team name is required.";
+const CITY_REQUIRED = "Base city is required.";
+const PRINCIPAL_REQUIRED = "Team principal is required.";
+const FOUNDED_RANGE = "Founded year must be 1950–2026.";
 const CHASSIS_REQUIRED = "Chassis designation is required.";
 const ENGINE_REQUIRED = "Engine supplier is required.";
 const LIVERY_REQUIRED = "Livery color is required.";
@@ -90,10 +95,10 @@ const LIVERY_REQUIRED = "Livery color is required.";
 function validateStep(step: number, data: TeamFormData): string[] {
   if (step === 0) {
     const errs: string[] = [];
-    if (!data.name.trim()) errs.push("Team name is required.");
-    if (!data.baseCity.trim()) errs.push("Base city is required.");
-    if (!data.principal.trim()) errs.push("Team principal is required.");
-    if (data.founded < 1950 || data.founded > 2026) errs.push("Founded year must be 1950–2026.");
+    if (!data.name.trim()) errs.push(NAME_REQUIRED);
+    if (!data.baseCity.trim()) errs.push(CITY_REQUIRED);
+    if (!data.principal.trim()) errs.push(PRINCIPAL_REQUIRED);
+    if (data.founded < 1950 || data.founded > 2026) errs.push(FOUNDED_RANGE);
     return errs;
   }
   if (step === 1) {
@@ -120,7 +125,12 @@ export function TeamCreate() {
   // its invalid state before the next submit.
   const visibleErrors = errors.length > 0 ? validateStep(currentStep, data) : [];
   const stepHeadingRef = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const announcedStepRef = useRef(currentStep);
+  // A failed Next stays on the same step, so the heading effect below does
+  // not run and focus would otherwise stay on Next. Move it to the first
+  // invalid field after paint, including a repeat of the same invalid Next.
+  const focusFirstInvalid = useInvalidSubmitFocus(formRef);
 
   // The focused Next/Back button unmounts with the old step, which drops
   // focus on document.body. Move it to the new step's heading so the step
@@ -142,6 +152,7 @@ export function TeamCreate() {
     const errs = validateStep(currentStep, data);
     if (errs.length > 0) {
       setErrors(errs);
+      focusFirstInvalid();
       return;
     }
     setErrors([]);
@@ -212,13 +223,15 @@ export function TeamCreate() {
           // the submit (and shows "Please fill out this field") before the
           // summary can render; whitespace passes `required`, which is why
           // only the untouched case was missing the summary.
-          <form onSubmit={handleNext} className={styles.form} noValidate>
+          <form ref={formRef} onSubmit={handleNext} className={styles.form} noValidate>
             <div className={styles.fieldRow}>
               <Input
                 label="Team Name"
                 value={data.name}
                 onChange={(e) => update("name", e.target.value)}
                 required
+                error={visibleErrors.includes(NAME_REQUIRED)}
+                hint={visibleErrors.includes(NAME_REQUIRED) ? NAME_REQUIRED : undefined}
                 placeholder="e.g. Scuderia Ferrari"
               />
               <Input
@@ -226,6 +239,8 @@ export function TeamCreate() {
                 value={data.baseCity}
                 onChange={(e) => update("baseCity", e.target.value)}
                 required
+                error={visibleErrors.includes(CITY_REQUIRED)}
+                hint={visibleErrors.includes(CITY_REQUIRED) ? CITY_REQUIRED : undefined}
                 placeholder="e.g. Maranello"
               />
             </div>
@@ -235,6 +250,8 @@ export function TeamCreate() {
                 value={data.principal}
                 onChange={(e) => update("principal", e.target.value)}
                 required
+                error={visibleErrors.includes(PRINCIPAL_REQUIRED)}
+                hint={visibleErrors.includes(PRINCIPAL_REQUIRED) ? PRINCIPAL_REQUIRED : undefined}
                 placeholder="e.g. Frédéric Vasseur"
               />
               <NumberInput
@@ -243,6 +260,8 @@ export function TeamCreate() {
                 onChange={(v) => update("founded", v)}
                 min={1950}
                 max={2026}
+                error={visibleErrors.includes(FOUNDED_RANGE)}
+                hint={visibleErrors.includes(FOUNDED_RANGE) ? FOUNDED_RANGE : undefined}
               />
             </div>
             <div className={styles.formActions}>
@@ -257,7 +276,7 @@ export function TeamCreate() {
         )}
 
         {currentStep === 1 && (
-          <form onSubmit={handleNext} className={styles.form} noValidate>
+          <form ref={formRef} onSubmit={handleNext} className={styles.form} noValidate>
             <Input
               label="Chassis Designation"
               value={data.chassis}
