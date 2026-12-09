@@ -7,8 +7,15 @@ export interface TimeSlot {
   /** The venue service the slot belongs to; absent for legacy-hours venues. See `TimeSlotSchema`. */
   service?: { id: string; name: string };
   /**
-   * Staff listing only, and only on an available slot: the smallest and largest party the
-   * engine seats at this start. Absent from the guest listing and from older servers.
+   * Staff listing only, and only on a slot available for the queried party size: the smallest and
+   * largest party the engine seats at this start, over all tables. Absent from the guest listing,
+   * from older servers and from unavailable slots. A guide, not a promise: it is judged as the
+   * online listing judges (the estimated duration for each size, the booking window, the venue
+   * party limit and pacing as hard limits, the reservation being edited counted as occupying its
+   * own table), while a staff save is judged as a phone booking with its real end time, so it can
+   * refuse a size the bounds include (a longer stay than the estimate, a table that does not take
+   * the size) and accept one they leave out (a staff override, the booking's own table). The range
+   * may also hold gaps between table covers. The server stays the authority on save.
    */
   partySizes?: PartySizeBounds;
 }

@@ -115,7 +115,8 @@ function toTimeSlot(
   names: ReadonlyMap<string, string>,
   bounds?: ReadonlyMap<string, PartySizeBounds>
 ): TimeSlot {
-  const partySizes = bounds?.get(slotKey(slot));
+  // Only a slot open for the queried size: bounds from other sizes must not make it look bookable.
+  const partySizes = slot.available ? bounds?.get(slotKey(slot)) : undefined;
   const tables: AvailableTable[] = slot.tables.map((t) => ({
     id: t.id,
     name: t.name,

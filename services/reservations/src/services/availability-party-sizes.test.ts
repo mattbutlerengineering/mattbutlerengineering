@@ -194,6 +194,39 @@ describe("getDayAvailability with partySizeBounds", () => {
     ]);
   });
 
+  it("gives no bounds to a seating unavailable for the queried size, whatever other sizes fit", async () => {
+    stubVenue();
+    stubDinner();
+    stubTables(A_TABLE_FOR_TWO, A_TABLE_FOR_SIX);
+    vi.mocked(prisma.reservation.findMany).mockResolvedValueOnce([
+      bookingAtSix("six-top"),
+    ] as never);
+
+    expect(await slotsWithSizes(6, { partySizeBounds: true })).toEqual([
+      { time: SIX_PM, available: false, sizes: undefined },
+      { time: SEVEN_PM, available: true, sizes: { min: 1, max: 6 } },
+    ]);
+  });
+
+  it("reports the extremes when table covers leave a gap (pinned: 3 is inside 1..6 but refused)", async () => {
+    stubVenue();
+    stubDinner();
+    stubTables(A_TABLE_FOR_TWO, table("big-top", 6, 4, 6));
+
+    expect(await slotsWithSizes(2, { partySizeBounds: true })).toEqual([
+      { time: SIX_PM, available: true, sizes: { min: 1, max: 6 } },
+      { time: SEVEN_PM, available: true, sizes: { min: 1, max: 6 } },
+    ]);
+  });
+
+  it("gives no bounds, and does not throw, when no table is active", async () => {
+    stubVenue();
+    stubDinner();
+    stubTables({ ...A_TABLE_FOR_TWO, isActive: false });
+
+    expect(await slotsWithSizes(2, { partySizeBounds: true })).toEqual([]);
+  });
+
   it("stops at the venue's party limit", async () => {
     stubVenue({ maxPartySize: 4 });
     stubDinner();
