@@ -3,9 +3,10 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import { estimateDuration } from "@mbe/availability";
-import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
+import { GEN_READ_TOOL_NAMES, GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 
 const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
+const GEN_READ_TOOLS: ReadonlySet<string> = new Set(GEN_READ_TOOL_NAMES);
 import { fieldErrorsOf } from "./gen-field-descriptors.js";
 import {
   BOOKING_TOOLS,
@@ -387,7 +388,7 @@ function releaseIfNotExecuted(result: unknown, release: () => void): unknown {
  * makes it real. The model's re-derived input on the confirmed resend is
  * ignored: what the user saw in the dialog is what executes.
  */
-function gateWriteTools(
+export function gateWriteTools(
   tools: ToolSet,
   log: FastifyBaseLogger,
   describeProposal: DescribeProposal,
@@ -396,7 +397,8 @@ function gateWriteTools(
 ): ToolSet {
   let consumed = false;
   const gated: ToolSet = { ...tools };
-  for (const name of GEN_WRITE_TOOL_NAMES) {
+  // Gate everything not declared read, so an undeclared tool fails closed (#11330).
+  for (const name of Object.keys(tools).filter((key) => !GEN_READ_TOOLS.has(key))) {
     const original = gated[name];
     const originalExecute = original?.execute;
     if (!original || !originalExecute) continue;

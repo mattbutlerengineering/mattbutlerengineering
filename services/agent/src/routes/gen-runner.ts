@@ -226,6 +226,39 @@ export const GEN_WRITE_TOOL_NAMES = [
   "approve_autopilot_move",
 ] as const;
 
+/**
+ * Tool names that run at once with no confirmation (#11330). Every chat tool is
+ * declared here or in {@link GEN_WRITE_TOOL_NAMES}; one declared in neither is
+ * held for confirmation, so a new tool fails closed. Pinned by gen-tool-access.test.ts.
+ */
+export const GEN_READ_TOOL_NAMES = [
+  "check_availability",
+  "check_booking_time",
+  "lookup_reservation",
+  "search_guests",
+  "get_table_status",
+  "list_today_reservations",
+  "render_component",
+  "list_tonight_changes",
+  "list_upcoming_changes",
+  "explain_availability",
+  "list_closures",
+  "get_venue_settings",
+  "list_lapsing_guests",
+  "list_waitlist",
+  "list_menus",
+  "get_menu",
+  // Dry-run only: it proposes floor plan ops and changes nothing.
+  "propose_floor_plan_changes",
+  "list_floor_plans",
+  "get_deposit_status",
+  "get_night_summary",
+  "get_autopilot_suggestions",
+  "get_turned_away_demand",
+  "estimate_added_seating",
+  "get_briefing",
+] as const;
+
 /** Set form of {@link GEN_WRITE_TOOL_NAMES}, shared so callers never build their own copy. */
 export const GEN_WRITE_TOOLS: ReadonlySet<string> = new Set(GEN_WRITE_TOOL_NAMES);
 
