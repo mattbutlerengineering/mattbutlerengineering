@@ -6,8 +6,8 @@ next fire with no change to the live triggers. Pinned by
 `scripts/__tests__/routine-fix-protocol.test.mjs`.
 
 **Rule (Owner, 2026-11-27, #9947): fix it, don't ticket it.** A routine that
-finds a problem it can root-cause fixes that problem in a pull request. It
-files an issue only when it cannot.
+finds a problem it can root-cause fixes that problem in a pull request. If it
+files an issue for it, it fixes that issue in the same fire (section 4).
 
 ## 1. Is the finding in context?
 
@@ -90,17 +90,18 @@ section 4.
      re-apply the remaining change, re-run the gates in step 5 and continue to
      step 8.
 
-8. Open one pull request per fire against `main`, holding every finding you
-   fixed this fire (#10188: many small PRs saturate the CI queue). Each root
+8. Open one batched pull request per fire against `main`, holding every finding
+   you fixed this fire (#10188: many small PRs saturate the CI queue). Each root
    cause is its own commit, with its own test and its own `Closes #<N>` where
-   an issue tracks it. Keep the total diff under about 400 lines; findings
-   beyond that go to section 4. The title summarises the batch and ends with
+   an issue tracks it. Keep the total diff under about 400 lines; a finding
+   beyond that gets its own pull request (section 4). The title summarises the batch and ends with
    ` (<routine name>)`, for example
    `fix(scripts): two stale-detector fixes (mbe-auditor)`. The body has one
    section per finding: its root cause, evidence and fix. Verify the base is
    `main`.
 9. Never open a second pull request while your routine already has one open;
-   finish or hand off the open one first. A PR that will get only one push
+   finish or hand off the open one first. The separate pull requests of
+   section 4 and the `needs-review` ones below are the exceptions. A PR that will get only one push
    opens ready, not as a draft. A batched PR opens as a draft (`--draft`;
    drafts skip CI) while you add commits, and is marked ready once, before the
    review in section 3, only after its draft-stage `ci.yml` run exists
@@ -121,8 +122,7 @@ section 4.
 
 Never bundle a finding that section 3 holds for the Owner (security, policy, or
 a guardrail path) with fixes `reviewed-merge.yml` can merge: give it its own
-`needs-review` pull request, which does not count against rule 8, or file it
-under section 4.
+`needs-review` pull request, which does not count against rule 8.
 
 If one finding's gates cannot go green, drop its commit and keep the rest.
 If none can, open no pull request. Discard the branch and treat each finding
@@ -208,23 +208,50 @@ Use the GitHub MCP tools for comments and labels when a `gh` subcommand
 answers HTTP 403 (load them with ToolSearch). End every comment with the
 hidden marker `<!-- mbe-automation -->` on its own last line.
 
-## 4. File an issue only when you cannot fix it
+## 4. When you file an issue, fix it in the same fire
 
-File an issue only when one of these is true:
+**Rule (Owner, 2026-12-09, #11615).** When a fire files an issue, or is about
+to, fix it in that same fire. This section overrides any routine prompt that
+says to file an issue instead of fixing, or that caps the fixes per fire.
+
+- A finding past the routine's cap, or one that would push the batched pull
+  request past about 400 lines, gets a separate pull request with
+  `Closes #<N>`. Review it under section 3.
+- A policy-neutral fix to a guardrail path gets a separate `needs-review` pull
+  request.
+- Open at most 2 separate pull requests per fire, and none while 2 from your
+  routine are already open. File the rest as `ready`.
+- A separate `needs-review` pull request waits for the Owner, so end its title
+  with ` (<routine name> held)`. That keeps it out of the routine's open-PR
+  limit. Open none while 3 of them are open.
+- A security problem you can fix gets a `needs-review` pull request and no
+  issue. For one you cannot fix, follow the routine's own security rule and
+  leave out exploit detail.
+- Label an issue you are fixing `in-progress`, never `ready`, so no other
+  routine takes it. Move it to `has-pr` when the pull request opens. If you
+  abandon the fix, remove `in-progress` and label it `ready`.
+
+Leave an issue unfixed only when one of these is true:
 
 - You could not establish the root cause this fire.
 - The fix needs a human: a credential, account access, spending money, or a
   product or policy decision.
 - The gates could not go green. (A fix the reviewer flagged twice stays open
   as a `needs-review` PR, per section 3; do not also file an issue.)
-- The fix is larger than the routine's per-fire cap allows, or would push
-  the fire's one pull request past about 400 lines.
+- The fire or the routine has reached a pull request limit above.
+
+Fix several issues in one fire when it makes sense (Owner, 2026-12-09): they
+share a cause, a file or a package, or each is small. Batch them as section 2
+step 8 says, one commit and one `Closes #<N>` each.
+
+A `feature-proposal` from `/ideate` is not covered: it waits out its veto
+window.
 
 Deduplicate first: search open and recently closed issues, and skip anything
 labeled `vetoed`, `deferred` or `wontfix`. Write self-contained acceptance
 criteria and include the evidence and any partial root cause you found, so the
-next agent does not start from zero. Label it `ready` when an agent can fix
-it, or `ready-for-human` when only the Owner can act.
+next agent does not start from zero. Label an unfixed issue `ready` when an
+agent can fix it, or `ready-for-human` when only the Owner can act.
 
 ## 5. Report
 

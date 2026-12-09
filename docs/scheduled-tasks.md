@@ -162,8 +162,9 @@ not a new row in the catalog below and not an edit of the builtin array in
 > PRs a fire, #10001) all read
 > [`routines/fix-protocol.md`](./routines/fix-protocol.md) from their checkout.
 > A finding they can root-cause is fixed in a PR, reviewed by the `reviewer`
-> subagent and handed to `reviewed-merge.yml`; an issue is filed only when the
-> cause is out of reach or a human must decide. Editing the protocol file
+> subagent and handed to `reviewed-merge.yml`. A fire that files an issue also
+> fixes it (#11615), unless the cause is out of reach, a human must act, or the
+> gates cannot go green. Editing the protocol file
 > changes every one of them on the next fire, with no live-trigger update.
 
 > **Drift is split across two routines, by whether a machine can fix it.**
