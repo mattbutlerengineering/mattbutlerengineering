@@ -198,6 +198,16 @@ describe("VenueSwitcher", () => {
       expect(document.activeElement).toBe(trigger);
     });
 
+    it("returns keyboard focus to the trigger button after selecting a venue (#5158)", async () => {
+      render(<VenueSwitcher onNavigate={onNavigate} />);
+      const trigger = screen.getByRole("button", { name: /Current venue/ });
+      await userEvent.click(trigger);
+      const options = screen.getAllByRole("option");
+      const venueBOption = options.find((o) => o.textContent?.includes("Venue Beta"));
+      await userEvent.click(venueBOption!);
+      expect(document.activeElement).toBe(trigger);
+    });
+
     it("focuses the currently selected venue option when the dropdown opens", async () => {
       render(<VenueSwitcher onNavigate={onNavigate} />);
       await userEvent.click(screen.getByRole("button", { name: /Current venue/ }));

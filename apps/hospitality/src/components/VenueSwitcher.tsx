@@ -72,6 +72,7 @@ export function VenueSwitcher({ onNavigate }: VenueSwitcherProps) {
     (id: string) => {
       setVenueId(id);
       setIsOpen(false);
+      triggerRef.current?.focus();
     },
     [setVenueId]
   );
