@@ -513,9 +513,17 @@ describe("package-level typecheck inputs extend the root list", () => {
   });
 });
 
-/**` for the apps above: a package-relative negation, not a
- * blanket content exclusion (the second test below pins that a real source
- * edit still reddens the cache).
+/**
+ * `@mbe/users-service` has no vitest file that reads a `.md` file (verified by
+ * `grep -rl '\.md' --include='*.test.ts' services/users/src`, empty): its
+ * `CLAUDE.md`, `README.md`, `AGENTS.md`, `docs/reference.md`, `docs/RUNBOOK.md`
+ * and `.claude/**` notes cannot change what the suite asserts. Root
+ * `tasks.test.inputs` is bare `$TURBO_DEFAULT$`, so a docs-only edit still
+ * replayed a full `test`/`test:coverage` run with no code change (measured:
+ * dry-run hash moved from a one-line append to `docs/reference.md`).
+ * `services/users/turbo.json` narrows both tasks' inputs with a
+ * package-relative negation, not a blanket content exclusion (the second test
+ * below pins that a real source edit still reddens the cache).
  */
 function usersTestHashes() {
   const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };

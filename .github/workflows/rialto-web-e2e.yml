@@ -393,10 +393,7 @@ jobs:
           # so it cannot reach the CSP step below (which shares this job), the
           # `visual` job, the noise-floor and ui-quality configs, or a local
           # run — every one of those keeps the config's `workers: 1` by
-          # construction rather than by a pin each. Editing
-          # apps/rialto-web/playwright.config.ts instead would also trip
-          # check-visual-tolerance-change.mjs, which treats that file as a
-          # whole-file tolerance surface and demands baseline updates with it.
+          # construction rather than by a pin each.
           # Pinned by scripts/__tests__/rialto-web-e2e-workers.test.mjs.
           pnpm exec playwright test --workers=2 --config apps/rialto-web/playwright.config.ts "${specs[@]}"
       - name: Build rialto-web (the CSP suite runs against built output)

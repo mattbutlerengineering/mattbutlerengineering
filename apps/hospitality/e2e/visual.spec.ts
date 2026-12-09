@@ -71,8 +71,7 @@ const VIEWPORTS = [
 /**
  * Captures a route gets on top of VIEWPORTS (#10235). The sidebar's Account section sits below
  * the fold of the sidebar's own `overflow-y: auto` container, which a fullPage capture cannot
- * reach at 720px; `profile` at 1100px tall shows it. Mirrored in
- * scripts/__tests__/visual-baselines-match-ledger.test.mjs.
+ * reach at 720px; `profile` at 1100px tall shows it.
  */
 const EXTRA_VIEWPORTS: Record<string, readonly { width: number; height: number }[]> = {
   profile: [{ width: 1280, height: 1100 }],
