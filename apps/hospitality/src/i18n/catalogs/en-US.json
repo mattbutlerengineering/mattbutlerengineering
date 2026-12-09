@@ -1142,6 +1142,8 @@
       "assignTable": "Assign Table",
       "tableOption": "{{name}} (cap. {{capacity}})",
       "tableUnavailable": "{{name}} is no longer available at this time. Pick another table.",
+      "partySizeOutsideSlot": "Outside what is open for this time ({{min}} to {{max}} guests). Saving may be refused.",
+      "partySizeOutsideTable": "{{name}} seats {{min}} to {{max}} guests. Saving may be refused.",
       "notes": "Notes",
       "timesRequired": "Start and end times are required.",
       "endAfterStart": "End time must be after start time.",

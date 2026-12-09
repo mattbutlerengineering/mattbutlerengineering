@@ -34,7 +34,13 @@ import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
 import { createEditReservationChatAdapter } from "./edit-reservation-chat-adapter.js";
 import { endTimeError, partySizeError } from "./edit-reservation-rules.js";
-import { dateOptions, offeredTableIds, startTimeOptions } from "./edit-slot-options.js";
+import {
+  dateOptions,
+  offeredTableIds,
+  partySizeFlags,
+  slotPartySizes,
+  startTimeOptions,
+} from "./edit-slot-options.js";
 import { useEditDates } from "./useEditDates.js";
 import { useEditSlots } from "./useEditSlots.js";
 import styles from "./EditReservationDrawer.module.css";
@@ -158,6 +164,36 @@ export function EditReservationDrawer({
       ? activeTables.find((table) => table.id === tableId)
       : undefined;
   const selectedTableId = clearedTable ? "" : tableId;
+
+  // A size outside what the chosen time or table takes is warned about, never blocked or changed
+  // (the server decides on save). No answer from the engine means no warning at all. The slot's
+  // bounds are its extremes, so a size inside them can still be refused.
+  const typedSize = /^\d+$/.test(watchedPartySize) ? parseInt(watchedPartySize, 10) : 0;
+  const sizeFlags = slots
+    ? partySizeFlags({
+        size: typedSize > 0 ? typedSize : null,
+        bounds: slotPartySizes(slots, timeZone, selectedStartTime),
+        table: activeTables.find((table) => table.id === selectedTableId) ?? null,
+        own: {
+          slot:
+            typedSize === reservation.partySize &&
+            keepsOwnBooking &&
+            selectedStartTime === originalStart,
+          table: typedSize === reservation.partySize && selectedTableId === reservation.tableId,
+        },
+      })
+    : [];
+  const sizeNote = sizeFlags
+    .map((flag) =>
+      flag.kind === "slot"
+        ? t("timeline.edit.partySizeOutsideSlot", { min: flag.min, max: flag.max })
+        : t("timeline.edit.partySizeOutsideTable", {
+            name: flag.name,
+            min: flag.min,
+            max: flag.max,
+          })
+    )
+    .join(" ");
 
   const chatAdapter = createEditReservationChatAdapter({
     tables: activeTables,
@@ -345,11 +381,15 @@ export function EditReservationDrawer({
                   min={1}
                   disabled={isLoading}
                   error={!!errors.partySize}
-                  hint={errors.partySize?.message}
+                  hint={errors.partySize?.message ?? (sizeNote || undefined)}
                   {...register("partySize", {
                     validate: (value) => partySizeError(value, t),
                   })}
                 />
+                {/* Mounted from the first render so the note is announced when it appears. */}
+                <div role="status" data-testid="party-size-note" className={styles.visuallyHidden}>
+                  {sizeNote}
+                </div>
               </FilledField>
 
               <div ref={tableFieldRef}>

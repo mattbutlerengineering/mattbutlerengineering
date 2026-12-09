@@ -1,4 +1,5 @@
-import type { DateAvailability, TimeSlot } from "@mbe/types";
+import { tableMaxCovers } from "@mbe/types";
+import type { DateAvailability, PartySizeBounds, TimeSlot } from "@mbe/types";
 import { wallTimeInputValue } from "../../utils/venue-wall-time.js";
 
 /**
@@ -57,4 +58,52 @@ export function dateOptions(
 ): string[] {
   const open = dates.filter((day) => day.hasAvailability && !day.closure).map((day) => day.date);
   return [...new Set([...open, currentDate, ...keep])].sort();
+}
+
+/**
+ * The party-size bounds the engine put on the available slot at `start`; null when the slot is
+ * not listed, is unavailable, or carries none (an older server).
+ */
+export function slotPartySizes(
+  slots: readonly TimeSlot[],
+  timeZone: string | undefined,
+  start: string
+): PartySizeBounds | null {
+  const slot = slots.find(
+    (candidate) => candidate.available && wallTimeInputValue(candidate.time, timeZone) === start
+  );
+  return slot?.partySizes ?? null;
+}
+
+/** Why a party size is outside what the chosen time or table takes. */
+export type PartySizeFlag =
+  | { kind: "slot"; min: number; max: number }
+  | { kind: "table"; name: string; min: number; max: number };
+
+interface PartySizeFlagInput {
+  size: number | null;
+  bounds: PartySizeBounds | null;
+  table: { name: string; minCovers: number; capacity: number; maxCovers: number | null } | null;
+  /** The reservation's own size on its own slot / table: never flagged there. */
+  own: { slot: boolean; table: boolean };
+}
+
+/**
+ * Where `size` falls outside the chosen slot's bounds or the chosen table's covers. A warning,
+ * not a block: the form keeps the size and the server decides on save. The slot's bounds are
+ * its extremes, so a size inside them can still be refused when table covers leave a gap.
+ */
+export function partySizeFlags({ size, bounds, table, own }: PartySizeFlagInput): PartySizeFlag[] {
+  if (size === null) return [];
+  const flags: PartySizeFlag[] = [];
+  if (bounds && !own.slot && (size < bounds.min || size > bounds.max)) {
+    flags.push({ kind: "slot", min: bounds.min, max: bounds.max });
+  }
+  if (table && !own.table) {
+    const max = tableMaxCovers(table);
+    if (size < table.minCovers || size > max) {
+      flags.push({ kind: "table", name: table.name, min: table.minCovers, max });
+    }
+  }
+  return flags;
 }

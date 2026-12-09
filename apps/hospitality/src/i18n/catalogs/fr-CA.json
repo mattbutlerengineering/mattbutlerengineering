@@ -1171,6 +1171,8 @@
       "assignTable": "Attribuer une table",
       "tableOption": "{{name}} (cap. {{capacity}})",
       "tableUnavailable": "{{name}} n'est plus disponible à cette heure. Choisissez une autre table.",
+      "partySizeOutsideSlot": "Hors de ce qui est ouvert à cette heure ({{min}} à {{max}} personnes). L'enregistrement pourrait être refusé.",
+      "partySizeOutsideTable": "{{name}} accueille de {{min}} à {{max}} personnes. L'enregistrement pourrait être refusé.",
       "date": "Date",
       "dateRequired": "Choisissez une date.",
       "startUnavailable": "Cette heure de début n'est plus disponible à cette date. Choisissez une autre heure.",
