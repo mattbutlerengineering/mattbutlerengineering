@@ -5757,7 +5757,7 @@
           "name": "maxLength",
           "type": "number | undefined",
           "required": false,
-          "description": "Max character count (shows counter)"
+          "description": "Soft maximum in user-perceived characters (grapheme clusters). Shows the counter and sets aria-invalid past the limit. Not applied as the native maxlength attribute, which counts UTF-16 code units."
         },
         {
           "name": "disabledReason",

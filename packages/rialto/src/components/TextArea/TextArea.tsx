@@ -5,6 +5,7 @@ import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
 import { useField } from "../../hooks/useField";
 import styles from "./TextArea.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { countGraphemes } from "../../utils/grapheme-length";
 
 /* ── Types ───────────────────────────────────── */
 
@@ -32,7 +33,9 @@ export interface TextAreaProps extends Omit<
   error?: boolean;
   /** Auto-resize to fit content */
   autoResize?: boolean;
-  /** Max character count (shows counter) */
+  /**
+   * Soft maximum in user-perceived characters (grapheme clusters). Shows the counter and sets aria-invalid past the limit. Not applied as the native maxlength attribute, which counts UTF-16 code units.
+   */
   maxLength?: number;
   /** Explains why the textarea is disabled. Shown in a tooltip; requires `disabled` to be true. */
   disabledReason?: string;
@@ -79,13 +82,13 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
     const handleChange = useCallback(
       (e: React.ChangeEvent<HTMLTextAreaElement>) => {
         onChange?.(e);
-        setInternalLength(e.target.value.length);
+        setInternalLength(countGraphemes(e.target.value));
         handleAutoResize();
       },
       [onChange, handleAutoResize]
     );
 
-    const currentLength = typeof value === "string" ? value.length : internalLength;
+    const currentLength = typeof value === "string" ? countGraphemes(value) : internalLength;
     const isOver = maxLength != null && currentLength > maxLength;
     // The character counter is announced via the always-mounted polite status
     // region. The error message is handled separately by the errorProps
@@ -115,6 +118,7 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
               onChange={handleChange}
               disabled={disabled}
               readOnly={readOnly}
+              // `maxLength` is pulled out of `rest` on purpose. See the prop doc.
               {...rest}
             />
             {disabled && disabledReason && (
