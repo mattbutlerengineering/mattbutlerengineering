@@ -9,8 +9,8 @@ import baseConfig from "./playwright.config";
  * base config's `setup` project — auth.setup.ts signs the E2E user in once and
  * stores the session — so the `auth0` pages are screenshotted signed in; CI
  * holds that credential the way e2e.yml does. The API is mocked per test
- * (`mockedPage`). Baselines are Linux-only, committed from the noise-floor
- * workflow's `visual-actuals-replica-a` artifact.
+ * (`mockedPage`). Baselines are not tracked: see
+ * scripts/visual-baselines.mjs.
  *
  * Serves a `vite build` through `vite preview`, like marketing's and
  * rialto-web's visual configs: the base config's dev server can re-optimise

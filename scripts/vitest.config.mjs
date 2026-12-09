@@ -5,16 +5,9 @@ export default defineConfig({
   test: {
     globals: false,
     environment: "node",
-    // 60s, not 15s: the visual-defect-reproduction-*.test.mjs wrappers run
-    // whole-image pixel loops, and v8 coverage costs 8.3x over that shape (measured: 3859ms
-    // -> 32123ms for the same file). Slowest single test in CI is 7.63s, but a
+    // 60s, not 15s: v8 coverage slows some tests several-fold, and a
     // pnpm-lock.yaml touch cold-busts every turbo task and roughly doubles
     // durations — the mechanism that red main at #3588 and via deposits.test.ts.
-    // 1.97x headroom was not enough to survive that; this is ~7.9x.
-    // Those wrappers themselves run outside the coverage
-    // pass (see test:coverage in package.json and
-    // __tests__/scripts-coverage-exclusions.test.mjs): it adds no coverage and
-    // timed out under it on main once #5931 doubled its baselines to 99.
     testTimeout: 60000,
     // Independent static/repo-audit tests: per-file isolation is pure startup
     // overhead (#10788). CI-side A/B decides; revert if flat or worse (ledger #10180).

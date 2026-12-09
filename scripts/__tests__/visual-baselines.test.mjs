@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   BASELINE_PREFIX,
   DEFAULT_DEPTH,
+  LOOKUP_DEPTH,
   buildBaselineRefName,
   fetchBaseline,
   parseBaselineRefName,
@@ -179,6 +181,21 @@ describe("planBaselineSweep", () => {
   });
 });
 
+describe("workflows that fetch a baseline", () => {
+  it.each([
+    "apps-visual.yml",
+    "rialto-visual.yml",
+    "rialto-web-e2e.yml",
+    "visual-noise-floor.yml",
+    "rialto-visual-noise-floor.yml",
+  ])("%s fetches main at least as deep as the lookup", (file) => {
+    const yml = readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), "utf8");
+    const depths = [...yml.matchAll(/--depth=(\d+) origin main:/g)].map((m) => Number(m[1]));
+    expect(depths.length).toBeGreaterThan(0);
+    expect(Math.min(...depths)).toBeGreaterThanOrEqual(LOOKUP_DEPTH);
+  });
+});
+
 describe("publishBaseline + fetchBaseline round trip", () => {
   let root;
   const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -220,7 +237,7 @@ describe("publishBaseline + fetchBaseline round trip", () => {
 
     const target = join(root, "target");
     mkdirSync(target);
-    writeFileSync(join(target, "card.png"), "tracked-old");
+    writeFileSync(join(target, "card.png"), "stale");
     writeFileSync(join(target, "pr-added.png"), "new-in-pr");
     const fetched = fetchBaseline({
       dir: target,
@@ -230,24 +247,48 @@ describe("publishBaseline + fetchBaseline round trip", () => {
     });
 
     expect(fetched).toMatchObject({ sha: mainSha, distance: 1, count: 2 });
-    // Baseline files replace same-named tracked ones; a snapshot the PR itself
+    // Baseline files replace same-named local ones; a snapshot the PR itself
     // adds has no baseline yet and must survive, or its new test goes red.
     expect(readdirSync(target).sort()).toEqual(["button.png", "card.png", "pr-added.png"]);
     expect(readFileSync(join(target, "pr-added.png"), "utf8")).toBe("new-in-pr");
     expect(readFileSync(join(target, "card.png"), "utf8")).toBe("png-2");
   });
 
-  it("leaves the folder untouched and returns null when no baseline exists", () => {
+  it("throws when no ancestor has a baseline, and the CLI exits non-zero", () => {
     const work = join(root, "work");
     git(work, "fetch", "-q", "origin");
     const target = join(root, "target");
-    mkdirSync(target);
-    writeFileSync(join(target, "committed.png"), "keep");
 
-    expect(
+    expect(() =>
       fetchBaseline({ dir: target, suite: "rialto-web", base: "origin/main", cwd: work })
-    ).toBeNull();
-    expect(readdirSync(target)).toEqual(["committed.png"]);
+    ).toThrow(/no published baseline for rialto-web/);
+
+    const script = fileURLToPath(new URL("../visual-baselines.mjs", import.meta.url));
+    const cli = spawnSync("node", [script, "fetch", "--suite", "rialto-web", "--dir", target], {
+      cwd: work,
+      encoding: "utf8",
+    });
+    expect(cli.status).toBe(1);
+    expect(cli.stderr).toMatch(/no published baseline for rialto-web/);
+  });
+
+  it("creates the snapshot folder when the checkout has none", () => {
+    const work = join(root, "work");
+    const shots = join(root, "shots");
+    mkdirSync(shots);
+    writeFileSync(join(shots, "button.png"), "png-1");
+    publishBaseline({
+      dir: shots,
+      suite: "rialto-web",
+      sha: git(work, "rev-parse", "HEAD"),
+      cwd: work,
+    });
+    git(work, "fetch", "-q", "origin");
+
+    const target = join(root, "missing", "screenshots");
+    fetchBaseline({ dir: target, suite: "rialto-web", base: "origin/main", cwd: work });
+
+    expect(readdirSync(target)).toEqual(["button.png"]);
   });
 
   it("refuses to publish an empty folder", () => {

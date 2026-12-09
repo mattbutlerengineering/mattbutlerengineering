@@ -42,8 +42,8 @@
  * which no pixel budget absorbs. A font file with no frozen copy fails the row
  * like an unmocked API call.
  *
- * Baselines live in e2e/screenshots/ and are Linux-only: committed from the
- * noise-floor workflow's `visual-actuals-replica-a` artifact, never from macOS.
+ * Baselines are not tracked: CI captures them on main and plants them in
+ * e2e/screenshots/ on a PR (scripts/visual-baselines.mjs).
  * Run only through playwright.visual.config.ts.
  */
 import { readdirSync, readFileSync } from "node:fs";

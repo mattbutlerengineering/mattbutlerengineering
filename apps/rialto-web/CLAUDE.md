@@ -13,7 +13,7 @@ Showcase site for `@mattbutlerengineering/rialto` components. Not a production d
 pnpm test:visual
 
 # ~50 specs in apps/rialto-web/e2e/visual.spec.ts
-# Screenshots stored in apps/rialto-web/e2e/screenshots/
+# Baselines are not tracked: CI fetches them from main (scripts/visual-baselines.mjs)
 ```
 
 **Never claim a UI change works without running `pnpm test:visual` and reviewing the diff PNGs.**

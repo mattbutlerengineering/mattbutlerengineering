@@ -3,14 +3,14 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * Playwright config for Rialto visual regression tests.
  *
- * Each Storybook story is screenshotted against committed baselines
- * in src/test/visual/__screenshots__/. Pixel-diff tolerance: 1%.
+ * Each Storybook story is screenshotted against the baseline main
+ * produced (scripts/visual-baselines.mjs), planted in src/test/visual/__screenshots__/. Pixel-diff tolerance: 1%.
  *
  * Run tests:
  *   pnpm --dir packages/rialto test:visual
  *
- * Refresh baselines after intentional visual changes:
- *   pnpm --dir packages/rialto test:visual:update
+ * Baselines are not tracked, and merging an intentional change approves it.
+ * For a local before/after, run test:visual:update on the base branch first.
  */
 export default defineConfig({
   testDir: "./src/test/visual",

@@ -158,11 +158,11 @@ jobs:
         run: pnpm --dir apps/rialto-web exec playwright install --with-deps chromium
       - name: Fetch the main-derived baseline
         # PRs compare against the screenshots main itself produced at the
-        # nearest ancestor (scripts/visual-baselines.mjs), not the tracked
-        # PNGs. With no published baseline in range, the tracked PNGs stay.
+        # nearest ancestor (scripts/visual-baselines.mjs). With no
+        # published baseline in range, this step fails.
         if: github.event_name == 'pull_request'
         run: |
-          git fetch -q --no-tags --depth=50 origin main:refs/remotes/origin/main
+          git fetch -q --no-tags --depth=1000 origin main:refs/remotes/origin/main
           node scripts/visual-baselines.mjs fetch --suite rialto-web --dir apps/rialto-web/e2e/screenshots
       - name: Run visual regression tests
         # Invoke playwright directly (not the root `test:visual` script) so

@@ -50,7 +50,6 @@ const FONT_DEPENDENT = [
   { workflow: "apps-visual.yml", job: "marketing-visual", step: "Install Playwright browsers" },
   { workflow: "e2e-screenshots.yml", job: "screenshots", step: "Install Playwright browsers" },
   { workflow: "rialto-visual.yml", job: "visual", step: "Install Playwright browsers" },
-  { workflow: "visual-baseline-regen.yml", job: "regen", step: "Install Playwright browsers" },
   { workflow: "visual-noise-floor.yml", job: "capture", step: "Install Playwright browsers" },
   {
     workflow: "rialto-visual-noise-floor.yml",

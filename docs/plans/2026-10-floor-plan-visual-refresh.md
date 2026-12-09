@@ -101,7 +101,7 @@ Mockup: `05-seats.svg`. This is partly a bug fix.
 - **Canvas exception.** Canvas fills cannot use `var(--rialto-*)`; resolve at render time via `getComputedStyle` and keep light/dark keyed fallbacks plus a drift-guard test, as `apps/hospitality/CLAUDE.md` requires.
 - **Motion.** No new animation. The drag shadow stays the single transient effect and honours reduced motion via `useMotionPreset()`.
 - **i18n.** New visible strings go through `useTranslation` and all four catalogs (`pnpm check:i18n-catalogs`).
-- **Visual baselines.** Linux-runner only; regenerate with `visual-baseline-regen.yml`, never from macOS.
+- **Visual baselines.** Linux-runner only; CI captures them on `main` (`scripts/visual-baselines.mjs`); nothing to regenerate.
 
 ## 4. Child issues
 

@@ -161,6 +161,11 @@ reports/mutation-reservations/
 e2e/.auth/
 e2e/test-results/
 e2e/screenshots/
+# Visual baselines live on `visual-baselines/<suite>/<sha>` refs, never in the
+# tree (scripts/visual-baselines.mjs). A pattern with an inner slash is anchored,
+# so the line above does not cover these.
+apps/*/e2e/screenshots/
+packages/rialto/src/test/visual/__screenshots__/
 .playwright-cli/
 
 # Lighthouse CI

@@ -83,7 +83,11 @@ describe("visual-noise-floor.yml — the `app` dispatch input", () => {
     );
   });
 
-  it("differences drift against the app's own committed screenshots", () => {
+  it("differences drift against the app's main-derived baseline, fetched before measuring", () => {
+    const fetch =
+      'node scripts/visual-baselines.mjs fetch --suite "$APP" --dir "apps/$APP/e2e/screenshots"';
+    expect(WORKFLOW).toContain(fetch);
+    expect(WORKFLOW.indexOf(fetch)).toBeLessThan(WORKFLOW.indexOf("--committed"));
     expect(WORKFLOW).toMatch(/--committed "apps\/\$APP\/e2e\/screenshots"/);
   });
 });

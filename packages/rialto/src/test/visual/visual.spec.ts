@@ -2,7 +2,7 @@
  * Visual Regression Tests — Rialto Storybook Stories
  *
  * Each entry captures one story per component and compares it against a
- * committed baseline PNG in __screenshots__/. Pixel-diff tolerance: 1%.
+ * baseline PNG in __screenshots__/. Pixel-diff tolerance: 1%.
  *
  * Story IDs follow Storybook's naming convention:
  *   kebab-case(meta.title).replace("/", "-") + "--" + kebab-case(exportName)

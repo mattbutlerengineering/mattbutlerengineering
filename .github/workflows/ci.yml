@@ -1650,7 +1650,7 @@ jobs:
 
   # #9834: e2e-after-ci.yml starts E2E after a `pull_request` CI run, but a CI
   # run dispatched by `GITHUB_TOKEN` (automation PRs: changeset-release,
-  # drift-fix, revert, visual-baseline-regen, ...) fires no `workflow_run`, so
+  # drift-fix, revert, ...) fires no `workflow_run`, so
   # those PRs got no `Hospitality E2E` status (e.g. #11264). This job starts
   # E2E for every dispatched CI run instead; e2e-after-ci.yml skips them.
   # It runs only after a green CI Gate, never on main, and only for a branch
