@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
 import type { TimeSlot } from "@mbe/types";
-import { dateOptions, startTimeOptions, offeredTableIds } from "./edit-slot-options.js";
+import {
+  dateOptions,
+  offeredTableIds,
+  partySizeFlags,
+  slotPartySizes,
+  startTimeOptions,
+} from "./edit-slot-options.js";
 
 const table = (id: string) => ({ id, name: id, capacity: 4, minCovers: 1, maxCovers: 4 });
 
@@ -85,5 +91,76 @@ describe("dateOptions", () => {
       "2026-05-17",
       "2026-05-18",
     ]);
+  });
+});
+
+describe("slotPartySizes", () => {
+  const BOUNDED = [
+    { time: "2026-05-14T17:00:00.000Z", available: true, partySizes: { min: 2, max: 6 } },
+    { time: "2026-05-14T17:30:00.000Z", available: false, partySizes: { min: 1, max: 9 } },
+    { time: "2026-05-14T18:30:00.000Z", available: true },
+  ] as TimeSlot[];
+
+  it("reads the bounds of the available slot at the chosen start", () => {
+    expect(slotPartySizes(BOUNDED, "UTC", "17:00")).toEqual({ min: 2, max: 6 });
+  });
+
+  it("is null when the slot has no bounds (an older server), is unavailable or is not listed", () => {
+    expect(slotPartySizes(BOUNDED, "UTC", "18:30")).toBeNull();
+    expect(slotPartySizes(BOUNDED, "UTC", "17:30")).toBeNull();
+    expect(slotPartySizes(BOUNDED, "UTC", "19:00")).toBeNull();
+  });
+});
+
+describe("partySizeFlags", () => {
+  const seats = { name: "Table 1", minCovers: 2, capacity: 4, maxCovers: null };
+  const base = {
+    size: 3,
+    bounds: { min: 2, max: 6 },
+    table: seats,
+    own: { slot: false, table: false },
+  };
+
+  it("flags nothing inside the slot's bounds and the table's range", () => {
+    expect(partySizeFlags(base)).toEqual([]);
+  });
+
+  it("flags a size over the slot's bounds, and under them", () => {
+    expect(partySizeFlags({ ...base, size: 7 })[0]).toEqual({ kind: "slot", min: 2, max: 6 });
+    expect(partySizeFlags({ ...base, size: 1, table: null })).toEqual([
+      { kind: "slot", min: 2, max: 6 },
+    ]);
+  });
+
+  it("flags a size outside the table's covers, taking capacity when maxCovers is unset", () => {
+    expect(partySizeFlags({ ...base, bounds: null, size: 5 })).toEqual([
+      { kind: "table", name: "Table 1", min: 2, max: 4 },
+    ]);
+    expect(
+      partySizeFlags({ ...base, bounds: null, size: 5, table: { ...seats, maxCovers: 6 } })
+    ).toEqual([]);
+  });
+
+  it("flags both when both are outside", () => {
+    expect(partySizeFlags({ ...base, size: 9 }).map((flag) => flag.kind)).toEqual([
+      "slot",
+      "table",
+    ]);
+  });
+
+  it("never flags the reservation's own size on its own slot, nor on its own table", () => {
+    const both = { slot: true, table: true };
+    expect(partySizeFlags({ ...base, size: 9, own: both })).toEqual([]);
+    const slotOnly = partySizeFlags({ ...base, size: 9, own: { slot: true, table: false } });
+    expect(slotOnly.map((flag) => flag.kind)).toEqual(["table"]);
+    const tableOnly = partySizeFlags({ ...base, size: 9, own: { slot: false, table: true } });
+    expect(tableOnly.map((flag) => flag.kind)).toEqual(["slot"]);
+  });
+
+  it("flags nothing without a size, bounds or table to judge by", () => {
+    expect(partySizeFlags({ ...base, size: null })).toEqual([]);
+    expect(
+      partySizeFlags({ size: 9, bounds: null, table: null, own: { slot: false, table: false } })
+    ).toEqual([]);
   });
 });

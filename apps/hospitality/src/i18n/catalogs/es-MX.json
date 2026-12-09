@@ -1171,6 +1171,8 @@
       "assignTable": "Asignar mesa",
       "tableOption": "{{name}} (cap. {{capacity}})",
       "tableUnavailable": "{{name}} ya no está disponible a esta hora. Elige otra mesa.",
+      "partySizeOutsideSlot": "Fuera de lo que está abierto a esta hora ({{min}} a {{max}} personas). Puede que no se pueda guardar.",
+      "partySizeOutsideTable": "{{name}} admite de {{min}} a {{max}} personas. Puede que no se pueda guardar.",
       "date": "Fecha",
       "dateRequired": "Elige una fecha.",
       "startUnavailable": "Esa hora de inicio ya no está disponible en esta fecha. Elige otra hora.",
