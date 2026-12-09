@@ -47,7 +47,7 @@ const OpSchema = z.object({
   name: z.string().min(1).max(50).optional().describe("add: the name; update: the new name"),
   shape: z.enum(["rectangle", "circle", "square"]).optional(),
 });
-type Op = z.infer<typeof OpSchema>;
+export type Op = z.infer<typeof OpSchema>;
 
 interface PlanState {
   readonly plan: FloorPlan;
@@ -223,7 +223,7 @@ async function readPlan(
 
 const refused = (error: string) => ({ executed: false, proposalRejected: true, error }) as const;
 
-type ProposalToolResult =
+export type ProposalToolResult =
   | { readonly ok: true; readonly proposal: FloorPlanProposal }
   | {
       readonly executed: false;
@@ -247,41 +247,53 @@ function summaryForModel(output: ProposalToolResult) {
   };
 }
 
+export interface ProposalScope {
+  readonly venueId?: string | undefined;
+  readonly floorPlanId?: string | undefined;
+}
+
+/**
+ * Turns name-based `ops` into a checked, unsaved proposal on the open plan. The one
+ * path to a proposal: the chat tool and the image import both end here, so a proposal
+ * is previewed and applied the same way whatever produced it.
+ */
+export async function proposeFloorPlanOps(
+  log: FastifyBaseLogger,
+  api: ApiClient,
+  { venueId, floorPlanId }: ProposalScope,
+  ops: readonly Op[]
+): Promise<ProposalToolResult> {
+  if (!venueId || !floorPlanId) return refused(NO_PLAN_OPEN);
+  if (ops.length > MAX_CHAT_ROWS) return refused(TOO_MANY);
+  log.info({ venueId, floorPlanId }, `${PROPOSE_FLOOR_PLAN_TOOL} tool called`);
+  try {
+    const state = await readPlan(api, venueId, floorPlanId);
+    if (!state) return refused(NO_PLAN_OPEN);
+    const rows = buildRows(state, ops);
+    if (rows.length === 0) {
+      return { executed: false, proposalRejected: true, nothingToChange: true };
+    }
+    if (rows.length > MAX_CHAT_ROWS) return refused(TOO_MANY);
+    const { blocked } = await api.floorPlans.propose(floorPlanId, { rows, dryRun: true });
+    return { ok: true, proposal: { proposalId: randomUUID(), floorPlanId, rows, blocked } };
+  } catch (err) {
+    if (err instanceof OpError) return refused(err.message);
+    log.error({ ...failureLog(err), venueId }, `${PROPOSE_FLOOR_PLAN_TOOL} failed`);
+    return refused(refusalOf(err)?.detail ?? UNAVAILABLE);
+  }
+}
+
 export function createFloorPlanProposalTool(
   log: FastifyBaseLogger,
   api: ApiClient,
-  {
-    venueId,
-    floorPlanId,
-  }: { readonly venueId?: string | undefined; readonly floorPlanId?: string | undefined }
+  scope: ProposalScope
 ): ToolSet {
-  async function propose(ops: readonly Op[]): Promise<ProposalToolResult> {
-    if (!venueId || !floorPlanId) return refused(NO_PLAN_OPEN);
-    if (ops.length > MAX_CHAT_ROWS) return refused(TOO_MANY);
-    log.info({ venueId, floorPlanId }, `${PROPOSE_FLOOR_PLAN_TOOL} tool called`);
-    try {
-      const state = await readPlan(api, venueId, floorPlanId);
-      if (!state) return refused(NO_PLAN_OPEN);
-      const rows = buildRows(state, ops);
-      if (rows.length === 0) {
-        return { executed: false, proposalRejected: true, nothingToChange: true };
-      }
-      if (rows.length > MAX_CHAT_ROWS) return refused(TOO_MANY);
-      const { blocked } = await api.floorPlans.propose(floorPlanId, { rows, dryRun: true });
-      return { ok: true, proposal: { proposalId: randomUUID(), floorPlanId, rows, blocked } };
-    } catch (err) {
-      if (err instanceof OpError) return refused(err.message);
-      log.error({ ...failureLog(err), venueId }, `${PROPOSE_FLOOR_PLAN_TOOL} failed`);
-      return refused(refusalOf(err)?.detail ?? UNAVAILABLE);
-    }
-  }
-
   return {
     [PROPOSE_FLOOR_PLAN_TOOL]: tool({
       description:
         "Propose table changes on the floor plan the user has open: add, change (seats, name, shape) or remove tables. Saves nothing: the user reviews the proposal beside the plan and applies it there. Put every change the user wants in one call; a new call replaces the open proposal. New tables are placed for you.",
       inputSchema: z.object({ ops: z.array(OpSchema).min(1) }),
-      execute: ({ ops }) => propose(ops),
+      execute: ({ ops }) => proposeFloorPlanOps(log, api, scope, ops),
       toModelOutput: ({ output }) => ({
         type: "json",
         value: summaryForModel(output),
