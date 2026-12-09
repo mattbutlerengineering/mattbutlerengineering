@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { validateAuth0Config, fetchAuth0TokensWithRetry } from "../auth-helpers.js";
 import type { Auth0Config } from "../auth-helpers.js";
@@ -96,6 +96,15 @@ describe("validateAuth0Config", () => {
 describe("fetchAuth0TokensWithRetry", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+  });
+
+  // This file is in the node project, whose files share a worker (`nodeIsolate: false`).
+  // Vitest's non-VM worker never restores timers between files, so without this the faked
+  // clock runs on into the next file -- it hung all 8 tests of src/lib/offline-cache.test.ts,
+  // whose fake-indexeddb needs real timers and whose memoized `dbPromise` cannot recover.
+  // Pinned by src/test/no-unrestored-fake-timers.test.ts (#10009).
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("returns tokens on first successful attempt", async () => {

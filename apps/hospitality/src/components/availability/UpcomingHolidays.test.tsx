@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import { ApiClientError } from "@mbe/api-client";
@@ -139,6 +139,10 @@ describe("UpcomingHolidays", () => {
     clearDecision.mockResolvedValue(undefined);
     saveConfig.mockResolvedValue({ version: 8, changeId: "c" });
     getConfig.mockResolvedValue({ version: 9 });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   describe("collapsed", () => {

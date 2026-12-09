@@ -122,6 +122,10 @@ describe("AvailabilityPage regular-week line", () => {
     team.value = { viewerRole: "manager" };
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each(["manager", "host"] as const)("shows a %s the week as one line", (viewerRole) => {
     team.value = { viewerRole };
     renderPage();
