@@ -8,17 +8,23 @@ import { wallTimeInputValue } from "../../utils/venue-wall-time.js";
  * engine's view, so its current values are always kept selectable.
  */
 
-/** Venue-local `HH:mm` of every available slot plus `current`, in clock order; null with no slots. */
+/**
+ * Venue-local `HH:mm` of every available slot plus the reservation's own start (`currentIso`),
+ * in service-day order (sorted by instant, so a past-midnight slot comes last); null with no slots.
+ */
 export function startTimeOptions(
   slots: readonly TimeSlot[],
   timeZone: string | undefined,
-  current: string
+  currentIso: string
 ): string[] | null {
-  const offered = slots
-    .filter((slot) => slot.available)
-    .map((slot) => wallTimeInputValue(slot.time, timeZone));
+  const offered = slots.filter((slot) => slot.available).map((slot) => slot.time);
   if (offered.length === 0) return null;
-  return [...new Set([...offered, current])].sort();
+  const byValue = new Map<string, number>();
+  for (const iso of [...offered, currentIso]) {
+    const value = wallTimeInputValue(iso, timeZone);
+    if (!byValue.has(value)) byValue.set(value, Date.parse(iso));
+  }
+  return [...byValue.entries()].sort((a, b) => a[1] - b[1]).map(([value]) => value);
 }
 
 /**

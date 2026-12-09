@@ -33,5 +33,6 @@ export function useEditSlots(
     };
   }, [api, venueId, date, size]);
 
-  return slots;
+  // No valid party size means no slot-derived options, not the last size's.
+  return size < 1 ? null : slots;
 }

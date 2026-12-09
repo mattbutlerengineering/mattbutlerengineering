@@ -85,6 +85,7 @@ export function EditReservationDrawer({
   const [isLoading, setIsLoading] = useState(false);
   const [failure, setFailure] = useState<ApiErrorDescription | null>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
+  const tableFieldRef = useRef<HTMLDivElement>(null);
   const { focusAfter } = useFocusAfter();
 
   const {
@@ -117,7 +118,7 @@ export function EditReservationDrawer({
   // Start times and tables the availability engine would accept now; the reservation's own start
   // and, while the start is unchanged, its own table stay selectable. The server still decides.
   const slots = useEditSlots(venueId, serviceDate, watchedPartySize);
-  const startOptions = slots ? startTimeOptions(slots, timeZone, originalStart) : null;
+  const startOptions = slots ? startTimeOptions(slots, timeZone, reservation.startTime) : null;
   const offeredTables = slots
     ? offeredTableIds(
         slots,
@@ -163,7 +164,11 @@ export function EditReservationDrawer({
   const showChat = chat.open || chat.asideReason !== undefined;
 
   const onFormSubmit = async (data: EditReservationFormData) => {
-    if (!selectedTableId) return;
+    if (!selectedTableId) {
+      // The note beside the table may be off-screen: take the user to it.
+      tableFieldRef.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+      return;
+    }
     const parsedPartySize = parseInt(data.partySize, 10);
 
     // A past-midnight seating's calendar date is the day after its service day (ADR-029); start
@@ -304,21 +309,23 @@ export function EditReservationDrawer({
                 />
               </FilledField>
 
-              <FilledField filled={filled("tableId")} label={t("timeline.edit.assignTable")}>
-                <Select
-                  label={t("timeline.edit.assignTable")}
-                  value={selectedTableId}
-                  onChange={setTableId}
-                  disabled={isLoading}
-                  options={tableOptions}
-                  error={!!clearedTable}
-                  hint={
-                    clearedTable
-                      ? t("timeline.edit.tableUnavailable", { name: clearedTable.name })
-                      : undefined
-                  }
-                />
-              </FilledField>
+              <div ref={tableFieldRef}>
+                <FilledField filled={filled("tableId")} label={t("timeline.edit.assignTable")}>
+                  <Select
+                    label={t("timeline.edit.assignTable")}
+                    value={selectedTableId}
+                    onChange={setTableId}
+                    disabled={isLoading}
+                    options={tableOptions}
+                    error={!!clearedTable}
+                    hint={
+                      clearedTable
+                        ? t("timeline.edit.tableUnavailable", { name: clearedTable.name })
+                        : undefined
+                    }
+                  />
+                </FilledField>
+              </div>
 
               <OccasionSeatingFields
                 occasion={occasion}

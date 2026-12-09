@@ -143,4 +143,25 @@ describe("EditReservationDrawer valid-only inputs", () => {
     await waitFor(() => expect(getTimeSlots).toHaveBeenCalled());
     expect(screen.queryByRole("combobox", { name: /start time/i })).toBeNull();
   });
+
+  it("offers no slot-derived options while the party size is cleared", async () => {
+    renderDrawer();
+    await openStartTime();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.change(screen.getByLabelText(/party size/i), { target: { value: "" } });
+    await waitFor(() => expect(screen.queryByRole("combobox", { name: /start time/i })).toBeNull());
+    expect(screen.getByLabelText(/start time/i)).toBeDefined();
+  });
+
+  it("announces a cleared table and focuses it when Save is blocked", async () => {
+    renderDrawer();
+    await openStartTime();
+    fireEvent.click(screen.getByRole("option", { name: "18:30" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/no longer available at this time/i);
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("combobox", { name: /assign table/i }))
+    );
+  });
 });

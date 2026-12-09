@@ -12,19 +12,35 @@ const SLOTS: TimeSlot[] = [
 
 describe("startTimeOptions", () => {
   it("offers only available slots, in clock order", () => {
-    expect(startTimeOptions(SLOTS, "UTC", "17:00")).toEqual(["17:00", "18:30"]);
+    expect(startTimeOptions(SLOTS, "UTC", "2026-05-14T17:00:00.000Z")).toEqual(["17:00", "18:30"]);
   });
 
   it("does not offer an unavailable slot", () => {
-    expect(startTimeOptions(SLOTS, "UTC", "17:00")).not.toContain("17:30");
+    expect(startTimeOptions(SLOTS, "UTC", "2026-05-14T17:00:00.000Z")).not.toContain("17:30");
   });
 
   it("keeps the reservation's current start selectable when the engine no longer offers it", () => {
-    expect(startTimeOptions(SLOTS, "UTC", "19:00")).toEqual(["17:00", "18:30", "19:00"]);
+    expect(startTimeOptions(SLOTS, "UTC", "2026-05-14T19:00:00.000Z")).toEqual([
+      "17:00",
+      "18:30",
+      "19:00",
+    ]);
+  });
+
+  it("sorts in service-day order, so a past-midnight slot comes last", () => {
+    const late = [
+      ...SLOTS,
+      { time: "2026-05-15T01:00:00.000Z", available: true, tables: [] },
+    ] as TimeSlot[];
+    expect(startTimeOptions(late, "UTC", "2026-05-14T17:00:00.000Z")).toEqual([
+      "17:00",
+      "18:30",
+      "01:00",
+    ]);
   });
 
   it("returns null with no slots, so the form falls back to free entry", () => {
-    expect(startTimeOptions([], "UTC", "17:00")).toBeNull();
+    expect(startTimeOptions([], "UTC", "2026-05-14T17:00:00.000Z")).toBeNull();
   });
 });
 
