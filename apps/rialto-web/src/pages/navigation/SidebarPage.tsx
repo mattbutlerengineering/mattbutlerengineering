@@ -12,8 +12,8 @@ export function SidebarPage() {
       name="Sidebar"
       description="Vertical app navigation with header, search, and collapsible sections. The Sidebar component in this showcase is itself a Rialto Sidebar — this page documents its API."
     >
-      {/* ── Live Example ──────────────────────────────────────────── */}
-      <Section title="Live Demo">
+      {/* ── In This Showcase ──────────────────────────────────────────────────────────────────────────────── */}
+      <Section title="In This Showcase">
         <Text variant="caption" color="secondary">
           The sidebar on the left of this showcase is a live Rialto Sidebar instance. It
           demonstrates: section grouping, active item highlighting, keyboard navigation, and
