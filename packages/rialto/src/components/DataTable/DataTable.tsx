@@ -13,6 +13,9 @@ import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useOverflowingX } from "../Table/useOverflowingX";
 
 /* ── Types ───────────────────────────────────── */
+/**
+ * Which way a `DataTable` column is sorted: ascending or descending.
+ */
 export type SortDirection = "asc" | "desc";
 type Alignment = "left" | "center" | "right";
 type SelectionMode = "single" | "multiple";

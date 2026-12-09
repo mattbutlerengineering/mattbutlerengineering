@@ -266,6 +266,7 @@ interface RadioGroupOption {
  * Groups `Radio` children into a single controlled selection. Renders a `<fieldset>` with
  * `role="radiogroup"` and injects `name`, `checked`, and change handling into each child.
  *
+ * Not for: more than about six options (use Select) or several answers (use Checkbox).
  * @example
  * <RadioGroup label="Size" name="size" value={size} onChange={setSize}>
  *   <Radio label="Small" value="sm" />
@@ -275,6 +276,7 @@ interface RadioGroupOption {
  * @keyboard Arrow keys - Move and select within the group
  * @keyboard Space - Selects the focused radio
  * @keyboard focus - The group is one tab stop
+ * @invalid `options` with `children`: `children` wins and `options` is ignored.
  */
 export interface RadioGroupProps {
   label?: string;

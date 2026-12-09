@@ -12,12 +12,14 @@ import styles from "./Banner.module.css";
  *
  * Unlike Alert (inline), Banner spans the full content width and is intended for one-per-page messaging.
  *
+ * Not for: a message about one section or form (use Alert).
  * @example
  * <Banner variant="warning" dismissible action={<Button size="sm">Update</Button>}>
  *   A new version is available. Please update to continue.
  * </Banner>
  * @keyboard Enter / Space - Dismisses, on the dismiss button of a dismissible banner
  * @keyboard focus - After dismissing, moves to the next focusable control, else the previous one
+ * @invalid `onDismiss` without `dismissible`: there is no dismiss button, so it never runs.
  */
 export interface BannerProps extends HTMLAttributes<HTMLDivElement> {
   /** Visual and semantic variant */

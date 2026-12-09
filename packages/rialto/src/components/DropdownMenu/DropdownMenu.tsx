@@ -65,6 +65,7 @@ type MenuEntry = MenuItemDef | MenuDividerDef | MenuLabelDef;
  * operate the open menu),
  * item icons, shortcut hints, dividers, section labels, and destructive items.
  *
+ * Not for: picking a form value (use Select) or right-click actions (use ContextMenu).
  * @example
  * <DropdownMenu
  *   trigger={<Button>Actions</Button>}

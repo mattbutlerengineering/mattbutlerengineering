@@ -38,6 +38,7 @@ export interface ComboboxOption {
  * selection with removable chips, plus async loading and empty states that are
  * announced through a polite live region.
  *
+ * Not for: free text that need not match an option (use Autocomplete).
  * @example Single select
  * <Combobox label="Fruit" options={fruits} value={value} onChange={setValue} />
  *
@@ -56,6 +57,8 @@ export interface ComboboxOption {
  * @keyboard Backspace - With multiple and an empty query, removes the last selection
  * @keyboard Tab - Closes the list and moves on
  * @keyboard focus - Stays on the text field
+ * @invalid `value` or `onChange` with `multiple`: ignored; use `values` and `onValuesChange`.
+ * @invalid `values` or `onValuesChange` without `multiple`: ignored; use `value` and `onChange`.
  */
 export interface ComboboxProps {
   options: ComboboxOption[];

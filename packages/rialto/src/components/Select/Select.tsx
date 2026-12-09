@@ -38,6 +38,7 @@ export interface SelectOption {
  * for a visually-hidden name, `aria-label`/`aria-labelledby`. A lint rule
  * (`mbe-local/require-accessible-field-label`) enforces this at CI time.
  *
+ * Not for: long lists that need typing to filter (use Combobox).
  * @example
  * <Select
  *   label="Country"
@@ -53,6 +54,7 @@ export interface SelectOption {
  * @keyboard Escape - Closes the list
  * @keyboard Tab - Closes the list and moves on
  * @keyboard Printable characters - Jump to the matching option
+ * @invalid `disabledReason` without `disabled`: it is ignored.
  */
 export interface SelectProps {
   options: SelectOption[];

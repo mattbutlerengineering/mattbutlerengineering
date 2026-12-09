@@ -272,6 +272,8 @@ export interface ComponentMetadata {
   keyboard?: KeyBinding[];
   /** Where focus goes, from the `@keyboard focus - …` tag. */
   focus?: string;
+  /** Prop combinations that do not work, from `@invalid` tags. */
+  invalidCombinations?: string[];
 }
 
 /* ── TS Compiler helpers ──────────────────────────────── */
@@ -568,6 +570,10 @@ function extractComponents(
       docSymbols.flatMap((symbol) => tagTexts(symbol, checker, "keyboard"))
     );
 
+    const invalidCombinations = docSymbols
+      .flatMap((symbol) => tagTexts(symbol, checker, "invalid"))
+      .map((text) => text.replace(/\s+/g, " "));
+
     // Character limits: catalog charLimits (flat, per real prop) merged with the
     // static residue (nested + slot + non-cataloged). Catalog wins on a prop
     // conflict; the merged list is byte-sorted by prop for stable artifacts.
@@ -592,6 +598,7 @@ function extractComponents(
       slots,
       characterLimits: compLimits,
       ...keyboardDocs,
+      ...(invalidCombinations.length > 0 ? { invalidCombinations } : {}),
     });
   }
 

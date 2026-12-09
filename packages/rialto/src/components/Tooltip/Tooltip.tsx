@@ -22,6 +22,7 @@ import styles from "./Tooltip.module.css";
  * A lightweight hover/focus tooltip for displaying short informational text.
  * Appears after a configurable delay and disappears immediately on mouse leave or blur.
  *
+ * Not for: links or controls (use Popover) or a rich preview (use HoverCard).
  * @example
  * <Tooltip content="Copy to clipboard" placement="top">
  *   <IconButton icon={<CopyIcon />} />

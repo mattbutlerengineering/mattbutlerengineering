@@ -26,6 +26,7 @@ type Placement = "top" | "bottom";
  * Unlike Tooltip, HoverCard is intended for richer content (images, metadata, links)
  * and remains open while the pointer is inside the card itself.
  *
+ * Not for: anything touch users must reach (use Popover) or a short label (use Tooltip).
  * @example
  * <HoverCard content={<UserProfilePreview user={user} />} placement="bottom">
  *   <a href={`/users/${user.id}`}>{user.name}</a>

@@ -36,6 +36,7 @@ export interface Segment {
  * `role="radiogroup"` rather than the outer wrapper — a name on the wrapper
  * leaves the radiogroup itself unnamed, which axe does not flag.
  *
+ * Not for: switching content panels (use Tabs) or many options (use Select).
  * @example
  * <SegmentedControl
  *   segments={[{ id: "day", label: "Day" }, { id: "week", label: "Week" }]}

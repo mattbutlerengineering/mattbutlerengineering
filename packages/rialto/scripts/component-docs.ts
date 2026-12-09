@@ -4,6 +4,7 @@
  *  - `@default <value>` on a prop
  *  - `@keyboard <key> - <action>` on a component or its Props type, one binding
  *    per tag; the reserved key `focus` says where focus goes instead
+ *  - `@invalid <sentence>`, one prop combination that does not work per tag
  */
 
 import * as ts from "typescript";

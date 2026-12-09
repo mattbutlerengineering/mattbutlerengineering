@@ -62,6 +62,7 @@ export type ContextMenuEntry = ContextMenuItemDef | ContextMenuDividerDef | Cont
  * `onKeyDown`, `onContextMenu`, and `className` (DOM nodes and Card do).
  * Automatically adjusts position to stay within viewport boundaries.
  *
+ * Not for: the only way to reach an action (also offer a button or DropdownMenu).
  * @example
  * <ContextMenu items={[
  *   { id: "copy", label: "Copy", shortcut: "Ctrl+C", onSelect: handleCopy },

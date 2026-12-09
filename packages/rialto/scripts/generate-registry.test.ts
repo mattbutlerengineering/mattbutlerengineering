@@ -125,6 +125,13 @@ describe("buildRegistry: defaults, allowed values and keyboard", () => {
     expect(component("Panel").focus).toBe("Moves to the first control on open");
   });
 
+  it("emits @invalid tags as invalidCombinations, omitted without them", () => {
+    expect(component("Panel").invalidCombinations).toEqual([
+      "`open={false}` with `level={3}`: nothing renders.",
+    ]);
+    expect(component("Rule")).not.toHaveProperty("invalidCombinations");
+  });
+
   it("reads @keyboard from the component itself, and omits both fields without tags", () => {
     expect(component("Chip").keyboard).toEqual([{ key: "Enter", action: "Selects the chip" }]);
     expect(component("Chip")).not.toHaveProperty("focus");

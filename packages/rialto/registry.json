@@ -80,7 +80,7 @@
     },
     {
       "name": "Alert",
-      "description": "Props for the Alert component, an inline feedback message used to communicate\ncontextual information, success confirmations, warnings, or errors within a page flow.\n\nDismissible alerts animate out and call `onDismiss` after the exit transition completes.",
+      "description": "Props for the Alert component, an inline feedback message used to communicate\ncontextual information, success confirmations, warnings, or errors within a page flow.\n\nDismissible alerts animate out and call `onDismiss` after the exit transition completes.\n\nNot for: a page-wide notice (use Banner) or a passing confirmation (use ToastProvider).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -143,7 +143,10 @@
           "action": "Dismisses, on the dismiss button of a dismissible alert"
         }
       ],
-      "focus": "After dismissing, moves to the next focusable control, else the previous one"
+      "focus": "After dismissing, moves to the next focusable control, else the previous one",
+      "invalidCombinations": [
+        "`onDismiss` without `dismissible`: there is no dismiss button, so it never runs."
+      ]
     },
     {
       "name": "AnimatedTag",
@@ -273,7 +276,7 @@
     },
     {
       "name": "Autocomplete",
-      "description": "A text field that suggests matches while typing and also accepts free text.",
+      "description": "A text field that suggests matches while typing and also accepts free text.\n\nNot for: values that must come from the list (use Combobox or Select).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -359,10 +362,14 @@
           "action": "Closes the suggestions and moves on"
         }
       ],
-      "focus": "Stays on the text field; the highlight is announced through it"
+      "focus": "Stays on the text field; the highlight is announced through it",
+      "invalidCombinations": [
+        "`showOptional` with `required`: only the required mark shows."
+      ]
     },
     {
       "name": "AutocompleteOption",
+      "description": "One suggestion offered by `Autocomplete`: a stored value and its label.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -515,7 +522,7 @@
     },
     {
       "name": "Banner",
-      "description": "Props for the Banner component, a full-width page-level message displayed at the top\nof a view to communicate system status, feature announcements, or critical warnings.\n\nUnlike Alert (inline), Banner spans the full content width and is intended for one-per-page messaging.",
+      "description": "Props for the Banner component, a full-width page-level message displayed at the top\nof a view to communicate system status, feature announcements, or critical warnings.\n\nUnlike Alert (inline), Banner spans the full content width and is intended for one-per-page messaging.\n\nNot for: a message about one section or form (use Alert).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -558,7 +565,10 @@
           "action": "Dismisses, on the dismiss button of a dismissible banner"
         }
       ],
-      "focus": "After dismissing, moves to the next focusable control, else the previous one"
+      "focus": "After dismissing, moves to the next focusable control, else the previous one",
+      "invalidCombinations": [
+        "`onDismiss` without `dismissible`: there is no dismiss button, so it never runs."
+      ]
     },
     {
       "name": "BarChart",
@@ -589,6 +599,7 @@
     },
     {
       "name": "BarChartDatum",
+      "description": "One bar of a `BarChart`: the label it sits under and the value it shows.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -939,6 +950,7 @@
     },
     {
       "name": "ChalkboardItem",
+      "description": "One line on a `Chalkboard` menu board, such as a dish and its price.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -970,6 +982,7 @@
     },
     {
       "name": "ChalkboardSection",
+      "description": "A titled group of `ChalkboardItem` lines on a `Chalkboard`.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -999,24 +1012,28 @@
     },
     {
       "name": "CharsetName",
+      "description": "Names the character set a `SplitFlap` tile can flip through.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "ChatMessage",
+      "description": "One turn of a `ChatPanel` conversation, from the user or the assistant.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "ChatMessageElement",
+      "description": "One generated UI element inside a chat message: a type, props and children.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "ChatPanel",
+      "description": "An assistant chat with streamed replies, proposals to confirm and result cards.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -1291,7 +1308,7 @@
     },
     {
       "name": "Combobox",
-      "description": "Combobox — an editable, filterable listbox built on the shared `useCombobox`\nstate machine. Supports single selection (Autocomplete-style) and multiple\nselection with removable chips, plus async loading and empty states that are\nannounced through a polite live region.",
+      "description": "Combobox — an editable, filterable listbox built on the shared `useCombobox`\nstate machine. Supports single selection (Autocomplete-style) and multiple\nselection with removable chips, plus async loading and empty states that are\nannounced through a polite live region.\n\nNot for: free text that need not match an option (use Autocomplete).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -1446,7 +1463,11 @@
           "action": "Closes the list and moves on"
         }
       ],
-      "focus": "Stays on the text field"
+      "focus": "Stays on the text field",
+      "invalidCombinations": [
+        "`value` or `onChange` with `multiple`: ignored; use `values` and `onValuesChange`.",
+        "`values` or `onValuesChange` without `multiple`: ignored; use `value` and `onChange`."
+      ]
     },
     {
       "name": "ComboboxOption",
@@ -1534,13 +1555,14 @@
     },
     {
       "name": "ComponentRegistry",
+      "description": "Maps the element types an assistant may render in `ChatPanel` to components.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "ConfirmDialog",
-      "description": "A purpose-built confirmation dialog with confirm/cancel actions and an icon.\nWhen `variant` is `\"destructive\"`, the cancel button receives initial focus\nto prevent accidental confirmations, and the panel is `role=\"alertdialog\"`.\nThe default variant is a plain `role=\"dialog\"`.",
+      "description": "A purpose-built confirmation dialog with confirm/cancel actions and an icon.\nWhen `variant` is `\"destructive\"`, the cancel button receives initial focus\nto prevent accidental confirmations, and the panel is `role=\"alertdialog\"`.\nThe default variant is a plain `role=\"dialog\"`.\n\nNot for: forms or more than two choices (use Dialog).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -1643,7 +1665,7 @@
     },
     {
       "name": "ContextMenu",
-      "description": "A context menu that opens at the pointer on right-click, or on the focused\ntarget with Shift+F10 or the Context Menu key. A target that is not already\nfocusable is placed in the tab order. The child must forward `tabIndex`,\n`onKeyDown`, `onContextMenu`, and `className` (DOM nodes and Card do).\nAutomatically adjusts position to stay within viewport boundaries.",
+      "description": "A context menu that opens at the pointer on right-click, or on the focused\ntarget with Shift+F10 or the Context Menu key. A target that is not already\nfocusable is placed in the tab order. The child must forward `tabIndex`,\n`onKeyDown`, `onContextMenu`, and `className` (DOM nodes and Card do).\nAutomatically adjusts position to stay within viewport boundaries.\n\nNot for: the only way to reach an action (also offer a button or DropdownMenu).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -2260,7 +2282,7 @@
     },
     {
       "name": "Dialog",
-      "description": "A modal dialog that renders centered over a backdrop overlay.\nTraps focus inside the panel while open and closes on Escape or backdrop click.",
+      "description": "A modal dialog that renders centered over a backdrop overlay.\nTraps focus inside the panel while open and closes on Escape or backdrop click.\n\nNot for: a yes or no question (use ConfirmDialog) or a long side task (use Drawer).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -2338,7 +2360,7 @@
     },
     {
       "name": "DisabledTooltip",
-      "description": "Wraps a disabled control and says why it is disabled in a tooltip.",
+      "description": "Wraps a disabled control and says why it is disabled in a tooltip.\n\nNot for: hints on enabled controls (use Tooltip).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -2360,6 +2382,9 @@
           "prop": "disabledReason",
           "max": 120
         }
+      ],
+      "invalidCombinations": [
+        "`disabledReason` without `disabled`: no tooltip is shown."
       ]
     },
     {
@@ -2416,13 +2441,14 @@
     },
     {
       "name": "DomainContextSchema",
+      "description": "Describes one domain object to the assistant: name, purpose and fields.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "Drawer",
-      "description": "A slide-out panel that enters from an edge of the viewport over a backdrop.\nUse for secondary content, forms, or detail views that should not fully replace the page.\nLocks body scroll while open and closes on Escape or backdrop click.",
+      "description": "A slide-out panel that enters from an edge of the viewport over a backdrop.\nUse for secondary content, forms, or detail views that should not fully replace the page.\nLocks body scroll while open and closes on Escape or backdrop click.\n\nNot for: a short decision that must interrupt (use Dialog or ConfirmDialog).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -2502,7 +2528,7 @@
     },
     {
       "name": "DropdownMenu",
-      "description": "A click-triggered dropdown menu for presenting a list of actions.\nSupports keyboard navigation (ArrowDown, Enter, and Space open from the\ntrigger onto the first enabled item; arrows, Home/End, Enter, and Escape\noperate the open menu),\nitem icons, shortcut hints, dividers, section labels, and destructive items.",
+      "description": "A click-triggered dropdown menu for presenting a list of actions.\nSupports keyboard navigation (ArrowDown, Enter, and Space open from the\ntrigger onto the first enabled item; arrows, Home/End, Enter, and Escape\noperate the open menu),\nitem icons, shortcut hints, dividers, section labels, and destructive items.\n\nNot for: picking a form value (use Select) or right-click actions (use ContextMenu).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -2855,6 +2881,7 @@
     },
     {
       "name": "FeedbackKind",
+      "description": "What a piece of feedback is: a bug, an idea or something else.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -3066,6 +3093,7 @@
     },
     {
       "name": "FlipDotAnimationMode",
+      "description": "How `useFlipDotAnimation` animates: typewriter, scroll, blink or frames.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -3127,12 +3155,14 @@
     },
     {
       "name": "FooterColumn",
+      "description": "A titled column of links in the `Footer` component.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "FooterLink",
+      "description": "One link in a `Footer` column or its bottom row: label and href.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -3462,12 +3492,14 @@
     },
     {
       "name": "HeadingLevel",
+      "description": "Semantic heading level, 1 to 6, that picks the `h1` to `h6` tag.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "HeadingSize",
+      "description": "Visual size of a `Heading`, 1 to 6, independent of its semantic level.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -3530,7 +3562,7 @@
     },
     {
       "name": "HoverCard",
-      "description": "A rich hover preview card that appears when the user hovers or focuses the trigger.\nUnlike Tooltip, HoverCard is intended for richer content (images, metadata, links)\nand remains open while the pointer is inside the card itself.",
+      "description": "A rich hover preview card that appears when the user hovers or focuses the trigger.\nUnlike Tooltip, HoverCard is intended for richer content (images, metadata, links)\nand remains open while the pointer is inside the card itself.\n\nNot for: anything touch users must reach (use Popover) or a short label (use Tooltip).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -3917,7 +3949,7 @@
     },
     {
       "name": "Listbox",
-      "description": "Always-visible listbox (WAI-ARIA APG Listbox). One Tab stop; focus stays on the\nlistbox and `aria-activedescendant` tracks the active option. Single selection\nfollows focus; `multiple` adds Space, Shift+Arrow and Ctrl/Cmd+A.",
+      "description": "Always-visible listbox (WAI-ARIA APG Listbox). One Tab stop; focus stays on the\nlistbox and `aria-activedescendant` tracks the active option. Single selection\nfollows focus; `multiple` adds Space, Shift+Arrow and Ctrl/Cmd+A.\n\nNot for: a compact form field (use Select or Combobox).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -3980,10 +4012,14 @@
           "action": "Jump to the matching option"
         }
       ],
-      "focus": "The list is one tab stop"
+      "focus": "The list is one tab stop",
+      "invalidCombinations": [
+        "`defaultValue` with `value`: `value` wins."
+      ]
     },
     {
       "name": "ListboxOption",
+      "description": "One option in a `Listbox`: a stored value, its label and a disabled flag.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -4218,6 +4254,7 @@
     },
     {
       "name": "MotionPreset",
+      "description": "The transitions `useMotionPreset()` returns, already reduced-motion aware.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -4855,6 +4892,7 @@
     },
     {
       "name": "PendingAction",
+      "description": "A write the assistant proposed that waits for the user to confirm it.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -4978,7 +5016,7 @@
     },
     {
       "name": "Popover",
-      "description": "A click-triggered floating panel positioned relative to its trigger element.\nUse for interactive content like forms, filters, or rich controls that need\nto stay anchored to a specific UI element. Closes on outside click or Escape.",
+      "description": "A click-triggered floating panel positioned relative to its trigger element.\nUse for interactive content like forms, filters, or rich controls that need\nto stay anchored to a specific UI element. Closes on outside click or Escape.\n\nNot for: a list of actions (use DropdownMenu) or a plain text hint (use Tooltip).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -5052,7 +5090,10 @@
           "action": "Cycles within the panel"
         }
       ],
-      "focus": "Moves into the panel on open, returns to the trigger on close"
+      "focus": "Moves into the panel on open, returns to the trigger on close",
+      "invalidCombinations": [
+        "`open` without `onOpenChange`: the panel cannot be closed or toggled."
+      ]
     },
     {
       "name": "Progress",
@@ -5264,7 +5305,7 @@
     },
     {
       "name": "RadioGroup",
-      "description": "Groups `Radio` children into a single controlled selection. Renders a `<fieldset>` with\n`role=\"radiogroup\"` and injects `name`, `checked`, and change handling into each child.",
+      "description": "Groups `Radio` children into a single controlled selection. Renders a `<fieldset>` with\n`role=\"radiogroup\"` and injects `name`, `checked`, and change handling into each child.\n\nNot for: more than about six options (use Select) or several answers (use Checkbox).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -5348,7 +5389,10 @@
           "action": "Selects the focused radio"
         }
       ],
-      "focus": "The group is one tab stop"
+      "focus": "The group is one tab stop",
+      "invalidCombinations": [
+        "`options` with `children`: `children` wins and `options` is ignored."
+      ]
     },
     {
       "name": "ReservationList",
@@ -5367,7 +5411,7 @@
     },
     {
       "name": "ReservationListRow",
-      "description": "One booking row in a `ReservationList`.",
+      "description": "One booking row in a `ReservationList`: time, guest, party size and status.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -5408,6 +5452,7 @@
     },
     {
       "name": "RialtoLocale",
+      "description": "The locale tag and message dictionary Rialto components read from context.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -5528,7 +5573,7 @@
     },
     {
       "name": "SegmentedControl",
-      "description": "Pill-style toggle for switching between a small set of mutually exclusive options.\nA spring-animated indicator slides behind the active segment. Implements `role=\"radiogroup\"`.\n\n`aria-label` / `aria-labelledby` are routed to the inner element carrying\n`role=\"radiogroup\"` rather than the outer wrapper — a name on the wrapper\nleaves the radiogroup itself unnamed, which axe does not flag.",
+      "description": "Pill-style toggle for switching between a small set of mutually exclusive options.\nA spring-animated indicator slides behind the active segment. Implements `role=\"radiogroup\"`.\n\n`aria-label` / `aria-labelledby` are routed to the inner element carrying\n`role=\"radiogroup\"` rather than the outer wrapper — a name on the wrapper\nleaves the radiogroup itself unnamed, which axe does not flag.\n\nNot for: switching content panels (use Tabs) or many options (use Select).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -5582,7 +5627,7 @@
     },
     {
       "name": "Select",
-      "description": "Custom dropdown select with keyboard navigation, animated open/close, and option highlighting.\nRenders a combobox trigger button and an animated listbox — not a native `<select>`.\n\nRequires an accessible name: pass `label` (renders a visible `<label>`) or,\nfor a visually-hidden name, `aria-label`/`aria-labelledby`. A lint rule\n(`mbe-local/require-accessible-field-label`) enforces this at CI time.",
+      "description": "Custom dropdown select with keyboard navigation, animated open/close, and option highlighting.\nRenders a combobox trigger button and an animated listbox — not a native `<select>`.\n\nRequires an accessible name: pass `label` (renders a visible `<label>`) or,\nfor a visually-hidden name, `aria-label`/`aria-labelledby`. A lint rule\n(`mbe-local/require-accessible-field-label`) enforces this at CI time.\n\nNot for: long lists that need typing to filter (use Combobox).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -5701,6 +5746,9 @@
           "key": "Printable characters",
           "action": "Jump to the matching option"
         }
+      ],
+      "invalidCombinations": [
+        "`disabledReason` without `disabled`: it is ignored."
       ]
     },
     {
@@ -5958,6 +6006,7 @@
     },
     {
       "name": "SortDirection",
+      "description": "Which way a `DataTable` column is sorted: ascending or descending.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -6175,6 +6224,7 @@
     },
     {
       "name": "StaggerDirection",
+      "description": "The order in which `FlipDot` discs flip across the board.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -6719,6 +6769,7 @@
     },
     {
       "name": "TapeChart",
+      "description": "A room-by-day reservation chart for browsing, selecting and moving stays.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -6887,30 +6938,35 @@
     },
     {
       "name": "TapeChartDensity",
+      "description": "Row density of a `TapeChart`: compact or comfortable.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartFormattedParts",
+      "description": "Pre-formatted strings for one `TapeChart` bar, handed to its renderers.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartLayout",
+      "description": "The computed `TapeChart` layout: bars per room, lanes and daily counts.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartMovePayload",
+      "description": "Where a reservation was moved to: its id, new room and new dates.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartOverlapKind",
+      "description": "Whether overlapping `TapeChart` bars are a conflict or a shared room.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -6924,36 +6980,42 @@
     },
     {
       "name": "TapeChartReservation",
+      "description": "One stay drawn on a `TapeChart`: guest, room, dates and status.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartRoom",
+      "description": "One room row of a `TapeChart`: its id, name and housekeeping status.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartRoomStatus",
+      "description": "Housekeeping state of a `TapeChart` room, such as ready or dirty.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartStatus",
+      "description": "Booking state of a `TapeChart` reservation, from tentative to no-show.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartStrings",
+      "description": "Overrides for the words a `TapeChart` renders on its own.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartViewMode",
+      "description": "Whether a `TapeChart` shows its room grid or a list.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -7103,6 +7165,7 @@
     },
     {
       "name": "TextToMatrixOptions",
+      "description": "Layout options for turning text into a `FlipDot` boolean matrix.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -7333,7 +7396,7 @@
     },
     {
       "name": "ToastProvider",
-      "description": "Hosts toast notifications; wrap the app once and raise them with `useToast()`.",
+      "description": "Hosts toast notifications; wrap the app once and raise them with `useToast()`.\n\nNot for: messages that must stay or be acted on (use Alert, Banner or Dialog).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": [],
@@ -7445,7 +7508,7 @@
     },
     {
       "name": "Tooltip",
-      "description": "A lightweight hover/focus tooltip for displaying short informational text.\nAppears after a configurable delay and disappears immediately on mouse leave or blur.",
+      "description": "A lightweight hover/focus tooltip for displaying short informational text.\nAppears after a configurable delay and disappears immediately on mouse leave or blur.\n\nNot for: links or controls (use Popover) or a rich preview (use HoverCard).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -7598,24 +7661,28 @@
     },
     {
       "name": "UIEnvironment",
+      "description": "The device, vibe and theme that `useUIEnvironment()` reports.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "UseChatStreamReturn",
+      "description": "State and actions returned by the `useChatStream` hook.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "UseFlipDotAnimationOptions",
+      "description": "Options for the `useFlipDotAnimation` hook: mode, text and timing.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "UseFlipDotAnimationReturn",
+      "description": "The matrix and playback controls from `useFlipDotAnimation`.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -7629,6 +7696,7 @@
     },
     {
       "name": "VibeOverrides",
+      "description": "Token values a consumer sets to override the active vibe.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []

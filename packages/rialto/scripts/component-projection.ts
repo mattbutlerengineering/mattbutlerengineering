@@ -49,6 +49,7 @@ export interface ProjectedComponent {
   characterLimits?: CharacterLimitInfo[];
   keyboard?: KeyBinding[];
   focus?: string;
+  invalidCombinations?: string[];
 }
 
 /**
@@ -92,6 +93,9 @@ export function projectComponents(
     }
     if (comp.keyboard !== undefined) entry.keyboard = comp.keyboard;
     if (comp.focus !== undefined) entry.focus = comp.focus;
+    if (comp.invalidCombinations !== undefined) {
+      entry.invalidCombinations = comp.invalidCombinations;
+    }
 
     return entry;
   });

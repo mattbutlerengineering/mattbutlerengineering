@@ -7,6 +7,9 @@ import { SegmentedControl } from "../SegmentedControl/SegmentedControl";
 import { Text } from "../Text/Text";
 import styles from "./FeedbackDialog.module.css";
 
+/**
+ * What a piece of feedback is: a bug, an idea or something else.
+ */
 export type FeedbackKind = "bug" | "idea" | "other";
 
 const FEEDBACK_MESSAGE_MIN = 10;

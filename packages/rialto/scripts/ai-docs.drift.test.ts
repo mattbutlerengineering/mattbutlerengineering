@@ -72,6 +72,34 @@ const NON_INTERACTIVE = new Set([
   "WatchLoader",
 ]);
 
+const MIN_DESCRIPTION = 40;
+
+/** Families an agent confuses: each member names the better choice. */
+const LOOK_ALIKES = [
+  // dialogs
+  "Dialog",
+  "ConfirmDialog",
+  "Drawer",
+  // popovers and tooltips
+  "Popover",
+  "Tooltip",
+  "HoverCard",
+  "DisabledTooltip",
+  "DropdownMenu",
+  "ContextMenu",
+  // alerts and toasts
+  "Alert",
+  "Banner",
+  "ToastProvider",
+  // selects
+  "Select",
+  "Combobox",
+  "Autocomplete",
+  "Listbox",
+  "SegmentedControl",
+  "RadioGroup",
+];
+
 function read(file: string): string {
   return fs.readFileSync(path.join(RIALTO_ROOT, file), "utf-8");
 }
@@ -158,6 +186,18 @@ describe("component directories", () => {
 
   it("each have a registry entry with a description", () => {
     expect(componentDirs.filter((dir) => !inDirectory(dir).some((c) => c.description))).toEqual([]);
+  });
+
+  it("give every registry entry more than a stub description", () => {
+    const thin = components.filter((c) => (c.description ?? "").length < MIN_DESCRIPTION);
+    expect(thin.map((c) => c.name)).toEqual([]);
+  });
+
+  it("say what the look-alikes are not for", () => {
+    const silent = LOOK_ALIKES.filter(
+      (name) => !components.find((c) => c.name === name)?.description?.includes("Not for")
+    );
+    expect(silent).toEqual([]);
   });
 
   it("document their keys when interactive", () => {

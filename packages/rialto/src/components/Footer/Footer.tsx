@@ -5,11 +5,17 @@ import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
 /* ── Types ───────────────────────────────────── */
 
+/**
+ * One link in a `Footer` column or its bottom row: label and href.
+ */
 export interface FooterLink {
   label: string;
   href: string;
 }
 
+/**
+ * A titled column of links in the `Footer` component.
+ */
 export interface FooterColumn {
   title: string;
   links: FooterLink[];

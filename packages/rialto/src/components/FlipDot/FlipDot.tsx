@@ -8,6 +8,9 @@ import styles from "./FlipDot.module.css";
 
 // ── Types ─────────────────────────────────────
 
+/**
+ * The order in which `FlipDot` discs flip across the board.
+ */
 export type StaggerDirection = "left-to-right" | "top-to-bottom" | "center-out" | "random";
 
 /** A mechanical flip-dot display that shows a boolean matrix as flipping discs. */

@@ -7,6 +7,7 @@ export type PanelLevel = 3 | 1 | 2;
  * @keyboard Escape - Closes the panel
  * @keyboard Tab / Shift+Tab - Cycles focus inside the panel
  * @keyboard focus - Moves to the first control on open
+ * @invalid `open={false}` with `level={3}`: nothing renders.
  */
 export interface PanelProps {
   /** Visual tone. @default "quiet" */

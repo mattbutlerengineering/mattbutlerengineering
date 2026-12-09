@@ -46,6 +46,7 @@ function ConfirmIcon({ variant }: { variant: "default" | "destructive" }) {
  * to prevent accidental confirmations, and the panel is `role="alertdialog"`.
  * The default variant is a plain `role="dialog"`.
  *
+ * Not for: forms or more than two choices (use Dialog).
  * @example
  * <ConfirmDialog
  *   open={showConfirm}

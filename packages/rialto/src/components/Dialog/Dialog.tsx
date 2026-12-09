@@ -24,6 +24,7 @@ import styles from "./Dialog.module.css";
  * A modal dialog that renders centered over a backdrop overlay.
  * Traps focus inside the panel while open and closes on Escape or backdrop click.
  *
+ * Not for: a yes or no question (use ConfirmDialog) or a long side task (use Drawer).
  * @example
  * <Dialog open={showDialog} onClose={() => setShowDialog(false)} title="Edit profile">
  *   <p>Dialog body content here.</p>

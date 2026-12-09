@@ -33,6 +33,7 @@ type Placement = "top" | "bottom" | "left" | "right";
  * Use for interactive content like forms, filters, or rich controls that need
  * to stay anchored to a specific UI element. Closes on outside click or Escape.
  *
+ * Not for: a list of actions (use DropdownMenu) or a plain text hint (use Tooltip).
  * @example
  * <Popover trigger={<Button>Options</Button>} placement="bottom" title="Filter">
  *   <p>Popover content here</p>
@@ -41,6 +42,7 @@ type Placement = "top" | "bottom" | "left" | "right";
  * @keyboard Escape - Closes the panel
  * @keyboard Tab / Shift+Tab - Cycles within the panel
  * @keyboard focus - Moves into the panel on open, returns to the trigger on close
+ * @invalid `open` without `onOpenChange`: the panel cannot be closed or toggled.
  */
 export interface PopoverProps {
   /** The trigger element — click opens the popover */

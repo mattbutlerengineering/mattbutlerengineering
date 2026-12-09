@@ -19,6 +19,9 @@ import { DialogLayerContext } from "../Dialog/DialogLayerContext";
 import styles from "./Autocomplete.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 
+/**
+ * One suggestion offered by `Autocomplete`: a stored value and its label.
+ */
 export interface AutocompleteOption {
   value: string;
   label: string;
@@ -26,11 +29,14 @@ export interface AutocompleteOption {
 
 /**
  * A text field that suggests matches while typing and also accepts free text.
+ *
+ * Not for: values that must come from the list (use Combobox or Select).
  * @keyboard ArrowDown / ArrowUp - Opens the suggestions, then moves through them, wrapping
  * @keyboard Enter - Picks the highlighted suggestion
  * @keyboard Escape - Closes the suggestions
  * @keyboard Tab - Closes the suggestions and moves on
  * @keyboard focus - Stays on the text field; the highlight is announced through it
+ * @invalid `showOptional` with `required`: only the required mark shows.
  */
 export interface AutocompleteProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
