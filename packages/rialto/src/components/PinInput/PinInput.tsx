@@ -27,6 +27,8 @@ import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
  * <PinInput label="Verification code" length={6} value={code} onChange={setCode} />
  * <PinInput mask type="numeric" onComplete={handleSubmit} />
  * <PinInput length={4} type="alphanumeric" error hint="Code expired" />
+ * @keyboard ArrowLeft / ArrowRight - Moves between cells
+ * @keyboard Backspace - Clears the cell, or the one before when already empty
  */
 export interface PinInputProps {
   /** Number of input cells (default 4) */

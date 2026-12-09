@@ -68,6 +68,7 @@ The tooltip uses `translate` for centering (not absolute positioning offsets) so
 | `placement`   | `"top" \| "bottom" \| "left" \| "right"` | `"top"` | No       | Tooltip position relative to trigger                    |
 | `delay`       | `number`                                 | `400`   | No       | Milliseconds before showing after hover/focus           |
 | `showOnFocus` | `boolean`                                | `true`  | No       | Whether tooltip shows on keyboard focus (default: true) |
+| `className`   | `string`                                 | —       | No       | Extra class on the root element                         |
 
 ## Accessibility
 

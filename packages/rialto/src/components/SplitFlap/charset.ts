@@ -18,6 +18,9 @@ export const CHARSETS = {
   full: FULL,
 } as const;
 
+/**
+ * Names the character set a `SplitFlap` tile can flip through.
+ */
 export type CharsetName = keyof typeof CHARSETS;
 
 /**

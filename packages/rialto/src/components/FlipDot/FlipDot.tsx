@@ -8,8 +8,12 @@ import styles from "./FlipDot.module.css";
 
 // ── Types ─────────────────────────────────────
 
+/**
+ * The order in which `FlipDot` discs flip across the board.
+ */
 export type StaggerDirection = "left-to-right" | "top-to-bottom" | "center-out" | "random";
 
+/** A mechanical flip-dot display that shows a boolean matrix as flipping discs. */
 export interface FlipDotProps extends Omit<HTMLAttributes<HTMLDivElement>, "aria-label"> {
   /** 2D boolean grid — `true` = on (bright), `false` = off (dark). Outer array = rows. */
   matrix: readonly (readonly boolean[])[];

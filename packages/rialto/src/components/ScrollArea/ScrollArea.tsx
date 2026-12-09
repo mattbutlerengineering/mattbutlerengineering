@@ -15,6 +15,7 @@ import styles from "./ScrollArea.module.css";
  * <ScrollArea maxHeight={240}>
  *   <Text>Long scrollable content goes here...</Text>
  * </ScrollArea>
+ * @keyboard Arrow keys - Scroll the focused region
  */
 export interface ScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
   /** Constrain the scrollable height */

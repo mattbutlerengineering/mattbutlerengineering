@@ -36,18 +36,19 @@ Modal dialog for focused interactions.
 
 ### Props {#dialog-props}
 
-| Prop           | Type                      | Required | Default | Description   |
-| -------------- | ------------------------- | -------- | ------- | ------------- |
-| `open`         | `boolean`                 | Yes      | -       | Open state    |
-| `onOpenChange` | `(open: boolean) => void` | Yes      | -       | State handler |
-| `title`        | `string`                  | No       | -       | Dialog title  |
-| `description`  | `string`                  | No       | -       | Help text     |
+| Prop          | Type                        | Required | Default    | Description                             |
+| ------------- | --------------------------- | -------- | ---------- | --------------------------------------- |
+| `open`        | `boolean`                   | Yes      | -          | Open state                              |
+| `onClose`     | `() => void`                | Yes      | -          | Called on Escape, backdrop click, close |
+| `title`       | `string`                    | No       | -          | Dialog title                            |
+| `description` | `string`                    | No       | -          | Help text                               |
+| `footer`      | `ReactNode`                 | No       | -          | Actions row below the body              |
+| `role`        | `'dialog' \| 'alertdialog'` | No       | `'dialog'` | Panel role                              |
+| `returnFocus` | `boolean`                   | No       | `true`     | Restore focus to the opener on close    |
 
 ### Children {#dialog-children}
 
-- `Dialog.Header` — Title and description
-- `Dialog.Body` — Content
-- `Dialog.Footer` — Actions
+`children` is the scrolling body. The header comes from `title` and `description`, and actions go in the `footer` prop. There are no `Dialog.*` subcomponents.
 
 ### States {#dialog-states}
 
@@ -73,11 +74,11 @@ Modal dialog for focused interactions.
 
 ### Common Mistakes {#dialog-common-mistakes}
 
-| Mistake                                          | Impact                                                      | Fix                                                                          |
-| ------------------------------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Not returning focus to the trigger on close      | Keyboard users lose their place in the page                 | Store a ref to the trigger and call `.focus()` in the `onOpenChange` handler |
-| Missing `aria-labelledby` on the dialog element  | Screen readers announce the dialog without a name           | Pass a `title` prop or manually set `aria-labelledby` to the heading id      |
-| Allowing scroll on the body while dialog is open | Users can interact with obscured content behind the overlay | Apply `overflow: hidden` to `<body>` when the dialog is open                 |
+| Mistake                                          | Impact                                                      | Fix                                                                                                   |
+| ------------------------------------------------ | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Not returning focus to the trigger on close      | Keyboard users lose their place in the page                 | Leave `returnFocus` at its default; pass `false` only if you place focus yourself on every close path |
+| Missing `aria-labelledby` on the dialog element  | Screen readers announce the dialog without a name           | Pass a `title` prop or manually set `aria-labelledby` to the heading id                               |
+| Allowing scroll on the body while dialog is open | Users can interact with obscured content behind the overlay | Apply `overflow: hidden` to `<body>` when the dialog is open                                          |
 
 ### Visual Design {#dialog-visual-design}
 
@@ -107,18 +108,22 @@ Modal dialog for focused interactions.
 ### Example {#dialog-example}
 
 ```tsx
-<Dialog open={isOpen} onOpenChange={setOpen} title="Edit Profile">
-  <Dialog.Body>
-    <Input label="Name" />
-  </Dialog.Body>
-  <Dialog.Footer>
-    <Button variant="secondary" onClick={() => setOpen(false)}>
-      Cancel
-    </Button>
-    <Button variant="primary" onClick={save}>
-      Save
-    </Button>
-  </Dialog.Footer>
+<Dialog
+  open={isOpen}
+  onClose={() => setOpen(false)}
+  title="Edit Profile"
+  footer={
+    <>
+      <Button variant="secondary" onClick={() => setOpen(false)}>
+        Cancel
+      </Button>
+      <Button variant="primary" onClick={save}>
+        Save
+      </Button>
+    </>
+  }
+>
+  <Input label="Name" />
 </Dialog>
 ```
 
@@ -141,20 +146,22 @@ Simple confirmation dialog.
 
 ### Props {#confirm-dialog-props}
 
-| Prop           | Type                      | Required | Default     | Description    |
-| -------------- | ------------------------- | -------- | ----------- | -------------- |
-| `open`         | `boolean`                 | Yes      | -           | Open state     |
-| `onOpenChange` | `(open: boolean) => void` | Yes      | -           | State handler  |
-| `title`        | `string`                  | Yes      | -           | Confirm title  |
-| `description`  | `string`                  | No       | -           | Help text      |
-| `confirmLabel` | `string`                  | No       | `'Confirm'` | Confirm button |
-| `variant`      | `'default' \| 'danger'`   | No       | `'default'` | Style          |
+| Prop           | Type                         | Required | Default     | Description                        |
+| -------------- | ---------------------------- | -------- | ----------- | ---------------------------------- |
+| `open`         | `boolean`                    | Yes      | -           | Open state                         |
+| `onConfirm`    | `() => void`                 | Yes      | -           | Confirm button handler             |
+| `onCancel`     | `() => void`                 | Yes      | -           | Cancel button, Escape and backdrop |
+| `title`        | `string`                     | Yes      | -           | Confirm title                      |
+| `description`  | `string`                     | No       | -           | Help text                          |
+| `confirmLabel` | `string`                     | No       | `'Confirm'` | Confirm button                     |
+| `cancelLabel`  | `string`                     | No       | `'Cancel'`  | Cancel button                      |
+| `variant`      | `'default' \| 'destructive'` | No       | `'default'` | Style                              |
 
 ### Accessibility {#confirm-dialog-accessibility}
 
 - Inherits Dialog focus trap and keyboard handling
 - Escape closes
-- `role="dialog"`, `aria-modal`
+- `role="dialog"`, or `role="alertdialog"` when destructive; `aria-modal`
 - `aria-labelledby` points to the title
 
 ### WCAG Conformance {#confirm-dialog-wcag-conformance}
@@ -173,16 +180,16 @@ Simple confirmation dialog.
 | Mistake                                         | Impact                                              | Fix                                                                                              |
 | ----------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | Using ConfirmDialog for non-destructive actions | Causes modal fatigue; users dismiss without reading | Reserve for irreversible or destructive actions; use inline confirmation for low-risk operations |
-| Not returning focus to the trigger on close     | Keyboard users lose their place in the page         | Inherits from Dialog; ensure `onOpenChange` does not interfere with focus restoration            |
+| Not returning focus to the trigger on close     | Keyboard users lose their place in the page         | Inherits from Dialog; ensure `onCancel` and `onConfirm` do not move focus elsewhere by accident  |
 | Omitting a descriptive `description` prop       | Users cannot assess the consequences of confirming  | Always provide a description that explains what will happen                                      |
 
 ### Visual Design {#confirm-dialog-visual-design}
 
 - **Surface**: Inherits the Dialog panel (opaque elevated surface)
-- **Confirm button**: `--rialto-accent` (default), `--rialto-error` (danger variant)
+- **Confirm button**: `--rialto-accent` (default), `--rialto-error` (destructive variant)
 - **Cancel button**: secondary style
 - **Radius**: `--rialto-radius-default` buttons
-- **Icon stroke**: `--rialto-accent` (default) or `--rialto-error` (danger)
+- **Icon stroke**: `--rialto-accent` (default) or `--rialto-error` (destructive)
 
 ### Animation {#confirm-dialog-animation}
 
@@ -197,11 +204,12 @@ Simple confirmation dialog.
 ```tsx
 <ConfirmDialog
   open={isOpen}
-  onOpenChange={setOpen}
+  onConfirm={deleteItem}
+  onCancel={() => setOpen(false)}
   title="Delete item"
   description="Are you sure you want to delete this item?"
   confirmLabel="Delete"
-  variant="danger"
+  variant="destructive"
 />
 ```
 
@@ -224,16 +232,20 @@ Slide-out panel from the edge.
 
 ### Props {#drawer-props}
 
-| Prop           | Type                                     | Required | Default   | Description   |
-| -------------- | ---------------------------------------- | -------- | --------- | ------------- |
-| `open`         | `boolean`                                | Yes      | -         | Open state    |
-| `onOpenChange` | `(open: boolean) => void`                | Yes      | -         | State handler |
-| `placement`    | `'top' \| 'bottom' \| 'left' \| 'right'` | No       | `'right'` | Edge          |
-| `title`        | `string`                                 | No       | -         | Drawer title  |
+| Prop          | Type                                         | Required | Default     | Description                             |
+| ------------- | -------------------------------------------- | -------- | ----------- | --------------------------------------- |
+| `open`        | `boolean`                                    | Yes      | -           | Open state                              |
+| `onClose`     | `() => void`                                 | Yes      | -           | Called on Escape, backdrop click, close |
+| `children`    | `ReactNode`                                  | Yes      | -           | Drawer body                             |
+| `side`        | `'right' \| 'left' \| 'bottom'`              | No       | `'right'`   | Edge                                    |
+| `size`        | `'compact' \| 'default' \| 'wide' \| 'full'` | No       | `'default'` | Width, or height for `bottom`           |
+| `title`       | `string`                                     | No       | -           | Drawer title                            |
+| `description` | `string`                                     | No       | -           | Help text                               |
+| `footer`      | `ReactNode`                                  | No       | -           | Fixed footer below the body             |
 
 ### Sizes {#drawer-sizes}
 
-- Default (400px), can be customized
+- `compact`, `default` (400px), `wide`, `full`
 
 ### Accessibility {#drawer-accessibility}
 
@@ -254,11 +266,11 @@ Slide-out panel from the edge.
 
 ### Common Mistakes {#drawer-common-mistakes}
 
-| Mistake                                              | Impact                                                            | Fix                                                                |
-| ---------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------ |
-| No Escape key to close                               | Keyboard users are trapped in the drawer                          | Ensure the `onOpenChange` handler responds to the Escape key event |
-| Content behind the drawer is still reachable via Tab | Focus escapes the drawer into the page behind it                  | Use a focus trap that confines Tab and Shift+Tab within the drawer |
-| Missing `aria-modal="true"`                          | Screen readers may let users navigate to content behind the scrim | Add `aria-modal="true"` alongside `role="dialog"`                  |
+| Mistake                                              | Impact                                                            | Fix                                                                    |
+| ---------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| No Escape key to close                               | Keyboard users are trapped in the drawer                          | Drawer calls `onClose` on Escape; make `onClose` set `open` to `false` |
+| Content behind the drawer is still reachable via Tab | Focus escapes the drawer into the page behind it                  | Use a focus trap that confines Tab and Shift+Tab within the drawer     |
+| Missing `aria-modal="true"`                          | Screen readers may let users navigate to content behind the scrim | Add `aria-modal="true"` alongside `role="dialog"`                      |
 
 ### Visual Design {#drawer-visual-design}
 
@@ -266,19 +278,19 @@ Slide-out panel from the edge.
 - **Close button**: `aluminum` surface composition
 - **Header**: `--rialto-text-primary` title, `--rialto-text-secondary` description
 - **Border**: `--rialto-border` separator, `--rialto-radius-soft` panel
-- **Sizes**: default (400px), wide, full
+- **Sizes**: compact, default (400px), wide, full
 - **Z-index**: 9998–9999
 
 ### Animation {#drawer-animation}
 
-- Panel: `spring` directional slide — e.g. `x: "100%"` → `x: 0` for right placement
+- Panel: `spring` directional slide — e.g. `x: "100%"` → `x: 0` for `side="right"`
 - Overlay: 200ms fade
 - Respects `prefers-reduced-motion` implicitly via spring physics
 
 ### Example {#drawer-example}
 
 ```tsx
-<Drawer open={isOpen} onOpenChange={setOpen} title="Settings">
+<Drawer open={isOpen} onClose={() => setOpen(false)} title="Settings">
   <p>Settings content</p>
 </Drawer>
 ```
@@ -315,10 +327,10 @@ Positioned floating content.
 
 ### Placement Options {#popover-placement-options}
 
-- `top`, `top-start`, `top-end`
-- `bottom`, `bottom-start`, `bottom-end`
-- `left`, `left-start`, `left-end`
-- `right`, `right-start`, `right-end`
+- `top`
+- `bottom`
+- `left`
+- `right`
 
 ### Accessibility {#popover-accessibility}
 
@@ -389,7 +401,7 @@ Short hover information.
 | ----------- | ----------- | -------- | ------- | ------------- |
 | `content`   | `string`    | Yes      | -       | Tooltip text  |
 | `placement` | `Placement` | No       | `'top'` | Position      |
-| `delay`     | `number`    | No       | `300`   | Show delay ms |
+| `delay`     | `number`    | No       | `400`   | Show delay ms |
 
 ### States {#tooltip-states}
 
@@ -628,23 +640,29 @@ Menu of actions.
 
 ### Props {#dropdown-menu-props}
 
-| Prop      | Type                           | Required | Default   | Description     |
-| --------- | ------------------------------ | -------- | --------- | --------------- |
-| `trigger` | `ReactNode`                    | Yes      | -         | Trigger element |
-| `items`   | `MenuItem[]`                   | Yes      | -         | Menu items      |
-| `align`   | `'start' \| 'center' \| 'end'` | No       | `'start'` | Alignment       |
+| Prop      | Type                | Required | Default    | Description                        |
+| --------- | ------------------- | -------- | ---------- | ---------------------------------- |
+| `trigger` | `ReactElement`      | Yes      | -          | Trigger element                    |
+| `items`   | `MenuEntry[]`       | Yes      | -          | Items, dividers and section labels |
+| `align`   | `'left' \| 'right'` | No       | `'left'`   | Alignment                          |
+| `side`    | `'bottom' \| 'top'` | No       | `'bottom'` | Side the menu opens on             |
 
 ### Data Structure {#dropdown-menu-data-structure}
 
 ```typescript
-interface MenuItem {
-  id: string;
-  label: string;
-  icon?: ReactNode;
-  shortcut?: string[];
-  onSelect?: () => void;
-  destructive?: boolean;
-}
+type MenuEntry =
+  | {
+      type?: "item";
+      id: string;
+      label: ReactNode;
+      icon?: ReactNode;
+      shortcut?: string;
+      disabled?: boolean;
+      destructive?: boolean;
+      onSelect?: () => void;
+    }
+  | { type: "divider" }
+  | { type: "label"; label: string };
 ```
 
 ### Features {#dropdown-menu-features}
@@ -723,9 +741,10 @@ Right-click menu.
 
 ### Props {#context-menu-props}
 
-| Prop    | Type         | Required | Default | Description |
-| ------- | ------------ | -------- | ------- | ----------- |
-| `items` | `MenuItem[]` | Yes      | -       | Menu items  |
+| Prop       | Type                 | Required | Default | Description                        |
+| ---------- | -------------------- | -------- | ------- | ---------------------------------- |
+| `items`    | `ContextMenuEntry[]` | Yes      | -       | Items, dividers and section labels |
+| `children` | `ReactElement`       | Yes      | -       | Right-click target                 |
 
 ### Accessibility {#context-menu-accessibility}
 
@@ -774,5 +793,7 @@ Right-click menu.
     { id: "copy", label: "Copy" },
     { id: "paste", label: "Paste" },
   ]}
-/>
+>
+  <Card>Right-click me</Card>
+</ContextMenu>
 ```

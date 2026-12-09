@@ -15,6 +15,7 @@ import styles from "./Collapsible.module.css";
  * <Collapsible trigger="Show details">
  *   <Text>Hidden content revealed on expand.</Text>
  * </Collapsible>
+ * @keyboard Enter / Space - Shows or hides the content
  */
 export interface CollapsibleProps {
   /** Controlled open state */

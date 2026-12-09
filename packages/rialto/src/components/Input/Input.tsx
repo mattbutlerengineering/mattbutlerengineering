@@ -20,6 +20,7 @@ import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
  * <Input label="Code" error hint="Invalid code" />
  * <Input label="Search" startIcon={<Search size={16} />} placeholder="Search..." />
  * <Input aria-label="Search" placeholder="Search..." startIcon={<Search size={16} />} />
+ * @keyboard Tab - Moves to and from the field, which keeps native text editing
  */
 export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
   label?: string;

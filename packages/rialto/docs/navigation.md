@@ -34,10 +34,11 @@ Switch between related panels of content.
 
 ### Props {#tabs-props}
 
-| Prop       | Type     | Required | Default | Description     |
-| ---------- | -------- | -------- | ------- | --------------- |
-| `tabs`     | `Tab[]`  | Yes      | -       | Tab definitions |
-| `activeId` | `string` | No       | -       | Active tab ID   |
+| Prop          | Type                      | Required | Default   | Description                              |
+| ------------- | ------------------------- | -------- | --------- | ---------------------------------------- |
+| `tabs`        | `Tab[]`                   | Yes      | -         | Tab definitions, each with its `content` |
+| `defaultTab`  | `string`                  | No       | first tab | Tab shown on first render                |
+| `onTabChange` | `(tabId: string) => void` | No       | -         | Called when a tab is selected            |
 
 ### States {#tabs-states}
 
@@ -51,7 +52,7 @@ Switch between related panels of content.
 
 ### Accessibility {#tabs-accessibility}
 
-- Arrow keys navigate between tabs (LTR: left/right, RTL: right/left)
+- Left/Right arrows select the previous/next tab. The mapping does not mirror in RTL
 - Tab key moves focus into active panel
 - Home/End navigate to first/last tab
 - `aria-selected`, `aria-controls`, `role="tablist"`

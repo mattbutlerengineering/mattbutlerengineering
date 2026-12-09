@@ -17,6 +17,7 @@ import styles from "./PageHeader.module.css";
  *   title="Account Settings"
  *   actions={<Button size="sm">Save</Button>}
  * />
+ * @keyboard Enter - Follows a breadcrumb link
  */
 export interface PageHeaderProps extends HTMLAttributes<HTMLElement> {
   /** Page title. */

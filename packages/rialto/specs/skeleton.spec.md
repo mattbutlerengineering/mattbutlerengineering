@@ -43,13 +43,14 @@ The two components have distinct roles:
 
 > See `registry.json` for authoritative prop types.
 
-| Prop      | Type                                                  | Default     | Required | Description                                               |
-| --------- | ----------------------------------------------------- | ----------- | -------- | --------------------------------------------------------- |
-| `variant` | `"text" \| "heading" \| "circle" \| "rect" \| "card"` | `"rect"`    | No       | Shape variant                                             |
-| `width`   | `string \| number`                                    | `undefined` | No       | Explicit width (CSS value or px number)                   |
-| `height`  | `string \| number`                                    | `undefined` | No       | Explicit height (CSS value or px number)                  |
-| `lines`   | `number`                                              | `1`         | No       | Number of text lines (only for `text`/`heading` variants) |
-| `gap`     | `string \| number`                                    | `8`         | No       | Gap between lines in px                                   |
+| Prop        | Type                                                  | Default     | Required | Description                                               |
+| ----------- | ----------------------------------------------------- | ----------- | -------- | --------------------------------------------------------- |
+| `variant`   | `"text" \| "heading" \| "circle" \| "rect" \| "card"` | `"rect"`    | No       | Shape variant                                             |
+| `width`     | `string \| number`                                    | `undefined` | No       | Explicit width (CSS value or px number)                   |
+| `height`    | `string \| number`                                    | `undefined` | No       | Explicit height (CSS value or px number)                  |
+| `lines`     | `number`                                              | `1`         | No       | Number of text lines (only for `text`/`heading` variants) |
+| `gap`       | `string \| number`                                    | `8`         | No       | Gap between lines in px                                   |
+| `className` | `string`                                              | —           | No       | Extra class on the root element                           |
 
 **Note on `lines`:** When `lines > 1` with `text` or `heading` variant, a flex column wrapper is rendered. The last line is automatically shortened to 60% width for a natural paragraph look.
 

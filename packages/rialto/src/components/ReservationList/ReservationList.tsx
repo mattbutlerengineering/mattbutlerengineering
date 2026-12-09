@@ -6,8 +6,7 @@ import { displayClockTime, normalizeReservationStatus } from "../booking-vocabul
 import styles from "./ReservationList.module.css";
 
 /**
- * One booking row in a `ReservationList`.
- *
+ * One booking row in a `ReservationList`: time, guest, party size and status.
  * @example
  * const row: ReservationListRow = {
  *   time: "7:30 PM",

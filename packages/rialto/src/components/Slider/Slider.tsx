@@ -15,6 +15,9 @@ import styles from "./Slider.module.css";
  * <Slider label="Volume" min={0} max={100} value={vol} onChange={setVol} showValue />
  * <Slider label="Opacity" defaultValue={50} formatValue={(v) => `${v}%`} />
  * <Slider label="Brightness" disabled />
+ * @keyboard Arrow keys - Change the value by one step
+ * @keyboard Home / End - Sets the minimum or maximum
+ * @keyboard PageUp / PageDown - Changes the value by a larger step
  */
 export interface SliderProps {
   min?: number;

@@ -25,6 +25,8 @@ import styles from "./Pagination.module.css";
  *   onChange={(p) => setPage(p)}
  *   siblingCount={1}
  * />
+ * @keyboard Enter / Space - Goes to the focused page, or to the previous or next one
+ * @keyboard focus - Moves to the current page when previous or next reaches the end
  */
 export interface PaginationProps {
   /** Current active page (1-indexed) */

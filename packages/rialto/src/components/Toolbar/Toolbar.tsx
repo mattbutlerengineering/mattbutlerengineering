@@ -38,6 +38,10 @@ function isEnabled(el: HTMLElement): boolean {
  *   <ToolbarSeparator />
  *   <Button>Link</Button>
  * </Toolbar>
+ * @keyboard ArrowLeft / ArrowRight - Moves between controls in a horizontal toolbar, wrapping
+ * @keyboard ArrowUp / ArrowDown - Moves between controls in a vertical toolbar, wrapping
+ * @keyboard Home / End - Moves to the first or last control
+ * @keyboard focus - The toolbar is one tab stop
  */
 export interface ToolbarProps extends Omit<HTMLAttributes<HTMLDivElement>, "role"> {
   /** Layout axis and which arrow keys move focus. Defaults to horizontal. */

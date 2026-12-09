@@ -53,6 +53,13 @@ export interface NavItem {
  *     ]},
  *   ]}
  * />
+ * @keyboard Enter / Space - Opens or closes a menu
+ * @keyboard Tab - Focusing a menu trigger also opens its menu
+ * @keyboard ArrowDown - Opens the menu onto its first item
+ * @keyboard ArrowDown / ArrowUp - Moves through the items, wrapping
+ * @keyboard Home / End - Moves to the first or last item
+ * @keyboard Escape - Closes the menu
+ * @keyboard focus - Escape returns it to the trigger
  */
 export interface NavigationMenuProps extends HTMLAttributes<HTMLElement> {
   items: NavItem[];

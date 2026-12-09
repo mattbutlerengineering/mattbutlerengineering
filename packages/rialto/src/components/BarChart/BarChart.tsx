@@ -2,6 +2,9 @@ import { forwardRef, type HTMLAttributes } from "react";
 import { cn } from "../../utils/class-composer";
 import styles from "./BarChart.module.css";
 
+/**
+ * One bar of a `BarChart`: the label it sits under and the value it shows.
+ */
 export interface BarChartDatum {
   /** Tick label, such as a month. */
   label: string;

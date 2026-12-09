@@ -4,6 +4,9 @@ import type { VibeName } from "./vibes";
 
 /* ── Types ───────────────────────────────────── */
 
+/**
+ * The device, vibe and theme that `useUIEnvironment()` reports.
+ */
 export interface UIEnvironment {
   device: DeviceContext;
   vibe: VibeName;

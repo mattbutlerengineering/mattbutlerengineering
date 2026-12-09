@@ -26,7 +26,14 @@
           "name": "headingLevel",
           "type": "\"h2\" | \"h3\" | \"h4\" | \"h5\" | \"h6\" | undefined",
           "required": false,
-          "description": "Heading level for triggers — provides document structure for screen readers (default h3)"
+          "description": "Heading level for triggers — provides document structure for screen readers (default h3)",
+          "values": [
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6"
+          ]
         },
         {
           "name": "className",
@@ -40,6 +47,20 @@
           "prop": "items[].title",
           "max": 60,
           "reason": "Accordion trigger label; single line"
+        }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens or closes the focused section"
+        },
+        {
+          "press": "ArrowDown / ArrowUp",
+          "action": "Moves to the next or previous section header, wrapping"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the first or last section header"
         }
       ]
     },
@@ -59,13 +80,19 @@
     },
     {
       "name": "Alert",
-      "description": "Props for the Alert component, an inline feedback message used to communicate\ncontextual information, success confirmations, warnings, or errors within a page flow.\n\nDismissible alerts animate out and call `onDismiss` after the exit transition completes.",
+      "description": "Props for the Alert component, an inline feedback message used to communicate\ncontextual information, success confirmations, warnings, or errors within a page flow.\n\nDismissible alerts animate out and call `onDismiss` after the exit transition completes.\n\nNot for: a page-wide notice (use Banner) or a passing confirmation (use ToastProvider).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
           "name": "variant",
           "type": "AlertVariant | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "error",
+            "info",
+            "success",
+            "warning"
+          ]
         },
         {
           "name": "title",
@@ -109,6 +136,16 @@
           "prop": "title",
           "max": 60
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Dismisses, on the dismiss button of a dismissible alert"
+        }
+      ],
+      "focus": "After dismissing, moves to the next focusable control, else the previous one",
+      "invalidCombinations": [
+        "`onDismiss` without `dismissible`: there is no dismiss button, so it never runs."
       ]
     },
     {
@@ -130,7 +167,13 @@
         {
           "name": "variant",
           "type": "TagVariant | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "accent",
+            "default",
+            "error",
+            "success"
+          ]
         },
         {
           "name": "dismissible",
@@ -168,7 +211,14 @@
           "required": false
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Activates a clickable tag, or removes it on the dismiss button"
+        }
+      ],
+      "focus": "After removal, moves to a neighbouring tag or the tag group"
     },
     {
       "name": "AppBar",
@@ -226,6 +276,7 @@
     },
     {
       "name": "Autocomplete",
+      "description": "A text field that suggests matches while typing and also accepts free text.\n\nNot for: values that must come from the list (use Combobox or Select).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -292,10 +343,33 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "press": "ArrowDown / ArrowUp",
+          "action": "Opens the suggestions, then moves through them, wrapping"
+        },
+        {
+          "press": "Enter",
+          "action": "Picks the highlighted suggestion"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the suggestions"
+        },
+        {
+          "press": "Tab",
+          "action": "Closes the suggestions and moves on"
+        }
+      ],
+      "focus": "Stays on the text field; the highlight is announced through it",
+      "invalidCombinations": [
+        "`showOptional` with `required`: only the required mark shows."
       ]
     },
     {
       "name": "AutocompleteOption",
+      "description": "One suggestion offered by `Autocomplete`: a stored value and its label.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -323,18 +397,34 @@
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | \"xl\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "lg",
+            "md",
+            "sm",
+            "xl"
+          ]
         },
         {
           "name": "status",
           "type": "\"online\" | \"offline\" | \"busy\" | \"away\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "away",
+            "busy",
+            "offline",
+            "online"
+          ]
         },
         {
           "name": "transition",
           "type": "\"fade\" | \"splitflap\" | undefined",
           "required": false,
-          "description": "How the avatar reacts when `src` changes.\n- `\"fade\"` (default) — swap instantly, matching the legacy behavior.\n- `\"splitflap\"` — run the new image through a two-flap horizontal reveal\n  that mirrors the library's SplitFlap aesthetic. Honors\n  `prefers-reduced-motion` by snapping directly."
+          "description": "How the avatar reacts when `src` changes.\n- `\"fade\"` (default) — swap instantly, matching the legacy behavior.\n- `\"splitflap\"` — run the new image through a two-flap horizontal reveal\n  that mirrors the library's SplitFlap aesthetic. Honors\n  `prefers-reduced-motion` by snapping directly.",
+          "values": [
+            "fade",
+            "splitflap"
+          ]
         },
         {
           "name": "className",
@@ -369,7 +459,13 @@
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | \"xl\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "lg",
+            "md",
+            "sm",
+            "xl"
+          ]
         },
         {
           "name": "className",
@@ -387,13 +483,24 @@
         {
           "name": "variant",
           "type": "\"success\" | \"warning\" | \"error\" | \"neutral\" | \"accent\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "accent",
+            "error",
+            "neutral",
+            "success",
+            "warning"
+          ]
         },
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | undefined",
           "required": false,
-          "description": "Compact or default size"
+          "description": "Compact or default size",
+          "values": [
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "dot",
@@ -415,14 +522,20 @@
     },
     {
       "name": "Banner",
-      "description": "Props for the Banner component, a full-width page-level message displayed at the top\nof a view to communicate system status, feature announcements, or critical warnings.\n\nUnlike Alert (inline), Banner spans the full content width and is intended for one-per-page messaging.",
+      "description": "Props for the Banner component, a full-width page-level message displayed at the top\nof a view to communicate system status, feature announcements, or critical warnings.\n\nUnlike Alert (inline), Banner spans the full content width and is intended for one-per-page messaging.\n\nNot for: a message about one section or form (use Alert).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
           "name": "variant",
           "type": "\"info\" | \"warning\" | \"error\" | \"accent\" | undefined",
           "required": false,
-          "description": "Visual and semantic variant"
+          "description": "Visual and semantic variant",
+          "values": [
+            "accent",
+            "error",
+            "info",
+            "warning"
+          ]
         },
         {
           "name": "dismissible",
@@ -445,6 +558,16 @@
       ],
       "slots": [
         "children"
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Dismisses, on the dismiss button of a dismissible banner"
+        }
+      ],
+      "focus": "After dismissing, moves to the next focusable control, else the previous one",
+      "invalidCombinations": [
+        "`onDismiss` without `dismissible`: there is no dismiss button, so it never runs."
       ]
     },
     {
@@ -476,6 +599,7 @@
     },
     {
       "name": "BarChartDatum",
+      "description": "One bar of a `BarChart`: the label it sits under and the value it shows.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -515,6 +639,12 @@
           "max": 25,
           "reason": "Breadcrumb items share horizontal space"
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter",
+          "action": "Follows the focused crumb; the current page is not a tab stop"
+        }
       ]
     },
     {
@@ -533,12 +663,22 @@
           "name": "variant",
           "type": "\"primary\" | \"secondary\" | \"ghost\" | undefined",
           "required": false,
-          "description": "Visual style: `\"primary\"` (gold fill), `\"secondary\"` (aluminum outline), `\"ghost\"` (no border)."
+          "description": "Visual style: `\"primary\"` (gold fill), `\"secondary\"` (aluminum outline), `\"ghost\"` (no border).",
+          "values": [
+            "ghost",
+            "primary",
+            "secondary"
+          ]
         },
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "className",
@@ -571,6 +711,12 @@
           "prop": "children",
           "max": 30,
           "reason": "Button label; should be concise action verb"
+        }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Activates the button"
         }
       ]
     },
@@ -631,12 +777,44 @@
           "name": "weekStartsOn",
           "type": "0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined",
           "required": false,
-          "description": "First day of the week, 0 (Sunday) … 6. Defaults to the locale, then Monday."
+          "description": "First day of the week, 0 (Sunday) … 6. Defaults to the locale, then Monday.",
+          "values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
         }
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "ArrowLeft / ArrowRight",
+          "action": "Moves one day (mirrored in right-to-left)"
+        },
+        {
+          "press": "ArrowUp / ArrowDown",
+          "action": "Moves one week"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the start or end of the week"
+        },
+        {
+          "press": "PageUp / PageDown",
+          "action": "Moves one month"
+        },
+        {
+          "press": "Enter / Space",
+          "action": "Selects the focused day"
+        }
+      ],
+      "focus": "The grid is one tab stop, on the selected day or today"
     },
     {
       "name": "Card",
@@ -647,7 +825,12 @@
           "name": "variant",
           "type": "\"elevated\" | \"glass\" | \"flat\" | undefined",
           "required": false,
-          "description": "Surface treatment: `\"elevated\"` (shadow), `\"glass\"` (opaque, border and shine), or `\"flat\"` (no shadow)"
+          "description": "Surface treatment: `\"elevated\"` (shadow), `\"glass\"` (opaque, border and shine), or `\"flat\"` (no shadow)",
+          "values": [
+            "elevated",
+            "flat",
+            "glass"
+          ]
         },
         {
           "name": "tilt",
@@ -664,7 +847,16 @@
           "name": "headingLevel",
           "type": "HeadingLevel | undefined",
           "required": false,
-          "description": "Semantic heading level for the title, routed through the Heading primitive."
+          "description": "Semantic heading level for the title, routed through the Heading primitive.",
+          "default": "3",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
         },
         {
           "name": "subtitle",
@@ -675,7 +867,31 @@
           "name": "identity",
           "type": "CardIdentity | undefined",
           "required": false,
-          "description": "The identity slot this card wears: sets `data-identity`, so the card's inline-start edge (and\nany chip inside) takes that slot's paint. Without it the card inherits the nearest\n`[data-identity]` scope above it; `\"none\"` draws no edge. Works on every variant, including `glass`;\nunder forced colors the edge is drawn in `CanvasText`."
+          "description": "The identity slot this card wears: sets `data-identity`, so the card's inline-start edge (and\nany chip inside) takes that slot's paint. Without it the card inherits the nearest\n`[data-identity]` scope above it; `\"none\"` draws no edge. Works on every variant, including `glass`;\nunder forced colors the edge is drawn in `CanvasText`.",
+          "values": [
+            "guest-1",
+            "guest-2",
+            "guest-3",
+            "hours-1",
+            "hours-2",
+            "hours-3",
+            "none",
+            "offering-1",
+            "offering-2",
+            "offering-3",
+            "place-1",
+            "place-2",
+            "place-3",
+            "queue-1",
+            "queue-2",
+            "queue-3",
+            "rules-1",
+            "rules-2",
+            "rules-3",
+            "seating-1",
+            "seating-2",
+            "seating-3"
+          ]
         }
       ],
       "slots": [
@@ -713,13 +929,19 @@
           "name": "variant",
           "type": "\"slate\" | \"green\" | undefined",
           "required": false,
-          "description": "Visual palette."
+          "description": "Visual palette.",
+          "default": "\"slate\"",
+          "values": [
+            "green",
+            "slate"
+          ]
         },
         {
           "name": "framed",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Wrap with a wooden frame border."
+          "description": "Wrap with a wooden frame border.",
+          "default": "false"
         }
       ],
       "slots": [
@@ -728,6 +950,7 @@
     },
     {
       "name": "ChalkboardItem",
+      "description": "One line on a `Chalkboard` menu board, such as a dish and its price.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -759,6 +982,7 @@
     },
     {
       "name": "ChalkboardSection",
+      "description": "A titled group of `ChalkboardItem` lines on a `Chalkboard`.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -788,24 +1012,28 @@
     },
     {
       "name": "CharsetName",
+      "description": "Names the character set a `SplitFlap` tile can flip through.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "ChatMessage",
+      "description": "One turn of a `ChatPanel` conversation, from the user or the assistant.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "ChatMessageElement",
+      "description": "One generated UI element inside a chat message: a type, props and children.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "ChatPanel",
+      "description": "An assistant chat with streamed replies, proposals to confirm and result cards.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -893,7 +1121,17 @@
           "description": "Keeps the conversation for the life of the tab and shares it with any other\nChatPanel using the same key. Give the panel this as its React `key` too, so\na new key starts from that key's conversation."
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter",
+          "action": "Sends the message from the composer"
+        },
+        {
+          "press": "Shift+Enter",
+          "action": "Adds a new line"
+        }
+      ]
     },
     {
       "name": "ChatStreamFn",
@@ -991,6 +1229,12 @@
           "prop": "label",
           "max": 80
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Space",
+          "action": "Checks or unchecks"
+        }
       ]
     },
     {
@@ -1031,7 +1275,14 @@
           "name": "headingTag",
           "type": "\"h2\" | \"h3\" | \"h4\" | \"h5\" | \"h6\" | undefined",
           "required": false,
-          "description": "Wrap the trigger button in a heading element for document structure (a11y)"
+          "description": "Wrap the trigger button in a heading element for document structure (a11y)",
+          "values": [
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6"
+          ]
         },
         {
           "name": "className",
@@ -1047,11 +1298,17 @@
           "prop": "trigger",
           "max": 60
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Shows or hides the content"
+        }
       ]
     },
     {
       "name": "Combobox",
-      "description": "Combobox — an editable, filterable listbox built on the shared `useCombobox`\nstate machine. Supports single selection (Autocomplete-style) and multiple\nselection with removable chips, plus async loading and empty states that are\nannounced through a polite live region.",
+      "description": "Combobox — an editable, filterable listbox built on the shared `useCombobox`\nstate machine. Supports single selection (Autocomplete-style) and multiple\nselection with removable chips, plus async loading and empty states that are\nannounced through a polite live region.\n\nNot for: free text that need not match an option (use Autocomplete).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -1179,6 +1436,37 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "press": "ArrowDown / ArrowUp",
+          "action": "Opens the list, then moves through it"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the first or last option while open"
+        },
+        {
+          "press": "Enter",
+          "action": "Picks the highlighted option while open"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the list and drops the typed query"
+        },
+        {
+          "press": "Backspace",
+          "action": "With multiple and an empty query, removes the last selection"
+        },
+        {
+          "press": "Tab",
+          "action": "Closes the list and moves on"
+        }
+      ],
+      "focus": "Stays on the text field",
+      "invalidCombinations": [
+        "`value` or `onChange` with `multiple`: ignored; use `values` and `onValuesChange`.",
+        "`values` or `onValuesChange` without `multiple`: ignored; use `value` and `onChange`."
       ]
     },
     {
@@ -1240,17 +1528,41 @@
           "prop": "placeholder",
           "max": 60
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Meta+K / Ctrl+K",
+          "action": "Opens or closes the palette"
+        },
+        {
+          "press": "ArrowDown / ArrowUp",
+          "action": "Moves through the commands, wrapping"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the first or last command"
+        },
+        {
+          "press": "Enter",
+          "action": "Runs the highlighted command"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the palette"
+        }
+      ],
+      "focus": "Moves to the search field on open, stays trapped, returns to the trigger on close"
     },
     {
       "name": "ComponentRegistry",
+      "description": "Maps the element types an assistant may render in `ChatPanel` to components.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "ConfirmDialog",
-      "description": "A purpose-built confirmation dialog with confirm/cancel actions and an icon.\nWhen `variant` is `\"destructive\"`, the cancel button receives initial focus\nto prevent accidental confirmations, and the panel is `role=\"alertdialog\"`.\nThe default variant is a plain `role=\"dialog\"`.",
+      "description": "A purpose-built confirmation dialog with confirm/cancel actions and an icon.\nWhen `variant` is `\"destructive\"`, the cancel button receives initial focus\nto prevent accidental confirmations, and the panel is `role=\"alertdialog\"`.\nThe default variant is a plain `role=\"dialog\"`.\n\nNot for: forms or more than two choices (use Dialog).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -1294,7 +1606,11 @@
           "name": "variant",
           "type": "\"default\" | \"destructive\" | undefined",
           "required": false,
-          "description": "\"destructive\" renders a red confirm button and focuses cancel by default"
+          "description": "\"destructive\" renders a red confirm button and focuses cancel by default",
+          "values": [
+            "default",
+            "destructive"
+          ]
         },
         {
           "name": "className",
@@ -1320,7 +1636,18 @@
           "prop": "title",
           "max": 80
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Escape",
+          "action": "Cancels"
+        },
+        {
+          "press": "Tab / Shift+Tab",
+          "action": "Cycles within the dialog"
+        }
+      ],
+      "focus": "Moves to confirm on open, or to cancel when destructive; returns to the trigger on close"
     },
     {
       "name": "Constellation",
@@ -1338,7 +1665,7 @@
     },
     {
       "name": "ContextMenu",
-      "description": "A context menu that opens at the pointer on right-click, or on the focused\ntarget with Shift+F10 or the Context Menu key. A target that is not already\nfocusable is placed in the tab order. The child must forward `tabIndex`,\n`onKeyDown`, `onContextMenu`, and `className` (DOM nodes and Card do).\nAutomatically adjusts position to stay within viewport boundaries.",
+      "description": "A context menu that opens at the pointer on right-click, or on the focused\ntarget with Shift+F10 or the Context Menu key. A target that is not already\nfocusable is placed in the tab order. The child must forward `tabIndex`,\n`onKeyDown`, `onContextMenu`, and `className` (DOM nodes and Card do).\nAutomatically adjusts position to stay within viewport boundaries.\n\nNot for: the only way to reach an action (also offer a button or DropdownMenu).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -1353,7 +1680,34 @@
           "description": "The element whose right-click event triggers the menu"
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Shift+F10 / ContextMenu",
+          "action": "Opens the menu from the target"
+        },
+        {
+          "press": "ArrowDown / ArrowUp",
+          "action": "Moves through the items, wrapping"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the first or last item"
+        },
+        {
+          "press": "Enter / Space",
+          "action": "Chooses the focused item"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the menu"
+        },
+        {
+          "press": "Tab",
+          "action": "Closes the menu and moves on"
+        }
+      ],
+      "focus": "Moves to the first item on open; Escape returns it to the target"
     },
     {
       "name": "ContextMenuDividerDef",
@@ -1411,7 +1765,11 @@
           "name": "orientation",
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "required": false,
-          "description": "Layout direction for label/value pairs"
+          "description": "Layout direction for label/value pairs",
+          "values": [
+            "horizontal",
+            "vertical"
+          ]
         },
         {
           "name": "striped",
@@ -1454,7 +1812,12 @@
         {
           "name": "density",
           "type": "\"compact\" | \"default\" | \"spacious\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "compact",
+            "default",
+            "spacious"
+          ]
         },
         {
           "name": "striped",
@@ -1479,7 +1842,11 @@
         {
           "name": "selectionMode",
           "type": "SelectionMode | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "multiple",
+            "single"
+          ]
         }
       ],
       "slots": [],
@@ -1487,6 +1854,20 @@
         {
           "prop": "emptyMessage",
           "max": 60
+        }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Sorts by the focused column header"
+        },
+        {
+          "press": "Space",
+          "action": "Toggles the focused row checkbox"
+        },
+        {
+          "press": "Arrow keys",
+          "action": "Scroll the table when it overflows and is focused"
         }
       ]
     },
@@ -1547,7 +1928,16 @@
           "name": "weekStartsOn",
           "type": "0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined",
           "required": false,
-          "description": "First day of the week, 0 (Sunday) … 6. Defaults to the locale, then Monday."
+          "description": "First day of the week, 0 (Sunday) … 6. Defaults to the locale, then Monday.",
+          "values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
         },
         {
           "name": "hint",
@@ -1577,7 +1967,13 @@
           "name": "placement",
           "type": "Placement | undefined",
           "required": false,
-          "description": "Popover placement relative to the trigger."
+          "description": "Popover placement relative to the trigger.",
+          "values": [
+            "bottom",
+            "left",
+            "right",
+            "top"
+          ]
         },
         {
           "name": "id",
@@ -1591,7 +1987,26 @@
           "required": false
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens the calendar from a read-only field"
+        },
+        {
+          "press": "ArrowDown",
+          "action": "Opens the calendar from an editable field"
+        },
+        {
+          "press": "Enter",
+          "action": "In an editable field, commits the typed date"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the calendar"
+        }
+      ],
+      "focus": "Moves into the calendar grid on open, stays trapped, returns to the trigger on close"
     },
     {
       "name": "DateRange",
@@ -1638,12 +2053,44 @@
           "name": "weekStartsOn",
           "type": "0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined",
           "required": false,
-          "description": "First day of the week, 0 (Sunday) … 6. Defaults to the locale, then Monday."
+          "description": "First day of the week, 0 (Sunday) … 6. Defaults to the locale, then Monday.",
+          "values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
         }
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "ArrowLeft / ArrowRight",
+          "action": "Moves one day (mirrored in right-to-left)"
+        },
+        {
+          "press": "ArrowUp / ArrowDown",
+          "action": "Moves one week"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the start or end of the week"
+        },
+        {
+          "press": "PageUp / PageDown",
+          "action": "Moves one month"
+        },
+        {
+          "press": "Enter / Space",
+          "action": "Sets the start of the range, then its end"
+        }
+      ],
+      "focus": "The grid is one tab stop"
     },
     {
       "name": "DateRangePicker",
@@ -1690,7 +2137,16 @@
           "name": "weekStartsOn",
           "type": "0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined",
           "required": false,
-          "description": "First day of the week, 0 (Sunday) … 6. Defaults to the locale, then Monday."
+          "description": "First day of the week, 0 (Sunday) … 6. Defaults to the locale, then Monday.",
+          "values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
         },
         {
           "name": "label",
@@ -1708,7 +2164,13 @@
           "name": "placement",
           "type": "Placement | undefined",
           "required": false,
-          "description": "Popover placement relative to the trigger."
+          "description": "Popover placement relative to the trigger.",
+          "values": [
+            "bottom",
+            "left",
+            "right",
+            "top"
+          ]
         },
         {
           "name": "id",
@@ -1732,7 +2194,18 @@
           "prop": "placeholder",
           "max": 60
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens the calendar from the field"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the calendar"
+        }
+      ],
+      "focus": "Moves into the calendar on open, stays trapped, returns to the trigger on close"
     },
     {
       "name": "DateRangeValue",
@@ -1756,31 +2229,47 @@
           "name": "holdMs",
           "type": "number | undefined",
           "required": false,
-          "description": "Ms each phrase is held before the board flips to the next."
+          "description": "Ms each phrase is held before the board flips to the next.",
+          "default": "3200"
         },
         {
           "name": "flipInterval",
           "type": "number | undefined",
           "required": false,
-          "description": "Ms between each intermediate flip within a single cell (passed to SplitFlap)."
+          "description": "Ms between each intermediate flip within a single cell (passed to SplitFlap).",
+          "default": "70"
         },
         {
           "name": "cascadeDelay",
           "type": "number | undefined",
           "required": false,
-          "description": "Ms delay before each subsequent cell begins its flip cascade (passed to SplitFlap)."
+          "description": "Ms delay before each subsequent cell begins its flip cascade (passed to SplitFlap).",
+          "default": "35"
         },
         {
           "name": "charset",
           "type": "\"numeric\" | \"full\" | \"alphanumeric\" | \"alpha\" | undefined",
           "required": false,
-          "description": "Character set the flap cells can cycle through."
+          "description": "Character set the flap cells can cycle through.",
+          "default": "\"full\"",
+          "values": [
+            "alpha",
+            "alphanumeric",
+            "full",
+            "numeric"
+          ]
         },
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Cell size preset."
+          "description": "Cell size preset.",
+          "default": "\"lg\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "length",
@@ -1793,7 +2282,7 @@
     },
     {
       "name": "Dialog",
-      "description": "A modal dialog that renders centered over a backdrop overlay.\nTraps focus inside the panel while open and closes on Escape or backdrop click.",
+      "description": "A modal dialog that renders centered over a backdrop overlay.\nTraps focus inside the panel while open and closes on Escape or backdrop click.\n\nNot for: a yes or no question (use ConfirmDialog) or a long side task (use Drawer).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -1826,7 +2315,11 @@
           "name": "role",
           "type": "\"alertdialog\" | \"dialog\" | undefined",
           "required": false,
-          "description": "ARIA role of the panel. Use `\"alertdialog\"` for an interruption that needs\nan immediate response (e.g. a destructive confirmation). Default `\"dialog\"`."
+          "description": "ARIA role of the panel. Use `\"alertdialog\"` for an interruption that needs\nan immediate response (e.g. a destructive confirmation). Default `\"dialog\"`.",
+          "values": [
+            "alertdialog",
+            "dialog"
+          ]
         },
         {
           "name": "className",
@@ -1852,10 +2345,22 @@
           "prop": "title",
           "max": 60
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Escape",
+          "action": "Closes the dialog"
+        },
+        {
+          "press": "Tab / Shift+Tab",
+          "action": "Cycles within the dialog"
+        }
+      ],
+      "focus": "Moves to the first control after the close button on open, returns to the trigger on close"
     },
     {
       "name": "DisabledTooltip",
+      "description": "Wraps a disabled control and says why it is disabled in a tooltip.\n\nNot for: hints on enabled controls (use Tooltip).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -1877,6 +2382,9 @@
           "prop": "disabledReason",
           "max": 120
         }
+      ],
+      "invalidCombinations": [
+        "`disabledReason` without `disabled`: no tooltip is shown."
       ]
     },
     {
@@ -1888,7 +2396,11 @@
           "name": "orientation",
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "required": false,
-          "description": "Orientation"
+          "description": "Orientation",
+          "values": [
+            "horizontal",
+            "vertical"
+          ]
         },
         {
           "name": "label",
@@ -1906,7 +2418,12 @@
           "name": "spacing",
           "type": "\"compact\" | \"default\" | \"spacious\" | undefined",
           "required": false,
-          "description": "Spacing: compact (xs), default (md), spacious (lg)"
+          "description": "Spacing: compact (xs), default (md), spacious (lg)",
+          "values": [
+            "compact",
+            "default",
+            "spacious"
+          ]
         },
         {
           "name": "className",
@@ -1924,13 +2441,14 @@
     },
     {
       "name": "DomainContextSchema",
+      "description": "Describes one domain object to the assistant: name, purpose and fields.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "Drawer",
-      "description": "A slide-out panel that enters from an edge of the viewport over a backdrop.\nUse for secondary content, forms, or detail views that should not fully replace the page.\nLocks body scroll while open and closes on Escape or backdrop click.",
+      "description": "A slide-out panel that enters from an edge of the viewport over a backdrop.\nUse for secondary content, forms, or detail views that should not fully replace the page.\nLocks body scroll while open and closes on Escape or backdrop click.\n\nNot for: a short decision that must interrupt (use Dialog or ConfirmDialog).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -1963,13 +2481,24 @@
           "name": "side",
           "type": "\"right\" | \"left\" | \"bottom\" | undefined",
           "required": false,
-          "description": "Which edge the drawer slides from"
+          "description": "Which edge the drawer slides from",
+          "values": [
+            "bottom",
+            "left",
+            "right"
+          ]
         },
         {
           "name": "size",
           "type": "\"compact\" | \"default\" | \"wide\" | \"full\" | undefined",
           "required": false,
-          "description": "Panel width/height. `compact` is a sheet that sits beside a working\nsurface rather than replacing it: bottom `min(40vh, 240px)`,\nright/left `min(320px, calc(100vw - 48px))`."
+          "description": "Panel width/height. `compact` is a sheet that sits beside a working\nsurface rather than replacing it: bottom `min(40vh, 240px)`,\nright/left `min(320px, calc(100vw - 48px))`.",
+          "values": [
+            "compact",
+            "default",
+            "full",
+            "wide"
+          ]
         }
       ],
       "slots": [
@@ -1984,11 +2513,22 @@
           "prop": "title",
           "max": 60
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Escape",
+          "action": "Closes the drawer"
+        },
+        {
+          "press": "Tab / Shift+Tab",
+          "action": "Cycles within the drawer"
+        }
+      ],
+      "focus": "Moves into the drawer on open, returns to the trigger on close"
     },
     {
       "name": "DropdownMenu",
-      "description": "A click-triggered dropdown menu for presenting a list of actions.\nSupports keyboard navigation (ArrowDown, Enter, and Space open from the\ntrigger onto the first enabled item; arrows, Home/End, Enter, and Escape\noperate the open menu),\nitem icons, shortcut hints, dividers, section labels, and destructive items.",
+      "description": "A click-triggered dropdown menu for presenting a list of actions.\nSupports keyboard navigation (ArrowDown, Enter, and Space open from the\ntrigger onto the first enabled item; arrows, Home/End, Enter, and Escape\noperate the open menu),\nitem icons, shortcut hints, dividers, section labels, and destructive items.\n\nNot for: picking a form value (use Select) or right-click actions (use ContextMenu).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -2007,16 +2547,51 @@
           "name": "align",
           "type": "\"right\" | \"left\" | undefined",
           "required": false,
-          "description": "Align dropdown to left (default) or right edge of trigger"
+          "description": "Align dropdown to left (default) or right edge of trigger",
+          "values": [
+            "left",
+            "right"
+          ]
         },
         {
           "name": "side",
           "type": "\"bottom\" | \"top\" | undefined",
           "required": false,
-          "description": "Open below the trigger (default) or above it — use `top` for triggers pinned to the bottom of a container"
+          "description": "Open below the trigger (default) or above it — use `top` for triggers pinned to the bottom of a container",
+          "values": [
+            "bottom",
+            "top"
+          ]
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space / ArrowDown",
+          "action": "Opens the menu from the trigger"
+        },
+        {
+          "press": "ArrowDown / ArrowUp",
+          "action": "Moves through the items, wrapping"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the first or last item"
+        },
+        {
+          "press": "Enter / Space",
+          "action": "Chooses the focused item"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the menu"
+        },
+        {
+          "press": "Tab",
+          "action": "Closes the menu and moves on"
+        }
+      ],
+      "focus": "Moves to the first item on open, returns to the trigger on close"
     },
     {
       "name": "DustMotes",
@@ -2067,7 +2642,16 @@
           "name": "headingLevel",
           "type": "HeadingLevel | undefined",
           "required": false,
-          "description": "Semantic heading level for the heading, routed through the Heading primitive."
+          "description": "Semantic heading level for the heading, routed through the Heading primitive.",
+          "default": "2",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
         },
         {
           "name": "description",
@@ -2085,13 +2669,21 @@
           "name": "variant",
           "type": "\"elevated\" | \"flat\" | undefined",
           "required": false,
-          "description": "Surface variant"
+          "description": "Surface variant",
+          "values": [
+            "elevated",
+            "flat"
+          ]
         },
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | undefined",
           "required": false,
-          "description": "Size — affects icon size, spacing, and typography"
+          "description": "Size — affects icon size, spacing, and typography",
+          "values": [
+            "md",
+            "sm"
+          ]
         }
       ],
       "slots": [
@@ -2129,11 +2721,26 @@
           "name": "headingLevel",
           "type": "HeadingLevel | undefined",
           "required": false,
-          "description": "Semantic heading level for the default fallback title."
+          "description": "Semantic heading level for the default fallback title.",
+          "default": "1",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
         }
       ],
       "slots": [
         "children"
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Reloads, on the fallback's refresh button"
+        }
       ]
     },
     {
@@ -2150,12 +2757,22 @@
         {
           "name": "variant",
           "type": "\"primary\" | \"secondary\" | \"ghost\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "ghost",
+            "primary",
+            "secondary"
+          ]
         },
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "onSubmit",
@@ -2181,7 +2798,13 @@
           "description": "Friendly failure text for a rejected submit; defaults to `labels.errorBody`."
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens the feedback dialog"
+        }
+      ]
     },
     {
       "name": "FeedbackContextItem",
@@ -2229,7 +2852,18 @@
           "description": "Friendly failure text for a rejected submit; defaults to `labels.errorBody`."
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Escape",
+          "action": "Closes the dialog, except while sending"
+        },
+        {
+          "press": "Tab / Shift+Tab",
+          "action": "Cycles within the dialog"
+        }
+      ],
+      "focus": "Moves into the dialog on open, returns to the trigger on close"
     },
     {
       "name": "FeedbackDialogLabels",
@@ -2247,6 +2881,7 @@
     },
     {
       "name": "FeedbackKind",
+      "description": "What a piece of feedback is: a bug, an idea or something else.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -2344,7 +2979,14 @@
           "prop": "label",
           "max": 40
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens the file picker, or removes the file on a remove button"
+        }
+      ],
+      "focus": "Returns to the choose button after a file is removed"
     },
     {
       "name": "Fireflies",
@@ -2362,6 +3004,7 @@
     },
     {
       "name": "FlipDot",
+      "description": "A mechanical flip-dot display that shows a boolean matrix as flipping discs.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -2392,43 +3035,56 @@
           "name": "dotSize",
           "type": "number | undefined",
           "required": false,
-          "description": "Dot diameter in px."
+          "description": "Dot diameter in px.",
+          "default": "8"
         },
         {
           "name": "dotGap",
           "type": "number | undefined",
           "required": false,
-          "description": "Gap between dots in px."
+          "description": "Gap between dots in px.",
+          "default": "3"
         },
         {
           "name": "enableSound",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Enable mechanical click sound."
+          "description": "Enable mechanical click sound.",
+          "default": "false"
         },
         {
           "name": "soundVolume",
           "type": "number | undefined",
           "required": false,
-          "description": "Sound volume 0–1."
+          "description": "Sound volume 0–1.",
+          "default": "0.3"
         },
         {
           "name": "staggerDelay",
           "type": "number | undefined",
           "required": false,
-          "description": "Base stagger delay between dots in ms."
+          "description": "Base stagger delay between dots in ms.",
+          "default": "8"
         },
         {
           "name": "staggerJitter",
           "type": "number | undefined",
           "required": false,
-          "description": "Random jitter factor (0–1) added to stagger timing."
+          "description": "Random jitter factor (0–1) added to stagger timing.",
+          "default": "0.4"
         },
         {
           "name": "staggerDirection",
           "type": "StaggerDirection | undefined",
           "required": false,
-          "description": "Direction of the flip cascade."
+          "description": "Direction of the flip cascade.",
+          "default": "\"left-to-right\"",
+          "values": [
+            "center-out",
+            "left-to-right",
+            "random",
+            "top-to-bottom"
+          ]
         }
       ],
       "slots": [
@@ -2437,6 +3093,7 @@
     },
     {
       "name": "FlipDotAnimationMode",
+      "description": "How `useFlipDotAnimation` animates: typewriter, scroll, blink or frames.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -2449,7 +3106,11 @@
         {
           "name": "variant",
           "type": "\"minimal\" | \"rich\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "minimal",
+            "rich"
+          ]
         },
         {
           "name": "logo",
@@ -2484,16 +3145,24 @@
           "prop": "copyright",
           "max": 80
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter",
+          "action": "Follows the focused link"
+        }
       ]
     },
     {
       "name": "FooterColumn",
+      "description": "A titled column of links in the `Footer` component.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "FooterLink",
+      "description": "One link in a `Footer` column or its bottom row: label and href.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -2518,7 +3187,14 @@
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Enter",
+          "action": "Submits from a single-line field when the form has a submit button"
+        }
+      ],
+      "focus": "Does not move when validation fails; the error summary is announced"
     },
     {
       "name": "FormContextValue",
@@ -2562,7 +3238,13 @@
           "name": "currentApp",
           "type": "\"marketing\" | \"hospitality\" | \"rialto\" | \"gen\"",
           "required": true,
-          "description": "Which app is currently active — drives the active link indicator."
+          "description": "Which app is currently active — drives the active link indicator.",
+          "values": [
+            "gen",
+            "hospitality",
+            "marketing",
+            "rialto"
+          ]
         },
         {
           "name": "currentPath",
@@ -2574,7 +3256,11 @@
           "name": "theme",
           "type": "\"light\" | \"dark\" | undefined",
           "required": false,
-          "description": "Current resolved theme for the theme toggle icon."
+          "description": "Current resolved theme for the theme toggle icon.",
+          "values": [
+            "dark",
+            "light"
+          ]
         },
         {
           "name": "onThemeToggle",
@@ -2607,7 +3293,22 @@
           "description": "Called with the next open state when the hamburger or Escape toggles the menu."
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens a dropdown or the mobile menu"
+        },
+        {
+          "press": "ArrowDown / ArrowUp",
+          "action": "Moves through an open dropdown's links, wrapping"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the open dropdown or mobile menu"
+        }
+      ],
+      "focus": "Escape returns it to the button that opened the menu"
     },
     {
       "name": "GuestCard",
@@ -2652,25 +3353,40 @@
           "name": "state",
           "type": "HandshakeState | undefined",
           "required": false,
-          "description": "Phase of the exchange."
+          "description": "Phase of the exchange.",
+          "default": "\"negotiating\"",
+          "values": [
+            "failed",
+            "idle",
+            "negotiating",
+            "settled"
+          ]
         },
         {
           "name": "lane",
           "type": "number | undefined",
           "required": false,
-          "description": "Index of the leg carrying the credential (`0` = first → second station).\nOut-of-range values clamp to the nearest leg."
+          "description": "Index of the leg carrying the credential (`0` = first → second station).\nOut-of-range values clamp to the nearest leg.",
+          "default": "0"
         },
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Track preset — scales the LEDs, groove, and labels together."
+          "description": "Track preset — scales the LEDs, groove, and labels together.",
+          "default": "\"md\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "showLabels",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Print each station's name beneath its LED."
+          "description": "Print each station's name beneath its LED.",
+          "default": "true"
         }
       ],
       "slots": [
@@ -2699,25 +3415,57 @@
           "name": "level",
           "type": "HeadingLevel | undefined",
           "required": false,
-          "description": "Semantic heading level — also the default rendered element."
+          "description": "Semantic heading level — also the default rendered element.",
+          "default": "2",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
         },
         {
           "name": "size",
           "type": "HeadingLevel | undefined",
           "required": false,
-          "description": "Visual size override. Defaults to `level`."
+          "description": "Visual size override. Defaults to `level`.",
+          "values": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
         },
         {
           "name": "color",
           "type": "HeadingColor | undefined",
           "required": false,
-          "description": "Override the default color for the level"
+          "description": "Override the default color for the level",
+          "values": [
+            "accent",
+            "error",
+            "on-accent",
+            "primary",
+            "secondary",
+            "success",
+            "tertiary",
+            "warning"
+          ]
         },
         {
           "name": "align",
           "type": "HeadingAlign | undefined",
           "required": false,
-          "description": "Text alignment"
+          "description": "Text alignment",
+          "values": [
+            "center",
+            "left",
+            "right"
+          ]
         },
         {
           "name": "as",
@@ -2744,12 +3492,14 @@
     },
     {
       "name": "HeadingLevel",
+      "description": "Semantic heading level, 1 to 6, that picks the `h1` to `h6` tag.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "HeadingSize",
+      "description": "Visual size of a `Heading`, 1 to 6, independent of its semantic level.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -2812,7 +3562,7 @@
     },
     {
       "name": "HoverCard",
-      "description": "A rich hover preview card that appears when the user hovers or focuses the trigger.\nUnlike Tooltip, HoverCard is intended for richer content (images, metadata, links)\nand remains open while the pointer is inside the card itself.",
+      "description": "A rich hover preview card that appears when the user hovers or focuses the trigger.\nUnlike Tooltip, HoverCard is intended for richer content (images, metadata, links)\nand remains open while the pointer is inside the card itself.\n\nNot for: anything touch users must reach (use Popover) or a short label (use Tooltip).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -2831,7 +3581,11 @@
           "name": "placement",
           "type": "Placement | undefined",
           "required": false,
-          "description": "Placement relative to trigger"
+          "description": "Placement relative to trigger",
+          "values": [
+            "bottom",
+            "top"
+          ]
         },
         {
           "name": "openDelay",
@@ -2852,7 +3606,18 @@
           "description": "Additional class on the panel"
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Tab",
+          "action": "Focusing the trigger opens the card"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the card"
+        }
+      ],
+      "focus": "Stays on the trigger when the card opens"
     },
     {
       "name": "IconButton",
@@ -2884,16 +3649,32 @@
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "variant",
           "type": "\"primary\" | \"secondary\" | \"ghost\" | undefined",
           "required": false,
-          "description": "Visual style: `\"primary\"` (gold fill), `\"secondary\"` (aluminum outline), `\"ghost\"` (no border)."
+          "description": "Visual style: `\"primary\"` (gold fill), `\"secondary\"` (aluminum outline), `\"ghost\"` (no border).",
+          "values": [
+            "ghost",
+            "primary",
+            "secondary"
+          ]
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Activates the button"
+        }
+      ]
     },
     {
       "name": "ImageUpload",
@@ -2952,7 +3733,12 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Tile size"
+          "description": "Tile size",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "label",
@@ -2990,6 +3776,12 @@
         {
           "prop": "label",
           "max": 40
+        }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens the file picker from the empty drop zone"
         }
       ]
     },
@@ -3052,6 +3844,12 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Tab",
+          "action": "Moves to and from the field, which keeps native text editing"
+        }
       ]
     },
     {
@@ -3103,13 +3901,25 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Letter-piece scale."
+          "description": "Letter-piece scale.",
+          "default": "\"md\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "align",
           "type": "\"start\" | \"center\" | \"end\" | undefined",
           "required": false,
-          "description": "Where each row sits on its ridge."
+          "description": "Where each row sits on its ridge.",
+          "default": "\"center\"",
+          "values": [
+            "center",
+            "end",
+            "start"
+          ]
         }
       ],
       "slots": [
@@ -3139,7 +3949,7 @@
     },
     {
       "name": "Listbox",
-      "description": "Always-visible listbox (WAI-ARIA APG Listbox). One Tab stop; focus stays on the\nlistbox and `aria-activedescendant` tracks the active option. Single selection\nfollows focus; `multiple` adds Space, Shift+Arrow and Ctrl/Cmd+A.",
+      "description": "Always-visible listbox (WAI-ARIA APG Listbox). One Tab stop; focus stays on the\nlistbox and `aria-activedescendant` tracks the active option. Single selection\nfollows focus; `multiple` adds Space, Shift+Arrow and Ctrl/Cmd+A.\n\nNot for: a compact form field (use Select or Combobox).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -3175,10 +3985,41 @@
       ],
       "slots": [
         "children"
+      ],
+      "keyboard": [
+        {
+          "press": "ArrowDown / ArrowUp",
+          "action": "Moves, selecting as it goes when single-select"
+        },
+        {
+          "press": "Shift+ArrowDown / Shift+ArrowUp",
+          "action": "Extends a multiple selection"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the first or last option"
+        },
+        {
+          "press": "Space",
+          "action": "Selects, or toggles when multiple"
+        },
+        {
+          "press": "Ctrl+A / Meta+A",
+          "action": "Selects all when multiple"
+        },
+        {
+          "press": "Printable characters",
+          "action": "Jump to the matching option"
+        }
+      ],
+      "focus": "The list is one tab stop",
+      "invalidCombinations": [
+        "`defaultValue` with `value`: `value` wins."
       ]
     },
     {
       "name": "ListboxOption",
+      "description": "One option in a `Listbox`: a stored value, its label and a disabled flag.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -3232,13 +4073,23 @@
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "variant",
           "type": "\"warning\" | \"default\" | \"danger\" | undefined",
           "required": false,
-          "description": "Visual severity — colors the warning stripe (default: \"warning\")"
+          "description": "Visual severity — colors the warning stripe (default: \"warning\")",
+          "values": [
+            "danger",
+            "default",
+            "warning"
+          ]
         },
         {
           "name": "disabled",
@@ -3254,13 +4105,19 @@
           "name": "requireHold",
           "type": "number | boolean | undefined",
           "required": false,
-          "description": "Require the user to hold the switch for N milliseconds before it engages.\nThreshold is clamped to [250, 5000] ms."
+          "description": "Require the user to hold the switch for N milliseconds before it engages.\nThreshold is clamped to [250, 5000] ms.",
+          "default": "false"
         },
         {
           "name": "labelTransition",
           "type": "\"fade\" | \"splitflap\" | undefined",
           "required": false,
-          "description": "How the state label (idleLabel / activeLabel) transitions between states."
+          "description": "How the state label (idleLabel / activeLabel) transitions between states.",
+          "default": "\"fade\"",
+          "values": [
+            "fade",
+            "splitflap"
+          ]
         },
         {
           "name": "labelLength",
@@ -3272,19 +4129,28 @@
           "name": "feedback",
           "type": "\"none\" | \"both\" | \"click\" | \"haptic\" | undefined",
           "required": false,
-          "description": "Optional audio/haptic feedback when the switch engages."
+          "description": "Optional audio/haptic feedback when the switch engages.",
+          "default": "\"none\"",
+          "values": [
+            "both",
+            "click",
+            "haptic",
+            "none"
+          ]
         },
         {
           "name": "autoReclose",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Automatically close the safety cover after engaging the switch."
+          "description": "Automatically close the safety cover after engaging the switch.",
+          "default": "false"
         },
         {
           "name": "autoRecloseMs",
           "type": "number | undefined",
           "required": false,
-          "description": "Delay in milliseconds before auto-closing the cover."
+          "description": "Delay in milliseconds before auto-closing the cover.",
+          "default": "800"
         }
       ],
       "slots": [],
@@ -3305,7 +4171,18 @@
           "prop": "label",
           "max": 40
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens or closes the cover, then flips the switch"
+        },
+        {
+          "press": "Enter / Space (held)",
+          "action": "Turns the switch on when requireHold is set"
+        }
+      ],
+      "focus": "Moves to the switch when the cover opens, back to the cover when it closes"
     },
     {
       "name": "Meter",
@@ -3340,7 +4217,13 @@
           "name": "variant",
           "type": "\"success\" | \"error\" | \"accent\" | \"default\" | undefined",
           "required": false,
-          "description": "Fill color variant"
+          "description": "Fill color variant",
+          "values": [
+            "accent",
+            "default",
+            "error",
+            "success"
+          ]
         },
         {
           "name": "showValue",
@@ -3352,7 +4235,11 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | undefined",
           "required": false,
-          "description": "Track thickness"
+          "description": "Track thickness",
+          "values": [
+            "md",
+            "sm"
+          ]
         }
       ],
       "slots": [
@@ -3367,6 +4254,7 @@
     },
     {
       "name": "MotionPreset",
+      "description": "The transitions `useMotionPreset()` returns, already reduced-motion aware.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -3426,6 +4314,16 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter",
+          "action": "Follows the focused link"
+        },
+        {
+          "press": "Enter / Space",
+          "action": "Activates the focused button"
+        }
       ]
     },
     {
@@ -3448,7 +4346,34 @@
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens or closes a menu"
+        },
+        {
+          "press": "Tab",
+          "action": "Focusing a menu trigger also opens its menu"
+        },
+        {
+          "press": "ArrowDown",
+          "action": "Opens the menu onto its first item"
+        },
+        {
+          "press": "ArrowDown / ArrowUp",
+          "action": "Moves through the items, wrapping"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the first or last item"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the menu"
+        }
+      ],
+      "focus": "Escape returns it to the trigger"
     },
     {
       "name": "NeonSign",
@@ -3465,25 +4390,48 @@
           "name": "state",
           "type": "NeonSignState",
           "required": true,
-          "description": "Trading state the tube shows. Required: a sign with no state would be a lie."
+          "description": "Trading state the tube shows. Required: a sign with no state would be a lie.",
+          "values": [
+            "closed",
+            "open",
+            "opening-soon",
+            "unset"
+          ]
         },
         {
           "name": "showCaption",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Print the accessible name as a caption beneath the housing."
+          "description": "Print the accessible name as a caption beneath the housing.",
+          "default": "true"
         },
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Tube, housing padding and caption scale together."
+          "description": "Tube, housing padding and caption scale together.",
+          "default": "\"md\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "shape",
           "type": "NeonSignShape | undefined",
           "required": false,
-          "description": "Look of the sign. `classic` is the block OPEN on the housing; the others add\nframe tubes drawn as SVG strokes. `vertical` and `arrow` are taller than wide\n(roughly 1:3, width to height); the rest are wider than tall. All scale with `size`."
+          "description": "Look of the sign. `classic` is the block OPEN on the housing; the others add\nframe tubes drawn as SVG strokes. `vertical` and `arrow` are taller than wide\n(roughly 1:3, width to height); the rest are wider than tall. All scale with `size`.",
+          "default": "\"classic\"",
+          "values": [
+            "arrow",
+            "banner",
+            "boxed",
+            "classic",
+            "swoosh",
+            "vertical",
+            "vintage"
+          ]
         },
         {
           "name": "tone",
@@ -3591,7 +4539,12 @@
         {
           "name": "size",
           "type": "\"default\" | \"small\" | \"large\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "default",
+            "large",
+            "small"
+          ]
         },
         {
           "name": "className",
@@ -3612,6 +4565,12 @@
         {
           "prop": "label",
           "max": 40
+        }
+      ],
+      "keyboard": [
+        {
+          "press": "ArrowUp / ArrowDown",
+          "action": "Steps the value; the step buttons are not tab stops"
         }
       ]
     },
@@ -3657,7 +4616,8 @@
           "name": "breadcrumbLabel",
           "type": "string | undefined",
           "required": false,
-          "description": "Accessible name of the breadcrumb `<nav>`. Give each header on a page its own\nname when more than one renders, so the landmarks stay unique."
+          "description": "Accessible name of the breadcrumb `<nav>`. Give each header on a page its own\nname when more than one renders, so the landmarks stay unique.",
+          "default": "\"Breadcrumb\" (localized)"
         },
         {
           "name": "actions",
@@ -3683,6 +4643,12 @@
         {
           "prop": "title",
           "max": 80
+        }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter",
+          "action": "Follows a breadcrumb link"
         }
       ]
     },
@@ -3733,7 +4699,14 @@
           "prop": "ariaLabel",
           "max": 60
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Goes to the focused page, or to the previous or next one"
+        }
+      ],
+      "focus": "Moves to the current page when previous or next reaches the end"
     },
     {
       "name": "PaperEnvelope",
@@ -3750,7 +4723,8 @@
           "name": "open",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Whether the envelope is open with the letter out."
+          "description": "Whether the envelope is open with the letter out.",
+          "default": "true"
         }
       ],
       "slots": [
@@ -3784,13 +4758,20 @@
           "name": "open",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Whether the sheet is unfolded."
+          "description": "Whether the sheet is unfolded.",
+          "default": "true"
         },
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Panel width preset."
+          "description": "Panel width preset.",
+          "default": "\"md\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         }
       ],
       "slots": [
@@ -3812,7 +4793,13 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Sheet size preset."
+          "description": "Sheet size preset.",
+          "default": "\"md\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         }
       ],
       "slots": [
@@ -3837,13 +4824,20 @@
           "name": "tone",
           "type": "\"success\" | \"accent\" | \"danger\" | undefined",
           "required": false,
-          "description": "Ink color."
+          "description": "Ink color.",
+          "default": "\"success\"",
+          "values": [
+            "accent",
+            "danger",
+            "success"
+          ]
         },
         {
           "name": "tilt",
           "type": "number | undefined",
           "required": false,
-          "description": "Resting rotation in degrees."
+          "description": "Resting rotation in degrees.",
+          "default": "-8"
         }
       ],
       "slots": [
@@ -3865,7 +4859,8 @@
           "name": "torn",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Whether the two halves have come apart."
+          "description": "Whether the two halves have come apart.",
+          "default": "true"
         }
       ],
       "slots": [
@@ -3887,7 +4882,8 @@
           "name": "torn",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Whether the stub has torn away from the body."
+          "description": "Whether the stub has torn away from the body.",
+          "default": "true"
         }
       ],
       "slots": [
@@ -3896,6 +4892,7 @@
     },
     {
       "name": "PendingAction",
+      "description": "A write the assistant proposed that waits for the user to confirm it.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -3921,12 +4918,21 @@
           "name": "type",
           "type": "\"numeric\" | \"alphanumeric\" | undefined",
           "required": false,
-          "description": "Accepted character set — `\"numeric\"` restricts to digits only"
+          "description": "Accepted character set — `\"numeric\"` restricts to digits only",
+          "values": [
+            "alphanumeric",
+            "numeric"
+          ]
         },
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "label",
@@ -3996,11 +5002,21 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "press": "ArrowLeft / ArrowRight",
+          "action": "Moves between cells"
+        },
+        {
+          "press": "Backspace",
+          "action": "Clears the cell, or the one before when already empty"
+        }
       ]
     },
     {
       "name": "Popover",
-      "description": "A click-triggered floating panel positioned relative to its trigger element.\nUse for interactive content like forms, filters, or rich controls that need\nto stay anchored to a specific UI element. Closes on outside click or Escape.",
+      "description": "A click-triggered floating panel positioned relative to its trigger element.\nUse for interactive content like forms, filters, or rich controls that need\nto stay anchored to a specific UI element. Closes on outside click or Escape.\n\nNot for: a list of actions (use DropdownMenu) or a plain text hint (use Tooltip).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -4019,7 +5035,13 @@
           "name": "placement",
           "type": "Placement | undefined",
           "required": false,
-          "description": "Placement relative to trigger"
+          "description": "Placement relative to trigger",
+          "values": [
+            "bottom",
+            "left",
+            "right",
+            "top"
+          ]
         },
         {
           "name": "open",
@@ -4053,6 +5075,24 @@
           "prop": "title",
           "max": 60
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Opens or closes from the trigger"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the panel"
+        },
+        {
+          "press": "Tab / Shift+Tab",
+          "action": "Cycles within the panel"
+        }
+      ],
+      "focus": "Moves into the panel on open, returns to the trigger on close",
+      "invalidCombinations": [
+        "`open` without `onOpenChange`: the panel cannot be closed or toggled."
       ]
     },
     {
@@ -4080,7 +5120,12 @@
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         }
       ],
       "slots": [
@@ -4129,7 +5174,11 @@
           "name": "headingLevel",
           "type": "2 | 3 | undefined",
           "required": false,
-          "description": "The title's heading level, to follow the page's outline. Default 3."
+          "description": "The title's heading level, to follow the page's outline. Default 3.",
+          "values": [
+            2,
+            3
+          ]
         },
         {
           "name": "errors",
@@ -4242,11 +5291,21 @@
           "max": 30,
           "reason": "Radio option label; single line beside control"
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Space",
+          "action": "Selects the focused radio"
+        },
+        {
+          "press": "Arrow keys",
+          "action": "Move and select within radios that share a name"
+        }
       ]
     },
     {
       "name": "RadioGroup",
-      "description": "Groups `Radio` children into a single controlled selection. Renders a `<fieldset>` with\n`role=\"radiogroup\"` and injects `name`, `checked`, and change handling into each child.",
+      "description": "Groups `Radio` children into a single controlled selection. Renders a `<fieldset>` with\n`role=\"radiogroup\"` and injects `name`, `checked`, and change handling into each child.\n\nNot for: more than about six options (use Select) or several answers (use Checkbox).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -4281,7 +5340,11 @@
           "name": "orientation",
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "required": false,
-          "description": "Layout direction; also exposed as `aria-orientation`"
+          "description": "Layout direction; also exposed as `aria-orientation`",
+          "values": [
+            "horizontal",
+            "vertical"
+          ]
         },
         {
           "name": "description",
@@ -4315,6 +5378,20 @@
           "max": 40,
           "reason": "Group label (fieldset legend)"
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Arrow keys",
+          "action": "Move and select within the group"
+        },
+        {
+          "press": "Space",
+          "action": "Selects the focused radio"
+        }
+      ],
+      "focus": "The group is one tab stop",
+      "invalidCombinations": [
+        "`options` with `children`: `children` wins and `options` is ignored."
       ]
     },
     {
@@ -4334,7 +5411,7 @@
     },
     {
       "name": "ReservationListRow",
-      "description": "One booking row in a `ReservationList`.",
+      "description": "One booking row in a `ReservationList`: time, guest, party size and status.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -4364,13 +5441,18 @@
           "name": "headingLevel",
           "type": "2 | 3 | undefined",
           "required": false,
-          "description": "The title's heading level, to follow the page's outline. Default 3."
+          "description": "The title's heading level, to follow the page's outline. Default 3.",
+          "values": [
+            2,
+            3
+          ]
         }
       ],
       "slots": []
     },
     {
       "name": "RialtoLocale",
+      "description": "The locale tag and message dictionary Rialto components read from context.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -4412,7 +5494,13 @@
           "name": "vibe",
           "type": "VibeName | undefined",
           "required": false,
-          "description": "Active vibe preset. Defaults to `'default'` (no overrides)."
+          "description": "Active vibe preset. Defaults to `'default'` (no overrides).",
+          "values": [
+            "default",
+            "game",
+            "presenting",
+            "transacting"
+          ]
         },
         {
           "name": "vibeOverrides",
@@ -4424,7 +5512,12 @@
           "name": "theme",
           "type": "\"light\" | \"dark\" | \"system\" | undefined",
           "required": false,
-          "description": "Theme mode. `'system'` follows the OS color scheme. Defaults to `'system'`."
+          "description": "Theme mode. `'system'` follows the OS color scheme. Defaults to `'system'`.",
+          "values": [
+            "dark",
+            "light",
+            "system"
+          ]
         },
         {
           "name": "persistTheme",
@@ -4463,6 +5556,12 @@
       ],
       "slots": [
         "children"
+      ],
+      "keyboard": [
+        {
+          "press": "Arrow keys",
+          "action": "Scroll the focused region"
+        }
       ]
     },
     {
@@ -4474,7 +5573,7 @@
     },
     {
       "name": "SegmentedControl",
-      "description": "Pill-style toggle for switching between a small set of mutually exclusive options.\nA spring-animated indicator slides behind the active segment. Implements `role=\"radiogroup\"`.\n\n`aria-label` / `aria-labelledby` are routed to the inner element carrying\n`role=\"radiogroup\"` rather than the outer wrapper — a name on the wrapper\nleaves the radiogroup itself unnamed, which axe does not flag.",
+      "description": "Pill-style toggle for switching between a small set of mutually exclusive options.\nA spring-animated indicator slides behind the active segment. Implements `role=\"radiogroup\"`.\n\n`aria-label` / `aria-labelledby` are routed to the inner element carrying\n`role=\"radiogroup\"` rather than the outer wrapper — a name on the wrapper\nleaves the radiogroup itself unnamed, which axe does not flag.\n\nNot for: switching content panels (use Tabs) or many options (use Select).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -4497,7 +5596,11 @@
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "md",
+            "sm"
+          ]
         }
       ],
       "slots": [
@@ -4509,11 +5612,22 @@
           "max": 15,
           "reason": "Segments share fixed horizontal space"
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Arrow keys",
+          "action": "Move to and select the next or previous segment, wrapping"
+        },
+        {
+          "press": "Home / End",
+          "action": "Selects the first or last segment"
+        }
+      ],
+      "focus": "The control is one tab stop"
     },
     {
       "name": "Select",
-      "description": "Custom dropdown select with keyboard navigation, animated open/close, and option highlighting.\nRenders a combobox trigger button and an animated listbox — not a native `<select>`.\n\nRequires an accessible name: pass `label` (renders a visible `<label>`) or,\nfor a visually-hidden name, `aria-label`/`aria-labelledby`. A lint rule\n(`mbe-local/require-accessible-field-label`) enforces this at CI time.",
+      "description": "Custom dropdown select with keyboard navigation, animated open/close, and option highlighting.\nRenders a combobox trigger button and an animated listbox — not a native `<select>`.\n\nRequires an accessible name: pass `label` (renders a visible `<label>`) or,\nfor a visually-hidden name, `aria-label`/`aria-labelledby`. A lint rule\n(`mbe-local/require-accessible-field-label`) enforces this at CI time.\n\nNot for: long lists that need typing to filter (use Combobox).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -4602,6 +5716,39 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space / ArrowDown / ArrowUp",
+          "action": "Opens the list"
+        },
+        {
+          "press": "ArrowDown / ArrowUp",
+          "action": "Moves through the options"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the first or last option"
+        },
+        {
+          "press": "Enter / Space",
+          "action": "Picks the highlighted option"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the list"
+        },
+        {
+          "press": "Tab",
+          "action": "Closes the list and moves on"
+        },
+        {
+          "press": "Printable characters",
+          "action": "Jump to the matching option"
+        }
+      ],
+      "invalidCombinations": [
+        "`disabledReason` without `disabled`: it is ignored."
       ]
     },
     {
@@ -4656,6 +5803,12 @@
       ],
       "slots": [
         "children"
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Activates the focused item; Enter follows an item with an href"
+        }
       ]
     },
     {
@@ -4695,7 +5848,14 @@
           "name": "variant",
           "type": "SkeletonVariant | undefined",
           "required": false,
-          "description": "Shape variant controls border-radius and default height"
+          "description": "Shape variant controls border-radius and default height",
+          "values": [
+            "card",
+            "circle",
+            "heading",
+            "rect",
+            "text"
+          ]
         },
         {
           "name": "width",
@@ -4828,10 +5988,25 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Arrow keys",
+          "action": "Change the value by one step"
+        },
+        {
+          "press": "Home / End",
+          "action": "Sets the minimum or maximum"
+        },
+        {
+          "press": "PageUp / PageDown",
+          "action": "Changes the value by a larger step"
+        }
       ]
     },
     {
       "name": "SortDirection",
+      "description": "Which way a `DataTable` column is sorted: ascending or descending.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -4851,7 +6026,12 @@
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "label",
@@ -4884,7 +6064,14 @@
           "name": "charset",
           "type": "\"numeric\" | \"full\" | \"alphanumeric\" | \"alpha\" | undefined",
           "required": false,
-          "description": "Character set the cells can cycle through."
+          "description": "Character set the cells can cycle through.",
+          "default": "\"alphanumeric\"",
+          "values": [
+            "alpha",
+            "alphanumeric",
+            "full",
+            "numeric"
+          ]
         },
         {
           "name": "length",
@@ -4896,19 +6083,27 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Cell size preset."
+          "description": "Cell size preset.",
+          "default": "\"md\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         },
         {
           "name": "flipInterval",
           "type": "number | undefined",
           "required": false,
-          "description": "Ms between each intermediate flip within a single cell."
+          "description": "Ms between each intermediate flip within a single cell.",
+          "default": "80"
         },
         {
           "name": "cascadeDelay",
           "type": "number | undefined",
           "required": false,
-          "description": "Ms delay before each subsequent cell starts its cycle."
+          "description": "Ms delay before each subsequent cell starts its cycle.",
+          "default": "40"
         }
       ],
       "slots": [
@@ -4963,25 +6158,52 @@
           "name": "direction",
           "type": "\"row\" | \"column\" | undefined",
           "required": false,
-          "description": "Stack direction"
+          "description": "Stack direction",
+          "values": [
+            "column",
+            "row"
+          ]
         },
         {
           "name": "gap",
           "type": "StackGap | undefined",
           "required": false,
-          "description": "Gap between children — maps to --rialto-space-* tokens"
+          "description": "Gap between children — maps to --rialto-space-* tokens",
+          "values": [
+            "2xl",
+            "2xs",
+            "3xl",
+            "lg",
+            "md",
+            "sm",
+            "xl",
+            "xs"
+          ]
         },
         {
           "name": "align",
           "type": "StackAlign | undefined",
           "required": false,
-          "description": "Cross-axis alignment"
+          "description": "Cross-axis alignment",
+          "values": [
+            "baseline",
+            "center",
+            "end",
+            "start",
+            "stretch"
+          ]
         },
         {
           "name": "justify",
           "type": "StackJustify | undefined",
           "required": false,
-          "description": "Main-axis justification"
+          "description": "Main-axis justification",
+          "values": [
+            "between",
+            "center",
+            "end",
+            "start"
+          ]
         },
         {
           "name": "wrap",
@@ -5002,6 +6224,7 @@
     },
     {
       "name": "StaggerDirection",
+      "description": "The order in which `FlipDot` discs flip across the board.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -5033,13 +6256,23 @@
           "name": "trend",
           "type": "\"neutral\" | \"up\" | \"down\" | undefined",
           "required": false,
-          "description": "Direction of the change"
+          "description": "Direction of the change",
+          "values": [
+            "down",
+            "neutral",
+            "up"
+          ]
         },
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Display size"
+          "description": "Display size",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
         }
       ],
       "slots": [
@@ -5070,7 +6303,15 @@
           "name": "variant",
           "type": "\"success\" | \"warning\" | \"neutral\" | \"accent\" | \"off\" | \"danger\" | undefined",
           "required": false,
-          "description": "The color of the LED indicator"
+          "description": "The color of the LED indicator",
+          "values": [
+            "accent",
+            "danger",
+            "neutral",
+            "off",
+            "success",
+            "warning"
+          ]
         },
         {
           "name": "size",
@@ -5144,7 +6385,11 @@
         {
           "name": "orientation",
           "type": "\"horizontal\" | \"vertical\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "horizontal",
+            "vertical"
+          ]
         },
         {
           "name": "compact",
@@ -5176,6 +6421,12 @@
           "max": 20,
           "reason": "Step labels share horizontal space"
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Goes to the focused step when onStepClick is set"
+        }
       ]
     },
     {
@@ -5187,7 +6438,8 @@
           "name": "play",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Whether to play the peel-on when it mounts."
+          "description": "Whether to play the peel-on when it mounts.",
+          "default": "true"
         }
       ],
       "slots": [
@@ -5224,7 +6476,12 @@
         {
           "name": "density",
           "type": "\"compact\" | \"default\" | \"spacious\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "compact",
+            "default",
+            "spacious"
+          ]
         },
         {
           "name": "striped",
@@ -5263,6 +6520,16 @@
           "prop": "emptyMessage",
           "max": 60
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Sorts by the focused column header"
+        },
+        {
+          "press": "Arrow keys",
+          "action": "Scroll the table when it overflows and is focused"
+        }
       ]
     },
     {
@@ -5294,7 +6561,18 @@
           "max": 20,
           "reason": "Tab labels share horizontal space"
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "ArrowLeft / ArrowRight",
+          "action": "Moves to and selects the next or previous tab, wrapping"
+        },
+        {
+          "press": "Home / End",
+          "action": "Selects the first or last tab"
+        }
+      ],
+      "focus": "The tab list is one tab stop"
     },
     {
       "name": "Tag",
@@ -5309,7 +6587,13 @@
         {
           "name": "variant",
           "type": "TagVariant | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "accent",
+            "default",
+            "error",
+            "success"
+          ]
         },
         {
           "name": "dismissible",
@@ -5353,7 +6637,14 @@
           "prop": "children",
           "max": 30
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Activates a clickable tag, or removes it on the dismiss button"
+        }
+      ],
+      "focus": "After removal, moves to a neighbouring tag or the tag group"
     },
     {
       "name": "TagGroup",
@@ -5464,10 +6755,21 @@
           "prop": "placeholder",
           "max": 60
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Enter / comma",
+          "action": "Adds the typed tag"
+        },
+        {
+          "press": "Backspace",
+          "action": "With an empty field, removes the last tag"
+        }
       ]
     },
     {
       "name": "TapeChart",
+      "description": "A room-by-day reservation chart for browsing, selecting and moving stays.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -5512,7 +6814,11 @@
         {
           "name": "density",
           "type": "TapeChartDensity | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "comfortable",
+            "compact"
+          ]
         },
         {
           "name": "dayWidth",
@@ -5523,12 +6829,20 @@
         {
           "name": "viewMode",
           "type": "TapeChartViewMode | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "grid",
+            "list"
+          ]
         },
         {
           "name": "defaultViewMode",
           "type": "TapeChartViewMode | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "grid",
+            "list"
+          ]
         },
         {
           "name": "onViewModeChange",
@@ -5605,34 +6919,54 @@
           "description": "Slot rendered inside the empty state."
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "ArrowLeft / ArrowRight",
+          "action": "Moves between reservations in a room"
+        },
+        {
+          "press": "ArrowUp / ArrowDown",
+          "action": "Moves to the nearest reservation in the next room"
+        },
+        {
+          "press": "Enter / Space",
+          "action": "Selects the focused reservation"
+        }
+      ],
+      "focus": "The grid has one tab stop, on a reservation"
     },
     {
       "name": "TapeChartDensity",
+      "description": "Row density of a `TapeChart`: compact or comfortable.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartFormattedParts",
+      "description": "Pre-formatted strings for one `TapeChart` bar, handed to its renderers.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartLayout",
+      "description": "The computed `TapeChart` layout: bars per room, lanes and daily counts.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartMovePayload",
+      "description": "Where a reservation was moved to: its id, new room and new dates.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartOverlapKind",
+      "description": "Whether overlapping `TapeChart` bars are a conflict or a shared room.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -5646,36 +6980,42 @@
     },
     {
       "name": "TapeChartReservation",
+      "description": "One stay drawn on a `TapeChart`: guest, room, dates and status.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartRoom",
+      "description": "One room row of a `TapeChart`: its id, name and housekeeping status.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartRoomStatus",
+      "description": "Housekeeping state of a `TapeChart` room, such as ready or dirty.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartStatus",
+      "description": "Booking state of a `TapeChart` reservation, from tentative to no-show.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartStrings",
+      "description": "Overrides for the words a `TapeChart` renders on its own.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "TapeChartViewMode",
+      "description": "Whether a `TapeChart` shows its room grid or a list.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -5689,19 +7029,41 @@
           "name": "variant",
           "type": "TextVariant | undefined",
           "required": false,
-          "description": "Typography preset — sets size, weight, color, and tracking defaults"
+          "description": "Typography preset — sets size, weight, color, and tracking defaults",
+          "values": [
+            "body",
+            "caption",
+            "detail",
+            "display",
+            "label"
+          ]
         },
         {
           "name": "color",
           "type": "TextColor | undefined",
           "required": false,
-          "description": "Override the default color for the variant"
+          "description": "Override the default color for the variant",
+          "values": [
+            "accent",
+            "error",
+            "on-accent",
+            "primary",
+            "secondary",
+            "success",
+            "tertiary",
+            "warning"
+          ]
         },
         {
           "name": "align",
           "type": "TextAlign | undefined",
           "required": false,
-          "description": "Text alignment"
+          "description": "Text alignment",
+          "values": [
+            "center",
+            "left",
+            "right"
+          ]
         },
         {
           "name": "as",
@@ -5799,10 +7161,17 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Tab",
+          "action": "Moves to and from the field; Enter adds a new line"
+        }
       ]
     },
     {
       "name": "TextToMatrixOptions",
+      "description": "Layout options for turning text into a `FlipDot` boolean matrix.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -5815,7 +7184,11 @@
         {
           "name": "theme",
           "type": "\"light\" | \"dark\"",
-          "required": true
+          "required": true,
+          "values": [
+            "dark",
+            "light"
+          ]
         },
         {
           "name": "onToggle",
@@ -5823,7 +7196,13 @@
           "required": true
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Switches the theme"
+        }
+      ]
     },
     {
       "name": "TimePicker",
@@ -5900,7 +7279,13 @@
           "name": "placement",
           "type": "Placement | undefined",
           "required": false,
-          "description": "Popover placement relative to the trigger."
+          "description": "Popover placement relative to the trigger.",
+          "values": [
+            "bottom",
+            "left",
+            "right",
+            "top"
+          ]
         },
         {
           "name": "id",
@@ -5914,7 +7299,30 @@
           "required": false
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space / ArrowDown",
+          "action": "Opens the list from the field"
+        },
+        {
+          "press": "ArrowDown / ArrowUp",
+          "action": "Moves through the times"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the first or last time"
+        },
+        {
+          "press": "Enter / Space",
+          "action": "Picks the focused time"
+        },
+        {
+          "press": "Escape",
+          "action": "Closes the list"
+        }
+      ],
+      "focus": "Moves into the list on open, stays trapped, returns to the trigger on close"
     },
     {
       "name": "TimeSlots",
@@ -5994,9 +7402,17 @@
     },
     {
       "name": "ToastProvider",
+      "description": "Hosts toast notifications; wrap the app once and raise them with `useToast()`.\n\nNot for: messages that must stay or be acted on (use Alert, Banner or Dialog).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Dismisses, on a toast's dismiss button"
+        }
+      ],
+      "focus": "A new toast takes none; after dismissing, moves to the next toast or back"
     },
     {
       "name": "Toggle",
@@ -6033,6 +7449,12 @@
           "prop": "label",
           "max": 30
         }
+      ],
+      "keyboard": [
+        {
+          "press": "Space",
+          "action": "Turns the switch on or off"
+        }
       ]
     },
     {
@@ -6044,12 +7466,31 @@
           "name": "orientation",
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "required": false,
-          "description": "Layout axis and which arrow keys move focus. Defaults to horizontal."
+          "description": "Layout axis and which arrow keys move focus. Defaults to horizontal.",
+          "values": [
+            "horizontal",
+            "vertical"
+          ]
         }
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "ArrowLeft / ArrowRight",
+          "action": "Moves between controls in a horizontal toolbar, wrapping"
+        },
+        {
+          "press": "ArrowUp / ArrowDown",
+          "action": "Moves between controls in a vertical toolbar, wrapping"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the first or last control"
+        }
+      ],
+      "focus": "The toolbar is one tab stop"
     },
     {
       "name": "ToolbarSeparator",
@@ -6060,7 +7501,11 @@
           "name": "toolbarOrientation",
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "required": false,
-          "description": "The parent toolbar's orientation. The rule is drawn perpendicular to it."
+          "description": "The parent toolbar's orientation. The rule is drawn perpendicular to it.",
+          "values": [
+            "horizontal",
+            "vertical"
+          ]
         }
       ],
       "slots": [
@@ -6069,7 +7514,7 @@
     },
     {
       "name": "Tooltip",
-      "description": "A lightweight hover/focus tooltip for displaying short informational text.\nAppears after a configurable delay and disappears immediately on mouse leave or blur.",
+      "description": "A lightweight hover/focus tooltip for displaying short informational text.\nAppears after a configurable delay and disappears immediately on mouse leave or blur.\n\nNot for: links or controls (use Popover) or a rich preview (use HoverCard).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -6081,7 +7526,13 @@
         {
           "name": "placement",
           "type": "\"right\" | \"left\" | \"bottom\" | \"top\" | undefined",
-          "required": false
+          "required": false,
+          "values": [
+            "bottom",
+            "left",
+            "right",
+            "top"
+          ]
         },
         {
           "name": "delay",
@@ -6109,7 +7560,18 @@
           "prop": "content",
           "max": 80
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "Tab",
+          "action": "Focusing the trigger shows the tooltip"
+        },
+        {
+          "press": "Escape",
+          "action": "Hides it"
+        }
+      ],
+      "focus": "Stays on the trigger"
     },
     {
       "name": "Tree",
@@ -6152,7 +7614,11 @@
           "name": "selectionMode",
           "type": "\"none\" | \"single\" | undefined",
           "required": false,
-          "description": "Set to `\"none\"` to disable selection entirely"
+          "description": "Set to `\"none\"` to disable selection entirely",
+          "values": [
+            "none",
+            "single"
+          ]
         },
         {
           "name": "indent",
@@ -6163,7 +7629,34 @@
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "press": "ArrowDown / ArrowUp",
+          "action": "Moves through the visible items"
+        },
+        {
+          "press": "ArrowRight",
+          "action": "Expands the item, or moves to its first child"
+        },
+        {
+          "press": "ArrowLeft",
+          "action": "Collapses the item, or moves to its parent"
+        },
+        {
+          "press": "Home / End",
+          "action": "Moves to the first or last visible item"
+        },
+        {
+          "press": "Enter / Space",
+          "action": "Selects the item and toggles its children"
+        },
+        {
+          "press": "Printable characters",
+          "action": "Jump to the matching item"
+        }
+      ],
+      "focus": "The tree is one tab stop"
     },
     {
       "name": "TreeNode",
@@ -6174,24 +7667,28 @@
     },
     {
       "name": "UIEnvironment",
+      "description": "The device, vibe and theme that `useUIEnvironment()` reports.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "UseChatStreamReturn",
+      "description": "State and actions returned by the `useChatStream` hook.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "UseFlipDotAnimationOptions",
+      "description": "Options for the `useFlipDotAnimation` hook: mode, text and timing.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
     },
     {
       "name": "UseFlipDotAnimationReturn",
+      "description": "The matrix and playback controls from `useFlipDotAnimation`.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -6205,6 +7702,7 @@
     },
     {
       "name": "VibeOverrides",
+      "description": "Token values a consumer sets to override the active vibe.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
@@ -6240,19 +7738,33 @@
           "name": "size",
           "type": "number | \"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
-          "description": "Preset (48 / 80 / 120px) or a raw pixel number."
+          "description": "Preset (48 / 80 / 120px) or a raw pixel number.",
+          "default": "\"md\""
         },
         {
           "name": "speed",
           "type": "\"slow\" | \"normal\" | \"fast\" | undefined",
           "required": false,
-          "description": "Scales every animation duration proportionally."
+          "description": "Scales every animation duration proportionally.",
+          "default": "\"normal\"",
+          "values": [
+            "fast",
+            "normal",
+            "slow"
+          ]
         },
         {
           "name": "variant",
           "type": "\"default\" | \"gold\" | \"steel\" | \"rose\" | undefined",
           "required": false,
-          "description": "Metallic finish — flips CSS custom properties only."
+          "description": "Metallic finish — flips CSS custom properties only.",
+          "default": "\"default\"",
+          "values": [
+            "default",
+            "gold",
+            "rose",
+            "steel"
+          ]
         }
       ],
       "slots": [

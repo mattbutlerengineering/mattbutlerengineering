@@ -16,10 +16,14 @@ import styles from "./Drawer.module.css";
  * Use for secondary content, forms, or detail views that should not fully replace the page.
  * Locks body scroll while open and closes on Escape or backdrop click.
  *
+ * Not for: a short decision that must interrupt (use Dialog or ConfirmDialog).
  * @example
  * <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Settings" side="right">
  *   <p>Drawer body content</p>
  * </Drawer>
+ * @keyboard Escape - Closes the drawer
+ * @keyboard Tab / Shift+Tab - Cycles within the drawer
+ * @keyboard focus - Moves into the drawer on open, returns to the trigger on close
  */
 export interface DrawerProps {
   open: boolean;

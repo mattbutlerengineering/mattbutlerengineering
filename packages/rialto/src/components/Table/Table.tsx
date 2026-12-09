@@ -76,7 +76,11 @@ interface TablePropsGeneric<T> {
   onSortChange?: (sort: { key: string; direction: SortDirection }) => void;
 }
 
-/** Registry documentation type -- concrete version of TableProps for AI tooling */
+/**
+ * Registry documentation type -- concrete version of TableProps for AI tooling
+ * @keyboard Enter / Space - Sorts by the focused column header
+ * @keyboard Arrow keys - Scroll the table when it overflows and is focused
+ */
 export interface TableProps {
   columns: Column<unknown>[];
   data: unknown[];

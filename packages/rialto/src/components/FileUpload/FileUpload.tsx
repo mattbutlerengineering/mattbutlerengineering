@@ -19,6 +19,8 @@ import styles from "./FileUpload.module.css";
  *   maxSize={5 * 1024 * 1024}
  *   onFilesChange={setFiles}
  * />
+ * @keyboard Enter / Space - Opens the file picker, or removes the file on a remove button
+ * @keyboard focus - Returns to the choose button after a file is removed
  */
 export interface FileUploadProps extends Omit<
   HTMLAttributes<HTMLDivElement>,

@@ -41,6 +41,8 @@ export interface NavbarLink {
  *   ]}
  *   search={{ placeholder: "Search...", onSearch: console.log }}
  * />
+ * @keyboard Enter - Follows the focused link
+ * @keyboard Enter / Space - Activates the focused button
  */
 export interface NavbarProps extends HTMLAttributes<HTMLElement> {
   logo?: ReactNode;

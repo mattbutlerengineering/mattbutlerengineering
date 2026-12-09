@@ -15,6 +15,7 @@
  */
 
 import type { ComponentMetadata } from "./component-metadata.js";
+import type { KeyBinding, LiteralValue } from "./component-docs.js";
 
 /** Prop descriptor shared by the manifest and registry JSON schemas. */
 export interface PropInfo {
@@ -22,6 +23,7 @@ export interface PropInfo {
   type: string;
   required: boolean;
   default?: string;
+  values?: LiteralValue[];
   description?: string;
 }
 
@@ -45,6 +47,9 @@ export interface ProjectedComponent {
   props: PropInfo[];
   slots: string[];
   characterLimits?: CharacterLimitInfo[];
+  keyboard?: KeyBinding[];
+  focus?: string;
+  invalidCombinations?: string[];
 }
 
 /**
@@ -71,6 +76,7 @@ export function projectComponents(
       const prop: PropInfo = { name: p.name, type: p.type, required: p.required };
       if (p.description !== undefined) prop.description = p.description;
       if (p.default !== undefined) prop.default = p.default;
+      if (p.values !== undefined) prop.values = p.values;
       props.push(prop);
     }
 
@@ -84,6 +90,11 @@ export function projectComponents(
 
     if (comp.characterLimits.length > 0) {
       entry.characterLimits = comp.characterLimits;
+    }
+    if (comp.keyboard !== undefined) entry.keyboard = comp.keyboard;
+    if (comp.focus !== undefined) entry.focus = comp.focus;
+    if (comp.invalidCombinations !== undefined) {
+      entry.invalidCombinations = comp.invalidCombinations;
     }
 
     return entry;

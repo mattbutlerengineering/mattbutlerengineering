@@ -1,16 +1,34 @@
 import { type ReactNode } from "react";
 
+/**
+ * Booking state of a `TapeChart` reservation, from tentative to no-show.
+ */
 export type TapeChartStatus =
   "tentative" | "confirmed" | "checkedIn" | "checkedOut" | "cancelled" | "noShow";
 
+/**
+ * Housekeeping state of a `TapeChart` room, such as ready or dirty.
+ */
 export type TapeChartRoomStatus = "ready" | "dirty" | "outOfOrder" | "occupied";
 
+/**
+ * Row density of a `TapeChart`: compact or comfortable.
+ */
 export type TapeChartDensity = "compact" | "comfortable";
 
+/**
+ * Whether a `TapeChart` shows its room grid or a list.
+ */
 export type TapeChartViewMode = "grid" | "list";
 
+/**
+ * Whether overlapping `TapeChart` bars are a conflict or a shared room.
+ */
 export type TapeChartOverlapKind = "conflict" | "shared";
 
+/**
+ * One stay drawn on a `TapeChart`: guest, room, dates and status.
+ */
 export interface TapeChartReservation {
   id: string;
   roomId: string;
@@ -32,6 +50,9 @@ export interface TapeChartReservation {
   source?: string;
 }
 
+/**
+ * One room row of a `TapeChart`: its id, name and housekeeping status.
+ */
 export interface TapeChartRoom {
   id: string;
   name: string;
@@ -41,6 +62,9 @@ export interface TapeChartRoom {
   status?: TapeChartRoomStatus;
 }
 
+/**
+ * Pre-formatted strings for one `TapeChart` bar, handed to its renderers.
+ */
 export interface TapeChartFormattedParts {
   startLong: string;
   endLong: string;
@@ -53,6 +77,9 @@ export interface TapeChartFormattedParts {
   overlapLabel?: string;
 }
 
+/**
+ * Overrides for the words a `TapeChart` renders on its own.
+ */
 export interface TapeChartStrings {
   regionLabel?: string;
   roomsColumnLabel?: string;
@@ -87,6 +114,9 @@ export interface TapeChartStrings {
   reservationCountLabel?: (count: number) => string;
 }
 
+/**
+ * Where a reservation was moved to: its id, new room and new dates.
+ */
 export interface TapeChartMovePayload {
   id: string;
   toRoomId: string;
@@ -96,6 +126,9 @@ export interface TapeChartMovePayload {
   newEnd: string;
 }
 
+/**
+ * A room-by-day reservation chart for browsing, selecting and moving stays.
+ */
 export interface TapeChartProps {
   reservations: TapeChartReservation[];
   rooms: TapeChartRoom[];
@@ -160,6 +193,9 @@ export interface TapeChartPositionedBar {
   overlap?: TapeChartOverlapKind;
 }
 
+/**
+ * The computed `TapeChart` layout: bars per room, lanes and daily counts.
+ */
 export interface TapeChartLayout {
   /** Map roomId → list of positioned bars, ordered by startOffset then lane. */
   barsByRoom: Map<string, TapeChartPositionedBar[]>;

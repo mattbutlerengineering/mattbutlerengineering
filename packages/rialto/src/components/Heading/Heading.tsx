@@ -5,7 +5,13 @@ import styles from "./Heading.module.css";
 
 /* ── Types ───────────────────────────────────── */
 
+/**
+ * Semantic heading level, 1 to 6, that picks the `h1` to `h6` tag.
+ */
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+/**
+ * Visual size of a `Heading`, 1 to 6, independent of its semantic level.
+ */
 export type HeadingSize = HeadingLevel;
 
 type HeadingColor =

@@ -28,6 +28,12 @@ function dayWidthForViewport(
   return 56;
 }
 
+/**
+ * @keyboard ArrowLeft / ArrowRight - Moves between reservations in a room
+ * @keyboard ArrowUp / ArrowDown - Moves to the nearest reservation in the next room
+ * @keyboard Enter / Space - Selects the focused reservation
+ * @keyboard focus - The grid has one tab stop, on a reservation
+ */
 export const TapeChart = forwardRef(function TapeChart(
   props: TapeChartProps,
   ref: ForwardedRef<HTMLDivElement>

@@ -22,6 +22,7 @@ import { countGraphemes as graphemeLength } from "../../utils/grapheme-length";
  * <TextArea label="Notes" autoResize maxLength={200} />
  * <TextArea label="Description" rows={5} error hint="Required" />
  * <TextArea aria-label="Bio" placeholder="Tell us about yourself" />
+ * @keyboard Tab - Moves to and from the field; Enter adds a new line
  */
 export interface TextAreaProps extends Omit<
   TextareaHTMLAttributes<HTMLTextAreaElement>,

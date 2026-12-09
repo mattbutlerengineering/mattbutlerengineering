@@ -1,3 +1,6 @@
+/**
+ * Describes one domain object to the assistant: name, purpose and fields.
+ */
 export interface DomainContextSchema {
   name: string;
   description: string;
@@ -8,6 +11,9 @@ export interface DomainContext {
   schemas: DomainContextSchema[];
 }
 
+/**
+ * One generated UI element inside a chat message: a type, props and children.
+ */
 export interface ChatMessageElement {
   id: string;
   type: string;
@@ -15,6 +21,9 @@ export interface ChatMessageElement {
   children?: string[];
 }
 
+/**
+ * One turn of a `ChatPanel` conversation, from the user or the assistant.
+ */
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
@@ -50,6 +59,9 @@ export interface FieldDescriptor {
   error?: string;
 }
 
+/**
+ * A write the assistant proposed that waits for the user to confirm it.
+ */
 export interface PendingAction {
   actionId: string;
   toolName: string;
