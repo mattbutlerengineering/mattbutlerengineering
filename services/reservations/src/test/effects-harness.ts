@@ -161,57 +161,69 @@ function reminderJobId(jobType: string, reservationId: string): string {
   return `${jobType}_${reservationId}`;
 }
 
-function createRecordingDispatcher(messages: RecordedMessage[]): NotificationDispatcher {
-  return new Proxy({} as NotificationDispatcher, {
-    get(_target, prop) {
-      // Only `send*` members are outbound messages. Anything else (`then`,
-      // Fastify's decorate-time `getter`/`setter` probe) must read as absent.
-      if (typeof prop !== "string" || !prop.startsWith("send")) return undefined;
-      return async (input: { reservationId?: string; guestEmail?: string } | undefined) => {
-        messages.push({
-          kind: MESSAGE_KINDS[prop] ?? `unexpected:${prop}`,
-          ...(input?.reservationId !== undefined && { reservationId: input.reservationId }),
-          ...(input?.guestEmail !== undefined && { guestEmail: input.guestEmail }),
-        });
-      };
-    },
-  });
+// ─── Stable singleton ports (same indirection as `recordingDepositService`
+// above): each forwards to whichever recorder `createEffectsRecorder()`
+// made active most recently, so a suite can `buildApp()` once in `beforeAll`
+// and still get a fresh, isolated recording per test (#11356-class fix —
+// avoids a cold `buildApp()` per test).
+
+let activeRecording: {
+  effects: RecordedEffects;
+  scheduledJobs: EffectsRecorder["scheduledJobs"];
+} | null = null;
+
+function active(): NonNullable<typeof activeRecording> {
+  if (!activeRecording) {
+    throw new Error("effects-harness: createEffectsRecorder() must run before recording calls");
+  }
+  return activeRecording;
 }
 
-function createRecordingScheduler(
-  jobs: RecordedJobOp[],
-  store: EffectsRecorder["scheduledJobs"]
-): JobsPort {
-  return {
-    async schedule(jobType, payload, delayMs, jobId) {
-      const id = jobId ?? `${jobType}:${store.size}`;
-      jobs.push({ op: "schedule", jobType, jobId: id, delayMs });
-      store.set(id, { jobType, delayMs, payload });
-      return id;
-    },
-    async cancel(jobId: string) {
-      jobs.push({ op: "cancel", jobId });
-      return store.delete(jobId);
-    },
-  };
-}
+const singletonReservationEvents = new ReservationEventEmitter();
+singletonReservationEvents.on("change", (event: ReservationEvent) => {
+  if (event.type === "table-status:changed") return;
+  const data = event.data as { id?: unknown };
+  active().effects.events.push({
+    type: event.type,
+    ...(typeof data?.id === "string" && { id: data.id }),
+  });
+});
+
+const singletonNotificationPort: NotificationDispatcher = new Proxy({} as NotificationDispatcher, {
+  get(_target, prop) {
+    // Only `send*` members are outbound messages. Anything else (`then`,
+    // Fastify's decorate-time `getter`/`setter` probe) must read as absent.
+    if (typeof prop !== "string" || !prop.startsWith("send")) return undefined;
+    return async (input: { reservationId?: string; guestEmail?: string } | undefined) => {
+      active().effects.messages.push({
+        kind: MESSAGE_KINDS[prop] ?? `unexpected:${prop}`,
+        ...(input?.reservationId !== undefined && { reservationId: input.reservationId }),
+        ...(input?.guestEmail !== undefined && { guestEmail: input.guestEmail }),
+      });
+    };
+  },
+});
+
+const singletonScheduler: JobsPort = {
+  async schedule(jobType, payload, delayMs, jobId) {
+    const { effects, scheduledJobs } = active();
+    const id = jobId ?? `${jobType}:${scheduledJobs.size}`;
+    effects.jobs.push({ op: "schedule", jobType, jobId: id, delayMs });
+    scheduledJobs.set(id, { jobType, delayMs, payload });
+    return id;
+  },
+  async cancel(jobId: string) {
+    const { effects, scheduledJobs } = active();
+    effects.jobs.push({ op: "cancel", jobId });
+    return scheduledJobs.delete(jobId);
+  },
+};
 
 export function createEffectsRecorder(): EffectsRecorder {
   const effects: RecordedEffects = { events: [], messages: [], jobs: [], depositOps: [] };
   const scheduledJobs: EffectsRecorder["scheduledJobs"] = new Map();
+  activeRecording = { effects, scheduledJobs };
 
-  const reservationEvents = new ReservationEventEmitter();
-  reservationEvents.on("change", (event: ReservationEvent) => {
-    if (event.type === "table-status:changed") return;
-    const data = event.data as { id?: unknown };
-    effects.events.push({
-      type: event.type,
-      ...(typeof data?.id === "string" && { id: data.id }),
-    });
-  });
-
-  const notificationPort = createRecordingDispatcher(effects.messages);
-  const scheduler = createRecordingScheduler(effects.jobs, scheduledJobs);
   const depositRecorder: DepositRecorder = {
     ops: effects.depositOps,
     deposit: null,
@@ -222,9 +234,9 @@ export function createEffectsRecorder(): EffectsRecorder {
   return {
     effects,
     appOptions: {
-      notificationPort,
-      jobs: scheduler,
-      reservationEvents,
+      notificationPort: singletonNotificationPort,
+      jobs: singletonScheduler,
+      reservationEvents: singletonReservationEvents,
       // Inject payments alongside the deposit fake so no harness-built app
       // can fall through to a real StripeService on the placeholder key.
       payments: createInMemoryPayments(),
