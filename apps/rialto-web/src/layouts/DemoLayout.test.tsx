@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useNavigate } from "react-router";
 import { vibes } from "@mattbutlerengineering/rialto";
+import { RouteHead } from "../route-head.js";
 import { DemoLayout, FloatingControls } from "./DemoLayout.js";
 
 vi.mock("@mattbutlerengineering/rialto", async (importOriginal) => ({
@@ -195,6 +197,56 @@ describe("DemoLayout", () => {
     // matchMedia returns false (light), so dark mode is false by default
     renderDemoLayout();
     expect(screen.getByTestId("rialto-provider")).toBeInTheDocument();
+  });
+
+  it("leaves main unfocused on load so the first Tab reaches the skip link", async () => {
+    const user = userEvent.setup();
+    renderDemoLayout();
+
+    expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveAttribute(
+      "href",
+      "#main-content"
+    );
+    expect(document.getElementById("main-content")).toHaveAttribute("tabindex", "-1");
+    expect(document.getElementById("main-content")).not.toHaveFocus();
+
+    await user.tab();
+
+    expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveFocus();
+  });
+
+  it("moves focus to main after a client-side navigation between demo pages", async () => {
+    const user = userEvent.setup();
+
+    function Go() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate("/other")}>
+          Go
+        </button>
+      );
+    }
+
+    render(
+      <MemoryRouter initialEntries={["/start"]}>
+        <Routes>
+          <Route element={<RouteHead />}>
+            <Route element={<DemoLayout />}>
+              <Route path="/start" element={<Go />} />
+              <Route path="/other" element={<p>Other demo</p>} />
+            </Route>
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(document.getElementById("main-content")).not.toHaveFocus();
+    const windowScrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    await user.click(screen.getByRole("button", { name: "Go" }));
+
+    expect(screen.getByText("Other demo")).toBeInTheDocument();
+    expect(document.getElementById("main-content")).toHaveFocus();
+    windowScrollTo.mockRestore();
   });
 
   it("scrolls the window to the top on route navigation", () => {

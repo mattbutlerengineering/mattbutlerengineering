@@ -149,13 +149,9 @@ export function FloatingControls({
 }
 
 export function DemoLayout() {
-  useEffect(() => {
-    const main = document.getElementById("main-content");
-    if (main && !window.location.hash) {
-      main.focus({ preventScroll: true });
-    }
-  }, []);
-
+  // RouteHead moves focus to #main-content after a client navigation. Doing it
+  // on mount made a fresh load start inside main, so the first Tab skipped the
+  // skip link.
   // Demo pages scroll the window (normal document flow).
   useScrollToTop();
 
