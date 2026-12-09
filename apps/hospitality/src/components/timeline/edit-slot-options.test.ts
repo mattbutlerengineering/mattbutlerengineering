@@ -1,0 +1,47 @@
+import { describe, it, expect } from "vitest";
+import type { TimeSlot } from "@mbe/types";
+import { startTimeOptions, offeredTableIds } from "./edit-slot-options.js";
+
+const table = (id: string) => ({ id, name: id, capacity: 4, minCovers: 1, maxCovers: 4 });
+
+const SLOTS: TimeSlot[] = [
+  { time: "2026-05-14T17:00:00.000Z", available: true, tables: [table("t1"), table("t2")] },
+  { time: "2026-05-14T17:30:00.000Z", available: false, tables: [] },
+  { time: "2026-05-14T18:30:00.000Z", available: true, tables: [table("t2")] },
+] as TimeSlot[];
+
+describe("startTimeOptions", () => {
+  it("offers only available slots, in clock order", () => {
+    expect(startTimeOptions(SLOTS, "UTC", "17:00")).toEqual(["17:00", "18:30"]);
+  });
+
+  it("does not offer an unavailable slot", () => {
+    expect(startTimeOptions(SLOTS, "UTC", "17:00")).not.toContain("17:30");
+  });
+
+  it("keeps the reservation's current start selectable when the engine no longer offers it", () => {
+    expect(startTimeOptions(SLOTS, "UTC", "19:00")).toEqual(["17:00", "18:30", "19:00"]);
+  });
+
+  it("returns null with no slots, so the form falls back to free entry", () => {
+    expect(startTimeOptions([], "UTC", "17:00")).toBeNull();
+  });
+});
+
+describe("offeredTableIds", () => {
+  it("lists the tables free at the chosen start", () => {
+    expect(offeredTableIds(SLOTS, "UTC", "18:30", "t9")).toEqual(new Set(["t2", "t9"]));
+  });
+
+  it("keeps the current table selectable", () => {
+    expect(offeredTableIds(SLOTS, "UTC", "17:00", "t7")?.has("t7")).toBe(true);
+  });
+
+  it("drops the current table once the start moves off the original", () => {
+    expect(offeredTableIds(SLOTS, "UTC", "18:30", null)).toEqual(new Set(["t2"]));
+  });
+
+  it("does not narrow when the start is not a listed slot", () => {
+    expect(offeredTableIds(SLOTS, "UTC", "19:00", "t1")).toBeNull();
+  });
+});

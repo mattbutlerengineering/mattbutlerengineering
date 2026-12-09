@@ -1170,6 +1170,7 @@
       "partySize": "Tamaño del grupo",
       "assignTable": "Asignar mesa",
       "tableOption": "{{name}} (cap. {{capacity}})",
+      "tableUnavailable": "{{name}} ya no está disponible a esta hora. Elige otra mesa.",
       "notes": "Notas",
       "timesRequired": "Se requieren las horas de inicio y fin.",
       "endAfterStart": "La hora de fin debe ser posterior a la de inicio.",

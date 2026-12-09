@@ -1170,6 +1170,7 @@
       "partySize": "Taille du groupe",
       "assignTable": "Attribuer une table",
       "tableOption": "{{name}} (cap. {{capacity}})",
+      "tableUnavailable": "{{name}} n'est plus disponible à cette heure. Choisissez une autre table.",
       "notes": "Notes",
       "timesRequired": "Les heures de début et de fin sont obligatoires.",
       "endAfterStart": "L'heure de fin doit être postérieure à l'heure de début.",
