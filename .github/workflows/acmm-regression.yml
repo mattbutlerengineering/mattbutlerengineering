@@ -192,10 +192,10 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # Only an exact exit 1 means "a pull_request run already covers
-          # this SHA". Every other non-zero exit (node missing, OOM, an
-          # uncaught throw) must still dispatch, or a failing guard would
-          # silently leave the PR with no CI Gate.
+          # Only exit 42 (COVERED_EXIT_CODE in the script) means "a
+          # pull_request run already covers this SHA". Node exits 1 for a
+          # throw, missing module or syntax error, so every other code must
+          # dispatch, or a broken guard would leave the PR with no CI Gate.
           # The `if` condition is exempt from errexit, and the else arm
           # captures the real code without a bare assignment whose status
           # a later line reads (scripts/__tests__/workflow-set-e-assignment.test.mjs).
@@ -204,7 +204,7 @@ jobs:
           else
             rc=$?
           fi
-          if [ "$rc" -ne 1 ]; then
+          if [ "$rc" -ne 42 ]; then
             gh workflow run ci.yml --ref automation/acmm-regression
           fi
 

@@ -25,12 +25,20 @@
  * yet, a cancelled run, an API error, a timeout — by dispatching, exactly as
  * before.
  *
- * Usage (exit 0 = dispatch, exit 1 = a pull_request run already covers it):
+ * Usage (exit 42 = a pull_request run already covers it; the workflows
+ * dispatch on every other code):
  *   node scripts/ci-dispatch-needed.mjs --sha <head sha> [--repo owner/name]
  *     [--timeout-seconds 90] [--interval-seconds 10]
  */
 
 import { execFileSync } from "node:child_process";
+
+/**
+ * The one exit code that suppresses a dispatch. Node never emits it by itself,
+ * whereas it exits 1 for a throw, a missing module or a syntax error. The
+ * workflows compare against this number.
+ */
+export const COVERED_EXIT_CODE = 42;
 
 /**
  * A `pull_request` run that is RUNNING JOBS reports a `CI Gate`, so it makes a
@@ -117,7 +125,7 @@ if (isMain) {
     }
     if (!needsCiDispatch(runs)) {
       console.error(`A pull_request ci.yml run already covers ${sha}; not dispatching.`);
-      process.exit(1);
+      process.exit(COVERED_EXIT_CODE);
     }
     if (Date.now() + intervalMs >= deadline) break;
     execFileSync("sleep", [String(intervalMs / 1000)], { stdio: "ignore" });
