@@ -10,7 +10,7 @@
  * renders the current step and drives the player chrome.
  */
 
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import {
   Button,
   Card,
@@ -34,6 +34,23 @@ import styles from "./AuthFlowPage.module.css";
 /** Autoplay cadence — slow enough to read each caption. */
 const STEP_INTERVAL_MS = 2800;
 
+/**
+ * On the penultimate happy-path step, the next advance disables Next.
+ * Move focus to Reset first when Next is the active element. A focused
+ * control that becomes native-disabled drops focus on `document.body`,
+ * and the next Tab restarts at the top of the page. Reset is the next
+ * enabled control in the row.
+ */
+function handoffFocusFromNext(
+  stepIndex: number,
+  next: HTMLButtonElement | null,
+  reset: HTMLButtonElement | null
+) {
+  if (stepIndex !== HAPPY_PATH.length - 2) return;
+  if (document.activeElement !== next) return;
+  reset?.focus();
+}
+
 /** Legend order matches the hub layout: Identity, Browser, API. */
 const LEGEND_STATIONS: readonly StationId[] = ["idp", "browser", "api"];
 
@@ -47,12 +64,26 @@ export function AuthFlowPage() {
   const [state, dispatch] = useReducer(advance, INITIAL_STATE);
   const step = currentStep(state);
   const handshake = handshakeFor(step);
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
+  const resetButtonRef = useRef<HTMLButtonElement>(null);
+  // The autoplay interval closes over the render that started it. This ref
+  // tracks the step that render committed, so a tick 2.8s later hands off
+  // from the step it is actually leaving — including after a manual Next.
+  const stepIndexRef = useRef(state.stepIndex);
+  const nextDisabled = state.stepIndex >= HAPPY_PATH.length - 1;
+
+  useEffect(() => {
+    stepIndexRef.current = state.stepIndex;
+  }, [state.stepIndex]);
 
   // Autoplay: advance on a fixed cadence while playing. `next` clamps at the
   // final step, so the interval idles there while the refresh negotiation loops.
   useEffect(() => {
     if (!state.playing) return;
-    const id = window.setInterval(() => dispatch({ type: "next" }), STEP_INTERVAL_MS);
+    const id = window.setInterval(() => {
+      handoffFocusFromNext(stepIndexRef.current, nextButtonRef.current, resetButtonRef.current);
+      dispatch({ type: "next" });
+    }, STEP_INTERVAL_MS);
     return () => window.clearInterval(id);
   }, [state.playing]);
 
@@ -131,14 +162,23 @@ export function AuthFlowPage() {
           {state.playing ? "Pause" : "Play"}
         </Button>
         <Button
+          ref={nextButtonRef}
           variant="secondary"
           size="sm"
-          onClick={() => dispatch({ type: "next" })}
-          disabled={state.stepIndex >= HAPPY_PATH.length - 1}
+          onClick={() => {
+            handoffFocusFromNext(state.stepIndex, nextButtonRef.current, resetButtonRef.current);
+            dispatch({ type: "next" });
+          }}
+          disabled={nextDisabled}
         >
           Next
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => dispatch({ type: "reset" })}>
+        <Button
+          ref={resetButtonRef}
+          variant="ghost"
+          size="sm"
+          onClick={() => dispatch({ type: "reset" })}
+        >
           Reset
         </Button>
         <div className={styles.errorToggle}>
