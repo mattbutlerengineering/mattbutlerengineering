@@ -15,7 +15,7 @@ import type { SoftLimit } from "@mbe/availability";
 import { paginate, toPaginationMeta, isPrismaNotFound } from "@mbe/database";
 import type { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
-import { setVenueContext } from "../middleware/venue-context.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { assumeAppRole } from "./assume-app-role.js";
 import { getCurrentVenueId, runWithVenueContext } from "./venue-context-store.js";
 import { availabilityService } from "./availability.js";
@@ -251,8 +251,7 @@ export const reservationService = {
     // Explicit transaction so the `created` event joins the insert. This call
     // bypasses the per-call auto-wrap in `services/venue-scoped-prisma.ts`, so
     // set app.venue_id on THIS transaction's own `tx` (ADR-026 part 6).
-    const reservation = await prisma.$transaction(async (tx) => {
-      await setVenueContext(tx, getCurrentVenueId());
+    const reservation = await inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
       const created = await tx.reservation.create({
         data: {
           date: new Date(data.date),
@@ -453,8 +452,7 @@ export const reservationService = {
           if (err instanceof ReservationTransitionError) {
             // Leave a trail for the refused transition in its own short
             // venue-scoped transaction, then rethrow unchanged.
-            await prisma.$transaction(async (tx) => {
-              await setVenueContext(tx, getCurrentVenueId());
+            await inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
               await recordReservationEvent(tx, {
                 reservationId: id,
                 venueId: existing.venueId,
@@ -526,16 +524,14 @@ export const reservationService = {
         // per-call auto-wrap `services/venue-scoped-prisma.ts` gives the
         // `prisma` export — set app.venue_id on THIS transaction's own `tx`
         // explicitly (ADR-026 part 6).
-        const updated = await prisma.$transaction(async (tx) => {
-          await setVenueContext(tx, getCurrentVenueId());
-          return writeStatusChange(tx);
-        });
+        const updated = await inVenueTransaction(prisma, getCurrentVenueId(), (tx) =>
+          writeStatusChange(tx)
+        );
 
         return updated ? toReservation(updated) : null;
       }
 
-      const reservation = await prisma.$transaction(async (tx) => {
-        await setVenueContext(tx, getCurrentVenueId());
+      const reservation = await inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
         const before = await tx.reservation.findUnique({
           where: { id },
           select: {

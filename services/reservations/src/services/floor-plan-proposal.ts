@@ -6,8 +6,8 @@ import {
   type TableShapeMetadata,
 } from "@mbe/types";
 import { Prisma } from "../generated/prisma/index.js";
-import { setVenueContext } from "../middleware/venue-context.js";
 import { prisma } from "./database.js";
+import { inVenueTransaction } from "./in-venue-transaction.js";
 import { toTable } from "./serializers.js";
 import { venueUniqueNames } from "./floor-plan.js";
 import { checkProposalRows } from "./floor-plan-proposal-check.js";
@@ -283,8 +283,7 @@ export const floorPlanProposalService = {
     if (!found) return { kind: "not_found" };
     const plan = { id: floorPlanId, venueId: found.venueId };
 
-    return prisma.$transaction(async (tx) => {
-      await setVenueContext(tx, plan.venueId);
+    return inVenueTransaction(prisma, plan.venueId, async (tx) => {
       return run(tx, plan, rows, dryRun);
     });
   },
