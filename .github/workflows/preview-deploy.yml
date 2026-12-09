@@ -7,6 +7,33 @@ on:
       - "apps/**"
       - "packages/rialto/**"
       - "packages/rialto-catalog/**"
+      # #10009: this workflow builds and deploys; it runs no tests. A diff of
+      # nothing but Playwright specs or vitest tests used to start a runner,
+      # build an app and deploy a preview Worker byte-for-byte identical to the
+      # one already there. Verified against the built output, not argued: for
+      # each of the three apps deployed here, deleting every file of these
+      # classes and rebuilding leaves `dist/` byte-identical (hospitality 840
+      # files -> same sha256 over 266 files; marketing 380 -> 65; rialto-web
+      # 105 e2e and 115 src tests, each -> 414).
+      #
+      # Measured over the 900 newest dispatches (898 evaluated, 10.47 d): the
+      # spec class removes 132 runs (35.1 billed min/day) and the vitest class
+      # 37 (11.0), together 173 runs and 47.0 billed min/day, spread over all
+      # 11 days of the window and widening nothing. `apps/**/*.md` is
+      # deliberately absent: 0 of 898, so a pattern for it buys nothing.
+      #
+      # Negations come last because GitHub lets the LAST matching pattern
+      # decide, and both extensions are spelled out because `**.test.ts` does
+      # not match `.test.tsx`. No protection is dropped: `ci.yml` runs
+      # `pnpm turbo run lint typecheck` unconditionally and turbo's typecheck
+      # inputs cover `src/**` and `e2e/**`, while the specs still execute in
+      # `e2e.yml`, `rialto-web-e2e.yml` and `apps-visual.yml` as before.
+      # Pinned by scripts/__tests__/preview-deploy-trigger-paths.test.mjs.
+      - "!apps/**/e2e/**"
+      - "!apps/**/*.test.ts"
+      - "!apps/**/*.test.tsx"
+      - "!packages/rialto/src/**/*.test.ts"
+      - "!packages/rialto/src/**/*.test.tsx"
 
 concurrency:
   group: preview-${{ github.event.pull_request.number }}
