@@ -305,6 +305,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
 
     const handleKeyDown = useCallback(
       (e: KeyboardEvent<HTMLInputElement>) => {
+        // Keys that drive an IME composition (Enter confirms a candidate) are not ours.
+        if (e.nativeEvent.isComposing) return;
         if (e.key === "Backspace" && multiple && query === "" && selectedValues.length > 0) {
           removeValue(selectedValues[selectedValues.length - 1] as string);
           return;

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect } from "vitest";
 import { ChatPanel } from "./ChatPanel";
@@ -50,5 +50,21 @@ describe("ChatPanel composer height (#11443)", () => {
 
   it("types at 16px, so iOS does not zoom the page on focus", () => {
     expect(css).toMatch(/\.input,\n\.composer::after \{[^}]*font-size: var\(--rialto-text-base\)/);
+  });
+});
+
+describe("ChatPanel composer IME (#11584)", () => {
+  it("does not send when Enter confirms an IME candidate", async () => {
+    const { user, input } = renderComposer();
+    await user.type(input, "こんにちは");
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(input).toHaveValue("こんにちは");
+  });
+
+  it("still sends on a plain Enter", async () => {
+    const { user, input } = renderComposer();
+    await user.type(input, "hello");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input).toHaveValue("");
   });
 });

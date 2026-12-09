@@ -348,6 +348,27 @@ describe("GuestDrawer", () => {
     expect(screen.getByPlaceholderText(/add tag/i)).toBeDefined();
   });
 
+  it("does not add a half-composed tag when Enter confirms an IME candidate (#11584)", async () => {
+    render(
+      <GuestDrawer
+        guest={makeGuest({ tags: ["vip"] })}
+        open={true}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        guestReservations={[]}
+        isLoadingHistory={false}
+      />
+    );
+    fireEvent.click(screen.getByText("Edit Guest"));
+    await waitFor(() => expect(screen.getByText("Save")).toBeDefined());
+    const tagInput = screen.getByPlaceholderText(/add tag/i);
+    fireEvent.change(tagInput, { target: { value: "ベジ" } });
+    fireEvent.keyDown(tagInput, { key: "Enter", isComposing: true });
+    expect(tagInput).toHaveValue("ベジ");
+    fireEvent.keyDown(tagInput, { key: "Enter" });
+    expect(tagInput).toHaveValue("");
+  });
+
   it("shows dietary restriction checkboxes in edit mode", async () => {
     render(
       <GuestDrawer
