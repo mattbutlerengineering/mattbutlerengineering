@@ -12,7 +12,15 @@ const HomePage = lazyPage(() => import("./pages/HomePage"), "HomePage");
 const StatusPage = lazyPage(() => import("./pages/StatusPage"), "StatusPage");
 const NotFoundPage = lazyPage(() => import("./pages/NotFoundPage"), "NotFoundPage");
 
-const HTML_ALIASES = ["status", "metrics", "acmm", "ai-health", "shipped"] as const;
+const HTML_ALIASES = [
+  "status",
+  "metrics",
+  "acmm",
+  "ai-health",
+  "shipped",
+  "observability",
+] as const;
+const ObservabilityPage = lazyPage(() => import("./pages/ObservabilityPage"), "ObservabilityPage");
 const MetricsPage = lazyPage(() => import("./pages/MetricsPage"), "MetricsPage");
 const AcmmPage = lazyPage(() => import("./pages/AcmmPage"), "AcmmPage");
 const AiHealthPage = lazyPage(() => import("./pages/AiHealthPage"), "AiHealthPage");
@@ -97,6 +105,7 @@ export function App({ theme, onThemeToggle }: AppProps) {
               />
             ))}
             <Route path="/status" element={<StatusPage />} />
+            <Route path="/observability" element={<ObservabilityPage />} />
             <Route path="/weekly" element={<Navigate to="/" replace />} />
             <Route path="/metrics" element={<MetricsPage />} />
             <Route path="/acmm" element={<AcmmPage />} />

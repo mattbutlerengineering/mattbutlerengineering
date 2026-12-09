@@ -23,11 +23,12 @@ describe("globalNavProps", () => {
 });
 
 describe("ENGINEERING_PAGES", () => {
-  it("lists the five pages in the owner's order", () => {
+  it("lists the six pages in the owner's order", () => {
     expect(ENGINEERING_PAGES.map((p) => p.label)).toEqual([
       "Metrics",
       "Shipped",
       "Status",
+      "Observability",
       "AI health",
       "ACMM",
     ]);

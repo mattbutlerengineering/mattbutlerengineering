@@ -4,14 +4,15 @@ Page inventory, key components and the E2E spec inventory, moved out of [CLAUDE.
 
 ## Pages
 
-| Page             | Route            | Description                                              |
-| ---------------- | ---------------- | -------------------------------------------------------- |
-| HomePage         | `/`              | Landing: hero, proof strip, projects, contact            |
-| StatusPage       | `/status`        | Real-time health dashboard for APIs and static sites     |
-| MetricsPage      | `/metrics`       | ACMM quality metrics dashboard                           |
-| ShippedIndexPage | `/shipped`       | Index of every feature the factory shipped, newest first |
-| ShippedStoryPage | `/shipped/:slug` | One shipped feature: proposal → children → PR verdicts   |
-| NotFoundPage     | `*`              | 404 with suggested links                                 |
+| Page              | Route            | Description                                              |
+| ----------------- | ---------------- | -------------------------------------------------------- |
+| HomePage          | `/`              | Landing: hero, proof strip, projects, contact            |
+| StatusPage        | `/status`        | Real-time health dashboard for APIs and static sites     |
+| ObservabilityPage | `/observability` | What Sentry, OpenTelemetry, Grafana and Langfuse record  |
+| MetricsPage       | `/metrics`       | ACMM quality metrics dashboard                           |
+| ShippedIndexPage  | `/shipped`       | Index of every feature the factory shipped, newest first |
+| ShippedStoryPage  | `/shipped/:slug` | One shipped feature: proposal → children → PR verdicts   |
+| NotFoundPage      | `*`              | 404 with suggested links                                 |
 
 ## Key Components
 

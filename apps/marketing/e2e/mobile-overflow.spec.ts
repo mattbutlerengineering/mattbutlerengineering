@@ -4,7 +4,15 @@ import { test, expect, type Page } from "@playwright/test";
 
 const FIXTURES_DIR = join(import.meta.dirname, "fixtures");
 
-const ROUTES = ["/", "/status", "/metrics", "/acmm", "/ai-health", "/shipped"] as const;
+const ROUTES = [
+  "/",
+  "/status",
+  "/metrics",
+  "/acmm",
+  "/ai-health",
+  "/shipped",
+  "/observability",
+] as const;
 
 /**
  * Real-device mobile viewports (CSS px). 412×924 matches the Pixel 9 Pro

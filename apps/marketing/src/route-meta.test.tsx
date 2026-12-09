@@ -20,6 +20,7 @@ vi.mock("./pages/MetricsPage", () => ({ MetricsPage: () => null }));
 vi.mock("./pages/AcmmPage", () => ({ AcmmPage: () => null }));
 vi.mock("./pages/AiHealthPage", () => ({ AiHealthPage: () => null }));
 vi.mock("./pages/ShippedIndexPage", () => ({ ShippedIndexPage: () => null }));
+vi.mock("./pages/ObservabilityPage", () => ({ ObservabilityPage: () => null }));
 
 const DEFAULT_TITLE = "Matt Butler Engineering";
 const ORIGIN = "https://mattbutlerengineering.com";
@@ -137,7 +138,14 @@ describe("marketing route metadata", () => {
 
   it("finds the router config routes", () => {
     expect(routePaths()).toEqual(
-      expect.arrayContaining(["/", "/status", "/metrics", "/ai-health", "/shipped"])
+      expect.arrayContaining([
+        "/",
+        "/status",
+        "/metrics",
+        "/ai-health",
+        "/shipped",
+        "/observability",
+      ])
     );
   });
 
@@ -205,7 +213,7 @@ describe("marketing route metadata", () => {
     expect(canonicalHref()).toBe(`${ORIGIN}/`);
   });
 
-  it.each(["acmm", "ai-health", "metrics", "shipped", "status"])(
+  it.each(["acmm", "ai-health", "metrics", "observability", "shipped", "status"])(
     "serves /%s.html as the clean route, not the noindex 404 (#10828)",
     async (name) => {
       renderAt(`/${name}.html`);

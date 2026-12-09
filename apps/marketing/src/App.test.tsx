@@ -115,6 +115,7 @@ describe("App", () => {
       "/metrics",
       "/shipped",
       "/status",
+      "/observability",
       "/ai-health",
       "/acmm",
     ]);
@@ -141,6 +142,7 @@ describe("App", () => {
       "/metrics",
       "/shipped",
       "/status",
+      "/observability",
       "/ai-health",
       "/acmm",
     ]);

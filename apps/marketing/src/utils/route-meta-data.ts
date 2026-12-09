@@ -37,6 +37,12 @@ export const ROUTE_META: readonly RouteMeta[] = [
       "Live health of the API services and static sites behind mattbutlerengineering.com.",
   },
   {
+    pattern: "/observability",
+    title: `Observability — ${SITE_NAME}`,
+    description:
+      "How errors, requests and AI chat turns are recorded with Sentry, OpenTelemetry, Grafana Cloud and Langfuse.",
+  },
+  {
     pattern: "/metrics",
     title: `Quality Metrics — ${SITE_NAME}`,
     description:

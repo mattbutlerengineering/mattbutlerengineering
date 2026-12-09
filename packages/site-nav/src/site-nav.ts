@@ -22,6 +22,7 @@ export const ENGINEERING_PAGES: readonly NavLink[] = [
   { label: "Metrics", href: "/metrics" },
   { label: "Shipped", href: "/shipped" },
   { label: "Status", href: "/status" },
+  { label: "Observability", href: "/observability" },
   { label: "AI health", href: "/ai-health" },
   { label: "ACMM", href: "/acmm" },
 ];

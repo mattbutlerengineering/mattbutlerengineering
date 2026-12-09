@@ -8,6 +8,7 @@ const INDEXABLE_ROUTES: readonly { readonly path: string; readonly title: string
   { path: "/metrics", title: "Quality Metrics — Matt Butler Engineering" },
   { path: "/acmm", title: "ACMM Dashboard — Matt Butler Engineering" },
   { path: "/ai-health", title: "AI Health Dashboard — Matt Butler Engineering" },
+  { path: "/observability", title: "Observability — Matt Butler Engineering" },
   { path: "/shipped", title: "Shipped by the Factory — Matt Butler Engineering" },
 ];
 

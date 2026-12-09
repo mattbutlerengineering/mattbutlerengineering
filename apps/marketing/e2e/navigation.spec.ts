@@ -289,7 +289,7 @@ test.describe("scroll position on navigation", () => {
   test("engineering menu document loads open at the top", async ({ page }) => {
     // GlobalNav and the footer use full <a href> loads, not React Router
     // <Link>. A new document already starts at the top; this locks that.
-    for (const name of ["Metrics", "Status", "AI health", "ACMM"]) {
+    for (const name of ["Metrics", "Status", "Observability", "AI health", "ACMM"]) {
       await page.goto("/shipped");
       await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
       const offset = await scrollTo(page, 900);

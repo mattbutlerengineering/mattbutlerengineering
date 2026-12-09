@@ -68,7 +68,14 @@ describe("prerenderableRoutes", () => {
   it("covers every static route in the real route table", () => {
     const patterns = prerenderableRoutes(ROUTE_META).map((r) => r.pattern);
     expect(patterns).toEqual(
-      expect.arrayContaining(["/status", "/metrics", "/acmm", "/ai-health", "/shipped"])
+      expect.arrayContaining([
+        "/status",
+        "/metrics",
+        "/acmm",
+        "/ai-health",
+        "/shipped",
+        "/observability",
+      ])
     );
     expect(patterns.every((p) => !p.includes(":") && p !== "*")).toBe(true);
   });

@@ -1,0 +1,41 @@
+.container {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: var(--rialto-space-xl) var(--rialto-space-md);
+}
+
+/* Heading defaults to the hero display scale, which overflows a narrow
+   viewport on a long word (#3902). Same fix as the other dashboard pages. */
+.container h1 {
+  font-size: var(--rialto-text-xl);
+}
+
+.container h2 {
+  font-size: var(--rialto-text-lg);
+  margin-bottom: var(--rialto-space-xs);
+}
+
+/* The reset strips link styling, and colour alone does not mark a link
+   inside a sentence (axe link-in-text-block). */
+.container a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.lead {
+  margin-top: var(--rialto-space-xs);
+  color: var(--rialto-text-secondary);
+}
+
+.section {
+  display: block;
+  margin-top: var(--rialto-space-xl);
+}
+
+.flow {
+  padding-left: var(--rialto-space-lg);
+}
+
+.flow li + li {
+  margin-top: var(--rialto-space-xs);
+}
