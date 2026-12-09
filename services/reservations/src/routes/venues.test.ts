@@ -2082,6 +2082,7 @@ describe("Venue Routes — settings.tonightNote is owner-only (#8652)", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    currentRole = "manager";
   });
 
   function buildAppAs(role: "owner" | "manager"): void {
