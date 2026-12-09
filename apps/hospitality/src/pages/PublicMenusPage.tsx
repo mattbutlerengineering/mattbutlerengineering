@@ -6,6 +6,7 @@ import { PageHeader } from "../components/PageHeader.js";
 import { WidgetLocaleScope } from "../components/booking-widget/index.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
+import { PublicMenuDocument } from "./PublicMenuDocument.js";
 import styles from "./PublicMenu.module.css";
 import { homeUrl } from "../lib/host-brand.js";
 
@@ -40,15 +41,31 @@ function PublicMenusPageContent() {
     enabled: !!venueSlug,
     retry: false,
   });
+  const menus = menusQuery.data
+    ? [...menusQuery.data].sort((a, b) => a.displayOrder - b.displayOrder)
+    : undefined;
+  // A venue with one published menu is the menu. The index otherwise lists
+  // several menus; fetching the single menu here is what puts sections and
+  // prices on `/menu/:venueSlug` (the "View menu" destination).
+  const sole = menus?.length === 1 ? menus[0] : undefined;
+  const detailQuery = useQuery({
+    queryKey: ["publicMenu", venueSlug, sole?.slug],
+    queryFn: () => publicApiClient.menus.getPublic(venueSlug as string, sole?.slug as string),
+    enabled: !!venueSlug && !!sole,
+    retry: false,
+  });
 
   const venue = venueQuery.data;
+  const menu = sole ? detailQuery.data : undefined;
   useDocumentTitle(
-    venue
-      ? t("publicMenu.menusDocumentTitle", { venue: venue.name })
-      : t("publicMenu.notFoundHeading")
+    venue && menu
+      ? t("publicMenu.menuDocumentTitle", { menu: menu.name, venue: venue.name })
+      : venue
+        ? t("publicMenu.menusDocumentTitle", { venue: venue.name })
+        : t("publicMenu.notFoundHeading")
   );
 
-  if (!venueSlug || venueQuery.error || menusQuery.error) {
+  if (!venueSlug || venueQuery.error || menusQuery.error || (sole && detailQuery.error)) {
     // Generic on purpose: the raw transport error carries the internal endpoint path.
     return (
       <main className={styles.page}>
@@ -69,7 +86,7 @@ function PublicMenusPageContent() {
     );
   }
 
-  if (!venue || !menusQuery.data) {
+  if (!venue || !menus || (sole && !menu)) {
     return (
       <main className={styles.page}>
         <div className={styles.center}>
@@ -81,7 +98,9 @@ function PublicMenusPageContent() {
     );
   }
 
-  const menus = [...menusQuery.data].sort((a, b) => a.displayOrder - b.displayOrder);
+  if (menu) {
+    return <PublicMenuDocument venueName={venue.name} menu={menu} />;
+  }
 
   return (
     <main className={styles.page}>
@@ -98,15 +117,15 @@ function PublicMenusPageContent() {
           />
         ) : (
           <ul className={styles.menuList}>
-            {menus.map((menu) => (
-              <li key={menu.id}>
-                <Link className={styles.menuLink} to={`/menu/${venueSlug}/${menu.slug}`}>
+            {menus.map((listed) => (
+              <li key={listed.id}>
+                <Link className={styles.menuLink} to={`/menu/${venueSlug}/${listed.slug}`}>
                   <Text variant="label" as="span" color="primary">
-                    {menu.name}
+                    {listed.name}
                   </Text>
-                  {menu.description ? (
+                  {listed.description ? (
                     <Text variant="body" as="p" color="secondary">
-                      {menu.description}
+                      {listed.description}
                     </Text>
                   ) : null}
                 </Link>
