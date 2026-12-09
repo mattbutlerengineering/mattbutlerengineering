@@ -4,6 +4,7 @@ import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import type { FloorPlanProposalRow } from "@mbe/types";
 import { PrismaClient } from "../generated/prisma/index.js";
+import { bookSlot } from "./book-slot.js";
 import { floorPlanProposalService } from "./floor-plan-proposal.js";
 import { runWithVenueContext } from "./venue-context-store.js";
 
@@ -209,6 +210,28 @@ describe.skipIf(!DATABASE_URL)("floor plan proposal (real Postgres)", () => {
       ]);
       // Never booked or held: gone for good.
       expect(await inVenue((tx) => tx.table.count({ where: { id: removed.id } }))).toBe(0);
+    });
+
+    it("refuses a booking written after the table was shrunk below its party (#11476)", async () => {
+      const { id, tables } = await plan("S1");
+      const table = tables[0]!;
+      await propose(id, [{ op: "update", ...base(table), seats: 2 }]);
+
+      const written = await runWithVenueContext(venueId, () =>
+        bookSlot({
+          tableId: table.id,
+          venueId,
+          date: new Date("2099-02-01T00:00:00Z"),
+          window: {
+            startTime: new Date("2099-02-01T19:00:00Z"),
+            endTime: new Date("2099-02-01T20:30:00Z"),
+          },
+          partySize: 4,
+          write: async () => "written",
+        })
+      );
+
+      expect(written.ok).toBe(false);
     });
 
     it("detaches and deactivates a removed table that has history, freeing its name", async () => {

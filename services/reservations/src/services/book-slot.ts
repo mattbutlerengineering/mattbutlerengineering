@@ -1,4 +1,4 @@
-import { toDateString } from "@mbe/types";
+import { partyFitsTable, toDateString, type PartyFitTable } from "@mbe/types";
 import { Prisma } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import {
@@ -43,6 +43,26 @@ export function tableAdvisoryLockSql(tableId: string): Prisma.Sql {
  */
 function venueShareLockSql(venueId: string): Prisma.Sql {
   return Prisma.sql`SELECT 1 FROM venues WHERE id = ${venueId} FOR SHARE`;
+}
+
+const TABLE_CHANGED_MESSAGE = "Table has changed and can no longer take this party";
+
+/**
+ * Share-locks the table row and reports whether it is still active and takes the
+ * party. The insert's foreign key only takes a key-share lock, which a floor plan
+ * apply's FOR UPDATE does not wait for; an explicit FOR SHARE does conflict with
+ * it, so the two serialise. Apply never takes the venue or advisory locks, so no
+ * lock cycle forms.
+ */
+async function tableStillTakes(
+  tx: Prisma.TransactionClient,
+  tableId: string,
+  partySize: number
+): Promise<boolean> {
+  const [table] = await tx.$queryRaw<
+    Array<PartyFitTable & { isActive: boolean }>
+  >`SELECT capacity, min_covers AS "minCovers", max_covers AS "maxCovers", is_active AS "isActive" FROM "tables" WHERE id = ${tableId} FOR SHARE`;
+  return table !== undefined && table.isActive && partyFitsTable(table, partySize);
 }
 
 /** Why a slot could not be written. */
@@ -163,6 +183,13 @@ export async function bookSlot<T>(intent: BookSlotIntent<T>): Promise<SlotWriteR
       if (onUnbookable) await onUnbookable(tx, conflict);
       return { ok: false, conflict };
     };
+
+    // A floor plan apply row-locks the tables it changes, so this waits for one in
+    // flight and then judges the table as committed. The checks made before the
+    // transaction opened may predate that change.
+    if (!(await tableStillTakes(tx, tableId, intent.partySize))) {
+      return fail({ code: "CONFLICT", message: TABLE_CHANGED_MESSAGE });
+    }
 
     if (guard) {
       const guardConflict = await guard(tx);

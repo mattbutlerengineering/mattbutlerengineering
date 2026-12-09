@@ -42,6 +42,7 @@ import { confirmHold } from "./confirm-hold.js";
 import { prisma } from "./database.js";
 import { availabilityService } from "./availability.js";
 import { judgeBooking } from "./assert-bookable.js";
+import { ROOMY_TABLE_ROW } from "./table-fit-row.test-support.js";
 
 const NOW = new Date("2026-05-05T18:00:00Z");
 const TEN_MIN_FROM_NOW = new Date(NOW.getTime() + 10 * 60 * 1000);
@@ -92,6 +93,7 @@ function makeTxMock(overrides: Record<string, unknown> = {}) {
   return {
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     $executeRaw: vi.fn().mockResolvedValue(0),
+    $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
     reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
     venue: {
       findUnique: vi.fn().mockResolvedValue({ settings: null }),
@@ -670,6 +672,7 @@ describe("confirmHold", () => {
           const tx = makeTxMock({
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: executeRaw,
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservation: {
               ...makeTxMock().reservation,
               findFirst: reservationFindFirst,

@@ -36,6 +36,10 @@ function makeTx(overrides: Record<string, unknown> = {}) {
   return {
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     $executeRaw: vi.fn().mockResolvedValue(0),
+    // The table row re-read under FOR SHARE: a 4-seat table taking any party up to 4.
+    $queryRaw: vi
+      .fn()
+      .mockResolvedValue([{ capacity: 4, minCovers: 1, maxCovers: null, isActive: true }]),
     venue: { findUnique: vi.fn().mockResolvedValue({ settings: null }) },
     reservation: {
       findFirst: vi.fn().mockResolvedValue(null),
@@ -99,6 +103,65 @@ describe("bookSlot", () => {
     expect(sql.sql).toContain("pg_advisory_xact_lock");
     expect(sql.values).toContain("table-1");
     expect(intent.write).toHaveBeenCalledTimes(1);
+  });
+
+  describe("table re-read under a row lock (floor plan apply race)", () => {
+    it("share-locks the table row after the advisory lock", async () => {
+      const tx = makeTx();
+      useTxOnce(tx);
+
+      await bookSlot(baseIntent());
+
+      // A tagged template: (strings, ...values).
+      const [strings, ...values] = vi.mocked(tx.$queryRaw).mock.calls[0] as unknown as [
+        string[],
+        ...unknown[],
+      ];
+      expect(strings.join("?")).toContain("FOR SHARE");
+      expect(values).toContain("table-1");
+    });
+
+    it("refuses a party the table was shrunk below, and skips write", async () => {
+      const tx = makeTx({
+        $queryRaw: vi
+          .fn()
+          .mockResolvedValue([{ capacity: 2, minCovers: 1, maxCovers: 2, isActive: true }]),
+      });
+      useTxOnce(tx);
+      const intent = baseIntent({ partySize: 4 });
+
+      const result = await bookSlot(intent);
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.conflict.code).toBe("CONFLICT");
+      expect(intent.write).not.toHaveBeenCalled();
+    });
+
+    it("refuses a table taken off the plan (inactive), and skips write", async () => {
+      const tx = makeTx({
+        $queryRaw: vi
+          .fn()
+          .mockResolvedValue([{ capacity: 4, minCovers: 1, maxCovers: null, isActive: false }]),
+      });
+      useTxOnce(tx);
+      const intent = baseIntent();
+
+      const result = await bookSlot(intent);
+
+      expect(result.ok).toBe(false);
+      expect(intent.write).not.toHaveBeenCalled();
+    });
+
+    it("refuses a table that is gone, and skips write", async () => {
+      const tx = makeTx({ $queryRaw: vi.fn().mockResolvedValue([]) });
+      useTxOnce(tx);
+      const intent = baseIntent();
+
+      const result = await bookSlot(intent);
+
+      expect(result.ok).toBe(false);
+      expect(intent.write).not.toHaveBeenCalled();
+    });
   });
 
   it("acquires the lock BEFORE the conflict check", async () => {
@@ -376,6 +439,9 @@ describe("bookSlot", () => {
       const tx = {
         $executeRawUnsafe: vi.fn().mockResolvedValue(0),
         $executeRaw: vi.fn().mockResolvedValue(0),
+        $queryRaw: vi
+          .fn()
+          .mockResolvedValue([{ capacity: 4, minCovers: 1, maxCovers: null, isActive: true }]),
         venue: { findUnique: vi.fn().mockResolvedValue({ settings: null }) },
         reservation: {
           findFirst: vi
