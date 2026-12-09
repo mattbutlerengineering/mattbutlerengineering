@@ -1,3 +1,16 @@
+## 2026-11-22 — mbe-learning-loop
+
+**Sensors:** 17/18 available (e2eStability skipped — not available)
+**Sentry triage:** skipped — stored MCP access token still expired (`mcp__sentry__whoami` refused with "Authorization Expired"), needs human re-authorization; not actionable from an unattended run
+**Regressions:** 2 detected, 1 issue created
+
+- `ciHealth.pass_rate_pct`: 100 → 91 (-9) [high] — novel, no open duplicate found by search; filed #9421. Root cause visible in the raw data: both scored failures are on current main HEAD `e27a9a0` — `Apps Visual Regression` (`Visual Regression (hospitality)` + `Visual Regression (marketing)` jobs) and `Rialto Web E2E`, both advisory (not required by `CI Gate` per gotchas.md) but matching the known stale-visual-baseline cascade pattern.
+- `queueEfficiency.review_coverage_trend`: 0.367 → 0.069 (-0.298) [high] — duplicate of already-open #9308 (`fix(implement-queue): queueEfficiency review_coverage_trend regressed`), no new issue filed.
+  **Verifications:** 5 checked (48h window), 0 verified, 0 failed/reopened, 5 skipped (no CI runs, Lighthouse, or Sentry data to verify against — #9326, #9321, #9319, #9266, #9236)
+  **AI issue feedback:** budgets refreshed — feature 4% rejected (n=48), ci-fix 16% (n=62), audit 17% (n=46), sentry 0% (n=13), acmm 33% (n=3), meta-improvement 0% (n=25), agent-failed 100% (n=1, budget halved to 1), dependencies 0% (n=2); no category newly crossed the >40% halving line this run.
+  **Skill proposals:** 0 (not Friday — Step 4 session-log analysis skipped)
+  **Threshold notes:** auto-tuner applied 1 adjustment (acmm 1.832 → 1.853, headroom). 30-day fix-effectiveness (non-skip verifications only): 8 verified / 9 scored (~89%), well above the 50% floor. Overall false-positive rate across feedback categories ~11% (22/200 rejected), below the 30% loosen-trigger — no threshold changes recommended this run.
+
 ## 2026-11-23
 
 **queueEfficiency:** composite 0.949 (baseline n/a) — healthy
