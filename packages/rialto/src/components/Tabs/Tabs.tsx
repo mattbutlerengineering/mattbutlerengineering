@@ -12,6 +12,7 @@ import {
 } from "react";
 import { motion } from "framer-motion";
 import { useMotionPreset } from "../../providers/useMotionPreset";
+import { useDirection } from "../../hooks/useDirection";
 import { cn } from "../../utils/class-composer";
 import styles from "./Tabs.module.css";
 
@@ -48,7 +49,7 @@ export interface Tab {
  *   defaultTab="one"
  *   onTabChange={(id) => console.log(id)}
  * />
- * @keyboard ArrowLeft / ArrowRight - Moves to and selects the next or previous tab, wrapping
+ * @keyboard ArrowLeft / ArrowRight - Moves to and selects the previous or next tab, wrapping; mirrored in right-to-left layouts
  * @keyboard Home / End - Selects the first or last tab
  * @keyboard focus - The tab list is one tab stop
  */
@@ -80,6 +81,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
     const motionPreset = useMotionPreset();
     const shouldReduceMotion = motionPreset.reduced;
     const baseId = useId();
+    const dir = useDirection(listRef);
 
     const tabSignature = tabs
       .map((tab) => `${tab.id}:${tab.label}:${tab.disabled ? 1 : 0}`)
@@ -157,9 +159,13 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
       );
       let nextIndex: number;
 
-      if (e.key === "ArrowRight") {
+      // Arrows follow the visual order, which mirrors in right-to-left layouts.
+      const forwardKey = dir === "rtl" ? "ArrowLeft" : "ArrowRight";
+      const backwardKey = dir === "rtl" ? "ArrowRight" : "ArrowLeft";
+
+      if (e.key === forwardKey) {
         nextIndex = (currentIndex + 1) % enabledTabs.length;
-      } else if (e.key === "ArrowLeft") {
+      } else if (e.key === backwardKey) {
         nextIndex = (currentIndex - 1 + enabledTabs.length) % enabledTabs.length;
       } else if (e.key === "Home") {
         nextIndex = 0;

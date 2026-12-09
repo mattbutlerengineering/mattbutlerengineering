@@ -6565,7 +6565,7 @@
       "keyboard": [
         {
           "press": "ArrowLeft / ArrowRight",
-          "action": "Moves to and selects the next or previous tab, wrapping"
+          "action": "Moves to and selects the previous or next tab, wrapping; mirrored in right-to-left layouts"
         },
         {
           "press": "Home / End",
