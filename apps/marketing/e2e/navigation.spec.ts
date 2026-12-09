@@ -98,6 +98,27 @@ async function scrollTo(page: Page, top: number): Promise<number> {
   }, top);
 }
 
+async function nextFrames(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      })
+  );
+}
+
+/** "Latest release" repeats one card's href, so links that are not unique are skipped. */
+async function uniqueStoryHrefInView(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const link = [...document.querySelectorAll("main a[href^='/shipped/']")].find((anchor) => {
+      const box = anchor.getBoundingClientRect();
+      const matches = document.querySelectorAll(`main a[href="${anchor.getAttribute("href")}"]`);
+      return matches.length === 1 && box.top >= 80 && box.bottom <= window.innerHeight;
+    });
+    return link?.getAttribute("href") ?? null;
+  });
+}
+
 test.describe("scroll position on navigation", () => {
   test("skip link still anchors to #main-content after the page is scrolled", async ({ page }) => {
     await page.goto("/shipped");
@@ -117,53 +138,51 @@ test.describe("scroll position on navigation", () => {
       .toBeLessThan(24);
   });
 
-  test("a hash entry does not stick Back on the offset from before the skip link", async ({
-    page,
-  }) => {
-    // Native #main-content pushes a history entry whose state has no router
-    // key, so React calls it "default" — the same key as the first entry.
-    // Sequence: scroll deep, skip link, Back, scroll somewhere else, open a
-    // story, Back. The second Back must be the later offset.
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/shipped");
-    await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`a hash entry does not stick Back on the offset from before the skip link (${reducedMotion})`, async ({
+      page,
+    }) => {
+      // Native #main-content pushes a history entry whose state has no router
+      // key, so React calls it "default" — the same key as the first entry.
+      // Sequence: scroll deep, skip link, Back, scroll somewhere else, open a
+      // story, Back. The second Back must be the later offset.
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await page.emulateMedia({ reducedMotion });
+      await page.goto("/shipped");
+      await expect(page.getByRole("heading", { name: "Shipped by the factory" })).toBeVisible();
 
-    const firstOffset = await scrollTo(page, 6000);
-    expect(firstOffset).toBeGreaterThan(5000);
+      const firstOffset = await scrollTo(page, 6000);
+      expect(firstOffset).toBeGreaterThan(5000);
 
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/shipped#main-content$/);
-    await expect(page.locator("#main-content")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/shipped#main-content$/);
+      await expect(page.locator("#main-content")).toBeFocused();
 
-    await page.goBack();
-    await expect(page).toHaveURL(/\/shipped$/);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/shipped$/);
+      // The hook re-applies its restore on the next frame, which would undo a
+      // scroll made before then.
+      await nextFrames(page);
 
-    // Focusing the skip link can move the window before the fragment entry is
-    // pushed. The offset that matters is the one chosen after returning.
-    const laterOffset = await scrollTo(page, 3400);
-    expect(laterOffset).toBeGreaterThan(2500);
-    expect(laterOffset).not.toBe(firstOffset);
+      // Focusing the skip link can move the window before the fragment entry is
+      // pushed. The offset that matters is the one chosen after returning.
+      const laterOffset = await scrollTo(page, 3400);
+      expect(laterOffset).toBeGreaterThan(2500);
+      expect(laterOffset).not.toBe(firstOffset);
 
-    const href = await page.evaluate(() => {
-      const link = [...document.querySelectorAll("main a[href^='/shipped/']")].find((anchor) => {
-        const box = anchor.getBoundingClientRect();
-        const matches = document.querySelectorAll(`main a[href="${anchor.getAttribute("href")}"]`);
-        return matches.length === 1 && box.top >= 80 && box.bottom <= window.innerHeight;
-      });
-      return link?.getAttribute("href") ?? null;
+      const href = await uniqueStoryHrefInView(page);
+      expect(href).toMatch(/^\/shipped\/[^/]+$/);
+
+      await page.locator(`main a[href="${href}"]`).click();
+      await expect(page).toHaveURL(new RegExp(`${href}$`));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+      await page.goBack();
+      await expect(page).toHaveURL(/\/shipped$/);
+      expect(await page.evaluate(() => window.scrollY)).toBe(laterOffset);
     });
-    expect(href).toMatch(/^\/shipped\/[^/]+$/);
-
-    await page.locator(`main a[href="${href}"]`).click();
-    await expect(page).toHaveURL(new RegExp(`${href}$`));
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-
-    await page.goBack();
-    await expect(page).toHaveURL(/\/shipped$/);
-    expect(await page.evaluate(() => window.scrollY)).toBe(laterOffset);
-  });
+  }
 
   for (const reducedMotion of ["no-preference", "reduce"] as const) {
     test(`a shipped story opens at the top (${reducedMotion}) and Back/Forward restore scroll`, async ({
@@ -181,17 +200,7 @@ test.describe("scroll position on navigation", () => {
       const listOffset = await scrollTo(page, 3400);
       expect(listOffset).toBeGreaterThan(2500);
 
-      const href = await page.evaluate(() => {
-        const link = [...document.querySelectorAll("main a[href^='/shipped/']")].find((anchor) => {
-          const box = anchor.getBoundingClientRect();
-          // "Latest release" repeats one card's href, so skip links that are not unique.
-          const matches = document.querySelectorAll(
-            `main a[href="${anchor.getAttribute("href")}"]`
-          );
-          return matches.length === 1 && box.top >= 80 && box.bottom <= window.innerHeight;
-        });
-        return link?.getAttribute("href") ?? null;
-      });
+      const href = await uniqueStoryHrefInView(page);
       expect(href).toMatch(/^\/shipped\/[^/]+$/);
 
       await page.locator(`main a[href="${href}"]`).click();

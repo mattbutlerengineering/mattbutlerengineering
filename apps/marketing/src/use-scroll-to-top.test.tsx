@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
-import { MemoryRouter, useLocation, useNavigate } from "react-router";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { BrowserRouter, MemoryRouter, useLocation, useNavigate } from "react-router";
 import type { MockInstance } from "vitest";
 import { useScrollToTop } from "./use-scroll-to-top.js";
 
@@ -152,6 +152,42 @@ describe("useScrollToTop", () => {
     fireEvent.click(screen.getByTestId("back"));
     expect(screen.getByTestId("here")).toHaveTextContent("/shipped");
     expect(windowScrollTo).toHaveBeenCalledWith({ top: 3400, left: 0, behavior: "instant" });
+  });
+
+  it("keeps a native fragment entry's offset apart from the first entry's", async () => {
+    // Needs the real history: MemoryRouter never writes it. A native fragment
+    // entry has no router key, so React Router calls it "default", the same
+    // key as the first entry.
+    const originalUrl = window.location.href;
+    const originalState: unknown = window.history.state;
+    window.history.replaceState(null, "", "/shipped");
+
+    try {
+      render(
+        <BrowserRouter>
+          <Harness />
+        </BrowserRouter>
+      );
+      scrollY = 6000;
+      window.dispatchEvent(new Event("scroll"));
+
+      // What the browser does for the skip link: a stateless entry, then popstate.
+      await act(async () => {
+        window.history.pushState(null, "", "/shipped#main-content");
+        window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+      });
+      expect(screen.getByTestId("here")).toHaveTextContent("/shipped#main-content");
+
+      scrollY = 100;
+      window.dispatchEvent(new Event("scroll"));
+      windowScrollTo.mockClear();
+
+      act(() => window.history.back());
+      await waitFor(() => expect(screen.getByTestId("here").textContent).toBe("/shipped"));
+      expect(windowScrollTo).toHaveBeenCalledWith({ top: 6000, left: 0, behavior: "instant" });
+    } finally {
+      window.history.replaceState(originalState, "", originalUrl);
+    }
   });
 
   it("skips a navigation that targets an in-page anchor", () => {
