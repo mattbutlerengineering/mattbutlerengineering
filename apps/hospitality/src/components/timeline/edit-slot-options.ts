@@ -47,9 +47,14 @@ export function offeredTableIds(
 
 /**
  * The dates the engine accepts (open, with a seating still offered inside the booking window)
- * plus the reservation's own date, which stays selectable; in calendar order.
+ * plus the reservation's own date and any `keep` dates (the one now selected), which stay
+ * selectable; in calendar order.
  */
-export function dateOptions(dates: readonly DateAvailability[], currentDate: string): string[] {
+export function dateOptions(
+  dates: readonly DateAvailability[],
+  currentDate: string,
+  ...keep: string[]
+): string[] {
   const open = dates.filter((day) => day.hasAvailability && !day.closure).map((day) => day.date);
-  return [...new Set([...open, currentDate])].sort();
+  return [...new Set([...open, currentDate, ...keep])].sort();
 }

@@ -78,4 +78,12 @@ describe("dateOptions", () => {
     expect(dateOptions(DAYS, "2026-05-01")).toEqual(["2026-05-01", "2026-05-16", "2026-05-18"]);
     expect(dateOptions(DAYS, "2026-05-17")).toContain("2026-05-17");
   });
+
+  it("keeps every extra date it is told to, such as the currently selected one", () => {
+    expect(dateOptions(DAYS, "2026-05-16", "2026-05-17")).toEqual([
+      "2026-05-16",
+      "2026-05-17",
+      "2026-05-18",
+    ]);
+  });
 });

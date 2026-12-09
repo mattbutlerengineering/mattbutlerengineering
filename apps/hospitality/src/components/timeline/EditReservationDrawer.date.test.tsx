@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { DateAvailability, Reservation, Table, TimeSlot } from "@mbe/types";
+import { addDays, venueDate } from "../../utils/service-day.js";
 import { EditReservationDrawer } from "./EditReservationDrawer.js";
 
 vi.mock("@mbe/auth/react", () => ({
@@ -167,6 +168,30 @@ describe("EditReservationDrawer date field", () => {
       endTime: "2026-05-15T21:00:00.000Z",
       tableId: "table-2",
     });
+  });
+
+  it("keeps the selected date listed after a party-size change drops its availability", async () => {
+    renderDrawer();
+    await pickDate("day 2026-05-18");
+    getDates.mockResolvedValue(DATES.filter((day) => day.date !== "2026-05-18"));
+    fireEvent.change(screen.getByLabelText(/party size/i), { target: { value: "12" } });
+    await waitFor(() =>
+      expect(getDates).toHaveBeenLastCalledWith(expect.objectContaining({ partySize: 12 }))
+    );
+    const trigger = await dateTrigger();
+    await waitFor(() => expect(trigger.textContent).toContain("day 2026-05-18"));
+    fireEvent.click(trigger);
+    expect(screen.getByRole("option", { name: "day 2026-05-18" })).toBeDefined();
+  });
+
+  it("asks for venue-local today through today plus 59 days", async () => {
+    renderDrawer();
+    const today = venueDate(new Date(), "UTC");
+    await waitFor(() =>
+      expect(getDates).toHaveBeenCalledWith(
+        expect.objectContaining({ startDate: today, endDate: addDays(today, 59) })
+      )
+    );
   });
 
   it("falls back to a plain date input when the engine can't answer", async () => {

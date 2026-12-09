@@ -117,8 +117,9 @@ export function EditReservationDrawer({
   // Dates the engine would accept (open, in the booking window); the reservation's own date stays
   // selectable. Until it answers, or if it fails, a plain date input stands in.
   const dates = useEditDates(venueId, venueDate(new Date(), timeZone), watchedPartySize);
-  const dateChoices = dates ? dateOptions(dates, originalDate) : null;
   const serviceDate = watchedDate || originalDate;
+  // The selected date stays listed even if a party-size change took its availability away.
+  const dateChoices = dates ? dateOptions(dates, originalDate, serviceDate) : null;
   const keepsOwnBooking = serviceDate === originalDate;
   // True when `end` only falls on the service's next calendar day (a past-midnight seating,
   // ADR-029), so an end that reads earlier than the start on the clock is still after it. The
