@@ -124,3 +124,15 @@ model GenSpecCache {
   @@index([createdAt])
   @@map("gen_spec_cache")
 }
+
+/// Record of confirmed chat writes, so a resent Confirm after a restart sends no second write (#11508).
+model GenConfirmedRun {
+  key       String   @id
+  input     String
+  settled   Boolean  @default(false)
+  outcome   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("gen_confirmed_runs")
+}
