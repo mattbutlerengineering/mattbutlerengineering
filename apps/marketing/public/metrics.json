@@ -1,6 +1,6 @@
 {
   "schema": "acmm-metrics/v1",
-  "generatedAt": "2026-12-08T15:17:52.866Z",
+  "generatedAt": "2026-12-09T17:45:03.569Z",
   "level": 5,
   "levelName": "Semi-Automated",
   "role": "Operator",
@@ -14,8 +14,8 @@
     "total": 8
   },
   "behavioral": {
-    "ciFlakeRate": 0.022022022022022022,
-    "agentPrAcceptanceRate": 0.9637526652452025,
+    "ciFlakeRate": 0.026026026026026026,
+    "agentPrAcceptanceRate": 0.961038961038961,
     "agentPrRevertRate": 0,
     "evalPassRate": 0.8,
     "evalsStale": false,
@@ -814,128 +814,134 @@
       "level": 5,
       "detected": 73,
       "total": 83
+    },
+    {
+      "date": "2026-12-09",
+      "level": 5,
+      "detected": 73,
+      "total": 83
     }
   ],
   "recentAgentChanges": [
     {
-      "number": 11424,
-      "title": "fix(agent): fall back to Claude when Gemini fails before any reply",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11424",
-      "mergedAt": "2026-12-08T14:52:16Z"
+      "number": 11561,
+      "title": "ci(deps): hold Playwright bumps for manual review",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11561",
+      "mergedAt": "2026-12-09T17:16:37Z"
     },
     {
-      "number": 11427,
-      "title": "fix(agent): a refused later step names what the first step already saved (mbe-feature-drain #11362)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11427",
-      "mergedAt": "2026-12-08T14:49:15Z"
+      "number": 11560,
+      "title": "test(hospitality): strengthen the no-unrestored-fake-timers guard and correct the nodeIsolate comments (#11558)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11560",
+      "mergedAt": "2026-12-09T17:02:31Z"
     },
     {
-      "number": 11398,
-      "title": "refactor(reservations): give booking-write refusals one shape and one sender",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11398",
-      "mergedAt": "2026-12-08T14:45:39Z"
+      "number": 11549,
+      "title": "fix(rialto-web): sidebar showcase heading-content mismatch (mbe-hourly-fix)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11549",
+      "mergedAt": "2026-12-09T08:40:43Z"
     },
     {
-      "number": 11418,
-      "title": "fix(agent): modify_reservation sends the new date and keeps the booking's length (mbe-feature-drain #11383)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11418",
-      "mergedAt": "2026-12-08T14:34:26Z"
+      "number": 11545,
+      "title": "feat(floor-plan): propose tables from an uploaded image (server side, flagged off)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11545",
+      "mergedAt": "2026-12-09T08:11:42Z"
     },
     {
-      "number": 11413,
-      "title": "fix(reaper): keep a worktree whose tip moved past the merged PR head",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11413",
-      "mergedAt": "2026-12-08T08:56:52Z"
+      "number": 11543,
+      "title": "feat(reservations): offer only valid start times and tables when staff edit a reservation",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11543",
+      "mergedAt": "2026-12-09T07:43:52Z"
     },
     {
-      "number": 11410,
-      "title": "fix(reaper): keep live conductor item and dirty hand-created worktrees",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11410",
-      "mergedAt": "2026-12-08T08:17:18Z"
+      "number": 11542,
+      "title": "refactor(agent): carry the unsure save as a flag, not wording",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11542",
+      "mergedAt": "2026-12-09T07:18:51Z"
     },
     {
-      "number": 11402,
-      "title": "refactor(hospitality): give closure actions one module",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11402",
-      "mergedAt": "2026-12-08T07:56:53Z"
+      "number": 11539,
+      "title": "test(hospitality): run SpecialDatesTab tests on the real closure hooks",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11539",
+      "mergedAt": "2026-12-09T06:53:25Z"
     },
     {
-      "number": 11401,
-      "title": "test(rialto-web): wait for success-heading focus in CheckoutExamplePage",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11401",
-      "mergedAt": "2026-12-08T07:26:59Z"
+      "number": 11538,
+      "title": "feat(marketing): show Sentry error counts on /ai-health instead of Lighthouse",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11538",
+      "mergedAt": "2026-12-09T06:21:22Z"
     },
     {
-      "number": 11405,
-      "title": "fix(chat): a reload notes a pending proposal as cancelled on its reply (mbe-feature-drain #11396)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11405",
-      "mergedAt": "2026-12-08T07:20:05Z"
+      "number": 11536,
+      "title": "perf(agent): trim the chat component reference to the components the chat renders",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11536",
+      "mergedAt": "2026-12-09T05:55:57Z"
     },
     {
-      "number": 11392,
-      "title": "fix(rialto): PaperFold nested dir, dir=auto and nested fold crease",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11392",
-      "mergedAt": "2026-12-08T06:56:54Z"
+      "number": 11533,
+      "title": "fix(floor-plan): re-read the table under a row lock in every booking write",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11533",
+      "mergedAt": "2026-12-09T05:55:53Z"
     },
     {
-      "number": 11395,
-      "title": "fix(chat): a turn on one chat surface notes the other's pending proposal as cancelled (mbe-feature-drain #11343)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11395",
-      "mergedAt": "2026-12-08T06:51:34Z"
+      "number": 11535,
+      "title": "fix(chat): say a card will not send again after an unsure or partial save (mbe-feature-drain #11510)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11535",
+      "mergedAt": "2026-12-09T05:52:34Z"
     },
     {
-      "number": 11394,
-      "title": "test(hospitality): wait for aria-busy to clear in the LocalePicker pending test",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11394",
-      "mergedAt": "2026-12-08T06:48:25Z"
+      "number": 11532,
+      "title": "fix(agent): keep the confirmed-write replay record across restarts",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11532",
+      "mergedAt": "2026-12-09T05:38:08Z"
     },
     {
-      "number": 11389,
-      "title": "fix(hospitality): name the section on drawer reopen and send the venue time zone from form chat",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11389",
-      "mergedAt": "2026-12-08T06:36:32Z"
+      "number": 11531,
+      "title": "fix(agent): name page-pointer requests in tool-group summaries",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11531",
+      "mergedAt": "2026-12-09T05:27:42Z"
     },
     {
-      "number": 11390,
-      "title": "docs(reservations): complete the reference.md error tables",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11390",
-      "mergedAt": "2026-12-08T06:30:41Z"
+      "number": 11528,
+      "title": "feat(marketing): add Observability page to the Engineering menu (mbe-feature-drain #11514)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11528",
+      "mergedAt": "2026-12-09T05:00:53Z"
     },
     {
-      "number": 11388,
-      "title": "ci: finish the setup-node v7.2.0 repin and cover a failed E2E PR lookup",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11388",
-      "mergedAt": "2026-12-08T06:26:58Z"
+      "number": 11517,
+      "title": "test(marketing): make the hash-entry Back e2e guard the bug it names",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11517",
+      "mergedAt": "2026-12-09T04:58:22Z"
     },
     {
-      "number": 11384,
-      "title": "test(rialto-web): wait for decline-panel focus in CheckoutExamplePage (mbe-feature-drain #11382)",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11384",
-      "mergedAt": "2026-12-08T06:11:54Z"
+      "number": 11516,
+      "title": "fix(worker): never cache the SPA shell under an asset URL",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11516",
+      "mergedAt": "2026-12-09T01:05:07Z"
     },
     {
-      "number": 11374,
-      "title": "#11362: conductor batch b20261207",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11374",
-      "mergedAt": "2026-12-08T05:44:07Z"
+      "number": 11520,
+      "title": "test(marketing): compare Back scroll to the offset at click, not the jump's return (mbe-feature-drain #11518)",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11520",
+      "mergedAt": "2026-12-09T00:55:30Z"
     },
     {
-      "number": 11377,
-      "title": "fix(hospitality): keep the editor-open mark through StrictMode's effect re-run",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11377",
-      "mergedAt": "2026-12-08T05:31:39Z"
+      "number": 11485,
+      "title": "fix(agent): send chat tools by group and budget the request size",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11485",
+      "mergedAt": "2026-12-08T23:37:09Z"
     },
     {
-      "number": 11371,
-      "title": "#11360: conductor batch b20261207",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11371",
-      "mergedAt": "2026-12-08T05:05:18Z"
+      "number": 11501,
+      "title": "fix: nested PaperFold state styles and apps-visual publisher path pins",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11501",
+      "mergedAt": "2026-12-08T23:30:17Z"
     },
     {
-      "number": 11372,
-      "title": "#11362: conductor batch b20261207",
-      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11372",
-      "mergedAt": "2026-12-08T04:45:39Z"
+      "number": 11509,
+      "title": "fix(agent): close the follow-ups on the confirm replay guard",
+      "url": "https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11509",
+      "mergedAt": "2026-12-08T23:30:06Z"
     }
   ],
   "detectedByLevel": {
@@ -950,14 +956,14 @@
       "level": 3,
       "name": "ci-flake-rate",
       "passed": true,
-      "value": 0.022022022022022022,
+      "value": 0.026026026026026026,
       "threshold": 0.2
     },
     {
       "level": 4,
       "name": "agent-pr-acceptance",
       "passed": true,
-      "value": 0.9637526652452025,
+      "value": 0.961038961038961,
       "threshold": 0.5
     },
     {
@@ -978,7 +984,7 @@
       "level": 6,
       "name": "human-touch-ratio",
       "passed": true,
-      "value": 0.0022123893805309734,
+      "value": 0.0045045045045045045,
       "threshold": 0.5
     }
   ]
