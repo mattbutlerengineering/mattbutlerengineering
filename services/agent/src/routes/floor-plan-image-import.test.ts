@@ -13,6 +13,7 @@ import {
   importFloorPlanImage,
   type VisionClient,
 } from "./floor-plan-image-import.js";
+import { JPEG_BYTES, PNG_BYTES, WEBP_BYTES } from "./floor-plan-image-fixtures.js";
 
 const log = {
   info: vi.fn(),
@@ -55,7 +56,7 @@ function run(
   vision: VisionClient,
   api = mockApi(),
   image: { bytes: Uint8Array; mediaType: string } = {
-    bytes: new Uint8Array([1, 2, 3]),
+    bytes: PNG_BYTES,
     mediaType: "image/png",
   }
 ) {
@@ -110,6 +111,33 @@ describe("importFloorPlanImage", () => {
     });
     expect(result).toMatchObject({ ok: false, code: "too_large" });
     expect(vision.readTables).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["image/png", JPEG_BYTES],
+    ["image/jpeg", WEBP_BYTES],
+    ["image/webp", PNG_BYTES],
+    ["image/png", new TextEncoder().encode("%PDF-1.7 not an image")],
+    ["image/jpeg", Uint8Array.from([1, 2, 3])],
+  ])(
+    "refuses %s whose bytes are not that format, before any model call",
+    async (mediaType, bytes) => {
+      const vision = fakeVision();
+      const result = await run(vision, mockApi(), { bytes, mediaType });
+      expect(result).toMatchObject({ ok: false, code: "not_an_image" });
+      if (!result.ok) expect(result.message).toMatch(/PNG, JPEG or WebP/);
+      expect(vision.readTables).not.toHaveBeenCalled();
+      expect(trackGenSpend).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    ["image/png", PNG_BYTES],
+    ["image/jpeg", JPEG_BYTES],
+    ["image/webp", WEBP_BYTES],
+  ])("accepts %s with a matching signature", async (mediaType, bytes) => {
+    const result = await run(fakeVision(), mockApi(), { bytes, mediaType });
+    expect(result.ok).toBe(true);
   });
 
   it("refuses an empty upload", async () => {

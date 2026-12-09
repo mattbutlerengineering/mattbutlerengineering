@@ -55,6 +55,7 @@ export type ImportFailureCode =
   | "unsupported_type"
   | "too_large"
   | "empty"
+  | "not_an_image"
   | "no_tables"
   | "over_cost_cap"
   | "unavailable"
@@ -84,7 +85,28 @@ function checkImage(bytes: Uint8Array, mediaType: string): ImportResult | undefi
   if (bytes.byteLength > IMPORT_MAX_BYTES) {
     return fail("too_large", "That image is over 10 MB. Resize it or export a smaller copy.");
   }
+  if (!hasSignature(bytes, mediaType)) {
+    return fail(
+      "not_an_image",
+      "That file is not a PNG, JPEG or WebP image, whatever its name says. Export the room as one of those and upload it again."
+    );
+  }
   return undefined;
+}
+
+const startsWith = (bytes: Uint8Array, at: number, magic: readonly number[]) =>
+  magic.every((byte, i) => bytes[at + i] === byte);
+
+/** The file's own first bytes must match the declared type, not just the header. */
+function hasSignature(bytes: Uint8Array, mediaType: string): boolean {
+  if (mediaType === "image/png") {
+    return startsWith(bytes, 0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  }
+  if (mediaType === "image/jpeg") return startsWith(bytes, 0, [0xff, 0xd8, 0xff]);
+  // "RIFF", a 4-byte size, then "WEBP".
+  return (
+    startsWith(bytes, 0, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes, 8, [0x57, 0x45, 0x42, 0x50])
+  );
 }
 
 export interface ImportRequest {

@@ -1,4 +1,9 @@
-import type { FastifyPluginAsync, FastifyRequest, preHandlerAsyncHookHandler } from "fastify";
+import type {
+  FastifyPluginAsync,
+  FastifyRequest,
+  onRequestAsyncHookHandler,
+  preHandlerAsyncHookHandler,
+} from "fastify";
 import { z } from "zod";
 // eslint-disable-next-line no-restricted-imports -- the import calls the reservation API on behalf of the authenticated user, like gen-agent
 import { createApiClient } from "@mbe/api-client";
@@ -30,6 +35,7 @@ const STATUS: Record<ImportFailureCode, number> = {
   unsupported_type: 415,
   too_large: 413,
   empty: 400,
+  not_an_image: 415,
   no_tables: 422,
   over_cost_cap: 422,
   unavailable: 503,
@@ -77,7 +83,7 @@ export function createFloorPlanImportRoutes(
       keyGenerator: (request: FastifyRequest) => request.user?.id ?? request.ip,
     });
 
-    const enforceEnabled: preHandlerAsyncHookHandler = async (_request, reply) => {
+    const enforceEnabled: onRequestAsyncHookHandler = async (_request, reply) => {
       if (deps.enabled()) return;
       return reply
         .code(404)
@@ -116,7 +122,10 @@ export function createFloorPlanImportRoutes(
       IMPORT_PATH,
       {
         bodyLimit: IMPORT_MAX_BYTES,
-        preHandler: [requireAuth, enforceEnabled, enforceLimit, enforceCeiling],
+        // Auth and the flag run before the body is parsed, so a refused caller never
+        // makes the server buffer up to 10 MB or hear a 415 first.
+        onRequest: [requireAuth, enforceEnabled],
+        preHandler: [enforceLimit, enforceCeiling],
       },
       async (request, reply) => {
         const query = QuerySchema.safeParse(request.query);
