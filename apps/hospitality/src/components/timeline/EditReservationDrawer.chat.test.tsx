@@ -7,6 +7,9 @@ import { EditReservationDrawer } from "./EditReservationDrawer.js";
 const auth = { isAuthenticated: true, accessToken: "tok" };
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => auth }));
 vi.mock("@mbe/sentry/react", () => ({ reportHandledError: vi.fn() }));
+// Slot narrowing has its own suite; here the engine has nothing to say, so the form stays free-entry.
+const api = { availability: { getTimeSlots: vi.fn().mockResolvedValue([]) } };
+vi.mock("../../hooks/useApiClient.js", () => ({ useApiClient: () => api }));
 
 const streamNDJSON = vi.fn<(request: ChatStreamRequest) => AsyncIterable<unknown>>();
 vi.mock("@mbe/api-client/streaming", () => ({

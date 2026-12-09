@@ -33,6 +33,8 @@ import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
 import { createEditReservationChatAdapter } from "./edit-reservation-chat-adapter.js";
 import { endTimeError, partySizeError } from "./edit-reservation-rules.js";
+import { offeredTableIds, startTimeOptions } from "./edit-slot-options.js";
+import { useEditSlots } from "./useEditSlots.js";
 import styles from "./EditReservationDrawer.module.css";
 
 interface EditReservationDrawerProps {
@@ -74,6 +76,7 @@ export function EditReservationDrawer({
   const isEndNextDay = (start: string, end: string): boolean =>
     serviceDayCalendarDate(config, timeZone, serviceDate, end, { inclusiveClose: true }) !==
     serviceDayCalendarDate(config, timeZone, serviceDate, start);
+  const originalStart = wallTimeInputValue(reservation.startTime, timeZone);
   const [tableId, setTableId] = useState(reservation.tableId);
   const [occasion, setOccasion] = useState<Occasion>(reservation.occasion ?? "none");
   const [seatingPreference, setSeatingPreference] = useState<SeatingPreference>(
@@ -82,6 +85,7 @@ export function EditReservationDrawer({
   const [isLoading, setIsLoading] = useState(false);
   const [failure, setFailure] = useState<ApiErrorDescription | null>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
+  const tableFieldRef = useRef<HTMLDivElement>(null);
   const { focusAfter } = useFocusAfter();
 
   const {
@@ -92,7 +96,7 @@ export function EditReservationDrawer({
     setValue,
   } = useForm<EditReservationFormData>({
     defaultValues: {
-      startTime: wallTimeInputValue(reservation.startTime, timeZone),
+      startTime: originalStart,
       endTime: wallTimeInputValue(reservation.endTime, timeZone),
       partySize: String(reservation.partySize),
       notes: reservation.notes ?? "",
@@ -100,10 +104,6 @@ export function EditReservationDrawer({
   });
 
   const activeTables = tables.filter((table) => table.isActive);
-  const tableOptions = activeTables.map((table) => ({
-    value: table.id,
-    label: t("timeline.edit.tableOption", { name: table.name, capacity: table.capacity }),
-  }));
 
   // Watched together so the chat's draft (and its marks) follow a hand edit to any of them.
   const [watchedStartTime, watchedEndTime, watchedPartySize, watchedNotes] = watch([
@@ -113,13 +113,40 @@ export function EditReservationDrawer({
     "notes",
   ]);
 
+  // The reservation can carry no venue (older rows); its tables always do.
+  const venueId = reservation.venueId ?? tables[0]?.venueId;
+  // Start times and tables the availability engine would accept now; the reservation's own start
+  // and, while the start is unchanged, its own table stay selectable. The server still decides.
+  const slots = useEditSlots(venueId, serviceDate, watchedPartySize);
+  const startOptions = slots ? startTimeOptions(slots, timeZone, reservation.startTime) : null;
+  const offeredTables = slots
+    ? offeredTableIds(
+        slots,
+        timeZone,
+        watchedStartTime,
+        watchedStartTime === originalStart ? reservation.tableId : null
+      )
+    : null;
+  const tableOptions = activeTables
+    .filter((table) => !offeredTables || offeredTables.has(table.id))
+    .map((table) => ({
+      value: table.id,
+      label: t("timeline.edit.tableOption", { name: table.name, capacity: table.capacity }),
+    }));
+  // A table that stopped being offered is cleared with a note, never kept silently.
+  const clearedTable =
+    offeredTables && !offeredTables.has(tableId)
+      ? activeTables.find((table) => table.id === tableId)
+      : undefined;
+  const selectedTableId = clearedTable ? "" : tableId;
+
   const chatAdapter = createEditReservationChatAdapter({
     tables: activeTables,
     draft: {
       startTime: watchedStartTime,
       endTime: watchedEndTime,
       partySize: watchedPartySize,
-      tableId,
+      tableId: selectedTableId,
       notes: watchedNotes,
       occasion,
       seatingPreference,
@@ -132,13 +159,16 @@ export function EditReservationDrawer({
     setOccasion,
     setSeatingPreference,
   });
-  // The reservation can carry no venue (older rows); its tables always do.
-  const venueId = reservation.venueId ?? tables[0]?.venueId;
   const chat = useFormChat(chatAdapter, venueId);
   const filled = chat.marks.isFilled;
   const showChat = chat.open || chat.asideReason !== undefined;
 
   const onFormSubmit = async (data: EditReservationFormData) => {
+    if (!selectedTableId) {
+      // The note beside the table may be off-screen: take the user to it.
+      tableFieldRef.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+      return;
+    }
     const parsedPartySize = parseInt(data.partySize, 10);
 
     // A past-midnight seating's calendar date is the day after its service day (ADR-029); start
@@ -152,7 +182,7 @@ export function EditReservationDrawer({
       startTime: venueWallTimeToInstant(startDate, data.startTime, timeZone).toISOString(),
       endTime: venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString(),
       partySize: parsedPartySize,
-      tableId,
+      tableId: selectedTableId,
       notes: data.notes.trim() || undefined,
       occasion,
       seatingPreference,
@@ -217,16 +247,29 @@ export function EditReservationDrawer({
               <div className={styles.fieldRow}>
                 <div style={{ flex: 1 }}>
                   <FilledField filled={filled("startTime")} label={t("timeline.edit.startTime")}>
-                    <Input
-                      label={t("timeline.edit.startTime")}
-                      type="time"
-                      disabled={isLoading}
-                      error={!!errors.startTime}
-                      hint={errors.startTime?.message}
-                      {...register("startTime", {
-                        required: t("timeline.edit.timesRequired"),
-                      })}
-                    />
+                    {startOptions ? (
+                      <Select
+                        label={t("timeline.edit.startTime")}
+                        value={watchedStartTime}
+                        onChange={(value) => setValue("startTime", value, { shouldDirty: true })}
+                        disabled={isLoading}
+                        options={startOptions.map((value) => ({
+                          value,
+                          label: formatLocalTime(value),
+                        }))}
+                      />
+                    ) : (
+                      <Input
+                        label={t("timeline.edit.startTime")}
+                        type="time"
+                        disabled={isLoading}
+                        error={!!errors.startTime}
+                        hint={errors.startTime?.message}
+                        {...register("startTime", {
+                          required: t("timeline.edit.timesRequired"),
+                        })}
+                      />
+                    )}
                   </FilledField>
                 </div>
                 <div style={{ flex: 1 }}>
@@ -266,15 +309,23 @@ export function EditReservationDrawer({
                 />
               </FilledField>
 
-              <FilledField filled={filled("tableId")} label={t("timeline.edit.assignTable")}>
-                <Select
-                  label={t("timeline.edit.assignTable")}
-                  value={tableId}
-                  onChange={setTableId}
-                  disabled={isLoading}
-                  options={tableOptions}
-                />
-              </FilledField>
+              <div ref={tableFieldRef}>
+                <FilledField filled={filled("tableId")} label={t("timeline.edit.assignTable")}>
+                  <Select
+                    label={t("timeline.edit.assignTable")}
+                    value={selectedTableId}
+                    onChange={setTableId}
+                    disabled={isLoading}
+                    options={tableOptions}
+                    error={!!clearedTable}
+                    hint={
+                      clearedTable
+                        ? t("timeline.edit.tableUnavailable", { name: clearedTable.name })
+                        : undefined
+                    }
+                  />
+                </FilledField>
+              </div>
 
               <OccasionSeatingFields
                 occasion={occasion}

@@ -1138,6 +1138,7 @@
       "partySize": "Party Size",
       "assignTable": "Assign Table",
       "tableOption": "{{name}} (cap. {{capacity}})",
+      "tableUnavailable": "{{name}} is no longer available at this time. Pick another table.",
       "notes": "Notes",
       "timesRequired": "Start and end times are required.",
       "endAfterStart": "End time must be after start time.",
