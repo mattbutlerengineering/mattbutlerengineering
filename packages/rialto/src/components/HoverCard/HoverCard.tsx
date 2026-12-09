@@ -30,6 +30,9 @@ type Placement = "top" | "bottom";
  * <HoverCard content={<UserProfilePreview user={user} />} placement="bottom">
  *   <a href={`/users/${user.id}`}>{user.name}</a>
  * </HoverCard>
+ * @keyboard Tab - Focusing the trigger opens the card
+ * @keyboard Escape - Closes the card
+ * @keyboard focus - Stays on the trigger when the card opens
  */
 export interface HoverCardProps {
   /** The trigger element — hovered to open the card */

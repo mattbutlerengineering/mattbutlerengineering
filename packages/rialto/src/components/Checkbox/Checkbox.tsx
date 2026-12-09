@@ -17,6 +17,7 @@ import styles from "./Checkbox.module.css";
  * <Checkbox label="Select all" indeterminate description="3 of 5 selected" />
  * <Checkbox label="Archived" disabled />
  * <Checkbox label="Uncontrolled" defaultChecked />
+ * @keyboard Space - Checks or unchecks
  */
 export interface CheckboxProps {
   label: ReactNode;
@@ -159,6 +160,8 @@ Checkbox.displayName = "Checkbox";
  * @example
  * <Radio label="Small" value="sm" />
  * <Radio label="Large" value="lg" description="Best for readability" />
+ * @keyboard Space - Selects the focused radio
+ * @keyboard Arrow keys - Move and select within radios that share a name
  */
 export interface RadioProps {
   label: ReactNode;
@@ -269,6 +272,9 @@ interface RadioGroupOption {
  *   <Radio label="Medium" value="md" />
  *   <Radio label="Large" value="lg" />
  * </RadioGroup>
+ * @keyboard Arrow keys - Move and select within the group
+ * @keyboard Space - Selects the focused radio
+ * @keyboard focus - The group is one tab stop
  */
 export interface RadioGroupProps {
   label?: string;

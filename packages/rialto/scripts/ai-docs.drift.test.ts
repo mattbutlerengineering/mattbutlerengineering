@@ -14,7 +14,7 @@ const COMPONENTS_DIR = path.join(RIALTO_ROOT, "src/components");
 const SPECS_DIR = path.join(RIALTO_ROOT, "specs");
 
 /**
- * Directories with nothing to operate from the keyboard. Every other directory
+ * Directories with no keys of their own (slots the caller fills do not count). Every other directory
  * must document its keys with `@keyboard`, so a new component has to pick.
  */
 const NON_INTERACTIVE = new Set([
@@ -30,15 +30,19 @@ const NON_INTERACTIVE = new Set([
   "Contour",
   "DataList",
   "DepartureBoard",
+  "DisabledTooltip",
   "Divider",
   "DustMotes",
   "Ember",
+  "EmptyState",
   "Fireflies",
   "FlipDot",
   "FormField",
   "GuestCards",
   "Handshake",
   "Heading",
+  "InputGroup",
+  "Hero",
   "Kbd",
   "Letterboard",
   "Meter",
@@ -62,78 +66,11 @@ const NON_INTERACTIVE = new Set([
   "Steam",
   "StickerPeel",
   "Text",
+  "TimeSlots",
   "Timeline",
   "VisuallyHidden",
   "WatchLoader",
 ]);
-
-/** Interactive directories still without `@keyboard`. Only ever shrinks. */
-const KEYBOARD_PENDING: string[] = [
-  "Accordion",
-  "Alert",
-  "Autocomplete",
-  "Banner",
-  "Breadcrumb",
-  "Button",
-  "Calendar",
-  "ChatPanel",
-  "Checkbox",
-  "Collapsible",
-  "Combobox",
-  "CommandPalette",
-  "ConfirmDialog",
-  "ContextMenu",
-  "DataTable",
-  "DatePicker",
-  "DateRange",
-  "DateRangePicker",
-  "Dialog",
-  "DisabledTooltip",
-  "Drawer",
-  "DropdownMenu",
-  "EmptyState",
-  "ErrorBoundary",
-  "FeedbackDialog",
-  "FileUpload",
-  "Footer",
-  "Form",
-  "GlobalNav",
-  "Hero",
-  "HoverCard",
-  "IconButton",
-  "ImageUpload",
-  "Input",
-  "InputGroup",
-  "Listbox",
-  "MasterOverride",
-  "Navbar",
-  "NavigationMenu",
-  "NumberInput",
-  "PageHeader",
-  "Pagination",
-  "PinInput",
-  "Popover",
-  "ScrollArea",
-  "SegmentedControl",
-  "Select",
-  "Sidebar",
-  "Slider",
-  "Steps",
-  "Table",
-  "Tabs",
-  "Tag",
-  "TagsInput",
-  "TapeChart",
-  "TextArea",
-  "ThemeToggle",
-  "TimePicker",
-  "TimeSlots",
-  "Toast",
-  "Toggle",
-  "Toolbar",
-  "Tooltip",
-  "Tree",
-];
 
 function read(file: string): string {
   return fs.readFileSync(path.join(RIALTO_ROOT, file), "utf-8");
@@ -227,7 +164,7 @@ describe("component directories", () => {
     const undocumented = componentDirs.filter(
       (dir) => !NON_INTERACTIVE.has(dir) && !hasKeyboard(dir)
     );
-    expect(undocumented).toEqual(KEYBOARD_PENDING);
+    expect(undocumented).toEqual([]);
   });
 
   it("are not listed as non-interactive once removed or tagged", () => {

@@ -42,6 +42,9 @@ export interface Segment {
  *   value={view}
  *   onChange={setView}
  * />
+ * @keyboard Arrow keys - Move to and select the next or previous segment, wrapping
+ * @keyboard Home / End - Selects the first or last segment
+ * @keyboard focus - The control is one tab stop
  */
 export interface SegmentedControlProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
   segments: Segment[];

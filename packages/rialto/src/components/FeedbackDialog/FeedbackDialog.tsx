@@ -51,6 +51,11 @@ export interface FeedbackDialogLabels {
   successBody: (issueNumber: number) => string;
 }
 
+/**
+ * @keyboard Escape - Closes the dialog, except while sending
+ * @keyboard Tab / Shift+Tab - Cycles within the dialog
+ * @keyboard focus - Moves into the dialog on open, returns to the trigger on close
+ */
 export interface FeedbackDialogProps {
   open: boolean;
   onClose: () => void;

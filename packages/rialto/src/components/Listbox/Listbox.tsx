@@ -25,6 +25,13 @@ export interface ListboxOption {
  *
  * @example
  * <Listbox aria-label="Section" options={[{ value: "bar", label: "Bar" }]} onValueChange={setSection} />
+ * @keyboard ArrowDown / ArrowUp - Moves, selecting as it goes when single-select
+ * @keyboard Shift+ArrowDown / Shift+ArrowUp - Extends a multiple selection
+ * @keyboard Home / End - Moves to the first or last option
+ * @keyboard Space - Selects, or toggles when multiple
+ * @keyboard Ctrl+A / Meta+A - Selects all when multiple
+ * @keyboard Printable characters - Jump to the matching option
+ * @keyboard focus - The list is one tab stop
  */
 export interface ListboxProps extends Omit<
   HTMLAttributes<HTMLDivElement>,

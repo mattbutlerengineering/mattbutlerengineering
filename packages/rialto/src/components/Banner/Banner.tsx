@@ -16,6 +16,8 @@ import styles from "./Banner.module.css";
  * <Banner variant="warning" dismissible action={<Button size="sm">Update</Button>}>
  *   A new version is available. Please update to continue.
  * </Banner>
+ * @keyboard Enter / Space - Dismisses, on the dismiss button of a dismissible banner
+ * @keyboard focus - After dismissing, moves to the next focusable control, else the previous one
  */
 export interface BannerProps extends HTMLAttributes<HTMLDivElement> {
   /** Visual and semantic variant */

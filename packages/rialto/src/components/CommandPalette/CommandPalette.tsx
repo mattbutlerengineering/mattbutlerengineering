@@ -55,6 +55,12 @@ export interface CommandItem {
  *   items={commands}
  *   groups={["File", "Edit", "View"]}
  * />
+ * @keyboard Meta+K / Ctrl+K - Opens or closes the palette
+ * @keyboard ArrowDown / ArrowUp - Moves through the commands, wrapping
+ * @keyboard Home / End - Moves to the first or last command
+ * @keyboard Enter - Runs the highlighted command
+ * @keyboard Escape - Closes the palette
+ * @keyboard focus - Moves to the search field on open, stays trapped, returns to the trigger on close
  */
 export interface CommandPaletteProps {
   open: boolean;

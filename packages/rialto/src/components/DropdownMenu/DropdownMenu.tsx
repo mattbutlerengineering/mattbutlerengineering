@@ -74,6 +74,13 @@ type MenuEntry = MenuItemDef | MenuDividerDef | MenuLabelDef;
  *     { id: "delete", label: "Delete", destructive: true, onSelect: handleDelete },
  *   ]}
  * />
+ * @keyboard Enter / Space / ArrowDown - Opens the menu from the trigger
+ * @keyboard ArrowDown / ArrowUp - Moves through the items, wrapping
+ * @keyboard Home / End - Moves to the first or last item
+ * @keyboard Enter / Space - Chooses the focused item
+ * @keyboard Escape - Closes the menu
+ * @keyboard Tab - Closes the menu and moves on
+ * @keyboard focus - Moves to the first item on open, returns to the trigger on close
  */
 export interface DropdownMenuProps {
   /** The trigger element — rendered as-is, click opens the menu */

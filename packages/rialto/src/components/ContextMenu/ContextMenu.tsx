@@ -70,6 +70,13 @@ export type ContextMenuEntry = ContextMenuItemDef | ContextMenuDividerDef | Cont
  * ]}>
  *   <div>Right-click this area</div>
  * </ContextMenu>
+ * @keyboard Shift+F10 / ContextMenu - Opens the menu from the target
+ * @keyboard ArrowDown / ArrowUp - Moves through the items, wrapping
+ * @keyboard Home / End - Moves to the first or last item
+ * @keyboard Enter / Space - Chooses the focused item
+ * @keyboard Escape - Closes the menu
+ * @keyboard Tab - Closes the menu and moves on
+ * @keyboard focus - Moves to the first item on open; Escape returns it to the target
  */
 export interface ContextMenuProps {
   items: ContextMenuEntry[];

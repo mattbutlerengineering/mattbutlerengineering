@@ -28,6 +28,9 @@ import styles from "./Dialog.module.css";
  * <Dialog open={showDialog} onClose={() => setShowDialog(false)} title="Edit profile">
  *   <p>Dialog body content here.</p>
  * </Dialog>
+ * @keyboard Escape - Closes the dialog
+ * @keyboard Tab / Shift+Tab - Cycles within the dialog
+ * @keyboard focus - Moves to the first control after the close button on open, returns to the trigger on close
  */
 export interface DialogProps {
   open: boolean;

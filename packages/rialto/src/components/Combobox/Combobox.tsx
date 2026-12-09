@@ -49,6 +49,13 @@ export interface ComboboxOption {
  *   values={values}
  *   onValuesChange={setValues}
  * />
+ * @keyboard ArrowDown / ArrowUp - Opens the list, then moves through it
+ * @keyboard Home / End - Moves to the first or last option while open
+ * @keyboard Enter - Picks the highlighted option while open
+ * @keyboard Escape - Closes the list and drops the typed query
+ * @keyboard Backspace - With multiple and an empty query, removes the last selection
+ * @keyboard Tab - Closes the list and moves on
+ * @keyboard focus - Stays on the text field
  */
 export interface ComboboxProps {
   options: ComboboxOption[];

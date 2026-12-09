@@ -41,6 +41,12 @@ export type { CalendarMonth };
  * @example
  * const [date, setDate] = useState<string | null>(null);
  * <Calendar value={date} onChange={setDate} />
+ * @keyboard ArrowLeft / ArrowRight - Moves one day (mirrored in right-to-left)
+ * @keyboard ArrowUp / ArrowDown - Moves one week
+ * @keyboard Home / End - Moves to the start or end of the week
+ * @keyboard PageUp / PageDown - Moves one month
+ * @keyboard Enter / Space - Selects the focused day
+ * @keyboard focus - The grid is one tab stop, on the selected day or today
  */
 export interface CalendarProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
   /** Currently selected date as a `yyyy-mm-dd` ISO string, or `null` when empty. */

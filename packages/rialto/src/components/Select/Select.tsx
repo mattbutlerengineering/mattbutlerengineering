@@ -46,6 +46,13 @@ export interface SelectOption {
  *   onChange={setCountry}
  * />
  * <Select aria-label="Country" options={countryOptions} value={country} onChange={setCountry} />
+ * @keyboard Enter / Space / ArrowDown / ArrowUp - Opens the list
+ * @keyboard ArrowDown / ArrowUp - Moves through the options
+ * @keyboard Home / End - Moves to the first or last option
+ * @keyboard Enter / Space - Picks the highlighted option
+ * @keyboard Escape - Closes the list
+ * @keyboard Tab - Closes the list and moves on
+ * @keyboard Printable characters - Jump to the matching option
  */
 export interface SelectProps {
   options: SelectOption[];

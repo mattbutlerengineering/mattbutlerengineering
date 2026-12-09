@@ -107,7 +107,12 @@ interface DataTablePropsGeneric<T> {
   selectionLabel?: (row: T) => string;
 }
 
-/** Registry documentation type — concrete version of DataTableProps for AI tooling. */
+/**
+ * Registry documentation type — concrete version of DataTableProps for AI tooling.
+ * @keyboard Enter / Space - Sorts by the focused column header
+ * @keyboard Space - Toggles the focused row checkbox
+ * @keyboard Arrow keys - Scroll the table when it overflows and is focused
+ */
 export interface DataTableProps {
   columns: unknown[];
   data: unknown[];

@@ -24,7 +24,14 @@ export interface AutocompleteOption {
   label: string;
 }
 
-/** A text field that suggests matches while typing and also accepts free text. */
+/**
+ * A text field that suggests matches while typing and also accepts free text.
+ * @keyboard ArrowDown / ArrowUp - Opens the suggestions, then moves through them, wrapping
+ * @keyboard Enter - Picks the highlighted suggestion
+ * @keyboard Escape - Closes the suggestions
+ * @keyboard Tab - Closes the suggestions and moves on
+ * @keyboard focus - Stays on the text field; the highlight is announced through it
+ */
 export interface AutocompleteProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
   "size" | "onChange" | "onSelect"

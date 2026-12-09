@@ -15,6 +15,7 @@ import styles from "./Toggle.module.css";
  * <Toggle label="Dark mode" checked={dark} onCheckedChange={setDark} />
  * <Toggle label="Notifications" />
  * <Toggle label="Maintenance" disabled />
+ * @keyboard Space - Turns the switch on or off
  */
 export interface ToggleProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "size"> {
   label?: string;

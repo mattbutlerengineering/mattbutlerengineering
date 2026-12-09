@@ -20,6 +20,9 @@ import styles from "./Drawer.module.css";
  * <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Settings" side="right">
  *   <p>Drawer body content</p>
  * </Drawer>
+ * @keyboard Escape - Closes the drawer
+ * @keyboard Tab / Shift+Tab - Cycles within the drawer
+ * @keyboard focus - Moves into the drawer on open, returns to the trigger on close
  */
 export interface DrawerProps {
   open: boolean;

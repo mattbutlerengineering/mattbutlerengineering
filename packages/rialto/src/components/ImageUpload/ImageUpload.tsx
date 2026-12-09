@@ -23,6 +23,7 @@ import styles from "./ImageUpload.module.css";
  *   accept="image/png,image/jpeg,image/svg+xml"
  *   maxSize={2 * 1024 * 1024}
  * />
+ * @keyboard Enter / Space - Opens the file picker from the empty drop zone
  */
 export interface ImageUploadProps {
   /** Current image URL (object URL for preview, or remote URL for existing image) */

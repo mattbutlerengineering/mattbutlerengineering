@@ -34,6 +34,7 @@ export interface FooterColumn {
  *   columns={[{ title: 'Product', links: [{ label: 'Docs', href: '/docs' }] }]}
  *   copyright="&copy; 2026 Rialto Design System"
  * />
+ * @keyboard Enter - Follows the focused link
  */
 export interface FooterProps extends HTMLAttributes<HTMLElement> {
   variant?: "minimal" | "rich";

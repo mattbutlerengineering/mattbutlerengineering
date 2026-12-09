@@ -115,6 +115,10 @@ function describeRawTool(toolName: string): string {
   return toolName.replace(/_/g, " ");
 }
 
+/**
+ * @keyboard Enter - Sends the message from the composer
+ * @keyboard Shift+Enter - Adds a new line
+ */
 export interface ChatPanelProps {
   onClose: () => void;
   api: string;

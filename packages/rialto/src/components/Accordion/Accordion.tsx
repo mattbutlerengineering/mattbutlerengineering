@@ -42,6 +42,9 @@ export interface AccordionItem {
  *   ]}
  *   defaultOpen={["a"]}
  * />
+ * @keyboard Enter / Space - Opens or closes the focused section
+ * @keyboard ArrowDown / ArrowUp - Moves to the next or previous section header, wrapping
+ * @keyboard Home / End - Moves to the first or last section header
  */
 export interface AccordionProps {
   items: AccordionItem[];

@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Button, type ButtonProps } from "../Button/Button";
 import { FeedbackDialog, type FeedbackDialogProps } from "./FeedbackDialog";
 
+/**
+ * @keyboard Enter / Space - Opens the feedback dialog
+ */
 export interface FeedbackButtonProps extends Omit<FeedbackDialogProps, "open" | "onClose"> {
   /** Visible name of the trigger, e.g. "Send feedback". */
   label: string;

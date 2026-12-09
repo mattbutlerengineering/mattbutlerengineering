@@ -22,6 +22,8 @@ import styles from "./TagsInput.module.css";
  *
  * @example
  * <TagsInput label="Dietary notes" onValueChange={setTags} maxTags={5} />
+ * @keyboard Enter / comma - Adds the typed tag
+ * @keyboard Backspace - With an empty field, removes the last tag
  */
 export interface TagsInputProps {
   label: string;

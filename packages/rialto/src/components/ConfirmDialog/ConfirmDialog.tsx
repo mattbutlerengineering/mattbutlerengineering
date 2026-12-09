@@ -54,6 +54,9 @@ function ConfirmIcon({ variant }: { variant: "default" | "destructive" }) {
  *   title="Delete item?"
  *   variant="destructive"
  * />
+ * @keyboard Escape - Cancels
+ * @keyboard Tab / Shift+Tab - Cycles within the dialog
+ * @keyboard focus - Moves to confirm on open, or to cancel when destructive; returns to the trigger on close
  */
 export interface ConfirmDialogProps {
   open: boolean;

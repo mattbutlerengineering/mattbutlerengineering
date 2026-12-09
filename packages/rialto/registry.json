@@ -48,6 +48,20 @@
           "max": 60,
           "reason": "Accordion trigger label; single line"
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Opens or closes the focused section"
+        },
+        {
+          "key": "ArrowDown / ArrowUp",
+          "action": "Moves to the next or previous section header, wrapping"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the first or last section header"
+        }
       ]
     },
     {
@@ -122,7 +136,14 @@
           "prop": "title",
           "max": 60
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Dismisses, on the dismiss button of a dismissible alert"
+        }
+      ],
+      "focus": "After dismissing, moves to the next focusable control, else the previous one"
     },
     {
       "name": "AnimatedTag",
@@ -187,7 +208,14 @@
           "required": false
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Activates a clickable tag, or removes it on the dismiss button"
+        }
+      ],
+      "focus": "After removal, moves to a neighbouring tag or the tag group"
     },
     {
       "name": "AppBar",
@@ -312,7 +340,26 @@
           "prop": "label",
           "max": 40
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "ArrowDown / ArrowUp",
+          "action": "Opens the suggestions, then moves through them, wrapping"
+        },
+        {
+          "key": "Enter",
+          "action": "Picks the highlighted suggestion"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the suggestions"
+        },
+        {
+          "key": "Tab",
+          "action": "Closes the suggestions and moves on"
+        }
+      ],
+      "focus": "Stays on the text field; the highlight is announced through it"
     },
     {
       "name": "AutocompleteOption",
@@ -504,7 +551,14 @@
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Dismisses, on the dismiss button of a dismissible banner"
+        }
+      ],
+      "focus": "After dismissing, moves to the next focusable control, else the previous one"
     },
     {
       "name": "BarChart",
@@ -574,6 +628,12 @@
           "max": 25,
           "reason": "Breadcrumb items share horizontal space"
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter",
+          "action": "Follows the focused crumb; the current page is not a tab stop"
+        }
       ]
     },
     {
@@ -640,6 +700,12 @@
           "prop": "children",
           "max": 30,
           "reason": "Button label; should be concise action verb"
+        }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Activates the button"
         }
       ]
     },
@@ -714,7 +780,30 @@
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "ArrowLeft / ArrowRight",
+          "action": "Moves one day (mirrored in right-to-left)"
+        },
+        {
+          "key": "ArrowUp / ArrowDown",
+          "action": "Moves one week"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the start or end of the week"
+        },
+        {
+          "key": "PageUp / PageDown",
+          "action": "Moves one month"
+        },
+        {
+          "key": "Enter / Space",
+          "action": "Selects the focused day"
+        }
+      ],
+      "focus": "The grid is one tab stop, on the selected day or today"
     },
     {
       "name": "Card",
@@ -1015,7 +1104,17 @@
           "description": "Keeps the conversation for the life of the tab and shares it with any other\nChatPanel using the same key. Give the panel this as its React `key` too, so\na new key starts from that key's conversation."
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Enter",
+          "action": "Sends the message from the composer"
+        },
+        {
+          "key": "Shift+Enter",
+          "action": "Adds a new line"
+        }
+      ]
     },
     {
       "name": "ChatStreamFn",
@@ -1113,6 +1212,12 @@
           "prop": "label",
           "max": 80
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Space",
+          "action": "Checks or unchecks"
+        }
       ]
     },
     {
@@ -1175,6 +1280,12 @@
         {
           "prop": "trigger",
           "max": 60
+        }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Shows or hides the content"
         }
       ]
     },
@@ -1308,7 +1419,34 @@
           "prop": "label",
           "max": 40
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "ArrowDown / ArrowUp",
+          "action": "Opens the list, then moves through it"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the first or last option while open"
+        },
+        {
+          "key": "Enter",
+          "action": "Picks the highlighted option while open"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the list and drops the typed query"
+        },
+        {
+          "key": "Backspace",
+          "action": "With multiple and an empty query, removes the last selection"
+        },
+        {
+          "key": "Tab",
+          "action": "Closes the list and moves on"
+        }
+      ],
+      "focus": "Stays on the text field"
     },
     {
       "name": "ComboboxOption",
@@ -1369,7 +1507,30 @@
           "prop": "placeholder",
           "max": 60
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Meta+K / Ctrl+K",
+          "action": "Opens or closes the palette"
+        },
+        {
+          "key": "ArrowDown / ArrowUp",
+          "action": "Moves through the commands, wrapping"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the first or last command"
+        },
+        {
+          "key": "Enter",
+          "action": "Runs the highlighted command"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the palette"
+        }
+      ],
+      "focus": "Moves to the search field on open, stays trapped, returns to the trigger on close"
     },
     {
       "name": "ComponentRegistry",
@@ -1453,7 +1614,18 @@
           "prop": "title",
           "max": 80
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Escape",
+          "action": "Cancels"
+        },
+        {
+          "key": "Tab / Shift+Tab",
+          "action": "Cycles within the dialog"
+        }
+      ],
+      "focus": "Moves to confirm on open, or to cancel when destructive; returns to the trigger on close"
     },
     {
       "name": "Constellation",
@@ -1486,7 +1658,34 @@
           "description": "The element whose right-click event triggers the menu"
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Shift+F10 / ContextMenu",
+          "action": "Opens the menu from the target"
+        },
+        {
+          "key": "ArrowDown / ArrowUp",
+          "action": "Moves through the items, wrapping"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the first or last item"
+        },
+        {
+          "key": "Enter / Space",
+          "action": "Chooses the focused item"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the menu"
+        },
+        {
+          "key": "Tab",
+          "action": "Closes the menu and moves on"
+        }
+      ],
+      "focus": "Moves to the first item on open; Escape returns it to the target"
     },
     {
       "name": "ContextMenuDividerDef",
@@ -1634,6 +1833,20 @@
           "prop": "emptyMessage",
           "max": 60
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Sorts by the focused column header"
+        },
+        {
+          "key": "Space",
+          "action": "Toggles the focused row checkbox"
+        },
+        {
+          "key": "Arrow keys",
+          "action": "Scroll the table when it overflows and is focused"
+        }
       ]
     },
     {
@@ -1752,7 +1965,26 @@
           "required": false
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Opens the calendar from a read-only field"
+        },
+        {
+          "key": "ArrowDown",
+          "action": "Opens the calendar from an editable field"
+        },
+        {
+          "key": "Enter",
+          "action": "In an editable field, commits the typed date"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the calendar"
+        }
+      ],
+      "focus": "Moves into the calendar grid on open, stays trapped, returns to the trigger on close"
     },
     {
       "name": "DateRange",
@@ -1813,7 +2045,30 @@
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "ArrowLeft / ArrowRight",
+          "action": "Moves one day (mirrored in right-to-left)"
+        },
+        {
+          "key": "ArrowUp / ArrowDown",
+          "action": "Moves one week"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the start or end of the week"
+        },
+        {
+          "key": "PageUp / PageDown",
+          "action": "Moves one month"
+        },
+        {
+          "key": "Enter / Space",
+          "action": "Sets the start of the range, then its end"
+        }
+      ],
+      "focus": "The grid is one tab stop"
     },
     {
       "name": "DateRangePicker",
@@ -1917,7 +2172,18 @@
           "prop": "placeholder",
           "max": 60
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Opens the calendar from the field"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the calendar"
+        }
+      ],
+      "focus": "Moves into the calendar on open, stays trapped, returns to the trigger on close"
     },
     {
       "name": "DateRangeValue",
@@ -2057,7 +2323,18 @@
           "prop": "title",
           "max": 60
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Escape",
+          "action": "Closes the dialog"
+        },
+        {
+          "key": "Tab / Shift+Tab",
+          "action": "Cycles within the dialog"
+        }
+      ],
+      "focus": "Moves to the first control after the close button on open, returns to the trigger on close"
     },
     {
       "name": "DisabledTooltip",
@@ -2210,7 +2487,18 @@
           "prop": "title",
           "max": 60
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Escape",
+          "action": "Closes the drawer"
+        },
+        {
+          "key": "Tab / Shift+Tab",
+          "action": "Cycles within the drawer"
+        }
+      ],
+      "focus": "Moves into the drawer on open, returns to the trigger on close"
     },
     {
       "name": "DropdownMenu",
@@ -2250,7 +2538,34 @@
           ]
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Enter / Space / ArrowDown",
+          "action": "Opens the menu from the trigger"
+        },
+        {
+          "key": "ArrowDown / ArrowUp",
+          "action": "Moves through the items, wrapping"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the first or last item"
+        },
+        {
+          "key": "Enter / Space",
+          "action": "Chooses the focused item"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the menu"
+        },
+        {
+          "key": "Tab",
+          "action": "Closes the menu and moves on"
+        }
+      ],
+      "focus": "Moves to the first item on open, returns to the trigger on close"
     },
     {
       "name": "DustMotes",
@@ -2394,6 +2709,12 @@
       ],
       "slots": [
         "children"
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Reloads, on the fallback's refresh button"
+        }
       ]
     },
     {
@@ -2451,7 +2772,13 @@
           "description": "Friendly failure text for a rejected submit; defaults to `labels.errorBody`."
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Opens the feedback dialog"
+        }
+      ]
     },
     {
       "name": "FeedbackContextItem",
@@ -2499,7 +2826,18 @@
           "description": "Friendly failure text for a rejected submit; defaults to `labels.errorBody`."
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Escape",
+          "action": "Closes the dialog, except while sending"
+        },
+        {
+          "key": "Tab / Shift+Tab",
+          "action": "Cycles within the dialog"
+        }
+      ],
+      "focus": "Moves into the dialog on open, returns to the trigger on close"
     },
     {
       "name": "FeedbackDialogLabels",
@@ -2614,7 +2952,14 @@
           "prop": "label",
           "max": 40
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Opens the file picker, or removes the file on a remove button"
+        }
+      ],
+      "focus": "Returns to the choose button after a file is removed"
     },
     {
       "name": "Fireflies",
@@ -2772,6 +3117,12 @@
           "prop": "copyright",
           "max": 80
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter",
+          "action": "Follows the focused link"
+        }
       ]
     },
     {
@@ -2806,7 +3157,14 @@
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Enter",
+          "action": "Submits from a single-line field when the form has a submit button"
+        }
+      ],
+      "focus": "Does not move when validation fails; the error summary is announced"
     },
     {
       "name": "FormContextValue",
@@ -2905,7 +3263,22 @@
           "description": "Called with the next open state when the hamburger or Escape toggles the menu."
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Opens a dropdown or the mobile menu"
+        },
+        {
+          "key": "ArrowDown / ArrowUp",
+          "action": "Moves through an open dropdown's links, wrapping"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the open dropdown or mobile menu"
+        }
+      ],
+      "focus": "Escape returns it to the button that opened the menu"
     },
     {
       "name": "GuestCard",
@@ -3201,7 +3574,18 @@
           "description": "Additional class on the panel"
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Tab",
+          "action": "Focusing the trigger opens the card"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the card"
+        }
+      ],
+      "focus": "Stays on the trigger when the card opens"
     },
     {
       "name": "IconButton",
@@ -3252,7 +3636,13 @@
           ]
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Activates the button"
+        }
+      ]
     },
     {
       "name": "ImageUpload",
@@ -3355,6 +3745,12 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Opens the file picker from the empty drop zone"
+        }
       ]
     },
     {
@@ -3415,6 +3811,12 @@
         {
           "prop": "label",
           "max": 40
+        }
+      ],
+      "keyboard": [
+        {
+          "key": "Tab",
+          "action": "Moves to and from the field, which keeps native text editing"
         }
       ]
     },
@@ -3551,7 +3953,34 @@
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "ArrowDown / ArrowUp",
+          "action": "Moves, selecting as it goes when single-select"
+        },
+        {
+          "key": "Shift+ArrowDown / Shift+ArrowUp",
+          "action": "Extends a multiple selection"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the first or last option"
+        },
+        {
+          "key": "Space",
+          "action": "Selects, or toggles when multiple"
+        },
+        {
+          "key": "Ctrl+A / Meta+A",
+          "action": "Selects all when multiple"
+        },
+        {
+          "key": "Printable characters",
+          "action": "Jump to the matching option"
+        }
+      ],
+      "focus": "The list is one tab stop"
     },
     {
       "name": "ListboxOption",
@@ -3706,7 +4135,18 @@
           "prop": "label",
           "max": 40
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Opens or closes the cover, then flips the switch"
+        },
+        {
+          "key": "Enter / Space (held)",
+          "action": "Turns the switch on when requireHold is set"
+        }
+      ],
+      "focus": "Moves to the switch when the cover opens, back to the cover when it closes"
     },
     {
       "name": "Meter",
@@ -3837,6 +4277,16 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter",
+          "action": "Follows the focused link"
+        },
+        {
+          "key": "Enter / Space",
+          "action": "Activates the focused button"
+        }
       ]
     },
     {
@@ -3859,7 +4309,34 @@
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Opens or closes a menu"
+        },
+        {
+          "key": "Tab",
+          "action": "Focusing a menu trigger also opens its menu"
+        },
+        {
+          "key": "ArrowDown",
+          "action": "Opens the menu onto its first item"
+        },
+        {
+          "key": "ArrowDown / ArrowUp",
+          "action": "Moves through the items, wrapping"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the first or last item"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the menu"
+        }
+      ],
+      "focus": "Escape returns it to the trigger"
     },
     {
       "name": "NeonSign",
@@ -4052,6 +4529,12 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "key": "ArrowUp / ArrowDown",
+          "action": "Steps the value; the step buttons are not tab stops"
+        }
       ]
     },
     {
@@ -4124,6 +4607,12 @@
           "prop": "title",
           "max": 80
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter",
+          "action": "Follows a breadcrumb link"
+        }
       ]
     },
     {
@@ -4173,7 +4662,14 @@
           "prop": "ariaLabel",
           "max": 60
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Goes to the focused page, or to the previous or next one"
+        }
+      ],
+      "focus": "Moves to the current page when previous or next reaches the end"
     },
     {
       "name": "PaperEnvelope",
@@ -4468,6 +4964,16 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "key": "ArrowLeft / ArrowRight",
+          "action": "Moves between cells"
+        },
+        {
+          "key": "Backspace",
+          "action": "Clears the cell, or the one before when already empty"
+        }
       ]
     },
     {
@@ -4531,7 +5037,22 @@
           "prop": "title",
           "max": 60
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Opens or closes from the trigger"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the panel"
+        },
+        {
+          "key": "Tab / Shift+Tab",
+          "action": "Cycles within the panel"
+        }
+      ],
+      "focus": "Moves into the panel on open, returns to the trigger on close"
     },
     {
       "name": "Progress",
@@ -4729,6 +5250,16 @@
           "max": 30,
           "reason": "Radio option label; single line beside control"
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Space",
+          "action": "Selects the focused radio"
+        },
+        {
+          "key": "Arrow keys",
+          "action": "Move and select within radios that share a name"
+        }
       ]
     },
     {
@@ -4806,7 +5337,18 @@
           "max": 40,
           "reason": "Group label (fieldset legend)"
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Arrow keys",
+          "action": "Move and select within the group"
+        },
+        {
+          "key": "Space",
+          "action": "Selects the focused radio"
+        }
+      ],
+      "focus": "The group is one tab stop"
     },
     {
       "name": "ReservationList",
@@ -4969,6 +5511,12 @@
       ],
       "slots": [
         "children"
+      ],
+      "keyboard": [
+        {
+          "key": "Arrow keys",
+          "action": "Scroll the focused region"
+        }
       ]
     },
     {
@@ -5019,7 +5567,18 @@
           "max": 15,
           "reason": "Segments share fixed horizontal space"
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Arrow keys",
+          "action": "Move to and select the next or previous segment, wrapping"
+        },
+        {
+          "key": "Home / End",
+          "action": "Selects the first or last segment"
+        }
+      ],
+      "focus": "The control is one tab stop"
     },
     {
       "name": "Select",
@@ -5112,6 +5671,36 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space / ArrowDown / ArrowUp",
+          "action": "Opens the list"
+        },
+        {
+          "key": "ArrowDown / ArrowUp",
+          "action": "Moves through the options"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the first or last option"
+        },
+        {
+          "key": "Enter / Space",
+          "action": "Picks the highlighted option"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the list"
+        },
+        {
+          "key": "Tab",
+          "action": "Closes the list and moves on"
+        },
+        {
+          "key": "Printable characters",
+          "action": "Jump to the matching option"
+        }
       ]
     },
     {
@@ -5166,6 +5755,12 @@
       ],
       "slots": [
         "children"
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Activates the focused item; Enter follows an item with an href"
+        }
       ]
     },
     {
@@ -5344,6 +5939,20 @@
         {
           "prop": "label",
           "max": 40
+        }
+      ],
+      "keyboard": [
+        {
+          "key": "Arrow keys",
+          "action": "Change the value by one step"
+        },
+        {
+          "key": "Home / End",
+          "action": "Sets the minimum or maximum"
+        },
+        {
+          "key": "PageUp / PageDown",
+          "action": "Changes the value by a larger step"
         }
       ]
     },
@@ -5762,6 +6371,12 @@
           "max": 20,
           "reason": "Step labels share horizontal space"
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Goes to the focused step when onStepClick is set"
+        }
       ]
     },
     {
@@ -5855,6 +6470,16 @@
           "prop": "emptyMessage",
           "max": 60
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Sorts by the focused column header"
+        },
+        {
+          "key": "Arrow keys",
+          "action": "Scroll the table when it overflows and is focused"
+        }
       ]
     },
     {
@@ -5886,7 +6511,18 @@
           "max": 20,
           "reason": "Tab labels share horizontal space"
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "ArrowLeft / ArrowRight",
+          "action": "Moves to and selects the next or previous tab, wrapping"
+        },
+        {
+          "key": "Home / End",
+          "action": "Selects the first or last tab"
+        }
+      ],
+      "focus": "The tab list is one tab stop"
     },
     {
       "name": "Tag",
@@ -5951,7 +6587,14 @@
           "prop": "children",
           "max": 30
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Activates a clickable tag, or removes it on the dismiss button"
+        }
+      ],
+      "focus": "After removal, moves to a neighbouring tag or the tag group"
     },
     {
       "name": "TagGroup",
@@ -6061,6 +6704,16 @@
         {
           "prop": "placeholder",
           "max": 60
+        }
+      ],
+      "keyboard": [
+        {
+          "key": "Enter / comma",
+          "action": "Adds the typed tag"
+        },
+        {
+          "key": "Backspace",
+          "action": "With an empty field, removes the last tag"
         }
       ]
     },
@@ -6215,7 +6868,22 @@
           "description": "Slot rendered inside the empty state."
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "ArrowLeft / ArrowRight",
+          "action": "Moves between reservations in a room"
+        },
+        {
+          "key": "ArrowUp / ArrowDown",
+          "action": "Moves to the nearest reservation in the next room"
+        },
+        {
+          "key": "Enter / Space",
+          "action": "Selects the focused reservation"
+        }
+      ],
+      "focus": "The grid has one tab stop, on a reservation"
     },
     {
       "name": "TapeChartDensity",
@@ -6425,6 +7093,12 @@
           "prop": "label",
           "max": 40
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Tab",
+          "action": "Moves to and from the field; Enter adds a new line"
+        }
       ]
     },
     {
@@ -6453,7 +7127,13 @@
           "required": true
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Switches the theme"
+        }
+      ]
     },
     {
       "name": "TimePicker",
@@ -6550,7 +7230,30 @@
           "required": false
         }
       ],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Enter / Space / ArrowDown",
+          "action": "Opens the list from the field"
+        },
+        {
+          "key": "ArrowDown / ArrowUp",
+          "action": "Moves through the times"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the first or last time"
+        },
+        {
+          "key": "Enter / Space",
+          "action": "Picks the focused time"
+        },
+        {
+          "key": "Escape",
+          "action": "Closes the list"
+        }
+      ],
+      "focus": "Moves into the list on open, stays trapped, returns to the trigger on close"
     },
     {
       "name": "TimeSlots",
@@ -6633,7 +7336,14 @@
       "description": "Hosts toast notifications; wrap the app once and raise them with `useToast()`.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
-      "slots": []
+      "slots": [],
+      "keyboard": [
+        {
+          "key": "Enter / Space",
+          "action": "Dismisses, on a toast's dismiss button"
+        }
+      ],
+      "focus": "A new toast takes none; after dismissing, moves to the next toast or back"
     },
     {
       "name": "Toggle",
@@ -6670,6 +7380,12 @@
           "prop": "label",
           "max": 30
         }
+      ],
+      "keyboard": [
+        {
+          "key": "Space",
+          "action": "Turns the switch on or off"
+        }
       ]
     },
     {
@@ -6690,7 +7406,22 @@
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "ArrowLeft / ArrowRight",
+          "action": "Moves between controls in a horizontal toolbar, wrapping"
+        },
+        {
+          "key": "ArrowUp / ArrowDown",
+          "action": "Moves between controls in a vertical toolbar, wrapping"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the first or last control"
+        }
+      ],
+      "focus": "The toolbar is one tab stop"
     },
     {
       "name": "ToolbarSeparator",
@@ -6760,7 +7491,18 @@
           "prop": "content",
           "max": 80
         }
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "Tab",
+          "action": "Focusing the trigger shows the tooltip"
+        },
+        {
+          "key": "Escape",
+          "action": "Hides it"
+        }
+      ],
+      "focus": "Stays on the trigger"
     },
     {
       "name": "Tree",
@@ -6818,7 +7560,34 @@
       ],
       "slots": [
         "children"
-      ]
+      ],
+      "keyboard": [
+        {
+          "key": "ArrowDown / ArrowUp",
+          "action": "Moves through the visible items"
+        },
+        {
+          "key": "ArrowRight",
+          "action": "Expands the item, or moves to its first child"
+        },
+        {
+          "key": "ArrowLeft",
+          "action": "Collapses the item, or moves to its parent"
+        },
+        {
+          "key": "Home / End",
+          "action": "Moves to the first or last visible item"
+        },
+        {
+          "key": "Enter / Space",
+          "action": "Selects the item and toggles its children"
+        },
+        {
+          "key": "Printable characters",
+          "action": "Jump to the matching item"
+        }
+      ],
+      "focus": "The tree is one tab stop"
     },
     {
       "name": "TreeNode",

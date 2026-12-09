@@ -20,6 +20,8 @@ type AlertVariant = "info" | "success" | "warning" | "error";
  *   You have edits that haven't been saved yet.
  *   <Button size="sm">Save now</Button>
  * </Alert>
+ * @keyboard Enter / Space - Dismisses, on the dismiss button of a dismissible alert
+ * @keyboard focus - After dismissing, moves to the next focusable control, else the previous one
  */
 export interface AlertProps {
   variant?: AlertVariant;

@@ -48,6 +48,9 @@ export interface Tab {
  *   defaultTab="one"
  *   onTabChange={(id) => console.log(id)}
  * />
+ * @keyboard ArrowLeft / ArrowRight - Moves to and selects the next or previous tab, wrapping
+ * @keyboard Home / End - Selects the first or last tab
+ * @keyboard focus - The tab list is one tab stop
  */
 export interface TabsProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
   tabs: Tab[];

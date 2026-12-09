@@ -45,6 +45,10 @@ interface GlobalNavMenu {
  *
  * @example
  * <GlobalNav currentApp="marketing" theme="dark" onThemeToggle={() => {}} />
+ * @keyboard Enter / Space - Opens a dropdown or the mobile menu
+ * @keyboard ArrowDown / ArrowUp - Moves through an open dropdown's links, wrapping
+ * @keyboard Escape - Closes the open dropdown or mobile menu
+ * @keyboard focus - Escape returns it to the button that opened the menu
  */
 export interface GlobalNavProps extends Pick<
   HTMLAttributes<HTMLElement>,

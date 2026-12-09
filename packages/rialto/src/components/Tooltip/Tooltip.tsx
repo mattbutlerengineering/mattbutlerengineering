@@ -26,6 +26,9 @@ import styles from "./Tooltip.module.css";
  * <Tooltip content="Copy to clipboard" placement="top">
  *   <IconButton icon={<CopyIcon />} />
  * </Tooltip>
+ * @keyboard Tab - Focusing the trigger shows the tooltip
+ * @keyboard Escape - Hides it
+ * @keyboard focus - Stays on the trigger
  */
 export interface TooltipProps {
   /** Text or ReactNode displayed inside the tooltip bubble */
