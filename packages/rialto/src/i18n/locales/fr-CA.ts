@@ -96,6 +96,8 @@ export const frCA: RialtoMessages = {
   chatQueued: "Sera envoyé à la fin de la réponse",
   chatSuggestions: "Questions suggérées",
   actionCancelled: "Annulé. Rien n’a été modifié.",
+  actionWontResend:
+    "Cette carte ne l’enverra pas de nouveau. Pour réessayer, redemandez le changement.",
   actionNotSaved: "Impossible de confirmer l’enregistrement. Vérifiez avant de réessayer.",
   actionProposed: "Proposé pour votre confirmation.",
   notSet: "Non défini",

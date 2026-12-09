@@ -251,6 +251,7 @@ export interface RialtoMessages {
   readonly actionCancelled: string;
   /** ChatPanel form error when a confirmed write was not reported as saved. */
   readonly actionNotSaved: string;
+  readonly actionWontResend: string;
   /** ChatPanel reply text for a turn that only proposed a write. */
   readonly actionProposed: string;
   /** Read-only chat field with no value. */
@@ -434,6 +435,7 @@ export const enUS: RialtoMessages = {
   chatSuggestions: "Suggested questions",
   actionCancelled: "Cancelled. Nothing was changed.",
   actionNotSaved: "Couldn’t confirm the save. Check before trying again.",
+  actionWontResend: "This card won’t send it again. To retry, ask for the change again.",
   actionProposed: "Proposed for your confirmation.",
   notSet: "Not set",
   yes: "Yes",
