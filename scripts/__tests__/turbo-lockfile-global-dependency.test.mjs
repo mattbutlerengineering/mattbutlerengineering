@@ -95,6 +95,9 @@ const RUNTIME_WRITTEN_PATH =
 const CONFIG_TURBO_DIR = join(ROOT, "packages/config/.turbo");
 const CONFIG_TASK_LOG = join(CONFIG_TURBO_DIR, `turbo-probe-${process.pid}.log`);
 
+/** Documentation inside `packages/config/**`, read by no test as a fixture. */
+const CONFIG_DOC = join(ROOT, "packages/config/CLAUDE.md");
+
 /**
  * Run `fn` with a turbo task log present under `packages/config/.turbo/`.
  *
@@ -157,6 +160,36 @@ function withMutatedLockfile(mutate, fn) {
       // outranked error rides along as `cause` rather than being swallowed,
       // exactly as `appendProbe` in `turbo-task-inputs.test.mjs` does.
       throw new Error("failed to restore pnpm-lock.yaml byte-identically", {
+        cause: fnError,
+      });
+    }
+    if (fnError) throw fnError;
+    return result;
+  });
+}
+
+/**
+ * Append a line to `packages/config/CLAUDE.md`, run `fn`, restore byte-identically.
+ *
+ * Same shape as `withMutatedLockfile`: the restore is asserted, not assumed, so a
+ * failed probe cannot leave the doc edited for a later test or a human diff.
+ */
+function withMutatedConfigDoc(fn) {
+  return withTurboProbeLock(() => {
+    const original = readFileSync(CONFIG_DOC);
+    const mutated = `${original.toString("utf8")}\n<!-- turbo config-doc probe -->\n`;
+    let result;
+    let fnError;
+    try {
+      atomicWrite(CONFIG_DOC, mutated);
+      result = fn();
+    } catch (error) {
+      fnError = error;
+    } finally {
+      atomicWrite(CONFIG_DOC, original);
+    }
+    if (!readFileSync(CONFIG_DOC).equals(original)) {
+      throw new Error("failed to restore packages/config/CLAUDE.md byte-identically", {
         cause: fnError,
       });
     }
@@ -397,6 +430,45 @@ describe("the global hash inputs contain no runtime-written path", () => {
       expect(after.globalFiles).toEqual(before.globalFiles);
       expect(after.probed).toBe(before.probed);
       expect(after.unrelated).toBe(before.unrelated);
+    }
+  );
+});
+
+/**
+ * `packages/config/**`'s own documentation carries no runtime behaviour: no test
+ * anywhere imports or reads `packages/config/CLAUDE.md` or `README.md` (checked
+ * with `grep -rn "config/CLAUDE\.md\|config/README\.md"` across every
+ * `*.test.ts`/`*.test.mjs`/`*.mjs` file; zero hits outside this suite). But the
+ * `globalDependencies` glob `packages/config/**` has no markdown exclusion, so a
+ * doc-only edit there rotates the GLOBAL hash — every task in the whole
+ * workspace, not just `@mbe/config`'s own.
+ *
+ * Measured against this checkout: appending a line to
+ * `packages/config/CLAUDE.md` moved both `@mbe/types#test`'s hash and
+ * `@mbe/sentry#test:coverage`'s hash, neither of which has any relationship to
+ * `@mbe/config`'s documentation. The same doc-only edit also demonstrably
+ * busts the cache for every in-package test task: `services/reservations`'s
+ * own `CLAUDE.md` moved its package's `test` hash the same way, which is
+ * correct there (`rls-force-coverage.test.ts` reads that file's content as an
+ * assertion) — but `packages/config`'s docs have no such reader anywhere, so
+ * there is no behaviour this global rotation protects.
+ */
+describe("packages/config's documentation is not a global hash input", () => {
+  it("resolves no markdown file under packages/config into the global file inputs", () => {
+    const files = withTurboProbeLock(dryRun).globalFiles;
+    expect(files.filter((p) => p.startsWith("packages/config/") && p.endsWith(".md"))).toEqual([]);
+  });
+
+  it(
+    "leaves every task hash untouched on a packages/config doc-only edit",
+    { timeout: 120_000 },
+    () => {
+      const before = withTurboProbeLock(dryRun);
+      const after = withMutatedConfigDoc(() => dryRun());
+      expect(after.probed).toBe(before.probed);
+      expect(after.unrelated).toBe(before.unrelated);
+      // A/B/A, for the same reason as the lockfile probes above.
+      expect(withTurboProbeLock(dryRun).probed).toBe(before.probed);
     }
   );
 });

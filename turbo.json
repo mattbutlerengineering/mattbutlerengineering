@@ -10,6 +10,7 @@
     "!packages/config/coverage/**",
     "!packages/config/.turbo/**",
     "!packages/config/test-results/**",
+    "!packages/config/**/*.md",
     "patches/**"
   ],
   "globalPassThroughEnv": [
