@@ -48,6 +48,11 @@ describe("ObservabilityPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "How a request flows" })).toBeDefined();
   });
 
+  it("does not claim logs reach Grafana (log export is off)", () => {
+    const { container } = renderPage();
+    expect(container.textContent).not.toMatch(/\blogs?\b/i);
+  });
+
   it("links to the Status and AI health pages", () => {
     renderPage();
     expect(screen.getByRole("link", { name: "Status" }).getAttribute("href")).toBe("/status");

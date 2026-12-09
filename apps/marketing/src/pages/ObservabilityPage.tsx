@@ -23,22 +23,22 @@ const TOOLS: readonly Tool[] = [
   },
   {
     name: "Grafana",
-    collects: "Traces, metrics and logs.",
+    collects: "Traces and metrics.",
     detail:
-      "Where the services' telemetry lands to be searched and charted: request timings, resource counters and log lines tied to the trace that produced them.",
+      "Where the services' telemetry lands to be searched and charted: request timings and resource counters, with each slow request traceable step by step.",
   },
   {
     name: "OpenTelemetry",
     collects: "Nothing itself.",
     detail:
-      "The open standard the services use to emit traces, metrics and logs, so the backend can change without touching service code.",
+      "The open standard the services use to emit traces and metrics, so the backend can change without touching service code.",
   },
 ];
 
 const FLOW: readonly string[] = [
   "A guest or staff member makes a request; the service handles it.",
-  "The service emits a trace, metrics and log lines through OpenTelemetry.",
-  "Those land in Grafana, where a log line links to its trace.",
+  "The service emits a trace and metrics through OpenTelemetry.",
+  "Those land in Grafana, where a slow request can be followed step by step.",
   "If the request throws, Sentry records the error as an issue.",
   "If it was an AI chat turn, Langfuse keeps the turn for review.",
 ];
