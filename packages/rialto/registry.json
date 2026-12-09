@@ -245,6 +245,7 @@
     },
     {
       "name": "Autocomplete",
+      "description": "A text field that suggests matches while typing and also accepts free text.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -2060,6 +2061,7 @@
     },
     {
       "name": "DisabledTooltip",
+      "description": "Wraps a disabled control and says why it is disabled in a tooltip.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -2630,6 +2632,7 @@
     },
     {
       "name": "FlipDot",
+      "description": "A mechanical flip-dot display that shows a boolean matrix as flipping discs.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -6627,6 +6630,7 @@
     },
     {
       "name": "ToastProvider",
+      "description": "Hosts toast notifications; wrap the app once and raise them with `useToast()`.",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []

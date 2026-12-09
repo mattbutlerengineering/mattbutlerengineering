@@ -24,6 +24,7 @@ export interface AutocompleteOption {
   label: string;
 }
 
+/** A text field that suggests matches while typing and also accepts free text. */
 export interface AutocompleteProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
   "size" | "onChange" | "onSelect"

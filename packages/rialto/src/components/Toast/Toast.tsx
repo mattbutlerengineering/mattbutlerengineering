@@ -17,6 +17,7 @@ const ToastAnimated = lazy(() =>
 );
 
 /* ── Provider ────────────────────────────────── */
+/** Hosts toast notifications; wrap the app once and raise them with `useToast()`. */
 export function ToastProvider({
   children,
   placement = "bottom-end",

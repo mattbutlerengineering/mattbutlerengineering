@@ -57,6 +57,7 @@ The rule is drawn using `::before`/`::after` pseudo-elements with gradient backg
 | `label`       | `string`                               | `undefined`    | No       | Centered text label — splits the rule line   |
 | `accent`      | `boolean`                              | `false`        | No       | Gold gradient rule with accent-colored label |
 | `spacing`     | `"compact" \| "default" \| "spacious"` | `"default"`    | No       | Vertical margin scale                        |
+| `className`   | `string`                               | —              | No       | Extra class on the root element              |
 
 ## Accessibility
 
