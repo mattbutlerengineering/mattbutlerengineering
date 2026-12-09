@@ -29,6 +29,7 @@ vi.mock("./availability.js", () => ({
 import { holdService } from "./hold.js";
 import { confirmHold } from "./confirm-hold.js";
 import { prisma } from "./database.js";
+import { ROOMY_TABLE_ROW } from "./table-fit-row.test-support.js";
 
 const NOW = new Date("2026-11-01T12:00:00Z");
 // Thursday 2026-11-05, 19:00 in Los Angeles (PST, UTC−8): inside Dinner 17:00–22:00.
@@ -78,6 +79,7 @@ function makeTx(world: World) {
   return {
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     $executeRaw: vi.fn().mockResolvedValue(0),
+    $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
     venue: { findUnique: vi.fn(async () => ({ ...VENUE, settings: world.settings ?? null })) },
     schedule: rows(() => [
       {

@@ -53,6 +53,7 @@ import { checkTableConflict, checkPacingForSlot } from "./slot-rules.js";
 import { assertBookable, judgeBooking, type GateRejection } from "./assert-bookable.js";
 import { ReservationTransitionError } from "./reservation-state-machine.js";
 import { getCurrentVenueId } from "./venue-context-store.js";
+import { ROOMY_TABLE_ROW } from "./table-fit-row.test-support.js";
 
 /** Role statements from `listByUserId`'s venue-id transaction. */
 let roleStatements: string[] = [];
@@ -131,6 +132,7 @@ function useSlotTxOnce(reservationRow: unknown = makePrismaReservation()) {
   const tx = {
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     $executeRaw: vi.fn().mockResolvedValue(0),
+    $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
     reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
     venue: { findUnique: vi.fn().mockResolvedValue({ settings: null }) },
     reservation: {
@@ -160,6 +162,7 @@ function useSlotTxOnce(reservationRow: unknown = makePrismaReservation()) {
 const defaultTx = {
   $executeRawUnsafe: vi.fn().mockResolvedValue(0),
   $executeRaw: vi.fn().mockResolvedValue(0),
+  $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
   reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
 };
 
@@ -929,6 +932,7 @@ describe("reservationService", () => {
         const tx = {
           $executeRawUnsafe: vi.fn().mockResolvedValue(0),
           $executeRaw: vi.fn().mockResolvedValue(0),
+          $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
           reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
           venue: { findUnique: vi.fn().mockResolvedValue({ settings: null }) },
           reservation: {
@@ -1058,6 +1062,7 @@ describe("reservationService", () => {
       ) => {
         const tx = {
           $executeRaw: vi.fn().mockResolvedValue(0),
+          $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
           reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
           $executeRawUnsafe: vi.fn().mockResolvedValue(0),
           reservation: {
@@ -1106,6 +1111,7 @@ describe("reservationService", () => {
       ) => {
         const tx = {
           $executeRaw: vi.fn().mockResolvedValue(0),
+          $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
           reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
           $executeRawUnsafe: vi.fn().mockResolvedValue(0),
           reservation: {
@@ -1161,6 +1167,7 @@ describe("reservationService", () => {
       ) =>
         fn({
           $executeRaw: vi.fn().mockResolvedValue(0),
+          $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
           reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
           $executeRawUnsafe: vi.fn().mockResolvedValue(0),
           reservation: {
@@ -1190,6 +1197,7 @@ describe("reservationService", () => {
       ) =>
         fn({
           $executeRaw: vi.fn().mockResolvedValue(0),
+          $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
           reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
           $executeRawUnsafe: vi.fn().mockResolvedValue(0),
           reservation: { updateMany: vi.fn().mockResolvedValue({ count: 0 }), findUnique: vi.fn() },
@@ -1870,6 +1878,7 @@ describe("reservationService", () => {
           const tx = {
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockResolvedValue(null),
@@ -1903,6 +1912,7 @@ describe("reservationService", () => {
           const tx = {
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockResolvedValue(null),
@@ -1941,6 +1951,7 @@ describe("reservationService", () => {
           const tx = {
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockResolvedValue(null),
@@ -1988,6 +1999,7 @@ describe("reservationService", () => {
           fn({
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockResolvedValue(null),
@@ -2019,6 +2031,7 @@ describe("reservationService", () => {
           const tx = {
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockResolvedValue(null),
@@ -2055,6 +2068,7 @@ describe("reservationService", () => {
           const tx = {
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockResolvedValue(null),
@@ -2094,6 +2108,7 @@ describe("reservationService", () => {
           const tx = {
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockResolvedValue(null),
@@ -2147,6 +2162,7 @@ describe("reservationService", () => {
           const tx = {
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockResolvedValue(null),
@@ -2242,6 +2258,7 @@ describe("reservationService", () => {
           const tx = {
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockResolvedValue({ id: "conflict" }),
@@ -2275,6 +2292,7 @@ describe("reservationService", () => {
           const tx = {
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockResolvedValue(null),
@@ -2325,6 +2343,7 @@ describe("reservationService", () => {
           const tx = {
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: executeRaw,
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockImplementation(() => {
@@ -2371,6 +2390,7 @@ describe("reservationService", () => {
           const tx = {
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockResolvedValue(null),
@@ -2436,6 +2456,7 @@ describe("reservationService", () => {
           const tx = {
             $executeRawUnsafe: vi.fn().mockResolvedValue(0),
             $executeRaw: vi.fn().mockResolvedValue(0),
+            $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
             reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
             reservation: {
               findFirst: vi.fn().mockResolvedValue(null),
@@ -2485,6 +2506,7 @@ describe("reservationService", () => {
         const tx = {
           $executeRawUnsafe: vi.fn().mockResolvedValue(0),
           $executeRaw: vi.fn().mockResolvedValue(0),
+          $queryRaw: vi.fn().mockResolvedValue([ROOMY_TABLE_ROW]),
           reservationEvent: { create: vi.fn().mockResolvedValue(undefined) },
           reservation: {
             findFirst: vi.fn().mockResolvedValue(null),
