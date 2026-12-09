@@ -26,6 +26,13 @@
 import * as ts from "typescript";
 import * as path from "path";
 import * as fs from "fs";
+import {
+  literalValues,
+  parseKeyboardTags,
+  tagTexts,
+  type KeyBinding,
+  type LiteralValue,
+} from "./component-docs.js";
 
 /* ── Character limits (canonical definition) ─────────── */
 
@@ -227,6 +234,8 @@ export interface PropInfo {
   resolvedType: string;
   required: boolean;
   default?: string;
+  /** Allowed values, when the type is only string or number literals. */
+  values?: LiteralValue[];
   description?: string;
   declaredInRialto: boolean;
 }
@@ -259,6 +268,10 @@ export interface ComponentMetadata {
   slots: string[];
   /** Merged limits: catalog `charLimits` + the static residue, sorted by prop. */
   characterLimits: CharacterLimitInfo[];
+  /** Bindings from `@keyboard` tags. */
+  keyboard?: KeyBinding[];
+  /** Where focus goes, from the `@keyboard focus - …` tag. */
+  focus?: string;
 }
 
 /* ── TS Compiler helpers ──────────────────────────────── */
@@ -527,25 +540,33 @@ function extractComponents(
         const doc = getJsDocComment(prop);
         if (doc) propInfo.description = doc;
 
-        const defaultVal = getDefaultFromInitializer(prop);
+        const defaultVal = tagTexts(prop, checker, "default")[0] ?? getDefaultFromInitializer(prop);
         if (defaultVal) propInfo.default = defaultVal;
+
+        const values = literalValues(propType);
+        if (values) propInfo.values = values;
 
         props.push(propInfo);
       }
     }
 
     // Component description from Props JSDoc, falling back to component JSDoc
-    let description: string | undefined;
-    if (propsSymbol) {
-      const propsResolved =
-        propsSymbol.flags & ts.SymbolFlags.Alias
-          ? checker.getAliasedSymbol(propsSymbol)
-          : propsSymbol;
-      description = getJsDocComment(propsResolved);
-    }
-    if (!description) {
-      description = getJsDocComment(resolved);
-    }
+    const docSymbols = [
+      ...(propsSymbol
+        ? [
+            propsSymbol.flags & ts.SymbolFlags.Alias
+              ? checker.getAliasedSymbol(propsSymbol)
+              : propsSymbol,
+          ]
+        : []),
+      resolved,
+    ];
+    const description = docSymbols.map(getJsDocComment).find((doc) => doc !== undefined);
+    // `@keyboard` may sit on either one.
+    const keyboardDocs = parseKeyboardTags(
+      name,
+      docSymbols.flatMap((symbol) => tagTexts(symbol, checker, "keyboard"))
+    );
 
     // Character limits: catalog charLimits (flat, per real prop) merged with the
     // static residue (nested + slot + non-cataloged). Catalog wins on a prop
@@ -570,6 +591,7 @@ function extractComponents(
       props,
       slots,
       characterLimits: compLimits,
+      ...keyboardDocs,
     });
   }
 
