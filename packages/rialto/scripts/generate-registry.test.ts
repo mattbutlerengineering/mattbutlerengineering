@@ -5,9 +5,8 @@
  * parsing.  Registry output must remain byte-identical to the committed
  * registry.json.
  */
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { introspectComponents, type ComponentMetadata } from "./component-metadata.js";
