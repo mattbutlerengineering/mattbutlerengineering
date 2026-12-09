@@ -1,47 +1,19 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
 import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, ClosureImpact, DateRule } from "@mbe/types";
 
-const create = vi.hoisted(() => vi.fn());
-const impactState = vi.hoisted(() => ({ value: null as unknown }));
-/** What the impact query was last asked: the draft rule and what it replaces. */
-const asked = vi.hoisted(() => ({ rule: null as unknown, alongside: undefined as unknown }));
-vi.mock("../../hooks/useFloorPlans.js", () => ({
-  useVenueFloorPlanSections: () => ({
-    data: [{ id: "sec-bar", name: "Bar" }],
-    isLoading: false,
-    error: null,
-  }),
-}));
-vi.mock("../../hooks/useTables.js", () => ({ useTables: () => ({ data: [] }) }));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useCreateClosure: () => ({ mutateAsync: create, isPending: false }),
-  useClosureImpacts: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
-  useCreateClosures: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useClosureNoticePreview: () => ({ data: undefined, isLoading: true, error: null }),
-  useClosureImpact: (params: { rule: unknown; alongside?: unknown }) => {
-    asked.rule = params.rule;
-    asked.alongside = params.alongside;
-    return { data: impactState.value, isLoading: false, error: null, refetch: vi.fn() };
-  },
-}));
-vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => vi.fn() }));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }) }));
-vi.mock("../../contexts/venue-context-object.js", () => ({
-  useOptionalVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
-vi.mock("../../contexts/VenueContext.js", () => ({
-  useVenue: () => ({
-    selectedVenue: { id: "venue-1", ianaTimezone: "America/Los_Angeles", currencyCode: "USD" },
-  }),
-}));
 
 import { CloseDialog } from "./CloseDialog.js";
 import { guestMessageField } from "./close-dialog-test-helpers.js";
 import { fixtureConfig } from "./resolved-day-fixtures.js";
+import { apiWrapper, fakeApi, resetFakeApi } from "./closure-api-test-helpers.js";
 
 /** Dec 24 to 26, whole venue, with a message: the closure being edited. */
 const RANGE: DateRule = {
@@ -87,7 +59,16 @@ const saved = (cancel: number) => ({
   outcomes: { cancel, move: 0, keep_notify: 0, keep_silent: 0 },
 });
 
-function renderEdit(opts: { live?: DateRule | null; onSavedQuietly?: () => void } = {}) {
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+let queries = client();
+
+/** Waits for every read to answer, and for the screen to take the answers. */
+async function settle() {
+  await waitFor(() => expect(queries.isFetching()).toBe(0));
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+}
+
+async function renderEdit(opts: { live?: DateRule | null; onSavedQuietly?: () => void } = {}) {
   const base = fixtureConfig();
   const live = opts.live === undefined ? RANGE : opts.live;
   const state: AvailabilityConfigState = {
@@ -111,8 +92,10 @@ function renderEdit(opts: { live?: DateRule | null; onSavedQuietly?: () => void 
           onClose={onClose}
         />
       </main>
-    </ToastProvider>
+    </ToastProvider>,
+    { wrapper: apiWrapper(queries) }
   );
+  await settle();
   return { onClose, onSavedQuietly };
 }
 
@@ -121,28 +104,31 @@ describe("CloseDialog editing a saved closure (#7984)", () => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
   });
   beforeEach(() => {
-    create.mockReset();
-    impactState.value = NONE;
+    resetFakeApi();
+    queries = client();
+    fakeApi.floorPlanSections.list.mockResolvedValue([{ id: "sec-bar", name: "Bar" }]);
   });
 
-  it("opens on the closure as saved, and asks about it replacing the saved one", () => {
-    renderEdit();
+  it("opens on the closure as saved, and asks about it replacing the saved one", async () => {
+    await renderEdit();
     const dialog = screen.getByRole("dialog", { name: "Edit closure" });
 
     expect(within(dialog).getByRole("combobox", { name: "When" })).toHaveTextContent("Date range");
     expect(guestMessageField()).toHaveValue("Closed for the holidays");
-    expect(asked.alongside).toEqual({ upsert: [], remove: ["range-1"], replaces: RANGE });
+    await waitFor(() => expect(fakeApi.availability.getClosureImpact).toHaveBeenCalled());
+    const [, rule, alongside] = fakeApi.availability.getClosureImpact.mock.calls.at(-1)!;
+    expect(alongside).toEqual({ upsert: [], remove: ["range-1"], replaces: RANGE });
     // The draft is a new closure, never the saved id: the saved one goes in the same save.
-    expect(asked.rule).toMatchObject({
+    expect(rule).toMatchObject({
       kind: "closure",
       startsOn: "2026-12-24",
       endsOn: "2026-12-26",
     });
-    expect((asked.rule as DateRule).id).not.toBe("range-1");
+    expect((rule as DateRule).id).not.toBe("range-1");
   });
 
-  it("offers One date, Date range and Until I reopen, never Tonight, Several dates or Repeating", () => {
-    renderEdit();
+  it("offers One date, Date range and Until I reopen, never Tonight, Several dates or Repeating", async () => {
+    await renderEdit();
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("combobox", { name: "When" }));
     const offered = screen.getAllByRole("option").map((o) => o.textContent);
@@ -150,13 +136,13 @@ describe("CloseDialog editing a saved closure (#7984)", () => {
   });
 
   it("saves with nothing to decide, replacing the saved closure, and hands the change over for Undo", async () => {
-    create.mockResolvedValue(saved(0));
-    const { onClose, onSavedQuietly } = renderEdit();
+    fakeApi.availability.createClosure.mockResolvedValue(saved(0));
+    const { onClose, onSavedQuietly } = await renderEdit();
 
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    const { body } = create.mock.calls[0]![0];
+    const { body } = { body: fakeApi.availability.createClosure.mock.calls[0]![1] };
     expect(body).toMatchObject({
       expectedVersion: 7,
       alongside: { upsert: [], remove: ["range-1"], replaces: RANGE },
@@ -167,9 +153,9 @@ describe("CloseDialog editing a saved closure (#7984)", () => {
   });
 
   it("decides only on the bookings the new dates close, in Step 2, and offers no Undo once a guest is told", async () => {
-    impactState.value = NEW_DATE;
-    create.mockResolvedValue(saved(1));
-    const { onClose, onSavedQuietly } = renderEdit();
+    fakeApi.availability.getClosureImpact.mockResolvedValue(NEW_DATE);
+    fakeApi.availability.createClosure.mockResolvedValue(saved(1));
+    const { onClose, onSavedQuietly } = await renderEdit();
     const dialog = screen.getByRole("dialog");
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
@@ -178,7 +164,9 @@ describe("CloseDialog editing a saved closure (#7984)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Close and cancel 1" }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(create.mock.calls[0]![0].body.decisions).toHaveLength(1);
+    expect(
+      { body: fakeApi.availability.createClosure.mock.calls[0]![1] }.body.decisions
+    ).toHaveLength(1);
     expect(onSavedQuietly).not.toHaveBeenCalled();
   });
 
@@ -186,9 +174,9 @@ describe("CloseDialog editing a saved closure (#7984)", () => {
     const GIVES_BACK: ClosureImpact = { ...NONE, givenBack: { guests: 2 } };
 
     it("asks about them in Step 2, told by default, and sends the choice with the save", async () => {
-      impactState.value = GIVES_BACK;
-      create.mockResolvedValue(saved(0));
-      const { onClose } = renderEdit();
+      fakeApi.availability.getClosureImpact.mockResolvedValue(GIVES_BACK);
+      fakeApi.availability.createClosure.mockResolvedValue(saved(0));
+      const { onClose } = await renderEdit();
       const dialog = screen.getByRole("dialog");
 
       fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
@@ -198,13 +186,15 @@ describe("CloseDialog editing a saved closure (#7984)", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
 
       await waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(create.mock.calls[0]![0].body).toMatchObject({ tellGivenBackGuests: true });
+      expect({ body: fakeApi.availability.createClosure.mock.calls[0]![1] }.body).toMatchObject({
+        tellGivenBackGuests: true,
+      });
     });
 
     it("tells no one, and still offers Undo, when the Manager unticks it", async () => {
-      impactState.value = GIVES_BACK;
-      create.mockResolvedValue(saved(0));
-      const { onClose, onSavedQuietly } = renderEdit();
+      fakeApi.availability.getClosureImpact.mockResolvedValue(GIVES_BACK);
+      fakeApi.availability.createClosure.mockResolvedValue(saved(0));
+      const { onClose, onSavedQuietly } = await renderEdit();
       const dialog = screen.getByRole("dialog");
 
       fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
@@ -213,13 +203,15 @@ describe("CloseDialog editing a saved closure (#7984)", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
 
       await waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(create.mock.calls[0]![0].body).toMatchObject({ tellGivenBackGuests: false });
+      expect({ body: fakeApi.availability.createClosure.mock.calls[0]![1] }.body).toMatchObject({
+        tellGivenBackGuests: false,
+      });
       expect(onSavedQuietly).toHaveBeenCalledWith(saved(0), expect.any(String));
     });
 
-    it("describes the primary button by the note only while the note is shown", () => {
-      impactState.value = GIVES_BACK;
-      renderEdit();
+    it("describes the primary button by the note only while the note is shown", async () => {
+      fakeApi.availability.getClosureImpact.mockResolvedValue(GIVES_BACK);
+      await renderEdit();
       const dialog = screen.getByRole("dialog");
 
       fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
@@ -233,9 +225,9 @@ describe("CloseDialog editing a saved closure (#7984)", () => {
     });
 
     it("offers no Undo once the save told a given-back guest", async () => {
-      impactState.value = GIVES_BACK;
-      create.mockResolvedValue({ ...saved(0), givenBackNotified: 2 });
-      const { onClose, onSavedQuietly } = renderEdit();
+      fakeApi.availability.getClosureImpact.mockResolvedValue(GIVES_BACK);
+      fakeApi.availability.createClosure.mockResolvedValue({ ...saved(0), givenBackNotified: 2 });
+      const { onClose, onSavedQuietly } = await renderEdit();
       const dialog = screen.getByRole("dialog");
 
       fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
@@ -246,9 +238,12 @@ describe("CloseDialog editing a saved closure (#7984)", () => {
     });
 
     it("decides the new dates' bookings and the given-back guests in the same Step 2", async () => {
-      impactState.value = { ...NEW_DATE, givenBack: { guests: 1 } };
-      create.mockResolvedValue(saved(1));
-      const { onClose } = renderEdit();
+      fakeApi.availability.getClosureImpact.mockResolvedValue({
+        ...NEW_DATE,
+        givenBack: { guests: 1 },
+      });
+      fakeApi.availability.createClosure.mockResolvedValue(saved(1));
+      const { onClose } = await renderEdit();
       const dialog = screen.getByRole("dialog");
 
       fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
@@ -260,29 +255,33 @@ describe("CloseDialog editing a saved closure (#7984)", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Close and cancel 1" }));
 
       await waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(create.mock.calls[0]![0].body).toMatchObject({ tellGivenBackGuests: true });
+      expect({ body: fakeApi.availability.createClosure.mock.calls[0]![1] }.body).toMatchObject({
+        tellGivenBackGuests: true,
+      });
     });
 
     it("asks nothing when the edit gives back no told guest", async () => {
-      impactState.value = NONE;
-      create.mockResolvedValue(saved(0));
-      const { onClose } = renderEdit();
+      fakeApi.availability.getClosureImpact.mockResolvedValue(NONE);
+      fakeApi.availability.createClosure.mockResolvedValue(saved(0));
+      const { onClose } = await renderEdit();
 
       fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
       await waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(create.mock.calls[0]![0].body).not.toHaveProperty("tellGivenBackGuests");
+      expect(
+        { body: fakeApi.availability.createClosure.mock.calls[0]![1] }.body
+      ).not.toHaveProperty("tellGivenBackGuests");
     });
   });
 
-  it("will not save over a closure a teammate changed while it was open", () => {
-    renderEdit({ live: { ...RANGE, endsOn: "2026-12-30" } });
+  it("will not save over a closure a teammate changed while it was open", async () => {
+    await renderEdit({ live: { ...RANGE, endsOn: "2026-12-30" } });
     expect(screen.getByText(/Someone changed this closure/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
-  it("will not save when the closure was removed while it was open", () => {
-    renderEdit({ live: null });
+  it("will not save when the closure was removed while it was open", async () => {
+    await renderEdit({ live: null });
     expect(screen.getByText(/This closure was removed/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });

@@ -59,6 +59,21 @@ on:
     paths:
       - "apps/rialto-web/**"
       - "packages/rialto/src/**"
+      # ...but not rialto's own vitest tests. Both Playwright suites below drive
+      # the BUILT rialto-web app, and rialto's library build takes explicit
+      # entries (`viteEntryMap()`), so a test module is never an entry and never
+      # reaches `dist/` -- verified against the built output, not argued. A diff
+      # of these alone un-skipped `Functional` (mean 412s), `Visual Regression`
+      # (mean 217s) and a publisher: 12 of 300 replayed dispatches, 12.4 billed
+      # min/day. `ci.yml`'s `Test (Node 22, rest)` still runs every one of them
+      # on every push, so the protection they are is untouched. Negated LAST of
+      # the rialto patterns (GitHub lets the last match decide) and with both
+      # extensions spelled out (`**.test.ts` does not match `.test.tsx`). Pinned
+      # in both directions by `rialto-web-e2e-trigger-paths.test.mjs`, which is
+      # also the compensating control for `check-workflow-paths-coverage.mjs`: a
+      # `!` pattern drops this file into its unmodelled set (#10009).
+      - "!packages/rialto/src/**/*.test.ts"
+      - "!packages/rialto/src/**/*.test.tsx"
       # The CSP suite's policy comes from infrastructure/worker/csp.js, and the
       # worker is what actually serves this app in production. Without this
       # path, editing a directive there — the change most likely to break the
@@ -70,6 +85,11 @@ on:
     paths:
       - "apps/rialto-web/**"
       - "packages/rialto/src/**"
+      # ...but not rialto's own vitest tests; see the push arm above for why,
+      # and keep the two arms in step (`rialto-web-e2e-trigger-paths.test.mjs`
+      # fails if either loses a negation).
+      - "!packages/rialto/src/**/*.test.ts"
+      - "!packages/rialto/src/**/*.test.tsx"
       # The CSP suite's policy comes from infrastructure/worker/csp.js, and the
       # worker is what actually serves this app in production. Without this
       # path, editing a directive there — the change most likely to break the

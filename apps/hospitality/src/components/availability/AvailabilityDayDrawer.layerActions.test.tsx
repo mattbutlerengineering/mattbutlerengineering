@@ -4,16 +4,7 @@ import { ToastProvider } from "@mattbutlerengineering/rialto";
 import type { AvailabilityConfigState, DateRule } from "@mbe/types";
 
 const save = vi.hoisted(() => vi.fn());
-const reopen = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useIsManager.js", () => ({ useIsManager: () => true }));
-vi.mock("../../hooks/useFloorPlans.js", () => ({
-  useVenueFloorPlanSections: () => ({
-    data: [{ id: "sec-bar", name: "Bar" }],
-    isLoading: false,
-    error: null,
-  }),
-}));
-vi.mock("../../hooks/useTables.js", () => ({ useTables: () => ({ data: [] }) }));
 vi.mock("../../hooks/useAvailability.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useSaveAvailabilityConfig: () => ({ mutateAsync: save, isPending: false }),
@@ -22,21 +13,10 @@ vi.mock("../../hooks/useAvailability.js", async (importOriginal) => ({
 vi.mock("../../hooks/useAvailabilityPreview.js", () => ({
   useAvailabilityPreview: () => ({ result: null, isFetching: false, error: null, retry: () => {} }),
 }));
-vi.mock("../../hooks/useClosures.js", () => ({
-  useClosureSummaries: () => ({ data: [], error: null, isLoading: false, refetch: vi.fn() }),
-  useRetryClosureRefunds: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useReopenClosure: () => ({ mutateAsync: reopen, isPending: false }),
-  usePreviewClosureImpact: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useClosureImpact: () => ({
-    data: { reservations: 0, covers: 0, depositsHeld: 0, groups: [] },
-    isLoading: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
-  useCreateClosure: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useClosureImpacts: () => ({ data: undefined, isLoading: false, error: null, refetch: vi.fn() }),
-  useCreateClosures: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
+vi.mock("../../hooks/useApiClient.js", async () => {
+  const { fakeApi } = await import("./closure-api-test-helpers.js");
+  return { useApiClient: () => fakeApi };
+});
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => ({ user: { id: "auth0|me" } }) }));
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("../../hooks/useRefreshAvailability.js", () => ({ useRefreshAvailability: () => refresh }));
@@ -58,6 +38,7 @@ import {
   fixtureConfig,
   resolveFixtureDay,
 } from "./resolved-day-fixtures.js";
+import { apiWrapper, fakeApi, resetFakeApi, flushPending } from "./closure-api-test-helpers.js";
 
 /** Every Friday from the fixture date on: special hours that cover many dates. */
 const FRIDAY_HOURS: DateRule = {
@@ -75,6 +56,15 @@ describe("AvailabilityDayDrawer: Remove and Edit in Why this day (#7981)", () =>
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    resetFakeApi();
+    fakeApi.floorPlanSections.list.mockResolvedValue([{ id: "sec-bar", name: "Bar" }]);
+    // The version these cases render: a venue's own newer save is module state that holds the
+    // screen until it reloads, and would outlive the case that saved it.
+    fakeApi.availability.reopenClosure.mockResolvedValue({
+      version: 7,
+      changeId: "chg-2",
+      notified: 0,
+    });
     save.mockResolvedValue({ version: 8, changeId: "chg-1" });
   });
 
@@ -90,6 +80,12 @@ describe("AvailabilityDayDrawer: Remove and Edit in Why this day (#7981)", () =>
           requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
         )
     );
+  /** Presses a dialog button once the reads behind it have answered. */
+  async function press(dialog: HTMLElement, name: string) {
+    const button = within(dialog).getByRole("button", { name });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+  }
   /** A field inside the open editor (its first service row). */
   const editorInput = () => document.querySelector("fieldset input") as HTMLElement;
 
@@ -129,7 +125,7 @@ describe("AvailabilityDayDrawer: Remove and Edit in Why this day (#7981)", () =>
         </main>
       </ToastProvider>
     );
-    const view = render(ui(FIXTURE_DATE));
+    const view = render(ui(FIXTURE_DATE), { wrapper: apiWrapper() });
     return { onFinished, onStale, setDate: (date: string | null) => view.rerender(ui(date)) };
   }
 
@@ -304,13 +300,15 @@ describe("AvailabilityDayDrawer: Remove and Edit in Why this day (#7981)", () =>
   });
 
   it("reopens a closure from the drawer, and the drawer closes once it is saved", async () => {
-    reopen.mockResolvedValue({ version: 8, changeId: "chg-2", notified: 0 });
     const { onFinished } = renderDrawer({ rules: [PARTY_CLOSURE] });
     fireEvent.click(screen.getByRole("button", { name: /Remove closure/ }));
     const ask = screen.getByRole("dialog", { name: /^Reopen/ });
-    fireEvent.click(within(ask).getByRole("button", { name: "Reopen" }));
+    await press(ask, "Reopen");
     await waitFor(() => expect(onFinished).toHaveBeenCalledWith(true));
-    expect(reopen.mock.calls[0]?.[0]).toMatchObject({ venueId: "venue-1", ruleId: "r-party" });
+    expect(fakeApi.availability.reopenClosure.mock.calls[0]?.slice(0, 2)).toEqual([
+      "venue-1",
+      "r-party",
+    ]);
   });
 
   const BAR_CLOSURE: DateRule = {
@@ -320,23 +318,23 @@ describe("AvailabilityDayDrawer: Remove and Edit in Why this day (#7981)", () =>
     sectionId: "sec-bar",
   };
 
-  it("names the section when it reopens a section closure (#11385, ADR-032)", () => {
+  it("names the section when it reopens a section closure (#11385, ADR-032)", async () => {
     renderDrawer({ rules: [BAR_CLOSURE], sectionNames: new Map([["sec-bar", "Bar"]]) });
     fireEvent.click(screen.getByRole("button", { name: /Remove closure/ }));
-    const ask = screen.getByRole("dialog", { name: "Reopen the Bar?" });
+    const ask = await screen.findByRole("dialog", { name: "Reopen the Bar?" });
     expect(within(ask).getByRole("button", { name: "Reopen the Bar" })).toBeInTheDocument();
   });
 
   it("reopens one date of a range from the drawer (#11385)", async () => {
-    reopen.mockResolvedValue({ version: 8, changeId: "chg-2", notified: 0 });
     renderDrawer({ rules: [{ ...VENUE_CLOSURE, endsOn: "2026-11-01" }] });
     fireEvent.click(screen.getByRole("button", { name: /Remove closure/ }));
     const ask = screen.getByRole("dialog", { name: /^Reopen/ });
     fireEvent.click(within(ask).getByRole("combobox", { name: "What to reopen" }));
     fireEvent.click(screen.getByRole("option", { name: "Sat, Oct 31" }));
-    fireEvent.click(within(ask).getByRole("button", { name: "Reopen" }));
-    await waitFor(() => expect(reopen).toHaveBeenCalled());
-    expect(reopen.mock.calls[0]?.[0]).toMatchObject({ ruleId: "r-venue", date: "2026-10-31" });
+    await press(ask, "Reopen");
+    await waitFor(() => expect(fakeApi.availability.reopenClosure).toHaveBeenCalled());
+    const [, ruleId, , , , date] = fakeApi.availability.reopenClosure.mock.calls[0]!;
+    expect({ ruleId, date }).toEqual({ ruleId: "r-venue", date: "2026-10-31" });
   });
 
   it.each([
@@ -349,10 +347,11 @@ describe("AvailabilityDayDrawer: Remove and Edit in Why this day (#7981)", () =>
     expect(within(ask).queryByRole("combobox")).toBeNull();
   });
 
-  it("leaves the drawer open when the reopen is cancelled", () => {
+  it("leaves the drawer open when the reopen is cancelled", async () => {
     const { onFinished } = renderDrawer({ rules: [PARTY_CLOSURE] });
     fireEvent.click(screen.getByRole("button", { name: /Remove closure/ }));
     fireEvent.click(screen.getByRole("button", { name: "Keep closed" }));
+    await flushPending();
     expect(onFinished).not.toHaveBeenCalled();
   });
 
@@ -363,11 +362,13 @@ describe("AvailabilityDayDrawer: Remove and Edit in Why this day (#7981)", () =>
     expect(screen.queryByRole("button", { name: /Edit dates/ })).toBeNull();
   });
 
-  it("opens the closure in the Close dialog to edit it (#7984)", () => {
+  it("opens the closure in the Close dialog to edit it (#7984)", async () => {
     renderDrawer({ rules: [VENUE_CLOSURE] });
     fireEvent.click(screen.getByRole("button", { name: /Edit closure for/ }));
     const dialog = screen.getByRole("dialog", { name: "Edit closure" });
-    expect(within(dialog).getByRole("button", { name: "Save changes" })).toBeEnabled();
+    await waitFor(() =>
+      expect(within(dialog).getByRole("button", { name: "Save changes" })).toBeEnabled()
+    );
   });
 
   it("offers no Edit on a closure that ends within the day, which the form cannot say", () => {

@@ -19,7 +19,11 @@ import { useTables } from "../hooks/useTables.js";
 import { useApiClient } from "../hooks/useApiClient.js";
 import { useStaffTonight, type StaffTonight } from "../hooks/useStaffTonight.js";
 import { useVenueTeam } from "../hooks/useVenueTeam.js";
-import { useReopenClosure } from "../hooks/useClosures.js";
+import {
+  apiWrapper,
+  fakeApi,
+  resetFakeApi,
+} from "../components/availability/closure-api-test-helpers.js";
 import type { DateRule, Guest, Table, WaitlistEntry } from "@mbe/types";
 import type { UseGuestLookupParams, UseGuestLookupResult } from "../hooks/useGuestLookup.js";
 import { pickAnnouncement } from "../components/crm/guest-lookup-rows.js";
@@ -57,7 +61,6 @@ vi.mock("../hooks/useTables.js", () => ({ useTables: vi.fn() }));
 vi.mock("../hooks/useApiClient.js", () => ({ useApiClient: vi.fn() }));
 vi.mock("../hooks/useStaffTonight.js", () => ({ useStaffTonight: vi.fn() }));
 vi.mock("../hooks/useVenueTeam.js", () => ({ useVenueTeam: vi.fn() }));
-vi.mock("../hooks/useClosures.js", () => ({ useReopenClosure: vi.fn() }));
 const mockRefreshList = vi.fn();
 const mockRefresh = vi.hoisted(() => vi.fn());
 vi.mock("../hooks/useRefreshAvailability.js", () => ({
@@ -250,7 +253,8 @@ function renderPage() {
   return render(
     <MemoryRouter>
       <WaitlistPage />
-    </MemoryRouter>
+    </MemoryRouter>,
+    { wrapper: apiWrapper() }
   );
 }
 
@@ -341,15 +345,6 @@ function teamResult(viewerRole: "manager" | "host"): ReturnType<typeof useVenueT
   };
 }
 
-const reopenMock = {
-  mutate: vi.fn(),
-  mutateAsync: vi.fn().mockResolvedValue({}),
-  isPending: false,
-  isSuccess: false,
-  isError: false,
-  error: null,
-} as unknown as ReturnType<typeof useReopenClosure>;
-
 function mockMutationHooks(
   overrides: {
     create?: Partial<ReturnType<typeof useCreateWaitlistEntry>>;
@@ -388,6 +383,7 @@ function mockMutationHooks(
 
 describe("WaitlistPage", () => {
   beforeEach(() => {
+    resetFakeApi();
     mockToast.mockClear();
     mockRefresh.mockClear();
     mockRefreshList.mockClear();
@@ -404,12 +400,12 @@ describe("WaitlistPage", () => {
       refetch: vi.fn(),
     });
     vi.mocked(useApiClient).mockReturnValue({
+      ...fakeApi,
       reservations: { walkIn: vi.fn().mockResolvedValue({ id: "res-1" }) },
     } as unknown as ReturnType<typeof useApiClient>);
     mockMutationHooks();
     vi.mocked(useStaffTonight).mockReturnValue(OPEN_TONIGHT);
     vi.mocked(useVenueTeam).mockReturnValue(teamResult("manager"));
-    vi.mocked(useReopenClosure).mockReturnValue(reopenMock);
   });
 
   describe("waitlist closed tonight (ux.md F8)", () => {
@@ -498,12 +494,14 @@ describe("WaitlistPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Reopen waitlist" }));
 
       await waitFor(() => {
-        expect(reopenMock.mutateAsync).toHaveBeenCalledWith({
-          venueId: "venue-abc",
-          ruleId: "rule-wl",
-          tellCancelledGuests: false,
-          seen: { rule: closedTonight.rules[0], children: [] },
-        });
+        expect(fakeApi.availability.reopenClosure).toHaveBeenCalledWith(
+          "venue-abc",
+          "rule-wl",
+          false,
+          undefined,
+          { rule: closedTonight.rules[0], children: [] },
+          undefined
+        );
       });
     });
 
@@ -522,9 +520,8 @@ describe("WaitlistPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Reopen waitlist" }));
 
       await waitFor(() => {
-        expect(reopenMock.mutateAsync).toHaveBeenLastCalledWith(
-          expect.objectContaining({ seen: { rule: closedTonight.rules[0], children: [child] } })
-        );
+        const seen = fakeApi.availability.reopenClosure.mock.lastCall?.[4];
+        expect(seen).toEqual({ rule: closedTonight.rules[0], children: [child] });
       });
     });
 
@@ -538,7 +535,7 @@ describe("WaitlistPage", () => {
           detail: "changed",
         },
       });
-      vi.mocked(reopenMock.mutateAsync).mockRejectedValueOnce(conflict);
+      fakeApi.availability.reopenClosure.mockRejectedValueOnce(conflict);
       vi.mocked(useStaffTonight).mockReturnValue(closedTonight);
       vi.mocked(useWaitlist).mockReturnValue({
         data: [],

@@ -13,3 +13,15 @@ body {
   color: var(--rialto-text-primary);
   background-color: var(--rialto-surface);
 }
+
+/* Skip-link target. The landmark is not a control, so the UA outline is
+   replaced with the focus ring the other apps use on #main-content.
+   :focus-visible matches keyboard activation of the skip link. */
+#main-content {
+  outline: none;
+}
+
+#main-content:focus-visible {
+  outline: none;
+  box-shadow: var(--rialto-shadow-focus);
+}

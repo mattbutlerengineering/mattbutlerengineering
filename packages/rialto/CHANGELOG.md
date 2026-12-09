@@ -1,5 +1,29 @@
 # @mattbutlerengineering/rialto
 
+## 3.5.2
+
+### Patch Changes
+
+- [#11457](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11457) [`69c0bfb`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/69c0bfb59e374e84d7c1532a0de4f9a0dbca98be) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Chat: dated clocks with an ordinal day or a Spanish "de" before the year now show a 12-hour clock, and a panel with no card no longer erases another panel's pending marks when it finishes a send.
+
+- [#11480](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11480) [`67f9534`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/67f95340ac8f5ca2d0e04303d10d9491bbd4344a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel: confirming a second proposal no longer aborts the write in flight. While one chat's confirmed write is in flight, other chats on the same `storageKey` do not send, confirm or retry. Disabled New chat and Send now say why.
+
+  `useChatStream` returns a new `isConfirmingElsewhere`; `confirmAction` does nothing while a reply streams; `send` hands its text to `onQueueReturned` when another chat is saving. New message keys: `chatSaving`, `chatSavingElsewhere`.
+
+- [#11437](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11437) [`8174cf4`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/8174cf4347d439007e1e0d69527c7bf08108c135) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Fixes to the kept chat conversation: a confirmed write is never restored as cancelled, two panels sending at once keep both turns, a reply that finishes after its panel closes is saved, and only a clock that follows a date in words is rewritten.
+
+- [#11381](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11381) [`26ef48d`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/26ef48d9d1ee3e156adab70db21489608decf79d) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The chat panel's New chat no longer aborts a confirmed write still in flight: it is disabled, in every chat sharing the conversation, until the write reports.
+
+- [#11460](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11460) [`9b46de0`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/9b46de0bbaf162a188b27b1f13049339b6c746e9) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Chat: the "couldn't confirm the save" note appears once on a reply after repeated remounts.
+
+- [#11467](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11467) [`5e251f2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/5e251f2709d72abaede9b90ce1492e4f60902fa8) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Chat panel craft: the log follows a streaming reply only while at the bottom; focus moves to the composer after chat actions and when the drawer opens (`focusOnMount` for standalone panels); the confirm and send buttons, message log and card headings pass axe; the composer grows with its text and placeholder; the cancelled-proposal note shows readable dates and times; a blocked action no longer shows a tool's internal name (`toolBlocked` is now a plain string).
+
+- [#11492](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11492) [`230fc43`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/230fc43aa2c34ee6b2e5f7da4e59fd0e04652f48) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel follow-ups ([#11468](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/11468), [#11484](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/11484)): the log keeps a reader's place after a small upward scroll, follows the result of Confirm and Cancel, and stays at the end as the composer grows. The composer is also capped at 8rem and the log's focus ring has room in a clipping host. A refused tool no longer points at a page that may not exist. While another chat is saving, Confirm and Retry say why they are disabled (new message key `chatHeldElsewhere`, new `ProposalCard` prop `heldReason`) and a card no longer shows a loading state. A chat remounted during a confirmed write no longer reports it as not saved while it is still in flight, and records that it was not if it ends that way, for a confirm-bar write too.
+
+- [#11465](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11465) [`42c5b40`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/42c5b401039a52b6ff2651e0b997a1416efb7e56) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Split useChatStream types and wire helpers into chatStreamWire.ts (no behavior change).
+
+- [#11501](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11501) [`75f4e13`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/75f4e13c841da8d12b0ecf0135578a5e25604c3a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - PaperFold: a fold nested inside another no longer takes the host's open, folded or reduced-motion styles.
+
 ## 3.5.1
 
 ### Patch Changes

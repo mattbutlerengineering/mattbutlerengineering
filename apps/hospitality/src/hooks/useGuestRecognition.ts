@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import type { BookingWidgetApiClient } from "../components/booking-widget/PaymentStep.js";
 
 export interface GuestRecognitionResult {
@@ -29,6 +29,19 @@ export function useGuestRecognition({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Bumped on every recognize() call; a request only commits its result if
+  // it is still the latest one by the time it resolves, so a slow response
+  // for an email the guest has since corrected can't overwrite a faster,
+  // newer response (#out-of-order race).
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
 
   const recognize = useCallback(
     (email: string) => {
@@ -40,6 +53,8 @@ export function useGuestRecognition({
         return;
       }
 
+      const requestId = ++requestIdRef.current;
+
       timerRef.current = setTimeout(async () => {
         setIsLoading(true);
         setResult(null);
@@ -47,6 +62,7 @@ export function useGuestRecognition({
 
         try {
           const recognition = await api.publicVenue.recognizeGuest(venueSlug, email);
+          if (requestIdRef.current !== requestId) return;
 
           if (recognition.recognized) {
             setResult({
@@ -58,10 +74,13 @@ export function useGuestRecognition({
             setResult(null);
           }
         } catch (err) {
+          if (requestIdRef.current !== requestId) return;
           setError(err instanceof Error ? err : new Error("Recognition failed"));
           setResult(null);
         } finally {
-          setIsLoading(false);
+          if (requestIdRef.current === requestId) {
+            setIsLoading(false);
+          }
         }
       }, DEBOUNCE_MS);
     },

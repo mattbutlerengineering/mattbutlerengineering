@@ -6,8 +6,9 @@ import styles from "./SiteChrome.module.css";
 /**
  * The shared mattbutlerengineering.com header (brand link home, Engineering menu)
  * and footer (project and contact links) around a page body — the body's
- * `<main>` must carry `id="main-content"` for the skip link — for Gen's
- * signed-out and auth-failure screens.
+ * The body's `<main>` must use `mainContentProps` (`id="main-content"` and
+ * `tabIndex={-1}`) so the skip link can move focus into it — for Gen's
+ * signed-out, auth-failure, and not-found screens.
  */
 export function SiteChrome({ children }: { readonly children: ReactNode }) {
   const { theme, toggleTheme } = useTheme();
