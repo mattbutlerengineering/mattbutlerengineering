@@ -67,6 +67,95 @@ describe("installStaleChunkReload", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
+  it("refetches the failed chunk and preloaded assets past the HTTP cache before reloading (#11512)", async () => {
+    dispose();
+    const refetch = vi.fn<(url: string) => Promise<unknown>>(() => Promise.resolve());
+    document.head.innerHTML = '<link rel="modulepreload" href="/hospitality/assets/dep-1.js">';
+    dispose = installStaleChunkReload({
+      target: window,
+      storage,
+      reload,
+      now: () => now,
+      refetch,
+    });
+
+    const event = Object.assign(preloadError(), {
+      payload: new TypeError(
+        "Failed to fetch dynamically imported module: https://example.test/hospitality/assets/Page-2.js"
+      ),
+    });
+    window.dispatchEvent(event);
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(refetch.mock.calls.map(([url]) => url)).toEqual([
+      "https://example.test/hospitality/assets/Page-2.js",
+      new URL("/hospitality/assets/dep-1.js", document.baseURI).href,
+    ]);
+    document.head.innerHTML = "";
+  });
+
+  it("still reloads when the refetch fails", async () => {
+    dispose();
+    document.head.innerHTML = '<link rel="stylesheet" href="/hospitality/assets/a.css">';
+    dispose = installStaleChunkReload({
+      target: window,
+      storage,
+      reload,
+      now: () => now,
+      refetch: () => Promise.reject(new Error("offline")),
+    });
+
+    window.dispatchEvent(preloadError());
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    document.head.innerHTML = "";
+  });
+
+  it("reads the chunk URL out of WebKit's quoted message", async () => {
+    dispose();
+    const refetch = vi.fn<(url: string) => Promise<unknown>>(() => Promise.resolve());
+    dispose = installStaleChunkReload({
+      target: window,
+      storage,
+      reload,
+      now: () => now,
+      refetch,
+    });
+
+    window.dispatchEvent(
+      Object.assign(preloadError(), {
+        payload: new TypeError(
+          "'text/html' is not a valid JavaScript MIME type for module script 'https://example.test/hospitality/assets/fr-CA-1.js'."
+        ),
+      })
+    );
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(refetch.mock.calls.map(([url]) => url)).toEqual([
+      "https://example.test/hospitality/assets/fr-CA-1.js",
+    ]);
+  });
+
+  it("reloads after a few seconds when a refetch stalls", async () => {
+    vi.useFakeTimers();
+    dispose();
+    document.head.innerHTML = '<link rel="stylesheet" href="/hospitality/assets/a.css">';
+    dispose = installStaleChunkReload({
+      target: window,
+      storage,
+      reload,
+      now: () => now,
+      refetch: () => new Promise(() => {}),
+    });
+
+    window.dispatchEvent(preloadError());
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    document.head.innerHTML = "";
+    vi.useRealTimers();
+  });
+
   it("stops listening after dispose", () => {
     dispose();
     window.dispatchEvent(preloadError());

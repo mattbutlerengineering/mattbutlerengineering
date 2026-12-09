@@ -30,7 +30,11 @@ function createMockBinding(name, extraHeaders = {}) {
       const url = new URL(request.url);
       return new Response(`<html>${name}: ${url.pathname}</html>`, {
         status: 200,
-        headers: { "Content-Type": "text/html", ...extraHeaders },
+        headers: {
+          // A real asset is never HTML; the router treats HTML there as missing (#11512).
+          "Content-Type": url.pathname.startsWith("/assets/") ? "text/javascript" : "text/html",
+          ...extraHeaders,
+        },
       });
     }),
   };
@@ -63,6 +67,20 @@ describe("Edge Router — eat-sheet.com host routing", () => {
 
   beforeEach(() => {
     env = createEnv();
+  });
+
+  it("answers a missing asset on this host with an uncached 404 (#11512)", async () => {
+    env.HOSPITALITY.fetch = vi.fn(
+      async () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } })
+    );
+
+    const response = await edgeRouter.fetch(
+      request(EAT_SHEET, "/hospitality/assets/Gone-abc123.js"),
+      env
+    );
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
   it("declares eat-sheet.com in routes-config.json hostRoutes, bound to the hospitality route", () => {

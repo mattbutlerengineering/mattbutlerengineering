@@ -91,7 +91,9 @@ function addHeaders(response, pathname, nonce, kvPolicy, extraConnectSrc) {
   }
 
   const cacheOverride = cacheControlFor(pathname);
-  if (cacheOverride) {
+  if (cacheOverride && response.status >= 400) {
+    headers.set("Cache-Control", "no-store");
+  } else if (cacheOverride) {
     headers.set("Cache-Control", cacheOverride);
   } else {
     const contentType = headers.get("Content-Type") || "";
