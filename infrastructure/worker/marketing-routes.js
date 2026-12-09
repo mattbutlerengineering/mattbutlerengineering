@@ -18,6 +18,9 @@ const KNOWN_PATHS = new Set([
   "/metrics",
   "/acmm",
   "/ai-health",
+  // #11528 added the Observability page to route-meta-data.ts and the sitemap
+  // but not here, so the edge router answered it 404 while the SPA rendered it.
+  "/observability",
   "/shipped",
   "/weekly",
 ]);

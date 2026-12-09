@@ -891,6 +891,114 @@ describe("Webhook Routes", () => {
       expect(JSON.parse(response.body)).toEqual({ received: true });
     });
 
+    describe("malformed webhook payloads", () => {
+      it("skips an issues payload missing required fields instead of throwing on the cast", async () => {
+        const malformedPayload = {
+          action: "labeled",
+          label: { name: "agent" },
+          issue: {
+            number: 42,
+            title: "Fix the login bug",
+            body: "The login page throws a 500 error",
+            html_url: "https://github.com/org/repo/issues/42",
+            labels: [{ name: "agent" }],
+          },
+          sender: { login: "collaborator", type: "User" },
+          // repository is missing entirely — the cast lets handleIssueEvent
+          // read event.repository.full_name and throw before this fire's fix.
+        };
+        const logWarnSpy = vi.spyOn(app.log, "warn");
+        onTestFinished(() => logWarnSpy.mockRestore());
+
+        const payloadStr = JSON.stringify(malformedPayload);
+        const signature = signPayload(payloadStr, WEBHOOK_SECRET);
+
+        const response = await inject({
+          method: "POST",
+          url: "/v1/webhooks/github",
+          payload: malformedPayload,
+          headers: {
+            "x-github-event": "issues",
+            "x-hub-signature-256": signature,
+          },
+        });
+
+        expect(response.statusCode).toBe(200);
+        await vi.waitFor(() =>
+          expect(logWarnSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ eventType: "issues" }),
+            expect.stringContaining("Malformed")
+          )
+        );
+        expect(vi.mocked(triggerSession)).not.toHaveBeenCalled();
+      });
+
+      it("skips an issue_comment payload missing required fields instead of throwing on the cast", async () => {
+        const malformedPayload = {
+          action: "created",
+          comment: { user: { login: "collaborator" } },
+          issue: { number: 7, pull_request: { url: "https://api.github.com/x" } },
+          repository: { full_name: "org/repo", default_branch: "main" },
+        };
+        const logWarnSpy = vi.spyOn(app.log, "warn");
+        onTestFinished(() => logWarnSpy.mockRestore());
+
+        const payloadStr = JSON.stringify(malformedPayload);
+        const signature = signPayload(payloadStr, WEBHOOK_SECRET);
+
+        const response = await inject({
+          method: "POST",
+          url: "/v1/webhooks/github",
+          payload: malformedPayload,
+          headers: {
+            "x-github-event": "issue_comment",
+            "x-hub-signature-256": signature,
+          },
+        });
+
+        expect(response.statusCode).toBe(200);
+        await vi.waitFor(() =>
+          expect(logWarnSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ eventType: "issue_comment" }),
+            expect.stringContaining("Malformed")
+          )
+        );
+        expect(vi.mocked(triggerSession)).not.toHaveBeenCalled();
+      });
+
+      it("skips a check_run payload missing required fields instead of throwing on the cast", async () => {
+        const malformedPayload = {
+          action: "completed",
+          check_run: { conclusion: "failure" },
+          repository: { full_name: "org/repo", default_branch: "main" },
+        };
+        const logWarnSpy = vi.spyOn(app.log, "warn");
+        onTestFinished(() => logWarnSpy.mockRestore());
+
+        const payloadStr = JSON.stringify(malformedPayload);
+        const signature = signPayload(payloadStr, WEBHOOK_SECRET);
+
+        const response = await inject({
+          method: "POST",
+          url: "/v1/webhooks/github",
+          payload: malformedPayload,
+          headers: {
+            "x-github-event": "check_run",
+            "x-hub-signature-256": signature,
+          },
+        });
+
+        expect(response.statusCode).toBe(200);
+        await vi.waitFor(() =>
+          expect(logWarnSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ eventType: "check_run" }),
+            expect.stringContaining("Malformed")
+          )
+        );
+        expect(vi.mocked(triggerSession)).not.toHaveBeenCalled();
+      });
+    });
+
     it("caps repeated github webhook calls with a 429 (max: 20/minute)", async () => {
       // github[js/missing-rate-limiting] regression coverage — restrictive
       // limit for a high-impact webhook (see webhooks.ts). Use an unhandled

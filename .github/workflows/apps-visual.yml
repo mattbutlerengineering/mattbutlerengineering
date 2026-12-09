@@ -46,6 +46,24 @@ on:
       # vitest tests of its fixtures live beside it (#9834).
       - "apps/hospitality/e2e/**"
       - "packages/rialto/src/**"
+      # A diff of rialto vitest tests alone un-skipped `Visual Regression
+      # (hospitality)` and `(marketing)` plus their publishers, and neither
+      # suite loads one: both drive the BUILT app through Playwright and
+      # compare pixels, and vite never bundles a test file -- root `turbo.json`
+      # says the same, negating `src/**/*.test.ts{,x}` from the `build` task's
+      # inputs. Replay of real traffic, 2026-12-09: 4 of the 200 newest `push`
+      # dispatches (8.13 d) removed at 9 billed runner-min each, ZERO widened;
+      # the `pull_request` arm read 0 of 199 over its 2.72 d and carries the
+      # patterns anyway so the two arms cannot drift. Same root cause and same
+      # two patterns as #11527 (`rialto-web-e2e.yml`) and #11546
+      # (`preview-deploy.yml`). `ci.yml`'s `Test (Node 22, rest)` still runs
+      # every one of these tests on every push and pull request, so the
+      # protection they are is untouched. No re-include of
+      # `packages/rialto/src/test/visual/**` here: that is rialto's OWN
+      # Storybook suite, which rialto-visual.yml executes and this workflow
+      # does not.
+      - "!packages/rialto/src/**/*.test.ts"
+      - "!packages/rialto/src/**/*.test.tsx"
       # The specs read the route set from the coverage ledger's identity
       # columns, which change only with these sources — never the ledger file
       # itself, whose audit columns every mbe-ui-quality fire rewrites on the
@@ -85,6 +103,24 @@ on:
       # vitest tests of its fixtures live beside it (#9834).
       - "apps/hospitality/e2e/**"
       - "packages/rialto/src/**"
+      # A diff of rialto vitest tests alone un-skipped `Visual Regression
+      # (hospitality)` and `(marketing)` plus their publishers, and neither
+      # suite loads one: both drive the BUILT app through Playwright and
+      # compare pixels, and vite never bundles a test file -- root `turbo.json`
+      # says the same, negating `src/**/*.test.ts{,x}` from the `build` task's
+      # inputs. Replay of real traffic, 2026-12-09: 4 of the 200 newest `push`
+      # dispatches (8.13 d) removed at 9 billed runner-min each, ZERO widened;
+      # the `pull_request` arm read 0 of 199 over its 2.72 d and carries the
+      # patterns anyway so the two arms cannot drift. Same root cause and same
+      # two patterns as #11527 (`rialto-web-e2e.yml`) and #11546
+      # (`preview-deploy.yml`). `ci.yml`'s `Test (Node 22, rest)` still runs
+      # every one of these tests on every push and pull request, so the
+      # protection they are is untouched. No re-include of
+      # `packages/rialto/src/test/visual/**` here: that is rialto's OWN
+      # Storybook suite, which rialto-visual.yml executes and this workflow
+      # does not.
+      - "!packages/rialto/src/**/*.test.ts"
+      - "!packages/rialto/src/**/*.test.tsx"
       # The specs read the route set from the coverage ledger's identity
       # columns, which change only with these sources — never the ledger file
       # itself, whose audit columns every mbe-ui-quality fire rewrites on the

@@ -106,6 +106,44 @@ describe.each(ARMS)("apps-visual.yml %s paths (#10009)", (_arm, paths) => {
     }
   });
 
+  it("does not fire for a diff of rialto vitest tests alone", () => {
+    // The four real `push` dispatches this narrowing removes, by shape: each
+    // selected `packages/rialto/src/**` with one vitest test file and nothing
+    // else. A rialto vitest test is read by vitest alone -- root `turbo.json`
+    // negates `src/**/*.test.ts{,x}` from the `build` task's inputs, and vite
+    // never bundles one -- so it cannot move a hospitality or marketing pixel.
+    // `ci.yml`'s `Test (Node 22, rest)` still runs every one of them on every
+    // push and pull request, so the protection they are is untouched.
+    for (const path of [
+      "packages/rialto/src/components/IconButton/IconButton.test.tsx",
+      "packages/rialto/src/components/NavigationMenu/NavigationMenu.test.tsx",
+      "packages/rialto/src/test/motion/hud-no-matchmedia.test.tsx",
+      "packages/rialto/src/components/chat-element-catalog-metas.test.ts",
+      "packages/rialto/src/showcase/App.test.tsx",
+      // This workflow renders the two APPS, never rialto's own Storybook
+      // suite, so the vitest tests beside that suite are negated here too --
+      // unlike rialto-visual.yml, which executes it and re-includes them.
+      "packages/rialto/src/test/visual/story-url.test.ts",
+      "packages/rialto/src/test/visual/noise-floor-coverage.test.ts",
+    ]) {
+      expect(fires(path), path).toBe(false);
+    }
+  });
+
+  it("still fires on every rialto source file the apps bundle", () => {
+    for (const path of [
+      "packages/rialto/src/index.ts",
+      "packages/rialto/src/components/IconButton/IconButton.tsx",
+      "packages/rialto/src/components/IconButton/IconButton.module.css",
+      "packages/rialto/src/components/Button/Button.stories.tsx",
+      "packages/rialto/src/test/visual/story-url.ts",
+      // `.spec.ts` is the Playwright class, not the vitest one: untouched.
+      "packages/rialto/src/test/visual/visual.spec.ts",
+    ]) {
+      expect(fires(path), path).toBe(true);
+    }
+  });
+
   it("leaves the marketing and rialto gates exactly as they were", () => {
     for (const path of [
       "apps/marketing/src/pages/home.tsx",
