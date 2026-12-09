@@ -141,6 +141,36 @@ describe("decideDependabotMerge: fail closed", () => {
   });
 });
 
+describe("decideDependabotMerge: Playwright family is held for a human (#11303)", () => {
+  // CI Gate does not cover the browser jobs, and those are skipped on Dependabot PRs.
+  const dev = { ecosystem: "npm_and_yarn", group: "dev-deps", updateType: MINOR };
+
+  it.each([
+    ["playwright"],
+    ["@playwright/test"],
+    ["playwright-core"],
+    ["@playwright/browser-chromium"],
+  ])("%s minor in dev-deps -> manual", (name) => {
+    const d = decideDependabotMerge({ ...dev, dependencyNames: [name] });
+    expect(d.action).toBe("manual");
+    expect(d.reason).toMatch(/browser/i);
+  });
+
+  it("a dev-deps group that includes Playwright among other packages -> manual", () => {
+    const d = decideDependabotMerge({
+      ...dev,
+      updateType: PATCH,
+      dependencyNames: ["eslint", "playwright"],
+    });
+    expect(d.action).toBe("manual");
+  });
+
+  it("similarly named non-Playwright packages still merge", () => {
+    const d = decideDependabotMerge({ ...dev, dependencyNames: ["eslint-plugin-playwright-x"] });
+    expect(d.action).toBe("merge");
+  });
+});
+
 describe("decide CLI", () => {
   const run = (...args) =>
     JSON.parse(execFileSync("node", [SCRIPT, "decide", ...args], { encoding: "utf8" }));

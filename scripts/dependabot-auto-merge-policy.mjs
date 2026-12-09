@@ -4,7 +4,8 @@
  *
  * Decided by Matt 2026-10-14: auto-merge on green CI, patch/minor only, for
  * (a) GitHub Actions owned by `actions` or `github`, and (b) all `@types/*`
- * packages regardless of dependency type. Everything else stays manual.
+ * packages regardless of dependency type. Everything else stays manual,
+ * including any PR touching the Playwright family (#11303).
  *
  * Fail-closed: a missing group, empty name list, missing update type, or a
  * name failing its group's prefix check is "manual". The prefix check is a
@@ -24,6 +25,7 @@ import { fileURLToPath } from "node:url";
 const MAJOR = "version-update:semver-major";
 const OFFICIAL_ACTION_NAME = /^(actions|github)\//;
 const TYPES_NAME = /^@types\//;
+const PLAYWRIGHT_NAME = /^(playwright(-core)?|@playwright\/.+)$/;
 const NPM_ECOSYSTEMS = new Set(["npm", "npm_and_yarn"]);
 
 const merge = (reason) => ({ action: "merge", reason });
@@ -54,6 +56,14 @@ export function decideDependabotMerge({
   if (!updateType) return manual("Update type is unknown; requires manual review.");
   if (updateType === MAJOR) return manual("Major version updates require manual review.");
   if (names.length === 0) return manual("No dependency names reported; requires manual review.");
+
+  // Playwright bumps ship new browser builds, but CI Gate does not cover the
+  // browser jobs and they are skipped on Dependabot PRs (#11303): hold for a human.
+  if (names.some((n) => PLAYWRIGHT_NAME.test(n))) {
+    return manual(
+      "Playwright updates change browser builds and the browser jobs do not gate Dependabot PRs; requires manual review."
+    );
+  }
 
   if (group === "dev-deps") return merge("Dev dependency patch/minor update.");
 
