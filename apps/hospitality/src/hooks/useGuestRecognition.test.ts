@@ -235,6 +235,67 @@ describe("useGuestRecognition", () => {
     expect(result.current.result).toBeNull();
   });
 
+  it("discards a stale response that resolves after a newer request (#out-of-order race)", async () => {
+    let resolveFirst!: (v: unknown) => void;
+    let resolveSecond!: (v: unknown) => void;
+    const firstPending = new Promise((res) => {
+      resolveFirst = res;
+    });
+    const secondPending = new Promise((res) => {
+      resolveSecond = res;
+    });
+    mockApi.publicVenue.recognizeGuest
+      .mockReturnValueOnce(firstPending)
+      .mockReturnValueOnce(secondPending);
+
+    const { result } = renderHook(() => useGuestRecognition({ venueSlug: "the-grill", api }));
+
+    // First lookup's debounce fires and its request starts (slow network).
+    act(() => {
+      result.current.recognize("jane-old@example.com");
+      vi.advanceTimersByTime(300);
+    });
+
+    // Guest corrects the email before the first request resolves; a second,
+    // independent debounce+request starts.
+    act(() => {
+      result.current.recognize("jane-new@example.com");
+      vi.advanceTimersByTime(300);
+    });
+
+    expect(mockApi.publicVenue.recognizeGuest).toHaveBeenCalledTimes(2);
+
+    // The second (current) request resolves first (fast network).
+    await act(async () => {
+      resolveSecond({
+        recognized: false,
+        firstName: null,
+        visitCount: 0,
+        hasPreferences: false,
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(result.current.result).toBeNull();
+
+    // The first (stale) request resolves late and must not overwrite the
+    // current request's result with data for an email the guest no longer has typed.
+    await act(async () => {
+      resolveFirst({
+        recognized: true,
+        firstName: "Jane",
+        visitCount: 5,
+        hasPreferences: true,
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(result.current.result).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+  });
+
   it("sets isLoading during in-flight request", async () => {
     let resolveRecognize!: (v: unknown) => void;
     const pending = new Promise((res) => {
