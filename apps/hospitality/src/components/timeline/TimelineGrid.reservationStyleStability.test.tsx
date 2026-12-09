@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { useState } from "react";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { TimelineGrid } from "./TimelineGrid.js";
@@ -70,6 +70,10 @@ function makeReservation(overrides: Partial<Reservation> = {}): Reservation {
 }
 
 describe("TimelineGrid + ReservationBlock style-prop stability", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("does not re-render an unrelated ReservationBlock when TimelineGrid re-renders (e.g. selecting a different reservation)", () => {
     // Track how many times the real ReservationBlock body actually reads
     // `reservation.guestName` (used only inside ReservationBlockComponent's own
@@ -154,7 +158,5 @@ describe("TimelineGrid + ReservationBlock style-prop stability", () => {
     });
 
     expect(renderCount).toBe(countAfterMount);
-
-    vi.useRealTimers();
   });
 });

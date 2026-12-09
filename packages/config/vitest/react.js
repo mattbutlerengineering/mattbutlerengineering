@@ -56,8 +56,11 @@ export function defineVitestConfig({
  *
  * `nodeIsolate` sets the node project's `isolate` only. Vitest spawns one worker per test
  * file to isolate it; `false` reuses workers across the project's files instead, which costs
- * the node project nothing it relies on -- it builds no jsdom, loads no setup file and so
- * holds no per-file global state. The dom project MUST keep isolation: measured on
+ * the node project no jsdom or setup file, but it shares its module registry and its
+ * globals across files, so module singletons, stubbed env/globals and fake timers survive
+ * a file boundary; guard tests in the consuming app (hospitality: `no-module-scope-timezone`
+ * and `no-unrestored-fake-timers`) keep the known leak classes out. The dom project MUST
+ * keep isolation: measured on
  * `apps/hospitality` 2026-12-09, dropping it there shares jsdom globals, the i18next
  * singleton and the mounted DOM across files and fails 2,381 assertions, while also running
  * slower than the isolated baseline.

@@ -46,13 +46,80 @@ function scannedFiles(): string[] {
   return TEST_FILE_GLOBS.flatMap((pattern) => globSync(pattern, { cwd: appRoot }));
 }
 
+const TEARDOWN_HOOK = /\b(?:afterEach|afterAll)\s*\(/g;
+
+/** Source of each `afterEach(...)`/`afterAll(...)` call, from its `(` to the matching `)`. */
+function teardownBodies(source: string): string[] {
+  return Array.from(source.matchAll(TEARDOWN_HOOK), (match) => {
+    const start = match.index + match[0].length;
+    let depth = 1;
+    let end = start;
+    while (end < source.length && depth > 0) {
+      const char = source[end];
+      if (char === "(") depth += 1;
+      if (char === ")") depth -= 1;
+      end += 1;
+    }
+    return source.slice(start, end);
+  });
+}
+
+/**
+ * A restore inside an `it` body is skipped when an assertion above it throws, so only a
+ * restore inside an `afterEach`/`afterAll` (or a `finally`) counts.
+ */
+function leaksFakeTimers(source: string): boolean {
+  return (
+    FAKE_TIMERS.test(source) &&
+    !RESTORES_IN_FINALLY.test(source) &&
+    !teardownBodies(source).some((body) => RESTORES_TIMERS.test(body))
+  );
+}
+
+// `try { ... } finally { vi.useRealTimers(); }` runs even when an assertion throws.
+const RESTORES_IN_FINALLY = /\bfinally\s*\{[^}]*\bvi\.useRealTimers\s*\(/;
+
+describe("leaksFakeTimers", () => {
+  it("flags a restore that sits only inside a test body", () => {
+    const source = [
+      "beforeEach(() => { vi.useFakeTimers(); });",
+      'it("x", () => { expect(a).toBe(b); vi.useRealTimers(); });',
+    ].join("\n");
+    expect(leaksFakeTimers(source)).toBe(true);
+  });
+
+  it("accepts a restore inside afterEach", () => {
+    const source = [
+      "beforeEach(() => { vi.useFakeTimers(); });",
+      "afterEach(() => { vi.useRealTimers(); });",
+    ].join("\n");
+    expect(leaksFakeTimers(source)).toBe(false);
+  });
+
+  it("accepts a restore inside an expression-bodied afterAll", () => {
+    const source = "vi.useFakeTimers();\nafterAll(() => vi.useRealTimers());";
+    expect(leaksFakeTimers(source)).toBe(false);
+  });
+
+  it("accepts a restore inside a finally block", () => {
+    const source =
+      'it("x", () => { vi.useFakeTimers(); try { run(); } finally { vi.useRealTimers(); } });';
+    expect(leaksFakeTimers(source)).toBe(false);
+  });
+
+  it("flags fake timers with no restore at all", () => {
+    expect(leaksFakeTimers("vi.useFakeTimers();")).toBe(true);
+  });
+
+  it("ignores files that never fake timers", () => {
+    expect(leaksFakeTimers('it("x", () => {});')).toBe(false);
+  });
+});
+
 describe("no test file leaves fake timers installed", () => {
-  it("every file that fakes timers also restores them", () => {
+  it("every file that fakes timers also restores them in afterEach/afterAll", () => {
     const offenders = scannedFiles()
-      .filter((relative) => {
-        const source = readFileSync(join(appRoot, relative), "utf8");
-        return FAKE_TIMERS.test(source) && !RESTORES_TIMERS.test(source);
-      })
+      .filter((relative) => leaksFakeTimers(readFileSync(join(appRoot, relative), "utf8")))
       .sort();
 
     expect(offenders).toEqual([]);
