@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
+import { z } from "zod";
 import { type ProblemDetails, createProblemDetails } from "@mbe/types";
 import { extractIssueIntent, intentToRoutingContext, routeModelWithReason } from "@mbe/agent-core";
 import type { IssueInput } from "@mbe/agent-core";
@@ -16,59 +17,66 @@ interface CollaboratorPermission {
 }
 
 // ── Types for GitHub webhook payloads ────────────────────────────────
+//
+// Parsed with zod before use (see dispatchGitHubEvent) rather than cast with
+// `as`, so a GitHub payload shape we don't model is logged and skipped
+// instead of throwing inside the fire-and-forget dispatch.
 
-interface GitHubIssueEvent {
-  action: string;
-  label?: { name: string };
-  issue: {
-    number: number;
-    title: string;
-    body: string | null;
-    html_url: string;
-    labels: Array<{ name: string }>;
-  };
-  repository: {
-    full_name: string;
-    default_branch: string;
-  };
-  sender: { login: string; type: string };
-}
+const GitHubIssueEventSchema = z.object({
+  action: z.string(),
+  label: z.object({ name: z.string() }).optional(),
+  issue: z.object({
+    number: z.number(),
+    title: z.string(),
+    body: z.string().nullable(),
+    html_url: z.string(),
+    labels: z.array(z.object({ name: z.string() })),
+  }),
+  repository: z.object({
+    full_name: z.string(),
+    default_branch: z.string(),
+  }),
+  sender: z.object({ login: z.string(), type: z.string() }),
+});
+type GitHubIssueEvent = z.infer<typeof GitHubIssueEventSchema>;
 
-interface GitHubIssueCommentEvent {
-  action: string;
-  comment: {
-    body: string;
-    html_url: string;
-    user: { login: string };
-  };
-  issue: {
-    number: number;
-    title: string;
-    html_url: string;
-    pull_request?: { url: string };
-  };
-  repository: {
-    full_name: string;
-    default_branch: string;
-  };
-  sender: { login: string; type: string };
-}
+const GitHubIssueCommentEventSchema = z.object({
+  action: z.string(),
+  comment: z.object({
+    body: z.string(),
+    html_url: z.string(),
+    user: z.object({ login: z.string() }),
+  }),
+  issue: z.object({
+    number: z.number(),
+    title: z.string(),
+    html_url: z.string(),
+    pull_request: z.object({ url: z.string() }).optional(),
+  }),
+  repository: z.object({
+    full_name: z.string(),
+    default_branch: z.string(),
+  }),
+  sender: z.object({ login: z.string(), type: z.string() }),
+});
+type GitHubIssueCommentEvent = z.infer<typeof GitHubIssueCommentEventSchema>;
 
-interface GitHubCheckRunEvent {
-  action: string;
-  check_run: {
-    conclusion: string | null;
-    name: string;
-    head_sha: string;
-    check_suite: {
-      head_branch: string | null;
-    };
-  };
-  repository: {
-    full_name: string;
-    default_branch: string;
-  };
-}
+const GitHubCheckRunEventSchema = z.object({
+  action: z.string(),
+  check_run: z.object({
+    conclusion: z.string().nullable(),
+    name: z.string(),
+    head_sha: z.string(),
+    check_suite: z.object({
+      head_branch: z.string().nullable(),
+    }),
+  }),
+  repository: z.object({
+    full_name: z.string(),
+    default_branch: z.string(),
+  }),
+});
+type GitHubCheckRunEvent = z.infer<typeof GitHubCheckRunEventSchema>;
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -208,17 +216,44 @@ async function dispatchGitHubEvent(
   githubToken: string
 ): Promise<void> {
   switch (eventType) {
-    case "issues":
-      await handleIssueEvent(fastify, body as GitHubIssueEvent, githubToken);
+    case "issues": {
+      const parsed = GitHubIssueEventSchema.safeParse(body);
+      if (!parsed.success) {
+        fastify.log.warn(
+          { eventType, issues: parsed.error.issues },
+          "Malformed GitHub webhook payload"
+        );
+        return;
+      }
+      await handleIssueEvent(fastify, parsed.data, githubToken);
       return;
+    }
 
-    case "issue_comment":
-      await handleIssueCommentEvent(fastify, body as GitHubIssueCommentEvent, githubToken);
+    case "issue_comment": {
+      const parsed = GitHubIssueCommentEventSchema.safeParse(body);
+      if (!parsed.success) {
+        fastify.log.warn(
+          { eventType, issues: parsed.error.issues },
+          "Malformed GitHub webhook payload"
+        );
+        return;
+      }
+      await handleIssueCommentEvent(fastify, parsed.data, githubToken);
       return;
+    }
 
-    case "check_run":
-      await handleCheckRunEvent(fastify, body as GitHubCheckRunEvent);
+    case "check_run": {
+      const parsed = GitHubCheckRunEventSchema.safeParse(body);
+      if (!parsed.success) {
+        fastify.log.warn(
+          { eventType, issues: parsed.error.issues },
+          "Malformed GitHub webhook payload"
+        );
+        return;
+      }
+      await handleCheckRunEvent(fastify, parsed.data);
       return;
+    }
 
     default:
       fastify.log.debug({ eventType }, "Ignoring unhandled GitHub event");
