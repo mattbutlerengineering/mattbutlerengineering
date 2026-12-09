@@ -30,8 +30,12 @@ export default defineVitestConfig({
     "src/components/booking-widget/formatDepositCancellationTerms.test.ts",
     "src/utils/ics.test.ts",
   ],
-  // The node project builds no jsdom and loads no setup file, so it holds no per-file
-  // global state: reusing workers across its 243 files instead of spawning one per file
+  // The node project shares its module registry and its globals across files (vitest resets
+  // modules only when isolation is on, and never calls `vi.useRealTimers()`,
+  // `vi.unstubAllEnvs()` or `vi.unstubAllGlobals()` between files), so module singletons,
+  // stubbed env/globals and fake timers all survive a file boundary. The two guard tests
+  // (`no-module-scope-timezone`, `no-unrestored-fake-timers`) keep the known leak classes
+  // out. Reusing workers across its 243 files instead of spawning one per file
   // cut the suite from 242.0s to 222.3s locally (654 files, 8969 tests, all green, 4
   // vCPU as on the runner), with workers spawned 654 -> 420. The dom project keeps
   // per-file isolation: without it the i18next locale, jsdom globals and the mounted DOM

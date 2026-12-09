@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -339,6 +339,10 @@ describe("ConfirmationView", () => {
   });
 
   describe("Add to calendar", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it("does not render the section when venueConfig is not provided", () => {
       render(<ConfirmationView reservation={makeReservation()} onNewBooking={mockOnNewBooking} />);
       expect(screen.queryByText("Add to Calendar")).toBeNull();
@@ -417,7 +421,6 @@ describe("ConfirmationView", () => {
       expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock-url");
 
       clickSpy.mockRestore();
-      vi.useRealTimers();
     });
   });
 });
