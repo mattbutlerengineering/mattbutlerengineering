@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -57,5 +59,12 @@ describe("ObservabilityPage", () => {
     renderPage();
     expect(screen.getByRole("link", { name: "Status" }).getAttribute("href")).toBe("/status");
     expect(screen.getByRole("link", { name: "AI health" }).getAttribute("href")).toBe("/ai-health");
+  });
+
+  it("steps the display title down on a phone so the word fits", () => {
+    const css = readFileSync(join(__dirname, "ObservabilityPage.module.css"), "utf8");
+    const narrow = css.match(/@media \(max-width:\s*480px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    // h1.heading beats Heading's .size1 (one class) whichever bundle order wins.
+    expect(narrow).toMatch(/h1\.heading\s*\{[^}]*font-size:\s*var\(--rialto-text-3xl\)/);
   });
 });

@@ -4,7 +4,15 @@ import { test, expect, type Page } from "@playwright/test";
 
 const FIXTURES_DIR = join(import.meta.dirname, "fixtures");
 
-const ROUTES = ["/", "/status", "/metrics", "/acmm", "/ai-health", "/shipped"] as const;
+const ROUTES = [
+  "/",
+  "/status",
+  "/metrics",
+  "/acmm",
+  "/ai-health",
+  "/shipped",
+  "/observability",
+] as const;
 
 /**
  * Real-device mobile viewports (CSS px). 412×924 matches the Pixel 9 Pro
@@ -96,5 +104,34 @@ for (const viewport of MOBILE_VIEWPORTS) {
         expect(offenders, `elements overhang the ${clientWidth}px viewport`).toEqual([]);
       });
     }
+  });
+}
+
+// The reported overflow is a fixed ~393px min-content, so it shows at 375 and
+// 390 and disappears by 412. Those two widths are not in the matrix above.
+for (const width of [375, 390]) {
+  test.describe(`observability has no horizontal overflow at ${width}px`, () => {
+    test.use({
+      viewport: { width, height: 812 },
+      isMobile: true,
+      hasTouch: true,
+    });
+
+    test(`/observability fits ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.goto("/observability");
+      await expect(page.getByRole("heading", { level: 1, name: "Observability" })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      );
+
+      const { clientWidth, scrollWidth, offenders } = await measureHorizontalOverflow(page);
+      expect(
+        scrollWidth,
+        `page is ${scrollWidth}px wide in a ${clientWidth}px viewport; overflowing elements:\n  ${offenders.join("\n  ")}`
+      ).toBeLessThanOrEqual(clientWidth);
+      expect(offenders, `elements overhang the ${clientWidth}px viewport`).toEqual([]);
+    });
   });
 }

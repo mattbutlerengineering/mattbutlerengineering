@@ -8,6 +8,16 @@
   margin-bottom: 0.5rem;
 }
 
+@media (max-width: 480px) {
+  /* Heading size 1 is 4.3rem. "Observability" is one word and paints about
+     377px wide, so on a phone it runs past the padded content box (343px at
+     375, 328px at 360) and the page scrolls sideways. One step down fits.
+     h1.heading beats Heading's .size1 whichever stylesheet order wins. */
+  h1.heading {
+    font-size: var(--rialto-text-3xl);
+  }
+}
+
 .subtitle {
   color: var(--rialto-text-secondary);
   margin-bottom: 2rem;
