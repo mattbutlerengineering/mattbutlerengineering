@@ -12,6 +12,7 @@ import {
   type AgentPromptContext,
 } from "./gen-agent-prompt.js";
 import { createAgentTools } from "./gen-agent-tools.js";
+import { prismaConfirmedRunStore } from "../services/gen-confirmed-run-store.js";
 import { createConfirmedRuns } from "./gen-confirmed-runs.js";
 import { createGenRoute } from "./gen-route-factory.js";
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
@@ -124,7 +125,7 @@ export function genAgentTools(tools: ToolSet): ToolSet {
   return { ...tools, [LOAD_TOOLS]: createLoadToolsTool() };
 }
 
-const confirmedRuns = createConfirmedRuns();
+const confirmedRuns = createConfirmedRuns(undefined, prismaConfirmedRunStore);
 
 export const genAgentRoutes = createGenRoute({
   path: "/api/gen/agent",
