@@ -13,6 +13,8 @@ assumptions:
 
 > "for the hospitality homepage, I want to create an animated papercraft demo about using hospitality. Setting up the venue, configuring availability, having customers sign up for reservations, vist the venue, pay, etc."
 
+Correction, 2026-12-09 (UX Design): wherever this brief says the deposit is "applied", read "No fee charged". Hospitality holds the deposit on the card and charges it only for a late cancel or no-show; nothing credits it against a bill. See `ux.md`.
+
 ## Problem
 
 "I looked at the homepage and I can't remember it. It's accurate, but it reads like every other reservations site."
