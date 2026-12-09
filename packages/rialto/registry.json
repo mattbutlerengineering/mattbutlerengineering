@@ -607,7 +607,7 @@
           "name": "isDateDisabled",
           "type": "((isoDate: string) => boolean) | undefined",
           "required": false,
-          "description": "Predicate deciding whether a date is disabled. When supplied it is\nauthoritative for each day and wins over `min`/`max`: a day inside the\nrange can be disabled, and a day outside it can be enabled. `min` and\n`max` still bound which months the previous/next buttons and the keyboard\ncan reach, so a window encoded only in the predicate cannot page into\nmonths that sit entirely outside it."
+          "description": "Predicate deciding whether a date is disabled. When supplied it is\nauthoritative for each day and wins over `min`/`max`: a day inside the\nrange can be disabled, and a day outside it can be enabled. `min` and\n`max` still bound which months the previous/next buttons and the keyboard\ncan reach, so a window encoded only in the predicate cannot page into\nmonths that sit entirely outside it. Keyboard focus passes `min`/`max`\nonly onto an enabled day in the focused month, so an enabled day in an\nadjacent month, or beyond a disabled day, may be reachable by pointer only."
         },
         {
           "name": "getDateLabel",
@@ -1523,7 +1523,7 @@
           "name": "isDateDisabled",
           "type": "((isoDate: string) => boolean) | undefined",
           "required": false,
-          "description": "Predicate deciding whether a date is disabled. When supplied it is\nauthoritative and wins over `min`/`max`."
+          "description": "Predicate deciding whether a date is disabled. When supplied it is\nauthoritative for each day and wins over `min`/`max`, which still bound\nthe months the calendar can reach."
         },
         {
           "name": "editable",

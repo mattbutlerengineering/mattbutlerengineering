@@ -428,4 +428,46 @@ describe("Calendar — bounded month", () => {
     );
     expect(cell(container, "2024-06-15")).not.toHaveAttribute("aria-disabled");
   });
+
+  it("does not pull focus back into the grid after an arrow key stopped on a bound", async () => {
+    const { container } = renderCalendar({
+      value: "2026-12-09",
+      min: "2026-12-09",
+      max: "2027-02-07",
+    });
+    act(() => cell(container, "2026-12-09").focus());
+    await user.keyboard("{ArrowLeft}");
+    const next = screen.getByRole("button", { name: /next month/i });
+    await user.click(next);
+    expect(next).toHaveFocus();
+  });
+
+  it("opens on max's month when today is past max, even with a predicate", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 9, 12) });
+    const { container } = renderCalendar({
+      value: null,
+      max: "2020-12-31",
+      isDateDisabled: (iso) => iso > "2020-12-31",
+    });
+    expect(container.querySelector('[role="gridcell"][tabindex="0"]')).toHaveAttribute(
+      "data-date",
+      "2020-12-31"
+    );
+    expect(screen.getByRole("button", { name: /previous month/i })).toBeEnabled();
+  });
+
+  it("arrows onto a day the predicate enables outside min/max, within a reachable month", async () => {
+    const { container } = renderCalendar({
+      value: "2024-06-05",
+      min: "2024-06-05",
+      max: "2024-06-20",
+      isDateDisabled: (iso) => iso === "2024-06-10",
+    });
+    act(() => cell(container, "2024-06-05").focus());
+    await user.keyboard("{ArrowLeft}");
+    expect(activeIso()).toBe("2024-06-04");
+    await user.keyboard("{PageUp}");
+    // May is outside the bounds, so the keyboard still stops at min.
+    expect(activeIso()).toBe("2024-06-05");
+  });
 });

@@ -65,7 +65,8 @@ export interface DatePickerProps {
   max?: string;
   /**
    * Predicate deciding whether a date is disabled. When supplied it is
-   * authoritative and wins over `min`/`max`.
+   * authoritative for each day and wins over `min`/`max`, which still bound
+   * the months the calendar can reach.
    */
   isDateDisabled?: (isoDate: string) => boolean;
   /**
