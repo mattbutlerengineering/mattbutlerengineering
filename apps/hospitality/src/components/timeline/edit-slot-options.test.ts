@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { TimeSlot } from "@mbe/types";
-import { startTimeOptions, offeredTableIds } from "./edit-slot-options.js";
+import { dateOptions, startTimeOptions, offeredTableIds } from "./edit-slot-options.js";
 
 const table = (id: string) => ({ id, name: id, capacity: 4, minCovers: 1, maxCovers: 4 });
 
@@ -59,5 +59,31 @@ describe("offeredTableIds", () => {
 
   it("does not narrow when the start is not a listed slot", () => {
     expect(offeredTableIds(SLOTS, "UTC", "19:00", "t1")).toBeNull();
+  });
+});
+
+describe("dateOptions", () => {
+  const DAYS = [
+    { date: "2026-05-16", hasAvailability: true },
+    { date: "2026-05-15", hasAvailability: true, closure: { message: "Closed" } },
+    { date: "2026-05-17", hasAvailability: false },
+    { date: "2026-05-18", hasAvailability: true },
+  ];
+
+  it("keeps open dates and drops closed and unbookable ones, in calendar order", () => {
+    expect(dateOptions(DAYS, "2026-05-16")).toEqual(["2026-05-16", "2026-05-18"]);
+  });
+
+  it("adds the reservation's own date even when it is closed or outside the window", () => {
+    expect(dateOptions(DAYS, "2026-05-01")).toEqual(["2026-05-01", "2026-05-16", "2026-05-18"]);
+    expect(dateOptions(DAYS, "2026-05-17")).toContain("2026-05-17");
+  });
+
+  it("keeps every extra date it is told to, such as the currently selected one", () => {
+    expect(dateOptions(DAYS, "2026-05-16", "2026-05-17")).toEqual([
+      "2026-05-16",
+      "2026-05-17",
+      "2026-05-18",
+    ]);
   });
 });

@@ -1,4 +1,4 @@
-import type { TimeSlot } from "@mbe/types";
+import type { DateAvailability, TimeSlot } from "@mbe/types";
 import { wallTimeInputValue } from "../../utils/venue-wall-time.js";
 
 /**
@@ -9,18 +9,19 @@ import { wallTimeInputValue } from "../../utils/venue-wall-time.js";
  */
 
 /**
- * Venue-local `HH:mm` of every available slot plus the reservation's own start (`currentIso`),
+ * Venue-local `HH:mm` of every available slot plus the reservation's own start (`currentIso`,
+ * null once the date has moved off the reservation's own),
  * in service-day order (sorted by instant, so a past-midnight slot comes last); null with no slots.
  */
 export function startTimeOptions(
   slots: readonly TimeSlot[],
   timeZone: string | undefined,
-  currentIso: string
+  currentIso: string | null
 ): string[] | null {
   const offered = slots.filter((slot) => slot.available).map((slot) => slot.time);
   if (offered.length === 0) return null;
   const byValue = new Map<string, number>();
-  for (const iso of [...offered, currentIso]) {
+  for (const iso of [...offered, ...(currentIso ? [currentIso] : [])]) {
     const value = wallTimeInputValue(iso, timeZone);
     if (!byValue.has(value)) byValue.set(value, Date.parse(iso));
   }
@@ -42,4 +43,18 @@ export function offeredTableIds(
   );
   if (!slot?.tables) return null;
   return new Set([...slot.tables.map((table) => table.id), ...(keepTableId ? [keepTableId] : [])]);
+}
+
+/**
+ * The dates the engine accepts (open, with a seating still offered inside the booking window)
+ * plus the reservation's own date and any `keep` dates (the one now selected), which stay
+ * selectable; in calendar order.
+ */
+export function dateOptions(
+  dates: readonly DateAvailability[],
+  currentDate: string,
+  ...keep: string[]
+): string[] {
+  const open = dates.filter((day) => day.hasAvailability && !day.closure).map((day) => day.date);
+  return [...new Set([...open, currentDate, ...keep])].sort();
 }

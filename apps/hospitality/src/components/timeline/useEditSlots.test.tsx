@@ -43,6 +43,30 @@ describe("useEditSlots", () => {
     expect(result.current?.[0]?.time).toBe("2026-05-14T19:00:00.000Z");
   });
 
+  it("never returns the previous date's slots for a new date, and ignores its late answer", async () => {
+    const first = deferred();
+    const second = deferred();
+    getTimeSlots.mockReset();
+    getTimeSlots
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise);
+    const { result, rerender } = renderHook(({ date }) => useEditSlots("venue-1", date, "4"), {
+      initialProps: { date: "2026-05-14" },
+    });
+    await act(async () => {
+      first.resolve(slotAt("2026-05-14T17:00:00.000Z"));
+      await first.promise;
+    });
+    expect(result.current).not.toBeNull();
+    rerender({ date: "2026-05-15" });
+    expect(result.current).toBeNull();
+    await act(async () => {
+      second.resolve(slotAt("2026-05-15T19:00:00.000Z"));
+      await second.promise;
+    });
+    expect(result.current?.[0]?.time).toBe("2026-05-15T19:00:00.000Z");
+  });
+
   it("returns no slots while the party size is not a positive whole number", async () => {
     getTimeSlots.mockResolvedValue(slotAt("2026-05-14T17:00:00.000Z"));
     const { result, rerender } = renderHook(

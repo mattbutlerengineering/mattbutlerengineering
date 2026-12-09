@@ -26,6 +26,7 @@ import { describeApiError, type ApiErrorDescription } from "../../lib/describe-a
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { venueWallTimeToInstant, wallTimeInputValue } from "../../utils/venue-wall-time.js";
 import { serviceDayCalendarDate } from "../../utils/service-day-start.js";
+import { venueDate } from "../../utils/service-day.js";
 import { FilledField } from "../form-chat/FilledField.js";
 import drawerLayout from "../form-chat/FormChatDrawerLayout.module.css";
 import { FormChatPanel } from "../form-chat/FormChatPanel.js";
@@ -33,7 +34,8 @@ import { FormChatToggle } from "../form-chat/FormChatToggle.js";
 import { useFormChat } from "../form-chat/useFormChat.js";
 import { createEditReservationChatAdapter } from "./edit-reservation-chat-adapter.js";
 import { endTimeError, partySizeError } from "./edit-reservation-rules.js";
-import { offeredTableIds, startTimeOptions } from "./edit-slot-options.js";
+import { dateOptions, offeredTableIds, startTimeOptions } from "./edit-slot-options.js";
+import { useEditDates } from "./useEditDates.js";
 import { useEditSlots } from "./useEditSlots.js";
 import styles from "./EditReservationDrawer.module.css";
 
@@ -48,6 +50,7 @@ interface EditReservationDrawerProps {
 }
 
 interface EditReservationFormData {
+  date: string;
   startTime: string;
   endTime: string;
   partySize: string;
@@ -66,16 +69,9 @@ export function EditReservationDrawer({
   onSave,
   onClose,
 }: EditReservationDrawerProps) {
-  const { timeZone, formatLocalTime } = useVenueFormat();
+  const { timeZone, formatLocalTime, formatLongDate } = useVenueFormat();
   const { t } = useTranslation();
-  const serviceDate = reservation.date.split("T")[0]!;
-  // True when `end` only falls on the service's next calendar day (a past-midnight seating,
-  // ADR-029), so an end that reads earlier than the start on the clock is still after it. The
-  // end's own lookup is inclusive of the closing minute: a reservation may legitimately end
-  // exactly when the venue closes, unlike a new seating, which can't start exactly then.
-  const isEndNextDay = (start: string, end: string): boolean =>
-    serviceDayCalendarDate(config, timeZone, serviceDate, end, { inclusiveClose: true }) !==
-    serviceDayCalendarDate(config, timeZone, serviceDate, start);
+  const originalDate = reservation.date.split("T")[0]!;
   const originalStart = wallTimeInputValue(reservation.startTime, timeZone);
   const [tableId, setTableId] = useState(reservation.tableId);
   const [occasion, setOccasion] = useState<Occasion>(reservation.occasion ?? "none");
@@ -86,6 +82,7 @@ export function EditReservationDrawer({
   const [failure, setFailure] = useState<ApiErrorDescription | null>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   const tableFieldRef = useRef<HTMLDivElement>(null);
+  const startFieldRef = useRef<HTMLDivElement>(null);
   const { focusAfter } = useFocusAfter();
 
   const {
@@ -96,6 +93,7 @@ export function EditReservationDrawer({
     setValue,
   } = useForm<EditReservationFormData>({
     defaultValues: {
+      date: originalDate,
       startTime: originalStart,
       endTime: wallTimeInputValue(reservation.endTime, timeZone),
       partySize: String(reservation.partySize),
@@ -106,7 +104,8 @@ export function EditReservationDrawer({
   const activeTables = tables.filter((table) => table.isActive);
 
   // Watched together so the chat's draft (and its marks) follow a hand edit to any of them.
-  const [watchedStartTime, watchedEndTime, watchedPartySize, watchedNotes] = watch([
+  const [watchedDate, watchedStartTime, watchedEndTime, watchedPartySize, watchedNotes] = watch([
+    "date",
     "startTime",
     "endTime",
     "partySize",
@@ -115,16 +114,36 @@ export function EditReservationDrawer({
 
   // The reservation can carry no venue (older rows); its tables always do.
   const venueId = reservation.venueId ?? tables[0]?.venueId;
+  // Dates the engine would accept (open, in the booking window); the reservation's own date stays
+  // selectable. Until it answers, or if it fails, a plain date input stands in.
+  const dates = useEditDates(venueId, venueDate(new Date(), timeZone), watchedPartySize);
+  const serviceDate = watchedDate || originalDate;
+  // The selected date stays listed even if a party-size change took its availability away.
+  const dateChoices = dates ? dateOptions(dates, originalDate, serviceDate) : null;
+  const keepsOwnBooking = serviceDate === originalDate;
+  // True when `end` only falls on the service's next calendar day (a past-midnight seating,
+  // ADR-029), so an end that reads earlier than the start on the clock is still after it. The
+  // end's own lookup is inclusive of the closing minute: a reservation may legitimately end
+  // exactly when the venue closes, unlike a new seating, which can't start exactly then.
+  const isEndNextDay = (start: string, end: string): boolean =>
+    serviceDayCalendarDate(config, timeZone, serviceDate, end, { inclusiveClose: true }) !==
+    serviceDayCalendarDate(config, timeZone, serviceDate, start);
   // Start times and tables the availability engine would accept now; the reservation's own start
-  // and, while the start is unchanged, its own table stay selectable. The server still decides.
+  // and, while the start is unchanged, its own table stay selectable, but only on its own date.
+  // The server still decides.
   const slots = useEditSlots(venueId, serviceDate, watchedPartySize);
-  const startOptions = slots ? startTimeOptions(slots, timeZone, reservation.startTime) : null;
+  const startOptions = slots
+    ? startTimeOptions(slots, timeZone, keepsOwnBooking ? reservation.startTime : null)
+    : null;
+  // A start the engine no longer lists (a new date) is cleared with a note, never kept silently.
+  const startCleared = !!startOptions && !startOptions.includes(watchedStartTime);
+  const selectedStartTime = startCleared ? "" : watchedStartTime;
   const offeredTables = slots
     ? offeredTableIds(
         slots,
         timeZone,
-        watchedStartTime,
-        watchedStartTime === originalStart ? reservation.tableId : null
+        selectedStartTime,
+        keepsOwnBooking && selectedStartTime === originalStart ? reservation.tableId : null
       )
     : null;
   const tableOptions = activeTables
@@ -143,7 +162,7 @@ export function EditReservationDrawer({
   const chatAdapter = createEditReservationChatAdapter({
     tables: activeTables,
     draft: {
-      startTime: watchedStartTime,
+      startTime: selectedStartTime,
       endTime: watchedEndTime,
       partySize: watchedPartySize,
       tableId: selectedTableId,
@@ -164,9 +183,10 @@ export function EditReservationDrawer({
   const showChat = chat.open || chat.asideReason !== undefined;
 
   const onFormSubmit = async (data: EditReservationFormData) => {
-    if (!selectedTableId) {
-      // The note beside the table may be off-screen: take the user to it.
-      tableFieldRef.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+    // The note beside a cleared field may be off-screen: take the user to it.
+    const blocked = !selectedStartTime ? startFieldRef : !selectedTableId ? tableFieldRef : null;
+    if (blocked) {
+      blocked.current?.querySelector<HTMLElement>('[role="combobox"], input')?.focus();
       return;
     }
     const parsedPartySize = parseInt(data.partySize, 10);
@@ -174,12 +194,12 @@ export function EditReservationDrawer({
     // A past-midnight seating's calendar date is the day after its service day (ADR-029); start
     // and end can each land on a different one, so each gets its own lookup. The end's is
     // inclusive of the closing minute (see `isEndNextDay` above).
-    const startDate = serviceDayCalendarDate(config, timeZone, serviceDate, data.startTime);
+    const startDate = serviceDayCalendarDate(config, timeZone, serviceDate, selectedStartTime);
     const endDate = serviceDayCalendarDate(config, timeZone, serviceDate, data.endTime, {
       inclusiveClose: true,
     });
     const payload: UpdateReservationRequest = {
-      startTime: venueWallTimeToInstant(startDate, data.startTime, timeZone).toISOString(),
+      startTime: venueWallTimeToInstant(startDate, selectedStartTime, timeZone).toISOString(),
       endTime: venueWallTimeToInstant(endDate, data.endTime, timeZone).toISOString(),
       partySize: parsedPartySize,
       tableId: selectedTableId,
@@ -229,7 +249,7 @@ export function EditReservationDrawer({
                 adapter={chatAdapter}
                 venueId={venueId ?? ""}
                 tables={activeTables}
-                date={reservation.date.split("T")[0]}
+                date={serviceDate}
               />
             )}
           </div>
@@ -244,15 +264,38 @@ export function EditReservationDrawer({
             )}
 
             <Stack gap="md">
+              {dateChoices ? (
+                <Select
+                  label={t("timeline.edit.date")}
+                  value={serviceDate}
+                  onChange={(value) => setValue("date", value, { shouldDirty: true })}
+                  disabled={isLoading}
+                  options={dateChoices.map((value) => ({
+                    value,
+                    label: formatLongDate(value),
+                  }))}
+                />
+              ) : (
+                <Input
+                  label={t("timeline.edit.date")}
+                  type="date"
+                  disabled={isLoading}
+                  error={!!errors.date}
+                  hint={errors.date?.message}
+                  {...register("date", { required: t("timeline.edit.dateRequired") })}
+                />
+              )}
               <div className={styles.fieldRow}>
-                <div style={{ flex: 1 }}>
+                <div ref={startFieldRef} style={{ flex: 1 }}>
                   <FilledField filled={filled("startTime")} label={t("timeline.edit.startTime")}>
                     {startOptions ? (
                       <Select
                         label={t("timeline.edit.startTime")}
-                        value={watchedStartTime}
+                        value={selectedStartTime}
                         onChange={(value) => setValue("startTime", value, { shouldDirty: true })}
                         disabled={isLoading}
+                        error={startCleared}
+                        hint={startCleared ? t("timeline.edit.startUnavailable") : undefined}
                         options={startOptions.map((value) => ({
                           value,
                           label: formatLocalTime(value),

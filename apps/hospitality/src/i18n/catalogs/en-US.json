@@ -1133,6 +1133,9 @@
     },
     "edit": {
       "title": "Edit Reservation",
+      "date": "Date",
+      "dateRequired": "Pick a date.",
+      "startUnavailable": "That start time is no longer available on this date. Pick another time.",
       "startTime": "Start Time",
       "endTime": "End Time",
       "partySize": "Party Size",
