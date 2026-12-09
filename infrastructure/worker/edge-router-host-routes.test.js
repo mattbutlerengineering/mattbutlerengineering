@@ -69,6 +69,20 @@ describe("Edge Router — eat-sheet.com host routing", () => {
     env = createEnv();
   });
 
+  it("answers a missing asset on this host with an uncached 404 (#11512)", async () => {
+    env.HOSPITALITY.fetch = vi.fn(
+      async () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } })
+    );
+
+    const response = await edgeRouter.fetch(
+      request(EAT_SHEET, "/hospitality/assets/Gone-abc123.js"),
+      env
+    );
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
   it("declares eat-sheet.com in routes-config.json hostRoutes, bound to the hospitality route", () => {
     const entry = topologyConfig.hostRoutes.find((h) => h.host === EAT_SHEET);
     expect(entry).toBeDefined();

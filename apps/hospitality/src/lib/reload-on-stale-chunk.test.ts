@@ -111,6 +111,51 @@ describe("installStaleChunkReload", () => {
     document.head.innerHTML = "";
   });
 
+  it("reads the chunk URL out of WebKit's quoted message", async () => {
+    dispose();
+    const refetch = vi.fn<(url: string) => Promise<unknown>>(() => Promise.resolve());
+    dispose = installStaleChunkReload({
+      target: window,
+      storage,
+      reload,
+      now: () => now,
+      refetch,
+    });
+
+    window.dispatchEvent(
+      Object.assign(preloadError(), {
+        payload: new TypeError(
+          "'text/html' is not a valid JavaScript MIME type for module script 'https://example.test/hospitality/assets/fr-CA-1.js'."
+        ),
+      })
+    );
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(refetch.mock.calls.map(([url]) => url)).toEqual([
+      "https://example.test/hospitality/assets/fr-CA-1.js",
+    ]);
+  });
+
+  it("reloads after a few seconds when a refetch stalls", async () => {
+    vi.useFakeTimers();
+    dispose();
+    document.head.innerHTML = '<link rel="stylesheet" href="/hospitality/assets/a.css">';
+    dispose = installStaleChunkReload({
+      target: window,
+      storage,
+      reload,
+      now: () => now,
+      refetch: () => new Promise(() => {}),
+    });
+
+    window.dispatchEvent(preloadError());
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    document.head.innerHTML = "";
+    vi.useRealTimers();
+  });
+
   it("stops listening after dispose", () => {
     dispose();
     window.dispatchEvent(preloadError());

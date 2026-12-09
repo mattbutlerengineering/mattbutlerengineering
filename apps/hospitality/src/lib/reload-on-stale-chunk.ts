@@ -14,6 +14,8 @@
 
 export const RELOAD_GUARD_KEY = "mbe-hospitality-stale-chunk-reload";
 const RELOAD_GUARD_WINDOW_MS = 30_000;
+/** Longest the reload waits for the refetches, so a stalled request cannot hold it. */
+const REFETCH_TIMEOUT_MS = 3_000;
 
 export interface StaleChunkReloadOptions {
   target?: Pick<Window, "addEventListener" | "removeEventListener">;
@@ -59,7 +61,8 @@ function defaultStorage(): Storage | undefined {
 /** The failed chunk named in the error, plus the dependencies Vite linked into the page. */
 function suspectAssets(event: Event): string[] {
   const message = (event as Event & { payload?: Error }).payload?.message ?? "";
-  const failed = /https?:\/\/\S+|\/\S*\/assets\/\S+/.exec(message)?.[0];
+  // Stop at quotes: WebKit wraps the URL as '...js'.
+  const failed = /(?:https?:\/\/|\/)[^\s'"]*\/assets\/[^\s'"]+/.exec(message)?.[0];
   const linked = Array.from(
     document.querySelectorAll<HTMLLinkElement>(
       'link[rel="modulepreload"][href*="/assets/"], link[rel="stylesheet"][href*="/assets/"]'
@@ -87,7 +90,9 @@ export function installStaleChunkReload({
       return;
     }
     // allSettled: a refetch that fails must not stop the reload.
-    void Promise.allSettled(suspects.map(async (url) => refetch(url))).then(() => reload());
+    const refetched = Promise.allSettled(suspects.map(async (url) => refetch(url)));
+    const timedOut = new Promise<void>((resolve) => setTimeout(resolve, REFETCH_TIMEOUT_MS));
+    void Promise.race([refetched, timedOut]).then(() => reload());
   }
 
   target.addEventListener("vite:preloadError", onPreloadError);
