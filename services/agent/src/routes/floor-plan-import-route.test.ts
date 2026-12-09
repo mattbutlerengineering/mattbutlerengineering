@@ -183,5 +183,7 @@ describe("POST /api/gen/floor-plan-import", () => {
     expect(res.statusCode).toBe(422);
     expect(res.json().data).toBeUndefined();
     expect(api.floorPlans.propose).not.toHaveBeenCalled();
+    expect(vision.readTables).not.toHaveBeenCalled();
+    expect(spend.trackGenSpend).not.toHaveBeenCalled();
   });
 });

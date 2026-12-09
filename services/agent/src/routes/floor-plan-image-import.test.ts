@@ -196,4 +196,40 @@ describe("importFloorPlanImage", () => {
     const result = await run(fakeVision(), api);
     expect(result).toMatchObject({ ok: false, code: "proposal_refused" });
   });
+
+  describe("the plan is authorized before any model call", () => {
+    async function refusedWith(setup: (api: ReturnType<typeof mockApi>) => void) {
+      const api = mockApi();
+      setup(api);
+      const vision = fakeVision();
+      const result = await run(vision, api);
+      expect(vision.readTables).not.toHaveBeenCalled();
+      expect(trackGenSpend).not.toHaveBeenCalled();
+      return result;
+    }
+
+    it("refuses a plan of another venue", async () => {
+      const result = await refusedWith((api) =>
+        api.floorPlans.getById.mockResolvedValue({ ...PLAN, venueId: "other" })
+      );
+      expect(result).toMatchObject({ ok: false, code: "proposal_refused" });
+    });
+
+    it("refuses a missing plan with the api's reason", async () => {
+      const result = await refusedWith((api) =>
+        api.floorPlans.getById.mockRejectedValue({
+          problemDetails: { status: 404, detail: "Floor plan not found." },
+        })
+      );
+      expect(result).toMatchObject({ ok: false, code: "proposal_refused" });
+    });
+
+    it("answers a transient read failure with a retry message", async () => {
+      const result = await refusedWith((api) =>
+        api.floorPlans.getById.mockRejectedValue(new Error("timeout"))
+      );
+      expect(result).toMatchObject({ ok: false, code: "unavailable" });
+      if (!result.ok) expect(result.message).toMatch(/try again/i);
+    });
+  });
 });

@@ -6,7 +6,7 @@ import {
   type Op,
   type ProposalScope,
 } from "./gen-agent-floor-plan-proposal.js";
-import type { ApiClient } from "./gen-tool-support.js";
+import { failureLog, refusalOf, type ApiClient } from "./gen-tool-support.js";
 import {
   failedGenCostMicroUsd,
   genCostMicroUsd,
@@ -109,6 +109,29 @@ function hasSignature(bytes: Uint8Array, mediaType: string): boolean {
   );
 }
 
+/**
+ * The caller must be able to touch the plan before a model is paid to read for it: same
+ * venue check as the proposal. A refusal (missing, forbidden) says why; a transient read
+ * failure asks for a retry. Neither reaches the model or records spend.
+ */
+async function refuseUnopenablePlan(
+  log: FastifyBaseLogger,
+  api: ApiClient,
+  { venueId, floorPlanId }: ProposalScope
+): Promise<ImportResult | undefined> {
+  const noPlan = "No floor plan is open. Open the plan in the floor plan editor and upload again.";
+  if (!venueId || !floorPlanId) return fail("proposal_refused", noPlan);
+  try {
+    const plan = await api.floorPlans.getById(floorPlanId);
+    return plan.venueId === venueId ? undefined : fail("proposal_refused", noPlan);
+  } catch (err) {
+    const refusal = refusalOf(err);
+    if (refusal) return fail("proposal_refused", refusal.detail);
+    log.error({ ...failureLog(err), venueId }, "floor-plan image import: plan read failed");
+    return fail("unavailable", "Couldn't load the floor plan. Nothing was changed. Try again.");
+  }
+}
+
 export interface ImportRequest {
   readonly log: FastifyBaseLogger;
   readonly api: ApiClient;
@@ -124,6 +147,8 @@ export async function importFloorPlanImage(req: ImportRequest): Promise<ImportRe
   const { log, api, vision, userId, scope, bytes, mediaType } = req;
   const invalid = checkImage(bytes, mediaType);
   if (invalid) return invalid;
+  const notOpen = await refuseUnopenablePlan(log, api, scope);
+  if (notOpen) return notOpen;
 
   let read: VisionResult;
   try {
