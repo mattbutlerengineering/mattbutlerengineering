@@ -15,7 +15,7 @@
  * reminders for staff-created bookings, the guest modify double email) are
  * plain `it`.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import type { FastifyInstance, InjectOptions } from "fastify";
 import type { Reservation } from "@mbe/types";
 
@@ -156,14 +156,30 @@ describe("reservation transitions — effects per entry point", () => {
   const eventTypes = () => rec.effects.events.map((e) => e.type);
   const scheduled = () => rec.effects.jobs.filter((j) => j.op === "schedule");
 
-  beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  // The app (and its full plugin set) is built once here instead of paying
+  // a cold buildApp() per test (#11356-class fix; this suite's 46 tests each
+  // paid one). `appOptions`' ports are stable singletons that forward to
+  // whichever recorder `createEffectsRecorder()` last made active (see
+  // effects-harness.ts), so each test still gets a fresh, isolated recording
+  // without rebuilding the app.
+  beforeAll(async () => {
     process.env = {
       ...originalEnv,
       AUTH_AUTHORITY: "https://test.auth0.com",
       AUTH_AUDIENCE: "https://api.example.com",
       AUTH_BYPASS_IN_TESTS: "true",
     };
+    app = await buildApp({ logger: false, ...createEffectsRecorder().appOptions });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    process.env = originalEnv;
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     vi.mocked(jwtVerify).mockResolvedValue({
       // Platform admin skips the venue-membership lookup (ADR-020); this suite tests effects, not venue authz.
       payload: createMockJWTPayload({ permissions: ["admin"] }),
@@ -173,15 +189,11 @@ describe("reservation transitions — effects per entry point", () => {
     vi.mocked(venueService.getById).mockResolvedValue(VENUE as never);
     vi.mocked(venueService.getPolicyById).mockResolvedValue(makeVenuePolicy());
     rec = createEffectsRecorder();
-    app = await buildApp({ logger: false, ...rec.appOptions });
-    await app.ready();
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterEach(() => {
     vi.useRealTimers();
     vi.resetAllMocks();
-    process.env = originalEnv;
   });
 
   // ─── Cancel (D1) ───────────────────────────────────────────────────────────
