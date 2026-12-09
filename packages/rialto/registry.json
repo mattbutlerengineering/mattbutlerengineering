@@ -7125,7 +7125,8 @@
           "name": "countGraphemes",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Count maxLength in user-perceived characters (grapheme clusters). Off by default, so the counter matches String.length and Zod .max() on fields a server still limits in UTF-16 code units. Turn it on only where nothing else rejects the value by code units."
+          "description": "Count maxLength in user-perceived characters (grapheme clusters). Off by default, so the counter matches String.length and Zod .max() on fields a server still limits in UTF-16 code units. Turn it on only where nothing else rejects the value by code units.",
+          "default": "false"
         },
         {
           "name": "disabledReason",
