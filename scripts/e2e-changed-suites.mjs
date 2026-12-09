@@ -67,7 +67,20 @@ const SUITES = Object.keys(E2E_SUITE_FILTERS);
  *   `tsconfig.build.json`, which excludes `src/**\/*.test.ts`, and the apps
  *   compile through vite, which never bundles one. `ci.yml`'s Test jobs still
  *   run them on every push, so the protection they are is untouched.
+ * - a `vitest.config.*` is read by vitest alone too: nothing in the repo
+ *   imports one except `services/reservations/vitest.stryker.config.ts`, which
+ *   is itself a vitest config. No `vite.config.*` reads one, so the build the
+ *   suites drive cannot change; `playwright.config.*`, which DOES decide what
+ *   the suites execute, is deliberately not carved out.
+ * - a `*-test-helpers.*` / `*-test-fixtures.*` module is imported by test files
+ *   alone, so vite never bundles it either. That is the precondition, and it is
+ *   a GUARD not a claim: `__tests__/e2e-irrelevant-modules-are-test-only.test.mjs`
+ *   fails if any shipped module imports one, or imports a vitest config.
  * - markdown is never served, imported or executed.
+ *
+ * Measured 2026-12-09: 6 of the 166 hospitality-selecting pull requests among
+ * the 400 newest (7.7 d) were decided by nothing but a file of these two new
+ * classes — 2 a vitest config, 4 a test-helper module — at 3 shards x ~19 min.
  *
  * `e2e/` is carved out whole, because narrowing a gate is the direction this
  * one deliberately does not fail in (#9834): the Playwright specs, their
@@ -77,6 +90,8 @@ const SUITES = Object.keys(E2E_SUITE_FILTERS);
 export const E2E_IRRELEVANT_PATTERNS = Object.freeze([
   /(^|\/)[^/]+\.test\.(ts|tsx|mts)$/,
   /(^|\/)__tests__\//,
+  /(^|\/)vitest\.config\.[cm]?[jt]s$/,
+  /(^|\/)[^/]*-test-(helpers|fixtures)\.[cm]?[jt]sx?$/,
   /\.md$/,
 ]);
 
