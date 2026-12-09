@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import type { RouteObject } from "react-router";
 import { Spinner } from "@mattbutlerengineering/rialto";
 import { ShowcaseLayout } from "./layouts/ShowcaseLayout";
+import { routeFallbackProps } from "./main-content-focus.js";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -58,6 +59,7 @@ const DemoLayout = lazy(() =>
 function PageLoading() {
   return (
     <div
+      {...routeFallbackProps}
       style={{
         display: "flex",
         alignItems: "center",

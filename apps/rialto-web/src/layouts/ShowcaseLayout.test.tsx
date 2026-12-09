@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router";
 import type { ReactNode } from "react";
 import { ThemeContext } from "../ThemeContext.js";
+import { RouteHead } from "../route-head.js";
 import { ShowcaseLayout } from "./ShowcaseLayout.js";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
@@ -167,5 +169,57 @@ describe("ShowcaseLayout", () => {
     fireEvent.click(screen.getByTestId("sidebar-nav"));
 
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  it("leaves main unfocused on load so the first Tab reaches the skip link", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <ThemeContext value={DEFAULT_THEME_CTX}>
+          <Routes>
+            <Route element={<ShowcaseLayout />}>
+              <Route index element={<button type="button">Primary</button>} />
+            </Route>
+          </Routes>
+        </ThemeContext>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveAttribute(
+      "href",
+      "#main-content"
+    );
+    expect(document.getElementById("main-content")).toHaveAttribute("tabindex", "-1");
+    expect(document.getElementById("main-content")).not.toHaveFocus();
+
+    await user.tab();
+
+    expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Primary" })).not.toHaveFocus();
+  });
+
+  it("moves focus to main after a client-side navigation", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <ThemeContext value={DEFAULT_THEME_CTX}>
+          <Routes>
+            <Route element={<RouteHead />}>
+              <Route element={<ShowcaseLayout />}>
+                <Route index element={<h1>Overview</h1>} />
+                <Route path="components/button" element={<h1>Button</h1>} />
+              </Route>
+            </Route>
+          </Routes>
+        </ThemeContext>
+      </MemoryRouter>
+    );
+
+    expect(document.getElementById("main-content")).not.toHaveFocus();
+    document.getElementById("main-content")!.scrollTo = vi.fn();
+    await user.click(screen.getByTestId("sidebar-nav"));
+
+    expect(screen.getByRole("heading", { name: "Button" })).toBeInTheDocument();
+    expect(document.getElementById("main-content")).toHaveFocus();
   });
 });

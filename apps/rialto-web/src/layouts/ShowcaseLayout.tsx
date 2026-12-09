@@ -18,13 +18,9 @@ import styles from "./ShowcaseLayout.module.css";
  * - Footer at bottom of content scroll area
  */
 export function ShowcaseLayout() {
-  useEffect(() => {
-    const main = document.getElementById("main-content");
-    if (main && !window.location.hash) {
-      main.focus({ preventScroll: true });
-    }
-  }, []);
-
+  // RouteHead moves focus to #main-content after a client navigation. Doing it
+  // on mount made a fresh load start inside main, so the first Tab skipped the
+  // skip link.
   const { theme, toggleTheme } = useThemeContext();
   const navigate = useNavigate();
   const location = useLocation();
