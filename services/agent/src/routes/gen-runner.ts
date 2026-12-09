@@ -55,15 +55,11 @@ export function resultReportsFailure(output: unknown): boolean {
 }
 
 /**
- * The write tool could not confirm its save ("Couldn't confirm..." copy, alone or after what an
- * earlier step of the same write saved): the change may have gone through.
+ * The write tool could not confirm its save (the failure carries `unsure: true`, set by
+ * `unsureFailure`): the change may have gone through.
  */
 export function resultReportsUnsureSave(output: unknown): boolean {
-  if (!resultReportsFailure(output)) return false;
-  const { error } = output as { error: string };
-  return (
-    error.startsWith("Couldn't confirm") || error.includes(" was already saved. Couldn't confirm")
-  );
+  return resultReportsFailure(output) && (output as { unsure?: unknown }).unsure === true;
 }
 
 /** The failure says this card can never send its action again (#11510). */

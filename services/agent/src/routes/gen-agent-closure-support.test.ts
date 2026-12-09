@@ -238,7 +238,7 @@ describe("closureFailure", () => {
   const UNSURE = "Couldn't confirm. Check list_closures.";
 
   it("falls back to unsure text for a non-refusal error", () => {
-    expect(closureFailure(new Error("timeout"), UNSURE)).toEqual({ error: UNSURE });
+    expect(closureFailure(new Error("timeout"), UNSURE)).toEqual({ error: UNSURE, unsure: true });
   });
 
   it("explains a decision-required refusal", () => {

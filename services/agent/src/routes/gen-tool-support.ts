@@ -137,6 +137,14 @@ export function saveUnsure(read: string): string {
 }
 
 /**
+ * A write's failure whose save could not be confirmed: the change may have gone through. `unsure`
+ * is the structured flag the runner reads (tool_status), so the copy can change freely.
+ */
+export function unsureFailure<T extends object>(failure: T): T & { readonly unsure: true } {
+  return { ...failure, unsure: true };
+}
+
+/**
  * For a write the api-client would replay (DELETE) and whose replay is refused once
  * the first attempt has committed. The refusal would read as "nothing changed", so
  * the tool takes the first attempt's answer and reports it as unknown.
@@ -197,6 +205,7 @@ function describeWriteFailure(
 ): {
   readonly error: string;
   readonly refused?: true;
+  readonly unsure?: true;
   readonly saved?: string;
   readonly savedSteps?: SavedSteps;
 } {
@@ -206,7 +215,9 @@ function describeWriteFailure(
   const savedField = saved ? { saved, ...(savedSteps ? { savedSteps } : {}) } : {};
   const refusal = refusalOf(err);
   if (!refusal) {
-    if (unsure) return { error: saved ? `${saved} was already saved. ${unsure}` : unsure };
+    if (unsure) {
+      return unsureFailure({ error: saved ? `${saved} was already saved. ${unsure}` : unsure });
+    }
     return {
       error: `Couldn't ${action} right now. ${outcome} Ask the user to try again shortly.`,
       ...savedField,

@@ -148,6 +148,7 @@ describe("menu chat tools", () => {
 
       expect(result).toEqual({
         error: "Couldn't confirm the change was saved. Check get_menu before trying again.",
+        unsure: true,
       });
     });
 

@@ -10,19 +10,19 @@
  */
 
 import { resultReportsFailure, resultReportsUnsureSave, savedOfResult } from "./gen-runner.js";
-import { NOT_EXECUTED } from "./gen-tool-support.js";
+import { NOT_EXECUTED, unsureFailure } from "./gen-tool-support.js";
 
 const RETENTION_MS = 24 * 60 * 60 * 1000;
 
-const THREW = {
+const THREW = unsureFailure({
   error:
     "Couldn't confirm the change was saved. It was already sent once, so check the current state before trying again.",
-} as const;
+});
 
-const EDITED = {
+const EDITED = unsureFailure({
   error:
     "Couldn't confirm the change was saved as edited. It was already confirmed with other details, so nothing new was sent. Check the current state before trying again.",
-} as const;
+});
 
 const WONT_RESEND = "This card won't send it again. To retry, ask for the change again.";
 

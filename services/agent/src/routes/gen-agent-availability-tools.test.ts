@@ -715,6 +715,7 @@ describe("availability chat tools", () => {
       expect(result).toEqual({
         error:
           "Couldn't confirm the change was saved. Check list_tonight_changes before trying again.",
+        unsure: true,
       });
     });
 
@@ -787,6 +788,7 @@ describe("availability chat tools", () => {
       expect(result).toEqual({
         error:
           "Couldn't confirm the change was saved. Check list_tonight_changes before trying again.",
+        unsure: true,
       });
     });
 
