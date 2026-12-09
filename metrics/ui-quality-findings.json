@@ -790,5 +790,14 @@
     "first_seen": "2026-11-26",
     "last_seen": "2026-11-26",
     "escalated_at": null
+  },
+  "rialto-web|components/sidebar|r3|accessibility/heading-content-mismatch": {
+    "issue": 11547,
+    "carrier": "issue",
+    "state": "open",
+    "severity": "P2",
+    "first_seen": "2026-12-09",
+    "last_seen": "2026-12-09",
+    "escalated_at": null
   }
 }
