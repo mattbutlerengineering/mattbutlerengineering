@@ -37,6 +37,7 @@ export default defineVitestConfig({
     "src/pages/HomePage.test.tsx",
     "src/pages/MetricsPage.test.tsx",
     "src/pages/NotFoundPage.test.tsx",
+    "src/pages/ObservabilityPage.test.tsx",
     "src/pages/ShippedIndexPage.test.tsx",
     "src/pages/ShippedStoryPage.test.tsx",
     "src/pages/StatusPage.test.tsx",

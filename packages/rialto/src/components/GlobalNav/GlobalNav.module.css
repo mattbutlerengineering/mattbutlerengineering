@@ -265,6 +265,16 @@
 
   .mobileMenu {
     display: flex;
+    /* The bar is sticky and taller than a landscape phone once this list
+       opens, so the page scroll keeps the top pinned and the last links
+       stay below the fold until the document ends. Cap the panel to the
+       viewport under the bar (block-size --rialto-space-3xl) and the nav's
+       1px border, and scroll the list itself. 100vh is the fallback for a
+       browser that drops the 100dvh declaration. */
+    max-block-size: calc(100vh - var(--rialto-space-3xl) - 1px);
+    max-block-size: calc(100dvh - var(--rialto-space-3xl) - 1px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 
