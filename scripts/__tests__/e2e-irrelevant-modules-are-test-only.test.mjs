@@ -22,28 +22,51 @@ const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
  * then, and the fix is to rename the module out of the helper suffix (or drop
  * the import), never to widen the allowance below.
  */
+/**
+ * Every tracked code file inside the ten trees `E2E_SUITE_FILTERS` matches, not only the
+ * `src/` ones: a build-time generator under `packages/rialto/scripts/` writes committed
+ * CSS, `.storybook/` configures the Storybook the visual suite renders, and a Prisma seed
+ * runs against the database the E2E suites drive. Each glob is asserted non-vacuous below,
+ * so a tree that moves or empties fails here instead of going quietly unscanned.
+ */
 const SOURCE_GLOBS = [
   "apps/*/src/**/*.ts",
   "apps/*/src/**/*.tsx",
   "apps/*/pwa/**/*.ts",
+  "apps/*/scripts/**/*.mjs",
   "apps/*/*.ts",
   "packages/*/src/**/*.ts",
   "packages/*/src/**/*.tsx",
+  "packages/*/scripts/**/*.ts",
+  "packages/*/.storybook/**/*.ts",
+  "packages/*/.storybook/**/*.tsx",
   "packages/*/*.ts",
   "services/*/src/**/*.ts",
+  "services/*/prisma/*.ts",
   "services/*/*.ts",
   "infrastructure/*/*.ts",
   "infrastructure/*/*.js",
+  "infrastructure/*/*.mjs",
   "tools/*/src/**/*.ts",
 ];
 
 const IGNORED_DIRECTORIES = ["node_modules", "dist", "generated", "coverage", ".turbo"];
 
-/** Every import/export specifier and `vi.mock()` / `import()` argument in a file. */
-const SPECIFIER = /(?:from|import|require|vi\.mock|vi\.doMock)\s*\(?\s*["']([^"']+)["']/g;
+/**
+ * Every import/export specifier and `vi.mock()` / `import()` argument in a file. Backticks
+ * are in the quote class so a template literal (`` `./${name}-test-helpers.js` ``) is read
+ * too; a trailing `?...` query is stripped by `specifiers()`, because vite's `?raw` and
+ * `?url` suffixes are used in this repo and would otherwise defeat the `$` anchors below.
+ */
+const SPECIFIER = /(?:from|import|require|vi\.mock|vi\.doMock)\s*\(?\s*["'`]([^"'`]+)["'`]/g;
+
+/** @param {string} source */
+function specifiers(source) {
+  return Array.from(source.matchAll(SPECIFIER), (match) => match[1].replace(/\?.*$/, ""));
+}
 
 const HELPER_MODULE = /-test-(helpers|fixtures)(\.[cm]?[jt]sx?)?$/;
-const VITEST_CONFIG = /(^|\/)vitest\.config\.[cm]?[jt]s$/;
+const VITEST_CONFIG = /(^|\/)vitest\.config(\.[cm]?[jt]s)?$/;
 
 /** A vitest config may import another vitest config: `vitest.stryker.config.ts` does. */
 const VITEST_CONFIG_FILE = /(^|\/)vitest[.\w-]*\.config\.[cm]?[jt]s$/;
@@ -70,10 +93,10 @@ function isTestOnly(path) {
 
 /** @returns {{ helper: string[], vitestConfig: string[] }} the offending specifiers. */
 export function forbiddenImports(source) {
-  const specifiers = Array.from(source.matchAll(SPECIFIER), (match) => match[1]);
+  const found = specifiers(source);
   return {
-    helper: specifiers.filter((specifier) => HELPER_MODULE.test(specifier)),
-    vitestConfig: specifiers.filter((specifier) => VITEST_CONFIG.test(specifier)),
+    helper: found.filter((specifier) => HELPER_MODULE.test(specifier)),
+    vitestConfig: found.filter((specifier) => VITEST_CONFIG.test(specifier)),
   };
 }
 
@@ -93,6 +116,12 @@ describe("forbiddenImports", () => {
 
   it("finds a vitest config import", () => {
     expect(forbiddenImports('import c from "./vitest.config.ts";').vitestConfig).toHaveLength(1);
+  });
+
+  it("sees through a vite query suffix, a template literal and a bare config name", () => {
+    expect(forbiddenImports('import raw from "./x-test-fixtures.ts?raw";').helper).toHaveLength(1);
+    expect(forbiddenImports("await import(`./${n}-test-helpers.js`);").helper).toHaveLength(1);
+    expect(forbiddenImports('import c from "./vitest.config";').vitestConfig).toHaveLength(1);
   });
 
   it("does not fire on a neighbouring name", () => {
