@@ -176,13 +176,13 @@ What structural need?
 
 ### Error Handling
 
-| Scenario            | Pattern                                        |
-| ------------------- | ---------------------------------------------- |
-| Field validation    | `Input` with `error` + `Alert` variant="error" |
-| Form-level error    | `Alert` variant="error" above form             |
-| Failed async action | `Toast` variant="error"                        |
-| System outage       | `Banner` variant="error" at page top           |
-| Destructive undo    | `ConfirmDialog` variant="danger" before action |
+| Scenario            | Pattern                                             |
+| ------------------- | --------------------------------------------------- |
+| Field validation    | `Input` with `error` + `Alert` variant="error"      |
+| Form-level error    | `Alert` variant="error" above form                  |
+| Failed async action | `Toast` variant="error"                             |
+| System outage       | `Banner` variant="error" at page top                |
+| Destructive undo    | `ConfirmDialog` variant="destructive" before action |
 
 ### Search & Selection Flows
 

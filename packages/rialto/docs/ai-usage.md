@@ -151,7 +151,7 @@ Available component token groups: Button, Input, Toggle, Checkbox, Radio, Card, 
 | File                             | Purpose                                    |
 | -------------------------------- | ------------------------------------------ |
 | `CLAUDE.md`                      | Authoring rules, token usage, motion rules |
-| `registry.json`                  | Props, defaults, values, keyboard          |
+| `registry.json`                  | Props, values, keyboard, tagged defaults   |
 | `src/tokens/`                    | All design tokens (CSS + DTCG JSON)        |
 | `src/styles/surfaces.module.css` | Surface material compositions              |
 | `src/showcase/App.tsx`           | Showcase application                       |

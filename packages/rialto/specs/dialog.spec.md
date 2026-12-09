@@ -119,7 +119,7 @@ const [open, setOpen] = useState(false);
   footer={
     <Stack direction="row" gap="sm" justify="end">
       <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-      <Button variant="danger" onClick={handleDelete}>Delete</Button>
+      <Button variant="primary" onClick={handleDelete}>Delete</Button>
     </Stack>
   }
 />

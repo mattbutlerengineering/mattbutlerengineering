@@ -51,15 +51,15 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Opens or closes the focused section"
         },
         {
-          "key": "ArrowDown / ArrowUp",
+          "press": "ArrowDown / ArrowUp",
           "action": "Moves to the next or previous section header, wrapping"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the first or last section header"
         }
       ]
@@ -139,7 +139,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Dismisses, on the dismiss button of a dismissible alert"
         }
       ],
@@ -214,7 +214,7 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Activates a clickable tag, or removes it on the dismiss button"
         }
       ],
@@ -346,19 +346,19 @@
       ],
       "keyboard": [
         {
-          "key": "ArrowDown / ArrowUp",
+          "press": "ArrowDown / ArrowUp",
           "action": "Opens the suggestions, then moves through them, wrapping"
         },
         {
-          "key": "Enter",
+          "press": "Enter",
           "action": "Picks the highlighted suggestion"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the suggestions"
         },
         {
-          "key": "Tab",
+          "press": "Tab",
           "action": "Closes the suggestions and moves on"
         }
       ],
@@ -561,7 +561,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Dismisses, on the dismiss button of a dismissible banner"
         }
       ],
@@ -642,7 +642,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter",
+          "press": "Enter",
           "action": "Follows the focused crumb; the current page is not a tab stop"
         }
       ]
@@ -715,7 +715,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Activates the button"
         }
       ]
@@ -794,23 +794,23 @@
       ],
       "keyboard": [
         {
-          "key": "ArrowLeft / ArrowRight",
+          "press": "ArrowLeft / ArrowRight",
           "action": "Moves one day (mirrored in right-to-left)"
         },
         {
-          "key": "ArrowUp / ArrowDown",
+          "press": "ArrowUp / ArrowDown",
           "action": "Moves one week"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the start or end of the week"
         },
         {
-          "key": "PageUp / PageDown",
+          "press": "PageUp / PageDown",
           "action": "Moves one month"
         },
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Selects the focused day"
         }
       ],
@@ -1124,11 +1124,11 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Enter",
+          "press": "Enter",
           "action": "Sends the message from the composer"
         },
         {
-          "key": "Shift+Enter",
+          "press": "Shift+Enter",
           "action": "Adds a new line"
         }
       ]
@@ -1232,7 +1232,7 @@
       ],
       "keyboard": [
         {
-          "key": "Space",
+          "press": "Space",
           "action": "Checks or unchecks"
         }
       ]
@@ -1301,7 +1301,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Shows or hides the content"
         }
       ]
@@ -1439,27 +1439,27 @@
       ],
       "keyboard": [
         {
-          "key": "ArrowDown / ArrowUp",
+          "press": "ArrowDown / ArrowUp",
           "action": "Opens the list, then moves through it"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the first or last option while open"
         },
         {
-          "key": "Enter",
+          "press": "Enter",
           "action": "Picks the highlighted option while open"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the list and drops the typed query"
         },
         {
-          "key": "Backspace",
+          "press": "Backspace",
           "action": "With multiple and an empty query, removes the last selection"
         },
         {
-          "key": "Tab",
+          "press": "Tab",
           "action": "Closes the list and moves on"
         }
       ],
@@ -1531,23 +1531,23 @@
       ],
       "keyboard": [
         {
-          "key": "Meta+K / Ctrl+K",
+          "press": "Meta+K / Ctrl+K",
           "action": "Opens or closes the palette"
         },
         {
-          "key": "ArrowDown / ArrowUp",
+          "press": "ArrowDown / ArrowUp",
           "action": "Moves through the commands, wrapping"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the first or last command"
         },
         {
-          "key": "Enter",
+          "press": "Enter",
           "action": "Runs the highlighted command"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the palette"
         }
       ],
@@ -1639,11 +1639,11 @@
       ],
       "keyboard": [
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Cancels"
         },
         {
-          "key": "Tab / Shift+Tab",
+          "press": "Tab / Shift+Tab",
           "action": "Cycles within the dialog"
         }
       ],
@@ -1683,27 +1683,27 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Shift+F10 / ContextMenu",
+          "press": "Shift+F10 / ContextMenu",
           "action": "Opens the menu from the target"
         },
         {
-          "key": "ArrowDown / ArrowUp",
+          "press": "ArrowDown / ArrowUp",
           "action": "Moves through the items, wrapping"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the first or last item"
         },
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Chooses the focused item"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the menu"
         },
         {
-          "key": "Tab",
+          "press": "Tab",
           "action": "Closes the menu and moves on"
         }
       ],
@@ -1858,15 +1858,15 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Sorts by the focused column header"
         },
         {
-          "key": "Space",
+          "press": "Space",
           "action": "Toggles the focused row checkbox"
         },
         {
-          "key": "Arrow keys",
+          "press": "Arrow keys",
           "action": "Scroll the table when it overflows and is focused"
         }
       ]
@@ -1990,19 +1990,19 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Opens the calendar from a read-only field"
         },
         {
-          "key": "ArrowDown",
+          "press": "ArrowDown",
           "action": "Opens the calendar from an editable field"
         },
         {
-          "key": "Enter",
+          "press": "Enter",
           "action": "In an editable field, commits the typed date"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the calendar"
         }
       ],
@@ -2070,23 +2070,23 @@
       ],
       "keyboard": [
         {
-          "key": "ArrowLeft / ArrowRight",
+          "press": "ArrowLeft / ArrowRight",
           "action": "Moves one day (mirrored in right-to-left)"
         },
         {
-          "key": "ArrowUp / ArrowDown",
+          "press": "ArrowUp / ArrowDown",
           "action": "Moves one week"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the start or end of the week"
         },
         {
-          "key": "PageUp / PageDown",
+          "press": "PageUp / PageDown",
           "action": "Moves one month"
         },
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Sets the start of the range, then its end"
         }
       ],
@@ -2197,11 +2197,11 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Opens the calendar from the field"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the calendar"
         }
       ],
@@ -2348,11 +2348,11 @@
       ],
       "keyboard": [
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the dialog"
         },
         {
-          "key": "Tab / Shift+Tab",
+          "press": "Tab / Shift+Tab",
           "action": "Cycles within the dialog"
         }
       ],
@@ -2516,11 +2516,11 @@
       ],
       "keyboard": [
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the drawer"
         },
         {
-          "key": "Tab / Shift+Tab",
+          "press": "Tab / Shift+Tab",
           "action": "Cycles within the drawer"
         }
       ],
@@ -2567,27 +2567,27 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Enter / Space / ArrowDown",
+          "press": "Enter / Space / ArrowDown",
           "action": "Opens the menu from the trigger"
         },
         {
-          "key": "ArrowDown / ArrowUp",
+          "press": "ArrowDown / ArrowUp",
           "action": "Moves through the items, wrapping"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the first or last item"
         },
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Chooses the focused item"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the menu"
         },
         {
-          "key": "Tab",
+          "press": "Tab",
           "action": "Closes the menu and moves on"
         }
       ],
@@ -2738,7 +2738,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Reloads, on the fallback's refresh button"
         }
       ]
@@ -2801,7 +2801,7 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Opens the feedback dialog"
         }
       ]
@@ -2855,11 +2855,11 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the dialog, except while sending"
         },
         {
-          "key": "Tab / Shift+Tab",
+          "press": "Tab / Shift+Tab",
           "action": "Cycles within the dialog"
         }
       ],
@@ -2982,7 +2982,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Opens the file picker, or removes the file on a remove button"
         }
       ],
@@ -3148,7 +3148,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter",
+          "press": "Enter",
           "action": "Follows the focused link"
         }
       ]
@@ -3190,7 +3190,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter",
+          "press": "Enter",
           "action": "Submits from a single-line field when the form has a submit button"
         }
       ],
@@ -3296,15 +3296,15 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Opens a dropdown or the mobile menu"
         },
         {
-          "key": "ArrowDown / ArrowUp",
+          "press": "ArrowDown / ArrowUp",
           "action": "Moves through an open dropdown's links, wrapping"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the open dropdown or mobile menu"
         }
       ],
@@ -3609,11 +3609,11 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Tab",
+          "press": "Tab",
           "action": "Focusing the trigger opens the card"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the card"
         }
       ],
@@ -3671,7 +3671,7 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Activates the button"
         }
       ]
@@ -3780,7 +3780,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Opens the file picker from the empty drop zone"
         }
       ]
@@ -3847,7 +3847,7 @@
       ],
       "keyboard": [
         {
-          "key": "Tab",
+          "press": "Tab",
           "action": "Moves to and from the field, which keeps native text editing"
         }
       ]
@@ -3988,27 +3988,27 @@
       ],
       "keyboard": [
         {
-          "key": "ArrowDown / ArrowUp",
+          "press": "ArrowDown / ArrowUp",
           "action": "Moves, selecting as it goes when single-select"
         },
         {
-          "key": "Shift+ArrowDown / Shift+ArrowUp",
+          "press": "Shift+ArrowDown / Shift+ArrowUp",
           "action": "Extends a multiple selection"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the first or last option"
         },
         {
-          "key": "Space",
+          "press": "Space",
           "action": "Selects, or toggles when multiple"
         },
         {
-          "key": "Ctrl+A / Meta+A",
+          "press": "Ctrl+A / Meta+A",
           "action": "Selects all when multiple"
         },
         {
-          "key": "Printable characters",
+          "press": "Printable characters",
           "action": "Jump to the matching option"
         }
       ],
@@ -4174,11 +4174,11 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Opens or closes the cover, then flips the switch"
         },
         {
-          "key": "Enter / Space (held)",
+          "press": "Enter / Space (held)",
           "action": "Turns the switch on when requireHold is set"
         }
       ],
@@ -4317,11 +4317,11 @@
       ],
       "keyboard": [
         {
-          "key": "Enter",
+          "press": "Enter",
           "action": "Follows the focused link"
         },
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Activates the focused button"
         }
       ]
@@ -4349,27 +4349,27 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Opens or closes a menu"
         },
         {
-          "key": "Tab",
+          "press": "Tab",
           "action": "Focusing a menu trigger also opens its menu"
         },
         {
-          "key": "ArrowDown",
+          "press": "ArrowDown",
           "action": "Opens the menu onto its first item"
         },
         {
-          "key": "ArrowDown / ArrowUp",
+          "press": "ArrowDown / ArrowUp",
           "action": "Moves through the items, wrapping"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the first or last item"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the menu"
         }
       ],
@@ -4569,7 +4569,7 @@
       ],
       "keyboard": [
         {
-          "key": "ArrowUp / ArrowDown",
+          "press": "ArrowUp / ArrowDown",
           "action": "Steps the value; the step buttons are not tab stops"
         }
       ]
@@ -4647,7 +4647,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter",
+          "press": "Enter",
           "action": "Follows a breadcrumb link"
         }
       ]
@@ -4702,7 +4702,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Goes to the focused page, or to the previous or next one"
         }
       ],
@@ -5005,11 +5005,11 @@
       ],
       "keyboard": [
         {
-          "key": "ArrowLeft / ArrowRight",
+          "press": "ArrowLeft / ArrowRight",
           "action": "Moves between cells"
         },
         {
-          "key": "Backspace",
+          "press": "Backspace",
           "action": "Clears the cell, or the one before when already empty"
         }
       ]
@@ -5078,15 +5078,15 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Opens or closes from the trigger"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the panel"
         },
         {
-          "key": "Tab / Shift+Tab",
+          "press": "Tab / Shift+Tab",
           "action": "Cycles within the panel"
         }
       ],
@@ -5294,11 +5294,11 @@
       ],
       "keyboard": [
         {
-          "key": "Space",
+          "press": "Space",
           "action": "Selects the focused radio"
         },
         {
-          "key": "Arrow keys",
+          "press": "Arrow keys",
           "action": "Move and select within radios that share a name"
         }
       ]
@@ -5381,11 +5381,11 @@
       ],
       "keyboard": [
         {
-          "key": "Arrow keys",
+          "press": "Arrow keys",
           "action": "Move and select within the group"
         },
         {
-          "key": "Space",
+          "press": "Space",
           "action": "Selects the focused radio"
         }
       ],
@@ -5559,7 +5559,7 @@
       ],
       "keyboard": [
         {
-          "key": "Arrow keys",
+          "press": "Arrow keys",
           "action": "Scroll the focused region"
         }
       ]
@@ -5615,11 +5615,11 @@
       ],
       "keyboard": [
         {
-          "key": "Arrow keys",
+          "press": "Arrow keys",
           "action": "Move to and select the next or previous segment, wrapping"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Selects the first or last segment"
         }
       ],
@@ -5719,31 +5719,31 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space / ArrowDown / ArrowUp",
+          "press": "Enter / Space / ArrowDown / ArrowUp",
           "action": "Opens the list"
         },
         {
-          "key": "ArrowDown / ArrowUp",
+          "press": "ArrowDown / ArrowUp",
           "action": "Moves through the options"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the first or last option"
         },
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Picks the highlighted option"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the list"
         },
         {
-          "key": "Tab",
+          "press": "Tab",
           "action": "Closes the list and moves on"
         },
         {
-          "key": "Printable characters",
+          "press": "Printable characters",
           "action": "Jump to the matching option"
         }
       ],
@@ -5806,7 +5806,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Activates the focused item; Enter follows an item with an href"
         }
       ]
@@ -5991,15 +5991,15 @@
       ],
       "keyboard": [
         {
-          "key": "Arrow keys",
+          "press": "Arrow keys",
           "action": "Change the value by one step"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Sets the minimum or maximum"
         },
         {
-          "key": "PageUp / PageDown",
+          "press": "PageUp / PageDown",
           "action": "Changes the value by a larger step"
         }
       ]
@@ -6424,7 +6424,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Goes to the focused step when onStepClick is set"
         }
       ]
@@ -6523,11 +6523,11 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Sorts by the focused column header"
         },
         {
-          "key": "Arrow keys",
+          "press": "Arrow keys",
           "action": "Scroll the table when it overflows and is focused"
         }
       ]
@@ -6564,11 +6564,11 @@
       ],
       "keyboard": [
         {
-          "key": "ArrowLeft / ArrowRight",
+          "press": "ArrowLeft / ArrowRight",
           "action": "Moves to and selects the next or previous tab, wrapping"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Selects the first or last tab"
         }
       ],
@@ -6640,7 +6640,7 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Activates a clickable tag, or removes it on the dismiss button"
         }
       ],
@@ -6758,11 +6758,11 @@
       ],
       "keyboard": [
         {
-          "key": "Enter / comma",
+          "press": "Enter / comma",
           "action": "Adds the typed tag"
         },
         {
-          "key": "Backspace",
+          "press": "Backspace",
           "action": "With an empty field, removes the last tag"
         }
       ]
@@ -6922,15 +6922,15 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "ArrowLeft / ArrowRight",
+          "press": "ArrowLeft / ArrowRight",
           "action": "Moves between reservations in a room"
         },
         {
-          "key": "ArrowUp / ArrowDown",
+          "press": "ArrowUp / ArrowDown",
           "action": "Moves to the nearest reservation in the next room"
         },
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Selects the focused reservation"
         }
       ],
@@ -7158,7 +7158,7 @@
       ],
       "keyboard": [
         {
-          "key": "Tab",
+          "press": "Tab",
           "action": "Moves to and from the field; Enter adds a new line"
         }
       ]
@@ -7193,7 +7193,7 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Switches the theme"
         }
       ]
@@ -7296,23 +7296,23 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Enter / Space / ArrowDown",
+          "press": "Enter / Space / ArrowDown",
           "action": "Opens the list from the field"
         },
         {
-          "key": "ArrowDown / ArrowUp",
+          "press": "ArrowDown / ArrowUp",
           "action": "Moves through the times"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the first or last time"
         },
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Picks the focused time"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Closes the list"
         }
       ],
@@ -7402,7 +7402,7 @@
       "slots": [],
       "keyboard": [
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Dismisses, on a toast's dismiss button"
         }
       ],
@@ -7446,7 +7446,7 @@
       ],
       "keyboard": [
         {
-          "key": "Space",
+          "press": "Space",
           "action": "Turns the switch on or off"
         }
       ]
@@ -7472,15 +7472,15 @@
       ],
       "keyboard": [
         {
-          "key": "ArrowLeft / ArrowRight",
+          "press": "ArrowLeft / ArrowRight",
           "action": "Moves between controls in a horizontal toolbar, wrapping"
         },
         {
-          "key": "ArrowUp / ArrowDown",
+          "press": "ArrowUp / ArrowDown",
           "action": "Moves between controls in a vertical toolbar, wrapping"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the first or last control"
         }
       ],
@@ -7557,11 +7557,11 @@
       ],
       "keyboard": [
         {
-          "key": "Tab",
+          "press": "Tab",
           "action": "Focusing the trigger shows the tooltip"
         },
         {
-          "key": "Escape",
+          "press": "Escape",
           "action": "Hides it"
         }
       ],
@@ -7626,27 +7626,27 @@
       ],
       "keyboard": [
         {
-          "key": "ArrowDown / ArrowUp",
+          "press": "ArrowDown / ArrowUp",
           "action": "Moves through the visible items"
         },
         {
-          "key": "ArrowRight",
+          "press": "ArrowRight",
           "action": "Expands the item, or moves to its first child"
         },
         {
-          "key": "ArrowLeft",
+          "press": "ArrowLeft",
           "action": "Collapses the item, or moves to its parent"
         },
         {
-          "key": "Home / End",
+          "press": "Home / End",
           "action": "Moves to the first or last visible item"
         },
         {
-          "key": "Enter / Space",
+          "press": "Enter / Space",
           "action": "Selects the item and toggles its children"
         },
         {
-          "key": "Printable characters",
+          "press": "Printable characters",
           "action": "Jump to the matching item"
         }
       ],

@@ -118,8 +118,8 @@ describe("buildRegistry: defaults, allowed values and keyboard", () => {
 
   it("emits @keyboard bindings and the focus target from the props interface", () => {
     expect(component("Panel").keyboard).toEqual([
-      { key: "Escape", action: "Closes the panel" },
-      { key: "Tab / Shift+Tab", action: "Cycles focus inside the panel" },
+      { press: "Escape", action: "Closes the panel" },
+      { press: "Tab / Shift+Tab", action: "Cycles focus inside the panel" },
     ]);
     expect(component("Panel").focus).toBe("Moves to the first control on open");
   });
@@ -132,14 +132,14 @@ describe("buildRegistry: defaults, allowed values and keyboard", () => {
   });
 
   it("reads @keyboard from the component itself, and omits both fields without tags", () => {
-    expect(component("Chip").keyboard).toEqual([{ key: "Enter", action: "Selects the chip" }]);
+    expect(component("Chip").keyboard).toEqual([{ press: "Enter", action: "Selects the chip" }]);
     expect(component("Chip")).not.toHaveProperty("focus");
     expect(component("Rule")).not.toHaveProperty("keyboard");
   });
 });
 
 describe("parseKeyboardTags", () => {
-  it('fails on a tag with no "key - action" separator, naming the component', () => {
+  it('fails on a tag with no "press - action" separator, naming the component', () => {
     expect(() => parseKeyboardTags("Broken", ["Escape closes"])).toThrow(/Broken.*Escape closes/);
   });
 });
