@@ -181,8 +181,32 @@ jobs:
         # sits BLOCKED forever. workflow_dispatch is a documented exception:
         # an explicit API call, not a passive event. Only dispatch when a PR
         # actually exists, so a no-change day stays a silent no-op.
+        #
+        # With AUTOMATION_PAT set the PR fires its own `pull_request` run and
+        # this dispatch duplicated a full ci.yml run on the same SHA (#10009);
+        # ci-dispatch-needed.mjs decides per SHA and fails safe (dispatches)
+        # in every unclear case, so the BLOCKED-PR guarantee above holds.
         if: steps.create-pr.outputs.pull-request-number
-        run: gh workflow run ci.yml --ref automation/acmm-regression
+        env:
+          HEAD_SHA: ${{ steps.create-pr.outputs.pull-request-head-sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Only exit 42 (COVERED_EXIT_CODE in the script) means "a
+          # pull_request run already covers this SHA". Node exits 1 for a
+          # throw, missing module or syntax error, so every other code must
+          # dispatch, or a broken guard would leave the PR with no CI Gate.
+          # The `if` condition is exempt from errexit, and the else arm
+          # captures the real code without a bare assignment whose status
+          # a later line reads (scripts/__tests__/workflow-set-e-assignment.test.mjs).
+          if node scripts/ci-dispatch-needed.mjs --repo "$REPO" --sha "$HEAD_SHA"; then
+            rc=0
+          else
+            rc=$?
+          fi
+          if [ "$rc" -ne 42 ]; then
+            gh workflow run ci.yml --ref automation/acmm-regression
+          fi
 
       - name: Dispatch tier-classifier on the automation branch
         # tier-classifier.yml is dispatched by hand because a GITHUB_TOKEN/AUTOMATION_PAT-authored
