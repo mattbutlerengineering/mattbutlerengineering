@@ -339,6 +339,41 @@ describe("useGuests — previous page across a page change", () => {
     await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("page-2"));
     expect(result.current.isPlaceholderData).toBe(false);
   });
+
+  it("never shows one venue's rows under another venue while the switch is in flight", async () => {
+    mockList.mockImplementation(
+      ({ venueId }: { venueId: string }) =>
+        new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                data: [makeGuest({ id: `${venueId}-guest`, venueId })],
+                pagination: {
+                  page: 1,
+                  limit: 50,
+                  total: 1,
+                  totalPages: 1,
+                  hasNext: false,
+                  hasPrev: false,
+                },
+              }),
+            30
+          )
+        )
+    );
+
+    const { result, rerender } = renderHook(({ venueId }) => useGuests({ venueId, page: 1 }), {
+      wrapper: createWrapper(),
+      initialProps: { venueId: "venue-A" },
+    });
+
+    await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("venue-A-guest"));
+    rerender({ venueId: "venue-B" });
+
+    // No cross-tenant leak: venue A's rows must not render as venue B's while B's page loads.
+    expect(result.current.data?.data[0]?.id).not.toBe("venue-A-guest");
+    await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("venue-B-guest"));
+  });
 });
 
 describe("useGuestSearch vs useGuestLookupSearch — previous data", () => {
