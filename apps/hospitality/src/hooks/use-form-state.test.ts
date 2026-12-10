@@ -194,7 +194,7 @@ describe("useFormState - validation failure", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("sets error when schema rejects", async () => {
+  it("routes a schema rejection to fieldErrors, not the banner, when the issue has a field path", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() =>
       useFormState({ name: "", email: "" }, onSubmit, guestSchema)
@@ -204,8 +204,8 @@ describe("useFormState - validation failure", () => {
       await result.current.handleSubmit();
     });
 
-    expect(typeof result.current.error).toBe("string");
-    expect((result.current.error?.length ?? 0) > 0).toBe(true);
+    expect(result.current.fieldErrors.name).toBe("Name is required");
+    expect(result.current.error).toBeNull();
   });
 
   it("does not call onSubmit when email format is invalid", async () => {
@@ -219,6 +219,42 @@ describe("useFormState - validation failure", () => {
     });
 
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keys a validation failure's message to its field in fieldErrors", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() =>
+      useFormState({ name: "Alice", email: "not-valid" }, onSubmit, guestSchema)
+    );
+
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+
+    expect(result.current.fieldErrors.email).toBe("Invalid email");
+    expect(result.current.fieldErrors.name).toBeUndefined();
+  });
+
+  it("clears fieldErrors once the fields pass validation", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() =>
+      useFormState({ name: "", email: "not-valid" }, onSubmit, guestSchema)
+    );
+
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+    expect(result.current.fieldErrors.name).toBeDefined();
+
+    act(() => {
+      result.current.setField("name", "Alice");
+      result.current.setField("email", "");
+    });
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+
+    expect(result.current.fieldErrors).toEqual({});
   });
 });
 

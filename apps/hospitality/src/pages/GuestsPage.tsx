@@ -88,7 +88,7 @@ interface AddGuestDialogProps {
 
 function AddGuestDialog({ open, onClose, onSubmit }: AddGuestDialogProps) {
   const { t } = useTranslation();
-  const { fields, setField, isPending, error, reset, handleSubmit } = useFormState(
+  const { fields, setField, isPending, error, fieldErrors, reset, handleSubmit } = useFormState(
     ADD_GUEST_INITIAL,
     onSubmit,
     AddGuestFormSchema
@@ -127,6 +127,8 @@ function AddGuestDialog({ open, onClose, onSubmit }: AddGuestDialogProps) {
           placeholder={t("guests.addDialog.namePlaceholder")}
           value={fields.name}
           onChange={(e) => setField("name", e.target.value)}
+          error={Boolean(fieldErrors.name)}
+          hint={fieldErrors.name}
         />
         <Input
           label={t("guests.addDialog.email")}
@@ -134,6 +136,8 @@ function AddGuestDialog({ open, onClose, onSubmit }: AddGuestDialogProps) {
           placeholder={t("guests.addDialog.emailPlaceholder")}
           value={fields.email}
           onChange={(e) => setField("email", e.target.value)}
+          error={Boolean(fieldErrors.email)}
+          hint={fieldErrors.email}
         />
         <Input
           label={t("guests.addDialog.phone")}
@@ -141,6 +145,8 @@ function AddGuestDialog({ open, onClose, onSubmit }: AddGuestDialogProps) {
           placeholder="+1 (555) 000-0000"
           value={fields.phone}
           onChange={(e) => setField("phone", e.target.value)}
+          error={Boolean(fieldErrors.phone)}
+          hint={fieldErrors.phone}
         />
         <Input
           label={t("guests.addDialog.notes")}
