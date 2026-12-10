@@ -638,8 +638,12 @@ describe("closure routes", () => {
     let previewApp: FastifyInstance;
     const lines: string[] = [];
 
-    beforeEach(async () => {
-      lines.length = 0;
+    // One app for all 9 tests in this block (sibling blocks' "one app per
+    // file" pattern, scoped to this describe): buildApp()'s plugin
+    // registration and schema compilation is a cold bootstrap, so paying it
+    // once instead of per test cuts this block from ~200ms/test to in line
+    // with the rest of the file.
+    beforeAll(async () => {
       venueSvc.getById.mockResolvedValue({
         name: "Rivera Bistro",
         ianaTimezone: "America/Los_Angeles",
@@ -653,10 +657,25 @@ describe("closure routes", () => {
         },
         closureRefunds,
       });
+      // createServiceApp sets disableRequestLogging, so with a shared app
+      // there is no per-request log line to assert against — only the
+      // one-time boot trace a fresh buildApp() produced under the old
+      // per-test setup. This hook restores a real per-request line.
+      previewApp.addHook("onResponse", async (request) => {
+        previewApp.log.trace({ reqId: request.id }, "notice-preview request completed");
+      });
       await previewApp.ready();
     });
 
-    afterEach(async () => {
+    beforeEach(() => {
+      lines.length = 0;
+      venueSvc.getById.mockResolvedValue({
+        name: "Rivera Bistro",
+        ianaTimezone: "America/Los_Angeles",
+      });
+    });
+
+    afterAll(async () => {
       await previewApp.close();
     });
 
