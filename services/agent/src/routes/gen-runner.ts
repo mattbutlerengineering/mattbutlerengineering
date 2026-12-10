@@ -48,11 +48,12 @@ async function proposalContextOf(
 
 /**
  * The write did not go through, or may not have. A migrated family says so in `outcome`
- * (#11647); any other result is a failure when it is shaped `{ error: string }`.
+ * (#11647), where a write that found nothing to change is no failure; any other result is a
+ * failure when it is shaped `{ error: string }`.
  */
 export function resultReportsFailure(output: unknown): boolean {
   const outcome = outcomeOfResult(output);
-  if (outcome) return outcome !== "saved";
+  if (outcome) return outcome !== "saved" && !resultReportsUnchanged(output);
   return (
     typeof output === "object" &&
     output !== null &&

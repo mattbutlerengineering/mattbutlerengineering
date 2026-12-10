@@ -2,14 +2,8 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import {
-  NO_VENUE,
-  notExecuted,
-  readFailure,
-  saveUnsure,
-  writeFailure,
-  type ApiClient,
-} from "./gen-tool-support.js";
+import { NO_VENUE, readFailure, type ApiClient } from "./gen-tool-support.js";
+import { runWrite } from "./gen-write-outcome.js";
 import { createFloorPlanProposalTool } from "./gen-agent-floor-plan-proposal.js";
 
 /**
@@ -93,30 +87,27 @@ export function createFloorPlanTools(
           .min(1)
           .describe("The floor plan's name, as list_floor_plans gives it"),
       }),
-      execute: async ({ floorPlan }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId }, "activate_floor_plan tool called");
-        let unsure: string | undefined;
-        try {
-          const { data } = await api.floorPlans.list({ venueId, limit: PLAN_PAGE_SIZE });
-          const found = findPlan(data, floorPlan);
-          if ("error" in found) return notExecuted(found);
-          if (found.plan.isActive) {
-            // `unchanged`: no `error` to show, but nothing was written either.
-            return notExecuted({
-              alreadyActive: true,
-              floorPlan: found.plan.name,
-              unchanged: true,
-            });
+      execute: async ({ floorPlan }) =>
+        runWrite(
+          {
+            action: "change the floor plan",
+            onError: (err) => log.error({ err, venueId }, "activate_floor_plan failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId }, "activate_floor_plan tool called");
+            const { data } = await api.floorPlans.list({ venueId, limit: PLAN_PAGE_SIZE });
+            const found = findPlan(data, floorPlan);
+            if ("error" in found) return found;
+            if (found.plan.isActive) {
+              // `unchanged`: no `error` to show, but nothing was written either.
+              return { alreadyActive: true, floorPlan: found.plan.name, unchanged: true };
+            }
+            steps.sending("list_floor_plans");
+            await api.floorPlans.setActive(found.plan.id);
+            return { updated: true, floorPlan: found.plan.name };
           }
-          unsure = saveUnsure("list_floor_plans");
-          await api.floorPlans.setActive(found.plan.id);
-          return { updated: true, floorPlan: found.plan.name };
-        } catch (err) {
-          log.error({ err, venueId }, "activate_floor_plan failed");
-          return writeFailure(err, { action: "change the floor plan", unsure });
-        }
-      },
+        ),
     }),
   };
 }

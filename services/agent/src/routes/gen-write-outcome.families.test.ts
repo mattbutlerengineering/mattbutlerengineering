@@ -4,6 +4,8 @@ import type { FastifyBaseLogger } from "fastify";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
 import { createBriefingTools } from "./gen-agent-briefing-tools.js";
 import { createClosureTools } from "./gen-agent-closure-tools.js";
+import { createFloorPlanTools } from "./gen-agent-floor-plan-tools.js";
+import { resultReportsFailure } from "./gen-runner.js";
 import { NOT_EXECUTED, type ApiClient } from "./gen-tool-support.js";
 
 /** The typed write outcome on each write tool family (#11326). */
@@ -280,5 +282,46 @@ describe("closure tools", () => {
       expect(result).toMatchObject({ unsure: true, outcome: "unsure", [NOT_EXECUTED]: true });
     }
     expect(createClosure).not.toHaveBeenCalled();
+  });
+});
+
+describe("floor plan tools", () => {
+  const plans = [
+    { id: "plan-1", name: "Main", isActive: true, tables: [] },
+    { id: "plan-2", name: "Patio", isActive: false, tables: [] },
+  ];
+  const activate = (floorPlan: string, floorPlans: object) =>
+    run(
+      createFloorPlanTools(
+        log,
+        asApi({ floorPlans: { list: resolves({ data: plans }), ...floorPlans } }),
+        context
+      ),
+      "activate_floor_plan",
+      { floorPlan }
+    );
+
+  it("types a switch as saved, and one the server never answered as unsure", async () => {
+    expect(await activate("Patio", { setActive: resolves({}) })).toMatchObject({
+      outcome: "saved",
+    });
+    expect(await activate("Patio", { setActive: rejects(timedOut()) })).toEqual({
+      error: "Couldn't confirm the change was saved. Check list_floor_plans before trying again.",
+      unsure: true,
+      outcome: "unsure",
+    });
+  });
+
+  it("types an already active plan as not-executed, which is still not a failure", async () => {
+    const result = await activate("Main", {});
+
+    expect(result).toEqual({
+      alreadyActive: true,
+      floorPlan: "Main",
+      unchanged: true,
+      outcome: "not-executed",
+      [NOT_EXECUTED]: true,
+    });
+    expect(resultReportsFailure(result)).toBe(false);
   });
 });
