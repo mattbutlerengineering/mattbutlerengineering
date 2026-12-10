@@ -64,7 +64,27 @@ function outsideImports(dir, file) {
 const repoRelative = (dir, inputs) =>
   new Set(Object.keys(inputs).map((k) => relative(ROOT, resolve(ROOT, dir, k))));
 
-const tasksBy = { test: turboInputs("test"), build: turboInputs("build") };
+/**
+ * An import names `derive-path.mjs`; its hand-written `derive-path.d.mts`
+ * sibling is part of that module's contract and belongs in the same hash, but
+ * no specifier mentions it, so the scanner above cannot reach it. Count a
+ * tracked declaration sibling of a reached module as reached.
+ */
+const reachable = (imports) =>
+  new Set(
+    [...imports].flatMap((f) => [
+      f,
+      ...[".d.ts", ".d.mts", ".d.cts"]
+        .map((ext) => f.replace(/\.[cm]?[jt]sx?$/, ext))
+        .filter((sibling) => sibling !== f && tracked.includes(sibling)),
+    ])
+  );
+
+const tasksBy = {
+  test: turboInputs("test"),
+  "test:coverage": turboInputs("test:coverage"),
+  build: turboInputs("build"),
+};
 
 describe.each(PACKAGES)("%s declares out-of-package imports as turbo inputs", (dir) => {
   const files = tracked.filter((f) => f.startsWith(`${dir}/src/`) && SOURCE_FILE.test(f));
@@ -72,15 +92,38 @@ describe.each(PACKAGES)("%s declares out-of-package imports as turbo inputs", (d
   const buildImports = new Set(
     files.filter((f) => !TEST_FILE.test(f)).flatMap((f) => outsideImports(dir, f))
   );
+  const inputsFor = (task) =>
+    repoRelative(dir, tasksBy[task].find((t) => t.directory === dir).inputs);
 
   it("test inputs", () => {
-    const inputs = repoRelative(dir, tasksBy.test.find((t) => t.directory === dir).inputs);
-    expect([...testImports].filter((f) => !inputs.has(f))).toEqual([]);
+    expect([...testImports].filter((f) => !inputsFor("test").has(f))).toEqual([]);
+  });
+
+  /**
+   * CI runs `test:coverage`, not `test` (ci.yml's "Run tests with coverage"),
+   * so the task that could actually replay a cached green was the one task
+   * this guard did not cover.
+   */
+  it("test:coverage inputs", () => {
+    expect([...testImports].filter((f) => !inputsFor("test:coverage").has(f))).toEqual([]);
   });
 
   it("build inputs", () => {
-    const inputs = repoRelative(dir, tasksBy.build.find((t) => t.directory === dir).inputs);
-    expect([...buildImports].filter((f) => !inputs.has(f))).toEqual([]);
+    expect([...buildImports].filter((f) => !inputsFor("build").has(f))).toEqual([]);
+  });
+
+  /**
+   * The other direction (#6567 only pinned "no reached file is unhashed"):
+   * a wildcard that over-approximates the import graph costs a cache miss on
+   * every unrelated edit inside it. `apps/marketing` hashed all 220
+   * `scripts/*.mjs` for the 21 its contract test reaches, so editing any
+   * other one re-ran the suite. Keep out-of-package inputs to files the graph
+   * above actually reaches; the three assertions above are what makes
+   * narrowing safe.
+   */
+  it.each(["test", "test:coverage"])("%s hashes no unreached out-of-package file", (task) => {
+    const outside = [...inputsFor(task)].filter((f) => !f.startsWith(`${dir}/`));
+    expect(outside.filter((f) => !reachable(testImports).has(f))).toEqual([]);
   });
 });
 
