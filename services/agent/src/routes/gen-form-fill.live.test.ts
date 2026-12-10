@@ -1,5 +1,5 @@
 /**
- * Live form-fill score (#11644, feeds #10775): the ten phrasings for each of the four staff forms
+ * Live form-fill score (#11644, feeds #10775): the ten phrasings for each of the nine staff forms
  * through the real `POST /api/gen/form-fill` route and the real model. Opt-in only, it costs money:
  * skipped unless RUN_FORM_FILL_LIVE=1, so CI never calls a model. Run from services/agent:
  *
@@ -51,12 +51,10 @@ import { createPacer, minIntervalMs } from "./gen-onboarding-kill-test.js";
 import {
   formatFormFillScores,
   scoreFormFillSuite,
-  type FormFillFixture,
   type FormFillScore,
 } from "./gen-form-fill-live-score.js";
+import { loadFormFillSuites } from "./gen-form-fill-live-suites.js";
 
-/** The fixtures live in apps/hospitality; a computed path keeps them out of this package's rootDir. */
-const HOSPITALITY = "../../../../apps/hospitality/src/components";
 const TABLES = ["t2", "t4", "t6", "t8"].map((id) => ({
   id,
   name: id,
@@ -84,32 +82,11 @@ describe.skipIf(!LIVE)("form-fill live score (live model)", () => {
     await app.close();
   });
 
-  it("scores the four forms", { timeout: 3_600_000 }, async () => {
-    const reservation = (await import(
-      /* @vite-ignore */ `${HOSPITALITY}/reservations/new-reservation-chat.fixture.js`
-    )) as {
-      FIXTURE_TODAY: string;
-      NEW_RESERVATION_FIXTURES: readonly FormFillFixture[];
-    };
-    const other = (await import(
-      /* @vite-ignore */ `${HOSPITALITY}/form-chat/other-forms-chat.fixture.js`
-    )) as {
-      WALK_IN_DRAFT: Record<string, string>;
-      WALK_IN_FIXTURES: readonly FormFillFixture[];
-      EDIT_DRAFT: Record<string, string>;
-      EDIT_FIXTURES: readonly FormFillFixture[];
-      GUEST_DRAFT: Record<string, string>;
-      GUEST_FIXTURES: readonly FormFillFixture[];
-    };
-    const forms = [
-      { form: "newReservation", draft: {}, fixtures: reservation.NEW_RESERVATION_FIXTURES },
-      { form: "walkIn", draft: other.WALK_IN_DRAFT, fixtures: other.WALK_IN_FIXTURES },
-      { form: "editReservation", draft: other.EDIT_DRAFT, fixtures: other.EDIT_FIXTURES },
-      { form: "guest", draft: other.GUEST_DRAFT, fixtures: other.GUEST_FIXTURES },
-    ];
+  it("scores the nine forms", { timeout: 3_600_000 }, async () => {
+    const { today, suites } = await loadFormFillSuites();
     const pace = createPacer(minIntervalMs(process.env));
     const scores: FormFillScore[] = [];
-    for (const { form, draft, fixtures } of forms) {
+    for (const { form, draft, fixtures } of suites) {
       scores.push(
         await scoreFormFillSuite(
           form,
@@ -124,7 +101,7 @@ describe.skipIf(!LIVE)("form-fill live score (live model)", () => {
                 venueId: process.env.FORM_FILL_VENUE_ID ?? "live-score-venue",
                 draft,
                 tables: TABLES,
-                date: reservation.FIXTURE_TODAY,
+                date: today,
                 timeZone: "America/New_York",
               },
             });
