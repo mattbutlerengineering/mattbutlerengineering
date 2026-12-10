@@ -9,7 +9,8 @@
  * reservation API at API_BASE_URL, so point it at a seeded API for the newReservation and guest
  * forms; a failed lookup scores as a rejected turn. The fixtures say "now" is 2026-12-03, but the
  * prompt carries the real date, so relative-date fixtures drift. A 429 is `inconclusive`, never a
- * fail. It prints "<form>: N/10" per form.
+ * fail. It prints "<form>: N/10" per form, then cost per turn and per filled form from the route's
+ * `gen-form-fill cost log` lines (a turn with no cost line is reported missing, never zero).
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import type { FastifyInstance } from "fastify";
@@ -51,8 +52,17 @@ import { createPacer, minIntervalMs } from "./gen-onboarding-kill-test.js";
 import {
   formatFormFillScores,
   scoreFormFillSuite,
+  scoreFormFillTurn,
   type FormFillScore,
 } from "./gen-form-fill-live-score.js";
+import {
+  createCostLogSink,
+  formatFormFillCosts,
+  turnCostMicroUsd,
+  type FormFillFormCost,
+  type FormFillTurnCost,
+} from "./gen-form-fill-live-cost.js";
+import { GEN_PROVIDER, genPricingFor } from "./gen-stream.js";
 import { loadFormFillSuites } from "./gen-form-fill-live-suites.js";
 
 const TABLES = ["t2", "t4", "t6", "t8"].map((id) => ({
@@ -70,11 +80,12 @@ function ndjson(payload: string): unknown[] {
 
 describe.skipIf(!LIVE)("form-fill live score (live model)", () => {
   let app: FastifyInstance;
+  const costSink = createCostLogSink();
 
   beforeAll(async () => {
     const key = process.env.GEN_PROVIDER === "google" ? "GEMINI_API_KEY" : "ANTHROPIC_API_KEY";
     if (!process.env[key]) throw new Error(`${key} is required for the live form-fill score`);
-    app = await buildApp({ logger: false });
+    app = await buildApp({ logger: { level: "info", stream: costSink.stream } });
     await app.ready();
   });
 
@@ -86,7 +97,11 @@ describe.skipIf(!LIVE)("form-fill live score (live model)", () => {
     const { today, suites } = await loadFormFillSuites();
     const pace = createPacer(minIntervalMs(process.env));
     const scores: FormFillScore[] = [];
+    const costs: FormFillFormCost[] = [];
+    const rates = genPricingFor(GEN_PROVIDER);
     for (const { form, draft, fixtures } of suites) {
+      const turnCosts = new Map<string, FormFillTurnCost>();
+      costs.push({ form, turns: [] });
       scores.push(
         await scoreFormFillSuite(
           form,
@@ -107,16 +122,33 @@ describe.skipIf(!LIVE)("form-fill live score (live model)", () => {
             });
             // A 429 is a rate limit, not a wrong patch: the suite waits and retries it.
             if (res.statusCode !== 429) expect(res.statusCode, res.body).toBe(200);
-            return {
-              statusCode: res.statusCode,
-              lines: res.statusCode === 200 ? ndjson(res.body) : [],
-            };
+            const lines = res.statusCode === 200 ? ndjson(res.body) : [];
+            const costLines = costSink.drain();
+            if (res.statusCode === 200) {
+              // No cost line is missing (null), never zero.
+              const expected = fixtures.find((f) => f.phrasing === phrasing)?.expected ?? {};
+              turnCosts.set(phrasing, {
+                costMicroUsd:
+                  costLines.length === 0
+                    ? null
+                    : costLines.reduce((sum, l) => sum + turnCostMicroUsd(l, rates), 0),
+                filled: scoreFormFillTurn(lines, expected).outcome === "correct",
+              });
+            }
+            return { statusCode: res.statusCode, lines };
           },
           undefined,
           pace
         )
       );
+      costs[costs.length - 1] = {
+        form,
+        turns: fixtures.map(
+          (f) => turnCosts.get(f.phrasing) ?? { costMicroUsd: null, filled: false }
+        ),
+      };
     }
     console.info(formatFormFillScores(scores));
+    console.info(formatFormFillCosts(costs));
   });
 });
