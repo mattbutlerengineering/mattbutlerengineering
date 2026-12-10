@@ -37,6 +37,7 @@ Production infrastructure secrets are injected by Pulumi at deploy time (see `in
 | `TURBO_TOKEN`                 | Turborepo remote cache token                                                                              | Semi-annually                                                              | —             |
 | `AGENT_API_URL`               | Agent service API base URL (not a credential)                                                             | No rotation needed                                                         | N/A           |
 | `AUTOMATION_PAT`              | PAT/bot-token for scheduled automation that pushes commits (see below)                                    | Semi-annually                                                              | —             |
+| `GSC_SERVICE_ACCOUNT_JSON`    | Google Search Console service-account key (metrics-collectors; collector skips while unset, #11321)       | Annually                                                                   | —             |
 | `CHAT_PROBE_VENUE_ID`         | Venue id the `chat-probe.yml` live chat probe reads (E2E user must have access; reads only, #9481)        | Optional -- unset falls back to the E2E user's first visible venue (#9470) | —             |
 
 ## Rotation Runbooks
