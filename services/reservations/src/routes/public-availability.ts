@@ -1,17 +1,13 @@
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { ANY_TIME_MINUTE, limitingReason, type NoSlotSearchKey } from "../services/lost-demand.js";
-import type {
-  PublicAvailabilityDatesResponse,
-  PublicAvailabilityResponse,
-  PublicMemberStatus,
-} from "@mbe/types";
+import type { PublicAvailabilityDatesResponse, PublicMemberStatus } from "@mbe/types";
 import {
   createProblemDetails,
   publicAvailabilityDatesQueryJsonSchema,
   publicAvailabilityDatesResponseJsonSchema,
-  publicAvailabilityQueryJsonSchema,
-  publicAvailabilityResponseJsonSchema,
+  publicAvailabilityEndpoints,
 } from "@mbe/types";
+import { registerEndpoint } from "@mbe/service-bootstrap";
 import { validateDateRange, validatePartySize } from "@mbe/database";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
@@ -110,29 +106,10 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
     )
   );
 
-  fastify.get<{
-    Params: { slug: string };
-    Querystring: { date: string; partySize: string; time?: string };
-    Reply: PublicAvailabilityResponse | ReturnType<typeof createProblemDetails>;
-  }>(
-    "/:slug/availability",
-    {
-      preHandler: publicRateLimitHook,
-      schema: {
-        summary: "Get available time slots (public)",
-        tags: ["Public"],
-        params: {
-          type: "object",
-          properties: { slug: { type: "string" } },
-          required: ["slug"],
-        },
-        querystring: publicAvailabilityQueryJsonSchema,
-        // Engine-computed: the slots, plus `closure` for a closed date and
-        // `bookingPaused` while online booking is paused (@mbe/types pins both).
-        response: { 200: publicAvailabilityResponseJsonSchema },
-      },
-    },
-    publicVenueScoped(
+  registerEndpoint(fastify, publicAvailabilityEndpoints.list, {
+    docs: { summary: "Get available time slots (public)", tags: ["Public"] },
+    preHandler: publicRateLimitHook,
+    handler: publicVenueScoped(
       {
         slug: (request) => request.params.slug,
         notFound: (slug) => ({
@@ -195,10 +172,10 @@ export const publicAvailabilityRoutes: FastifyPluginAsync = async (fastify) => {
           }
         }
 
-        return reply.send({ data: open, ...notices });
+        return { data: open, ...notices };
       }
-    )
-  );
+    ),
+  });
 
   fastify.get<{
     Params: { slug: string };
