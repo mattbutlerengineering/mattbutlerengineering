@@ -104,8 +104,15 @@ describe("ci.yml scopes the rialto Storybook suite on a push to main", () => {
     expect(outputs.has_rialto).toBe("true");
   });
 
-  it("runs it for a push touching the gate script or the lockfile", () => {
-    for (const file of ["scripts/storybook-test-gate.mjs", "pnpm-lock.yaml"]) {
+  it("runs it for a push touching the gate script or an install input", () => {
+    // Root `package.json` carries `packageManager`, which decides the pnpm
+    // that installs the suite, and the job pins no `version` of its own.
+    for (const file of [
+      "scripts/storybook-test-gate.mjs",
+      "pnpm-lock.yaml",
+      "package.json",
+      ".npmrc",
+    ]) {
       const { outputs } = runFilter({ files: [file] });
       expect(outputs.has_rialto, file).toBe("true");
     }
@@ -212,20 +219,48 @@ describe("the rialto path list covers the suite's inputs", () => {
   const covers = (paths, file) =>
     paths.some((p) => (p.endsWith("/") ? file.startsWith(p) : file === p));
 
-  it("covers every workspace dependency of packages/rialto", () => {
-    const manifest = JSON.parse(
-      readFileSync(join(REPO_ROOT, "packages/rialto/package.json"), "utf8")
-    );
-    const workspaceDeps = ["dependencies", "devDependencies", "peerDependencies"]
-      .flatMap((field) => Object.entries(manifest[field] ?? {}))
-      .filter(([, range]) => String(range).startsWith("workspace:"))
-      .map(([name]) => name);
-    expect(workspaceDeps.length).toBeGreaterThan(0);
+  it("covers rialto's whole workspace dependency closure, not just its direct deps", () => {
+    // Walked transitively: today `@mbe/config` declares no workspace
+    // dependency of its own, so a one-level read would pass while the closure
+    // outgrew the list. The walk means the guard says what it claims.
+    const closure = new Set();
+    const queue = ["packages/rialto"];
+    while (queue.length) {
+      const dir = queue.shift();
+      const manifest = JSON.parse(readFileSync(join(REPO_ROOT, dir, "package.json"), "utf8"));
+      for (const field of ["dependencies", "devDependencies", "peerDependencies"]) {
+        for (const [name, range] of Object.entries(manifest[field] ?? {})) {
+          if (!String(range).startsWith("workspace:") || closure.has(name)) continue;
+          closure.add(name);
+          queue.push(workspaceDirFor(name));
+        }
+      }
+    }
+    expect(closure.size).toBeGreaterThan(0);
 
     const paths = rialtoPaths();
-    for (const name of workspaceDeps) {
+    for (const name of closure) {
       const dir = workspaceDirFor(name);
       expect(covers(paths, `${dir}/probe.ts`), `${name} (${dir}) is not covered`).toBe(true);
+    }
+  });
+
+  it("covers the install inputs, the same set the container scope uses", () => {
+    // The job runs `pnpm/action-setup` with no pinned `version`, so the root
+    // manifest's `packageManager` decides which pnpm installs the suite, and
+    // `.npmrc` carries settings the lockfile does not all mirror. Derived
+    // from the container scope in the same step rather than retyped, so the
+    // two cannot drift apart silently.
+    const container = FILTER_STEP.run.match(/^\s*CONTAINER_CHANGES=.*$/m)?.[0];
+    expect(container, "could not find the CONTAINER_CHANGES line").toBeTruthy();
+    const installInputs = ["pnpm-lock.yaml", "package.json", ".npmrc"].filter(
+      (file) => file === ".npmrc" || container.includes(file)
+    );
+    expect(installInputs).toContain("package.json");
+
+    const paths = rialtoPaths();
+    for (const file of installInputs) {
+      expect(covers(paths, file), `${file} is not covered`).toBe(true);
     }
   });
 
