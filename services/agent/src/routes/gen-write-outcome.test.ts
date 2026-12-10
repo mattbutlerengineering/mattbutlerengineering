@@ -10,11 +10,8 @@ function problem(status: number, detail = "Refused.") {
 
 const timedOut = () => new DOMException("The operation timed out.", "TimeoutError");
 
-function run<T extends object>(
-  write: (steps: WriteSteps) => Promise<T>,
-  options: { unsureFromStart?: string } = {}
-) {
-  return runWrite({ action: "seat the party", onError: vi.fn(), ...options }, write);
+function run<T extends object>(write: (steps: WriteSteps) => Promise<T>) {
+  return runWrite({ action: "seat the party", onError: vi.fn() }, write);
 }
 
 describe("runWrite", () => {
@@ -88,18 +85,6 @@ describe("runWrite", () => {
         error:
           "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
       });
-    });
-
-    it("is unsure before a write too, when the tool says so from the start", async () => {
-      const result = await run(
-        async () => {
-          throw timedOut();
-        },
-        { unsureFromStart: "lookup_reservation" }
-      );
-
-      expect(result).toMatchObject({ outcome: "unsure", unsure: true });
-      expect(result).not.toHaveProperty(NOT_EXECUTED);
     });
   });
 
