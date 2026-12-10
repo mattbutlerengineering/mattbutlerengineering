@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { runWrite, outcomeOfResult, type WriteSteps } from "./gen-write-outcome.js";
-import { NOT_EXECUTED } from "./gen-tool-support.js";
+import { NOT_EXECUTED, notExecuted } from "./gen-tool-support.js";
 
 function problem(status: number, detail = "Refused.") {
   return Object.assign(new Error(`${status} refused`), {
@@ -50,6 +50,15 @@ describe("runWrite", () => {
   });
 
   describe("refused", () => {
+    it("types an answer to a sent write that says nothing was written", async () => {
+      const result = await run(async (steps) => {
+        steps.sending("lookup_reservation");
+        return notExecuted({ error: "Not sent." });
+      });
+
+      expect(result).toEqual({ error: "Not sent.", outcome: "refused", [NOT_EXECUTED]: true });
+    });
+
     it("carries the server's refusal of a sent write", async () => {
       const result = await run(async (steps) => {
         steps.sending("lookup_reservation");
@@ -157,6 +166,42 @@ describe("runWrite", () => {
     });
   });
 
+  describe("a tool's own wording for a failure before the write", () => {
+    const runWorded = (failure: { error: string; unsure?: true }, thrown: unknown) =>
+      runWrite({ action: "close", onError: vi.fn(), describeUnsent: () => failure }, async () => {
+        throw thrown;
+      });
+
+    it.each([
+      [{ error: "Nothing was changed." }, timedOut(), "not-executed"],
+      [{ error: "Not allowed." }, problem(403), "refused"],
+      [{ error: "Couldn't check.", unsure: true as const }, timedOut(), "unsure"],
+    ])("types %j and releases the single use", async (failure, thrown, outcome) => {
+      expect(await runWorded(failure, thrown)).toEqual({
+        ...failure,
+        outcome,
+        [NOT_EXECUTED]: true,
+      });
+    });
+  });
+
+  it("types a returned unsure flag as unsure even though nothing was sent", async () => {
+    const result = await run(async () => ({ error: "Couldn't check.", unsure: true }));
+
+    expect(result).toMatchObject({ outcome: "unsure", [NOT_EXECUTED]: true });
+  });
+
+  it("tells onError whether a write had been sent", async () => {
+    const onError = vi.fn();
+
+    await runWrite({ action: "close", onError }, async (steps) => {
+      steps.sending("list_closures");
+      throw timedOut();
+    });
+
+    expect(onError).toHaveBeenCalledWith(expect.anything(), true);
+  });
+
   it("hands the thrown error to onError", async () => {
     const onError = vi.fn();
     const failure = timedOut();
@@ -165,7 +210,7 @@ describe("runWrite", () => {
       throw failure;
     });
 
-    expect(onError).toHaveBeenCalledWith(failure);
+    expect(onError).toHaveBeenCalledWith(failure, false);
   });
 });
 

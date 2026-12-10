@@ -385,9 +385,10 @@ describe("reopen_closure: a server version-conflict wrote nothing (#8134)", () =
     });
     const call = () => tools.reopen_closure!.execute!(input as never, toolCtx);
 
-    await expect(Promise.resolve(call())).rejects.toThrow();
+    const first = await call();
     const second = await call();
 
+    expect(first).toMatchObject({ unsure: true, outcome: "unsure" });
     expect(second).toEqual(ALREADY);
     expect(reopen).toHaveBeenCalledTimes(1);
   });

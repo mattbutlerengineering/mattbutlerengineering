@@ -2,14 +2,8 @@ import { tool } from "ai";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
-import {
-  NO_VENUE,
-  notExecuted,
-  readFailure,
-  saveUnsure,
-  writeFailure,
-  type ApiClient,
-} from "./gen-tool-support.js";
+import { NO_VENUE, readFailure, type ApiClient } from "./gen-tool-support.js";
+import { runWrite } from "./gen-write-outcome.js";
 
 /**
  * Chat tools for menus (#7928): read them, mark an item sold out or available,
@@ -50,8 +44,6 @@ const ItemSchema = {
     .optional()
     .describe("Only when two items on the menu share the name: the item's section"),
 };
-
-const MENU_SAVE_UNSURE = saveUnsure("get_menu");
 
 /** One menu by name (case-insensitive) or by the id of the menu the page has open. */
 export function findMenu(menus: readonly Menu[], ref: string): { menu: Menu } | { error: string } {
@@ -172,30 +164,31 @@ export function createMenuTools(
         ...ItemSchema,
         availability: z.enum(["sold_out", "available"]).describe("The item's new state"),
       }),
-      execute: async ({ menu, item, section, availability }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId, availability }, "set_menu_item_availability tool called");
-        let unsure: string | undefined;
-        try {
-          const target = await resolveTarget(api, venueId, menu, item, section);
-          if ("error" in target) return notExecuted(target);
-          // Either state would show guests an item staff chose to hide.
-          if (target.item.status === "HIDDEN") {
-            return notExecuted({
-              error: `${target.item.name} is hidden from guests. Nothing was changed. Point the user to the Menus page to show it.`,
+      execute: async ({ menu, item, section, availability }) =>
+        runWrite(
+          {
+            action: "change the menu",
+            onError: (err) => log.error({ err, venueId }, "set_menu_item_availability failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId, availability }, "set_menu_item_availability tool called");
+            const target = await resolveTarget(api, venueId, menu, item, section);
+            if ("error" in target) return target;
+            // Either state would show guests an item staff chose to hide.
+            if (target.item.status === "HIDDEN") {
+              return {
+                error: `${target.item.name} is hidden from guests. Nothing was changed. Point the user to the Menus page to show it.`,
+              };
+            }
+            const status = availability === "sold_out" ? "SOLD_OUT" : "AVAILABLE";
+            steps.sending("get_menu");
+            await api.menus.updateItem(venueId, target.menuId, target.section.id, target.item.id, {
+              status,
             });
+            return { updated: true, item: target.item.name, status };
           }
-          const status = availability === "sold_out" ? "SOLD_OUT" : "AVAILABLE";
-          unsure = MENU_SAVE_UNSURE;
-          await api.menus.updateItem(venueId, target.menuId, target.section.id, target.item.id, {
-            status,
-          });
-          return { updated: true, item: target.item.name, status };
-        } catch (err) {
-          log.error({ err, venueId }, "set_menu_item_availability failed");
-          return writeFailure(err, { action: "change the menu", unsure });
-        }
-      },
+        ),
     }),
 
     update_menu_item: tool({
@@ -217,25 +210,26 @@ export function createMenuTools(
             message: "Give a new price, name or description.",
           }
         ),
-      execute: async ({ menu, item, section, price, name, description }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId }, "update_menu_item tool called");
-        let unsure: string | undefined;
-        try {
-          const target = await resolveTarget(api, venueId, menu, item, section);
-          if ("error" in target) return notExecuted(target);
-          unsure = MENU_SAVE_UNSURE;
-          await api.menus.updateItem(venueId, target.menuId, target.section.id, target.item.id, {
-            ...(price !== undefined ? { priceCents: priceToCents(price) } : {}),
-            ...(name !== undefined ? { name } : {}),
-            ...(description !== undefined ? { description } : {}),
-          });
-          return { updated: true, item: name ?? target.item.name };
-        } catch (err) {
-          log.error({ err, venueId }, "update_menu_item failed");
-          return writeFailure(err, { action: "change the menu", unsure });
-        }
-      },
+      execute: async ({ menu, item, section, price, name, description }) =>
+        runWrite(
+          {
+            action: "change the menu",
+            onError: (err) => log.error({ err, venueId }, "update_menu_item failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId }, "update_menu_item tool called");
+            const target = await resolveTarget(api, venueId, menu, item, section);
+            if ("error" in target) return target;
+            steps.sending("get_menu");
+            await api.menus.updateItem(venueId, target.menuId, target.section.id, target.item.id, {
+              ...(price !== undefined ? { priceCents: priceToCents(price) } : {}),
+              ...(name !== undefined ? { name } : {}),
+              ...(description !== undefined ? { description } : {}),
+            });
+            return { updated: true, item: name ?? target.item.name };
+          }
+        ),
     }),
   };
 }

@@ -151,7 +151,11 @@ describe("write tools the api-client would replay", () => {
       const result = await run("end_tonight_change", { change: "pause_online" });
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ error: unsure("list_tonight_changes"), unsure: true });
+      expect(result).toEqual({
+        error: unsure("list_tonight_changes"),
+        unsure: true,
+        outcome: "unsure",
+      });
     });
 
     it("reopen_closure doesn't turn a committed reopen into a refusal", async () => {
@@ -170,7 +174,7 @@ describe("write tools the api-client would replay", () => {
       });
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ error: unsure("list_closures"), unsure: true });
+      expect(result).toEqual({ error: unsure("list_closures"), unsure: true, outcome: "unsure" });
     });
   });
 

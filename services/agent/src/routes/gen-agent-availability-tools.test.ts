@@ -716,6 +716,7 @@ describe("availability chat tools", () => {
         error:
           "Couldn't confirm the change was saved. Check list_tonight_changes before trying again.",
         unsure: true,
+        outcome: "unsure",
       });
     });
 
@@ -789,6 +790,7 @@ describe("availability chat tools", () => {
         error:
           "Couldn't confirm the change was saved. Check list_tonight_changes before trying again.",
         unsure: true,
+        outcome: "unsure",
       });
     });
 
