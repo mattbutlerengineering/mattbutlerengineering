@@ -76,9 +76,9 @@ describe("confirmation gate: releasing the single use (#8134)", () => {
     const first = await run(t);
     const second = await run(t);
 
-    expect(first).toEqual({ error: expect.stringContaining("not found") });
+    expect(first).toEqual({ outcome: "not-executed", error: expect.stringContaining("not found") });
     expect(first).not.toHaveProperty("notExecuted");
-    expect(second).toEqual({ table: { id: "t1", status: "DIRTY" } });
+    expect(second).toEqual({ table: { id: "t1", status: "DIRTY" }, outcome: "saved" });
     expect(api.tables.updateStatus).toHaveBeenCalledTimes(1);
   });
 
@@ -145,7 +145,11 @@ describe("confirmation gate: releasing the single use (#8134)", () => {
     const first = await run(t);
     const second = await run(t);
 
-    expect(first).toEqual({ refused: true, error: expect.stringContaining("Nothing was changed") });
+    expect(first).toEqual({
+      outcome: "refused",
+      refused: true,
+      error: expect.stringContaining("Nothing was changed"),
+    });
     expect(second).toEqual(ALREADY);
     expect(second.error).not.toMatch(/executed|Nothing was changed/);
     expect(api.tables.updateStatus).toHaveBeenCalledTimes(1);
@@ -159,7 +163,7 @@ describe("confirmation gate: releasing the single use (#8134)", () => {
     await run(t);
     const second = await run(t);
 
-    expect(second).toEqual({ table: { id: "t1", status: "DIRTY" } });
+    expect(second).toEqual({ outcome: "saved", table: { id: "t1", status: "DIRTY" } });
   });
 
   describe("two simultaneous calls in one run", () => {
@@ -196,7 +200,7 @@ describe("confirmation gate: releasing the single use (#8134)", () => {
       await vi.waitFor(() => expect(api.tables.updateStatus).toHaveBeenCalledTimes(1));
       finishWrite({ id: "t1", status: "DIRTY" });
 
-      expect(await first).toEqual({ table: { id: "t1", status: "DIRTY" } });
+      expect(await first).toEqual({ outcome: "saved", table: { id: "t1", status: "DIRTY" } });
       expect(await second).toEqual({
         error: ALREADY.error,
       });

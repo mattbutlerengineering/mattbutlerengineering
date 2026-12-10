@@ -33,7 +33,6 @@ import {
   NOT_EXECUTED,
   NO_VENUE,
   failureLog,
-  notExecuted,
   localDateTimeIn,
   localTimeIn,
   readFailure,
@@ -42,10 +41,10 @@ import {
   saveUnsure,
   todayIn,
   unsureFailure,
-  writeFailure,
   type ApiClient,
   type Refusal,
 } from "./gen-tool-support.js";
+import { runWrite } from "./gen-write-outcome.js";
 import type { RunOnce } from "./gen-confirmed-runs.js";
 
 export { todayIn } from "./gen-tool-support.js";
@@ -680,47 +679,52 @@ export function createAgentTools(
         tableId: z.string().describe("Table ID to reserve"),
         notes: z.string().optional().describe("Reservation notes"),
       }),
-      execute: async ({ guestName, date, startTime, endTime, partySize, tableId, notes }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId, date, startTime, partySize }, "create_reservation tool called");
-        let window: { start: string; end: string } | undefined;
-        if (endTime) {
-          window = reservationWindow(date, startTime, endTime, timeZone);
-        } else {
-          const start = localToInstant(date, startTime, timeZone);
-          if (start) {
-            try {
-              window = { start, end: await estimatedEnd(api, venueId, start, partySize) };
-            } catch (err) {
-              log.error(
-                { ...failureLog(err), venueId, date },
-                "create_reservation stay length failed"
-              );
-              return notExecuted({
-                error:
-                  "Couldn't read the venue's booking length, so nothing was booked. Try again, or give an end time.",
-              });
+      execute: async ({ guestName, date, startTime, endTime, partySize, tableId, notes }) =>
+        runWrite(
+          {
+            action: "create the reservation",
+            onError: (err) =>
+              log.error({ ...failureLog(err), venueId, date }, "create_reservation failed"),
+            describeSent: createFailureResult,
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId, date, startTime, partySize }, "create_reservation tool called");
+            let window: { start: string; end: string } | undefined;
+            if (endTime) {
+              window = reservationWindow(date, startTime, endTime, timeZone);
+            } else {
+              const start = localToInstant(date, startTime, timeZone);
+              if (start) {
+                try {
+                  window = { start, end: await estimatedEnd(api, venueId, start, partySize) };
+                } catch (err) {
+                  log.error(
+                    { ...failureLog(err), venueId, date },
+                    "create_reservation stay length failed"
+                  );
+                  return {
+                    error:
+                      "Couldn't read the venue's booking length, so nothing was booked. Try again, or give an end time.",
+                  };
+                }
+              }
             }
+            if (!window) return { error: UNREADABLE_TIME };
+            steps.sending("lookup_reservation");
+            const reservation = await api.reservations.create({
+              guestName,
+              date,
+              startTime: window.start,
+              endTime: window.end,
+              partySize,
+              tableId,
+              venueId,
+              ...(notes ? { notes } : {}),
+            });
+            return { reservation };
           }
-        }
-        if (!window) return notExecuted({ error: UNREADABLE_TIME });
-        try {
-          const reservation = await api.reservations.create({
-            guestName,
-            date,
-            startTime: window.start,
-            endTime: window.end,
-            partySize,
-            tableId,
-            venueId,
-            ...(notes ? { notes } : {}),
-          });
-          return { reservation };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId, date }, "create_reservation failed");
-          return createFailureResult(err);
-        }
-      },
+        ),
     }),
 
     modify_reservation: tool({
@@ -735,30 +739,35 @@ export function createAgentTools(
         tableId: z.string().optional().describe("New table ID"),
         notes: z.string().optional().describe("Updated notes"),
       }),
-      execute: async ({ reservationId, ...updates }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        // Field names only: notes are free text, and can say anything about a guest.
-        log.info({ reservationId, fields: Object.keys(updates) }, "modify_reservation tool called");
-        let unsure: string | undefined;
-        try {
-          const found = await venueReservation(api, venueId, reservationId);
-          if ("error" in found) return notExecuted(found);
-          const changes = reservationChanges(
-            found.reservation,
-            updates,
-            timeZone,
-            reservationWindow,
-            UNREADABLE_TIME
-          );
-          if ("error" in changes) return notExecuted(changes);
-          unsure = saveUnsure("lookup_reservation");
-          const reservation = await api.reservations.update(reservationId, changes.update);
-          return { reservation };
-        } catch (err) {
-          log.error({ ...failureLog(err), reservationId }, "modify_reservation failed");
-          return writeFailure(err, { action: "modify the reservation", unsure });
-        }
-      },
+      execute: async ({ reservationId, ...updates }) =>
+        runWrite(
+          {
+            action: "modify the reservation",
+            onError: (err) =>
+              log.error({ ...failureLog(err), reservationId }, "modify_reservation failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            // Field names only: notes are free text, and can say anything about a guest.
+            log.info(
+              { reservationId, fields: Object.keys(updates) },
+              "modify_reservation tool called"
+            );
+            const found = await venueReservation(api, venueId, reservationId);
+            if ("error" in found) return found;
+            const changes = reservationChanges(
+              found.reservation,
+              updates,
+              timeZone,
+              reservationWindow,
+              UNREADABLE_TIME
+            );
+            if ("error" in changes) return changes;
+            steps.sending("lookup_reservation");
+            const reservation = await api.reservations.update(reservationId, changes.update);
+            return { reservation };
+          }
+        ),
     }),
 
     seat_walk_in: tool({
@@ -772,31 +781,31 @@ export function createAgentTools(
           .describe("Specific table to seat at (auto-assigns if omitted)"),
         guestName: z.string().optional().describe("Guest name if provided"),
       }),
-      execute: async ({ partySize, tableId, guestName }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId, partySize, tableId }, "seat_walk_in tool called");
-        try {
-          if (!tableId) {
-            return notExecuted({
-              error: "A table must be specified for walk-ins. Check available tables first.",
-            });
-          }
-          const reservation = await api.reservations.walkIn({
-            venueId,
-            partySize,
-            tableId,
-            ...(guestName ? { guestName } : {}),
-          });
-          return { reservation };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId, partySize }, "seat_walk_in failed");
-          // The write is the tool's first call, so any failure may have saved.
-          return writeFailure(err, {
+      execute: async ({ partySize, tableId, guestName }) =>
+        runWrite(
+          {
             action: "seat the walk-in",
-            unsure: saveUnsure("get_table_status"),
-          });
-        }
-      },
+            onError: (err) =>
+              log.error({ ...failureLog(err), venueId, partySize }, "seat_walk_in failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId, partySize, tableId }, "seat_walk_in tool called");
+            if (!tableId) {
+              return {
+                error: "A table must be specified for walk-ins. Check available tables first.",
+              };
+            }
+            steps.sending("get_table_status");
+            const reservation = await api.reservations.walkIn({
+              venueId,
+              partySize,
+              tableId,
+              ...(guestName ? { guestName } : {}),
+            });
+            return { reservation };
+          }
+        ),
     }),
 
     update_table_status: tool({
@@ -806,23 +815,24 @@ export function createAgentTools(
         table: z.string().describe("The table's name or number, as staff call it"),
         status: z.enum(["AVAILABLE", "OCCUPIED", "DIRTY", "READY"]).describe("New table status"),
       }),
-      execute: async ({ table: tableRef, status: newStatus }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId, tableRef, newStatus }, "update_table_status tool called");
-        let unsure: string | undefined;
-        try {
-          const tablesResult = await api.tables.list({ venueId, limit: TABLES_LIMIT });
-          const resolved = resolveTable(tablesResult.data, tableRef);
-          if ("error" in resolved) return notExecuted(resolved);
-          const { table } = resolved;
-          unsure = saveUnsure("get_table_status");
-          const updated = await api.tables.updateStatus(table.id, newStatus);
-          return { table: updated };
-        } catch (err) {
-          log.error({ err, venueId, tableRef }, "update_table_status failed");
-          return writeFailure(err, { action: "update the table status", unsure });
-        }
-      },
+      execute: async ({ table: tableRef, status: newStatus }) =>
+        runWrite(
+          {
+            action: "update the table status",
+            onError: (err) => log.error({ err, venueId, tableRef }, "update_table_status failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId, tableRef, newStatus }, "update_table_status tool called");
+            const tablesResult = await api.tables.list({ venueId, limit: TABLES_LIMIT });
+            const resolved = resolveTable(tablesResult.data, tableRef);
+            if ("error" in resolved) return resolved;
+            const { table } = resolved;
+            steps.sending("get_table_status");
+            const updated = await api.tables.updateStatus(table.id, newStatus);
+            return { table: updated };
+          }
+        ),
     }),
 
     ...createAvailabilityTools(log, api, { venueId, timeZone }),

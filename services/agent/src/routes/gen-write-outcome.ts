@@ -1,4 +1,10 @@
-import { notExecuted, saveUnsure, writeFailure, type SavedSteps } from "./gen-tool-support.js";
+import {
+  notExecuted,
+  refusalOf,
+  saveUnsure,
+  writeFailure,
+  type SavedSteps,
+} from "./gen-tool-support.js";
 
 /**
  * One helper that runs a write tool's reads and writes and types what happened
@@ -33,6 +39,11 @@ export interface WriteSpec {
   /** What the tool is doing, as a verb phrase: "seat the party". */
   readonly action: string;
   readonly onError: (err: unknown) => void;
+  /**
+   * The tool's own wording for a write that threw once sent, replacing `writeFailure`'s.
+   * Return it from here, not from `write`: a returned result is typed `saved`.
+   */
+  readonly describeSent?: (err: unknown) => { readonly error: string; readonly unsure?: true };
 }
 
 /**
@@ -40,7 +51,7 @@ export interface WriteSpec {
  * `not-executed`, else `saved`; a thrown error becomes the model-facing failure.
  */
 export async function runWrite<T extends object>(
-  { action, onError }: WriteSpec,
+  { action, onError, describeSent }: WriteSpec,
   write: (steps: WriteSteps) => Promise<T>
 ) {
   let unsure: string | undefined;
@@ -64,6 +75,10 @@ export async function runWrite<T extends object>(
       : notExecuted({ ...result, outcome: "not-executed" as const });
   } catch (err) {
     onError(err);
+    if (sent && describeSent) {
+      const outcome: WriteOutcome = refusalOf(err) ? "refused" : "unsure";
+      return { ...describeSent(err), outcome };
+    }
     const failure = writeFailure(err, { action, unsure, saved, savedSteps });
     return { ...failure, outcome: failedOutcome(failure) };
   }

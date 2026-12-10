@@ -120,6 +120,43 @@ describe("runWrite", () => {
     });
   });
 
+  describe("a tool's own wording for a sent write that threw", () => {
+    const describeSent = () => ({ error: "Failed to create reservation: bad body" });
+
+    function runWorded(write: (steps: WriteSteps) => Promise<object>) {
+      return runWrite({ action: "book", onError: vi.fn(), describeSent }, write);
+    }
+
+    const sendThenThrow = (failure: unknown) => async (steps: WriteSteps) => {
+      steps.sending("lookup_reservation");
+      throw failure;
+    };
+
+    it("types a server refusal as refused, never saved, and keeps the wording", async () => {
+      const result = await runWorded(sendThenThrow(problem(400)));
+
+      expect(result).toEqual({ ...describeSent(), outcome: "refused" });
+    });
+
+    it("types a write the server never answered as unsure", async () => {
+      const result = await runWorded(sendThenThrow(timedOut()));
+
+      expect(result).toEqual({ ...describeSent(), outcome: "unsure" });
+    });
+
+    it("is not used when nothing was sent", async () => {
+      const result = await runWorded(async () => {
+        throw timedOut();
+      });
+
+      expect(result).toMatchObject({
+        outcome: "not-executed",
+        [NOT_EXECUTED]: true,
+        error: expect.stringContaining("Couldn't book right now."),
+      });
+    });
+  });
+
   it("hands the thrown error to onError", async () => {
     const onError = vi.fn();
     const failure = timedOut();
