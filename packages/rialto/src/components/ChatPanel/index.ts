@@ -13,4 +13,4 @@ export type {
   PendingAction,
   UseChatStreamReturn,
 } from "./useChatStream.js";
-export type { ChatFeedback, DomainContext, DomainContextSchema } from "./types.js";
+export type { DomainContext, DomainContextSchema } from "./types.js";

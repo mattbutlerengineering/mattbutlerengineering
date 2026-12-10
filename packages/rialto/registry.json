@@ -1042,13 +1042,6 @@
       "slots": []
     },
     {
-      "name": "ChatFeedback",
-      "description": "A thumbs up or down on one reply, named by the server's trace id for that turn.",
-      "importPath": "@mattbutlerengineering/rialto",
-      "props": [],
-      "slots": []
-    },
-    {
       "name": "ChatMessage",
       "description": "One turn of a `ChatPanel` conversation, from the user or the assistant.",
       "importPath": "@mattbutlerengineering/rialto",
