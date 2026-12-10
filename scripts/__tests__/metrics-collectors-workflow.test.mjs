@@ -90,7 +90,8 @@ describe("metrics-collectors workflow persists what it collected", () => {
 
   it("pushes to metrics-data after the self-checks, and opens no PR", () => {
     const pushAt = at(/node scripts\/metrics-data\.mjs push -m /);
-    expect(pushAt).toBe(job.steps.length - 1);
+    // The last step re-raises a Search Console failure after the push (#11740).
+    expect(pushAt).toBe(job.steps.length - 2);
     expect(pushAt).toBeGreaterThan(at(/node scripts\/metrics-freshness\.mjs/));
     expect(WORKFLOW).not.toMatch(/peter-evans\/create-pull-request/);
     expect(WORKFLOW).not.toMatch(/gh workflow run ci\.yml/);
@@ -136,6 +137,8 @@ describe("metrics-collectors workflow self-check is not decorative", () => {
       "Collect queueEfficiency sensor row",
       "Collect AI issue feedback",
       "Collect SDLC speed sensor row",
+      // Re-raised by the last step so the run still ends red (#11740).
+      "Collect Search Console performance",
     ];
     const swallowing = getJob(loadWorkflow(WORKFLOW_PATH), "collect")
       .steps.filter((s) => s["continue-on-error"] === true)
@@ -284,5 +287,20 @@ describe("metrics-collectors workflow runs the credential-blocked collectors (#6
     expect(workflow.permissions.contents).toBe("write");
     // No PR, so no CI dispatch: actions:write is no longer needed.
     expect(workflow.permissions.actions).toBeUndefined();
+  });
+});
+
+describe("metrics-collectors workflow isolates a Search Console failure (#11740)", () => {
+  const job = getJob(loadWorkflow(WORKFLOW_PATH), "collect");
+  const idx = (name) => job.steps.findIndex((s) => s.name === name);
+
+  it("lets the other metrics be checked and pushed, then fails the run", () => {
+    const gsc = getStep(job, "Collect Search Console performance");
+    expect(gsc.id).toBe("gsc");
+    expect(gsc["continue-on-error"]).toBe(true);
+    const last = job.steps[job.steps.length - 1];
+    expect(job.steps.length - 1).toBeGreaterThan(idx("Push metrics to metrics-data"));
+    expect(last.if).toMatch(/steps\.gsc\.outcome\s*==\s*'failure'/);
+    expect(last.run).toMatch(/exit 1/);
   });
 });

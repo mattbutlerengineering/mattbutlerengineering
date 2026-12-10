@@ -192,7 +192,12 @@ jobs:
         run: node scripts/collect-ai-issue-feedback.mjs
 
       # Skips (exit 0, writes nothing) until the Owner sets the secret (#11321).
+      # continue-on-error so one failing collector (a 403, #11740) cannot skip
+      # the self-checks and the push below and lose the whole run's rows; the
+      # last step re-raises it so the run still ends red.
       - name: Collect Search Console performance
+        id: gsc
+        continue-on-error: true
         env:
           GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
         run: node scripts/collect-search-console.mjs
@@ -382,3 +387,9 @@ jobs:
           GIT_COMMITTER_NAME: "github-actions[bot]"
           GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
         run: 'node scripts/metrics-data.mjs push -m "chore(metrics): metrics collectors"'
+
+      - name: Fail the run when Search Console collection failed
+        if: steps.gsc.outcome == 'failure'
+        run: |
+          echo "::error::Search Console collection failed; the other metrics were pushed (#11740)"
+          exit 1
