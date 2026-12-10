@@ -22,24 +22,46 @@ import { AUTOMATION_MARKER } from "./lib/automation-marker.mjs";
 const hasLabel = (issue, name) =>
   (issue.labels ?? []).some((l) => (typeof l === "string" ? l : l.name) === name);
 
-/** True if `body` has a GitHub closing keyword followed by `#<number>`. */
-export function closesIssue(body, number) {
-  if (!body) return false;
-  const re = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)\b/gi;
-  for (const m of body.matchAll(re)) {
-    if (Number(m[1]) === number) return true;
-  }
-  return false;
+const REF = String.raw`(?:(?:https?://github\.com/)?([\w.-]+/[\w.-]+)(?:#|/issues/)|#)(\d+)\b`;
+
+/** True if `ref` (match groups repo, number) points at issue `number` in `repo` (any repo when unset). */
+const sameIssue = (m, number, repo) =>
+  Number(m[2]) === number && (!m[1] || !repo || m[1].toLowerCase() === repo.toLowerCase());
+
+/**
+ * True if `text` has a GitHub closing keyword followed by `#N`, `owner/repo#N` or an issue URL.
+ * `repo` ("owner/name") limits qualified references to that repository.
+ */
+export function closesIssue(text, number, repo) {
+  if (!text) return false;
+  const re = new RegExp(
+    String.raw`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+${REF}`,
+    "gi"
+  );
+  return [...text.matchAll(re)].some((m) => sameIssue(m, number, repo));
 }
 
-export function decideStaleInProgress({ issue, prs, now, staleMs }) {
+/** True if `text` references the issue at all (`Part of #N`, `Refs owner/repo#N`, URL...). */
+export function mentionsIssue(text, number, repo) {
+  if (!text) return false;
+  return [...text.matchAll(new RegExp(REF, "gi"))].some((m) => sameIssue(m, number, repo));
+}
+
+export function decideStaleInProgress({ issue, prs, now, staleMs, repo }) {
   if (now - new Date(issue.updatedAt).getTime() < staleMs) {
     return { action: "skip", reason: "active" };
   }
   if (hasLabel(issue, "tracking")) return { action: "skip", reason: "tracking" };
   if (prs == null) return { action: "skip", reason: "pr-lookup-failed" };
-  const pr = prs.find((p) => closesIssue(p.body, issue.number));
-  if (pr) return { action: "has-pr", reason: `open PR #${pr.number}` };
+  const text = (p) => `${p.title ?? ""}\n${p.body ?? ""}`;
+  const closing = prs.find((p) => closesIssue(text(p), issue.number, repo));
+  if (closing) return { action: "has-pr", reason: `open PR #${closing.number}` };
+  // A mention-only PR does not close the issue, but one still being driven means a worker is on it.
+  const driven = prs.find(
+    (p) =>
+      mentionsIssue(text(p), issue.number, repo) && now - new Date(p.updatedAt).getTime() < staleMs
+  );
+  if (driven) return { action: "skip", reason: `PR #${driven.number} mentions it and is recent` };
   return { action: "ready", reason: "no open closing PR" };
 }
 
@@ -51,6 +73,7 @@ export async function runStaleInProgress({
   now,
   staleMs,
   dryRun,
+  repo,
 }) {
   let prs;
   try {
@@ -58,9 +81,9 @@ export async function runStaleInProgress({
   } catch {
     prs = null;
   }
-  const result = { ready: 0, hasPr: 0 };
+  const result = { ready: 0, hasPr: 0, lookupFailed: prs == null };
   for (const issue of issues) {
-    const d = decideStaleInProgress({ issue, prs, now, staleMs });
+    const d = decideStaleInProgress({ issue, prs, now, staleMs, repo });
     log(`  #${issue.number} ${d.action} (${d.reason})`);
     if (dryRun) continue;
     if (d.action === "ready") {
@@ -117,8 +140,13 @@ async function main() {
     now: Date.now(),
     staleMs,
     dryRun,
+    repo,
   });
   log(`\nDone. ${res.ready} -> ready, ${res.hasPr} -> has-pr${dryRun ? " (dry run)" : ""}.`);
+  if (res.lookupFailed) {
+    log("PR lookup failed; no labels changed.");
+    process.exitCode = 1;
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

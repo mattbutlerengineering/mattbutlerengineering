@@ -40,6 +40,25 @@ describe("decideStaleInProgress", () => {
   it("PR that only mentions the issue does not count", () => {
     expect(d(issue(), [pr({ body: "related to #7" })]).action).toBe("ready");
   });
+  it("recent mention-only PR (Part of / Refs) protects the issue", () => {
+    expect(d(issue(), [pr({ body: "Part of #7", updatedAt: at(H) })])).toEqual({
+      action: "skip",
+      reason: "PR #70 mentions it and is recent",
+    });
+  });
+  it("qualified and URL closing forms count", () => {
+    const x = (body) =>
+      decideStaleInProgress({
+        issue: issue(),
+        prs: [pr({ body })],
+        now: NOW,
+        staleMs: STALE_MS,
+        repo: "o/r",
+      }).action;
+    expect(x("Closes o/r#7")).toBe("has-pr");
+    expect(x("Fixes https://github.com/o/r/issues/7")).toBe("has-pr");
+    expect(x("Closes other/repo#7")).toBe("ready");
+  });
   it("tracking issue is never moved to ready", () => {
     expect(d(issue({ labels: [{ name: "in-progress" }, { name: "tracking" }] }), []).action).toBe(
       "skip"
@@ -68,7 +87,7 @@ describe("runStaleInProgress", () => {
     });
     expect(toReady).toHaveBeenCalledWith(1);
     expect(toHasPr).toHaveBeenCalledWith(2);
-    expect(res).toEqual({ ready: 1, hasPr: 1 });
+    expect(res).toEqual({ ready: 1, hasPr: 1, lookupFailed: false });
   });
   it("PR lookup throwing changes nothing", async () => {
     const toReady = vi.fn();
@@ -86,6 +105,20 @@ describe("runStaleInProgress", () => {
     });
     expect(toReady).not.toHaveBeenCalled();
     expect(toHasPr).not.toHaveBeenCalled();
+  });
+  it("reports lookupFailed so the job can fail", async () => {
+    const res = await runStaleInProgress({
+      issues: [issue()],
+      listOpenPrs: async () => {
+        throw new Error("boom");
+      },
+      toReady: vi.fn(),
+      toHasPr: vi.fn(),
+      now: NOW,
+      staleMs: STALE_MS,
+      dryRun: false,
+    });
+    expect(res.lookupFailed).toBe(true);
   });
   it("dry run changes nothing", async () => {
     const toReady = vi.fn();
