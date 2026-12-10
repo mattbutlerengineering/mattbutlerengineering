@@ -1042,6 +1042,13 @@
       "slots": []
     },
     {
+      "name": "ChatFeedback",
+      "description": "A thumbs up or down on one reply, named by the server's trace id for that turn.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "ChatMessage",
       "description": "One turn of a `ChatPanel` conversation, from the user or the assistant.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -1146,6 +1153,12 @@
           "type": "string | undefined",
           "required": false,
           "description": "Keeps the conversation for the life of the tab and shares it with any other\nChatPanel using the same key. Give the panel this as its React `key` too, so\na new key starts from that key's conversation."
+        },
+        {
+          "name": "onFeedback",
+          "type": "((feedback: ChatFeedback) => Promise<void>) | undefined",
+          "required": false,
+          "description": "Saves a thumbs up or down on a reply. Given this, each settled reply that\ncarries a trace id gets a rating control. Reject to say it was not saved."
         }
       ],
       "slots": [],

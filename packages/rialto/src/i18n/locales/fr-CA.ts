@@ -95,6 +95,13 @@ export const frCA: RialtoMessages = {
   chatHeldElsewhere: "Un autre clavardage enregistre un changement. Attendez la fin.",
   chatQueued: "Sera envoyé à la fin de la réponse",
   chatSuggestions: "Questions suggérées",
+  chatRateReply: "Évaluer cette réponse",
+  chatGoodReply: "Bonne réponse",
+  chatBadReply: "Mauvaise réponse",
+  chatFeedbackComment: "Qu’est-ce qui n’allait pas ? (facultatif)",
+  chatFeedbackSend: "Envoyer le commentaire",
+  chatFeedbackSent: "Commentaire envoyé",
+  chatFeedbackFailed: "Votre évaluation n’a pas été enregistrée. Réessayez.",
   actionCancelled: "Annulé. Rien n’a été modifié.",
   actionWontResend:
     "Cette carte ne l’enverra pas de nouveau. Pour réessayer, redemandez le changement.",

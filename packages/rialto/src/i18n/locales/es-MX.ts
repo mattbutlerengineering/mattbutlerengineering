@@ -98,6 +98,13 @@ export const esMX: RialtoMessages = {
   chatHeldElsewhere: "Otra conversación está guardando un cambio. Espera a que termine.",
   chatQueued: "Se envía cuando termine la respuesta",
   chatSuggestions: "Preguntas sugeridas",
+  chatRateReply: "Califica esta respuesta",
+  chatGoodReply: "Buena respuesta",
+  chatBadReply: "Mala respuesta",
+  chatFeedbackComment: "¿Qué salió mal? (opcional)",
+  chatFeedbackSend: "Enviar comentario",
+  chatFeedbackSent: "Comentario enviado",
+  chatFeedbackFailed: "No se guardó tu calificación. Inténtalo de nuevo.",
   actionCancelled: "Cancelado. No se cambió nada.",
   actionWontResend:
     "Esta tarjeta no lo enviará de nuevo. Para reintentar, vuelve a pedir el cambio.",

@@ -13,9 +13,11 @@ import {
 import { MessageMarkdown } from "./MessageMarkdown.js";
 import { ProposalCard } from "./ProposalCard.js";
 import { ResourceCard } from "./ResourceCard.js";
+import { ReplyFeedback } from "./ReplyFeedback.js";
+import { useReplyFeedback } from "./useReplyFeedback.js";
 import { Drawer } from "../Drawer/Drawer.js";
 import { useChatStream, type ChatStreamFn } from "./useChatStream.js";
-import type { DomainContext } from "./types.js";
+import type { ChatFeedback, DomainContext } from "./types.js";
 import type { ChatMessageElement, PendingAction } from "./useChatStream.js";
 import { sanitizeElementProps } from "./sanitize.js";
 import { noteText } from "./noteText.js";
@@ -165,6 +167,11 @@ export interface ChatPanelProps {
    * a new key starts from that key's conversation.
    */
   storageKey?: string;
+  /**
+   * Saves a thumbs up or down on a reply. Given this, each settled reply that
+   * carries a trace id gets a rating control. Reject to say it was not saved.
+   */
+  onFeedback?: (feedback: ChatFeedback) => Promise<void>;
 }
 
 export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function ChatPanel(
@@ -184,6 +191,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     resourceIcon,
     describeTool = describeRawTool,
     storageKey,
+    onFeedback,
   },
   ref
 ) {
@@ -225,6 +233,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   const [proposalEdits, setProposalEdits] = useState<
     Readonly<Record<string, Readonly<Record<string, unknown>>>>
   >({});
+  const feedback = useReplyFeedback(onFeedback);
   const messagesRef = useRef<HTMLDivElement>(null);
   const savingId = useId();
   const elsewhereId = useId();
@@ -427,6 +436,18 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                   />
                 </div>
               ))}
+            {/* The reply still being written is not rated yet. */}
+            {onFeedback && msg.traceId && !(isStreaming && i === messages.length - 1) && (
+              <ReplyFeedback
+                state={feedback.states[msg.traceId] ?? {}}
+                onVote={(rating) => feedback.vote(msg.traceId!, rating)}
+                onDraftChange={(draft) => feedback.update(msg.traceId!, { draft })}
+                onSendComment={() => {
+                  focusComposer();
+                  feedback.sendComment(msg.traceId!);
+                }}
+              />
+            )}
           </Fragment>
         ))}
         {proposals.map(({ action, formError, wontResend }) => (

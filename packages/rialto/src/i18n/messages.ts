@@ -247,6 +247,20 @@ export interface RialtoMessages {
   readonly chatQueued: string;
   /** ChatPanel accessible name for the starter-suggestion group. */
   readonly chatSuggestions: string;
+  /** ChatPanel accessible name for the thumbs under a reply. */
+  readonly chatRateReply: string;
+  /** ChatPanel thumbs up name. */
+  readonly chatGoodReply: string;
+  /** ChatPanel thumbs down name. */
+  readonly chatBadReply: string;
+  /** ChatPanel label of the comment box offered after a thumbs down. */
+  readonly chatFeedbackComment: string;
+  /** ChatPanel button that sends that comment. */
+  readonly chatFeedbackSend: string;
+  /** ChatPanel note once the comment has been sent. */
+  readonly chatFeedbackSent: string;
+  /** ChatPanel: a rating or comment did not save. */
+  readonly chatFeedbackFailed: string;
   /** ChatPanel note under a reply whose proposed action the user cancelled. */
   readonly actionCancelled: string;
   /** ChatPanel form error when a confirmed write was not reported as saved. */
@@ -433,6 +447,13 @@ export const enUS: RialtoMessages = {
   chatHeldElsewhere: "Another chat is saving a change. Wait for it to finish.",
   chatQueued: "Sends when the reply finishes",
   chatSuggestions: "Suggested questions",
+  chatRateReply: "Rate this answer",
+  chatGoodReply: "Good answer",
+  chatBadReply: "Bad answer",
+  chatFeedbackComment: "What went wrong? (optional)",
+  chatFeedbackSend: "Send comment",
+  chatFeedbackSent: "Comment sent",
+  chatFeedbackFailed: "Your rating was not saved. Try again.",
   actionCancelled: "Cancelled. Nothing was changed.",
   actionNotSaved: "Couldn’t confirm the save. Check before trying again.",
   actionWontResend: "This card won’t send it again. To retry, ask for the change again.",

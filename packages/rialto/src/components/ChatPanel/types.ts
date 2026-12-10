@@ -36,6 +36,14 @@ export interface ChatMessage {
   traceId?: string;
 }
 
+/** A thumbs up or down on one reply, named by the server's trace id for that turn. */
+export interface ChatFeedback {
+  traceId: string;
+  rating: "up" | "down";
+  /** Optional words with a thumbs down. */
+  comment?: string;
+}
+
 /**
  * Wire shape of one field of a proposal. Mirrors `FieldDescriptor` in @mbe/types;
  * rialto may not import @mbe/* (lib-external.test.ts), so the shape is restated here.
