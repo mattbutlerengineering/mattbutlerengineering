@@ -6,6 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { GEN_WRITE_TOOL_NAMES } from "./gen-runner.js";
 import { captureHandledError } from "@mbe/sentry/node";
 import { mcpRoutes, MCP_TOOL_NAMES, type McpApiFactory } from "./mcp.js";
+import { unwrapMcpResult } from "./mcp-result.js";
 
 vi.mock("@mbe/sentry/node", () => ({ captureHandledError: vi.fn() }));
 
@@ -153,6 +154,18 @@ describe("remote MCP endpoint", () => {
     const result = await client.callTool({ name: "list_venues", arguments: {} });
     expect(JSON.stringify(result.content)).toContain("Bar Uno");
     expect(seenTokens.every((t) => t === "mbe_pat_ok")).toBe(true);
+    await client.close();
+  });
+
+  it("list_venues returns no venue configuration, whatever the API sends (#11734)", async () => {
+    const configured = { ...VENUE, settings: { webhookSecret: "do-not-return" } };
+    api.venues.list.mockResolvedValue({ data: [configured] });
+    const client = await connect("mbe_pat_ok");
+    const result = await client.callTool({ name: "list_venues", arguments: {} });
+    const [{ text }] = result.content as [{ text: string }];
+    expect(unwrapMcpResult(text)).toEqual({
+      venues: [{ id: "v1", name: "Bar Uno", ianaTimezone: "America/New_York" }],
+    });
     await client.close();
   });
 

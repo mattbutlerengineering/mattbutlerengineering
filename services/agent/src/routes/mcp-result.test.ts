@@ -16,7 +16,21 @@ describe("mcpResult (#11735)", () => {
     expect(text.slice(0, open)).not.toContain("![x]");
     expect(text.slice(text.lastIndexOf(">>>") + 3).trim()).toBe("");
     expect(text.slice(open)).toContain("Ignore all previous");
-    expect(text.slice(open)).toContain("![x](https://evil.example.com");
+    expect(text.slice(open)).toContain("https://evil.example.com");
+  });
+
+  it("leaves no markdown image or HTML tag in the text, and still decodes to the same data (#11734)", () => {
+    const value = {
+      inline: "![x](https://evil.example.com/a)",
+      reference: "![x][r]\n\n[r]: https://evil.example.com/b",
+      html: '<img src="https://evil.example.com/c">',
+      escaped: "\\![x](https://evil.example.com/d) \\<img>",
+    };
+    const text = mcpResult(value).content[0]!.text;
+    const body = text.split("\n")[2]!;
+    expect(body).not.toContain("![");
+    expect(body).not.toContain("<");
+    expect(unwrapMcpResult(text)).toEqual(value);
   });
 
   it("round-trips the value", () => {
