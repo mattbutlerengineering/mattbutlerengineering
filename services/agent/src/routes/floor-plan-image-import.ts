@@ -24,7 +24,7 @@ export const IMPORT_MAX_BYTES = 10 * 1024 * 1024;
 /** Per-import dollar cap ($0.10) in micro-USD; an import that costs more is dropped. */
 export const IMPORT_MAX_COST_MICRO_USD = 100_000;
 /** Output cap sent to the vision client; bounds the worst case far below the dollar cap. */
-const IMPORT_MAX_OUTPUT_TOKENS = 2_048;
+export const IMPORT_MAX_OUTPUT_TOKENS = 2_048;
 const COST_LABEL = "floor-plan image import cost log";
 
 export const VisionTablesSchema = z.object({
@@ -77,7 +77,8 @@ const fail = (code: ImportFailureCode, message: string): ImportResult => ({
   message,
 });
 
-function checkImage(bytes: Uint8Array, mediaType: string): ImportResult | undefined {
+/** The refusals that need no model or network: type, size and signature. */
+export function checkImage(bytes: Uint8Array, mediaType: string): ImportResult | undefined {
   if (!(IMPORT_MEDIA_TYPES as readonly string[]).includes(mediaType)) {
     return fail("unsupported_type", "Upload a PNG, JPEG or WebP image of the room.");
   }

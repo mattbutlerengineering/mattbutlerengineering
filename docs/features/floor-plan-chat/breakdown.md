@@ -88,6 +88,15 @@ Nothing demonstrable ships here. The Owner settled partial apply, scope, the sea
 - DEFERRED: **Run the 10-image spike (kill test)** — throwaway script outside the production routes, 10 real floor plan images, on the configured model (`claude-haiku-5-5`); measure cost per image and the number reaching an approved bookable plan in under 5 minutes with at most 20 percent of tables fixed by hand. (tracker: #10620)
   - Accept: results table (image, tables found, tables fixed, minutes, cost) recorded in Notes; 7 or more passing continues the milestone; fewer than 7 stops it and returns to the Owner (decision gate: no switch to a pricier model without the Owner's answer); observed cost per image compared with the $0.10 cap
   - Blocked by: —
+  - Run (harness from #11669, which replaces the throwaway script): from `services/agent`, with the images in a directory outside the repo and none committed:
+
+    ```bash
+    RUN_FLOOR_PLAN_SPIKE=1 FLOOR_PLAN_SPIKE_DIR=/abs/path/to/images ANTHROPIC_API_KEY=... \
+      pnpm exec vitest run src/routes/floor-plan-image-spike.live.test.ts
+    ```
+
+    It prints one row per PNG, JPEG or WebP file (tables found, cost, whether the cost is over $0.10). Fill in "Tables fixed by hand" and "Minutes", then paste the table into Notes.
+
 - DEFERRED: **Add image input to the configured model call** — reuse the configured provider and model (`claude-haiku-5-5`, #6948) and its rates in `gen-stream.ts`; add an image part to the AI SDK call with a Zod structured output. (tracker: #10620)
   - Accept: a test fails first, then passes, showing the call carries an image part and the cost uses the existing `GEN_PRICING`; the spike confirms the model reads images
   - Blocked by: **Run the 10-image spike (kill test)**
