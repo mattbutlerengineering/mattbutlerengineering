@@ -761,6 +761,24 @@ describe("schedule drawers", () => {
         ).toEqual(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]);
       });
 
+      it("keeps the other services' own days when days are picked on one service before Starting", () => {
+        // Lunch Mon–Fri with Brunch Sat–Sun.
+        renderNew(
+          "new",
+          weekOf((i) => i !== 1),
+          "regular"
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
+        fireEvent.change(screen.getByLabelText("Starting"), { target: { value: "2026-11-02" } });
+        const brunch = screen.getByRole("group", { name: "Brunch runs on" });
+        expect(
+          within(brunch)
+            .getAllByRole("checkbox")
+            .filter((c) => (c as HTMLInputElement).checked)
+            .map((c) => c.closest("label")?.textContent)
+        ).toEqual(["Saturday", "Sunday"]);
+      });
+
       it("saves the followed days with the dates once Starting and Ending are set", async () => {
         renderNew("new", fixtureConfig(), "regular");
         fireEvent.change(screen.getByRole("textbox", { name: /Seasonal hours name/ }), {

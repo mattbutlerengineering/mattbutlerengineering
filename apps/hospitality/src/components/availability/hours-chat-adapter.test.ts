@@ -64,6 +64,14 @@ describe("hours chat adapter", () => {
     expect(await setup().validate(data)).toEqual({ kind: "applied", data });
   });
 
+  it("builds a second patch in the same reply on the first, before the form re-renders", () => {
+    const { adapter, onChange } = setup();
+    adapter.commit({ closes: "23:00" });
+    adapter.commit({ opens: "16:00" });
+    const last = onChange.mock.calls.at(-1)?.[0] as QuickSetupDraft;
+    expect(last.services[0]).toMatchObject({ opens: "16:00", closes: "23:00" });
+  });
+
   it("refuses an end before the start with the editor's own sentence", async () => {
     const out = await setup().validate({ startsOn: "2027-08-31", endsOn: "2027-06-01" });
     expect(out).toMatchObject({ kind: "rejected" });

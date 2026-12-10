@@ -77,10 +77,14 @@ function scheduleErrors(fields: Record<string, string>, b: HoursBindings): Recor
 
 export function createHoursChatAdapter(b: HoursBindings): FormChatAdapter {
   const ctx: HoursPatchContext = { t: b.t, newId: b.newId, weekdayName: b.weekdayName };
+  // The form re-renders only after a reply's patches have all landed, so a second patch builds on
+  // the first through this, not on `b.draft`. A new render builds a new adapter and drops it.
+  let committed: QuickSetupDraft | null = null;
+  const current = () => committed ?? b.draft;
   return {
     form: b.form,
     draftOf: () => ({
-      services: hoursDraftSummary(b.draft),
+      services: hoursDraftSummary(current()),
       ...(b.schedule
         ? {
             name: b.schedule.name,
@@ -97,7 +101,7 @@ export function createHoursChatAdapter(b: HoursBindings): FormChatAdapter {
           ? { days: b.t("formChat.hours.daysFixed") }
           : {};
       const week =
-        Object.keys(hours).length > 0 ? applyHoursServicePatch(b.draft, hours, ctx) : null;
+        Object.keys(hours).length > 0 ? applyHoursServicePatch(current(), hours, ctx) : null;
       const errors = {
         ...(week && !week.ok ? week.errors : {}),
         ...daysFixed,
@@ -110,8 +114,11 @@ export function createHoursChatAdapter(b: HoursBindings): FormChatAdapter {
     commit(data) {
       const { hours, schedule } = split(data);
       if (Object.keys(hours).length > 0) {
-        const week = applyHoursServicePatch(b.draft, hours, ctx);
-        if (week.ok) b.onChange(week.draft);
+        const week = applyHoursServicePatch(current(), hours, ctx);
+        if (week.ok) {
+          committed = week.draft;
+          b.onChange(week.draft);
+        }
       }
       if (!b.schedule) return;
       if (schedule.name !== undefined) b.schedule.setName(schedule.name);

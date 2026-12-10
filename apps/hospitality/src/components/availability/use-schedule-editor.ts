@@ -135,7 +135,13 @@ export function useScheduleEditor(props: ScheduleEditorInput) {
       if (chosen) setDaysTouched(true);
       setDraft(
         chosen
-          ? next
+          ? // A service the Manager did not give days keeps its own, which the shown draft hid.
+            {
+              ...next,
+              services: next.services.map((s) =>
+                s.days === null ? { ...s, days: ownDays(s.id) } : s
+              ),
+            }
           : {
               ...next,
               days: rawDraft.days,
