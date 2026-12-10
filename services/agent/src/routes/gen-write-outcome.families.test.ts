@@ -6,6 +6,7 @@ import { createBriefingTools } from "./gen-agent-briefing-tools.js";
 import { createClosureTools } from "./gen-agent-closure-tools.js";
 import { createFloorPlanTools } from "./gen-agent-floor-plan-tools.js";
 import { createGuestTools } from "./gen-agent-guest-tools.js";
+import { createMenuTools } from "./gen-agent-menu-tools.js";
 import { resultReportsFailure } from "./gen-runner.js";
 import { NOT_EXECUTED, type ApiClient } from "./gen-tool-support.js";
 
@@ -376,5 +377,53 @@ describe("guest tools", () => {
 
     expect(result).toMatchObject({ sent: false, outcome: "refused", [NOT_EXECUTED]: true });
     expect(resultReportsFailure(result)).toBe(true);
+  });
+});
+
+/** One write tool: how to call it, and the api method that is its write. */
+type WriteCase = readonly [name: string, input: object, method: string];
+
+/** A write tool's outcomes: it went through, was refused, or was never answered. */
+async function expectSentOutcomes(call: (write: unknown) => Promise<unknown>) {
+  expect(await call(resolves({}))).toMatchObject({ outcome: "saved" });
+  expect(await call(rejects(problem(409)))).toMatchObject({ outcome: "refused", refused: true });
+  const unanswered = await call(rejects(timedOut()));
+  expect(unanswered).toMatchObject({ outcome: "unsure", unsure: true });
+  expect(unanswered).not.toHaveProperty(NOT_EXECUTED);
+}
+
+const notExecutedResult = { outcome: "not-executed", [NOT_EXECUTED]: true };
+
+const menuSections = [
+  { id: "s1", name: "Mains", items: [{ id: "i1", name: "Soup", status: "AVAILABLE" }] },
+];
+const menuReads = {
+  list: resolves([{ id: "m1", name: "Dinner", slug: "dinner" }]),
+  getById: resolves({ name: "Dinner", sections: menuSections }),
+};
+
+describe("menu tools", () => {
+  const tools = (menus: object) =>
+    createMenuTools(log, asApi({ menus: { ...menuReads, ...menus } }), context);
+  const writes: readonly WriteCase[] = [
+    [
+      "set_menu_item_availability",
+      { menu: "Dinner", item: "Soup", availability: "sold_out" },
+      "updateItem",
+    ],
+    ["update_menu_item", { menu: "Dinner", item: "Soup", price: "9" }, "updateItem"],
+  ];
+
+  it.each(writes)("types %s as saved, refused or unsure", async (name, input, method) => {
+    await expectSentOutcomes((write) => run(tools({ [method]: write }), name, input));
+  });
+
+  it("types an unknown item and a failed read as not-executed", async () => {
+    const input = { menu: "Dinner", item: "Stew", price: "9" };
+
+    expect(await run(tools({}), "update_menu_item", input)).toMatchObject(notExecutedResult);
+    expect(
+      await run(tools({ list: rejects(timedOut()) }), "update_menu_item", input)
+    ).toMatchObject(notExecutedResult);
   });
 });
