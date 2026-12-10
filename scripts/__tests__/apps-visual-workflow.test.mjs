@@ -77,7 +77,7 @@ describe.each(APPS)("apps-visual.yml — %s", (app) => {
     const step = block.slice(idx, block.indexOf("      - name:", idx + 1));
     expect(step).toContain("if: github.event_name == 'pull_request'");
     expect(step).toContain(
-      "git fetch -q --no-tags --depth=50 origin main:refs/remotes/origin/main"
+      "git fetch -q --no-tags --depth=1000 origin main:refs/remotes/origin/main"
     );
     expect(step).toContain(
       `node scripts/visual-baselines.mjs fetch --suite ${app} --dir apps/${app}/e2e/screenshots`

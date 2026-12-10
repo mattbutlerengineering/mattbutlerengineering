@@ -7,8 +7,7 @@ import baseConfig from "./playwright.config";
  *
  * Collects only e2e/visual.spec.ts (the base config ignores it) and serves the
  * built dist with `vite preview`, so what is screenshotted is what ships.
- * Baselines are Linux-only, committed from the noise-floor workflow's
- * `visual-actuals-replica-a` artifact.
+ * Baselines are not tracked: see scripts/visual-baselines.mjs.
  *
  *   pnpm --dir apps/marketing exec vite build
  *   pnpm --dir apps/marketing exec playwright test --config playwright.visual.config.ts

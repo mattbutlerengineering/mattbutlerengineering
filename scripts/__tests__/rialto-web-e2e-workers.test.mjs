@@ -15,10 +15,7 @@ import { describe, expect, it } from "vitest";
  * config keep its `workers: 1` by construction: the CSP step (which shares
  * this job), the `visual` job (which compares screenshots pixel-for-pixel
  * against a main-derived baseline), and the noise-floor / ui-quality configs
- * that spread it. Editing the config would additionally trip
- * `check-visual-tolerance-change.mjs`, which treats
- * `apps/rialto-web/playwright.config.*` as a whole-file tolerance surface and
- * fails any PR touching it without baseline snapshot updates.
+ * that spread it.
  *
  * So the contract this file pins is: exactly one invocation carries the flag,
  * the other two carry none, and the config still declares one worker.

@@ -82,7 +82,6 @@ Run on cron schedules for ongoing health and compliance.
 | `post-deploy-check.yml`     | manual         | Verify deployment health                   |
 | `preview-teardown.yml`      | daily + manual | Sweep leaked `mbe-preview-*` Workers       |
 | `revert-watchdog.yml`       | push to main   | Watch for reverted commits                 |
-| `visual-baseline-regen.yml` | manual         | Regenerate visual baselines, open a PR     |
 
 ## Adding a New Workflow
 

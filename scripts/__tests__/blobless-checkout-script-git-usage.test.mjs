@@ -19,10 +19,8 @@
  *
  * **Why an exact allowlist and not a rule about flags.** The obvious rule —
  * "every `git diff` here must carry `--no-renames` or a pathspec" — is wrong
- * for this surface. `check-visual-tolerance-change.mjs` keeps rename detection
- * DELIBERATELY, because both of those forms move its gate's verdict in the
- * weakening direction (driven over real git in
- * `check-visual-tolerance-change.test.mjs`). What a blobless checkout actually
+ * for this surface: a gate can need rename detection on purpose, where either
+ * form would weaken its verdict. What a blobless checkout actually
  * demands is that every git call be one someone has priced, so this guard
  * pins the git usage of the whole surface to `EXPECTED_GIT_USAGE` and records
  * the reason beside each entry. A new call, a changed argument list, or a
@@ -101,21 +99,6 @@ const EXPECTED_GIT_USAGE = [
     file: "scripts/check-skill-sources.mjs",
     args: ["ls-files", "-z"],
     reason: "Reads the index. No blob, no history.",
-  },
-  {
-    file: "scripts/check-visual-tolerance-change.mjs",
-    args: ["diff", "--name-only", "origin/main...HEAD"],
-    reason:
-      "Keeps rename detection deliberately and so refetches a bounded set of blobs: both " +
-      "--no-renames and a pathspec move this gate's verdict (pinned next door). Bounded by the " +
-      "PR's own range, measured 0.003-0.324s over 5-40 commits, and fails closed.",
-  },
-  {
-    file: "scripts/check-visual-tolerance-change.mjs",
-    args: ["diff", "origin/main...HEAD", "--"],
-    reason:
-      "Pathspec-bounded content diff, reached only for a content candidate that is not already a " +
-      "whole-file match, so the refetch is a handful of named paths. Fails closed.",
   },
 ];
 
@@ -234,7 +217,6 @@ const MIN_SPAWN_SITES = {
   "scripts/check-dep-sync.mjs": 2,
   "scripts/check-ai-antipatterns.mjs": 1,
   "scripts/check-skill-sources.mjs": 1,
-  "scripts/check-visual-tolerance-change.mjs": 2,
   "scripts/check-destructive-migrations.js": 2,
 };
 
@@ -326,7 +308,6 @@ describe("git usage of the scripts a blobless job runs", () => {
     "scripts/check-doc-freshness.mjs",
     "scripts/check-skill-references.mjs",
     "scripts/check-skill-sources.mjs",
-    "scripts/check-visual-tolerance-change.mjs",
     "scripts/detect-instruction-rot.mjs",
     "scripts/discover-prisma-services.mjs",
     "scripts/lib/fitness-check.mjs",
@@ -409,7 +390,7 @@ describe("git usage of the scripts a blobless job runs", () => {
     // ...and it still does its job on the prose that made it necessary.
     expect(codeOnly("// will spawn (#10226, #10009).")).not.toContain("spawn (#10226");
     // An escaped `//` inside a regex literal is not a comment. This exact line
-    // lives in check-visual-tolerance-change.mjs and was being truncated at its
+    // once lived in a gate script and was being truncated at its
     // first `\//`.
     const regexLine = "const SNAPSHOT_DIR_PATTERNS = [/\\/screenshots\\//, /-snapshots\\//];";
     expect(codeOnly(regexLine)).toBe(regexLine);
@@ -463,8 +444,7 @@ describe("git usage of the scripts a blobless job runs", () => {
 
   it("no script in that surface reads a past revision with show/cat-file/blame/grep/archive/format-patch/log -p", () => {
     // Narrower than "reads no past revision's contents", and deliberately so:
-    // check-visual-tolerance-change's pathspec'd `git diff <range> -- <path>`
-    // DOES read a blob, by design and within its bounds. Naming the predicate
+    // a pathspec'd `git diff <range> -- <path>` DOES read a blob. Naming the predicate
     // rather than the aspiration is the point of this file.
     const offenders = [];
     for (const file of scannedScripts()) {

@@ -27,7 +27,7 @@ export default defineConfig({
       // scripts/visual-tolerance-rule.mjs over a real three-leg Linux capture,
       // identified by the provenance lines below. `threshold` is declared
       // explicitly because omitting it inherits Playwright's 0.2, at which a
-      // uniform 36/255 brightening of every pixel of every baseline reads as
+      // uniform 36/255 brightening of every pixel of an image reads as
       // "no difference"; that is the regression
       // scripts/__tests__/visual-defect-reproduction.test.mjs now holds
       // permanently. The budget sits over a measured run-to-run noise floor of
@@ -38,7 +38,7 @@ export default defineConfig({
       // reds when either value moves WITHOUT its provenance line moving too —
       // it catches an undocumented edit, not a wrong one. Updating both in
       // lockstep passes it by design. What actually binds behaviour is
-      // visual-defect-reproduction.test.mjs, which reds on all 49 baselines if
+      // visual-defect-reproduction.test.mjs, which reds if
       // `threshold` rises far enough to hide a 36/255 shift; a value in
       // 0 < t <= 0.1 would satisfy both guards, so a re-tune still needs a
       // fresh measurement rather than a judgement call.

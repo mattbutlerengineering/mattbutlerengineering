@@ -48,16 +48,9 @@ describe("ci.yml job consolidation (#10010)", () => {
 
   it("static-checks also hosts the repo checks as named steps (#10012)", () => {
     const job = getJob(CI, "static-checks");
-    for (const name of [
-      /Dependency/,
-      /instruction rot/,
-      /doc freshness/,
-      /antipattern/,
-      /visual/i,
-    ]) {
+    for (const name of [/Dependency/, /instruction rot/, /doc freshness/, /antipattern/]) {
       expect(getStep(job, name)).not.toBeNull();
     }
-    expect(getStep(job, /visual/i).if).toContain("pull_request");
   });
 
   it("build absorbs the migration checks and the PR-only dry run (#10012)", () => {

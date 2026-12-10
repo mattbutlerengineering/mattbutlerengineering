@@ -44,8 +44,7 @@
  * Why an exact argument list and not a rule about flags: the sibling guard
  * `blobless-checkout-script-git-usage.test.mjs` is scoped to `loadWorkflow("ci.yml")`,
  * so it does not see this script at all, and a rule like "every `git diff`
- * carries `--no-renames`" is wrong elsewhere in the repo
- * (`check-visual-tolerance-change.mjs` keeps rename detection deliberately).
+ * carries `--no-renames`" does not hold for every script.
  * What a blobless checkout demands is that every git call be one someone has
  * priced. This file prices the only one there is, and a second call, a changed
  * argument, or a spawn form this parser cannot read all turn it red rather

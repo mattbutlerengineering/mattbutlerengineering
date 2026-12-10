@@ -10,9 +10,8 @@ name: Apps Visual Regression
 #   - <app>-visual: e2e/visual.spec.ts only, named by FULL PATH (never a glob —
 #     #3955), through the app's playwright.visual.config.ts. The spec
 #     enumerates the coverage ledger's `page` rows, so a new route fails here
-#     with a missing snapshot. Baselines are Linux-CI-runner-specific,
-#     committed from visual-noise-floor.yml's `visual-actuals-replica-a`
-#     artifact (see .claude/rules/gotchas.md), never from macOS.
+#     with a missing snapshot. Baselines are captured on pushes to
+#     main and fetched on PRs (scripts/visual-baselines.mjs), never tracked.
 #   - publish-<app>-visual-diffs: pull requests only; one sticky comment per
 #     suite (`VISUAL_SUITE`), exactly as rialto-web-e2e.yml's publisher.
 #
@@ -225,12 +224,12 @@ jobs:
         run: pnpm --dir apps/marketing exec playwright install --with-deps chromium
       - name: Fetch the main-derived baseline
         # PRs compare against the screenshots main itself produced at the
-        # nearest ancestor (scripts/visual-baselines.mjs), not the tracked
-        # PNGs. With no published baseline in range, the tracked PNGs stay.
+        # nearest ancestor (scripts/visual-baselines.mjs). With no
+        # published baseline in range, this step fails.
         if: github.event_name == 'pull_request'
         run: |
           set -o pipefail
-          git fetch -q --no-tags --depth=50 origin main:refs/remotes/origin/main
+          git fetch -q --no-tags --depth=1000 origin main:refs/remotes/origin/main
           node scripts/visual-baselines.mjs fetch --suite marketing --dir apps/marketing/e2e/screenshots
       - name: Run visual regression tests
         # `github` first so the inline annotations stay; `json` feeds the
@@ -392,12 +391,12 @@ jobs:
         run: pnpm --dir apps/hospitality exec playwright install --with-deps chromium
       - name: Fetch the main-derived baseline
         # PRs compare against the screenshots main itself produced at the
-        # nearest ancestor (scripts/visual-baselines.mjs), not the tracked
-        # PNGs. With no published baseline in range, the tracked PNGs stay.
+        # nearest ancestor (scripts/visual-baselines.mjs). With no
+        # published baseline in range, this step fails.
         if: github.event_name == 'pull_request'
         run: |
           set -o pipefail
-          git fetch -q --no-tags --depth=50 origin main:refs/remotes/origin/main
+          git fetch -q --no-tags --depth=1000 origin main:refs/remotes/origin/main
           node scripts/visual-baselines.mjs fetch --suite hospitality --dir apps/hospitality/e2e/screenshots
       - name: Run visual regression tests
         # The `setup` project signs the E2E user in once (auth.setup.ts); the

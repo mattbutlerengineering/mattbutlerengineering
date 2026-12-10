@@ -29,11 +29,11 @@
  *
  * CLI:
  *   node scripts/visual-baselines.mjs publish --suite <s> --dir <d> --sha <sha>
- *   node scripts/visual-baselines.mjs fetch   --suite <s> --dir <d> [--base origin/main] [--depth 50]
+ *   node scripts/visual-baselines.mjs fetch   --suite <s> --dir <d> [--base origin/main] [--depth 1000]
  */
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,6 +56,13 @@ export {
   parseBaselineRefName,
   planBaselineSweep,
 };
+
+/**
+ * How far back along `main` a fetch looks. A suite publishes only when a push
+ * touches it, so this is far deeper than the `DEFAULT_DEPTH` refs retention
+ * keeps. Every workflow that runs `fetch` must fetch `main` at least this deep.
+ */
+export const LOOKUP_DEPTH = 1000;
 
 /** Baseline ref names from `git ls-remote` output, without the ref root. */
 export function parseLsRemote(output) {
@@ -107,9 +114,9 @@ export function publishBaseline({ dir, suite, sha, cwd, remote = "origin" }) {
 }
 
 /**
- * Overwrite `dir`'s PNGs with the nearest ancestor's baseline. Returns `null`
- * and leaves `dir` untouched when no ancestor within `depth` has one, so the
- * tracked PNGs stay in force during the migration.
+ * Plant the nearest ancestor's baseline into `dir`, creating it if needed.
+ * Throws when no ancestor within `depth` has one: there is nothing to compare
+ * against.
  */
 export function fetchBaseline({
   dir,
@@ -117,7 +124,7 @@ export function fetchBaseline({
   base = "origin/main",
   cwd,
   remote = "origin",
-  depth = DEFAULT_DEPTH,
+  depth = LOOKUP_DEPTH,
 }) {
   const ancestors = git(["rev-list", "--first-parent", "-n", String(depth), base], cwd)
     .split("\n")
@@ -126,7 +133,12 @@ export function fetchBaseline({
     git(["ls-remote", remote, `${REF_ROOT}/${BASELINE_PREFIX}/${suite}/*`], cwd)
   );
   const picked = pickBaseline({ suite, ancestors, refNames });
-  if (!picked) return null;
+  if (!picked) {
+    throw new Error(
+      `no published baseline for ${suite} within ${depth} commits of ${base}; ` +
+        `a push to main that runs the ${suite} visual suite publishes one`
+    );
+  }
 
   git(["fetch", "-q", "--depth=1", remote, `${REF_ROOT}/${picked.refName}`], cwd);
   const commit = git(["rev-parse", "FETCH_HEAD"], cwd);
@@ -134,6 +146,7 @@ export function fetchBaseline({
   const names = git(["ls-tree", "--name-only", commit], cwd).split("\n").filter(Boolean);
   // Overwrite only what the baseline holds: a PNG the PR itself adds has no
   // baseline yet and must survive, or its new test reports a missing snapshot.
+  mkdirSync(dir, { recursive: true });
   const archiveDir = mkdtempSync(join(tmpdir(), "visual-baseline-archive-"));
   try {
     const tarPath = join(archiveDir, "baseline.tar");
@@ -159,7 +172,7 @@ function main(argv) {
       dir: { type: "string" },
       sha: { type: "string" },
       base: { type: "string", default: "origin/main" },
-      depth: { type: "string", default: String(DEFAULT_DEPTH) },
+      depth: { type: "string", default: String(LOOKUP_DEPTH) },
     },
   });
   const [command] = positionals;
@@ -178,9 +191,7 @@ function main(argv) {
       depth: Number(values.depth),
     });
     summary(
-      result
-        ? `Using ${result.count} baseline PNGs from \`${result.refName}\` (${result.distance} commits behind ${values.base}).`
-        : `No published baseline within ${values.depth} commits of ${values.base}; using the tracked PNGs.`
+      `Using ${result.count} baseline PNGs from \`${result.refName}\` (${result.distance} commits behind ${values.base}).`
     );
     return;
   }

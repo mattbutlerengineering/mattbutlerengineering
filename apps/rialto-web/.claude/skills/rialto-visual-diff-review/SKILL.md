@@ -22,21 +22,17 @@ pnpm test:visual
 
 ### Step 2: Classify the Change
 
-| Pattern                    | Action                                   |
-| -------------------------- | ---------------------------------------- |
-| Intentional design change  | Update screenshot, update spec if needed |
-| Regression (broken layout) | File issue or fix immediately            |
-| Stale screenshot           | Update screenshot                        |
+| Pattern                    | Action                                 |
+| -------------------------- | -------------------------------------- |
+| Intentional design change  | Merge; main publishes the new baseline |
+| Regression (broken layout) | File issue or fix immediately          |
+| Stale baseline             | Update the branch from `main`          |
 
-### Step 3: Update Screenshots (if intentional)
+### Step 3: Accept an intentional change
 
-```bash
-# Update specific screenshot
-npx playwright test apps/rialto-web/e2e/visual.spec.ts --update-snapshots
-
-# Verify the updated screenshot looks correct
-open apps/rialto-web/e2e/screenshots/<updated>.png
-```
+Baselines are not tracked (`scripts/visual-baselines.mjs`). Merging the PR is
+the approval: the next push to `main` publishes its screenshots. Update the
+spec if the change needs it.
 
 ### Step 4: File Issue (if regression)
 

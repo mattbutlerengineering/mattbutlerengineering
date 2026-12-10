@@ -158,11 +158,11 @@ jobs:
         run: pnpm --dir apps/rialto-web exec playwright install --with-deps chromium
       - name: Fetch the main-derived baseline
         # PRs compare against the screenshots main itself produced at the
-        # nearest ancestor (scripts/visual-baselines.mjs), not the tracked
-        # PNGs. With no published baseline in range, the tracked PNGs stay.
+        # nearest ancestor (scripts/visual-baselines.mjs). With no
+        # published baseline in range, this step fails.
         if: github.event_name == 'pull_request'
         run: |
-          git fetch -q --no-tags --depth=50 origin main:refs/remotes/origin/main
+          git fetch -q --no-tags --depth=1000 origin main:refs/remotes/origin/main
           node scripts/visual-baselines.mjs fetch --suite rialto-web --dir apps/rialto-web/e2e/screenshots
       - name: Run visual regression tests
         # Invoke playwright directly (not the root `test:visual` script) so
@@ -393,10 +393,7 @@ jobs:
           # so it cannot reach the CSP step below (which shares this job), the
           # `visual` job, the noise-floor and ui-quality configs, or a local
           # run — every one of those keeps the config's `workers: 1` by
-          # construction rather than by a pin each. Editing
-          # apps/rialto-web/playwright.config.ts instead would also trip
-          # check-visual-tolerance-change.mjs, which treats that file as a
-          # whole-file tolerance surface and demands baseline updates with it.
+          # construction rather than by a pin each.
           # Pinned by scripts/__tests__/rialto-web-e2e-workers.test.mjs.
           pnpm exec playwright test --workers=2 --config apps/rialto-web/playwright.config.ts "${specs[@]}"
       - name: Build rialto-web (the CSP suite runs against built output)

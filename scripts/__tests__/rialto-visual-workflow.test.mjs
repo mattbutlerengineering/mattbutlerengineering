@@ -39,7 +39,7 @@ describe("rialto-visual.yml — baselines", () => {
     const fetch = step(block, "Fetch the main-derived baseline");
     expect(fetch.text).toContain("if: github.event_name == 'pull_request'");
     expect(fetch.text).toContain(
-      "git fetch -q --no-tags --depth=50 origin main:refs/remotes/origin/main"
+      "git fetch -q --no-tags --depth=1000 origin main:refs/remotes/origin/main"
     );
     expect(fetch.text).toContain(
       `node scripts/visual-baselines.mjs fetch --suite rialto --dir ${SHOTS}`

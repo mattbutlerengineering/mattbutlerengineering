@@ -172,11 +172,7 @@ describe("ci-dispatch-needed CLI exit codes", () => {
  */
 describe("ci-dispatch-needed workflow steps", () => {
   const workflowDir = fileURLToPath(new URL("../../.github/workflows", import.meta.url));
-  const workflows = [
-    "acmm-regression.yml",
-    "shipped-features-snapshot.yml",
-    "visual-baseline-regen.yml",
-  ];
+  const workflows = ["acmm-regression.yml", "shipped-features-snapshot.yml"];
 
   function dispatchStep(workflow) {
     const { jobs } = load(readFileSync(join(workflowDir, workflow), "utf-8"));

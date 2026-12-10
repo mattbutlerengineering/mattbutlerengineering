@@ -2,9 +2,8 @@
  * Visual Regression Tests
  *
  * Screenshots each component section on the /visual-test harness page.
- * Baselines live in e2e/screenshots/ and are committed to git.
- *
- * Update baselines: npx playwright test --update-snapshots
+ * Baselines are not tracked: CI captures them on main and plants them in
+ * e2e/screenshots/ on a PR (scripts/visual-baselines.mjs).
  */
 
 import { test, expect } from "@playwright/test";

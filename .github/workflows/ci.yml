@@ -323,8 +323,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
-          # Full history for the visual-tolerance check below, which diffs
-          # against the base branch (carried over from the old repo-checks job).
+          # Full history, carried over from the old repo-checks job.
           fetch-depth: 0
           # ...but not, up front, the blobs of every past revision. Measured on
           # this repository: 11.4s and 265 MB of `.git` for a full clone against
@@ -338,15 +337,6 @@ jobs:
           # unlike `prepare` this job has no git in its `run:` text at all:
           #
           #   check-ai-antipatterns.mjs       `git ls-files -z`, the index only.
-          #   check-visual-tolerance-change   two diffs of `origin/main...HEAD`,
-          #                                   which DO lazily refetch a bounded
-          #                                   set of blobs, deliberately: both
-          #                                   `--no-renames` and a pathspec were
-          #                                   measured to move that gate's
-          #                                   verdict, so the listing keeps
-          #                                   rename detection and pays a
-          #                                   measured 0.003-0.324s over a PR's
-          #                                   own range. It fails closed.
           #   check-dep-sync / -doc-freshness / detect-instruction-rot
           #                                   no git at all (nor in their libs).
           #   `check-adr`                     git only behind `--staged`, which
@@ -508,17 +498,6 @@ jobs:
       - name: Check AI antipattern counts against baseline
         if: ${{ !cancelled() }}
         run: node scripts/check-ai-antipatterns.mjs
-
-      # #4711: #4496 tightened apps/rialto-web/playwright.config.ts's visual
-      # tolerance without updating any baseline and merged with `Visual
-      # Regression (rialto-web)` (advisory, not part of CI Gate's needs) red
-      # on its own head SHA — main stayed red for three days. This narrow,
-      # pure-node check fails only when a PR touches a visual-tolerance
-      # surface without also touching the baselines it measures against; it
-      # does not promote the visual suite itself to required.
-      - name: Check for a visual-tolerance change without baseline updates
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        run: node scripts/check-visual-tolerance-change.mjs
 
       - name: Check skill sources
         if: ${{ !cancelled() }}
@@ -1659,7 +1638,7 @@ jobs:
 
   # #9834: e2e-after-ci.yml starts E2E after a `pull_request` CI run, but a CI
   # run dispatched by `GITHUB_TOKEN` (automation PRs: changeset-release,
-  # drift-fix, revert, visual-baseline-regen, ...) fires no `workflow_run`, so
+  # drift-fix, revert, ...) fires no `workflow_run`, so
   # those PRs got no `Hospitality E2E` status (e.g. #11264). This job starts
   # E2E for every dispatched CI run instead; e2e-after-ci.yml skips them.
   # It runs only after a green CI Gate, never on main, and only for a branch
