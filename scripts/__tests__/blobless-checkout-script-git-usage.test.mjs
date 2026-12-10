@@ -19,10 +19,8 @@
  *
  * **Why an exact allowlist and not a rule about flags.** The obvious rule —
  * "every `git diff` here must carry `--no-renames` or a pathspec" — is wrong
- * for this surface. `check-visual-tolerance-change.mjs` keeps rename detection
- * DELIBERATELY, because both of those forms move its gate's verdict in the
- * weakening direction (driven over real git in
- * `check-visual-tolerance-change.test.mjs`). What a blobless checkout actually
+ * for this surface: a gate can need rename detection on purpose, where either
+ * form would weaken its verdict. What a blobless checkout actually
  * demands is that every git call be one someone has priced, so this guard
  * pins the git usage of the whole surface to `EXPECTED_GIT_USAGE` and records
  * the reason beside each entry. A new call, a changed argument list, or a
