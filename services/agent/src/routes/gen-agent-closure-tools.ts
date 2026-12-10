@@ -202,7 +202,11 @@ type ToolContext = {
 };
 
 /** `runWrite`'s spec for a closure write; `unread` is what a failed read before it says. */
-function closureWrite(action: string, unread: string, onError: WriteSpec["onError"]): WriteSpec {
+export function closureWrite(
+  action: string,
+  unread: string,
+  onError: WriteSpec["onError"]
+): WriteSpec {
   return {
     action,
     onError,

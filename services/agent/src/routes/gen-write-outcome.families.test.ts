@@ -8,6 +8,7 @@ import { createFloorPlanTools } from "./gen-agent-floor-plan-tools.js";
 import { createGuestTools } from "./gen-agent-guest-tools.js";
 import { createMenuTools } from "./gen-agent-menu-tools.js";
 import { createMenuStructureTools } from "./gen-agent-menu-structure-tools.js";
+import { createPauseTools } from "./gen-agent-pause-tools.js";
 import { resultReportsFailure } from "./gen-runner.js";
 import { NOT_EXECUTED, type ApiClient } from "./gen-tool-support.js";
 
@@ -446,5 +447,67 @@ describe("menu structure tools", () => {
     expect(await run(tools({}), "create_menu", { name: "Dinner" })).toMatchObject(
       notExecutedResult
     );
+  });
+});
+
+describe("pause tools", () => {
+  const online = {
+    id: "rule-1",
+    kind: "closure",
+    targetKind: "booking",
+    bookingTypes: ["online"],
+    origin: "pause",
+    startsOn: "2026-01-01",
+    endsOn: null,
+    window: null,
+  };
+  const tablePause = {
+    id: "rule-2",
+    kind: "closure",
+    targetKind: "tables",
+    tableIds: ["t1"],
+    startsOn: "2026-01-01",
+    endsOn: null,
+    window: null,
+  };
+  const config = (...dateRules: object[]) => resolves({ config: { dateRules }, version: 3 });
+  const tools = (availability: object) =>
+    createPauseTools(
+      log,
+      asApi({
+        availability: {
+          getConfig: config(),
+          getClosureImpact: resolves({ reservations: 0, covers: 0, groups: [] }),
+          ...availability,
+        },
+        tables: { list: resolves({ data: [{ id: "t1", tableNumber: "12" }] }) },
+      }),
+      context
+    );
+  const writes = [
+    ["pause_online_booking", { until: "until reopened" }, "createClosure", config()],
+    ["resume_online_booking", {}, "reopenClosure", config(online)],
+    ["pause_tables", { tables: ["12"], until: "until reopened" }, "createClosure", config()],
+    ["resume_tables", { tables: ["12"] }, "reopenClosure", config(tablePause)],
+  ] as const;
+
+  it.each(writes)(
+    "types %s as saved, refused or unsure",
+    async (name, input, method, getConfig) => {
+      await expectSentOutcomes((write) => run(tools({ getConfig, [method]: write }), name, input));
+    }
+  );
+
+  // The same quirk as the closure tools: a read that never answered keeps its unsure flag.
+  it.each(writes)("keeps %s's unsure flag for a read that failed", async (name, input, method) => {
+    const write = vi.fn();
+    const result = await run(
+      tools({ getConfig: rejects(timedOut()), [method]: write }),
+      name,
+      input
+    );
+
+    expect(result).toMatchObject({ unsure: true, outcome: "unsure", [NOT_EXECUTED]: true });
+    expect(write).not.toHaveBeenCalled();
   });
 });
