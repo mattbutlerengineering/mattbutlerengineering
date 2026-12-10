@@ -10,6 +10,7 @@ import { createMenuTools } from "./gen-agent-menu-tools.js";
 import { createMenuStructureTools } from "./gen-agent-menu-structure-tools.js";
 import { createPauseTools } from "./gen-agent-pause-tools.js";
 import { createScheduleTools } from "./gen-agent-schedule-tools.js";
+import { createSettingsTools } from "./gen-agent-settings-tools.js";
 import { resultReportsFailure } from "./gen-runner.js";
 import { NOT_EXECUTED, type ApiClient } from "./gen-tool-support.js";
 
@@ -586,5 +587,29 @@ describe("schedule tools", () => {
 
     expect(result).toMatchObject({ unsure: true, outcome: "unsure", [NOT_EXECUTED]: true });
     expect(write).not.toHaveBeenCalled();
+  });
+});
+
+describe("settings tools", () => {
+  const tools = (venues: object) =>
+    createSettingsTools(
+      log,
+      asApi({ venues: { get: resolves({ name: "Bistro", settings: {} }), ...venues } }),
+      context
+    );
+  const writes: readonly WriteCase[] = [
+    ["update_venue_settings", { maxPartySize: 8 }, "update"],
+    ["update_venue_profile", { name: "Cafe" }, "update"],
+  ];
+
+  it.each(writes)("types %s as saved, refused or unsure", async (name, input, method) => {
+    await expectSentOutcomes((write) => run(tools({ [method]: write }), name, input));
+  });
+
+  it.each(writes)("types %s with a failed read or nothing named", async (name, input) => {
+    expect(await run(tools({ get: rejects(timedOut()) }), name, input)).toMatchObject(
+      notExecutedResult
+    );
+    expect(await run(tools({}), name, {})).toMatchObject(notExecutedResult);
   });
 });
