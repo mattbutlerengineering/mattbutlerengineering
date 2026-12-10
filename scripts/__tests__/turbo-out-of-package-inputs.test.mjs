@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
  */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const PACKAGES = ["apps/rialto-web", "apps/marketing"];
+const VITEST_INCLUDE = /\binclude:\s*\[([^\]]*)\]/;
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 const REL_IMPORT = /(?:from|import\()\s*["'](\.{1,2}\/[^"']+?)(?:\?[a-z]+)?["']/g;
@@ -64,24 +65,118 @@ function outsideImports(dir, file) {
 const repoRelative = (dir, inputs) =>
   new Set(Object.keys(inputs).map((k) => relative(ROOT, resolve(ROOT, dir, k))));
 
-const tasksBy = { test: turboInputs("test"), build: turboInputs("build") };
+/**
+ * The directories a package's vitest suite is collected from, derived from its
+ * own config rather than assumed. Scanning only `<pkg>/src/` would have left
+ * `apps/marketing`'s `pwa/**` and `e2e/workflow-coverage.test.ts` — and most of
+ * rialto-web's suite — outside the guarantee, so a scripts import added there
+ * would be unhashed and replay a cached green. Each include glob contributes
+ * everything under its fixed prefix (`pwa/**\/*.test.ts` -> `pwa/`), because a
+ * collected test's in-package helpers can carry the out-of-package import.
+ */
+function testRoots(dir) {
+  const config = tracked.find((f) => f.startsWith(`${dir}/vitest.config.`));
+  const match = VITEST_INCLUDE.exec(readFileSync(resolve(ROOT, config), "utf8"));
+  const globs = [...match[1].matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
+  return globs.map((g) => `${dir}/${g.split(/[*{]/)[0]}`);
+}
+
+/**
+ * An import names `derive-path.mjs`; its hand-written `derive-path.d.mts`
+ * sibling is part of that module's contract and belongs in the same hash, but
+ * no specifier mentions it, so the scanner above cannot reach it. Count a
+ * tracked declaration sibling of a reached module as reached.
+ */
+const reachable = (imports) =>
+  new Set(
+    [...imports].flatMap((f) => [
+      f,
+      ...[".d.ts", ".d.mts", ".d.cts"]
+        .map((ext) => f.replace(/\.[cm]?[jt]sx?$/, ext))
+        .filter((sibling) => sibling !== f && tracked.includes(sibling)),
+    ])
+  );
+
+const tasksBy = {
+  test: turboInputs("test"),
+  "test:coverage": turboInputs("test:coverage"),
+  build: turboInputs("build"),
+};
 
 describe.each(PACKAGES)("%s declares out-of-package imports as turbo inputs", (dir) => {
-  const files = tracked.filter((f) => f.startsWith(`${dir}/src/`) && SOURCE_FILE.test(f));
+  const roots = testRoots(dir);
+  const files = tracked.filter((f) => roots.some((r) => f.startsWith(r)) && SOURCE_FILE.test(f));
   const testImports = new Set(files.flatMap((f) => outsideImports(dir, f)));
   const buildImports = new Set(
     files.filter((f) => !TEST_FILE.test(f)).flatMap((f) => outsideImports(dir, f))
   );
+  const inputsFor = (task) =>
+    repoRelative(dir, tasksBy[task].find((t) => t.directory === dir).inputs);
 
   it("test inputs", () => {
-    const inputs = repoRelative(dir, tasksBy.test.find((t) => t.directory === dir).inputs);
-    expect([...testImports].filter((f) => !inputs.has(f))).toEqual([]);
+    expect([...testImports].filter((f) => !inputsFor("test").has(f))).toEqual([]);
+  });
+
+  /**
+   * CI runs `test:coverage`, not `test` (ci.yml's "Run tests with coverage"),
+   * so the task that could actually replay a cached green was the one task
+   * this guard did not cover.
+   */
+  it("test:coverage inputs", () => {
+    expect([...testImports].filter((f) => !inputsFor("test:coverage").has(f))).toEqual([]);
   });
 
   it("build inputs", () => {
-    const inputs = repoRelative(dir, tasksBy.build.find((t) => t.directory === dir).inputs);
-    expect([...buildImports].filter((f) => !inputs.has(f))).toEqual([]);
+    expect([...buildImports].filter((f) => !inputsFor("build").has(f))).toEqual([]);
   });
+
+  /**
+   * The other direction (#6567 only pinned "no reached file is unhashed"):
+   * a wildcard that over-approximates the import graph costs a cache miss on
+   * every unrelated edit inside it. `apps/marketing` hashed all 220
+   * `scripts/*.mjs` for the 21 its contract test reaches, so editing any
+   * other one re-ran the suite. Keep out-of-package inputs to files the graph
+   * above actually reaches; the three assertions above are what makes
+   * narrowing safe.
+   */
+  it.each(["test", "test:coverage"])("%s hashes no unreached out-of-package file", (task) => {
+    const outside = [...inputsFor(task)].filter((f) => !f.startsWith(`${dir}/`));
+    expect(outside.filter((f) => !reachable(testImports).has(f))).toEqual([]);
+  });
+});
+
+/**
+ * The roots come from each package's vitest `include`, so a new include entry
+ * widens the scan on its own. The failure mode left is the parse: both configs
+ * also carry a `coverage: { include: [...] }`, and `VITEST_INCLUDE` takes the
+ * FIRST `include:`, so a reformat that hoisted coverage above it — or a `]`
+ * inside the array — would latch onto the wrong one and the scan would narrow
+ * in SILENCE, back to `src/` alone.
+ *
+ * Pin that by naming, per package, a root only the TEST-level include can
+ * yield: `coverage.include` lists `src/**` and (for marketing) `pwa/**`, never
+ * an exact `*.test.ts` path. Counting the parsed roots against the same regex
+ * over the same captured string would be a tautology and can never fail, and a
+ * sweep of every `*.test.ts` encodes a false premise, because not all of them
+ * are vitest's — `e2e/a11y.test.ts` is Playwright-authored in both packages.
+ */
+const TEST_ONLY_ROOTS = {
+  // The gap reported on this PR: both lie outside `src/`.
+  "apps/marketing": ["apps/marketing/pwa/", "apps/marketing/e2e/workflow-coverage.test.ts"],
+  // Exact paths, so `coverage.include`'s `src/**` cannot produce either.
+  "apps/rialto-web": [
+    "apps/rialto-web/route-html.test.ts",
+    "apps/rialto-web/e2e/frozen-fonts.test.ts",
+  ],
+};
+
+it.each(PACKAGES)("%s's scanned roots are parsed from its vitest include", (dir) => {
+  const roots = testRoots(dir);
+  expect(roots).toContain(`${dir}/src/`);
+  for (const root of TEST_ONLY_ROOTS[dir]) expect(roots).toContain(root);
+  // Every root must still name something tracked, so a renamed test directory
+  // fails here rather than silently scanning nothing.
+  expect(roots.filter((r) => !tracked.some((f) => f.startsWith(r)))).toEqual([]);
 });
 
 it("the scanner finds the known imports (the probe itself works)", () => {
