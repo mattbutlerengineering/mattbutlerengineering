@@ -307,6 +307,9 @@ proven read-only, and costed.
       live route and report cost per turn and per filled form from the
       `gen-form-fill cost log` lines, comparing with the ceiling proposed by the gate
       item.
+  - Harness (#11723): the live run prints cost per turn and per filled form after the
+    scores. The Owner runs `RUN_FORM_FILL_LIVE=1 pnpm --dir services/agent test:live-form-fill`
+    (paid, needs a model key) and records the printed figures in the Accept section named above.
   - Accept: a section added to `docs/features/chat-first-hospitality/kill-test.md`
     (or a new file under `docs/features/chat-fills-forms/` if that run's file is
     still not merged on the base branch) states the measured cost per turn and per
