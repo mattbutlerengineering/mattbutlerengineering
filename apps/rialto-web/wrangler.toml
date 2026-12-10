@@ -1,4 +1,5 @@
 # Workers Static Assets — replaces CF Pages for CDN-bypass via Service Bindings
+# CI runs this config with the wrangler version pinned by scripts/__tests__/wrangler-cli-pin.test.mjs.
 name = "mattbutlerengineering-rialto-web"
 compatibility_date = "2026-03-25"
 
