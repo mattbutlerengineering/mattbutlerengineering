@@ -208,6 +208,9 @@ describe("TableDetailsForm", () => {
       await waitFor(() =>
         expect(fieldError("Min Covers")).toBe("Min covers cannot exceed max covers.")
       );
+      // The cross-check is symmetric, so the conflicting sibling field is
+      // flagged too, even though the operator only edited Min Covers.
+      expect(fieldError("Max Covers")).toBe("Max covers cannot be less than min covers.");
       expect(onSave).not.toHaveBeenCalled();
     });
 
@@ -222,6 +225,9 @@ describe("TableDetailsForm", () => {
       await waitFor(() =>
         expect(fieldError("Max Covers")).toBe("Max covers cannot be less than min covers.")
       );
+      // Same symmetric cross-check: the untouched Min Covers also conflicts
+      // with the new Max Covers value, so it is flagged alongside it.
+      expect(fieldError("Min Covers")).toBe("Min covers cannot exceed max covers.");
       expect(onSave).not.toHaveBeenCalled();
     });
 
