@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import type { RouteObject } from "react-router";
+import { Navigate, type RouteObject } from "react-router";
 import { Spinner } from "@mattbutlerengineering/rialto";
 import { ShowcaseLayout } from "./layouts/ShowcaseLayout";
 import { routeFallbackProps } from "./main-content-focus.js";
@@ -105,6 +105,20 @@ const componentRoutes: RouteObject[] = PAGE_REGISTRY.map((entry) => {
 });
 
 /**
+ * Prerendered shells are audited by file name (`/rialto/index.html`, `components/accordion.html`,
+ * #11642). Unmatched, they fall to the catch-all and its noindex head (Lighthouse SEO 0.63), so each
+ * serves the clean route. `visual-test.html` is left out on purpose: it stays noindex.
+ */
+const htmlAliasRoutes: RouteObject[] = [
+  { path: "index.html", element: <Navigate to="/" replace /> },
+  { path: "privacy.html", element: <Navigate to="/privacy" replace /> },
+  ...PAGE_REGISTRY.map((entry) => ({
+    path: `${entry.path.replace(/^\//, "")}.html`,
+    element: <Navigate to={entry.path} replace />,
+  })),
+];
+
+/**
  * Route tree for createBrowserRouter.
  * Uses the v7 data router API which correctly handles basename on deep links.
  *
@@ -170,6 +184,7 @@ export const routeTree: RouteObject[] = [
       },
       // Privacy policy
       { path: "privacy", element: titled("Privacy Policy", <PrivacyPage />) },
+      ...htmlAliasRoutes,
     ],
   },
 ];

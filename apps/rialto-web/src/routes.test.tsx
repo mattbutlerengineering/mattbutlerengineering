@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter, matchRoutes } from "react-router";
+import { MemoryRouter, Navigate, matchRoutes } from "react-router";
 import type { RouteObject } from "react-router";
 
 // Rialto resolves to an unbuilt dist in the worktree, so — like every other app
@@ -82,6 +82,7 @@ vi.mock("@mattbutlerengineering/rialto", () => {
 });
 
 import { routeTree } from "./routes";
+import { PAGE_REGISTRY } from "./data/page-registry";
 import { DEMOS_DESCRIPTION } from "./data/route-head-data";
 import { DocumentTitle } from "./document-title";
 import { DEMO_ROUTES } from "./data/demo-routes";
@@ -346,5 +347,29 @@ describe("route document titles", () => {
     );
     expect(found?.props.description).toBe(DEMOS_DESCRIPTION);
     expect(DEMOS_DESCRIPTION).not.toContain("precision-crafted");
+  });
+});
+
+describe(".html aliases (#11642)", () => {
+  const redirectTarget = (appPath: string): string | undefined => {
+    const route = matchRoutes(routeTree, appPath, BASENAME)?.at(-1)?.route;
+    const el = route?.element;
+    return isValidElement(el) && el.type === Navigate ? (el.props as { to: string }).to : undefined;
+  };
+
+  it("redirects /index.html and /privacy.html to the clean routes, not the noindex 404", () => {
+    expect(redirectTarget(`${BASENAME}/index.html`)).toBe("/");
+    expect(redirectTarget(`${BASENAME}/privacy.html`)).toBe("/privacy");
+  });
+
+  it("redirects every component page's .html to its clean route", () => {
+    for (const entry of PAGE_REGISTRY) {
+      expect(redirectTarget(`${BASENAME}${entry.path}.html`)).toBe(entry.path);
+    }
+  });
+
+  it("leaves visual-test.html on the noindex catch-all", () => {
+    expect(redirectTarget(`${BASENAME}/visual-test.html`)).toBeUndefined();
+    expect(leafFor(`${BASENAME}/visual-test.html`)).toBe("*");
   });
 });
