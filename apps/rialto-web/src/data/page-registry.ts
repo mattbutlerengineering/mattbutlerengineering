@@ -215,6 +215,12 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
     category: "Data Display",
   },
   {
+    id: "kitchen-timer-loader",
+    label: "Kitchen Timer Loader",
+    heading: "KitchenTimerLoader",
+    category: "Data Display",
+  },
+  {
     id: "paper-loader",
     label: "Paper Loader",
     heading: "PaperLoader",

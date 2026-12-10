@@ -3966,6 +3966,34 @@
       ]
     },
     {
+      "name": "KitchenTimerLoader",
+      "description": "An indeterminate loader drawn as a mechanical kitchen timer: the dial turns\nas it counts down, the timer shakes at zero, then it winds back up. No\nprogress semantics and no sound. Under reduced motion it holds still.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "aria-label",
+          "type": "string",
+          "required": true,
+          "description": "Accessible name — required because the component renders as role=\"img\"."
+        },
+        {
+          "name": "size",
+          "type": "\"sm\" | \"md\" | \"lg\" | undefined",
+          "required": false,
+          "description": "Timer size preset.",
+          "default": "\"md\"",
+          "values": [
+            "lg",
+            "md",
+            "sm"
+          ]
+        }
+      ],
+      "slots": [
+        "children"
+      ]
+    },
+    {
       "name": "Letterboard",
       "description": "A vintage diner letterboard: one moulded letter piece per character, slotted\ninto the ridges of a recessed plate.",
       "importPath": "@mattbutlerengineering/rialto",

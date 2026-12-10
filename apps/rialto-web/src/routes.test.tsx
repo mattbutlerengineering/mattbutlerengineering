@@ -68,6 +68,7 @@ vi.mock("@mattbutlerengineering/rialto", () => {
     PaperEnvelope: () => null,
     StickerPeel: () => null,
     PaperLoader: () => null,
+    KitchenTimerLoader: () => null,
     PaperReceipt: () => null,
     PaperTear: () => null,
     useMotionPreset: () => ({

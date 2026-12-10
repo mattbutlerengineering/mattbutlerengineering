@@ -1,0 +1,135 @@
+/* ── KitchenTimerLoader ──────────────────────────────────────────────────
+   A wind-up timer. The dial turns back to zero, the whole timer shakes, then
+   the dial winds up again. Only transform moves.
+   ─────────────────────────────────────────────────────────────────────── */
+
+.kitchenTimerLoader {
+  --kitchentimerloader-size: 3rem;
+  --kitchentimerloader-cycle: calc(var(--rialto-duration-ambient) / 2);
+
+  display: inline-block;
+  inline-size: var(--kitchentimerloader-size);
+  block-size: var(--kitchentimerloader-size);
+}
+
+.sizeSm {
+  --kitchentimerloader-size: 2rem;
+}
+
+.sizeMd {
+  /* Defaults live on .kitchenTimerLoader; the class exists so consumers can target it. */
+  --kitchentimerloader-size: 3rem;
+}
+
+.sizeLg {
+  --kitchentimerloader-size: 5rem;
+}
+
+.drawing {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.body {
+  fill: var(--rialto-surface-elevated);
+  stroke: var(--rialto-text-secondary);
+  stroke-width: 2.5;
+}
+
+.face {
+  fill: var(--rialto-surface);
+  stroke: var(--rialto-border-strong);
+  stroke-width: 1;
+}
+
+.tick {
+  stroke: var(--rialto-text-secondary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* The mark that meets the pointer when time is up. */
+.tick.zero {
+  stroke: var(--rialto-text-primary);
+  stroke-width: 3;
+}
+
+.knob {
+  stroke: var(--rialto-text-primary);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.pointer {
+  fill: var(--rialto-text-primary);
+  stroke: var(--rialto-surface-elevated);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.ringer,
+.dial {
+  /* The center of the timer body, in viewBox units. */
+  transform-origin: 24px 26px;
+}
+
+.ringer {
+  animation: ring var(--kitchentimerloader-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+.dial {
+  animation: count-down var(--kitchentimerloader-cycle) var(--rialto-ease-smooth) infinite;
+}
+
+@keyframes count-down {
+  0%,
+  100% {
+    transform: rotate(270deg);
+  }
+  70%,
+  84% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes ring {
+  0%,
+  70%,
+  84%,
+  100% {
+    transform: rotate(0deg);
+  }
+  72%,
+  76%,
+  80% {
+    transform: rotate(-7deg);
+  }
+  74%,
+  78%,
+  82% {
+    transform: rotate(7deg);
+  }
+}
+
+/* Still, partly wound. */
+.kitchenTimerLoader.reduced .ringer {
+  animation: none;
+}
+
+.kitchenTimerLoader.reduced .dial {
+  animation: none;
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kitchenTimerLoader .ringer {
+    animation: none;
+  }
+
+  .kitchenTimerLoader .dial {
+    animation: none;
+    transform: rotate(90deg);
+  }
+}

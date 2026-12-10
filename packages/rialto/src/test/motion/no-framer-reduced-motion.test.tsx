@@ -32,6 +32,7 @@ import { PaperStamp } from "../../components/PaperStamp/PaperStamp";
 import { PaperEnvelope } from "../../components/PaperEnvelope/PaperEnvelope";
 import { StickerPeel } from "../../components/StickerPeel/StickerPeel";
 import { PaperLoader } from "../../components/PaperLoader/PaperLoader";
+import { KitchenTimerLoader } from "../../components/KitchenTimerLoader/KitchenTimerLoader";
 import { PaperReceipt } from "../../components/PaperReceipt/PaperReceipt";
 import { PaperTear } from "../../components/PaperTear/PaperTear";
 import { SilkFlow } from "../../components/SilkFlow/SilkFlow";
@@ -69,6 +70,7 @@ const RENDERS: ReadonlyArray<readonly [string, () => void]> = [
   ["PaperEnvelope", () => render(<PaperEnvelope>a</PaperEnvelope>)],
   ["StickerPeel", () => render(<StickerPeel>a</StickerPeel>)],
   ["PaperLoader", () => render(<PaperLoader aria-label="x" />)],
+  ["KitchenTimerLoader", () => render(<KitchenTimerLoader aria-label="x" />)],
   ["PaperReceipt", () => render(<PaperReceipt>a</PaperReceipt>)],
   ["PaperTear", () => render(<PaperTear lower="b">a</PaperTear>)],
   ["SilkFlow", () => render(<SilkFlow />)],

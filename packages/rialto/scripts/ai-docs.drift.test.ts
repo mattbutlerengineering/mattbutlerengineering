@@ -43,6 +43,7 @@ const NON_INTERACTIVE = new Set([
   "InputGroup",
   "Hero",
   "Kbd",
+  "KitchenTimerLoader",
   "Letterboard",
   "Meter",
   "NeonSign",
