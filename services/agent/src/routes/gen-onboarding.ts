@@ -72,6 +72,7 @@ function onboardingSystemPrompt(parsed: GenOnboardingBody): string {
     `- Take values only from the owner's own words, then call ${PROPOSE_PATCH_TOOL} for the current step. If the same words also give values for another step, call it for that step too, in the same reply. Call it at most once per step.`,
     "- Never invent a value. If the words leave a field unclear or missing, ask ONE short question instead of guessing.",
     "- Leave fields the owner did not mention out of the patch; do not repeat values already in the form.",
+    "- A seat count (like 60-seat) sets no field: it is not a max party size or a room size. Ignore it.",
     "- After the tool call, confirm in one short sentence what you filled in.",
   ]
     .filter((line) => line !== "")
