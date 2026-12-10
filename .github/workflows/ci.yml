@@ -4,9 +4,10 @@ on:
   push:
     branches: [main]
     # `docs/**` and `**.md` are deliberately NOT ignored. `prepare` sets
-    # has_code=false for a docs-only commit and skips its install; every
-    # expensive job is gated on has_code == 'true' — so such a push runs
-    # only prepare + docs-format + containers + ci-gate. Ignoring them here
+    # has_code=false for a docs-only commit whose predecessor has a green
+    # `CI Gate`, and skips its install; every expensive job is gated on
+    # has_code == 'true' — so such a push runs only prepare + docs-format +
+    # containers + ci-gate. Ignoring them here
     # instead meant a docs-only commit reaching main (by merge or by direct
     # push) was never prettier-checked, and the dirty files then failed "Run
     # Full Repository Audit" on the next code PR (#4787 -> #4790/#4792/#4797
@@ -62,6 +63,10 @@ jobs:
     # merge, and `ready_for_review` runs everything on the head SHA.
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The filter step reads the before-SHA's `CI Gate` check run.
+      checks: read
     outputs:
       has_code: ${{ steps.filter.outputs.has_code }}
       has_rialto: ${{ steps.filter.outputs.has_rialto }}
@@ -86,9 +91,11 @@ jobs:
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           EVENT_NAME: ${{ github.event_name }}
-          # The tip `main` carried before this push, for the rialto scope
+          # The tip `main` carried before this push, for the push scopes
           # below. Empty on every other event.
           PUSH_BEFORE: ${{ github.event.before }}
+          # Reads that tip's `CI Gate` check run on a docs-only push.
+          GH_TOKEN: ${{ github.token }}
         run: |
           # Fail closed: without pipefail a failing `git diff` is masked by
           # `| wc -l`, yielding CODE_CHANGES=0 -> has_code=false -> CI skipped.
@@ -170,17 +177,30 @@ jobs:
             # event, so a docs-only push to `main` ran Static Checks, Build,
             # every Test leg and Report CI Health. Measured over the 200
             # newest `main`-push runs: 16 were docs-only (8.0%), billing
-            # 17.44 billed min of which 11.81 sat in those jobs — ~72 billed
-            # min/day (#10009). All 16 concluded `success`, so no failing
-            # signal is being removed. Report CI Health is gated on has_code
-            # for a reason of its own: it treats `skipped` as success, so
-            # writing health for a docs-only push would mask the last red
-            # code run (its own comment says so).
+            # 17.44 billed min of which 11.81 sat in those jobs (#10009).
+            # Report CI Health is gated on has_code for a reason of its own:
+            # it treats `skipped` as success, so writing health for a
+            # docs-only push would mask the last red code run (its own
+            # comment says so).
+            #
+            # A green `CI Gate` on `main` is read as "this tree is healthy"
+            # (Deploy Services, the revert watchdog, baselines), so a docs-only
+            # push may skip only on top of a tree that already earned one. A
+            # red, pending, missing or unreadable gate on the before-SHA runs
+            # the full chain, rialto suite included.
             HAS_CODE=true
+            UNPROVEN_BASE=false
             if [ "$PUSH_RANGE_OK" = true ]; then
               if CODE_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${CODE_PATHSPEC[@]}"); then
                 if [ -z "$CODE_PUSHED" ]; then
-                  HAS_CODE=false
+                  if PREVIOUS_GATE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PUSH_BEFORE/check-runs?check_name=CI%20Gate&filter=latest" \
+                    --jq '(.check_runs | length) > 0 and all(.check_runs[]; .conclusion == "success")') &&
+                    [ "$PREVIOUS_GATE" = "true" ]; then
+                    HAS_CODE=false
+                  else
+                    UNPROVEN_BASE=true
+                    echo "::notice::No successful CI Gate on $PUSH_BEFORE; running the full chain for a docs-only push"
+                  fi
                 fi
               fi
             fi
@@ -196,7 +216,7 @@ jobs:
             #
             # Fails OPEN on the same shared range check as has_code above.
             HAS_RIALTO=true
-            if [ "$PUSH_RANGE_OK" = true ]; then
+            if [ "$PUSH_RANGE_OK" = true ] && [ "$UNPROVEN_BASE" = false ]; then
               if RIALTO_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${RIALTO_PATHS[@]}"); then
                 if [ -z "$RIALTO_PUSHED" ]; then
                   HAS_RIALTO=false

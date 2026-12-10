@@ -26,10 +26,51 @@ const FILTER_STEP = getStep(getJob(CI, "prepare"), "Check for code changes");
  * The push computation must fail OPEN: an unusable before-SHA (a new branch's
  * all-zeros, a force-push whose old tip is gone) or a failing `git diff` runs
  * the full chain, never skips it.
+ *
+ * A skip is only safe on top of a proven tree. Deploy Services, the revert
+ * watchdog and the baselines all read a green `CI Gate` on `main` as "healthy",
+ * so a docs-only push skips only when the before-SHA already has a successful
+ * `CI Gate` check run; a red, pending, missing or unreadable one runs the full
+ * chain.
  */
 
+const REPOSITORY = "owner/repo";
+
+const gateRun = (conclusion, status = "completed") => ({ name: "CI Gate", status, conclusion });
+
+/**
+ * A `gh` that answers only the check-runs lookup, feeding the fixture through
+ * the step's own `--jq` expression so that expression is under test too.
+ */
+function writeGhStub() {
+  const binDir = mkdtempSync(join(tmpdir(), "ci-push-code-gh-"));
+  writeFileSync(
+    join(binDir, "gh"),
+    [
+      "#!/usr/bin/env bash",
+      'printf "%s\\n" "$*" >> "$GH_CALLS"',
+      'if [ "$GH_FIXTURE" = "api-error" ]; then echo \'{"message":"Forbidden"}\'; exit 1; fi',
+      'while [ "$#" -gt 0 ] && [ "$1" != "--jq" ]; do shift; done',
+      'printf "%s" "$GH_FIXTURE" | jq -r "$2"',
+      "",
+    ].join("\n"),
+    { mode: 0o755 }
+  );
+  return binDir;
+}
+
+// Written once: macOS stalls on the first exec of every new script.
+const GH_STUB_DIR = writeGhStub();
+
 /** Run the real filter step under bash in a throwaway git repo. */
-function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "" }) {
+function runFilter({
+  files,
+  event = "push",
+  before = "HEAD~1",
+  baseRef = "",
+  checkRuns = [gateRun("success")],
+  apiError = false,
+}) {
   const sandbox = mkdtempSync(join(tmpdir(), "ci-push-code-"));
   const git = (...args) => execFileSync("git", args, { cwd: sandbox, encoding: "utf8" });
   git("init", "--quiet", "--initial-branch=main");
@@ -55,11 +96,17 @@ function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "" }) {
   const stepPath = join(sandbox, "step.sh");
   writeFileSync(stepPath, FILTER_STEP.run);
   const resolvedBefore = before === "HEAD~1" ? baseSha : before;
+  const ghCallsPath = join(sandbox, "gh-calls");
+  writeFileSync(ghCallsPath, "");
   const result = spawnSync("bash", ["-e", stepPath], {
     cwd: sandbox,
     encoding: "utf8",
     env: {
       ...process.env,
+      PATH: `${GH_STUB_DIR}:${process.env.PATH}`,
+      GITHUB_REPOSITORY: REPOSITORY,
+      GH_CALLS: ghCallsPath,
+      GH_FIXTURE: apiError ? "api-error" : JSON.stringify({ check_runs: checkRuns }),
       EVENT_NAME: event,
       BASE_REF: baseRef,
       PUSH_BEFORE: resolvedBefore,
@@ -72,7 +119,8 @@ function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "" }) {
       .filter(Boolean)
       .map((line) => line.split("=", 2))
   );
-  return { outputs, status: result.status, stderr: result.stderr };
+  const ghCalls = readFileSync(ghCallsPath, "utf8");
+  return { outputs, status: result.status, stderr: result.stderr, baseSha, ghCalls };
 }
 
 describe("ci.yml scopes has_code on a push to main", () => {
@@ -144,6 +192,49 @@ describe("the has_code push scope fails open", () => {
       const { outputs } = runFilter({ files: ["docs/guide.md"], event });
       expect(outputs.has_code, event).toBe("true");
     }
+  });
+});
+
+describe("a docs-only push skips only on top of a green CI Gate", () => {
+  const docsPush = (options) => runFilter({ files: ["docs/guide.md"], ...options });
+
+  const unproven = [
+    ["the previous commit was red", { checkRuns: [gateRun("failure")] }],
+    ["the previous run was cancelled", { checkRuns: [gateRun("cancelled")] }],
+    ["the previous gate was skipped", { checkRuns: [gateRun("skipped")] }],
+    ["the previous gate is still running", { checkRuns: [gateRun(null, "in_progress")] }],
+    ["one of two gate runs failed", { checkRuns: [gateRun("success"), gateRun("failure")] }],
+    ["the previous commit has no CI Gate", { checkRuns: [] }],
+    ["the lookup errors", { apiError: true }],
+  ];
+
+  for (const [label, options] of unproven) {
+    it(`runs the full chain when ${label}`, () => {
+      const { outputs, status } = docsPush(options);
+      expect(status).toBe(0);
+      expect(outputs.has_code).toBe("true");
+      // The rialto suite is part of the chain: the red may be its own.
+      expect(outputs.has_rialto).toBe("true");
+    });
+  }
+
+  it("asks for the before-SHA's latest CI Gate check runs", () => {
+    const { outputs, baseSha, ghCalls } = docsPush();
+    expect(outputs.has_code).toBe("false");
+    expect(outputs.has_rialto).toBe("false");
+    expect(ghCalls).toContain(
+      `api repos/${REPOSITORY}/commits/${baseSha}/check-runs?check_name=CI%20Gate&filter=latest`
+    );
+  });
+
+  it("does not look up a gate for a push that touches code", () => {
+    const { ghCalls } = runFilter({ files: ["services/users/src/index.ts"] });
+    expect(ghCalls).toBe("");
+  });
+
+  it("gives prepare the token and only the added checks: read permission", () => {
+    expect(FILTER_STEP.env.GH_TOKEN).toBe("${{ github.token }}");
+    expect(getJob(CI, "prepare").permissions).toEqual({ contents: "read", checks: "read" });
   });
 });
 
