@@ -29,8 +29,11 @@ function hasGuestPreferences(guest: { notes: string | null; tags: unknown }): bo
  * Never exposes id, email, notes, tags, lifetimeSpend, or venueId.
  */
 export async function recognizeGuest(venueId: string, email: string): Promise<GuestRecognition> {
-  const guest = await prisma.guest.findUnique({
-    where: { venueId_email: { venueId, email } },
+  // Case-insensitive: a returning guest who types their email with different
+  // casing than the one on file (autofill, a capitalized first letter, ...)
+  // must still be recognized, not treated as a stranger (#11615).
+  const guest = await prisma.guest.findFirst({
+    where: { venueId, email: { equals: email, mode: "insensitive" } },
   });
 
   if (!guest) {
