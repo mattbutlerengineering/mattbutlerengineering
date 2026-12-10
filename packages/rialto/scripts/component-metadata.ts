@@ -322,13 +322,41 @@ function resolveTypeAlias(prop: ts.Symbol, checker: ts.TypeChecker): string {
   return checker.typeToString(propType, undefined, ts.TypeFormatFlags.NoTruncation);
 }
 
-function getDefaultFromInitializer(symbol: ts.Symbol): string | undefined {
-  const decl = symbol.valueDeclaration;
-  if (!decl) return undefined;
-  if (ts.isBindingElement(decl) && decl.initializer) {
-    return decl.initializer.getText();
+/** Finds the first function-like node under a component declaration, looking
+ * through wrappers such as `forwardRef(...)` / `memo(...)`. */
+function findComponentFunction(node: ts.Node | undefined): ts.SignatureDeclaration | undefined {
+  if (!node) return undefined;
+  if (ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
+    return node;
+  }
+  if (ts.isVariableDeclaration(node)) return findComponentFunction(node.initializer);
+  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)) {
+    return findComponentFunction(node.expression);
+  }
+  if (ts.isCallExpression(node)) {
+    for (const arg of node.arguments) {
+      const fn = findComponentFunction(arg);
+      if (fn) return fn;
+    }
   }
   return undefined;
+}
+
+/** Prop name -> initializer text from the component's parameter destructuring
+ * (`({ variant = "info" }: Props)`). An interface member's own declaration is a
+ * PropertySignature, so the default has to be read from the component itself. */
+function destructuringDefaults(component: ts.Symbol): Map<string, string> {
+  const defaults = new Map<string, string>();
+  const fn = findComponentFunction(component.valueDeclaration);
+  const param = fn?.parameters[0]?.name;
+  if (!param || !ts.isObjectBindingPattern(param)) return defaults;
+  for (const el of param.elements) {
+    if (!el.initializer || el.dotDotDotToken) continue;
+    const key = el.propertyName ?? el.name;
+    if (ts.isIdentifier(key) || ts.isStringLiteral(key))
+      defaults.set(key.text, el.initializer.getText());
+  }
+  return defaults;
 }
 
 /** True if the prop's first declaration lives inside the rialto package `src`
@@ -509,6 +537,7 @@ function extractComponents(
 
     const props: PropInfo[] = [];
     const slots: string[] = [];
+    const initializerDefaults = destructuringDefaults(resolved);
 
     if (propsSymbol) {
       const propsResolved =
@@ -542,7 +571,8 @@ function extractComponents(
         const doc = getJsDocComment(prop);
         if (doc) propInfo.description = doc;
 
-        const defaultVal = tagTexts(prop, checker, "default")[0] ?? getDefaultFromInitializer(prop);
+        const defaultVal =
+          tagTexts(prop, checker, "default")[0] ?? initializerDefaults.get(propName);
         if (defaultVal) propInfo.default = defaultVal;
 
         const values = literalValues(propType);
