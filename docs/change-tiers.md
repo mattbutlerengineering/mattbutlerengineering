@@ -68,7 +68,7 @@ Rules are evaluated against the PR diff. Each rule maps a path glob (or a struct
 - Editor config: `.editorconfig`, `.vscode/*`, `.cursorrules` updates.
 - `metrics/*.jsonl` appends (these are append-only logs).
 - Auto-generated files: `package.json` `exports` regeneration after `pnpm build` in rialto.
-- `.claude/acmm/state.json`, `apps/marketing/public/acmm-report.json`, `apps/marketing/public/metrics.json` — automation-only ACMM audit output, same class as `metrics/**` above.
+- `.claude/acmm/state.json`, `apps/marketing/public/acmm-report.json`, `apps/marketing/public/metrics.json`, `apps/marketing/public/sensor-report.json`, `apps/marketing/public/ai-health-trends.json` — automation-only ACMM/sensor-report audit output, same class as `metrics/**` above.
 - `.claude/improvement-loop/log.md` — the learning loop's append-only routine history (#10416); exact path only, so other files in `.claude/improvement-loop/` stay T3. `.github/auto-qa-tuning.json` stays T3 (it changes what auto-QA lets through).
 
 ## Modifiers (escalate or de-escalate)

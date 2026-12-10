@@ -181,6 +181,29 @@ describe("classifyPaths: acmm-regression PR (#9125)", () => {
   });
 });
 
+// mbe-evening, 2026-12-10: persist-metrics.mjs's own PR (#11630) rewrites these
+// two durable automation outputs (declared durable in metrics-store.mjs, written
+// by scripts/sensor-report.mjs) alongside log.md, but they were unmatched and
+// defaulted to T2 (tier:standard), so the "metrics-only diffs auto-merge on green
+// CI" promise in optimize-implement-queue's SKILL.md did not hold.
+describe("classifyPaths: sensor-report/ai-health-trends public copy (mbe-evening 2026-12-10)", () => {
+  it("the sensor-report file set classifies T1", () => {
+    expect(
+      classifyPaths([
+        "apps/marketing/public/sensor-report.json",
+        "apps/marketing/public/ai-health-trends.json",
+        ".claude/improvement-loop/log.md",
+      ]).tier
+    ).toBe(1);
+  });
+
+  it("sensor-report.json beside unrelated source stays above T1", () => {
+    expect(
+      classifyPaths(["apps/marketing/public/sensor-report.json", "packages/types/src/a.ts"]).tier
+    ).toBeGreaterThanOrEqual(2);
+  });
+});
+
 // #10174: agent-instruction files graded T1 let an unreviewed merge path land edits
 // to the review rules themselves. Hold list authority: docs/routines/fix-protocol.md § 3.
 describe("classifyPaths: agent-instruction files are above T1 (#10174)", () => {
