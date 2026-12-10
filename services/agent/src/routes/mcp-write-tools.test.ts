@@ -1,3 +1,4 @@
+import { unwrapMcpResult } from "./mcp-result.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { FastifyBaseLogger } from "fastify";
 import { captureHandledError } from "@mbe/sentry/node";
@@ -61,7 +62,7 @@ function registerHandlers(api: ReturnType<typeof createMockApiClient>) {
 }
 
 function body(result: Awaited<ReturnType<Handler>>): Record<string, unknown> {
-  return JSON.parse(result.content[0]!.text);
+  return unwrapMcpResult(result.content[0]!.text) as Record<string, unknown>;
 }
 
 describe("mcp write tools", () => {
