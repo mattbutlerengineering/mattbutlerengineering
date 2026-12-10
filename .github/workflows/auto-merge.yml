@@ -79,7 +79,7 @@ jobs:
             fi
             echo "number=$INPUT_PR_NUMBER" >> "$GITHUB_OUTPUT"
           else
-            PR_NUM=$(gh pr list --state open --json number,headRefOid \
+            PR_NUM=$(gh pr list --state open --limit 200 --json number,headRefOid \
               -q ".[] | select(.headRefOid == \"$HEAD_SHA\") | .number" | head -1)
             if [ -z "$PR_NUM" ]; then
               echo "No open PR found for SHA $HEAD_SHA"

@@ -1736,7 +1736,7 @@ jobs:
       # auto-merge.yml, which refused while CI Gate was pending, is asked again
       # from here. `--ref main`: never this branch's copy of that workflow.
       - name: Re-evaluate auto-merge
-        if: steps.pr.outputs.number != ''
+        if: ${{ !cancelled() && steps.pr.outputs.number != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

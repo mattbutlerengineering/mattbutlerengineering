@@ -72,6 +72,12 @@ describe("auto-merge.yml re-evaluates when CI completes", () => {
     expect(outputs).toEqual(["number=7"]);
   });
 
+  // `gh pr list` returns only 30 PRs unless told otherwise.
+  it("searches past the default page of open PRs", () => {
+    const { calls } = run(resolveStep.run, { EVENT_NAME: "workflow_run", HEAD_SHA: SHA, PR_LIST });
+    expect(calls).toEqual([expect.stringContaining("pr list --state open --limit 200 ")]);
+  });
+
   it("evaluates nothing when no open PR still has that head", () => {
     const { outputs } = run(resolveStep.run, {
       EVENT_NAME: "workflow_run",
@@ -121,7 +127,8 @@ describe("ci.yml asks auto-merge.yml again after a dispatched run", () => {
   it("does so only after CI Gate passed and a PR was found at this head", () => {
     expect(job.needs).toContain("ci-gate");
     expect(job.if).toContain("needs.ci-gate.result == 'success'");
-    expect(step.if).toBe("steps.pr.outputs.number != ''");
+    // !cancelled(): a failed E2E dispatch before it must not skip the retry.
+    expect(step.if).toBe("${{ !cancelled() && steps.pr.outputs.number != '' }}");
   });
 
   it("dispatches the main copy of auto-merge.yml for a labelled PR", () => {
