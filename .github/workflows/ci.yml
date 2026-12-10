@@ -86,15 +86,59 @@ jobs:
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           EVENT_NAME: ${{ github.event_name }}
+          # The tip `main` carried before this push, for the rialto scope
+          # below. Empty on every other event.
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           # Fail closed: without pipefail a failing `git diff` is masked by
           # `| wc -l`, yielding CODE_CHANGES=0 -> has_code=false -> CI skipped.
           set -euo pipefail
+          # The files the rialto Storybook suite (storybook-tests job) reads,
+          # declared once because the push scope and the pull_request scope
+          # below must diff the SAME list. `packages/config/` is rialto's only
+          # workspace dependency — its `tsconfig.json` and `vitest.config.ts`
+          # extend that package, so it can change how the stories transpile —
+          # and it was missing from the pull_request list too.
+          # scripts/__tests__/ci-push-rialto-scope.test.mjs derives the
+          # closure from `packages/rialto/package.json` and fails if a new
+          # workspace dependency is added without widening this.
+          RIALTO_PATHS=(
+            packages/rialto/
+            packages/config/
+            scripts/storybook-test-gate.mjs
+            scripts/lib/storybook-gate-reporter.mjs
+            pnpm-lock.yaml
+            .github/workflows/ci.yml
+          )
           if [ "$EVENT_NAME" != "pull_request" ]; then
             echo "has_code=true" >> "$GITHUB_OUTPUT"
-            echo "has_rialto=true" >> "$GITHUB_OUTPUT"
             echo "has_container_changes=true" >> "$GITHUB_OUTPUT"
             echo "has_backend=true" >> "$GITHUB_OUTPUT"
+            # `Storybook browser tests (rialto)` ran on EVERY push to main,
+            # and 86.7% of pushes (52 of the 60 newest) touch nothing it
+            # reads: 1.73 billed min/push, ~155 billed min/day (#10009). The
+            # gate is a pure function of the tree — it runs rialto's own
+            # vitest browser project, publishes nothing, writes no baseline
+            # and feeds no cache — so a push changing none of RIALTO_PATHS
+            # cannot change its verdict.
+            #
+            # Fails OPEN, never closed: an unusable before-SHA (a new
+            # branch's all-zeros, a force-push whose old tip is gone) or a
+            # failing diff runs the suite. Only `push` carries a pushed
+            # range, so merge_group and workflow_dispatch keep the old
+            # unconditional behaviour.
+            HAS_RIALTO=true
+            if [ "$EVENT_NAME" = "push" ] &&
+              [ -n "${PUSH_BEFORE:-}" ] &&
+              [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] &&
+              git rev-parse --verify --quiet "${PUSH_BEFORE}^{commit}" >/dev/null; then
+              if RIALTO_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${RIALTO_PATHS[@]}"); then
+                if [ -z "$RIALTO_PUSHED" ]; then
+                  HAS_RIALTO=false
+                fi
+              fi
+            fi
+            echo "has_rialto=$HAS_RIALTO" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Container Checks job (#10010): the Trivy and hadolint scans read
@@ -109,7 +153,7 @@ jobs:
           fi
           # Files that define the rialto Storybook browser-test suite
           # (storybook-tests job, #8117). Only the storybook-tests job reads this.
-          RIALTO_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- packages/rialto/ scripts/storybook-test-gate.mjs scripts/lib/storybook-gate-reporter.mjs pnpm-lock.yaml .github/workflows/ci.yml | wc -l | tr -d ' ')
+          RIALTO_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- "${RIALTO_PATHS[@]}" | wc -l | tr -d ' ')
           if [ "$RIALTO_CHANGES" -gt 0 ]; then
             echo "has_rialto=true" >> "$GITHUB_OUTPUT"
           else
