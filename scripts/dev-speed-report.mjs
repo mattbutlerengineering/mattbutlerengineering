@@ -426,7 +426,11 @@ export function verdictRows(runs, { since, job, control }) {
   const rows = summarizeJobs(after);
   const target = scope(rows.find((r) => r.name === job));
   const resolved = scope(rows.find((r) => r.name === control));
-  const missing = [job, control].filter((name) => name && !rows.some((r) => r.name === name));
+  // Deduped: `--job X --control X` must not render `"X" or "X"` in the one
+  // string an operator is meant to act on.
+  const missing = [...new Set([job, control].filter(Boolean))].filter(
+    (name) => !rows.some((r) => r.name === name)
+  );
   return {
     since,
     events: [...new Set(after.map(({ run }) => run?.event).filter(Boolean))].sort(),
@@ -438,8 +442,8 @@ export function verdictRows(runs, { since, job, control }) {
 }
 
 /**
- * Why a requested job row came back null — the three causes of `runs: 0`,
- * which the number alone cannot tell apart.
+ * Why a requested job row came back null — the causes of `runs: 0`, which the
+ * number alone cannot tell apart.
  *
  * On the real repo `--job "Deploy Preview"` read `runs: 0` for FIVE
  * consecutive fires of this routine, and the ledger recorded it as "the job
@@ -449,28 +453,43 @@ export function verdictRows(runs, { since, job, control }) {
  * nothing. A change that had in fact worked was carried as unscoreable, and a
  * `runs: 0` read as "the job never ran" is one step from reverting it.
  *
- * `availableJobs` is the fix an operator can act on: the names that DID run,
+ * The two causes are told apart by where the name appears. `summarizeJobs`
+ * keeps only `success`/`failure` jobs, so a name absent from `rows` may still
+ * be present in the raw job lists — a job that RAN NOTHING. That is the
+ * ordinary shape on a gated workflow (`preview-deploy.yml`'s matrix is gated
+ * on `Detect Changed Apps`, so a run touching no app runs the setup job and
+ * skips the preview jobs), and offering it the name-mismatch remedy would be
+ * the same mis-diagnosis in the other direction.
+ *
+ * `availableJobs` is the part an operator can act on: the names that DID run,
  * to copy into `--job`.
  */
 function diagnose(after, rows, missing) {
-  const named = missing.map((name) => `"${name}"`).join(" or ");
   const availableJobs = [...new Set(rows.map((r) => r.name))].sort();
+  const list = (names) => names.map((name) => `"${name}"`).join(" or ");
   if (!after.length) {
     return {
       availableJobs,
-      note: `no runs in this listing were created at or after since, so no job named ${named} could be read — widen the window, or check --workflow and --event (an --event the workflow never fires empties the listing)`,
+      note: `no runs in this listing were created at or after since, so no job named ${list(missing)} could be read — widen the window, or check --workflow and --event (an --event the workflow never fires empties the listing)`,
     };
   }
-  if (!availableJobs.length) {
-    return {
-      availableJobs,
-      note: `${after.length} run(s) in the window, but no job in them executed (every job skipped or cancelled), so no job named ${named} could be read`,
-    };
+  const present = new Set(after.flatMap(({ jobs }) => (jobs ?? []).map((j) => j.name)));
+  const neverRan = missing.filter((name) => present.has(name));
+  const unknown = missing.filter((name) => !present.has(name));
+  const causes = [];
+  if (neverRan.length) {
+    causes.push(
+      `a job named ${list(neverRan)} is there but never executed in any of them (skipped or cancelled), so it has no run time to score — availableJobs names the jobs that did, which on a matrix workflow are "<job> (<matrix values>)"`
+    );
   }
-  return {
-    availableJobs,
-    note: `${after.length} run(s) in the window executed jobs, but no job named ${named} is among them — a matrix job is named "<job> (<matrix values>)", so copy the exact name from availableJobs`,
-  };
+  if (unknown.length) {
+    causes.push(
+      availableJobs.length
+        ? `no job named ${list(unknown)} is among them — a matrix job is named "<job> (<matrix values>)", so copy the exact name from availableJobs`
+        : `no job in them executed at all, so no job named ${list(unknown)} could be read`
+    );
+  }
+  return { availableJobs, note: `${after.length} run(s) in the window: ${causes.join("; ")}` };
 }
 
 /**

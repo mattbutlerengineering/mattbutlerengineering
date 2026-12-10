@@ -351,12 +351,77 @@ describe("verdictRows", () => {
     it("says every job was skipped when runs exist but none executed", () => {
       const allSkipped = {
         run: { id: 12, created_at: at(120), event: "pull_request" },
-        jobs: [job("Deploy Preview", 120, null, null, { conclusion: "skipped" })],
+        jobs: [job("Some Other Job", 120, null, null, { conclusion: "skipped" })],
       };
       const v = verdictRows([allSkipped], { since: at(60), job: "Deploy Preview" });
       expect(v.runs).toBe(0);
       expect(v.note).toMatch(/1 run/);
       expect(v.note).toMatch(/no job in them executed/);
+    });
+
+    // The cause the first implementation could not reach, and the one shape
+    // most likely on a real workflow: `preview-deploy.yml`'s matrix is gated on
+    // `Detect Changed Apps`, so a run touching no app runs the setup job and
+    // SKIPS the preview jobs. The name is then already exact, `availableJobs`
+    // is non-empty, and "copy the exact name from availableJobs" is advice for
+    // the wrong problem — the same mis-diagnosis this whole change exists to
+    // end.
+    it("says the job is present but never executed, not that the name is wrong", () => {
+      const gatedOff = {
+        run: { id: 13, created_at: at(120), event: "pull_request" },
+        jobs: [
+          job("Detect Changed Apps", 120, 120, 121),
+          job("Deploy Preview (hospitality, @mbe/hospitality)", 120, null, null, {
+            conclusion: "skipped",
+          }),
+        ],
+      };
+      const v = verdictRows([gatedOff], {
+        since: at(60),
+        job: "Deploy Preview (hospitality, @mbe/hospitality)",
+      });
+      expect(v.runs).toBe(0);
+      expect(v.note).toMatch(/never executed/);
+      expect(v.note).toMatch(/skipped or cancelled/);
+      // The remedy for a NAME mismatch must not be offered here.
+      expect(v.note).not.toMatch(/matrix job is named/);
+      expect(v.availableJobs).toEqual(["Detect Changed Apps"]);
+    });
+
+    it("treats a cancelled target the same way", () => {
+      const cancelled = {
+        run: { id: 14, created_at: at(120), event: "pull_request" },
+        jobs: [
+          job("Detect Changed Apps", 120, 120, 121),
+          job("Deploy Preview", 120, 120, null, { conclusion: "cancelled" }),
+        ],
+      };
+      const v = verdictRows([cancelled], { since: at(60), job: "Deploy Preview" });
+      expect(v.note).toMatch(/never executed/);
+      expect(v.note).not.toMatch(/matrix job is named/);
+    });
+
+    it("reports both causes when the target never ran and the control name is wrong", () => {
+      const mixed = {
+        run: { id: 15, created_at: at(120), event: "pull_request" },
+        jobs: [
+          job("Detect Changed Apps", 120, 120, 121),
+          job("Deploy Preview", 120, null, null, { conclusion: "skipped" }),
+        ],
+      };
+      const v = verdictRows([mixed], {
+        since: at(60),
+        job: "Deploy Preview",
+        control: "Typo Job",
+      });
+      expect(v.note).toMatch(/never executed/);
+      expect(v.note).toMatch(/no job named "Typo Job"/);
+    });
+
+    it("names a job once when --job and --control are the same absent name", () => {
+      const v = verdictRows([runA], { since: at(-1), job: "Nope", control: "Nope" });
+      expect(v.note).toMatch(/no job named "Nope" is among them/);
+      expect(v.note).not.toMatch(/"Nope" or "Nope"/);
     });
 
     it("diagnoses an absent CONTROL too, since it reads the same as a control that never ran", () => {
