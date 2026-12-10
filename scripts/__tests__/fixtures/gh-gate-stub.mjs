@@ -1,6 +1,6 @@
 // A stand-in `gh` for the tests that run `ci.yml`'s `Check for code changes`
-// step: a push may skip work only on top of a green `CI Gate`, which the step
-// reads through `gh api`.
+// step: a push may skip the rialto suite only on top of a green `CI Gate`,
+// which the step reads through `gh api`.
 
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

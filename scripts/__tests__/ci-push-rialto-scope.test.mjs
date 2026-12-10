@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
-import { UNPROVEN_GATES, stubGate } from "./fixtures/gh-gate-stub.mjs";
+import { REPOSITORY, UNPROVEN_GATES, stubGate } from "./fixtures/gh-gate-stub.mjs";
 
 const CI = loadWorkflow("ci.yml");
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
@@ -88,6 +88,7 @@ function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "", ...
     status: result.status,
     stderr: result.stderr,
     stdout: result.stdout,
+    baseSha,
     ghCalls: gh.calls(),
   };
 }
@@ -127,10 +128,9 @@ describe("ci.yml scopes the rialto Storybook suite on a push to main", () => {
     }
   });
 
-  it("leaves has_container_changes and has_backend true on a push", () => {
-    // The rialto scope and the has_code scope (ci-push-code-scope.test.mjs)
-    // are the two that narrow on a push. Every other output keeps the
-    // behaviour the deploy chain and the Postgres block depend on.
+  it("leaves has_code, has_container_changes and has_backend true on a push", () => {
+    // Only the rialto scope narrows. Every other output keeps the behaviour
+    // the deploy chain and the Postgres block depend on.
     const { outputs } = runFilter({ files: ["apps/hospitality/src/page.tsx"] });
     expect(outputs.has_code).toBe("true");
     expect(outputs.has_container_changes).toBe("true");
@@ -148,19 +148,37 @@ describe("the suite is skipped on a push only on top of a green CI Gate", () => 
       const { outputs, status } = appPush(options);
       expect(status).toBe(0);
       expect(outputs.has_rialto).toBe("true");
-      expect(outputs.has_code).toBe("true");
     });
   }
 
-  it("skips it when the previous gate is green", () => {
-    const { outputs, ghCalls } = appPush();
+  it("skips it when the before-SHA's latest CI Gate check runs are green", () => {
+    const { outputs, baseSha, ghCalls } = appPush();
     expect(outputs.has_rialto).toBe("false");
     expect(ghCalls).toHaveLength(1);
+    expect(ghCalls[0]).toContain(
+      `api repos/${REPOSITORY}/commits/${baseSha}/check-runs?check_name=CI%20Gate&filter=latest`
+    );
+  });
+
+  it("does not look up a gate when the diff alone runs the suite", () => {
+    const { ghCalls } = runFilter({ files: ["packages/rialto/src/Button.tsx"] });
+    expect(ghCalls).toEqual([]);
   });
 
   it("does not look up a gate on a pull request", () => {
     const { ghCalls } = appPush({ event: "pull_request", baseRef: "main" });
     expect(ghCalls).toEqual([]);
+  });
+
+  it("leaves has_code true on a docs-only push", () => {
+    // main's backstop for the tests that read markdown stays in place.
+    const { outputs } = runFilter({ files: ["docs/guide.md"] });
+    expect(outputs.has_code).toBe("true");
+  });
+
+  it("gives prepare the token and only the added checks: read permission", () => {
+    expect(FILTER_STEP.env.GH_TOKEN).toBe("${{ github.token }}");
+    expect(getJob(CI, "prepare").permissions).toEqual({ contents: "read", checks: "read" });
   });
 });
 
