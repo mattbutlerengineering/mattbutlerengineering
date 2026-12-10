@@ -670,6 +670,7 @@
       "minCoversMin": "Min covers must be at least 1.",
       "minCoversExceedsMax": "Min covers cannot exceed max covers.",
       "maxCoversMin": "Max covers must be at least 1.",
+      "maxCoversExceedsMin": "Max covers cannot be less than min covers.",
       "saveTable": "Save Table",
       "saveTableFailed": "Failed to save table."
     },

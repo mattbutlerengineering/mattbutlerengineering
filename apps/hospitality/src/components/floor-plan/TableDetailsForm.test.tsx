@@ -208,6 +208,26 @@ describe("TableDetailsForm", () => {
       await waitFor(() =>
         expect(fieldError("Min Covers")).toBe("Min covers cannot exceed max covers.")
       );
+      // The cross-check is symmetric, so the conflicting sibling field is
+      // flagged too, even though the operator only edited Min Covers.
+      expect(fieldError("Max Covers")).toBe("Max covers cannot be less than min covers.");
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it("refuses a max covers below min covers", async () => {
+      const user = userEvent.setup();
+      renderForm({ ...TABLE, minCovers: 2, maxCovers: 4 });
+
+      await user.clear(screen.getByLabelText("Max Covers"));
+      await user.type(screen.getByLabelText("Max Covers"), "1");
+      await user.click(screen.getByRole("button", { name: "Save Table" }));
+
+      await waitFor(() =>
+        expect(fieldError("Max Covers")).toBe("Max covers cannot be less than min covers.")
+      );
+      // Same symmetric cross-check: the untouched Min Covers also conflicts
+      // with the new Max Covers value, so it is flagged alongside it.
+      expect(fieldError("Min Covers")).toBe("Min covers cannot exceed max covers.");
       expect(onSave).not.toHaveBeenCalled();
     });
 
