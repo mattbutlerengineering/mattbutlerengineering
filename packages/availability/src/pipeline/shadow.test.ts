@@ -145,6 +145,105 @@ describe("pipelineDisagreement", () => {
   });
 });
 
+/** The comparisons the Owner widened (#11691): each accepts its own case and nothing beside it. */
+describe("widened comparisons", () => {
+  const refused = (r: Partial<PipelineResult>) => result({ outcome: "unavailable", ...r });
+  const shut: Verdict = { kind: "hard", reason: "closed" };
+  const paused: Verdict = { kind: "hard", reason: "booking_closed" };
+  const outside: Verdict = { kind: "hard", reason: "outside_service" };
+
+  it("accepts blocked for a shut time, and never for another reason", () => {
+    for (const legacy of [shut, paused]) {
+      expect(pipelineDisagreement(legacy, refused({ code: "blocked" }), "online")).toBeNull();
+    }
+    expect(pipelineDisagreement(outside, refused({ code: "blocked" }), "online")).toMatch(/code/);
+    expect(pipelineDisagreement({ kind: "ok" }, refused({ code: "blocked" }), "online")).toMatch(
+      /outcome/
+    );
+  });
+
+  it("accepts a seating-times refusal for a shut time only from gate 5", () => {
+    for (const code of ["outside_service", "after_last_seating"] as const) {
+      const early = refused({ code, stoppedAt: 5 });
+      expect(pipelineDisagreement(shut, early, "online")).toBeNull();
+      expect(pipelineDisagreement(paused, early, "online")).toBeNull();
+      expect(pipelineDisagreement(shut, refused({ code, stoppedAt: 8 }), "online")).toMatch(/code/);
+    }
+  });
+
+  it("accepts a shut-day code for outside_service only when no service covers the time", () => {
+    for (const code of ["closed", "booking_off"] as const) {
+      expect(pipelineDisagreement(outside, refused({ code }), "phone")).toBeNull();
+      const served = refused({ code, venueServiceId: "vs-dinner" });
+      expect(pipelineDisagreement(outside, served, "phone")).toMatch(/code/);
+    }
+    expect(pipelineDisagreement(outside, refused({ code: "no_table" }), "phone")).toMatch(/code/);
+  });
+
+  const listed = (s: Partial<Slot>): Slot => ({
+    start: start("01:00"),
+    serviceDate: "2026-11-06",
+    minute: 1020,
+    venueServiceId: "vs-dinner",
+    tables: [],
+    available: true,
+    ...s,
+  });
+  const asking = result({ outcome: "needs_override", code: "party_size" });
+
+  it("accepts the phone listing over the party limit, and no other soft limit with it", () => {
+    const over = { ...asking, softLimits: ["party_size" as const] };
+    const paced = { ...asking, softLimits: ["party_size" as const, "pacing" as const] };
+    const full = listed({ available: false, reason: "pacing" });
+    expect(slotDisagreement(listed({}), over)).toBeNull();
+    expect(slotDisagreement(full, paced)).toBeNull();
+    expect(slotDisagreement(listed({}), paced)).toMatch(/slot/);
+    expect(slotDisagreement(full, over)).toMatch(/slot/);
+    expect(slotDisagreement(listed({ available: false, reason: "no_table" }), over)).toMatch(
+      /slot/
+    );
+  });
+
+  it("reports an online listing the pipeline refuses on party size", () => {
+    const online = refused({ code: "party_size", softLimits: ["party_size"] });
+    expect(slotDisagreement(listed({}), online)).toMatch(/slot/);
+  });
+
+  const traced = (reason?: TracedTime["reason"]): TracedTime => ({
+    serviceId: "vs-dinner",
+    serviceName: "Dinner",
+    minute: 1020,
+    time: "5:00 PM",
+    startsAt: start("01:00").toISOString(),
+    outcome: reason ? "removed" : "bookable",
+    ...(reason ? { reason } : {}),
+  });
+
+  it("holds a trace refusal on party size to the pipeline's party_size", () => {
+    const trace = traced({ code: "party_size", partySize: 3, maxPartySize: 2 });
+    expect(traceDisagreement(trace, refused({ code: "party_size" }))).toBeNull();
+    expect(traceDisagreement(trace, result({}))).toMatch(/trace/);
+    expect(traceDisagreement(traced(), refused({ code: "party_size" }))).toMatch(/trace/);
+  });
+
+  it("accepts the booking window over no_suitable_table, but never a bookable answer", () => {
+    const trace = traced({ code: "no_suitable_table", partySize: 5 });
+    for (const code of ["too_soon", "too_far"] as const) {
+      expect(traceDisagreement(trace, refused({ code }))).toBeNull();
+      expect(traceDisagreement(traced(), refused({ code }))).toMatch(/trace/);
+    }
+    expect(traceDisagreement(trace, result({}))).toMatch(/trace/);
+    expect(traceDisagreement(trace, refused({ code: "pacing" }))).toMatch(/trace/);
+  });
+
+  it("accepts blocked for a traced closure", () => {
+    const trace = traced({ code: "closure", ruleId: "b", targetKind: "venue", from: 0, to: 2880 });
+    expect(traceDisagreement(trace, refused({ code: "blocked" }))).toBeNull();
+    const pausedTrace = traced({ code: "booking_paused", channel: "online" });
+    expect(traceDisagreement(pausedTrace, refused({ code: "blocked" }))).toMatch(/trace/);
+  });
+});
+
 describe("shadowJudge", () => {
   it("returns the legacy verdict and stays silent when the pipeline agrees", () => {
     const log = vi.fn();

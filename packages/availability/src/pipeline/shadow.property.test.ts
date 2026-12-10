@@ -4,25 +4,10 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "../civil-date.js";
 import { localDateTimeOf, serviceDayInstant } from "../instant.js";
 import { validateConfig } from "../validate-config.js";
-import { resolveDay } from "../resolve-day.js";
-import {
-  containing,
-  owningServiceDate,
-  seatingMinutes,
-  type BookingChannel,
-  type BookingRequest,
-  type BookingSnapshot,
-} from "../slots.js";
+import { type BookingChannel, type BookingRequest, type BookingSnapshot } from "../slots.js";
 import type { TraceWindow } from "../trace-day.js";
 import { runPipeline, type PipelineFacts, type PipelineResult } from "./run-pipeline.js";
-import {
-  shadowJudge,
-  shadowListSlots,
-  shadowTraceDay,
-  type ShadowMismatch,
-  type SlotShadowMismatch,
-  type TraceShadowMismatch,
-} from "./shadow.js";
+import { shadowJudge, shadowListSlots, shadowTraceDay } from "./shadow.js";
 
 /**
  * Differential properties (#11668): the three shadow comparisons of ADR-037 over
@@ -285,122 +270,37 @@ function requestOf(probe: Probe, { date, snapshot }: Scenario): BookingRequest |
   };
 }
 
-// ── Known disagreements ────────────────────────────────────────────────────────────────────────
+// ── Bookability ────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Each gap is matched as narrowly as it can be told apart, so any other
- * disagreement still fails. The minimal counterexamples are in
- * `shadow.known-gaps.test.ts` and are recorded on #10476.
+ * The comparators accept some differences in the reason code (#11691). None may
+ * be a difference in whether the time is bookable, so that is checked on its own,
+ * for every comparison, agreed or not. The one exception is the phone listing of
+ * a party over `maxPartySize`, which the pipeline asks a staff reason for.
  */
-type Gap =
-  | "blocked_code"
-  | "grid_before_blocks"
-  | "no_service_day_shut"
-  | "late_soft_then_other"
-  | "party_limit_in_day_view"
-  | "tables_before_window";
-
-/** Whether a guest's start is none of the instants the resolved service offers. */
-function isOffGrid(pipeline: PipelineResult, start: Date, snapshot: BookingSnapshot): boolean {
-  const { serviceDate, minute, venueServiceId } = pipeline;
-  const service = resolveDay(snapshot, serviceDate)
-    .services.filter((s) => s.venueServiceId === venueServiceId)
-    .find(containing(minute));
-  if (!service) return false;
-  const offered = serviceDayInstant(serviceDate, minute, snapshot.timezone);
-  return !seatingMinutes(service).includes(minute) || offered?.getTime() !== start.getTime();
-}
-
-function judgeGap(
-  { legacy, pipeline }: ShadowMismatch,
-  request: BookingRequest,
-  snapshot: BookingSnapshot
-): Gap | null {
-  if (legacy.kind !== "hard" || !pipeline?.code) return null;
-  const { code, stoppedAt, softLimits, venueServiceId } = pipeline;
-  const shut = legacy.reason === "closed" || legacy.reason === "booking_closed";
-  if (shut && code === "blocked") {
-    const bookingBlock = pipeline.steps[5]?.facts.targetKind === "booking";
-    return bookingBlock === (legacy.reason === "booking_closed") ? "blocked_code" : null;
-  }
-  if (shut && code === "outside_service" && stoppedAt === 5) {
-    // Off the grid for a guest, or the service is gone from the resolved day.
-    const gridFirst =
-      venueServiceId === undefined ||
-      (request.channel === "online" && isOffGrid(pipeline, request.start, snapshot));
-    return gridFirst ? "grid_before_blocks" : null;
-  }
-  if (legacy.reason !== "outside_service") return null;
-  if (code === "booking_off" || code === "closed") {
-    return owningServiceDate(snapshot, request.start) === undefined ? "no_service_day_shut" : null;
-  }
-  const lateGuest = request.channel === "online" && softLimits.includes("after_last_seating");
-  return lateGuest && (code === "no_table" || code === "party_size")
-    ? "late_soft_then_other"
-    : null;
-}
-
-/** The legacy day views never apply `maxPartySize` themselves; the pipeline does. */
-function ignoresPartyLimit(
-  legacyLimits: readonly string[] | null,
-  pipeline: PipelineResult,
-  partySize: number,
+function phoneOverLimit(
+  result: PipelineResult,
   channel: BookingChannel,
-  snapshot: BookingSnapshot
+  partySize: number,
+  { snapshot }: Scenario
 ): boolean {
   const max = snapshot.settings?.maxPartySize;
-  if (legacyLimits === null || max === undefined || partySize <= max) return false;
-  const others = pipeline.softLimits.filter((limit) => limit !== "party_size");
   return (
-    pipeline.code === "party_size" &&
-    pipeline.outcome === (channel === "phone" ? "needs_override" : "unavailable") &&
-    others.join() === legacyLimits.join()
+    channel === "phone" &&
+    max !== undefined &&
+    partySize > max &&
+    result.outcome === "needs_override"
   );
-}
-
-function listGap(
-  { slot, pipeline }: SlotShadowMismatch,
-  partySize: number,
-  channel: BookingChannel,
-  snapshot: BookingSnapshot
-): Gap | null {
-  // Online listings are empty over the limit, so only the phone listing can get here.
-  if (channel !== "phone" || !pipeline) return null;
-  const limits = slot.available ? [] : slot.reason === "pacing" ? ["pacing"] : null;
-  return ignoresPartyLimit(limits, pipeline, partySize, channel, snapshot)
-    ? "party_limit_in_day_view"
-    : null;
-}
-
-function traceGap(
-  { time, pipeline }: TraceShadowMismatch,
-  partySize: number,
-  channel: BookingChannel,
-  snapshot: BookingSnapshot
-): Gap | null {
-  if (!pipeline) return null;
-  const reason = time.reason;
-  if (reason?.code === "closure" && pipeline.code === "blocked") {
-    return pipeline.steps[5]?.facts.ruleId === reason.ruleId ? "blocked_code" : null;
-  }
-  if (reason?.code === "no_suitable_table" && pipeline.stoppedAt === 2) {
-    return pipeline.code === "too_soon" || pipeline.code === "too_far"
-      ? "tables_before_window"
-      : null;
-  }
-  const limits = reason === undefined ? [] : reason.code === "pacing" ? ["pacing"] : null;
-  return ignoresPartyLimit(limits, pipeline, partySize, channel, snapshot)
-    ? "party_limit_in_day_view"
-    : null;
 }
 
 // ── The properties ─────────────────────────────────────────────────────────────────────────────
 
-/** `runPipeline`, noting every code it returns. */
-function recordingRun(codes: Set<string>) {
+/** `runPipeline`, noting every code it returns and keeping each answer. */
+function recordingRun(codes: Set<string>, results: PipelineResult[] = []) {
   return (...args: Parameters<typeof runPipeline>) => {
     const result = runPipeline(...args);
     if (result.code) codes.add(result.code);
+    results.push(result);
     return result;
   };
 }
@@ -418,9 +318,8 @@ function admittedFacts(
 }
 
 describe("pipeline agrees with the legacy answers (differential property)", () => {
-  it("shadowJudge reports no unknown mismatch", () => {
+  it("shadowJudge reports no mismatch", () => {
     const codes = new Set<string>();
-    const gaps = new Set<Gap>();
     fc.assert(
       fc.property(
         scenarioArb,
@@ -433,64 +332,65 @@ describe("pipeline agrees with the legacy answers (differential property)", () =
           for (const probe of probes) {
             const request = requestOf(probe, scenario);
             if (!request) continue;
-            shadowJudge(
+            const results: PipelineResult[] = [];
+            const verdict = shadowJudge(
               scenario.snapshot,
               request,
               NOW,
-              (mismatch) => {
-                const gap = judgeGap(mismatch, request, scenario.snapshot);
-                if (gap) gaps.add(gap);
-                else unknown.push(`${mismatch.reason} ${JSON.stringify(request)}`);
-              },
-              recordingRun(codes),
+              (mismatch) => unknown.push(`${mismatch.reason} ${JSON.stringify(request)}`),
+              recordingRun(codes, results),
               admittedFacts(window, request.start, scenario)
             );
+            const legacyBookable = verdict.kind === "ok" || verdict.kind === "ok_with_override";
+            expect(results[0]?.outcome === "available").toBe(legacyBookable);
           }
           expect(unknown).toEqual([]);
         }
       ),
       { numRuns: 2000, seed: SEED }
     );
-    expect([...codes]).toEqual(expect.arrayContaining(["no_table", "pacing"]));
-    // A gap the generator no longer reaches is a stale exemption.
-    expect([...gaps].sort()).toEqual([
-      "blocked_code",
-      "grid_before_blocks",
-      "late_soft_then_other",
-      "no_service_day_shut",
-    ]);
+    // The widened comparisons are only exercised if the generator reaches these.
+    expect([...codes]).toEqual(
+      expect.arrayContaining([
+        "no_table",
+        "pacing",
+        "blocked",
+        "closed",
+        "outside_service",
+        "after_last_seating",
+      ])
+    );
   }, 60_000);
 
-  it("shadowListSlots reports no unknown mismatch", () => {
+  it("shadowListSlots reports no mismatch", () => {
     const codes = new Set<string>();
-    const gaps = new Set<Gap>();
     fc.assert(
       fc.property(scenarioArb, partySizeArb, channelArb, (scenario, partySize, channel) => {
         const unknown: string[] = [];
-        shadowListSlots(
+        const results: PipelineResult[] = [];
+        const slots = shadowListSlots(
           scenario.snapshot,
           scenario.date,
           partySize,
           channel,
           NOW,
-          (mismatch) => {
-            const gap = listGap(mismatch, partySize, channel, scenario.snapshot);
-            if (gap) gaps.add(gap);
-            else unknown.push(`${channel} ${mismatch.slot.minute} ${mismatch.reason}`);
-          },
-          recordingRun(codes)
+          (mismatch) => unknown.push(`${channel} ${mismatch.slot.minute} ${mismatch.reason}`),
+          recordingRun(codes, results)
         );
+        slots.forEach((slot, i) => {
+          const result = results[i]!;
+          if (phoneOverLimit(result, channel, partySize, scenario)) return;
+          expect(result.outcome === "available").toBe(slot.available);
+        });
         expect(unknown).toEqual([]);
       }),
       { numRuns: 2000, seed: SEED }
     );
-    expect([...codes]).toEqual(expect.arrayContaining(["no_table", "pacing"]));
-    expect([...gaps]).toEqual(["party_limit_in_day_view"]);
+    expect([...codes]).toEqual(expect.arrayContaining(["no_table", "pacing", "party_size"]));
   }, 60_000);
 
-  it("shadowTraceDay reports no unknown mismatch", () => {
+  it("shadowTraceDay reports no mismatch", () => {
     const codes = new Set<string>();
-    const gaps = new Set<Gap>();
     fc.assert(
       fc.property(
         scenarioArb,
@@ -501,27 +401,28 @@ describe("pipeline agrees with the legacy answers (differential property)", () =
           // The window is the guest's; the phone channel skips it (ADR-038).
           const window = channel === "online" ? windowOf(windowSpec, scenario) : undefined;
           const unknown: string[] = [];
-          shadowTraceDay(
+          const results: PipelineResult[] = [];
+          const trace = shadowTraceDay(
             scenario.snapshot,
             scenario.date,
             { partySize, now: NOW, channel, window },
-            (mismatch) => {
-              const gap = traceGap(mismatch, partySize, channel, scenario.snapshot);
-              if (gap) gaps.add(gap);
-              else unknown.push(`${channel} ${mismatch.time.minute} ${mismatch.reason}`);
-            },
-            recordingRun(codes)
+            (mismatch) => unknown.push(`${channel} ${mismatch.time.minute} ${mismatch.reason}`),
+            recordingRun(codes, results)
           );
+          trace.times
+            .filter((time) => time.startsAt)
+            .forEach((time, i) => {
+              const result = results[i]!;
+              if (phoneOverLimit(result, channel, partySize, scenario)) return;
+              expect(result.outcome === "available").toBe(time.outcome === "bookable");
+            });
           expect(unknown).toEqual([]);
         }
       ),
       { numRuns: 2000, seed: SEED }
     );
-    expect([...codes]).toEqual(expect.arrayContaining(["no_table", "pacing"]));
-    expect([...gaps].sort()).toEqual([
-      "blocked_code",
-      "party_limit_in_day_view",
-      "tables_before_window",
-    ]);
+    expect([...codes]).toEqual(
+      expect.arrayContaining(["no_table", "pacing", "blocked", "party_size", "too_soon"])
+    );
   }, 60_000);
 });

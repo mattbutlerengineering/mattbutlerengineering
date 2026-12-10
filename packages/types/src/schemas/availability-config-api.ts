@@ -627,6 +627,11 @@ export const TraceReasonSchema = z.discriminatedUnion("code", [
   z.object({ code: z.literal("after_latest_date"), latestLocalDate: z.string() }),
   z.object({ code: z.literal("no_free_table"), suitableTables: z.number().int() }),
   z.object({
+    code: z.literal("party_size"),
+    partySize: z.number().int(),
+    maxPartySize: z.number().int(),
+  }),
+  z.object({
     code: z.literal("pacing"),
     scope: z.enum(["venue", "service"]),
     limit: z.number(),

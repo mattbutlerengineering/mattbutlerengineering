@@ -24,6 +24,7 @@ const DESTINATION: Readonly<Record<Code, ExplainDestination>> = {
   nonexistent_local_time: "calendar",
   no_suitable_table: "floorPlan",
   no_free_table: "floorPlan",
+  party_size: "bookingRules",
   before_earliest: "bookingRules",
   after_latest_date: "bookingRules",
   pacing: "bookingRules",
@@ -126,6 +127,11 @@ export function reasonText(
       });
     case "no_free_table":
       return t(`${K}.no_free_table`, { tables: reason.suitableTables });
+    case "party_size":
+      return t(`${K}.party_size`, {
+        partySize: reason.partySize,
+        maxPartySize: reason.maxPartySize,
+      });
     case "pacing":
       return t(`${K}.pacing.${reason.scope}`, {
         service: time.serviceName,

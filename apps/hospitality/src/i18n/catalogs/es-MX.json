@@ -3830,6 +3830,7 @@
       "before_earliest": "el aviso mínimo de las reglas de reserva",
       "after_latest_date": "con cuánta anticipación pueden reservar los clientes",
       "no_free_table": "que las mesas ya están reservadas",
+      "party_size": "el límite de personas en línea",
       "pacing": "el ritmo"
     },
     "reason": {
@@ -3850,6 +3851,7 @@
       "before_earliest": "Demasiado pronto: los clientes pueden reservar desde {{earliest}}.",
       "after_latest_date": "Demasiado adelantado: los clientes pueden reservar hasta el {{latest}}.",
       "no_free_table": "Todas las mesas adecuadas están reservadas. Mesas con lugar para este grupo: {{tables}}.",
+      "party_size": "Un grupo de {{partySize}} supera el límite en línea de {{maxPartySize}}.",
       "pacing": {
         "venue": "Ritmo: {{covers}} de {{limit}} cubiertos ya reservados a las {{time}}, así que un grupo de {{partySize}} lo superaría.",
         "service": "Ritmo de {{service}}: {{covers}} de {{limit}} cubiertos ya reservados a las {{time}}, así que un grupo de {{partySize}} lo superaría."

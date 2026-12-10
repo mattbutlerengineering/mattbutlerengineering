@@ -19,7 +19,8 @@ import { GATES, type GateId, type ReasonCode, type SoftCode } from "./reason-cod
 /**
  * The availability pipeline (ADR-037): one request through eight gates, in
  * order. A hard stop ends the run. A soft limit is noted and the run carries
- * on (ADR-039). Every gate leaves a step record, which is data, never prose.
+ * on (ADR-039), except a guest past last seating, which stops at gate 5. Every
+ * gate leaves a step record, which is data, never prose.
  */
 
 export type GateFacts = Record<string, string | number | boolean | null>;
@@ -160,7 +161,10 @@ function seatingTimes({ service, request, minute, serviceDate, snapshot }: Conte
     closesAt: service.closesAt,
     gridChecked,
   };
-  if (minute > service.lastSeatingAt) return soft("after_last_seating", facts);
+  if (minute > service.lastSeatingAt) {
+    // A soft limit is a hard stop for a guest (ADR-039); staff may book through it.
+    return gridChecked ? stop("after_last_seating", facts) : soft("after_last_seating", facts);
+  }
   if (!gridChecked) return pass(facts);
   // Online guests book only the exact instants the listing offers: a seating minute,
   // at second 0, and the first occurrence of a repeated fall-back hour.

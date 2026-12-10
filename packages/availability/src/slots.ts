@@ -181,6 +181,16 @@ function pacingOk(
   );
 }
 
+/** A guest cannot book past the party limit (ADR-039); staff may with a reason. */
+export function overGuestPartyLimit(
+  settings: EngineSettings | null,
+  partySize: number,
+  channel: BookingChannel
+): boolean {
+  const maxParty = settings?.maxPartySize;
+  return channel === "online" && maxParty !== undefined && partySize > maxParty;
+}
+
 /**
  * Every seating of `serviceDate` open to `channel`, with its free tables. A
  * seating inside a closure band, or in a spring-forward gap, is left out.
@@ -195,9 +205,8 @@ export function listSlots(
 ): Slot[] {
   const day = resolveDay(snapshot, serviceDate);
   if (!day.bookingOpen[channel]) return [];
-  // A guest cannot book past the party limit (ADR-039), so offer no time for it.
-  const maxParty = snapshot.settings?.maxPartySize;
-  if (channel === "online" && maxParty !== undefined && partySize > maxParty) return [];
+  // Offer a guest no time over the party limit.
+  if (overGuestPartyLimit(snapshot.settings, partySize, channel)) return [];
   return day.services
     .filter((service) => service.bookingTypes.includes(channel))
     .flatMap((service) =>
