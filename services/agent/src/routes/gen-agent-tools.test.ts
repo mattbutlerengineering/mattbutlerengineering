@@ -1197,7 +1197,7 @@ describe("createAgentTools", () => {
       const result = await cancelReservationTool.execute!({ reservationId: "r1" }, toolCtx);
 
       expect(api.reservations.cancel).toHaveBeenCalledWith("r1", { maxRetries: 0 });
-      expect(result).toEqual({ reservation: mockCancelled });
+      expect(result).toEqual({ reservation: mockCancelled, outcome: "saved" });
     });
 
     it("returns error on failure", async () => {
@@ -1212,6 +1212,7 @@ describe("createAgentTools", () => {
         error:
           "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
         unsure: true,
+        outcome: "unsure",
       });
     });
   });
@@ -1323,7 +1324,7 @@ describe("createAgentTools", () => {
 
       expect(api.reservations.cancel).toHaveBeenCalledTimes(1);
       expect(api.reservations.cancel).toHaveBeenCalledWith("r1", { maxRetries: 0 });
-      expect(result).toEqual({ reservation: mockCancelled });
+      expect(result).toEqual({ reservation: mockCancelled, outcome: "saved" });
     });
 
     it("executes a confirmed action at most once per request", async () => {

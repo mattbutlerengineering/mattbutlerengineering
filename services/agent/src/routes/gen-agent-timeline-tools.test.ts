@@ -283,8 +283,22 @@ describe("timeline chat tools", () => {
         const result = await run("cancel_reservation", { reservationId: "r1" });
 
         expect(result).toMatchObject({
+          outcome: "unsure",
           error: expect.stringMatching(/Couldn't confirm.*lookup_reservation before trying again/),
         });
+      });
+
+      it("cancel_reservation sent nothing when the read before it fails (#11672)", async () => {
+        api.reservations.get.mockRejectedValue(failure());
+
+        const result = await run("cancel_reservation", { reservationId: "r1" });
+
+        expect(result).toMatchObject({
+          outcome: "not-executed",
+          error: expect.stringContaining("Nothing was changed."),
+        });
+        expect(result).not.toHaveProperty("unsure");
+        expect(api.reservations.cancel).not.toHaveBeenCalled();
       });
     });
 
@@ -293,7 +307,11 @@ describe("timeline chat tools", () => {
 
       const result = await run("cancel_reservation", { reservationId: "r1" });
 
-      expect(result).toEqual({ refused: true, error: "Refused. Nothing was changed." });
+      expect(result).toEqual({
+        refused: true,
+        error: "Refused. Nothing was changed.",
+        outcome: "refused",
+      });
     });
 
     it("still says nothing changed when the read before the write fails", async () => {

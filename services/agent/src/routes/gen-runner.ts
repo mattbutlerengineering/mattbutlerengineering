@@ -14,6 +14,7 @@ import type { DescribeProposal } from "./gen-proposal-context.js";
 import { describeReadResult } from "./gen-read-cards.js";
 import { genTelemetryOptions } from "./gen-telemetry.js";
 import type { SavedSteps } from "./gen-tool-support.js";
+import { outcomeOfResult } from "./gen-write-outcome.js";
 import {
   createComponentCallScrubber,
   createRestatementFilter,
@@ -45,8 +46,13 @@ async function proposalContextOf(
   }
 }
 
-/** A tool result shaped `{ error: string }`: the tool caught a failure and handed it to the model. */
+/**
+ * The write did not go through, or may not have. A migrated family says so in `outcome`
+ * (#11647); any other result is a failure when it is shaped `{ error: string }`.
+ */
 export function resultReportsFailure(output: unknown): boolean {
+  const outcome = outcomeOfResult(output);
+  if (outcome) return outcome !== "saved";
   return (
     typeof output === "object" &&
     output !== null &&
@@ -55,10 +61,12 @@ export function resultReportsFailure(output: unknown): boolean {
 }
 
 /**
- * The write tool could not confirm its save (the failure carries `unsure: true`, set by
- * `unsureFailure`): the change may have gone through.
+ * The write tool could not confirm its save: the change may have gone through. A family
+ * not yet on `outcome` says so with `unsure: true` (set by `unsureFailure`).
  */
 export function resultReportsUnsureSave(output: unknown): boolean {
+  const outcome = outcomeOfResult(output);
+  if (outcome) return outcome === "unsure";
   return resultReportsFailure(output) && (output as { unsure?: unknown }).unsure === true;
 }
 
