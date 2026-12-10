@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { NoObjectGeneratedError } from "ai";
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -75,6 +76,45 @@ describe("runSpikeImage", () => {
     });
   });
 
+  const unparsed = (inputTokens: number, outputTokens: number) => ({
+    readTables: vi.fn(async () =>
+      Promise.reject(
+        new NoObjectGeneratedError({
+          message: "response did not match schema",
+          response: { id: "r", timestamp: new Date(0), modelId: "claude-haiku-5-5" },
+          usage: {
+            inputTokens,
+            outputTokens,
+            totalTokens: inputTokens + outputTokens,
+            inputTokenDetails: {
+              noCacheTokens: inputTokens,
+              cacheReadTokens: 0,
+              cacheWriteTokens: 0,
+            },
+            outputTokenDetails: { textTokens: outputTokens, reasoningTokens: 0 },
+          },
+          finishReason: "stop",
+        })
+      )
+    ),
+  });
+
+  it("prices a billed call whose answer did not parse", async () => {
+    const row = await runSpikeImage("room.png", PNG_BYTES, unparsed(1_000, 200));
+    expect(row).toEqual({
+      file: "room.png",
+      tables: null,
+      costMicroUsd: 200,
+      overCap: false,
+      note: "model call failed: response did not match schema",
+    });
+  });
+
+  it("flags an unparsed answer that cost over $0.10", async () => {
+    const row = await runSpikeImage("room.png", PNG_BYTES, unparsed(1_000_000, 2));
+    expect(row).toMatchObject({ costMicroUsd: 100_001, overCap: true });
+  });
+
   it("never calls the model for a file the import route would refuse", async () => {
     const vision = fakeVision(read(1));
     const row = await runSpikeImage("fake.png", JPEG_BYTES, vision);
@@ -115,6 +155,33 @@ describe("runSpike", () => {
       "image/jpeg",
     ]);
     expect(ignored).toEqual(["phone.heic"]);
+  });
+
+  it("reads symlinked images", async () => {
+    await mkdir(join(dir, "originals"));
+    await writeFile(join(dir, "originals", "room.png"), PNG_BYTES);
+    await symlink(join(dir, "originals", "room.png"), join(dir, "link.png"));
+
+    const { rows } = await runSpike(dir, fakeVision(read(2)));
+
+    expect(rows).toMatchObject([{ file: "link.png", tables: 2 }]);
+  });
+
+  it("keeps the other rows when one file cannot be read", async () => {
+    await writeFile(join(dir, "a.png"), PNG_BYTES);
+    await symlink(join(dir, "missing.png"), join(dir, "b.png"));
+    await writeFile(join(dir, "c.png"), PNG_BYTES);
+    const vision = fakeVision(read(1));
+
+    const { rows } = await runSpike(dir, vision);
+
+    expect(rows.map((r) => [r.file, r.tables])).toEqual([
+      ["a.png", 1],
+      ["b.png", null],
+      ["c.png", 1],
+    ]);
+    expect(rows[1]?.note).toContain("could not read the file");
+    expect(vision.readTables).toHaveBeenCalledTimes(2);
   });
 
   it("refuses a directory with no images", async () => {
