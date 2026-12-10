@@ -94,8 +94,8 @@ export function buildReviewFixPrompt(
     "1. Read each comment and understand what change is requested.",
     "2. Make the fixes in the relevant files.",
     "3. Run tests to verify your fixes.",
-    "4. Commit and push your changes.\n",
-    "Do NOT create a new PR. Push to the existing branch."
+    "4. Commit your changes.\n",
+    "Do NOT push. Do NOT create a new PR. The pipeline pushes your commits when you finish."
   );
 
   return sections.join("\n");

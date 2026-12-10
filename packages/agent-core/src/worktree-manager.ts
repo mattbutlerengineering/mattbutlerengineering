@@ -207,26 +207,31 @@ export async function pushBranch(worktreePath: string, branchName: string): Prom
   await git(["push", "-u", "origin", "--", branchName], worktreePath);
 }
 
+/** Whether HEAD holds commits that `origin/<branchName>` does not. */
+async function isAheadOfRemote(worktreePath: string, branchName: string): Promise<boolean> {
+  try {
+    const range = `refs/remotes/origin/${branchName}..HEAD`;
+    return (await git(["rev-list", "--count", range, "--"], worktreePath)) !== "0";
+  } catch {
+    // No remote-tracking ref: the branch was never pushed.
+    return true;
+  }
+}
+
 /**
- * Feedback-loop commit path: stage all changes, commit, and push the branch
- * the worktree is currently on — a single atomic step (the loop always
- * commits then pushes together). Delegates to the validated `commitChanges`
- * (applies `validatePath`, stages with `git add -A`, and short-circuits to no
- * commit when nothing is staged) and `pushBranch` (applies `validatePath` +
- * `validateGitRef` on the branch ref before the subprocess). The branch is
- * resolved from `HEAD` rather than passed in, matching the loop's original
- * `git push` (no explicit ref) semantics. When there is nothing to commit the
- * push is skipped — never pushing an empty commit. This centralises the
- * argument-injection protection that the feedback loop's previous inline
- * helper lacked.
+ * Feedback-loop commit path: commit anything left in the tree, then push the
+ * branch the worktree is currently on (resolved from `HEAD`). The agent may
+ * have committed its own work but cannot push (the tool guard denies it), so a
+ * clean tree still pushes when HEAD is ahead of the remote branch. Delegates to
+ * the validated `commitChanges` and `pushBranch`, which guard the path and ref
+ * against argument injection.
  */
 export async function commitAndPush(worktreePath: string, message: string): Promise<void> {
-  const sha = await commitChanges(worktreePath, message);
-  if (!sha) {
-    // Nothing was staged — nothing to push.
+  await commitChanges(worktreePath, message);
+  const branchName = await git(["rev-parse", "--abbrev-ref", "HEAD"], worktreePath);
+  if (!(await isAheadOfRemote(worktreePath, branchName))) {
     return;
   }
-  const branchName = await git(["rev-parse", "--abbrev-ref", "HEAD"], worktreePath);
   await pushBranch(worktreePath, branchName);
 }
 

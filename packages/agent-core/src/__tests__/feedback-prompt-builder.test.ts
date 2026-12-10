@@ -81,6 +81,20 @@ describe("buildReviewFixPrompt", () => {
     expect(prompt).toContain("Do NOT create a new PR");
   });
 
+  // The tool guard denies `git push`; the feedback loop pushes after the session.
+  it("tells the agent to commit and leave the push to the pipeline", () => {
+    const prompt = buildReviewFixPrompt({
+      prNumber: 42,
+      reviewComments: [],
+      ciFailures: [],
+      reviewDecision: "CHANGES_REQUESTED",
+    });
+
+    expect(prompt).toContain("Commit your changes");
+    expect(prompt).toContain("Do NOT push");
+    expect(prompt).not.toMatch(/commit and push|push to the existing branch/i);
+  });
+
   it("handles general comments without file path", () => {
     const context: FeedbackContext = {
       prNumber: 42,

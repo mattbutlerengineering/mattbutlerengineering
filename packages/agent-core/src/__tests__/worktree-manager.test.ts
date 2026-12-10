@@ -367,8 +367,9 @@ describe("commitAndPush", () => {
 
   it("stages, commits, then pushes the resolved HEAD branch when there are changes", async () => {
     // commitChanges: add -A, status --porcelain (dirty), commit, rev-parse HEAD;
-    // then commitAndPush resolves the current branch (rev-parse --abbrev-ref) and pushes.
-    setupExecFileMock(["", "M src/index.ts", "", "abc123", "agent/fix-bug-abc123", ""]);
+    // then commitAndPush resolves the current branch (rev-parse --abbrev-ref), counts
+    // the commits ahead of the remote branch (rev-list), and pushes.
+    setupExecFileMock(["", "M src/index.ts", "", "abc123", "agent/fix-bug-abc123", "1", ""]);
 
     await commitAndPush("/worktree", "fix: address feedback");
 
@@ -389,9 +390,9 @@ describe("commitAndPush", () => {
     expect(commitCall![1]).toEqual(["commit", "-m", "fix: address feedback"]);
   });
 
-  it("does not push when there is nothing to commit", async () => {
-    // commitChanges: add -A, status --porcelain (clean) → returns "" (no commit).
-    setupExecFileMock(["", ""]);
+  it("does not push when there is nothing to commit and HEAD is not ahead", async () => {
+    // add -A, status --porcelain (clean), rev-parse --abbrev-ref, rev-list → 0.
+    setupExecFileMock(["", "", "agent/fix-bug-abc123", "0"]);
 
     await commitAndPush("/worktree", "fix: nothing");
 
