@@ -10,11 +10,13 @@
  * Usage:
  *   node scripts/dev-speed-report.mjs [--days 7] [--sample 60] [--json]
  *   node scripts/dev-speed-report.mjs --since <ISO> --job <name> [--control <name>]
- *                                      [--workflow <file>]
+ *                                      [--workflow <file>] [--event <name|any>]
  *
- * `--workflow` scores a job in a workflow other than `ci.yml` (for example
- * `--workflow e2e.yml --job "Hospitality E2E (shard 1)"`). It requires
- * `--since`: see `verdictListing`.
+ * `--workflow` scores a job in a workflow other than `ci.yml`. `--event`
+ * defaults to `pull_request` and takes `any` for a workflow with no
+ * `pull_request` runs, for example
+ * `--workflow e2e.yml --event any --job "Hospitality E2E (shard 1)"`.
+ * Both require `--since`: see `verdictListing`.
  *
  * Report mode prints the ledger tables (markdown, or JSON with --json):
  *   wall     push -> CI Gate p50/p90 and the share spent waiting, not working
@@ -407,16 +409,28 @@ export function summarizeDeploys(deployRuns, now) {
   };
 }
 
-/** The target and control job rows over runs created at or after `since`. */
+/**
+ * The target and control job rows over runs created at or after `since`.
+ *
+ * `criticalShare` is reported as `null`, not 0, when no run in the window has
+ * a completed `CI Gate` job. `criticalChain` walks back from that job and
+ * returns `[]` without it, which scores every job 0 — indistinguishable from
+ * a measured "never on the critical path", and STEP 1e screens rows on that
+ * number. No non-`ci.yml` workflow has a `CI Gate`, so this is the normal
+ * case for a `--workflow` verdict, not an edge case.
+ */
 export function verdictRows(runs, { since, job, control }) {
   const after = runs.filter(({ run }) => ms(run.created_at) >= ms(since));
+  const gateRan = after.some(({ jobs }) => criticalChain(jobs ?? []).length > 0);
+  const scope = (row) => (row && !gateRan ? { ...row, criticalShare: null } : (row ?? null));
   const rows = summarizeJobs(after);
-  const target = rows.find((r) => r.name === job) ?? null;
+  const target = scope(rows.find((r) => r.name === job));
   return {
     since,
+    events: [...new Set(after.map(({ run }) => run?.event).filter(Boolean))].sort(),
     runs: target?.n ?? 0,
     target,
-    control: rows.find((r) => r.name === control) ?? null,
+    control: scope(rows.find((r) => r.name === control)),
   };
 }
 
@@ -435,28 +449,43 @@ export function verdictSample(listed, { since, sample }) {
 /**
  * The workflow file and run-listing filter a verdict reads.
  *
- * `ci.yml` is listed `event=pull_request`, because every `wall`, `billed` and
- * `backlog` statistic in the main report is defined over PR runs.
+ * THE BUG THIS FIXES is the hardcoded WORKFLOW FILE: every listing, verdict
+ * mode included, read `ci.yml`, so `--job "<a job of another workflow>"`
+ * could only ever report `runs: 0`. Four `Changes tried` rows were
+ * unscoreable for that reason alone (#11575, #11551, #11546, #11475), and
+ * `runs: 0` is indistinguishable from "that job has not run yet".
  *
- * No other workflow measured here HAS a `pull_request` trigger: `e2e.yml`
- * (`workflow_dispatch` only, by design — #10025), `apps-visual.yml` and
- * `e2e-screenshots.yml` run on dispatch or push. The
- * same filter therefore returned an EMPTY listing for them, and
- * `--job "<one of their jobs>"` read `runs: 0` whatever the window — not
- * "the job has not run yet", but "the listing could not contain it". Four
- * `Changes tried` rows (#11575, #11551, #11546, #11475) were unscoreable for
- * that reason alone, and `e2e.yml` was mispriced at 3747 against a measured
- * 2152 billed min/day because nothing read it (measured 2026-12-10, #10009).
+ * The EVENT filter is a separate, narrower problem, and the two must not be
+ * conflated. Measured 2026-12-10 over `created=>=2026-12-09`:
+ *
+ *   e2e.yml             pull_request 0    (workflow_dispatch only, by design #10025)
+ *   e2e-screenshots.yml pull_request 0    (push only)
+ *   apps-visual.yml     pull_request 56   (AND a push arm: 90 runs pooled)
+ *   preview-deploy.yml  pull_request 100  (pull_request only)
+ *
+ * So `event=pull_request` empties the listing for the first two and is
+ * CORRECT for the last two. It therefore stays the default for every
+ * workflow: dropping it unconditionally would widen `apps-visual.yml` from 56
+ * PR runs to 90 pull_request+push runs, pooling its baseline-PUBLISH push arm
+ * with its baseline-COMPARE pull_request arm in one median that a verdict
+ * reads at a 10%-movement threshold. Pooling two populations inside the
+ * instrument whose only job is measurement correctness is worse than the gap
+ * it would close.
+ *
+ * `--event any` (or an explicit event name) opts out, for a workflow that
+ * genuinely has no `pull_request` runs. `events` in the verdict output names
+ * the event mix actually sampled, so a pooled population is never invisible.
  *
  * The day filter is kept for every workflow, so a verdict never scans the
  * whole run history.
  */
 export const CI_WORKFLOW = "ci.yml";
+export const DEFAULT_EVENT = "pull_request";
 
-export function verdictListing(workflow, day) {
+export function verdictListing(workflow, day, event = DEFAULT_EVENT) {
   const file = workflow ?? CI_WORKFLOW;
-  const event = file === CI_WORKFLOW ? "event=pull_request&" : "";
-  return { workflow: file, query: `${event}created=>=${day}` };
+  const filter = !event || event === "any" ? "" : `event=${event}&`;
+  return { workflow: file, query: `${filter}created=>=${day}` };
 }
 
 const pct = (share) => `${Math.round(share * 100)}%`;
@@ -532,7 +561,9 @@ const fetchJobs = (id) =>
 const fetchRuns = (workflow, query) =>
   ghPaged(
     `${REPO}/actions/workflows/${workflow}/runs?${query}`,
-    ".workflow_runs[] | {id,conclusion,run_attempt,created_at}"
+    // `event` feeds the verdict's `events` field, which exists so a pooled
+    // run population can never be invisible to whoever reads the verdict.
+    ".workflow_runs[] | {id,conclusion,run_attempt,created_at,event}"
   ).map((l) => JSON.parse(l));
 
 const flag = (argv, name, fallback) => {
@@ -550,13 +581,23 @@ function main(argv) {
     throw new Error("dev-speed-report: --days and --sample take numbers, --since an ISO timestamp");
   }
 
+  // A flag whose value is missing or is itself a flag would otherwise fall
+  // back to ci.yml / pull_request and print `runs: 0` — the exact silent
+  // symptom this option exists to remove, reachable by a one-token typo.
+  for (const name of ["--workflow", "--event"]) {
+    const i = argv.indexOf(name);
+    if (i >= 0 && (argv[i + 1] === undefined || argv[i + 1].startsWith("--"))) {
+      throw new Error(`dev-speed-report: ${name} needs a value`);
+    }
+  }
   const workflow = flag(argv, "--workflow", CI_WORKFLOW);
-  if (workflow !== CI_WORKFLOW && !since) {
+  const event = flag(argv, "--event", DEFAULT_EVENT);
+  if ((workflow !== CI_WORKFLOW || event !== DEFAULT_EVENT) && !since) {
     throw new Error(
       "dev-speed-report: --workflow needs --since; the main report's wall, billed, backlog and deploy statistics are defined over ci.yml PR runs only"
     );
   }
-  const listing = verdictListing(workflow, day);
+  const listing = verdictListing(workflow, day, event);
   const listed = fetchRuns(listing.workflow, listing.query);
   const picked = since
     ? verdictSample(listed, { since, sample })
