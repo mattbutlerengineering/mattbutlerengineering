@@ -4,6 +4,7 @@ import type { TimeSlot } from "@mbe/types";
 import type { ManagedReservation, ManagedReservationVenue } from "@mbe/api-client";
 import { Alert, Button, Dialog, Stack } from "@mattbutlerengineering/rialto";
 import { DatePartySelector, TimeSlotPicker } from "../booking-widget/index.js";
+import { useBookingFlow } from "../booking-widget/useBookingFlow.js";
 import { useChangeBooking } from "../../hooks/useChangeBooking.js";
 import { venueDate } from "../../utils/service-day.js";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
@@ -50,6 +51,12 @@ export function ChangeBookingDialog({
 }: ChangeBookingDialogProps) {
   const { t } = useTranslation();
   const api = usePublicApiClient();
+  // The booking widget's closed dates and booking window; its draft and hold go unused here.
+  const { data: calendar, bookableThrough } = useBookingFlow({
+    api,
+    venueSlug: venue.slug,
+    venueTimezone: venue.ianaTimezone,
+  });
   const { status, error, selectSlot, confirm, abandon } = useChangeBooking({
     token,
     venueSlug: venue.slug,
@@ -144,6 +151,11 @@ export function ChangeBookingDialog({
             maxPartySize={maxPartySize}
             venueTimezone={venue.ianaTimezone}
             phone={venue.phone}
+            maxDate={bookableThrough}
+            closedDates={calendar.closures}
+            fallbackOperatingHours={calendar.venueConfig?.operatingHours}
+            closedDatesCoverageEnd={calendar.closedDatesCoverageEnd}
+            keepSelectableDate={reservation.date}
           />
         ) : (
           <TimeSlotPicker
