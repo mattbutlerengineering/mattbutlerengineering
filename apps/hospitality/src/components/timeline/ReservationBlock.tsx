@@ -139,9 +139,15 @@ function ReservationBlockComponent({
           </div>{" "}
           <div className={styles.details} data-truncate>
             {statusWord !== null && (
-              <span className={styles.statusWord} data-testid="reservation-block-status-word">
-                {statusWord}
-              </span>
+              <>
+                <span className={styles.statusWord} data-testid="reservation-block-status-word">
+                  {statusWord}
+                </span>
+                {/* The margin draws the gap; this space is only for the text. Without it the
+                    visible text reads "Pending4", which the accessible name does not contain
+                    (WCAG 2.5.3). Out of flow, so it adds no width. */}
+                <span className={styles.statusGap}> </span>
+              </>
             )}
             {reservation.partySize} · {startTime}
             {visitText !== null && ` · ${visitText}`}
