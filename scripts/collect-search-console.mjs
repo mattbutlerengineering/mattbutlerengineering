@@ -104,6 +104,24 @@ export async function collectSearchConsole({
 const b64url = (v) =>
   Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString("base64url");
 
+/**
+ * Google's own reason for a failed call, from the response body: the API
+ * shape (`error.status`/`error.message`) or the OAuth shape
+ * (`error`/`error_description`). Only those fields, never the request, so
+ * no credential or token can reach the log (#11740). "" when unparseable.
+ */
+export async function googleErrorReason(res) {
+  try {
+    const body = JSON.parse(await res.text());
+    const { error } = body;
+    const [code, message] =
+      typeof error === "string" ? [error, body.error_description] : [error?.status, error?.message];
+    return [code, message].filter(Boolean).join(": ");
+  } catch {
+    return "";
+  }
+}
+
 /** Real client: service-account JWT exchange, then Search Analytics queries. */
 function createClient(credentialJson) {
   const key = JSON.parse(credentialJson);
@@ -127,7 +145,10 @@ function createClient(credentialJson) {
         assertion: `${unsigned}.${sig}`,
       }),
     });
-    if (!res.ok) throw new Error(`Search Console auth failed: HTTP ${res.status}`);
+    if (!res.ok) {
+      const why = await googleErrorReason(res);
+      throw new Error(`Search Console auth failed: HTTP ${res.status}${why ? ` (${why})` : ""}`);
+    }
     token = (await res.json()).access_token;
     return token;
   };
@@ -144,7 +165,10 @@ function createClient(credentialJson) {
           body: JSON.stringify(body),
         }
       );
-      if (!res.ok) throw new Error(`Search Console query failed: HTTP ${res.status}`);
+      if (!res.ok) {
+        const why = await googleErrorReason(res);
+        throw new Error(`Search Console query failed: HTTP ${res.status}${why ? ` (${why})` : ""}`);
+      }
       return res.json();
     },
   };

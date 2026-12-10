@@ -3,6 +3,7 @@ import {
   collectSearchConsole,
   buildSearchConsoleRow,
   DEFAULT_SITE_URL,
+  googleErrorReason,
 } from "../collect-search-console.mjs";
 
 const NOW = new Date("2026-12-10T06:00:00Z");
@@ -144,5 +145,35 @@ describe("collectSearchConsole", () => {
       collectSearchConsole({ env: { GSC_SERVICE_ACCOUNT_JSON: "{}" }, client, append, now: NOW })
     ).rejects.toThrow(/empty/i);
     expect(append).not.toHaveBeenCalled();
+  });
+});
+
+describe("googleErrorReason (#11740)", () => {
+  const res = (body) => ({
+    text: async () => (typeof body === "string" ? body : JSON.stringify(body)),
+  });
+
+  it("reads status and message from an API error body", async () => {
+    const out = await googleErrorReason(
+      res({
+        error: {
+          code: 403,
+          status: "PERMISSION_DENIED",
+          message: "User does not have sufficient permission",
+        },
+      })
+    );
+    expect(out).toBe("PERMISSION_DENIED: User does not have sufficient permission");
+  });
+
+  it("reads error and error_description from an OAuth error body", async () => {
+    const out = await googleErrorReason(
+      res({ error: "invalid_grant", error_description: "Invalid JWT Signature." })
+    );
+    expect(out).toBe("invalid_grant: Invalid JWT Signature.");
+  });
+
+  it("returns an empty string for an unparseable body", async () => {
+    expect(await googleErrorReason(res("<html>nope</html>"))).toBe("");
   });
 });
