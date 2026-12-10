@@ -16,6 +16,7 @@
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
+        "!**/*.md",
         "$TURBO_ROOT$/scripts/ui-quality/derive-path.*",
         "$TURBO_ROOT$/apps/marketing/public/sitemap.xml"
       ]
@@ -24,6 +25,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "!e2e/screenshots/**",
+        "!**/*.md",
         "$TURBO_ROOT$/scripts/ui-quality/derive-path.*",
         "$TURBO_ROOT$/apps/marketing/public/sitemap.xml"
       ]
