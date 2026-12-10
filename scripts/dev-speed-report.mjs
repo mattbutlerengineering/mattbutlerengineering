@@ -439,8 +439,8 @@ export function verdictSample(listed, { since, sample }) {
  * `backlog` statistic in the main report is defined over PR runs.
  *
  * No other workflow measured here HAS a `pull_request` trigger: `e2e.yml`
- * (`workflow_dispatch` only, by design — #10025), `apps-visual.yml`,
- * `preview-deploy.yml` and `e2e-screenshots.yml` run on dispatch or push. The
+ * (`workflow_dispatch` only, by design — #10025), `apps-visual.yml` and
+ * `e2e-screenshots.yml` run on dispatch or push. The
  * same filter therefore returned an EMPTY listing for them, and
  * `--job "<one of their jobs>"` read `runs: 0` whatever the window — not
  * "the job has not run yet", but "the listing could not contain it". Four
