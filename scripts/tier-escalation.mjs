@@ -211,8 +211,10 @@ export const RULES = [
     when: (f) =>
       f === ".claude/acmm/state.json" ||
       f === "apps/marketing/public/acmm-report.json" ||
-      f === "apps/marketing/public/metrics.json",
-    why: "automation-only ACMM audit output (same class as metrics/** above)",
+      f === "apps/marketing/public/metrics.json" ||
+      f === "apps/marketing/public/sensor-report.json" ||
+      f === "apps/marketing/public/ai-health-trends.json",
+    why: "automation-only ACMM/sensor-report audit output (same class as metrics/** above)",
   },
   {
     tier: T1,
