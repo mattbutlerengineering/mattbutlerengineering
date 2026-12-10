@@ -19,7 +19,8 @@ export function RouteHead() {
   // Lighthouse audits the dist by file name. Left alone, that name matches the
   // `*` route, whose noindex overwrites the prerendered head (#11642).
   if (HTML_FILE_SUFFIX.test(pathname)) {
-    const cleanPath = pathname.replace(HTML_FILE_SUFFIX, "") || "/";
+    // A leading `//` reads as another origin, which <Navigate> throws on.
+    const cleanPath = pathname.replace(HTML_FILE_SUFFIX, "").replace(/\/{2,}/g, "/") || "/";
     return <Navigate to={{ pathname: cleanPath, search, hash }} replace />;
   }
   return <Outlet />;

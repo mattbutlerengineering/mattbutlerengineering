@@ -51,6 +51,7 @@ describe("prerendered files audited by name (#11642)", () => {
   it.each([
     ["/rialto/index.html", "/rialto", `${ORIGIN}/rialto/`],
     ["/rialto/privacy.html", "/rialto/privacy", `${ORIGIN}/rialto/privacy`],
+    ["/rialto//privacy.html", "/rialto/privacy", `${ORIGIN}/rialto/privacy`],
     [
       "/rialto/components/accordion.html",
       "/rialto/components/accordion",
