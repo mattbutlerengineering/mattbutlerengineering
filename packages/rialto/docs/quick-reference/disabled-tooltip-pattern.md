@@ -51,8 +51,8 @@ Tooltip renders **only** when both `disabled && disabledReason` are truthy. Othe
 
 The reason shows on hover and on keyboard focus, and Escape hides it.
 
-- A control that still takes focus (`aria-disabled`, such as `Select`) gets the reason added to its `aria-describedby`.
-- A natively disabled control cannot take focus, so the wrapper around it becomes the tab stop (`role="group"`, named by the reason). The control itself stays disabled.
+- A control that still takes focus (`aria-disabled`, such as `Select` or a link) gets the reason added to its `aria-describedby`.
+- A natively disabled control cannot take focus, so the wrapper around it becomes the tab stop (`role="group"`, named by the control, described by the reason). A control with no name leaves the reason as the group's name. The control itself stays disabled.
 
 When authoring a new form component, route through `DisabledTooltip` rather than writing a custom wrapper.
 

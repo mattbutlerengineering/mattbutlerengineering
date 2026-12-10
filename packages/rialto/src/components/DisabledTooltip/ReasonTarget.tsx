@@ -1,28 +1,13 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { VisuallyHidden } from "../VisuallyHidden/VisuallyHidden";
+import {
+  addDescription,
+  clearTabStop,
+  findFocusableControl,
+  removeDescription,
+  setTabStop,
+} from "./reason-dom";
 import styles from "./DisabledTooltip.module.css";
-
-const CONTROLS = "button, input, select, textarea, [tabindex]";
-
-function findFocusableControl(root: HTMLElement): HTMLElement | undefined {
-  return Array.from(root.querySelectorAll<HTMLElement>(CONTROLS)).find(
-    (el) => el.tabIndex >= 0 && !el.matches(":disabled")
-  );
-}
-
-function describedByIds(el: HTMLElement): string[] {
-  return (el.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
-}
-
-/** Adds `id` to the element's description and returns the undo. */
-function addDescription(el: HTMLElement, id: string): () => void {
-  el.setAttribute("aria-describedby", [...describedByIds(el), id].join(" "));
-  return () => {
-    const rest = describedByIds(el).filter((other) => other !== id);
-    if (rest.length > 0) el.setAttribute("aria-describedby", rest.join(" "));
-    else el.removeAttribute("aria-describedby");
-  };
-}
 
 export interface ReasonTargetProps {
   reason: string;
@@ -40,24 +25,27 @@ export interface ReasonTargetProps {
  */
 export function ReasonTarget({ reason, children }: ReasonTargetProps) {
   const targetRef = useRef<HTMLDivElement>(null);
+  const describedRef = useRef<HTMLElement>(undefined);
   const reasonId = useId();
 
   // Runs after each render, since the child decides which element is focusable.
-  // Imperative DOM, not state: rialto bans setState in effects.
+  // No cleanup: it would run before every re-render (the tooltip opening is one)
+  // and blur the focused tab stop. Imperative DOM, not state: rialto bans
+  // setState in effects.
   useLayoutEffect(() => {
     const target = targetRef.current;
     if (!target) return;
     const control = findFocusableControl(target);
-    if (control) return addDescription(control, reasonId);
+    const previous = describedRef.current;
+    if (previous && previous !== control) removeDescription(previous, reasonId);
+    describedRef.current = control;
 
-    target.tabIndex = 0;
-    target.setAttribute("role", "group");
-    target.setAttribute("aria-labelledby", reasonId);
-    return () => {
-      target.removeAttribute("tabindex");
-      target.removeAttribute("role");
-      target.removeAttribute("aria-labelledby");
-    };
+    if (control) {
+      clearTabStop(target);
+      addDescription(control, reasonId);
+    } else {
+      setTabStop(target, reasonId);
+    }
   });
 
   return (
