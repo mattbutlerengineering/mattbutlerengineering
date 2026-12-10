@@ -194,7 +194,7 @@ describe("POST /api/gen/onboarding", () => {
     "streams an hours and a settings patch from one model call, on the %s step",
     async (step) => {
       const hours = { opens: "17:00", closes: "22:00", days: "tue,wed,thu,fri,sat,sun" };
-      const settings = { maxPartySize: "60" };
+      const settings = { advanceBookingDays: "60" };
       const call = (id: string, patch: { step: string; data: Record<string, string> }) => [
         { type: "tool-call", toolCallId: id, toolName: "propose_onboarding_patch", input: patch },
         {
@@ -208,7 +208,7 @@ describe("POST /api/gen/onboarding", () => {
         fullStream: iter([
           ...call("t1", { step: "hours", data: hours }),
           ...call("t2", { step: "settings", data: settings }),
-          { type: "text-delta", text: "Filled your hours and largest party." },
+          { type: "text-delta", text: "Filled your hours and booking window." },
         ]),
       } as never);
       const res = await app.inject({
@@ -244,6 +244,16 @@ describe("POST /api/gen/onboarding", () => {
     expect(prompt).not.toContain("at most once per turn");
     expect(call.tools.propose_onboarding_patch!.description).toContain("once per step");
     expect(call.stopWhen).toEqual({ type: "stepCount", count: 2 });
+    expect(prompt.length).toBeLessThan(3000);
+  });
+
+  // #11234: a seat count is not a max party size and room size has no seat definition.
+  it("tells the model a seat count sets no field", async () => {
+    vi.mocked(streamText).mockReturnValueOnce({ fullStream: iter([]) } as never);
+    await app.inject({ method: "POST", url: URL_, payload: { ...body, step: "settings" } });
+    const call = vi.mocked(streamText).mock.calls[0]![0] as { instructions: unknown };
+    const prompt = JSON.stringify(call.instructions);
+    expect(prompt).toMatch(/seat count[^"]*(sets|fills) no field/i);
     expect(prompt.length).toBeLessThan(3000);
   });
 
