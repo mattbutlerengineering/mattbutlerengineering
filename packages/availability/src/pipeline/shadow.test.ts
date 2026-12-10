@@ -70,15 +70,20 @@ const result = (r: Partial<PipelineResult>): PipelineResult => ({
 
 describe("pipelineDisagreement", () => {
   it("accepts matching outcomes", () => {
-    expect(pipelineDisagreement({ kind: "ok" }, result({}))).toBeNull();
+    expect(pipelineDisagreement({ kind: "ok" }, result({}), "online")).toBeNull();
     const soft: Verdict = { kind: "soft", limits: ["pacing"] };
     expect(
-      pipelineDisagreement(soft, result({ outcome: "needs_override", softLimits: ["pacing"] }))
+      pipelineDisagreement(
+        soft,
+        result({ outcome: "needs_override", softLimits: ["pacing"] }),
+        "phone"
+      )
     ).toBeNull();
     expect(
       pipelineDisagreement(
         { kind: "ok_with_override", limits: ["pacing"] },
-        result({ softLimits: ["pacing"], overridden: ["pacing"] })
+        result({ softLimits: ["pacing"], overridden: ["pacing"] }),
+        "phone"
       )
     ).toBeNull();
   });
@@ -87,19 +92,44 @@ describe("pipelineDisagreement", () => {
     expect(
       pipelineDisagreement(
         { kind: "hard", reason: "outside_service" },
-        result({ outcome: "unavailable", code: "after_last_seating" })
+        result({ outcome: "unavailable", code: "after_last_seating" }),
+        "online"
       )
     ).toBeNull();
   });
 
+  it("expects a guest soft limit as unavailable and a phone one as needs_override", () => {
+    const soft: Verdict = { kind: "soft", limits: ["pacing"] };
+    const refused = result({ outcome: "unavailable", code: "pacing", softLimits: ["pacing"] });
+    const asking = result({ outcome: "needs_override", code: "pacing", softLimits: ["pacing"] });
+    expect(pipelineDisagreement(soft, refused, "online")).toBeNull();
+    expect(pipelineDisagreement(soft, refused, "phone")).toMatch(/outcome/);
+    expect(pipelineDisagreement(soft, asking, "online")).toMatch(/outcome/);
+  });
+
+  it("reports a hard stop behind a guest soft limit, even with the same soft limits", () => {
+    const soft: Verdict = { kind: "soft", limits: ["party_size"] };
+    for (const code of ["no_table", "blocked", "outside_service", "members_only"] as const) {
+      const stopped = result({ outcome: "unavailable", code, softLimits: ["party_size"] });
+      expect(pipelineDisagreement(soft, stopped, "online")).toBe(
+        `code: judge soft, pipeline ${code}`
+      );
+    }
+  });
+
   it("reports an outcome mismatch and a soft-limit mismatch", () => {
     expect(
-      pipelineDisagreement({ kind: "ok" }, result({ outcome: "unavailable", code: "closed" }))
+      pipelineDisagreement(
+        { kind: "ok" },
+        result({ outcome: "unavailable", code: "closed" }),
+        "online"
+      )
     ).toMatch(/outcome/);
     expect(
       pipelineDisagreement(
         { kind: "soft", limits: ["pacing"] },
-        result({ outcome: "needs_override", softLimits: ["party_size"] })
+        result({ outcome: "needs_override", softLimits: ["party_size"] }),
+        "phone"
       )
     ).toMatch(/limits/);
   });
@@ -108,7 +138,8 @@ describe("pipelineDisagreement", () => {
     expect(
       pipelineDisagreement(
         { kind: "hard", reason: "table_blocked" },
-        result({ outcome: "unavailable", code: "closed" })
+        result({ outcome: "unavailable", code: "closed" }),
+        "phone"
       )
     ).toMatch(/code/);
   });
