@@ -56,6 +56,11 @@ export interface DatePartySelectorProps {
    * just because the feed loaded (#11476).
    */
   closedDatesCoverageEnd?: string | null;
+  /**
+   * A date (YYYY-MM-DD) that stays selectable although closed or past `maxDate`,
+   * e.g. the one a reservation being changed already holds (#11643).
+   */
+  keepSelectableDate?: string;
 }
 
 /** Upper bound on how many numbered buttons the grid ever renders (#4979) — a
@@ -81,6 +86,7 @@ export function DatePartySelector({
   closedDates = {},
   fallbackOperatingHours,
   closedDatesCoverageEnd = null,
+  keepSelectableDate,
 }: DatePartySelectorProps) {
   const { t } = useTranslation();
   const format = useVenueFormat({ ianaTimezone: venueTimezone ?? "", currencyCode: "USD" });
@@ -90,6 +96,11 @@ export function DatePartySelector({
   const effectiveMinDate = minDate ?? today;
 
   const effectiveMaxDate = maxDate ?? addDays(today, 30);
+  // The calendar's `max` bounds month paging, so it must reach a kept date past the window.
+  const calendarMaxDate =
+    keepSelectableDate && keepSelectableDate > effectiveMaxDate
+      ? keepSelectableDate
+      : effectiveMaxDate;
 
   const renderedMaxPartySize = Math.min(
     maxPartySize ?? MAX_RENDERED_PARTY_SIZE_BUTTONS,
@@ -145,13 +156,14 @@ export function DatePartySelector({
               value={selectedDate}
               onChange={(value) => value && onDateChange(value)}
               min={effectiveMinDate}
-              max={effectiveMaxDate}
+              max={calendarMaxDate}
               isDateDisabled={(iso) =>
-                iso < effectiveMinDate ||
-                iso > effectiveMaxDate ||
-                iso in closedDates ||
-                ((closedDatesCoverageEnd == null || iso > closedDatesCoverageEnd) &&
-                  isWeeklyClosedDay(fallbackOperatingHours, iso))
+                iso !== keepSelectableDate &&
+                (iso < effectiveMinDate ||
+                  iso > effectiveMaxDate ||
+                  iso in closedDates ||
+                  ((closedDatesCoverageEnd == null || iso > closedDatesCoverageEnd) &&
+                    isWeeklyClosedDay(fallbackOperatingHours, iso)))
               }
               getDateLabel={(iso) =>
                 iso in closedDates

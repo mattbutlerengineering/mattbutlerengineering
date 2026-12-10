@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import type { ManagedReservation, ManagedReservationVenue } from "@mbe/api-client";
@@ -9,12 +9,15 @@ const mockCreateForVenue = vi.fn();
 const mockReleaseForVenue = vi.fn();
 const mockGetSessionId = vi.fn();
 const mockModifyManaged = vi.fn();
+const mockGetPublicConfig = vi.fn();
+const mockGetClosedDates = vi.fn();
 
 vi.mock("@mbe/sentry/react", () => ({ reportApiError: vi.fn() }));
 vi.mock("../../hooks/usePublicApiClient.js", () => ({ usePublicApiClient: () => api }));
 
 const api = {
-  availability: { getTimeSlotsForVenue: mockGetSlots },
+  availability: { getTimeSlotsForVenue: mockGetSlots, getClosedDates: mockGetClosedDates },
+  venues: { getPublicConfig: mockGetPublicConfig },
   holds: {
     createForVenue: mockCreateForVenue,
     releaseForVenue: mockReleaseForVenue,
@@ -79,6 +82,77 @@ describe("ChangeBookingDialog", () => {
     mockReleaseForVenue.mockResolvedValue(undefined);
     mockGetSessionId.mockReturnValue("s1");
     mockModifyManaged.mockResolvedValue({ ...reservation, partySize: 4 });
+    mockGetPublicConfig.mockRejectedValue(new Error("no config"));
+    mockGetClosedDates.mockResolvedValue([]);
+  });
+
+  describe("bookable dates (#11643)", () => {
+    // Monday 2099-06-01; the 20-day window ends on 2099-06-21.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2099-06-01T12:00:00.000Z"));
+      mockGetPublicConfig.mockResolvedValue({
+        ianaTimezone: "UTC",
+        currencyCode: "USD",
+        settings: { maxAdvanceBooking: 20 },
+        operatingHours: { sunday: { open: "09:00", close: "17:00", closed: true } },
+        deposit: { amountCents: null },
+      });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const day = (iso: string) => document.querySelector(`[data-date="${iso}"]`) as HTMLElement;
+    const isDisabled = (iso: string) => day(iso).getAttribute("aria-disabled") === "true";
+    const closed = (date: string) => ({ date, closure: { message: "Private event" } });
+
+    it("disables a closed date and a date past the booking window", async () => {
+      mockGetClosedDates.mockResolvedValue([closed("2099-06-10")]);
+      setup();
+
+      await waitFor(() => expect(isDisabled("2099-06-10")).toBe(true));
+      await waitFor(() => expect(isDisabled("2099-06-22")).toBe(true));
+      expect(isDisabled("2099-06-21")).toBe(false);
+      expect(mockGetClosedDates).toHaveBeenCalledWith("oak", expect.anything());
+    });
+
+    it("keeps the reservation's current date selectable when closed or past the window", async () => {
+      mockGetClosedDates.mockResolvedValue([closed("2099-06-25"), closed("2099-06-26")]);
+      setup({ reservation: { ...reservation, date: "2099-06-25" } });
+
+      await waitFor(() => expect(isDisabled("2099-06-26")).toBe(true));
+      await waitFor(() => expect(isDisabled("2099-06-24")).toBe(true));
+      expect(isDisabled("2099-06-25")).toBe(false);
+      fireEvent.click(day("2099-06-17"));
+      fireEvent.click(day("2099-06-25"));
+      expect(day("2099-06-25").getAttribute("aria-selected")).toBe("true");
+    });
+
+    it("lets the guest page back from a current date months past the window, and return", async () => {
+      setup({ reservation: { ...reservation, date: "2099-09-15" } });
+      await waitFor(() => expect(isDisabled("2099-09-16")).toBe(true));
+
+      for (const _month of ["August", "July", "June"]) {
+        fireEvent.click(screen.getByRole("button", { name: /previous month/i }));
+      }
+      fireEvent.click(day("2099-06-17"));
+      expect(day("2099-06-17").getAttribute("aria-selected")).toBe("true");
+
+      for (const _month of ["July", "August", "September"]) {
+        fireEvent.click(screen.getByRole("button", { name: /next month/i }));
+      }
+      expect(isDisabled("2099-09-15")).toBe(false);
+    });
+
+    it("falls back to the weekly closed days when the closures feed fails", async () => {
+      mockGetClosedDates.mockRejectedValue(new Error("feed down"));
+      setup();
+
+      await waitFor(() => expect(isDisabled("2099-06-07")).toBe(true));
+      expect(isDisabled("2099-06-08")).toBe(false);
+    });
   });
 
   it("labels the dialog with a semantic heading", () => {
