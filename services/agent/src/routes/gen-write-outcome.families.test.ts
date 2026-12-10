@@ -9,6 +9,7 @@ import { createGuestTools } from "./gen-agent-guest-tools.js";
 import { createMenuTools } from "./gen-agent-menu-tools.js";
 import { createMenuStructureTools } from "./gen-agent-menu-structure-tools.js";
 import { createPauseTools } from "./gen-agent-pause-tools.js";
+import { createScheduleTools } from "./gen-agent-schedule-tools.js";
 import { resultReportsFailure } from "./gen-runner.js";
 import { NOT_EXECUTED, type ApiClient } from "./gen-tool-support.js";
 
@@ -497,6 +498,82 @@ describe("pause tools", () => {
       await expectSentOutcomes((write) => run(tools({ getConfig, [method]: write }), name, input));
     }
   );
+
+  // The same quirk as the closure tools: a read that never answered keeps its unsure flag.
+  it.each(writes)("keeps %s's unsure flag for a read that failed", async (name, input, method) => {
+    const write = vi.fn();
+    const result = await run(
+      tools({ getConfig: rejects(timedOut()), [method]: write }),
+      name,
+      input
+    );
+
+    expect(result).toMatchObject({ unsure: true, outcome: "unsure", [NOT_EXECUTED]: true });
+    expect(write).not.toHaveBeenCalled();
+  });
+});
+
+describe("schedule tools", () => {
+  const row = {
+    scheduleId: "sch-1",
+    venueServiceId: "dinner",
+    opensAt: 1020,
+    lastSeatingAt: 1260,
+    closesAt: 1320,
+    weekdays: [],
+    dayHours: { version: 1, sets: [] },
+    seating: {},
+    bookingTypes: [],
+  };
+  const config = {
+    venueServices: [{ id: "dinner", name: "Dinner" }],
+    schedules: [{ id: "sch-1", isRegular: true }],
+    scheduleServices: [row],
+    assignments: [],
+    dateRules: [],
+  };
+  const tools = (availability: object) =>
+    createScheduleTools(
+      log,
+      asApi({
+        availability: {
+          getConfig: resolves({ config, version: 3 }),
+          getClosureImpact: resolves({ reservations: 0, covers: 0, groups: [] }),
+          ...availability,
+        },
+      }),
+      context
+    );
+  const hours = { service: "Dinner", opensAt: "16:00", lastSeating: "21:00", closesAt: "22:00" };
+  const closeMondays = {
+    scope: "whole_venue",
+    weekdays: ["Monday"],
+    from: "2099-01-01",
+    to: "2099-01-31",
+  };
+  const writes: readonly WriteCase[] = [
+    ["close_repeating_days", closeMondays, "createClosure"],
+    ["set_regular_hours", hours, "saveConfig"],
+  ];
+
+  it.each(writes)("types %s as saved, refused or unsure", async (name, input, method) => {
+    await expectSentOutcomes((write) => run(tools({ [method]: write }), name, input));
+  });
+
+  it("keeps the hours wording for a save the server never answered", async () => {
+    const result = await run(
+      tools({ saveConfig: rejects(timedOut()) }),
+      "set_regular_hours",
+      hours
+    );
+
+    expect(result).toEqual({
+      error:
+        "Couldn't confirm the new hours were saved. Check the Availability page before trying again.",
+      unsure: true,
+      outcome: "unsure",
+    });
+  });
 
   // The same quirk as the closure tools: a read that never answered keeps its unsure flag.
   it.each(writes)("keeps %s's unsure flag for a read that failed", async (name, input, method) => {

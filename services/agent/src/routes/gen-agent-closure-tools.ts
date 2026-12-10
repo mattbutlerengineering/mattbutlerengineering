@@ -99,20 +99,6 @@ export async function writeIfNoBookings(
   return { saved: true };
 }
 
-/** `writeIfNoBookings` for a family not yet on `runWrite`: a failed save is returned. */
-export async function saveIfNoBookings(
-  api: ApiClient,
-  venueId: string,
-  rule: DateRule,
-  expectedVersion: number
-): Promise<{ saved: true } | Record<string, unknown>> {
-  try {
-    return await writeIfNoBookings(api, venueId, rule, expectedVersion, () => {});
-  } catch (err) {
-    return closureFailure(err, SAVE_UNSURE);
-  }
-}
-
 // ── Special hours ───────────────────────────────────────────
 
 /**
