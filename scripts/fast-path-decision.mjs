@@ -31,6 +31,7 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import path from "node:path";
 import { ensureFreshAgentCoreBuild } from "./agent-core-build-freshness.mjs";
+import { loadSourceClassifier } from "./lib/source-classifier.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST_ENTRY = path.join(ROOT, "packages/agent-core/dist/index.js");
@@ -284,9 +285,27 @@ const realDeps = {
       exec: (cmd, args, opts) => execFileSync(cmd, args, { ...opts, stdio: ["ignore", 2, 2] }),
     }),
   loadClassifier: loadDistClassifier,
+  loadSourceClassifier,
   out: (line) => process.stdout.write(`${line}\n`),
   err: (line) => process.stderr.write(line),
 };
+
+/**
+ * The CLI's decision for a caller that already holds the files and labels
+ * (`merge-guard.mjs`). Same fail-closed rules, but the classifier comes from
+ * source when this Node can load it, so a bare checkout needs no build.
+ *
+ * @param {readonly string[]} files
+ * @param {readonly string[]} labels
+ * @returns {Promise<boolean>}
+ */
+export async function isFastPathDiff(files, labels, deps = realDeps) {
+  const source = await deps.loadSourceClassifier();
+  // Source cannot be stale; the dist fallback keeps the freshness check.
+  const freshness = source ? { trusted: true } : deps.getFreshness();
+  const classifier = source ?? (await deps.loadClassifier());
+  return decideFastPath({ files, labels, freshness, classifier }).fastPath;
+}
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   process.exitCode = await main(process.argv.slice(2), realDeps);

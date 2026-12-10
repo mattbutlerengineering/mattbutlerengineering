@@ -24,6 +24,10 @@ vi.mock("@opentelemetry/exporter-trace-otlp-http", () => ({
   OTLPTraceExporter: vi.fn(),
 }));
 
+vi.mock("./chat-content-redaction.js", () => ({
+  redactChatContent: vi.fn((exporter: unknown) => ({ redacted: exporter })),
+}));
+
 vi.mock("@opentelemetry/exporter-metrics-otlp-http", () => ({
   OTLPMetricExporter: vi.fn(),
 }));
@@ -366,9 +370,10 @@ describe("initTelemetry — NodeSDK constructor shape per telemetry mode", () =>
       // (sdk-node build/src/sdk.js:202), so the OTLP exporter must ride in the list.
       expect(config.spanProcessors).toHaveLength(2);
       expect(BatchSpanProcessor).toHaveBeenCalledTimes(1);
-      expect(vi.mocked(BatchSpanProcessor).mock.calls[0]![0]).toBe(
-        vi.mocked(OTLPTraceExporter).mock.instances[0]
-      );
+      // Wrapped so the OTLP copy carries no chat text (#11646).
+      expect(vi.mocked(BatchSpanProcessor).mock.calls[0]![0]).toEqual({
+        redacted: vi.mocked(OTLPTraceExporter).mock.instances[0],
+      });
       expect(config).not.toHaveProperty("traceExporter");
     });
 

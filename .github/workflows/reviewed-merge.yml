@@ -55,6 +55,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # #11232: merge-guard classifies an unreviewed agent diff from the
+      # classifier's TypeScript source (nothing is installed here), which needs
+      # the repo's Node. The runner's default may be older.
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
       - name: Decide
         id: decide
         env:

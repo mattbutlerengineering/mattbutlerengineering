@@ -55,6 +55,33 @@ describe("merge-guard call sites", () => {
     expect(unguardedMerges(text, ["MERGE"])).toHaveLength(1);
   });
 
+  // #11232: the guard refuses an agent PR with no verdict, so every path that
+  // reviews must post one BEFORE it calls the guard, or it deadlocks.
+  it.each([
+    ".claude/implement-queue.md",
+    ".claude/skills/ship-pr/SKILL.md",
+    ".claude/skills/ci-monitor/SKILL.md",
+    "docs/routines/mbe-daily-issue.md",
+    "docs/routines/mbe-feature-drain.md",
+    "docs/routines/mbe-prune.md",
+  ])("%s posts a verdict before the guard", (file) => {
+    const text = read(file);
+    const verdictAt = text.indexOf("reviewer-verdict");
+    expect(verdictAt).toBeGreaterThan(-1);
+    expect(verdictAt).toBeLessThan(text.lastIndexOf(GUARD));
+  });
+
+  // A `PASS fast-path` hand-off carries no review, so the guard classifies the
+  // diff itself. This job installs nothing (it holds the PAT), so the guard
+  // loads the classifier source, which needs the repo's Node (type stripping).
+  it("the workflow sets up the repo's Node before the guard runs", () => {
+    const wf = read(".github/workflows/reviewed-merge.yml");
+    const setup = wf.indexOf("uses: actions/setup-node@");
+    expect(setup).toBeGreaterThan(-1);
+    expect(setup).toBeLessThan(wf.indexOf("merge-guard.mjs check"));
+    expect(wf).toMatch(/node-version-file: \.nvmrc/);
+  });
+
   it("the workflow passes the head SHA to the guard and grants statuses: read", () => {
     const wf = read(".github/workflows/reviewed-merge.yml");
     expect(wf).toMatch(/node scripts\/merge-guard\.mjs check --pr "\$pr" --sha "\$sha"/);
