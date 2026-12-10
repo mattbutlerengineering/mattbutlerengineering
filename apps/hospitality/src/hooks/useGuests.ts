@@ -31,7 +31,7 @@ export interface UseGuestsResult {
   /** A page of guests plus the API's pagination meta (total, page count). */
   data: PaginatedResponse<Guest> | undefined;
   isLoading: boolean;
-  /** `data` is the previous query's rows, kept while the current one loads (lookup only). */
+  /** `data` is the previous query's rows, kept while the current one loads (list and lookup). */
   isPlaceholderData?: boolean;
   error: Error | null;
   refetch: () => void;

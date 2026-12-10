@@ -173,6 +173,7 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
     guests,
     segments,
     isLoading,
+    isPlaceholderData,
     error,
     refetch,
     totalCount,
@@ -281,7 +282,12 @@ export function GuestsPage({ _useGuestDirectory }: GuestsPageProps = {}) {
         </Text>
 
         {!isLoading && !error && guests.length > 0 && (
-          <GuestTable guests={guests} selectedGuestId={selectedGuestId} onRowClick={selectGuest} />
+          <GuestTable
+            guests={guests}
+            selectedGuestId={selectedGuestId}
+            onRowClick={selectGuest}
+            isBusy={isPlaceholderData}
+          />
         )}
 
         {!isSearchActive && totalPages > 1 && (

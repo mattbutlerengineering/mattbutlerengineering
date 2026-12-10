@@ -422,3 +422,45 @@ describe("useGuestSearch vs useGuestLookupSearch — previous data", () => {
     expect(result.current.isPlaceholderData).toBe(false);
   });
 });
+
+describe("guest queries across a venue change", () => {
+  const pageOf = (id: string) => ({
+    data: [makeGuest({ id })],
+    pagination: { page: 1, limit: 50, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // venue-1 answers; every other venue stays in flight, so only held-over rows could show.
+    const answerVenueOne = ({ venueId }: { venueId: string }) =>
+      venueId === "venue-1" ? Promise.resolve(pageOf("venue-1-guest")) : new Promise(() => {});
+    mockList.mockImplementation(answerVenueOne);
+    mockSearch.mockImplementation(answerVenueOne);
+  });
+
+  it("useGuests holds nothing over when the venue changed while disabled by a search", async () => {
+    const { result, rerender } = renderHook((params) => useGuests(params), {
+      wrapper: createWrapper(),
+      initialProps: { venueId: "venue-1", enabled: true },
+    });
+    await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("venue-1-guest"));
+    rerender({ venueId: "venue-1", enabled: false });
+    rerender({ venueId: "venue-2", enabled: false });
+    rerender({ venueId: "venue-2", enabled: true });
+
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.isPlaceholderData).toBe(false);
+  });
+
+  it("useGuestLookupSearch holds nothing over from another venue", async () => {
+    const { result, rerender } = renderHook(
+      ({ venueId }) => useGuestLookupSearch({ venueId, query: "al" }),
+      { wrapper: createWrapper(), initialProps: { venueId: "venue-1" } }
+    );
+    await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("venue-1-guest"));
+    rerender({ venueId: "venue-2" });
+
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.isPlaceholderData).toBe(false);
+  });
+});
