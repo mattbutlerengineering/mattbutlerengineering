@@ -15,18 +15,21 @@
           "name": "multiple",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Allow multiple items open at once"
+          "description": "Allow multiple items open at once",
+          "default": "false"
         },
         {
           "name": "defaultOpen",
           "type": "string[] | undefined",
-          "required": false
+          "required": false,
+          "default": "[]"
         },
         {
           "name": "headingLevel",
           "type": "\"h2\" | \"h3\" | \"h4\" | \"h5\" | \"h6\" | undefined",
           "required": false,
           "description": "Heading level for triggers — provides document structure for screen readers (default h3)",
+          "default": "\"h3\"",
           "values": [
             "h2",
             "h3",
@@ -87,6 +90,7 @@
           "name": "variant",
           "type": "AlertVariant | undefined",
           "required": false,
+          "default": "\"info\"",
           "values": [
             "error",
             "info",
@@ -103,7 +107,8 @@
           "name": "dismissible",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Show dismiss button"
+          "description": "Show dismiss button",
+          "default": "false"
         },
         {
           "name": "onDismiss",
@@ -120,7 +125,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [
@@ -241,13 +247,15 @@
           "name": "glass",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Apply the opaque glass surface (elevated fill, border and shine). Default true."
+          "description": "Apply the opaque glass surface (elevated fill, border and shine). Default true.",
+          "default": "true"
         },
         {
           "name": "height",
           "type": "string | undefined",
           "required": false,
-          "description": "Bar height. Default \"56px\"."
+          "description": "Bar height. Default \"56px\".",
+          "default": "\"56px\""
         }
       ],
       "slots": [],
@@ -267,7 +275,8 @@
           "name": "ratio",
           "type": "number | undefined",
           "required": false,
-          "description": "Width-to-height ratio (e.g. 16/9, 4/3, 1). Default 16/9"
+          "description": "Width-to-height ratio (e.g. 16/9, 4/3, 1). Default 16/9",
+          "default": "16 / 9"
         }
       ],
       "slots": [
@@ -398,6 +407,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | \"xl\" | undefined",
           "required": false,
+          "default": "\"md\"",
           "values": [
             "lg",
             "md",
@@ -421,6 +431,7 @@
           "type": "\"fade\" | \"splitflap\" | undefined",
           "required": false,
           "description": "How the avatar reacts when `src` changes.\n- `\"fade\"` (default) — swap instantly, matching the legacy behavior.\n- `\"splitflap\"` — run the new image through a two-flap horizontal reveal\n  that mirrors the library's SplitFlap aesthetic. Honors\n  `prefers-reduced-motion` by snapping directly.",
+          "default": "\"fade\"",
           "values": [
             "fade",
             "splitflap"
@@ -454,12 +465,14 @@
           "name": "max",
           "type": "number | undefined",
           "required": false,
-          "description": "Maximum visible avatars before showing a \"+N\" overflow counter"
+          "description": "Maximum visible avatars before showing a \"+N\" overflow counter",
+          "default": "4"
         },
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | \"xl\" | undefined",
           "required": false,
+          "default": "\"md\"",
           "values": [
             "lg",
             "md",
@@ -484,6 +497,7 @@
           "name": "variant",
           "type": "\"success\" | \"warning\" | \"error\" | \"neutral\" | \"accent\" | undefined",
           "required": false,
+          "default": "\"neutral\"",
           "values": [
             "accent",
             "error",
@@ -497,6 +511,7 @@
           "type": "\"sm\" | \"md\" | undefined",
           "required": false,
           "description": "Compact or default size",
+          "default": "\"md\"",
           "values": [
             "md",
             "sm"
@@ -530,6 +545,7 @@
           "type": "\"info\" | \"warning\" | \"error\" | \"accent\" | undefined",
           "required": false,
           "description": "Visual and semantic variant",
+          "default": "\"info\"",
           "values": [
             "accent",
             "error",
@@ -541,7 +557,8 @@
           "name": "dismissible",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Allow the user to dismiss"
+          "description": "Allow the user to dismiss",
+          "default": "false"
         },
         {
           "name": "onDismiss",
@@ -618,7 +635,8 @@
           "name": "maxItems",
           "type": "number | undefined",
           "required": false,
-          "description": "Max visible items before collapsing middle items with ellipsis.\nFirst and last N items remain visible. 0 = no collapsing."
+          "description": "Max visible items before collapsing middle items with ellipsis.\nFirst and last N items remain visible. 0 = no collapsing.",
+          "default": "0"
         },
         {
           "name": "separator",
@@ -629,7 +647,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [],
@@ -664,6 +683,7 @@
           "type": "\"primary\" | \"secondary\" | \"ghost\" | undefined",
           "required": false,
           "description": "Visual style: `\"primary\"` (gold fill), `\"secondary\"` (aluminum outline), `\"ghost\"` (no border).",
+          "default": "\"secondary\"",
           "values": [
             "ghost",
             "primary",
@@ -674,6 +694,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
+          "default": "\"md\"",
           "values": [
             "lg",
             "md",
@@ -826,6 +847,7 @@
           "type": "\"elevated\" | \"glass\" | \"flat\" | undefined",
           "required": false,
           "description": "Surface treatment: `\"elevated\"` (shadow), `\"glass\"` (opaque, border and shine), or `\"flat\"` (no shadow)",
+          "default": "\"elevated\"",
           "values": [
             "elevated",
             "flat",
@@ -836,7 +858,8 @@
           "name": "tilt",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Enable subtle cursor-tracking 3D tilt on hover. Disabled for `glass` variant."
+          "description": "Enable subtle cursor-tracking 3D tilt on hover. Disabled for `glass` variant.",
+          "default": "false"
         },
         {
           "name": "title",
@@ -975,7 +998,8 @@
           "name": "soldOut",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Marks the item as sold out — struck through visually"
+          "description": "Marks the item as sold out — struck through visually",
+          "default": "false"
         }
       ],
       "slots": []
@@ -1077,7 +1101,8 @@
           "name": "open",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Whether the drawer shows. Closing it this way (rather than hiding or\nunmounting the panel) releases the focus trap and scroll lock while the\nconversation and drafts are kept. Ignored when `standalone`. Default true."
+          "description": "Whether the drawer shows. Closing it this way (rather than hiding or\nunmounting the panel) releases the focus trap and scroll lock while the\nconversation and drafts are kept. Ignored when `standalone`. Default true.",
+          "default": "true"
         },
         {
           "name": "registry",
@@ -1100,7 +1125,8 @@
           "name": "describeAction",
           "type": "((action: PendingAction) => ActionDescription) | undefined",
           "required": false,
-          "description": "Presents a pending write in the confirm bar (e.g. a table's name instead of\nits id). Defaults to the tool name and raw input."
+          "description": "Presents a pending write in the confirm bar (e.g. a table's name instead of\nits id). Defaults to the tool name and raw input.",
+          "default": "describeRawAction"
         },
         {
           "name": "resourceIcon",
@@ -1112,7 +1138,8 @@
           "name": "describeTool",
           "type": "((toolName: string) => string) | undefined",
           "required": false,
-          "description": "What to show while a tool runs (e.g. \"Checking reservations\"). Defaults to\nthe tool name with its underscores as spaces."
+          "description": "What to show while a tool runs (e.g. \"Checking reservations\"). Defaults to\nthe tool name with its underscores as spaces.",
+          "default": "describeRawTool"
         },
         {
           "name": "storageKey",
@@ -1178,18 +1205,21 @@
           "name": "defaultChecked",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Initial checked state for uncontrolled use (ignored when `checked` is provided)"
+          "description": "Initial checked state for uncontrolled use (ignored when `checked` is provided)",
+          "default": "false"
         },
         {
           "name": "required",
           "type": "boolean | undefined",
-          "required": false
+          "required": false,
+          "default": "false"
         },
         {
           "name": "indeterminate",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Displays a dash instead of a checkmark — useful for \"select all\" with partial selection"
+          "description": "Displays a dash instead of a checkmark — useful for \"select all\" with partial selection",
+          "default": "false"
         },
         {
           "name": "onCheckedChange",
@@ -1199,7 +1229,8 @@
         {
           "name": "disabled",
           "type": "boolean | undefined",
-          "required": false
+          "required": false,
+          "default": "false"
         },
         {
           "name": "disabledReason",
@@ -1216,7 +1247,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [],
@@ -1258,7 +1290,8 @@
           "name": "defaultOpen",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Default open state (uncontrolled)"
+          "description": "Default open state (uncontrolled)",
+          "default": "false"
         },
         {
           "name": "trigger",
@@ -1269,7 +1302,8 @@
         {
           "name": "disabled",
           "type": "boolean | undefined",
-          "required": false
+          "required": false,
+          "default": "false"
         },
         {
           "name": "headingTag",
@@ -1367,7 +1401,8 @@
           "name": "multiple",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Enables multiple selection with removable chips."
+          "description": "Enables multiple selection with removable chips.",
+          "default": "false"
         },
         {
           "name": "value",
@@ -1409,13 +1444,15 @@
           "name": "filter",
           "type": "boolean | undefined",
           "required": false,
-          "description": "When true, options are filtered internally by a case-insensitive label\nsubstring match. Set to false for async/server-side filtering where the\nconsumer supplies already-filtered `options`. Defaults to true."
+          "description": "When true, options are filtered internally by a case-insensitive label\nsubstring match. Set to false for async/server-side filtering where the\nconsumer supplies already-filtered `options`. Defaults to true.",
+          "default": "true"
         },
         {
           "name": "loading",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Shows a loading row in the listbox and announces it."
+          "description": "Shows a loading row in the listbox and announces it.",
+          "default": "false"
         },
         {
           "name": "loadingText",
@@ -1519,7 +1556,8 @@
           "name": "groups",
           "type": "string[] | undefined",
           "required": false,
-          "description": "Ordered list of group names — ungrouped items appear first. With a query,\ngroups reorder by the strongest match they contain (see `rankCommandMatch`);\nthis order only breaks ties."
+          "description": "Ordered list of group names — ungrouped items appear first. With a query,\ngroups reorder by the strongest match they contain (see `rankCommandMatch`);\nthis order only breaks ties.",
+          "default": "[]"
         }
       ],
       "slots": [],
@@ -1607,6 +1645,7 @@
           "type": "\"default\" | \"destructive\" | undefined",
           "required": false,
           "description": "\"destructive\" renders a red confirm button and focuses cancel by default",
+          "default": "\"default\"",
           "values": [
             "default",
             "destructive"
@@ -1766,6 +1805,7 @@
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "required": false,
           "description": "Layout direction for label/value pairs",
+          "default": "\"horizontal\"",
           "values": [
             "horizontal",
             "vertical"
@@ -1775,7 +1815,8 @@
           "name": "striped",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Alternate row backgrounds"
+          "description": "Alternate row backgrounds",
+          "default": "false"
         }
       ],
       "slots": [
@@ -1910,7 +1951,8 @@
           "name": "editable",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Let a date be typed into the field. Text is read on Enter or blur in the\nfield's locale: ISO `yyyy-mm-dd`, the locale's numeric order (`6/20/2024`),\nor a month name with a day (`Jun 20, 2024`); without a year it is the next\nsuch date from today. Text that is not a date, or a date that `min`, `max`\nor `isDateDisabled` refuses, stays in the field with a problem beneath it\nand `onChange(null)`. The calendar then opens on ArrowDown or from the\ncalendar button, not on a click in the field. Defaults to `false`."
+          "description": "Let a date be typed into the field. Text is read on Enter or blur in the\nfield's locale: ISO `yyyy-mm-dd`, the locale's numeric order (`6/20/2024`),\nor a month name with a day (`Jun 20, 2024`); without a year it is the next\nsuch date from today. Text that is not a date, or a date that `min`, `max`\nor `isDateDisabled` refuses, stays in the field with a problem beneath it\nand `onChange(null)`. The calendar then opens on ArrowDown or from the\ncalendar button, not on a click in the field. Defaults to `false`.",
+          "default": "false"
         },
         {
           "name": "defaultMonth",
@@ -1968,6 +2010,7 @@
           "type": "Placement | undefined",
           "required": false,
           "description": "Popover placement relative to the trigger.",
+          "default": "\"bottom\"",
           "values": [
             "bottom",
             "left",
@@ -2165,6 +2208,7 @@
           "type": "Placement | undefined",
           "required": false,
           "description": "Popover placement relative to the trigger.",
+          "default": "\"bottom\"",
           "values": [
             "bottom",
             "left",
@@ -2316,6 +2360,7 @@
           "type": "\"alertdialog\" | \"dialog\" | undefined",
           "required": false,
           "description": "ARIA role of the panel. Use `\"alertdialog\"` for an interruption that needs\nan immediate response (e.g. a destructive confirmation). Default `\"dialog\"`.",
+          "default": "\"dialog\"",
           "values": [
             "alertdialog",
             "dialog"
@@ -2330,7 +2375,8 @@
           "name": "returnFocus",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Restore focus to the opener on close. Pass `false` only when the caller\nplaces focus itself on every close path. Default `true`."
+          "description": "Restore focus to the opener on close. Pass `false` only when the caller\nplaces focus itself on every close path. Default `true`.",
+          "default": "true"
         }
       ],
       "slots": [
@@ -2397,6 +2443,7 @@
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "required": false,
           "description": "Orientation",
+          "default": "\"horizontal\"",
           "values": [
             "horizontal",
             "vertical"
@@ -2412,13 +2459,15 @@
           "name": "accent",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Gold accent gradient instead of neutral"
+          "description": "Gold accent gradient instead of neutral",
+          "default": "false"
         },
         {
           "name": "spacing",
           "type": "\"compact\" | \"default\" | \"spacious\" | undefined",
           "required": false,
           "description": "Spacing: compact (xs), default (md), spacious (lg)",
+          "default": "\"default\"",
           "values": [
             "compact",
             "default",
@@ -2428,7 +2477,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [],
@@ -2482,6 +2532,7 @@
           "type": "\"right\" | \"left\" | \"bottom\" | undefined",
           "required": false,
           "description": "Which edge the drawer slides from",
+          "default": "\"right\"",
           "values": [
             "bottom",
             "left",
@@ -2493,6 +2544,7 @@
           "type": "\"compact\" | \"default\" | \"wide\" | \"full\" | undefined",
           "required": false,
           "description": "Panel width/height. `compact` is a sheet that sits beside a working\nsurface rather than replacing it: bottom `min(40vh, 240px)`,\nright/left `min(320px, calc(100vw - 48px))`.",
+          "default": "\"default\"",
           "values": [
             "compact",
             "default",
@@ -2548,6 +2600,7 @@
           "type": "\"right\" | \"left\" | undefined",
           "required": false,
           "description": "Align dropdown to left (default) or right edge of trigger",
+          "default": "\"left\"",
           "values": [
             "left",
             "right"
@@ -2558,6 +2611,7 @@
           "type": "\"bottom\" | \"top\" | undefined",
           "required": false,
           "description": "Open below the trigger (default) or above it — use `top` for triggers pinned to the bottom of a container",
+          "default": "\"bottom\"",
           "values": [
             "bottom",
             "top"
@@ -2670,6 +2724,7 @@
           "type": "\"elevated\" | \"flat\" | undefined",
           "required": false,
           "description": "Surface variant",
+          "default": "\"flat\"",
           "values": [
             "elevated",
             "flat"
@@ -2680,6 +2735,7 @@
           "type": "\"sm\" | \"md\" | undefined",
           "required": false,
           "description": "Size — affects icon size, spacing, and typography",
+          "default": "\"md\"",
           "values": [
             "md",
             "sm"
@@ -2758,6 +2814,7 @@
           "name": "variant",
           "type": "\"primary\" | \"secondary\" | \"ghost\" | undefined",
           "required": false,
+          "default": "\"ghost\"",
           "values": [
             "ghost",
             "primary",
@@ -3107,6 +3164,7 @@
           "name": "variant",
           "type": "\"minimal\" | \"rich\" | undefined",
           "required": false,
+          "default": "\"minimal\"",
           "values": [
             "minimal",
             "rich"
@@ -3182,7 +3240,8 @@
           "name": "showErrorSummary",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Renders an accessible summary of current field errors above the fields. Default true."
+          "description": "Renders an accessible summary of current field errors above the fields. Default true.",
+          "default": "true"
         }
       ],
       "slots": [
@@ -3477,7 +3536,8 @@
           "name": "truncate",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Truncate with ellipsis (single line)"
+          "description": "Truncate with ellipsis (single line)",
+          "default": "false"
         }
       ],
       "slots": [
@@ -3537,13 +3597,15 @@
           "name": "minHeight",
           "type": "string | undefined",
           "required": false,
-          "description": "Minimum section height. Default \"85vh\"."
+          "description": "Minimum section height. Default \"85vh\".",
+          "default": "\"85vh\""
         },
         {
           "name": "showDivider",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Show a gold accent divider between subtitle and actions. Default true."
+          "description": "Show a gold accent divider between subtitle and actions. Default true.",
+          "default": "true"
         }
       ],
       "slots": [
@@ -3582,6 +3644,7 @@
           "type": "Placement | undefined",
           "required": false,
           "description": "Placement relative to trigger",
+          "default": "\"bottom\"",
           "values": [
             "bottom",
             "top"
@@ -3591,13 +3654,15 @@
           "name": "openDelay",
           "type": "number | undefined",
           "required": false,
-          "description": "Delay in ms before showing (default 400ms)"
+          "description": "Delay in ms before showing (default 400ms)",
+          "default": "400"
         },
         {
           "name": "closeDelay",
           "type": "number | undefined",
           "required": false,
-          "description": "Delay in ms before hiding after mouse leaves (default 200ms)"
+          "description": "Delay in ms before hiding after mouse leaves (default 200ms)",
+          "default": "200"
         },
         {
           "name": "className",
@@ -3650,6 +3715,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
+          "default": "\"md\"",
           "values": [
             "lg",
             "md",
@@ -3661,6 +3727,7 @@
           "type": "\"primary\" | \"secondary\" | \"ghost\" | undefined",
           "required": false,
           "description": "Visual style: `\"primary\"` (gold fill), `\"secondary\"` (aluminum outline), `\"ghost\"` (no border).",
+          "default": "\"ghost\"",
           "values": [
             "ghost",
             "primary",
@@ -3734,6 +3801,7 @@
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
           "description": "Tile size",
+          "default": "\"md\"",
           "values": [
             "lg",
             "md",
@@ -3874,7 +3942,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [],
@@ -3962,7 +4031,8 @@
           "name": "multiple",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Allow several selected options; `value` is then a string array."
+          "description": "Allow several selected options; `value` is then a string array.",
+          "default": "false"
         },
         {
           "name": "value",
@@ -4074,6 +4144,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
+          "default": "\"md\"",
           "values": [
             "lg",
             "md",
@@ -4085,6 +4156,7 @@
           "type": "\"warning\" | \"default\" | \"danger\" | undefined",
           "required": false,
           "description": "Visual severity — colors the warning stripe (default: \"warning\")",
+          "default": "\"warning\"",
           "values": [
             "danger",
             "default",
@@ -4094,7 +4166,8 @@
         {
           "name": "disabled",
           "type": "boolean | undefined",
-          "required": false
+          "required": false,
+          "default": "false"
         },
         {
           "name": "className",
@@ -4199,13 +4272,15 @@
           "name": "min",
           "type": "number | undefined",
           "required": false,
-          "description": "Minimum value"
+          "description": "Minimum value",
+          "default": "0"
         },
         {
           "name": "max",
           "type": "number | undefined",
           "required": false,
-          "description": "Maximum value"
+          "description": "Maximum value",
+          "default": "100"
         },
         {
           "name": "label",
@@ -4218,6 +4293,7 @@
           "type": "\"success\" | \"error\" | \"accent\" | \"default\" | undefined",
           "required": false,
           "description": "Fill color variant",
+          "default": "\"default\"",
           "values": [
             "accent",
             "default",
@@ -4229,13 +4305,15 @@
           "name": "showValue",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Show numeric value"
+          "description": "Show numeric value",
+          "default": "false"
         },
         {
           "name": "size",
           "type": "\"sm\" | \"md\" | undefined",
           "required": false,
           "description": "Track thickness",
+          "default": "\"md\"",
           "values": [
             "md",
             "sm"
@@ -4502,7 +4580,8 @@
           "name": "step",
           "type": "number | undefined",
           "required": false,
-          "description": "Increment/decrement amount. Commits snap to this grid (default 1, so a\ntyped decimal becomes a whole number). Use a fraction such as `0.5` to\nkeep decimal values."
+          "description": "Increment/decrement amount. Commits snap to this grid (default 1, so a\ntyped decimal becomes a whole number). Use a fraction such as `0.5` to\nkeep decimal values.",
+          "default": "1"
         },
         {
           "name": "label",
@@ -4517,12 +4596,14 @@
         {
           "name": "error",
           "type": "boolean | undefined",
-          "required": false
+          "required": false,
+          "default": "false"
         },
         {
           "name": "disabled",
           "type": "boolean | undefined",
-          "required": false
+          "required": false,
+          "default": "false"
         },
         {
           "name": "disabledReason",
@@ -4540,6 +4621,7 @@
           "name": "size",
           "type": "\"default\" | \"small\" | \"large\" | undefined",
           "required": false,
+          "default": "\"default\"",
           "values": [
             "default",
             "large",
@@ -4549,7 +4631,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [],
@@ -4679,12 +4762,14 @@
           "name": "siblingCount",
           "type": "number | undefined",
           "required": false,
-          "description": "Max page buttons visible (including first/last).\nMiddle pages collapse to ellipsis beyond this count."
+          "description": "Max page buttons visible (including first/last).\nMiddle pages collapse to ellipsis beyond this count.",
+          "default": "1"
         },
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         },
         {
           "name": "ariaLabel",
@@ -4906,19 +4991,22 @@
           "name": "length",
           "type": "number | undefined",
           "required": false,
-          "description": "Number of input cells (default 4)"
+          "description": "Number of input cells (default 4)",
+          "default": "4"
         },
         {
           "name": "mask",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Obscure entered characters like a password field"
+          "description": "Obscure entered characters like a password field",
+          "default": "false"
         },
         {
           "name": "type",
           "type": "\"numeric\" | \"alphanumeric\" | undefined",
           "required": false,
           "description": "Accepted character set — `\"numeric\"` restricts to digits only",
+          "default": "\"numeric\"",
           "values": [
             "alphanumeric",
             "numeric"
@@ -4928,6 +5016,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
+          "default": "\"md\"",
           "values": [
             "lg",
             "md",
@@ -4947,7 +5036,8 @@
         {
           "name": "error",
           "type": "boolean | undefined",
-          "required": false
+          "required": false,
+          "default": "false"
         },
         {
           "name": "required",
@@ -4958,7 +5048,8 @@
         {
           "name": "disabled",
           "type": "boolean | undefined",
-          "required": false
+          "required": false,
+          "default": "false"
         },
         {
           "name": "disabledReason",
@@ -4985,7 +5076,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [],
@@ -5036,6 +5128,7 @@
           "type": "Placement | undefined",
           "required": false,
           "description": "Placement relative to trigger",
+          "default": "\"bottom\"",
           "values": [
             "bottom",
             "left",
@@ -5058,13 +5151,15 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         },
         {
           "name": "solid",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Paint the opaque elevated surface instead of translucent glass. For a panel of form controls\nover a busy page (a timeline grid), where the page showing through hurts reading the fields."
+          "description": "Paint the opaque elevated surface instead of translucent glass. For a panel of form controls\nover a busy page (a timeline grid), where the page showing through hurts reading the fields.",
+          "default": "false"
         }
       ],
       "slots": [
@@ -5121,6 +5216,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
+          "default": "\"md\"",
           "values": [
             "lg",
             "md",
@@ -5195,7 +5291,8 @@
           "name": "pending",
           "type": "boolean | undefined",
           "required": false,
-          "description": "True while the confirmed write is in flight."
+          "description": "True while the confirmed write is in flight.",
+          "default": "false"
         },
         {
           "name": "heldReason",
@@ -5207,7 +5304,8 @@
           "name": "editable",
           "type": "boolean | undefined",
           "required": false,
-          "description": "False shows the fields read-only (a single-record action such as reopening); Confirm and Cancel stay. Default true."
+          "description": "False shows the fields read-only (a single-record action such as reopening); Confirm and Cancel stay. Default true.",
+          "default": "true"
         },
         {
           "name": "initialEdits",
@@ -5248,7 +5346,8 @@
         {
           "name": "checked",
           "type": "boolean | undefined",
-          "required": false
+          "required": false,
+          "default": "false"
         },
         {
           "name": "onCheckedChange",
@@ -5258,7 +5357,8 @@
         {
           "name": "disabled",
           "type": "boolean | undefined",
-          "required": false
+          "required": false,
+          "default": "false"
         },
         {
           "name": "disabledReason",
@@ -5281,7 +5381,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [],
@@ -5341,6 +5442,7 @@
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "required": false,
           "description": "Layout direction; also exposed as `aria-orientation`",
+          "default": "\"vertical\"",
           "values": [
             "horizontal",
             "vertical"
@@ -5366,7 +5468,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [
@@ -5471,7 +5574,8 @@
           "name": "messages",
           "type": "RialtoMessages | undefined",
           "required": false,
-          "description": "Defaults to en-US. Import other locales from `@mattbutlerengineering/rialto/locales/<tag>`."
+          "description": "Defaults to en-US. Import other locales from `@mattbutlerengineering/rialto/locales/<tag>`.",
+          "default": "enUS"
         }
       ],
       "slots": [
@@ -5523,7 +5627,8 @@
           "name": "persistTheme",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Own theme persistence: read the stored preference (localStorage, shared\nacross tabs, `\"system\"` following the OS live) instead of `theme`, and\nexpose it to descendants through `useTheme()`. Use once at the app root."
+          "description": "Own theme persistence: read the stored preference (localStorage, shared\nacross tabs, `\"system\"` following the OS live) instead of `theme`, and\nexpose it to descendants through `useTheme()`. Use once at the app root.",
+          "default": "false"
         },
         {
           "name": "locale",
@@ -5597,6 +5702,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | undefined",
           "required": false,
+          "default": "\"md\"",
           "values": [
             "md",
             "sm"
@@ -5772,7 +5878,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": []
@@ -5792,7 +5899,8 @@
           "name": "collapsed",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Collapsed to icon-only mode"
+          "description": "Collapsed to icon-only mode",
+          "default": "false"
         },
         {
           "name": "onCollapse",
@@ -5849,6 +5957,7 @@
           "type": "SkeletonVariant | undefined",
           "required": false,
           "description": "Shape variant controls border-radius and default height",
+          "default": "\"rect\"",
           "values": [
             "card",
             "circle",
@@ -5873,18 +5982,21 @@
           "name": "lines",
           "type": "number | undefined",
           "required": false,
-          "description": "Number of skeleton lines to render (for text/heading)"
+          "description": "Number of skeleton lines to render (for text/heading)",
+          "default": "1"
         },
         {
           "name": "gap",
           "type": "string | number | undefined",
           "required": false,
-          "description": "Gap between lines"
+          "description": "Gap between lines",
+          "default": "8"
         },
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": []
@@ -5897,7 +6009,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [
@@ -5912,17 +6025,20 @@
         {
           "name": "min",
           "type": "number | undefined",
-          "required": false
+          "required": false,
+          "default": "0"
         },
         {
           "name": "max",
           "type": "number | undefined",
-          "required": false
+          "required": false,
+          "default": "100"
         },
         {
           "name": "step",
           "type": "number | undefined",
-          "required": false
+          "required": false,
+          "default": "1"
         },
         {
           "name": "value",
@@ -5954,7 +6070,8 @@
           "name": "formatValue",
           "type": "((value: number) => string) | undefined",
           "required": false,
-          "description": "Format the displayed value"
+          "description": "Format the displayed value",
+          "default": "(v) => String(v)"
         },
         {
           "name": "disabled",
@@ -6027,6 +6144,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
+          "default": "\"md\"",
           "values": [
             "lg",
             "md",
@@ -6159,6 +6277,7 @@
           "type": "\"row\" | \"column\" | undefined",
           "required": false,
           "description": "Stack direction",
+          "default": "\"column\"",
           "values": [
             "column",
             "row"
@@ -6209,13 +6328,15 @@
           "name": "wrap",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Allow wrapping"
+          "description": "Allow wrapping",
+          "default": "false"
         },
         {
           "name": "as",
           "type": "ElementType | undefined",
           "required": false,
-          "description": "Render as a different HTML element"
+          "description": "Render as a different HTML element",
+          "default": "\"div\""
         }
       ],
       "slots": [
@@ -6257,6 +6378,7 @@
           "type": "\"neutral\" | \"up\" | \"down\" | undefined",
           "required": false,
           "description": "Direction of the change",
+          "default": "\"neutral\"",
           "values": [
             "down",
             "neutral",
@@ -6268,6 +6390,7 @@
           "type": "\"sm\" | \"md\" | \"lg\" | undefined",
           "required": false,
           "description": "Display size",
+          "default": "\"md\"",
           "values": [
             "lg",
             "md",
@@ -6304,6 +6427,7 @@
           "type": "\"success\" | \"warning\" | \"neutral\" | \"accent\" | \"off\" | \"danger\" | undefined",
           "required": false,
           "description": "The color of the LED indicator",
+          "default": "\"neutral\"",
           "values": [
             "accent",
             "danger",
@@ -6317,13 +6441,15 @@
           "name": "size",
           "type": "string | number | undefined",
           "required": false,
-          "description": "Sizing presets or custom CSS size"
+          "description": "Sizing presets or custom CSS size",
+          "default": "\"md\""
         },
         {
           "name": "pulse",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Whether the LED should gently breathe (pulse)"
+          "description": "Whether the LED should gently breathe (pulse)",
+          "default": "false"
         },
         {
           "name": "label",
@@ -6386,6 +6512,7 @@
           "name": "orientation",
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "required": false,
+          "default": "\"horizontal\"",
           "values": [
             "horizontal",
             "vertical"
@@ -6395,7 +6522,8 @@
           "name": "compact",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Compact node size, hides descriptions"
+          "description": "Compact node size, hides descriptions",
+          "default": "false"
         },
         {
           "name": "onStepClick",
@@ -6406,7 +6534,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [],
@@ -6588,6 +6717,7 @@
           "name": "variant",
           "type": "TagVariant | undefined",
           "required": false,
+          "default": "\"default\"",
           "values": [
             "accent",
             "default",
@@ -6599,7 +6729,8 @@
           "name": "dismissible",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Show dismiss button"
+          "description": "Show dismiss button",
+          "default": "false"
         },
         {
           "name": "onDismiss",
@@ -6628,7 +6759,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [],
@@ -6654,7 +6786,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [
@@ -6711,7 +6844,8 @@
           "name": "allowDuplicates",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Allow the same tag (compared case-insensitively) more than once"
+          "description": "Allow the same tag (compared case-insensitively) more than once",
+          "default": "false"
         },
         {
           "name": "placeholder",
@@ -7030,6 +7164,7 @@
           "type": "TextVariant | undefined",
           "required": false,
           "description": "Typography preset — sets size, weight, color, and tracking defaults",
+          "default": "\"body\"",
           "values": [
             "body",
             "caption",
@@ -7075,13 +7210,15 @@
           "name": "mono",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Use monospace font"
+          "description": "Use monospace font",
+          "default": "false"
         },
         {
           "name": "truncate",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Truncate with ellipsis (single line)"
+          "description": "Truncate with ellipsis (single line)",
+          "default": "false"
         }
       ],
       "slots": [
@@ -7107,13 +7244,15 @@
           "name": "error",
           "type": "boolean | undefined",
           "required": false,
-          "description": "When true, applies error styling to the wrapper"
+          "description": "When true, applies error styling to the wrapper",
+          "default": "false"
         },
         {
           "name": "autoResize",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Auto-resize to fit content"
+          "description": "Auto-resize to fit content",
+          "default": "false"
         },
         {
           "name": "maxLength",
@@ -7136,7 +7275,8 @@
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [
@@ -7219,7 +7359,8 @@
           "name": "step",
           "type": "number | undefined",
           "required": false,
-          "description": "Interval between slots, in minutes. Defaults to 15."
+          "description": "Interval between slots, in minutes. Defaults to 15.",
+          "default": "DEFAULT_STEP_MINUTES"
         },
         {
           "name": "min",
@@ -7274,6 +7415,7 @@
           "type": "Placement | undefined",
           "required": false,
           "description": "Popover placement relative to the trigger.",
+          "default": "\"bottom\"",
           "values": [
             "bottom",
             "left",
@@ -7365,12 +7507,14 @@
           "name": "compact",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Tighter vertical spacing between events"
+          "description": "Tighter vertical spacing between events",
+          "default": "false"
         },
         {
           "name": "className",
           "type": "string | undefined",
-          "required": false
+          "required": false,
+          "default": "\"\""
         }
       ],
       "slots": [],
@@ -7461,6 +7605,7 @@
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "required": false,
           "description": "Layout axis and which arrow keys move focus. Defaults to horizontal.",
+          "default": "\"horizontal\"",
           "values": [
             "horizontal",
             "vertical"
@@ -7496,6 +7641,7 @@
           "type": "\"horizontal\" | \"vertical\" | undefined",
           "required": false,
           "description": "The parent toolbar's orientation. The rule is drawn perpendicular to it.",
+          "default": "\"horizontal\"",
           "values": [
             "horizontal",
             "vertical"
@@ -7521,6 +7667,7 @@
           "name": "placement",
           "type": "\"right\" | \"left\" | \"bottom\" | \"top\" | undefined",
           "required": false,
+          "default": "\"top\"",
           "values": [
             "bottom",
             "left",
@@ -7532,13 +7679,15 @@
           "name": "delay",
           "type": "number | undefined",
           "required": false,
-          "description": "Delay in ms before showing"
+          "description": "Delay in ms before showing",
+          "default": "400"
         },
         {
           "name": "showOnFocus",
           "type": "boolean | undefined",
           "required": false,
-          "description": "When false, tooltip only shows on hover, not focus. Default: true."
+          "description": "When false, tooltip only shows on hover, not focus. Default: true.",
+          "default": "true"
         },
         {
           "name": "className",
@@ -7581,7 +7730,8 @@
           "name": "defaultExpanded",
           "type": "string[] | undefined",
           "required": false,
-          "description": "Node IDs to expand on first render (uncontrolled mode)"
+          "description": "Node IDs to expand on first render (uncontrolled mode)",
+          "default": "[]"
         },
         {
           "name": "expanded",
@@ -7609,6 +7759,7 @@
           "type": "\"none\" | \"single\" | undefined",
           "required": false,
           "description": "Set to `\"none\"` to disable selection entirely",
+          "default": "\"single\"",
           "values": [
             "none",
             "single"
@@ -7618,7 +7769,8 @@
           "name": "indent",
           "type": "number | undefined",
           "required": false,
-          "description": "Pixels of left padding added per nesting level (default 20)"
+          "description": "Pixels of left padding added per nesting level (default 20)",
+          "default": "20"
         }
       ],
       "slots": [
@@ -7710,7 +7862,8 @@
           "name": "focusable",
           "type": "boolean | undefined",
           "required": false,
-          "description": "Reveal the content while it or a descendant has focus (e.g. skip links)."
+          "description": "Reveal the content while it or a descendant has focus (e.g. skip links).",
+          "default": "false"
         }
       ],
       "slots": [

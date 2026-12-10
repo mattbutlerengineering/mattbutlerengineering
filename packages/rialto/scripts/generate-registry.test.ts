@@ -105,6 +105,13 @@ describe("buildRegistry: defaults, allowed values and keyboard", () => {
     expect(prop("title")).not.toHaveProperty("default");
   });
 
+  it("falls back to the destructuring initializer; @default still wins", () => {
+    const tag = (name: string) => component("Tag").props.find((p) => p.name === name)!;
+    expect(tag("variant").default).toBe('"info"');
+    expect(tag("size").default).toBe('"lg"');
+    expect(tag("label")).not.toHaveProperty("default");
+  });
+
   it("expands a type alias to its sorted literal values", () => {
     expect(prop("tone").values).toEqual(["loud", "quiet"]);
     expect(prop("level").values).toEqual([1, 2, 3]);

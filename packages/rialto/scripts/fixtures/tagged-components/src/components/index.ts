@@ -27,3 +27,13 @@ export const Panel = (_props: PanelProps): null => null;
 export const Chip = (): null => null;
 
 export const Rule = (): null => null;
+
+export interface TagProps {
+  variant?: string;
+  /** Tag size. @default "lg" */
+  size?: string;
+  label?: string;
+}
+
+export const Tag = ({ variant = "info", size = "md" }: TagProps): null =>
+  variant && size ? null : null;
