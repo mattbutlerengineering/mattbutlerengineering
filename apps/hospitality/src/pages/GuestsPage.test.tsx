@@ -772,6 +772,25 @@ describe("GuestsPage - add guest dialog", () => {
     expect(screen.queryByText(/failed: 409/)).toBeNull();
   });
 
+  it("marks the Email input invalid when the address is malformed", async () => {
+    const user = userEvent.setup();
+    renderPage({ guests: [] });
+
+    fireEvent.click(screen.getByText("Add Guest"));
+    await waitFor(() => expect(screen.getByTestId("dialog")).toBeDefined());
+    await user.type(screen.getByLabelText("Name"), "Ana");
+    await user.type(screen.getByLabelText("Email"), "not-an-email");
+    const buttons = screen.getAllByText("Add Guest");
+    fireEvent.click(buttons[buttons.length - 1]!);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("input-error-email")).toHaveTextContent(
+        "Please enter a valid email address"
+      );
+    });
+    expect(screen.queryByTestId("input-error-name")).toBeNull();
+  });
+
   it("closes dialog when Cancel is clicked", async () => {
     renderPage({ guests: [] });
 
