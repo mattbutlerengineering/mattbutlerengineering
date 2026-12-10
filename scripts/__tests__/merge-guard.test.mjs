@@ -67,22 +67,25 @@ describe("evaluateMergeGuard", () => {
   const view = (rollup, labels, head = SHA) => ({
     viewPr: () => ({ statusCheckRollup: rollup, headRefOid: head, labels }),
     fetchCheckRuns: () => [],
+    fetchCommitMessages: () => [],
   });
 
-  it("allows a green rollup with a tier label", () => {
+  it("allows a green rollup with a tier label", async () => {
     const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
-    expect(evaluateMergeGuard("1", view(rollup, ["tier:trivial"])).allow).toBe(true);
+    expect((await evaluateMergeGuard("1", view(rollup, ["tier:trivial"]))).allow).toBe(true);
   });
 
-  it("refuses an empty rollup as gate-missing", () => {
-    const d = evaluateMergeGuard("1", view([], ["tier:trivial"]));
+  it("refuses an empty rollup as gate-missing", async () => {
+    const d = await evaluateMergeGuard("1", view([], ["tier:trivial"]));
     expect(d.allow).toBe(false);
     expect(d.reason).toContain("gate-missing");
   });
 
-  it("refuses when --sha is not the current head", () => {
+  it("refuses when --sha is not the current head", async () => {
     const rollup = [{ name: "CI Gate", status: "COMPLETED", conclusion: "SUCCESS" }];
-    const d = evaluateMergeGuard("1", view(rollup, ["tier:trivial"]), { expectedSha: OTHER_SHA });
+    const d = await evaluateMergeGuard("1", view(rollup, ["tier:trivial"]), {
+      expectedSha: OTHER_SHA,
+    });
     expect(d.allow).toBe(false);
   });
 });

@@ -174,13 +174,19 @@ Dispatch the Reviewer (per the [Reviewer Contract](../../../docs/agents/reviewer
 
 **On Reviewer `"pass"` (score ≥ 7):**
 
-First run the guard as its own step (#10168):
+First post the verdict on the PR, since the guard refuses an unreviewed fix PR (#11232):
+
+```bash
+gh pr comment <PR_NUMBER> --body "reviewer-verdict: pass (score <N>, threshold 7)"
+```
+
+Then run the guard as its own step (#10168):
 
 ```bash
 node scripts/merge-guard.mjs check --pr <PR_NUMBER>
 ```
 
-Exit 1 means do not run the merge below: `CI Gate` is not green on the current head, or no `tier:*` label exists. Only on exit 0:
+Exit 1 means do not run the merge below: `CI Gate` is not green on the current head, no `tier:*` label exists, or there is no passing verdict on a non-fast-path diff. Only on exit 0:
 
 ```bash
 gh pr merge <PR_NUMBER> --squash --delete-branch
@@ -195,7 +201,7 @@ CONSECUTIVE_FAILURES=$((CONSECUTIVE_FAILURES + 1))
 
 Comment on the PR with the Reviewer's verdict and issues, then escalate to issue filing (Step 2e).
 
-**On Reviewer timeout/error:** log warning, proceed to merge (fail-open).
+**On Reviewer timeout/error:** log a warning and leave the PR open. With no verdict the guard refuses it unless the diff is fast-path (#11232).
 
 #### 2e: Escalate Complex or Unfixable Failures
 
