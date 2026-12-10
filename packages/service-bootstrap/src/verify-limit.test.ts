@@ -1,0 +1,102 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import type { FastifyInstance } from "fastify";
+import { requireAuth } from "@mbe/auth/fastify";
+import { createServiceApp } from "./create-service-app.js";
+
+const VALID_JWT = "header.valid.signature";
+const EXPIRED_JWT = "header.expired.signature";
+
+const verify = vi.fn(async (token: string) => {
+  if (token === VALID_JWT) return { sub: "auth0|me" };
+  if (token === EXPIRED_JWT) {
+    throw Object.assign(new Error("expired"), { code: "ERR_JWT_EXPIRED" });
+  }
+  throw new Error("Invalid token");
+});
+
+/** The failed-verification budget of the auth hook, over a real service app. */
+describe("failed token verification limit", () => {
+  let app: FastifyInstance;
+
+  beforeEach(async () => {
+    vi.stubEnv("AUTH_AUTHORITY", "https://test.auth0.com");
+    vi.stubEnv("AUTH_AUDIENCE", "https://api.test.com");
+    verify.mockClear();
+    app = await createServiceApp(
+      {
+        swagger: { title: "t", description: "t", serverUrl: "http://localhost:3000" },
+        wrapAuthVerifier: () => verify,
+      },
+      { logger: false }
+    );
+    app.get("/thing", { preHandler: requireAuth }, async () => ({ ok: true }));
+    await app.ready();
+  });
+
+  afterEach(async () => {
+    await app.close();
+    vi.unstubAllEnvs();
+  });
+
+  const get = (token: string, remoteAddress = "10.0.0.1") =>
+    app.inject({
+      method: "GET",
+      url: "/thing",
+      remoteAddress,
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+  const fail = async (count: number, token: (i: number) => string) => {
+    const codes: number[] = [];
+    for (let i = 0; i < count; i++) codes.push((await get(token(i))).statusCode);
+    return codes;
+  };
+
+  const badJwt = (i: number) => `header.bad${i}.signature`;
+
+  it("stops verifying an IP's tokens after 10 failures in a minute", async () => {
+    const codes = await fail(15, badJwt);
+
+    expect(codes).toEqual([...Array(10).fill(401), ...Array(5).fill(429)]);
+    expect(verify).toHaveBeenCalledTimes(10);
+  });
+
+  it("leaves other IPs alone", async () => {
+    await fail(15, badJwt);
+
+    expect((await get(VALID_JWT, "10.0.0.2")).statusCode).toBe(200);
+  });
+
+  it("never counts successful verifications", async () => {
+    const codes = await fail(50, () => VALID_JWT);
+
+    expect(codes).toEqual(Array(50).fill(200));
+  });
+
+  it("does not count an expired token, whose signature was good", async () => {
+    await fail(20, () => EXPIRED_JWT);
+
+    expect((await get(VALID_JWT)).statusCode).toBe(200);
+  });
+
+  it("keeps opaque-token failures from blocking JWTs sent from the same IP", async () => {
+    await fail(110, (i) => `mbe_pat_made_up_${i}`);
+
+    expect((await get(VALID_JWT)).statusCode).toBe(200);
+    expect((await get("mbe_pat_one_more")).statusCode).toBe(429);
+  });
+
+  it("also refuses a good JWT from an IP that has used up its budget", async () => {
+    await fail(10, badJwt);
+
+    expect((await get(VALID_JWT)).statusCode).toBe(429);
+  });
+
+  it("does not charge rejected tokens to the global per-IP bucket", async () => {
+    await fail(9, badJwt);
+
+    const res = await get(VALID_JWT, "10.0.0.1");
+
+    expect(res.headers["x-ratelimit-remaining"]).toBe("99");
+  });
+});

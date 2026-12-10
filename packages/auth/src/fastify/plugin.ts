@@ -113,6 +113,25 @@ export function createJoseVerifier(authority: string, audience: string): JwtVeri
   };
 }
 
+type FailureLimiter = (
+  request: FastifyRequest,
+  options?: { increment: boolean }
+) => Promise<{ isAllowed: boolean; isExceeded?: boolean; ttlInSeconds?: number }>;
+
+/**
+ * A per-IP counter from `@fastify/rate-limit`'s `createRateLimit`, or undefined
+ * when the consumer registered no limiter. The cast supplies its shape because
+ * @mbe/auth does not depend on that package. (`fastify.rateLimit()` only builds a
+ * hook handler; calling it limits nothing.)
+ */
+function createFailureLimiter(fastify: FastifyInstance, max: number): FailureLimiter | undefined {
+  if (!fastify.hasDecorator("createRateLimit")) return undefined;
+  const { createRateLimit } = fastify as unknown as {
+    createRateLimit: (opts: { max: number; timeWindow: string }) => FailureLimiter;
+  };
+  return createRateLimit.call(fastify, { max, timeWindow: "1 minute" });
+}
+
 /**
  * Fastify plugin for JWT validation using OIDC provider's JWKS.
  *
@@ -153,6 +172,14 @@ async function authPluginImpl(fastify: FastifyInstance, options: AuthPluginOptio
     }
   });
 
+  // Per-IP budgets for FAILED verifications. The consumer's global limiter is a
+  // route hook, which runs after this one, so a rejected token never reaches it.
+  // JWTs and opaque tokens are budgeted apart: one service (the agent's MCP
+  // endpoint) forwards its callers' opaque tokens from a single IP, and their
+  // failures must not block the JWTs it sends from that same IP.
+  const jwtFailures = createFailureLimiter(fastify, 10);
+  const opaqueFailures = createFailureLimiter(fastify, 100);
+
   // github[js/missing-rate-limiting] - rate limiting is the consumer's responsibility.
   // Consuming services (e.g., services/users) register @fastify/rate-limit globally
   // before this plugin, so all routes — including this onRequest hook — are covered.
@@ -187,40 +214,15 @@ async function authPluginImpl(fastify: FastifyInstance, options: AuthPluginOptio
 
     const token = authHeader.slice(7);
 
-    // 4. Rate limit verification (defense-in-depth)
-    // github[js/missing-rate-limiting] — restrictive limit for crypto-intensive verification
-    if (fastify.hasDecorator("rateLimit")) {
-      // hasDecorator("rateLimit") is the runtime proof the decorator exists; the
-      // cast supplies its shape because @mbe/auth does not depend on
-      // @fastify/rate-limit, so its module augmentation is not in scope.
-      const rateLimitedFastify = fastify as unknown as {
-        rateLimit: (opts: {
-          max: number;
-          timeWindow: string;
-          keyGenerator: (req: FastifyRequest) => string;
-        }) => Promise<void>;
-      };
-      try {
-        await rateLimitedFastify.rateLimit({
-          max: 10,
-          timeWindow: "1 minute",
-          keyGenerator: (req: FastifyRequest) => req.ip,
-        });
-      } catch (error) {
-        if (
-          typeof error === "object" &&
-          error !== null &&
-          "statusCode" in error &&
-          error.statusCode === 429
-        ) {
-          return reply
-            .code(429)
-            .send(
-              createProblemDetails(429, titleForStatus(429), "Authentication rate limit exceeded")
-            );
-        }
-        // Fall through on other errors — don't block auth due to rate limit failures
-      }
+    // 4. Refuse to verify once this IP has used up its failed-attempt budget.
+    // Peek only: successful verifications are never counted.
+    const limiter = token.split(".").length === 3 ? jwtFailures : opaqueFailures;
+    const budget = await limiter?.(request, { increment: false });
+    if (budget && !budget.isAllowed && budget.isExceeded) {
+      return reply
+        .code(429)
+        .header("Retry-After", budget.ttlInSeconds)
+        .send(createProblemDetails(429, titleForStatus(429), "Authentication rate limit exceeded"));
     }
 
     // 5. Verify the token via the seam, then map claims to the request user.
@@ -229,6 +231,7 @@ async function authPluginImpl(fastify: FastifyInstance, options: AuthPluginOptio
       const user = toAuthUser(payload);
 
       if (!user) {
+        await limiter?.(request);
         request.log.warn("JWT missing required 'sub' claim");
         return reply
           .code(401)
@@ -237,6 +240,11 @@ async function authPluginImpl(fastify: FastifyInstance, options: AuthPluginOptio
 
       request.user = user;
     } catch (error) {
+      // An expired token had a good signature (jose checks that first), so it is
+      // a client due for a refresh rather than a guess.
+      if ((error as { code?: unknown } | null)?.code !== "ERR_JWT_EXPIRED") {
+        await limiter?.(request);
+      }
       request.log.warn({ error }, "JWT validation failed");
       return reply.code(401).send(createProblemDetails(401, titleForStatus(401), "Invalid token"));
     }

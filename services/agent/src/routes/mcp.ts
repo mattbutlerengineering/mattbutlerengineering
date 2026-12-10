@@ -55,6 +55,8 @@ export interface McpRoutesOptions {
 /** Under /api/gen, the prefix edge and ingress already route to the agent service. */
 export const MCP_PATH = "/api/gen/mcp";
 const WWW_AUTHENTICATE = 'Bearer realm="mbe-mcp"';
+/** The reservations API's personal access token prefix; nothing else is forwarded. */
+const PAT_PREFIX = "mbe_pat_";
 const SILENT_LOG = { info() {}, error() {}, warn() {}, debug() {} } as unknown as FastifyBaseLogger;
 
 const defaultCreateApi: McpApiFactory = (token, headers) =>
@@ -164,23 +166,33 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (fastify, o
       createHash("sha256").update(tokenOf(request.headers.authorization)).digest("hex"),
   });
 
+  // Per client IP, counting only refused tokens: each made-up token would
+  // otherwise get a fresh per-token bucket and a trip to the reservations API.
+  const refusedLimiter = fastify.createRateLimit({ max: 10, timeWindow: "1 minute" });
+
+  const tooMany = (reply: FastifyReply, retryAfter: number) =>
+    reply
+      .code(429)
+      .header("Retry-After", retryAfter)
+      .send(
+        createProblemDetails(
+          429,
+          "Too Many Requests",
+          `Rate limit exceeded. Retry after ${retryAfter} seconds.`
+        )
+      );
+
   fastify.post(MCP_PATH, async (request, reply) => {
     const token = tokenOf(request.headers.authorization);
-    if (!token) return unauthorized(reply, "A personal access token is required.");
+    if (!token.startsWith(PAT_PREFIX)) {
+      return unauthorized(reply, "A personal access token is required.");
+    }
+
+    const refused = await refusedLimiter(request, { increment: false });
+    if (!refused.isAllowed && refused.isExceeded) return tooMany(reply, refused.ttlInSeconds);
 
     const rate = await tokenLimiter(request);
-    if (!rate.isAllowed && rate.isExceeded) {
-      return reply
-        .code(429)
-        .header("Retry-After", rate.ttlInSeconds)
-        .send(
-          createProblemDetails(
-            429,
-            "Too Many Requests",
-            `Rate limit exceeded. Retry after ${rate.ttlInSeconds} seconds.`
-          )
-        );
-    }
+    if (!rate.isAllowed && rate.isExceeded) return tooMany(reply, rate.ttlInSeconds);
 
     const api = createApi(token);
     try {
@@ -188,6 +200,7 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (fastify, o
     } catch (err) {
       const status = refusalOf(err)?.status;
       if (status === 401 || status === 403) {
+        await refusedLimiter(request);
         return unauthorized(reply, "The personal access token is invalid, expired or revoked.");
       }
       request.log.error({ status }, "mcp token check failed");

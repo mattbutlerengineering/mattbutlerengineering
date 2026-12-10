@@ -66,7 +66,7 @@ describe("remote MCP endpoint", () => {
     seenTokens = [];
     const factory: McpApiFactory = (token) => {
       seenTokens.push(token);
-      if (new Set(["revoked"]).has(token)) {
+      if (new Set(["mbe_pat_revoked"]).has(token)) {
         return {
           ...api,
           venues: { ...api.venues, list: vi.fn(async () => Promise.reject(problem(401))) },
@@ -118,7 +118,7 @@ describe("remote MCP endpoint", () => {
       headers: {
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
-        authorization: "Bearer revoked",
+        authorization: "Bearer mbe_pat_revoked",
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
@@ -319,9 +319,75 @@ describe("remote MCP endpoint", () => {
         },
         payload: { jsonrpc: "2.0", id: 1, method: "tools/list" },
       });
-    await init("a");
-    expect((await init("a")).statusCode).toBe(429);
-    expect((await init("b")).statusCode).not.toBe(429);
+    await init("mbe_pat_a");
+    expect((await init("mbe_pat_a")).statusCode).toBe(429);
+    expect((await init("mbe_pat_b")).statusCode).not.toBe(429);
+  });
+
+  describe("failed tokens", () => {
+    let forwarded: string[];
+
+    beforeEach(async () => {
+      await app.close();
+      forwarded = [];
+      app = Fastify({ logger: false });
+      await app.register(rateLimit, { global: false });
+      await app.register(mcpRoutes, {
+        createApi: (token) => {
+          forwarded.push(token);
+          if (!token.startsWith("mbe_pat_made_up")) return api as never;
+          return {
+            ...api,
+            venues: { ...api.venues, list: vi.fn(async () => Promise.reject(problem(401))) },
+          } as never;
+        },
+      });
+    });
+
+    const post = (token: string, remoteAddress = "10.0.0.1") =>
+      app.inject({
+        method: "POST",
+        url: "/api/gen/mcp",
+        remoteAddress,
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          authorization: `Bearer ${token}`,
+        },
+        payload: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+      });
+
+    const guess = async (count: number) => {
+      const codes: number[] = [];
+      for (let i = 0; i < count; i++) {
+        codes.push((await post(`mbe_pat_made_up_${i}`)).statusCode);
+      }
+      return codes;
+    };
+
+    it("stops forwarding an IP's tokens after 10 are refused, however fresh each one is", async () => {
+      const codes = await guess(15);
+
+      expect(codes).toEqual([...Array(10).fill(401), ...Array(5).fill(429)]);
+      expect(forwarded).toHaveLength(10);
+    });
+
+    it("leaves other IPs alone", async () => {
+      await guess(15);
+
+      expect((await post("mbe_pat_ok", "10.0.0.2")).statusCode).toBe(200);
+    });
+
+    it("never counts accepted tokens", async () => {
+      for (let i = 0; i < 20; i++) expect((await post("mbe_pat_ok")).statusCode).toBe(200);
+    });
+
+    it("refuses a bearer that is not a personal access token without forwarding it", async () => {
+      const res = await post("header.claims.signature");
+
+      expect(res.statusCode).toBe(401);
+      expect(forwarded).toHaveLength(0);
+    });
   });
 
   it("sends no CORS headers to a foreign origin", async () => {
