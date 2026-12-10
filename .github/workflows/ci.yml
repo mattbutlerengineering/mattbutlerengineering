@@ -287,6 +287,11 @@ jobs:
       - name: Check instruction byte budget
         run: node scripts/check-instruction-budget.mjs
 
+      # #11602: a skill or routine is markdown, so a lure added to one arrives
+      # in a docs-only PR.
+      - name: Check skill sources
+        run: node scripts/check-skill-sources.mjs
+
   # #10010: the sub-minute static checks each took a full runner slot, its own
   # queue wait and 30-60 s of boot. They now share three jobs, each check its
   # own named step so a failure stays attributable by step. Later steps run
@@ -493,6 +498,10 @@ jobs:
       - name: Check AI antipattern counts against baseline
         if: ${{ !cancelled() }}
         run: node scripts/check-ai-antipatterns.mjs
+
+      - name: Check skill sources
+        if: ${{ !cancelled() }}
+        run: node scripts/check-skill-sources.mjs
 
   # Container scans and Dockerfile lint read only the Dockerfiles, so they run
   # only when a Dockerfile, .dockerignore, the lockfile/workspace manifests or

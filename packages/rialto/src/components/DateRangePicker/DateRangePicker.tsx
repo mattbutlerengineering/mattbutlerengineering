@@ -23,6 +23,9 @@ type Placement = "top" | "bottom" | "left" | "right";
  * @example
  * const [range, setRange] = useState<DateRangeValue>({ start: null, end: null });
  * <DateRangePicker label="Stay dates" value={range} onChange={setRange} min="2026-01-01" />
+ * @keyboard Enter / Space - Opens the calendar from the field
+ * @keyboard Escape - Closes the calendar
+ * @keyboard focus - Moves into the calendar on open, stays trapped, returns to the trigger on close
  */
 export interface DateRangePickerProps {
   /** The selected range. `end` is `null` while the second endpoint is being picked. */

@@ -2,6 +2,9 @@ import React from "react";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { IconButton } from "../IconButton/IconButton";
 
+/**
+ * @keyboard Enter / Space - Switches the theme
+ */
 export interface ThemeToggleProps {
   theme: "light" | "dark";
   onToggle: () => void;

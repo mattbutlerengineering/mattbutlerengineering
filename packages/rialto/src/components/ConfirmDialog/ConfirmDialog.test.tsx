@@ -4,6 +4,19 @@ import { axe } from "vitest-axe";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 describe("ConfirmDialog", () => {
+  it("applies className to the dialog panel", () => {
+    render(
+      <ConfirmDialog
+        open
+        title="Delete item?"
+        className="my-confirm"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    expect(screen.getByRole("dialog")).toHaveClass("my-confirm");
+  });
+
   describe("rendering", () => {
     it("renders nothing when open=false", () => {
       render(

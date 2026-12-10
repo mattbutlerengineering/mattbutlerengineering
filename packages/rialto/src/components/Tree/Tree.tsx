@@ -47,6 +47,13 @@ export interface TreeNode {
  *   defaultExpanded={["1"]}
  *   onSelect={(node) => console.log(node.id)}
  * />
+ * @keyboard ArrowDown / ArrowUp - Moves through the visible items
+ * @keyboard ArrowRight - Expands the item, or moves to its first child
+ * @keyboard ArrowLeft - Collapses the item, or moves to its parent
+ * @keyboard Home / End - Moves to the first or last visible item
+ * @keyboard Enter / Space - Selects the item and toggles its children
+ * @keyboard Printable characters - Jump to the matching item
+ * @keyboard focus - The tree is one tab stop
  */
 export interface TreeProps extends Omit<HTMLAttributes<HTMLDivElement>, "onSelect"> {
   data: TreeNode[];

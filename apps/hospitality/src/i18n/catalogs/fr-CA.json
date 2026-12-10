@@ -687,6 +687,7 @@
       "minCoversMin": "Les couverts minimum doivent être d'au moins 1.",
       "minCoversExceedsMax": "Les couverts minimum ne peuvent pas dépasser les couverts maximum.",
       "maxCoversMin": "Les couverts maximum doivent être d'au moins 1.",
+      "maxCoversExceedsMin": "Les couverts maximum ne peuvent pas être inférieurs aux couverts minimum.",
       "saveTable": "Enregistrer la table",
       "saveTableFailed": "Échec de l'enregistrement de la table."
     },

@@ -1,6 +1,9 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { enUS, type RialtoMessages } from "./messages";
 
+/**
+ * The locale tag and message dictionary Rialto components read from context.
+ */
 export interface RialtoLocale {
   /**
    * BCP 47 tag for Rialto's `Intl` formatting. `undefined` keeps today's

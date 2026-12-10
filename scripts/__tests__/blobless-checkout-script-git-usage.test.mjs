@@ -97,6 +97,11 @@ const EXPECTED_GIT_USAGE = [
       "migrations-only pathspec (a variable, excluded from this literal list) bounds it to new " +
       "migration SQL files. No rename detection to disable; fails closed on an unresolvable base.",
   },
+  {
+    file: "scripts/check-skill-sources.mjs",
+    args: ["ls-files", "-z"],
+    reason: "Reads the index. No blob, no history.",
+  },
 ];
 
 /**
@@ -213,6 +218,7 @@ const LINE_COMMENT_RE = /(^|[^:\\])\/\/.*$/gm;
 const MIN_SPAWN_SITES = {
   "scripts/check-dep-sync.mjs": 2,
   "scripts/check-ai-antipatterns.mjs": 1,
+  "scripts/check-skill-sources.mjs": 1,
   "scripts/check-destructive-migrations.js": 2,
 };
 
@@ -303,6 +309,7 @@ describe("git usage of the scripts a blobless job runs", () => {
     "scripts/check-destructive-migrations.js",
     "scripts/check-doc-freshness.mjs",
     "scripts/check-skill-references.mjs",
+    "scripts/check-skill-sources.mjs",
     "scripts/detect-instruction-rot.mjs",
     "scripts/discover-prisma-services.mjs",
     "scripts/lib/fitness-check.mjs",

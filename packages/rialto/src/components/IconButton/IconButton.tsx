@@ -13,6 +13,7 @@ import styles from "./IconButton.module.css";
  *
  * @example
  * <IconButton icon={<Trash2 />} aria-label="Delete" onClick={handleDelete} />
+ * @keyboard Enter / Space - Activates the button
  */
 export interface IconButtonProps extends Omit<
   ButtonProps,

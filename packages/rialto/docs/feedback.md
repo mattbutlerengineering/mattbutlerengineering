@@ -43,12 +43,12 @@ toast({ title: "Copied!", variant: "accent" });
 
 ### Props (toast function) {#toast-props-toast-function}
 
-| Prop          | Type                                            | Required | Default     | Description        |
-| ------------- | ----------------------------------------------- | -------- | ----------- | ------------------ |
-| `title`       | `string`                                        | Yes      | -           | Message title      |
-| `description` | `string`                                        | No       | -           | Additional details |
-| `variant`     | `'default' \| 'success' \| 'error' \| 'accent'` | No       | `'default'` | Style              |
-| `duration`    | `number`                                        | No       | `5000`      | Auto-dismiss ms    |
+| Prop          | Type                                            | Required | Default     | Description                           |
+| ------------- | ----------------------------------------------- | -------- | ----------- | ------------------------------------- |
+| `title`       | `string`                                        | Yes      | -           | Message title                         |
+| `description` | `string`                                        | No       | -           | Additional details                    |
+| `variant`     | `'default' \| 'success' \| 'error' \| 'accent'` | No       | `'default'` | Style                                 |
+| `duration`    | `number`                                        | No       | `4000`      | Auto-dismiss ms; `0` or less keeps it |
 
 ### States {#toast-states}
 
@@ -56,18 +56,17 @@ toast({ title: "Copied!", variant: "accent" });
 
 ### Accessibility {#toast-accessibility}
 
-- `role="alert"`
-- Focus trap when necessary
-- Escape to dismiss
+- A labelled `region` with two live regions: `error` toasts are `assertive`, all others `polite`
+- Each toast has a dismiss button; no focus trap and no Escape key handling
 
 ### WCAG Conformance {#toast-wcag-conformance}
 
-| Criterion                    | Level | How                                                                                            |
-| ---------------------------- | ----- | ---------------------------------------------------------------------------------------------- |
-| 1.3.1 Info and Relationships | A     | Uses semantic markup with `role="alert"` to convey toast purpose                               |
-| 2.2.1 Timing Adjustable      | A     | Auto-dismiss duration is configurable via `duration` prop; users can dismiss early with Escape |
-| 2.4.7 Focus Visible          | AA    | Close button shows gold focus ring (`--rialto-shadow-focus`) when focused                      |
-| 4.1.3 Status Messages        | AA    | `role="alert"` causes screen readers to announce the toast immediately without moving focus    |
+| Criterion                    | Level | How                                                                                                      |
+| ---------------------------- | ----- | -------------------------------------------------------------------------------------------------------- |
+| 1.3.1 Info and Relationships | A     | Uses a labelled `region` landmark around the toast live regions                                          |
+| 2.2.1 Timing Adjustable      | A     | Auto-dismiss duration is configurable via `duration` prop; users can dismiss early with the close button |
+| 2.4.7 Focus Visible          | AA    | Close button shows gold focus ring (`--rialto-shadow-focus`) when focused                                |
+| 4.1.3 Status Messages        | AA    | `aria-live` announces each toast without moving focus: `error` toasts assertively, others politely       |
 
 ### Common Mistakes {#toast-common-mistakes}
 
@@ -118,45 +117,47 @@ Inline informational message.
 
 ### Props {#alert-props}
 
-| Prop          | Type                                            | Required | Default     | Description     |
-| ------------- | ----------------------------------------------- | -------- | ----------- | --------------- |
-| `variant`     | `'default' \| 'success' \| 'error' \| 'accent'` | No       | `'default'` | Style           |
-| `title`       | `string`                                        | No       | -           | Alert title     |
-| `children`    | `ReactNode`                                     | No       | -           | Message content |
-| `dismissible` | `boolean`                                       | No       | `false`     | Show close      |
+| Prop          | Type                                          | Required | Default  | Description                           |
+| ------------- | --------------------------------------------- | -------- | -------- | ------------------------------------- |
+| `variant`     | `'info' \| 'success' \| 'warning' \| 'error'` | No       | `'info'` | Style                                 |
+| `title`       | `string`                                      | No       | -        | Alert title                           |
+| `children`    | `ReactNode`                                   | No       | -        | Message content                       |
+| `dismissible` | `boolean`                                     | No       | `false`  | Show close                            |
+| `onDismiss`   | `() => void`                                  | No       | -        | Called on close (needs `dismissible`) |
+| `actions`     | `ReactNode`                                   | No       | -        | Action buttons                        |
 
 ### Variants {#alert-variants}
 
-- **Default**: Neutral information
-- **Success**: Green, positive
-- **Error**: Red, problems
-- **Accent**: Gold, important
+- **Info** (default): Neutral information
+- **Success**: Positive outcome
+- **Warning**: Needs attention
+- **Error**: Problems
 
 ### Accessibility {#alert-accessibility}
 
-- `role="alert"` for errors
-- `aria-live` for dynamic content
+- `role="alert"` for `error` and `warning`
+- `role="status"` for `info` and `success`
 
 ### WCAG Conformance {#alert-wcag-conformance}
 
-| Criterion                    | Level | How                                                                                                                            |
-| ---------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 1.3.1 Info and Relationships | A     | Uses `role="alert"` on error variants to convey semantic importance                                                            |
-| 2.4.7 Focus Visible          | AA    | Dismiss button shows gold focus ring (`--rialto-shadow-focus`) when focused                                                    |
-| 4.1.3 Status Messages        | AA    | Error variants use `role="alert"` for immediate announcement; info variants use `aria-live="polite"` for non-intrusive updates |
+| Criterion                    | Level | How                                                                                                                                      |
+| ---------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.3.1 Info and Relationships | A     | Uses `role="alert"` on error and warning variants to convey semantic importance                                                          |
+| 2.4.7 Focus Visible          | AA    | Dismiss button shows gold focus ring (`--rialto-shadow-focus`) when focused                                                              |
+| 4.1.3 Status Messages        | AA    | Error and warning variants use `role="alert"` for immediate announcement; info and success use `role="status"` for non-intrusive updates |
 
 ### Common Mistakes {#alert-common-mistakes}
 
-| Mistake                                  | Impact                                                                                  | Fix                                                                                          |
-| ---------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Missing `role="alert"` on error variants | Screen readers do not announce the error, so users are unaware of the problem           | Always apply `role="alert"` when `variant="error"`                                           |
-| Using Alert for page-wide notices        | Creates visual clutter within content areas; page-wide messages belong outside the flow | Use `Banner` for page-level announcements; reserve `Alert` for contextual inline messages    |
-| Omitting a title on complex alerts       | Users cannot quickly scan the alert's purpose, especially with assistive technology     | Provide a concise `title` that summarizes the message; use `children` for supporting details |
+| Mistake                                   | Impact                                                                                  | Fix                                                                                          |
+| ----------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Reporting a failure with `variant="info"` | Screen readers announce it politely, so users may miss the problem                      | Use `variant="error"` or `variant="warning"`, which render `role="alert"`                    |
+| Using Alert for page-wide notices         | Creates visual clutter within content areas; page-wide messages belong outside the flow | Use `Banner` for page-level announcements; reserve `Alert` for contextual inline messages    |
+| Omitting a title on complex alerts        | Users cannot quickly scan the alert's purpose, especially with assistive technology     | Provide a concise `title` that summarizes the message; use `children` for supporting details |
 
 ### Visual Design {#alert-visual-design}
 
 - **Surface**: `--rialto-surface-elevated`, left accent border per variant
-- **Variants**: `--rialto-border` (info), `--rialto-accent` (accent), `--rialto-success`, `--rialto-error` — each with subtle gradient background tint
+- **Variants**: `--rialto-plum` (info), `--rialto-success`, `--rialto-warning`, `--rialto-error` — each with subtle gradient background tint
 - **Radius**: `--rialto-radius-soft`
 - **Typography**: Title `--rialto-weight-medium`, description `--rialto-text-sm`, `--rialto-leading-relaxed`
 - **Close button**: `--rialto-radius-sharp`, hover `--rialto-surface-recessed`
@@ -204,26 +205,27 @@ Page-level informational message.
 
 ### Props {#banner-props}
 
-| Prop          | Type                                            | Required | Default     | Description   |
-| ------------- | ----------------------------------------------- | -------- | ----------- | ------------- |
-| `variant`     | `'default' \| 'success' \| 'error' \| 'accent'` | No       | `'default'` | Style         |
-| `title`       | `string`                                        | No       | -           | Banner title  |
-| `action`      | `ReactNode`                                     | No       | -           | Action button |
-| `dismissible` | `boolean`                                       | No       | `false`     | Close button  |
+| Prop          | Type                                         | Required | Default  | Description                           |
+| ------------- | -------------------------------------------- | -------- | -------- | ------------------------------------- |
+| `variant`     | `'info' \| 'warning' \| 'error' \| 'accent'` | No       | `'info'` | Style                                 |
+| `children`    | `ReactNode`                                  | Yes      | -        | Message content                       |
+| `action`      | `ReactNode`                                  | No       | -        | Action button                         |
+| `dismissible` | `boolean`                                    | No       | `false`  | Close button                          |
+| `onDismiss`   | `() => void`                                 | No       | -        | Called on close (needs `dismissible`) |
 
 ### Accessibility {#banner-accessibility}
 
-- `role="alert"` for urgent variants
-- `aria-live` for dynamic content
+- `role="alert"` for `error` and `warning`
+- `role="status"` for `info` and `accent`
 - Dismissible via close button
 
 ### WCAG Conformance {#banner-wcag-conformance}
 
-| Criterion                    | Level | How                                                                                                                                             |
-| ---------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.3.1 Info and Relationships | A     | Uses landmark-level placement and `role="alert"` on urgent variants to convey page-wide importance                                              |
-| 2.4.7 Focus Visible          | AA    | Close button and action button show gold focus ring (`--rialto-shadow-focus`) when focused                                                      |
-| 4.1.3 Status Messages        | AA    | Urgent variants use `role="alert"` for immediate announcement; informational variants use `aria-live="polite"` to announce without interrupting |
+| Criterion                    | Level | How                                                                                                                                        |
+| ---------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1.3.1 Info and Relationships | A     | Uses landmark-level placement and `role="alert"` on urgent variants to convey page-wide importance                                         |
+| 2.4.7 Focus Visible          | AA    | Close button and action button show gold focus ring (`--rialto-shadow-focus`) when focused                                                 |
+| 4.1.3 Status Messages        | AA    | Urgent variants use `role="alert"` for immediate announcement; informational variants use `role="status"` to announce without interrupting |
 
 ### Common Mistakes {#banner-common-mistakes}
 
@@ -236,7 +238,7 @@ Page-level informational message.
 ### Visual Design {#banner-visual-design}
 
 - **Surface**: `--rialto-surface-elevated`, left accent border per variant
-- **Variants**: `--rialto-border` (info), `--rialto-accent`, `--rialto-error` — each with gradient background tint
+- **Variants**: `--rialto-plum` (info), `--rialto-warning`, `--rialto-error`, `--rialto-accent` — each with gradient background tint
 - **Radius**: `--rialto-radius-default`
 - **Typography**: `--rialto-text-sm`, `--rialto-leading-relaxed`
 
@@ -254,12 +256,12 @@ Page-level informational message.
 ### Example {#banner-example}
 
 ```tsx
-<Banner variant="accent" title="New feature">
-  Check out our updated documentation.
+<Banner variant="accent">
+  New feature: check out our updated documentation.
 </Banner>
 
-<Banner variant="error" title="System maintenance">
-  Scheduled for Sunday at 2AM.
+<Banner variant="error">
+  System maintenance is scheduled for Sunday at 2AM.
 </Banner>
 ```
 

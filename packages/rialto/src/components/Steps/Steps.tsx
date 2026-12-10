@@ -38,6 +38,7 @@ export interface StepItem {
  *   currentStep={1}
  *   onStepClick={(i) => setStep(i)}
  * />
+ * @keyboard Enter / Space - Goes to the focused step when onStepClick is set
  */
 export interface StepsProps {
   steps: StepItem[];

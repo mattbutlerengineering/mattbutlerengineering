@@ -55,13 +55,15 @@ Card uses Framer Motion to enable optional cursor-tracking 3D tilt (`tilt` prop)
 
 > See `registry.json` for authoritative prop types.
 
-| Prop       | Type                              | Default      | Required | Description                                                |
-| ---------- | --------------------------------- | ------------ | -------- | ---------------------------------------------------------- |
-| `variant`  | `"elevated" \| "glass" \| "flat"` | `"elevated"` | No       | Surface treatment                                          |
-| `tilt`     | `boolean`                         | `false`      | No       | Enable 3D cursor-tracking tilt — ignored for glass variant |
-| `title`    | `string`                          | `undefined`  | No       | Card heading rendered as `<h3>`                            |
-| `subtitle` | `string`                          | `undefined`  | No       | Supporting text below title                                |
-| `children` | `ReactNode`                       | `undefined`  | No       | Card body content                                          |
+| Prop           | Type                              | Default      | Required | Description                                                |
+| -------------- | --------------------------------- | ------------ | -------- | ---------------------------------------------------------- |
+| `variant`      | `"elevated" \| "glass" \| "flat"` | `"elevated"` | No       | Surface treatment                                          |
+| `tilt`         | `boolean`                         | `false`      | No       | Enable 3D cursor-tracking tilt — ignored for glass variant |
+| `title`        | `string`                          | `undefined`  | No       | Card heading rendered as `<h3>`                            |
+| `subtitle`     | `string`                          | `undefined`  | No       | Supporting text below title                                |
+| `children`     | `ReactNode`                       | `undefined`  | No       | Card body content                                          |
+| `headingLevel` | `HeadingLevel`                    | `3`          | No       | Semantic heading level of the title                        |
+| `identity`     | `CardIdentity`                    | —            | No       | Identity slot whose paint the card wears                   |
 
 ## Accessibility
 

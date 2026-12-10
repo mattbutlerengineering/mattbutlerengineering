@@ -14,6 +14,9 @@
 
 export type VibeName = "default" | "transacting" | "presenting" | "game";
 
+/**
+ * Token values a consumer sets to override the active vibe.
+ */
 export type VibeOverrides = Record<string, string>;
 
 export const vibes: Record<VibeName, VibeOverrides> = {

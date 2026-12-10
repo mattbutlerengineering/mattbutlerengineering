@@ -7,6 +7,9 @@ import { SegmentedControl } from "../SegmentedControl/SegmentedControl";
 import { Text } from "../Text/Text";
 import styles from "./FeedbackDialog.module.css";
 
+/**
+ * What a piece of feedback is: a bug, an idea or something else.
+ */
 export type FeedbackKind = "bug" | "idea" | "other";
 
 const FEEDBACK_MESSAGE_MIN = 10;
@@ -51,6 +54,11 @@ export interface FeedbackDialogLabels {
   successBody: (issueNumber: number) => string;
 }
 
+/**
+ * @keyboard Escape - Closes the dialog, except while sending
+ * @keyboard Tab / Shift+Tab - Cycles within the dialog
+ * @keyboard focus - Moves into the dialog on open, returns to the trigger on close
+ */
 export interface FeedbackDialogProps {
   open: boolean;
   onClose: () => void;

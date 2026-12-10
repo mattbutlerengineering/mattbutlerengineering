@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { textToMatrix, createEmptyMatrix } from "./pixel-font";
 
+/**
+ * How `useFlipDotAnimation` animates: typewriter, scroll, blink or frames.
+ */
 export type FlipDotAnimationMode =
   "typewriter" | "scroll-left" | "scroll-right" | "blink" | "frames";
 
+/**
+ * Options for the `useFlipDotAnimation` hook: mode, text and timing.
+ */
 export interface UseFlipDotAnimationOptions {
   /** Text to render (used by typewriter, scroll, blink modes). */
   text?: string;
@@ -23,6 +29,9 @@ export interface UseFlipDotAnimationOptions {
   autoStart?: boolean;
 }
 
+/**
+ * The matrix and playback controls from `useFlipDotAnimation`.
+ */
 export interface UseFlipDotAnimationReturn {
   matrix: readonly (readonly boolean[])[];
   start: () => void;

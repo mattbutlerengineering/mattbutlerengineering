@@ -87,6 +87,7 @@ The `Column<T>` interface defines each column's behavior:
 | `manualSort`   | `boolean`                              | `false`     | No       | Keep `data` order. Sort the full list, then pass one page. Header clicks call `onSortChange`. |
 | `sort`         | `{ key, direction } \| null`           | `null`      | No       | Header indicator used with `manualSort`                                                       |
 | `onSortChange` | `(sort) => void`                       | —           | No       | Next asc/desc sort after a header click                                                       |
+| `className`    | `string`                               | —           | No       | Extra class on the root element                                                               |
 
 ## Accessibility
 

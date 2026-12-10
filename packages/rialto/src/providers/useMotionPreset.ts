@@ -63,6 +63,9 @@ export type BoopHover = {
   transition: SpringTransition | InstantTransition;
 };
 
+/**
+ * The transitions `useMotionPreset()` returns, already reduced-motion aware.
+ */
 export interface MotionPreset {
   /**
    * Whether the user prefers reduced motion — the same signal every field

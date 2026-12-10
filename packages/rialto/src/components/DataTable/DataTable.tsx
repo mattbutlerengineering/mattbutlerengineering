@@ -13,6 +13,9 @@ import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useOverflowingX } from "../Table/useOverflowingX";
 
 /* ── Types ───────────────────────────────────── */
+/**
+ * Which way a `DataTable` column is sorted: ascending or descending.
+ */
 export type SortDirection = "asc" | "desc";
 type Alignment = "left" | "center" | "right";
 type SelectionMode = "single" | "multiple";
@@ -107,7 +110,12 @@ interface DataTablePropsGeneric<T> {
   selectionLabel?: (row: T) => string;
 }
 
-/** Registry documentation type — concrete version of DataTableProps for AI tooling. */
+/**
+ * Registry documentation type — concrete version of DataTableProps for AI tooling.
+ * @keyboard Enter / Space - Sorts by the focused column header
+ * @keyboard Space - Toggles the focused row checkbox
+ * @keyboard Arrow keys - Scroll the table when it overflows and is focused
+ */
 export interface DataTableProps {
   columns: unknown[];
   data: unknown[];

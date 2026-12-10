@@ -26,6 +26,7 @@ import styles from "./NumberInput.module.css";
  * <NumberInput label="Quantity" value={qty} onChange={setQty} min={0} max={99} />
  * <NumberInput label="Price" value={price} onChange={setPrice} step={0.5} />
  * <NumberInput label="Count" value={count} onChange={setCount} size="small" />
+ * @keyboard ArrowUp / ArrowDown - Steps the value; the step buttons are not tab stops
  */
 export interface NumberInputProps extends Pick<
   InputHTMLAttributes<HTMLInputElement>,

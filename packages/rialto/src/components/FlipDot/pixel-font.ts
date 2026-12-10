@@ -94,6 +94,9 @@ export function charToMatrix(char: string): readonly (readonly boolean[])[] {
   return bitmasks.map(decodeBitmaskRow);
 }
 
+/**
+ * Layout options for turning text into a `FlipDot` boolean matrix.
+ */
 export interface TextToMatrixOptions {
   /** Columns of empty space between characters. Default 1. */
   letterSpacing?: number;

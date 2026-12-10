@@ -46,6 +46,7 @@ function ConfirmIcon({ variant }: { variant: "default" | "destructive" }) {
  * to prevent accidental confirmations, and the panel is `role="alertdialog"`.
  * The default variant is a plain `role="dialog"`.
  *
+ * Not for: forms or more than two choices (use Dialog).
  * @example
  * <ConfirmDialog
  *   open={showConfirm}
@@ -54,6 +55,9 @@ function ConfirmIcon({ variant }: { variant: "default" | "destructive" }) {
  *   title="Delete item?"
  *   variant="destructive"
  * />
+ * @keyboard Escape - Cancels
+ * @keyboard Tab / Shift+Tab - Cycles within the dialog
+ * @keyboard focus - Moves to confirm on open, or to cancel when destructive; returns to the trigger on close
  */
 export interface ConfirmDialogProps {
   open: boolean;
@@ -71,7 +75,17 @@ export interface ConfirmDialogProps {
 }
 
 export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(function ConfirmDialog(
-  { open, onConfirm, onCancel, title, description, confirmLabel, cancelLabel, variant = "default" },
+  {
+    open,
+    onConfirm,
+    onCancel,
+    title,
+    description,
+    confirmLabel,
+    cancelLabel,
+    variant = "default",
+    className,
+  },
   ref
 ) {
   const { messages } = useRialtoLocale();
@@ -100,6 +114,7 @@ export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(func
   return (
     <Dialog
       ref={ref}
+      className={className}
       open={open}
       onClose={onCancel}
       role={variant === "destructive" ? "alertdialog" : "dialog"}

@@ -57,6 +57,9 @@ Chalkboard.displayName = "Chalkboard";
 
 /* ── Section ─────────────────────────────────── */
 
+/**
+ * A titled group of `ChalkboardItem` lines on a `Chalkboard`.
+ */
 export interface ChalkboardSectionProps extends HTMLAttributes<HTMLElement> {
   /** Section heading (rendered as <h3>) */
   heading?: string;
@@ -77,6 +80,9 @@ ChalkboardSection.displayName = "ChalkboardSection";
 
 /* ── Item ────────────────────────────────────── */
 
+/**
+ * One line on a `Chalkboard` menu board, such as a dish and its price.
+ */
 export interface ChalkboardItemProps {
   /** Item name (e.g., "Crab Cakes") */
   name: string;

@@ -17,6 +17,13 @@ const ToastAnimated = lazy(() =>
 );
 
 /* ── Provider ────────────────────────────────── */
+/**
+ * Hosts toast notifications; wrap the app once and raise them with `useToast()`.
+ *
+ * Not for: messages that must stay or be acted on (use Alert, Banner or Dialog).
+ * @keyboard Enter / Space - Dismisses, on a toast's dismiss button
+ * @keyboard focus - A new toast takes none; after dismissing, moves to the next toast or back
+ */
 export function ToastProvider({
   children,
   placement = "bottom-end",

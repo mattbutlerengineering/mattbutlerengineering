@@ -69,14 +69,17 @@ The triggerRef effect is declared **before** the focus-trap effect — this ensu
 
 > See `registry.json` for authoritative prop types.
 
-| Prop          | Type         | Default     | Required | Description                              |
-| ------------- | ------------ | ----------- | -------- | ---------------------------------------- |
-| `open`        | `boolean`    | —           | Yes      | Controls dialog visibility               |
-| `onClose`     | `() => void` | —           | Yes      | Called on Escape key or backdrop click   |
-| `title`       | `string`     | `undefined` | No       | Dialog title (also used as `aria-label`) |
-| `description` | `string`     | `undefined` | No       | Descriptive subtitle text                |
-| `children`    | `ReactNode`  | `undefined` | No       | Body content                             |
-| `footer`      | `ReactNode`  | `undefined` | No       | Footer slot (rendered below body)        |
+| Prop          | Type                        | Default     | Required | Description                              |
+| ------------- | --------------------------- | ----------- | -------- | ---------------------------------------- |
+| `open`        | `boolean`                   | —           | Yes      | Controls dialog visibility               |
+| `onClose`     | `() => void`                | —           | Yes      | Called on Escape key or backdrop click   |
+| `title`       | `string`                    | `undefined` | No       | Dialog title (also used as `aria-label`) |
+| `description` | `string`                    | `undefined` | No       | Descriptive subtitle text                |
+| `children`    | `ReactNode`                 | `undefined` | No       | Body content                             |
+| `footer`      | `ReactNode`                 | `undefined` | No       | Footer slot (rendered below body)        |
+| `role`        | `"dialog" \| "alertdialog"` | `"dialog"`  | No       | ARIA role of the panel                   |
+| `className`   | `string`                    | —           | No       | Extra class on the root element          |
+| `returnFocus` | `boolean`                   | `true`      | No       | Restore focus to the opener on close     |
 
 ## Accessibility
 
@@ -116,7 +119,7 @@ const [open, setOpen] = useState(false);
   footer={
     <Stack direction="row" gap="sm" justify="end">
       <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-      <Button variant="danger" onClick={handleDelete}>Delete</Button>
+      <Button variant="primary" onClick={handleDelete}>Delete</Button>
     </Stack>
   }
 />

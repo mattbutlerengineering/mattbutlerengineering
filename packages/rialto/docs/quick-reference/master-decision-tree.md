@@ -169,20 +169,20 @@ What structural need?
 | Scenario              | Pattern                          |
 | --------------------- | -------------------------------- |
 | Page loading          | `Skeleton` matching final layout |
-| Button action pending | `Button` with `loading` prop     |
+| Button action pending | `Button` with `isLoading` prop   |
 | Data fetch in flight  | `Spinner` inside content area    |
 | Upload/download       | `Progress` with percentage       |
 | Empty result set      | `EmptyState` with CTA            |
 
 ### Error Handling
 
-| Scenario            | Pattern                                        |
-| ------------------- | ---------------------------------------------- |
-| Field validation    | `Input` with `error` + `Alert` variant="error" |
-| Form-level error    | `Alert` variant="error" above form             |
-| Failed async action | `Toast` variant="error"                        |
-| System outage       | `Banner` variant="error" at page top           |
-| Destructive undo    | `ConfirmDialog` variant="danger" before action |
+| Scenario            | Pattern                                             |
+| ------------------- | --------------------------------------------------- |
+| Field validation    | `Input` with `error` + `Alert` variant="error"      |
+| Form-level error    | `Alert` variant="error" above form                  |
+| Failed async action | `Toast` variant="error"                             |
+| System outage       | `Banner` variant="error" at page top                |
+| Destructive undo    | `ConfirmDialog` variant="destructive" before action |
 
 ### Search & Selection Flows
 

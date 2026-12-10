@@ -6,19 +6,48 @@ How to use Rialto when building interfaces with AI assistance.
 
 ## Finding Components
 
-Rialto has ~50 components organized by category. The fastest way to find what you need:
+Rialto has 112 component directories under `src/components/`. The table lists the most used,
+by category; `registry.json` lists every export.
 
 | Category       | Components                                                                                            | When to use                |
 | -------------- | ----------------------------------------------------------------------------------------------------- | -------------------------- |
 | **Forms**      | Input, NumberInput, Select, Checkbox, Radio, PinInput, Slider, Toggle, TextArea                       | Collecting user input      |
 | **Buttons**    | Button, SegmentedControl                                                                              | Triggering actions         |
-| **Feedback**   | Toast, Alert, Banner, Progress, Meter, Skeleton, EmptyState                                           | Communicating status       |
+| **Feedback**   | ToastProvider, Alert, Banner, Progress, Meter, Skeleton, EmptyState                                   | Communicating status       |
 | **Overlays**   | Dialog, ConfirmDialog, Drawer, Popover, Tooltip, HoverCard, CommandPalette, DropdownMenu, ContextMenu | Layered content            |
 | **Navigation** | Tabs, Breadcrumb, Pagination, NavigationMenu, Sidebar, Navbar, Steps                                  | Moving between views       |
 | **Data**       | Table, DataList, Tree, Badge, Tag, Stat, Timeline                                                     | Displaying structured data |
 | **Layout**     | Card, Stack, Divider, Collapsible, Accordion, AspectRatio, ScrollArea                                 | Structuring content        |
 | **Typography** | Text, Kbd                                                                                             | Styled text                |
 | **Identity**   | Avatar                                                                                                | User representation        |
+
+Toasts: wrap the app in `ToastProvider` once, then call `useToast()`.
+
+## Rules
+
+How strong each rule is. **Must** and **must not** are defects if broken; **should** and
+**should not** need a reason to depart from.
+
+| Strength       | Rule                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| **Must**       | Take every color, space, radius and shadow from a `--rialto-*` token.                     |
+| **Must**       | Give every control an accessible name: a visible `label`, or `aria-label`.                |
+| **Must**       | Resolve motion through `useMotionPreset()`, which handles reduced motion.                 |
+| **Must not**   | Invent a component, prop or value. If it is not in `registry.json`, it does not exist.    |
+| **Must not**   | Use `--rialto-accent` as a text color or a decorative background.                         |
+| **Must not**   | Call Framer Motion's `useReducedMotion()`.                                                |
+| **Should**     | Use the purpose-built component (`ConfirmDialog` for a yes or no, `EmptyState` for none). |
+| **Should**     | Read a component's description for its `Not for` line before choosing it.                 |
+| **Should not** | Restyle a component's internals; use its props or component tokens.                       |
+
+## When no component fits
+
+1. Search `registry.json` names and descriptions, and the guides in `docs/quick-reference/`.
+2. Compose it from existing parts (`Stack`, `Card`, `Text`, `Button`) with tokens. Keep it in the
+   app.
+3. If it would need its own keyboard model, focus management or ARIA pattern, **stop**. Do not
+   hand-roll it: file a GitHub issue labelled `area:rialto` saying what is needed and why the
+   existing components do not do it, and tell the person you are building for.
 
 ## Token Rules
 
@@ -78,7 +107,7 @@ src/components/ComponentName/
 
 ### Props conventions
 
-- `variant` — visual style (`"primary"`, `"secondary"`, `"ghost"`, `"destructive"`)
+- `variant` — visual style; the allowed values differ per component (Button: `"primary"`, `"secondary"`, `"ghost"`). Read them from `values` in `registry.json`
 - `size` — dimensions (`"sm"`, `"md"`, `"lg"`)
 - `disabled` — boolean for disabled state
 - All components use `forwardRef`
@@ -93,8 +122,8 @@ src/components/ComponentName/
 
 - Framer Motion for interactive animations
 - CSS transitions for simple hover color changes
-- Always check `useReducedMotion()` from Framer Motion
-- Motion tokens: `precision` (0.15s crisp), `spring` (detent), `springGentle` (dialogs)
+- Resolve transitions with `useMotionPreset()`; it is instant under reduced motion
+- Presets: `precision` (0.15s crisp), `spring` (detent), `springGentle` (dialogs)
 
 ### Accessibility
 
@@ -122,7 +151,7 @@ Available component token groups: Button, Input, Toggle, Checkbox, Radio, Card, 
 | File                             | Purpose                                    |
 | -------------------------------- | ------------------------------------------ |
 | `CLAUDE.md`                      | Authoring rules, token usage, motion rules |
-| `registry.json`                  | Component API reference for consumers      |
+| `registry.json`                  | Props, values, keyboard, tagged defaults   |
 | `src/tokens/`                    | All design tokens (CSS + DTCG JSON)        |
 | `src/styles/surfaces.module.css` | Surface material compositions              |
 | `src/showcase/App.tsx`           | Showcase application                       |

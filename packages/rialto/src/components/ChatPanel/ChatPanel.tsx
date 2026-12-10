@@ -23,6 +23,9 @@ import styles from "./ChatPanel.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 
+/**
+ * Maps the element types an assistant may render in `ChatPanel` to components.
+ */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ComponentRegistry = Record<string, React.ComponentType<any>>;
 
@@ -115,6 +118,11 @@ function describeRawTool(toolName: string): string {
   return toolName.replace(/_/g, " ");
 }
 
+/**
+ * An assistant chat with streamed replies, proposals to confirm and result cards.
+ * @keyboard Enter - Sends the message from the composer
+ * @keyboard Shift+Enter - Adds a new line
+ */
 export interface ChatPanelProps {
   onClose: () => void;
   api: string;

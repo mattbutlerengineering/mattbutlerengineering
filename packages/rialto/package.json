@@ -262,6 +262,10 @@
       "types": "./dist/lib/components/Kbd/index.d.ts",
       "import": "./dist/lib/components/Kbd/index.js"
     },
+    "./KitchenTimerLoader": {
+      "types": "./dist/lib/components/KitchenTimerLoader/index.d.ts",
+      "import": "./dist/lib/components/KitchenTimerLoader/index.js"
+    },
     "./Letterboard": {
       "types": "./dist/lib/components/Letterboard/index.d.ts",
       "import": "./dist/lib/components/Letterboard/index.js"

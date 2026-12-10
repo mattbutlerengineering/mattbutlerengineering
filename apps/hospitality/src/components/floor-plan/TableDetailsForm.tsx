@@ -172,8 +172,13 @@ export function TableDetailsForm({
           error={!!errors.maxCovers}
           hint={errors.maxCovers?.message}
           {...register("maxCovers", {
-            validate: (value) =>
-              parsePositiveInt(value) !== null || t("floorPlan.editor.maxCoversMin"),
+            validate: (value, values) => {
+              const max = parsePositiveInt(value);
+              if (max === null) return t("floorPlan.editor.maxCoversMin");
+              const min = parsePositiveInt(values.minCovers);
+              if (min !== null && max < min) return t("floorPlan.editor.maxCoversExceedsMin");
+              return true;
+            },
           })}
         />
       </div>

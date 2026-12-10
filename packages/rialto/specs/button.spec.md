@@ -60,15 +60,19 @@ Uses Framer Motion for tactile press feedback (scale + translateY on press). Res
 
 > See `registry.json` for authoritative prop types.
 
-| Prop         | Type                                  | Default       | Required | Description                                                            |
-| ------------ | ------------------------------------- | ------------- | -------- | ---------------------------------------------------------------------- |
-| `variant`    | `"primary" \| "secondary" \| "ghost"` | `"secondary"` | No       | Visual treatment                                                       |
-| `size`       | `"sm" \| "md" \| "lg"`                | `"md"`        | No       | Padding and font size                                                  |
-| `disabled`   | `boolean`                             | `undefined`   | No       | Disables all interactions and motion                                   |
-| `type`       | `"button" \| "submit" \| "reset"`     | `"button"`    | No       | Native button type                                                     |
-| `onClick`    | `MouseEventHandler`                   | `undefined`   | No       | Click handler                                                          |
-| `aria-label` | `string`                              | `undefined`   | No       | Accessible label for icon-only buttons                                 |
-| `children`   | `ReactNode`                           | —             | Yes      | Button label; wrap with `<span aria-live="polite">` for dynamic labels |
+| Prop          | Type                                  | Default       | Required | Description                                                            |
+| ------------- | ------------------------------------- | ------------- | -------- | ---------------------------------------------------------------------- |
+| `variant`     | `"primary" \| "secondary" \| "ghost"` | `"secondary"` | No       | Visual treatment                                                       |
+| `size`        | `"sm" \| "md" \| "lg"`                | `"md"`        | No       | Padding and font size                                                  |
+| `disabled`    | `boolean`                             | `undefined`   | No       | Disables all interactions and motion                                   |
+| `type`        | `"button" \| "submit" \| "reset"`     | `"button"`    | No       | Native button type                                                     |
+| `onClick`     | `MouseEventHandler`                   | `undefined`   | No       | Click handler                                                          |
+| `aria-label`  | `string`                              | `undefined`   | No       | Accessible label for icon-only buttons                                 |
+| `children`    | `ReactNode`                           | —             | Yes      | Button label; wrap with `<span aria-live="polite">` for dynamic labels |
+| `className`   | `string`                              | —             | No       | Extra class on the root element                                        |
+| `style`       | `CSSProperties`                       | —             | No       | Inline styles on the button                                            |
+| `isLoading`   | `boolean`                             | `false`       | No       | Shows a spinner and disables the button                                |
+| `loadingText` | `string`                              | —             | No       | Text shown while loading; children otherwise                           |
 
 ## Accessibility
 

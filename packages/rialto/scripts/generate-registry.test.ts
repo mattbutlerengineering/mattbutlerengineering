@@ -11,6 +11,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { introspectComponents, type ComponentMetadata } from "./component-metadata.js";
 import { buildRegistry } from "./generate-registry.js";
+import { parseKeyboardTags } from "./component-docs.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -84,5 +85,68 @@ describe("buildRegistry", () => {
 
     const committed = fs.readFileSync(path.join(RIALTO_ROOT, "registry.json"), "utf-8");
     expect(serialized).toBe(committed);
+  });
+});
+
+describe("buildRegistry: defaults, allowed values and keyboard", () => {
+  const FIXTURE_ROOT = path.join(__dirname, "fixtures/tagged-components");
+  let registry: ReturnType<typeof buildRegistry>;
+
+  beforeAll(() => {
+    registry = buildRegistry(introspectComponents(FIXTURE_ROOT), "0.0.0");
+  });
+
+  const component = (name: string) => registry.components.find((c) => c.name === name)!;
+  const prop = (name: string) => component("Panel").props.find((p) => p.name === name)!;
+
+  it("emits the JSDoc @default tag and keeps it out of the description", () => {
+    expect(prop("tone").default).toBe('"quiet"');
+    expect(prop("tone").description).toBe("Visual tone.");
+    expect(prop("title")).not.toHaveProperty("default");
+  });
+
+  it("falls back to the destructuring initializer; @default still wins", () => {
+    const tag = (name: string) => component("Tag").props.find((p) => p.name === name)!;
+    expect(tag("variant").default).toBe('"info"');
+    expect(tag("size").default).toBe('"lg"');
+    expect(tag("label")).not.toHaveProperty("default");
+  });
+
+  it("expands a type alias to its sorted literal values", () => {
+    expect(prop("tone").values).toEqual(["loud", "quiet"]);
+    expect(prop("level").values).toEqual([1, 2, 3]);
+  });
+
+  it("lists no values for booleans, strings or unions open to any number", () => {
+    expect(prop("open")).not.toHaveProperty("values");
+    expect(prop("title")).not.toHaveProperty("values");
+    expect(prop("width")).not.toHaveProperty("values");
+  });
+
+  it("emits @keyboard bindings and the focus target from the props interface", () => {
+    expect(component("Panel").keyboard).toEqual([
+      { press: "Escape", action: "Closes the panel" },
+      { press: "Tab / Shift+Tab", action: "Cycles focus inside the panel" },
+    ]);
+    expect(component("Panel").focus).toBe("Moves to the first control on open");
+  });
+
+  it("emits @invalid tags as invalidCombinations, omitted without them", () => {
+    expect(component("Panel").invalidCombinations).toEqual([
+      "`open={false}` with `level={3}`: nothing renders.",
+    ]);
+    expect(component("Rule")).not.toHaveProperty("invalidCombinations");
+  });
+
+  it("reads @keyboard from the component itself, and omits both fields without tags", () => {
+    expect(component("Chip").keyboard).toEqual([{ press: "Enter", action: "Selects the chip" }]);
+    expect(component("Chip")).not.toHaveProperty("focus");
+    expect(component("Rule")).not.toHaveProperty("keyboard");
+  });
+});
+
+describe("parseKeyboardTags", () => {
+  it('fails on a tag with no "press - action" separator, naming the component', () => {
+    expect(() => parseKeyboardTags("Broken", ["Escape closes"])).toThrow(/Broken.*Escape closes/);
   });
 });
