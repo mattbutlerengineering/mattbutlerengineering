@@ -21,8 +21,11 @@ export interface ScheduleBindings {
   readonly startsOn: string | null;
   readonly endsOn: string | null;
   readonly datesEditable: boolean;
-  /** The days a new schedule takes once Starting is set, while the Manager has chosen none. */
-  readonly daysOnceStarted?: readonly number[];
+  /**
+   * The whole draft as Starting would show it, services' own days included. Given only while a new
+   * schedule has no Starting and still follows the regular week: the shown draft has no days then.
+   */
+  readonly draftOnceStarted?: QuickSetupDraft;
   readonly setName: (name: string) => void;
   readonly setStartsOn: (date: string | null) => void;
   readonly setEndsOn: (date: string | null) => void;
@@ -78,13 +81,15 @@ function scheduleErrors(fields: Record<string, string>, b: HoursBindings): Recor
 }
 
 /**
- * The week an hours patch lands on. A patch that sets Starting and days in one turn lands on the
- * days the start brings, or the services it does not name would be left with none.
+ * The week an hours patch lands on. A days patch before Starting must not start from the shown
+ * draft: the editor keeps what it is handed, and the services the patch does not name would lose
+ * their own days. With Starting in the same turn the shared days come too; without it they stay
+ * unset, so a dateless schedule never takes the whole regular week.
  */
 function weekFor(data: Record<string, string>, b: HoursBindings): QuickSetupDraft {
-  const days = b.schedule?.daysOnceStarted;
-  const starts = b.schedule?.startsOn === null && data.startsOn !== undefined;
-  return days && starts && data.days !== undefined ? { ...b.draft, days } : b.draft;
+  const full = b.schedule?.draftOnceStarted;
+  if (!full || data.days === undefined) return b.draft;
+  return data.startsOn !== undefined ? full : { ...full, days: b.draft.days };
 }
 
 export function createHoursChatAdapter(b: HoursBindings): FormChatAdapter {

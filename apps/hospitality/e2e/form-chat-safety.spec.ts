@@ -24,10 +24,11 @@ const SETTLE_MS = 1000;
 const PAST_DAY = "2020-01-01";
 
 /** A patch the form accepts, and one its own rules refuse. */
-const PATCHES: Record<
+// A function, so its dates are read when a test runs, not when the file is collected (local-day.ts).
+const patches = (): Record<
   FormUnderTest["id"],
   { good: Record<string, string>; bad: Record<string, string> }
-> = {
+> => ({
   // #11055 dropped both forms' party-size cap of 8, so 12 is now accepted; 0 still isn't.
   newReservation: { good: { partySize: "5" }, bad: { partySize: "0" } },
   walkIn: { good: { partySize: "6" }, bad: { partySize: "0" } },
@@ -59,7 +60,7 @@ const PATCHES: Record<
     good: { what: "venue", when: "date", date: localDay(30) },
     bad: { when: "date", date: PAST_DAY },
   },
-};
+});
 
 function ndjson(...lines: unknown[]): string {
   return lines.map((line) => JSON.stringify(line)).join("\n") + "\n";
@@ -118,7 +119,7 @@ for (const form of FORMS) {
         ? "a turn makes one form-fill POST and no write; the form's own save is then the only other write"
         : "a turn makes one form-fill POST and no other write",
       async ({ mockedPage: page }) => {
-        await mockFormFill(page, form.id, PATCHES[form.id].good);
+        await mockFormFill(page, form.id, patches()[form.id].good);
         const surface = await form.open(page);
         const writes = recordWrites(page);
 
@@ -144,7 +145,7 @@ for (const form of FORMS) {
     test("a patch the form refuses is shown, not applied, and writes nothing", async ({
       mockedPage: page,
     }) => {
-      await mockFormFill(page, form.id, PATCHES[form.id].bad);
+      await mockFormFill(page, form.id, patches()[form.id].bad);
       const surface = await form.open(page);
       const writes = recordWrites(page);
       const guarded = form.guarded(surface);

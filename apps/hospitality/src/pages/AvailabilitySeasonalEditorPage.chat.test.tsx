@@ -58,6 +58,21 @@ function twoSchedules(): AvailabilityConfig {
   };
 }
 
+/** A regular week open daily: Dinner every day, Brunch (on days of its own) at weekends. */
+function weekendBrunch(): AvailabilityConfig {
+  const base = fixtureConfig();
+  return {
+    ...base,
+    venueServices: base.venueServices.map((s) =>
+      s.id === "vs-lunch" ? { ...s, name: "Brunch" } : s
+    ),
+    scheduleServices: base.scheduleServices.map((s) =>
+      s.venueServiceId === "vs-lunch" ? { ...s, weekdays: [0, 6] } : s
+    ),
+    assignments: base.assignments.map((a) => ({ ...a, weekdays: [0, 1, 2, 3, 4, 5, 6] })),
+  };
+}
+
 const refresh = vi.fn();
 const offerUndo = vi.fn();
 
@@ -156,6 +171,38 @@ describe("AvailabilitySeasonalEditorPage chat", () => {
     expect(streamNDJSON.mock.calls[0]?.[0].body).toMatchObject({
       form: "seasonalHours",
       timeZone: "America/Los_Angeles",
+    });
+  });
+
+  const DINNER_WEEKEND = { service: "Dinner", days: "fri,sat" };
+  const SEASON = { name: "Summer 27", startsOn: "2027-06-01", endsOn: "2027-08-31" };
+
+  it.each([
+    ["one turn", [{ ...SEASON, ...DINNER_WEEKEND }]],
+    ["days first, then the dates", [DINNER_WEEKEND, SEASON]],
+  ])("saves a service the chat did not name on its own days (%s)", async (_label, turns) => {
+    save.mockResolvedValue({ version: 8, changeId: "chg" });
+    renderPage(
+      "/availability/seasonal/new",
+      scopeOf({ state: { config: weekendBrunch(), version: 7, source: "rows" } })
+    );
+    fireEvent.click(toggle());
+    for (const [index, data] of turns.entries()) {
+      streamPatch(data);
+      await sendToChat(`turn ${index}`);
+      await waitFor(() => expect(screen.getAllByText("Done.")).toHaveLength(index + 1));
+    }
+    await waitFor(() => expect(nameField()).toHaveValue("Summer 27"));
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    const rows: Array<{ venueServiceId: string; weekdays: number[] }> =
+      save.mock.calls[0]![0].body.changes.upsert.scheduleServices;
+    const daysOf = (id: string) =>
+      [...(rows.find((r) => r.venueServiceId === id)?.weekdays ?? [])].sort();
+    expect({ brunch: daysOf("vs-lunch"), dinner: daysOf("vs-dinner") }).toEqual({
+      brunch: [0, 6],
+      dinner: [5, 6],
     });
   });
 

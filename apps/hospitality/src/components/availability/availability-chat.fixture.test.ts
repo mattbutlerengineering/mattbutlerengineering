@@ -119,7 +119,7 @@ function hours(form: "regularHours" | "seasonalHours") {
             startsOn: null,
             endsOn: null,
             datesEditable: true,
-            daysOnceStarted: WEEK.days,
+            draftOnceStarted: WEEK,
             ...scheduleSetters,
           },
         }

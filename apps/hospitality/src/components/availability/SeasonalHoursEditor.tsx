@@ -74,7 +74,7 @@ export function SeasonalHoursEditor(props: SeasonalHoursEditorProps) {
       startsOn: e.startsOn,
       endsOn: e.endsOn,
       datesEditable: !editing,
-      daysOnceStarted: e.daysOnceStarted,
+      draftOnceStarted: e.draftOnceStarted,
       setName: e.setName,
       setStartsOn: e.setStartsOn,
       setEndsOn: e.setEndsOn,
