@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
-import { closesIssue, decideStaleInProgress, runStaleInProgress } from "../stale-in-progress.mjs";
+import {
+  closesIssue,
+  decideStaleInProgress,
+  fetchOpenPrs,
+  runStaleInProgress,
+} from "../stale-in-progress.mjs";
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
 const H = 3_600_000;
@@ -72,6 +77,21 @@ describe("decideStaleInProgress", () => {
   });
 });
 
+describe("fetchOpenPrs", () => {
+  it("reads REST `updated_at`, so a recent mention-only PR protects the issue", () => {
+    const page = [{ number: 70, title: "t", body: "Part of #7", updated_at: at(H) }];
+    const prs = fetchOpenPrs(() => JSON.stringify([page]), "o/r");
+    const decision = decideStaleInProgress({
+      issue: issue(),
+      prs,
+      now: NOW,
+      staleMs: STALE_MS,
+      repo: "o/r",
+    });
+    expect(decision.action).toBe("skip");
+  });
+});
+
 describe("runStaleInProgress", () => {
   it("applies decisions through injected callbacks", async () => {
     const toReady = vi.fn();
@@ -105,6 +125,22 @@ describe("runStaleInProgress", () => {
     });
     expect(toReady).not.toHaveBeenCalled();
     expect(toHasPr).not.toHaveBeenCalled();
+  });
+  it("logs the lookup error", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await runStaleInProgress({
+      issues: [issue()],
+      listOpenPrs: async () => {
+        throw new Error("HTTP 502");
+      },
+      toReady: vi.fn(),
+      toHasPr: vi.fn(),
+      now: NOW,
+      staleMs: STALE_MS,
+      dryRun: false,
+    });
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("HTTP 502"));
+    error.mockRestore();
   });
   it("reports lookupFailed so the job can fail", async () => {
     const res = await runStaleInProgress({

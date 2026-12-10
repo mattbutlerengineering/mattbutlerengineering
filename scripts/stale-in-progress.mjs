@@ -78,7 +78,8 @@ export async function runStaleInProgress({
   let prs;
   try {
     prs = await listOpenPrs();
-  } catch {
+  } catch (error) {
+    console.error(`PR lookup failed: ${error.message}`);
     prs = null;
   }
   const result = { ready: 0, hasPr: 0, lookupFailed: prs == null };
@@ -101,6 +102,19 @@ const log = (msg) => process.stdout.write(`${msg}\n`);
 
 const gh = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 
+/** Every open PR, with REST's `updated_at` mapped to the `updatedAt` the decision reads. */
+export function fetchOpenPrs(run, repo) {
+  const pages = run([
+    "api",
+    "--paginate",
+    "--slurp",
+    `repos/${repo}/pulls?state=open&per_page=100`,
+  ]);
+  return JSON.parse(pages)
+    .flat()
+    .map((p) => ({ number: p.number, title: p.title, body: p.body, updatedAt: p.updated_at }));
+}
+
 async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   const dryRun = process.env.DRY_RUN === "true";
@@ -121,10 +135,7 @@ async function main() {
     );
   const res = await runStaleInProgress({
     issues,
-    listOpenPrs: async () =>
-      JSON.parse(
-        gh(["api", "--paginate", "--slurp", `repos/${repo}/pulls?state=open&per_page=100`])
-      ).flat(),
+    listOpenPrs: async () => fetchOpenPrs(gh, repo),
     toReady: async (n) => {
       cli(n, "ready");
       gh([
