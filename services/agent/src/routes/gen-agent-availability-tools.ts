@@ -20,10 +20,8 @@ import type {
 import {
   NO_REPLAY,
   NO_VENUE,
-  failedBeforeWrite,
   failureLog,
   localTimeIn,
-  notExecuted,
   readFailure,
   refusalOf,
   saveUnsure,
@@ -32,6 +30,7 @@ import {
   unsureFailure,
   type ApiClient,
 } from "./gen-tool-support.js";
+import { runWrite, type WriteSpec } from "./gen-write-outcome.js";
 import { describeWeekChanges, sectionIdsOf } from "./gen-agent-week-changes.js";
 
 /**
@@ -341,6 +340,16 @@ function availabilityWriteFailure(err: unknown, action: string, unsure: string |
   }
 }
 
+/** `runWrite`'s spec for a Tonight write, which words its own failures. */
+function availabilityWrite(action: string, onError: (err: unknown) => void): WriteSpec {
+  return {
+    action,
+    onError,
+    describeSent: (err) => availabilityWriteFailure(err, action, TONIGHT_SAVE_UNSURE),
+    describeUnsent: (err) => availabilityWriteFailure(err, action, undefined),
+  };
+}
+
 export function createAvailabilityTools(
   log: FastifyBaseLogger,
   api: ApiClient,
@@ -426,37 +435,34 @@ export function createAvailabilityTools(
       description:
         "Make one Tonight change for the venue's current service day; it ends on its own when the day does. Requires confirmation. For a closure, special hours or regular hours on another day, use close_dates, set_special_hours, close_repeating_days or set_regular_hours instead.",
       inputSchema: ChangeTonightInputSchema,
-      execute: async (input) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId, change: input.change }, "change_tonight_availability tool called");
-        let unsure: string | undefined;
-        try {
-          const state = await api.availability.getConfig(venueId);
-          const built = await buildChange(input, state.config, api, venueId, todayIn(timeZone));
-          if ("error" in built) return notExecuted(built);
-          unsure = TONIGHT_SAVE_UNSURE;
-          const result = await api.availability.setTonight(venueId, {
-            expectedVersion: state.version,
-            ruleId: randomUUID(),
-            change: built.change,
-          });
-          const until = localTimeIn(result.expiresAt, timeZone);
-          return {
-            applied: true,
-            serviceDate: result.serviceDate,
-            ...(until ? { until } : {}),
-          };
-        } catch (err) {
-          log.error(
-            { ...failureLog(err), venueId, change: input.change },
-            "change_tonight_availability failed"
-          );
-          return failedBeforeWrite(
-            unsure,
-            availabilityWriteFailure(err, "make the change", unsure)
-          );
-        }
-      },
+      execute: async (input) =>
+        runWrite(
+          availabilityWrite("make the change", (err) =>
+            log.error(
+              { ...failureLog(err), venueId, change: input.change },
+              "change_tonight_availability failed"
+            )
+          ),
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId, change: input.change }, "change_tonight_availability tool called");
+            const state = await api.availability.getConfig(venueId);
+            const built = await buildChange(input, state.config, api, venueId, todayIn(timeZone));
+            if ("error" in built) return built;
+            steps.sending("list_tonight_changes");
+            const result = await api.availability.setTonight(venueId, {
+              expectedVersion: state.version,
+              ruleId: randomUUID(),
+              change: built.change,
+            });
+            const until = localTimeIn(result.expiresAt, timeZone);
+            return {
+              applied: true,
+              serviceDate: result.serviceDate,
+              ...(until ? { until } : {}),
+            };
+          }
+        ),
     }),
 
     end_tonight_change: tool({
@@ -468,36 +474,34 @@ export function createAvailabilityTools(
           "When several stop windows or table blocks are in force: the start of the one to end, HH:MM"
         ),
       }),
-      execute: async ({ change, from }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId, change }, "end_tonight_change tool called");
-        let unsure: string | undefined;
-        try {
-          const { rules } = await readTonight();
-          const ofKind = rules.filter((rule) => changeTypeOf(rule) === change);
-          const matches = from
-            ? ofKind.filter(
-                (rule) => "stop" in rule.payload && minuteToClock(rule.payload.stop.from) === from
-              )
-            : ofKind;
-          if (matches.length === 0) {
-            return notExecuted({
-              error: `No ${change.replace(/_/g, " ")} change is in force tonight.`,
-            });
+      execute: async ({ change, from }) =>
+        runWrite(
+          availabilityWrite("end the change", (err) =>
+            log.error({ ...failureLog(err), venueId, change }, "end_tonight_change failed")
+          ),
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId, change }, "end_tonight_change tool called");
+            const { rules } = await readTonight();
+            const ofKind = rules.filter((rule) => changeTypeOf(rule) === change);
+            const matches = from
+              ? ofKind.filter(
+                  (rule) => "stop" in rule.payload && minuteToClock(rule.payload.stop.from) === from
+                )
+              : ofKind;
+            if (matches.length === 0) {
+              return { error: `No ${change.replace(/_/g, " ")} change is in force tonight.` };
+            }
+            if (matches.length > 1) {
+              return {
+                error: `More than one ${change.replace(/_/g, " ")} change is in force. Ask which one, by its start time.`,
+              };
+            }
+            steps.sending("list_tonight_changes");
+            await api.availability.endTonight(venueId, matches[0]!.id, NO_REPLAY);
+            return { ended: true, change };
           }
-          if (matches.length > 1) {
-            return notExecuted({
-              error: `More than one ${change.replace(/_/g, " ")} change is in force. Ask which one, by its start time.`,
-            });
-          }
-          unsure = TONIGHT_SAVE_UNSURE;
-          await api.availability.endTonight(venueId, matches[0]!.id, NO_REPLAY);
-          return { ended: true, change };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId, change }, "end_tonight_change failed");
-          return failedBeforeWrite(unsure, availabilityWriteFailure(err, "end the change", unsure));
-        }
-      },
+        ),
     }),
 
     undo_availability_change: tool({
@@ -506,35 +510,32 @@ export function createAvailabilityTools(
       inputSchema: z.object({
         summary: z.string().min(1).describe("The undoable change's summary, copied exactly"),
       }),
-      execute: async ({ summary }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId }, "undo_availability_change tool called");
-        let unsure: string | undefined;
-        try {
-          const newest = undoableOf(await api.availability.listChanges(venueId, { limit: 1 }));
-          if (!newest) {
-            return notExecuted({
-              error: "No availability change can be undone right now. Nothing was changed.",
-            });
+      execute: async ({ summary }) =>
+        runWrite(
+          availabilityWrite("undo the change", (err) =>
+            log.error({ ...failureLog(err), venueId }, "undo_availability_change failed")
+          ),
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId }, "undo_availability_change tool called");
+            const newest = undoableOf(await api.availability.listChanges(venueId, { limit: 1 }));
+            if (!newest) {
+              return {
+                error: "No availability change can be undone right now. Nothing was changed.",
+              };
+            }
+            // The user confirmed this summary: undo only that change, never whatever is newest now.
+            if (newest.summary !== summary) {
+              return {
+                error: `The newest change is now "${newest.summary}", not the one confirmed. Nothing was changed; ask the user again.`,
+              };
+            }
+            const { version } = await api.availability.getConfig(venueId);
+            steps.sending("list_tonight_changes");
+            await api.availability.revertChange(venueId, newest.id, version);
+            return { undone: true, summary };
           }
-          // The user confirmed this summary: undo only that change, never whatever is newest now.
-          if (newest.summary !== summary) {
-            return notExecuted({
-              error: `The newest change is now "${newest.summary}", not the one confirmed. Nothing was changed; ask the user again.`,
-            });
-          }
-          const { version } = await api.availability.getConfig(venueId);
-          unsure = TONIGHT_SAVE_UNSURE;
-          await api.availability.revertChange(venueId, newest.id, version);
-          return { undone: true, summary };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId }, "undo_availability_change failed");
-          return failedBeforeWrite(
-            unsure,
-            availabilityWriteFailure(err, "undo the change", unsure)
-          );
-        }
-      },
+        ),
     }),
   };
 }

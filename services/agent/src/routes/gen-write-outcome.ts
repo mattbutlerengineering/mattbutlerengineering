@@ -35,6 +35,12 @@ export interface WriteSteps {
   readonly saved: (summary: string, steps: SavedSteps) => void;
 }
 
+/** A tool's own failure result, where `writeFailure`'s wording is not the one it uses. */
+export interface DescribedFailure {
+  readonly error: string;
+  readonly unsure?: true;
+}
+
 export interface WriteSpec {
   /** What the tool is doing, as a verb phrase: "seat the party". */
   readonly action: string;
@@ -43,7 +49,9 @@ export interface WriteSpec {
    * The tool's own wording for a write that threw once sent, replacing `writeFailure`'s.
    * Return it from here, not from `write`: a returned result is typed `saved`.
    */
-  readonly describeSent?: (err: unknown) => { readonly error: string; readonly unsure?: true };
+  readonly describeSent?: (err: unknown) => DescribedFailure;
+  /** The same, for a failure before any write was sent. */
+  readonly describeUnsent?: (err: unknown) => DescribedFailure;
 }
 
 /**
@@ -51,7 +59,7 @@ export interface WriteSpec {
  * `not-executed`, else `saved`; a thrown error becomes the model-facing failure.
  */
 export async function runWrite<T extends object>(
-  { action, onError, describeSent }: WriteSpec,
+  { action, onError, describeSent, describeUnsent }: WriteSpec,
   write: (steps: WriteSteps) => Promise<T>
 ) {
   let unsure: string | undefined;
@@ -78,6 +86,15 @@ export async function runWrite<T extends object>(
     if (sent && describeSent) {
       const outcome: WriteOutcome = refusalOf(err) ? "refused" : "unsure";
       return { ...describeSent(err), outcome };
+    }
+    if (!sent && describeUnsent) {
+      const described = describeUnsent(err);
+      const outcome: WriteOutcome = described.unsure
+        ? "unsure"
+        : refusalOf(err)
+          ? "refused"
+          : "not-executed";
+      return notExecuted({ ...described, outcome });
     }
     const failure = writeFailure(err, { action, unsure, saved, savedSteps });
     return { ...failure, outcome: failedOutcome(failure) };

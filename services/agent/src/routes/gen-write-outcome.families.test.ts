@@ -1,0 +1,121 @@
+import { describe, it, expect, vi } from "vitest";
+import type { ToolSet } from "ai";
+import type { FastifyBaseLogger } from "fastify";
+import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
+import { NOT_EXECUTED, type ApiClient } from "./gen-tool-support.js";
+
+/** The typed write outcome on each write tool family (#11326). */
+
+const toolCtx = {
+  toolCallId: "call-1",
+  messages: [],
+  abortSignal: undefined as never,
+  context: undefined as never,
+};
+
+const log = {
+  info: vi.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
+  debug: vi.fn(),
+} as unknown as FastifyBaseLogger;
+
+const context = { venueId: "venue-1", timeZone: "UTC" };
+
+function problem(status: number, detail = "Refused.", extra: Record<string, unknown> = {}) {
+  return Object.assign(new Error(`${status} refused`), {
+    problemDetails: { type: "about:blank", title: "Refused", status, detail, ...extra },
+  });
+}
+
+const timedOut = () => new DOMException("The operation timed out.", "TimeoutError");
+
+const resolves = (value: unknown) => vi.fn().mockResolvedValue(value);
+const rejects = (error: unknown) => vi.fn().mockRejectedValue(error);
+
+const asApi = (mock: object) => mock as unknown as ApiClient;
+
+function run(tools: ToolSet, name: string, input: unknown) {
+  const execute = tools[name]!.execute as (input: unknown, ctx: unknown) => Promise<unknown>;
+  return execute(input, toolCtx);
+}
+
+describe("availability tools", () => {
+  const state = { config: { venueServices: [], dateRules: [] }, version: 3 };
+  const undoable = { id: "change-1", summary: "Paused online booking", at: "2026-01-01T00:00:00Z" };
+
+  const tools = (availability: object) =>
+    createAvailabilityTools(
+      log,
+      asApi({ availability: { getConfig: resolves(state), ...availability } }),
+      context
+    );
+  const pause = (availability: object) =>
+    run(tools(availability), "change_tonight_availability", { change: "pause_online" });
+  const undo = (availability: object) =>
+    run(
+      tools({ listChanges: resolves({ items: [], undoable }), ...availability }),
+      "undo_availability_change",
+      { summary: undoable.summary }
+    );
+
+  it("types a change that went through as saved", async () => {
+    const setTonight = resolves({ serviceDate: "2026-01-01", expiresAt: null });
+
+    expect(await pause({ setTonight })).toMatchObject({ applied: true, outcome: "saved" });
+    expect(await undo({ revertChange: resolves({}) })).toMatchObject({
+      undone: true,
+      outcome: "saved",
+    });
+  });
+
+  it("types a write the server never answered as unsure, never saved or not-executed", async () => {
+    const unsure = {
+      error:
+        "Couldn't confirm the change was saved. Check list_tonight_changes before trying again.",
+      unsure: true,
+      outcome: "unsure",
+    };
+
+    expect(await pause({ setTonight: rejects(timedOut()) })).toEqual(unsure);
+    expect(await undo({ revertChange: rejects(timedOut()) })).toEqual(unsure);
+  });
+
+  it("types a refused write as refused, keeping its own wording", async () => {
+    const result = await pause({
+      setTonight: rejects(problem(409, "Stale.", { code: "version-conflict" })),
+    });
+
+    expect(result).toEqual({
+      refused: true,
+      code: "version-conflict",
+      error:
+        "Availability changed since it was read, so nothing was saved. Check the current Tonight changes and ask the user to confirm again.",
+      outcome: "refused",
+    });
+  });
+
+  it("keeps the wording of a read that failed before any write", async () => {
+    expect(await pause({ getConfig: rejects(timedOut()) })).toEqual({
+      error: "Couldn't make the change right now. Ask the user to try again shortly.",
+      outcome: "not-executed",
+      [NOT_EXECUTED]: true,
+    });
+    expect(await pause({ getConfig: rejects(problem(404, "No venue.")) })).toEqual({
+      refused: true,
+      error: "No venue. Nothing was changed.",
+      outcome: "refused",
+      [NOT_EXECUTED]: true,
+    });
+  });
+
+  it("types an answer given without writing as not-executed", async () => {
+    const result = await run(tools({}), "end_tonight_change", { change: "pause_online" });
+
+    expect(result).toEqual({
+      error: "No pause online change is in force tonight.",
+      outcome: "not-executed",
+      [NOT_EXECUTED]: true,
+    });
+  });
+});
