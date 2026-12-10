@@ -13,7 +13,13 @@ const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const FILTER_STEP = getStep(getJob(CI, "prepare"), "Check for code changes");
 
 /**
- * `prepare`'s filter set `has_rialto=true` for every non-`pull_request` event,
+ * `prepare`'s filter is what decides which of `ci.yml`'s jobs run, and it had
+ * one short-circuit for every non-`pull_request` event. These suites run the
+ * real step under bash over a throwaway git repo, so the pathspecs, the
+ * fail-open branches and the gate lookup are all under test rather than
+ * described in a comment.
+ *
+ * `has_rialto=true` was set for every non-`pull_request` event,
  * so `Storybook browser tests (rialto)` ran on EVERY push to `main` — measured
  * 86.7% of them (52 of the 60 newest) touching nothing the suite reads, at
  * 1.73 billed min/push = ~155 billed min/day (#10009).
@@ -170,12 +176,6 @@ describe("the suite is skipped on a push only on top of a green CI Gate", () => 
     expect(ghCalls).toEqual([]);
   });
 
-  it("leaves has_code true on a docs-only push", () => {
-    // main's backstop for the tests that read markdown stays in place.
-    const { outputs } = runFilter({ files: ["docs/guide.md"] });
-    expect(outputs.has_code).toBe("true");
-  });
-
   it("gives prepare the token and only the added checks: read permission", () => {
     expect(FILTER_STEP.env.GH_TOKEN).toBe("${{ github.token }}");
     expect(getJob(CI, "prepare").permissions).toEqual({ contents: "read", checks: "read" });
@@ -215,6 +215,109 @@ describe("the push scope fails open", () => {
     for (const event of ["merge_group", "workflow_dispatch"]) {
       const { outputs } = runFilter({ files: ["apps/hospitality/src/page.tsx"], event });
       expect(outputs.has_rialto, event).toBe("true");
+    }
+  });
+});
+
+/**
+ * The same hardcode hid `has_code` as well: `prepare` set it `true` for every
+ * non-`pull_request` event, so `Static Checks`, `Build`, both `Test` legs and
+ * `Report CI Health` ran on EVERY push to `main` — measured 8.0% of them
+ * (16 of the 200 newest) touching nothing outside markdown, docs and the
+ * paths the trigger already ignores, at 12.00 billed min each (#10009).
+ *
+ * `ci.yml`'s own `push:` trigger comment has promised this since #4787 —
+ * "such a push runs only prepare + docs-format + containers + ci-gate" — and
+ * `report-health`'s `has_code` guard (which exists so a docs-only push cannot
+ * write health that masks a red code run) was unreachable while the hardcode
+ * stood.
+ *
+ * Protection is preserved, not traded: `docs-format` is gated on
+ * `has_code != 'true'` and runs the same `pnpm check:prettier` that the Build
+ * chain's `pnpm repo-audit` calls, plus the cursorrules, instruction-budget
+ * and skill-source guards. Everything else the skipped jobs read is
+ * byte-identical to the before-SHA, which the gate below proves was green.
+ */
+describe("ci.yml scopes the has_code chain on a push to main", () => {
+  it("sets has_code false for a push touching only markdown", () => {
+    for (const file of ["docs/guide.md", "packages/rialto/README.md", ".claude/rules/x.md"]) {
+      const { outputs, status } = runFilter({ files: [file] });
+      expect(status, file).toBe(0);
+      expect(outputs.has_code, file).toBe("false");
+    }
+  });
+
+  it("sets has_code true for a push touching code", () => {
+    const { outputs, status } = runFilter({ files: ["apps/hospitality/src/page.tsx"] });
+    expect(status).toBe(0);
+    expect(outputs.has_code).toBe("true");
+  });
+
+  it("sets has_code true for a push mixing code and docs", () => {
+    const { outputs } = runFilter({ files: ["docs/guide.md", "services/users/src/app.ts"] });
+    expect(outputs.has_code).toBe("true");
+  });
+
+  it("keeps has_container_changes and has_backend true on a docs-only push", () => {
+    // `Container Checks` is the control this change is measured against, and
+    // the Postgres block's gate is not what this diff narrows.
+    const { outputs } = runFilter({ files: ["docs/guide.md"] });
+    expect(outputs.has_container_changes).toBe("true");
+    expect(outputs.has_backend).toBe("true");
+  });
+
+  it("runs the has_code chain when the before-SHA's gate is unproven", () => {
+    // A skip publishes a green `CI Gate`, and `Deploy Services` waits on that
+    // status: over a red tip, a docs-only push would read as recovery (#11729).
+    for (const [label, options] of UNPROVEN_GATES) {
+      const { outputs, status } = runFilter({ files: ["docs/guide.md"], ...options });
+      expect(status, label).toBe(0);
+      expect(outputs.has_code, label).toBe("true");
+    }
+  });
+
+  it("runs the has_code chain when the pushed range is unusable", () => {
+    for (const before of [
+      "0000000000000000000000000000000000000000",
+      "dead00beef00dead00beef00dead00beef00dead",
+      "",
+    ]) {
+      const { outputs, status } = runFilter({ files: ["docs/guide.md"], before });
+      expect(status, before).toBe(0);
+      expect(outputs.has_code, before).toBe("true");
+    }
+  });
+
+  it("runs the has_code chain for a non-push, non-pull_request event", () => {
+    for (const event of ["merge_group", "workflow_dispatch"]) {
+      const { outputs } = runFilter({ files: ["docs/guide.md"], event });
+      expect(outputs.has_code, event).toBe("true");
+    }
+  });
+
+  it("reads the before-SHA's gate at most once for both scopes", () => {
+    // Both scopes need the same precondition; paying for it twice would spend
+    // an API call per push for nothing.
+    const { ghCalls, baseSha } = runFilter({ files: ["docs/guide.md"] });
+    expect(ghCalls).toHaveLength(1);
+    expect(ghCalls[0]).toContain(
+      `api repos/${REPOSITORY}/commits/${baseSha}/check-runs?check_name=CI%20Gate&filter=latest`
+    );
+  });
+
+  it("decides has_code identically on a push and on a pull request", () => {
+    // One exclusion list serves both scopes, so neither can drift from the
+    // other: a push must never skip the chain for a change a PR runs it for.
+    for (const files of [
+      ["docs/guide.md"],
+      ["README.md"],
+      ["apps/hospitality/src/page.tsx"],
+      ["package.json"],
+      ["docs/guide.md", "services/users/src/app.ts"],
+    ]) {
+      const push = runFilter({ files });
+      const pr = runFilter({ files, event: "pull_request", baseRef: "main" });
+      expect(push.outputs.has_code, files.join()).toBe(pr.outputs.has_code);
     }
   });
 });

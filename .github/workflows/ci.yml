@@ -139,8 +139,22 @@ jobs:
             .npmrc
             .github/workflows/ci.yml
           )
+          # What makes a change "code" for has_code, declared once because the
+          # push scope and the pull_request scope below must diff the SAME
+          # list: a push that skipped the chain for a change a pull request
+          # runs it for would verify less than the PR that merged it.
+          # `*.png`, `.gitignore` and `LICENSE` repeat the push trigger's own
+          # `paths-ignore`. Markdown and `docs/` are covered instead by
+          # `docs-format`, which runs whenever this is false.
+          CODE_PATHS=(
+            .
+            ':!*.md'
+            ':!docs/'
+            ':!*.png'
+            ':!.gitignore'
+            ':!LICENSE'
+          )
           if [ "$EVENT_NAME" != "pull_request" ]; then
-            echo "has_code=true" >> "$GITHUB_OUTPUT"
             echo "has_container_changes=true" >> "$GITHUB_OUTPUT"
             echo "has_backend=true" >> "$GITHUB_OUTPUT"
             # `Storybook browser tests (rialto)` ran on EVERY push to main,
@@ -163,23 +177,58 @@ jobs:
             # runs the suite. Only `push` carries a pushed range, so
             # merge_group and workflow_dispatch keep the old unconditional
             # behaviour.
+            # `has_code` was hardcoded the same way, so `Static Checks`,
+            # `Build`, both `Test` legs and `Report CI Health` ran on EVERY
+            # push to main — including the 8.0% (16 of the 200 newest) that
+            # touch nothing outside markdown, docs and the paths the trigger
+            # already ignores, at 12.00 billed min each (#10009). It is
+            # scoped on exactly the same terms as the rialto suite, and this
+            # is the behaviour the `push:` trigger comment above has
+            # promised since #4787.
+            #
+            # Protection is preserved, not traded. On such a push every file
+            # outside `CODE_PATHS` is byte-identical to the before-SHA, whose
+            # gate the lookup below proves green, and `docs-format` — gated
+            # on `has_code != 'true'` — runs the same `pnpm check:prettier`
+            # the Build chain's `pnpm repo-audit` calls, plus the cursorrules,
+            # instruction-budget and skill-source guards. It also makes
+            # `report-health`'s own `has_code` guard reachable at last.
+            #
+            # The gate lookup is memoized and lazy: the first scope that
+            # wants to narrow pays for it, a push that narrows neither pays
+            # nothing, and a push that narrows both pays once.
+            PREVIOUS_GATE_GREEN=
+            gate_is_green() {
+              if [ -z "$PREVIOUS_GATE_GREEN" ]; then
+                if PREVIOUS_GATE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PUSH_BEFORE/check-runs?check_name=CI%20Gate&filter=latest" \
+                  --jq '(.check_runs | length) > 0 and all(.check_runs[]; .conclusion == "success")') &&
+                  [ "$PREVIOUS_GATE" = "true" ]; then
+                  PREVIOUS_GATE_GREEN=yes
+                else
+                  PREVIOUS_GATE_GREEN=no
+                  echo "::notice::No successful CI Gate on $PUSH_BEFORE; running the full suite"
+                fi
+              fi
+              [ "$PREVIOUS_GATE_GREEN" = yes ]
+            }
             HAS_RIALTO=true
+            HAS_CODE=true
             if [ "$EVENT_NAME" = "push" ] &&
               [ -n "${PUSH_BEFORE:-}" ] &&
               [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] &&
               git rev-parse --verify --quiet "${PUSH_BEFORE}^{commit}" >/dev/null; then
               if RIALTO_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${RIALTO_PATHS[@]}"); then
-                if [ -z "$RIALTO_PUSHED" ]; then
-                  if PREVIOUS_GATE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PUSH_BEFORE/check-runs?check_name=CI%20Gate&filter=latest" \
-                    --jq '(.check_runs | length) > 0 and all(.check_runs[]; .conclusion == "success")') &&
-                    [ "$PREVIOUS_GATE" = "true" ]; then
-                    HAS_RIALTO=false
-                  else
-                    echo "::notice::No successful CI Gate on $PUSH_BEFORE; running the rialto suite"
-                  fi
+                if [ -z "$RIALTO_PUSHED" ] && gate_is_green; then
+                  HAS_RIALTO=false
+                fi
+              fi
+              if CODE_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${CODE_PATHS[@]}"); then
+                if [ -z "$CODE_PUSHED" ] && gate_is_green; then
+                  HAS_CODE=false
                 fi
               fi
             fi
+            echo "has_code=$HAS_CODE" >> "$GITHUB_OUTPUT"
             echo "has_rialto=$HAS_RIALTO" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -207,15 +256,15 @@ jobs:
           # lockfile — never anything under apps/. 31s of a 154s Build job on
           # the apps-only PR runs measured for #10009. Only apps/ and docs are
           # excluded, so every path the block reads still triggers it, and the
-          # non-pull_request path above sets this true unconditionally: the
-          # block still runs on every push to main.
+          # non-pull_request path above sets this true unconditionally, so the
+          # block still runs on every push to main that runs Build at all.
           BACKEND_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- . ':!apps/' ':!*.md' ':!docs/' ':!*.png' | wc -l | tr -d ' ')
           if [ "$BACKEND_CHANGES" -gt 0 ]; then
             echo "has_backend=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_backend=false" >> "$GITHUB_OUTPUT"
           fi
-          CODE_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- . ':!*.md' ':!docs/' ':!*.png' ':!.gitignore' ':!LICENSE' | wc -l | tr -d ' ')
+          CODE_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- "${CODE_PATHS[@]}" | wc -l | tr -d ' ')
           if [ "$CODE_CHANGES" -gt 0 ]; then
             echo "has_code=true" >> "$GITHUB_OUTPUT"
           else
@@ -313,10 +362,12 @@ jobs:
         # no pipe: a pipe here would mask a failed build (no pipefail default).
         run: pnpm turbo run build --filter='./packages/*' --filter='./services/*' --filter=@mbe/edge-worker
 
-  # Docs-only PRs skip the entire Build chain (which is where `pnpm repo-audit`
-  # runs `prettier --check .`) because it is gated on `has_code == 'true'`, and
-  # the push trigger's `paths-ignore` lists `docs/**` / `**.md` so a docs-only
-  # merge runs no push CI either. Measured consequence (2026-08-31): #4787
+  # Docs-only runs skip the entire Build chain (which is where `pnpm repo-audit`
+  # runs `prettier --check .`) because it is gated on `has_code == 'true'` —
+  # on pull requests always, and on a push to main since the push scope above
+  # stopped hardcoding has_code. When the push trigger's `paths-ignore` still
+  # listed `docs/**` / `**.md`, a docs-only merge ran no push CI at all, and
+  # nothing was prettier-checked. Measured consequence (2026-08-31): #4787
   # merged six unformatted run docs with CI Gate green, and the dirty files then
   # failed "Run Full Repository Audit" on the next code PR's merge ref and on
   # every main push -- reddening #4790/#4792/#4797 and main (`a4473b0f9`) for a
@@ -330,6 +381,7 @@ jobs:
   # repo-audit calls -- rather than re-implementing the glob, so the two cannot
   # drift. Deliberately does not run when `has_code == 'true'`: the Build chain
   # already covers that case and duplicating it would just spend a runner.
+  # Every other markdown guard belongs here too, for the same reason.
   docs-format:
     name: Docs Formatting
     needs: [prepare]
