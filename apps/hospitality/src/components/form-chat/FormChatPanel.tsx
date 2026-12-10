@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type KeyboardEvent,
+} from "react";
+import { flushSync } from "react-dom";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { streamNDJSON } from "@mbe/api-client/streaming";
@@ -84,7 +92,7 @@ const FIELD_LABEL_KEYS = {
 /** A stable getter for the newest `value`, safe to call from callbacks that outlive a render. */
 function useLatest<T>(value: T): () => T {
   const ref = useRef(value);
-  useEffect(() => {
+  useLayoutEffect(() => {
     ref.current = value;
   }, [value]);
   return useCallback(() => ref.current, []);
@@ -135,8 +143,13 @@ export function FormChatPanel({
         onApplied: ({ data }) => {
           const { adapter: current, chat: currentChat } = latest();
           const before = current.draftOf();
-          current.commit(data);
-          currentChat.marks.noteCommit(before);
+          // Render now: a reply can carry several patches, and a form's commit builds on the
+          // state it last rendered, so the next one would otherwise drop this one (#11689).
+          // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- at most a few per reply
+          flushSync(() => {
+            current.commit(data);
+            currentChat.marks.noteCommit(before);
+          });
         },
         onFallback: (reason) => latest().chat.stepAside(reason),
         onMalformed: () => reportHandledError(new Error("Malformed form patch"), "form-chat"),
