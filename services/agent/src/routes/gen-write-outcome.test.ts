@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { runWrite, outcomeOfResult, type WriteSteps } from "./gen-write-outcome.js";
-import { NOT_EXECUTED } from "./gen-tool-support.js";
+import { NOT_EXECUTED, notExecuted } from "./gen-tool-support.js";
 
 function problem(status: number, detail = "Refused.") {
   return Object.assign(new Error(`${status} refused`), {
@@ -50,6 +50,15 @@ describe("runWrite", () => {
   });
 
   describe("refused", () => {
+    it("types an answer to a sent write that says nothing was written", async () => {
+      const result = await run(async (steps) => {
+        steps.sending("lookup_reservation");
+        return notExecuted({ error: "Not sent." });
+      });
+
+      expect(result).toEqual({ error: "Not sent.", outcome: "refused", [NOT_EXECUTED]: true });
+    });
+
     it("carries the server's refusal of a sent write", async () => {
       const result = await run(async (steps) => {
         steps.sending("lookup_reservation");

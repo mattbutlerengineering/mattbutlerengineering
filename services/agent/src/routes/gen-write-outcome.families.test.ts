@@ -5,6 +5,7 @@ import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
 import { createBriefingTools } from "./gen-agent-briefing-tools.js";
 import { createClosureTools } from "./gen-agent-closure-tools.js";
 import { createFloorPlanTools } from "./gen-agent-floor-plan-tools.js";
+import { createGuestTools } from "./gen-agent-guest-tools.js";
 import { resultReportsFailure } from "./gen-runner.js";
 import { NOT_EXECUTED, type ApiClient } from "./gen-tool-support.js";
 
@@ -323,5 +324,57 @@ describe("floor plan tools", () => {
       [NOT_EXECUTED]: true,
     });
     expect(resultReportsFailure(result)).toBe(false);
+  });
+});
+
+describe("guest tools", () => {
+  const guest = { id: "guest-1", venueId: "venue-1", name: "Rivera", tags: [] };
+  const lapsing = [{ guestId: "guest-1", name: "Rivera" }];
+  const tools = (guests: object) =>
+    createGuestTools(
+      log,
+      asApi({
+        guests: { search: resolves({ data: [guest] }), getLapsing: resolves(lapsing), ...guests },
+      }),
+      context
+    );
+  const writes = [
+    ["add_guest", { name: "Rivera", phone: "555" }, "findOrCreate", guest],
+    ["update_guest", { guest: "Rivera", notes: "Window" }, "update", guest],
+    ["add_guest_note", { guest: "Rivera", text: "Window" }, "addNote", {}],
+    ["send_win_back", { guest: "Rivera" }, "sendWinBack", { sent: true }],
+  ] as const;
+
+  it.each(writes)("types %s as saved, refused or unsure", async (name, input, method, answer) => {
+    const outcomeWhen = async (write: unknown) =>
+      (await run(tools({ [method]: write }), name, input)) as Record<string, unknown>;
+
+    expect(await outcomeWhen(resolves(answer))).toMatchObject({ outcome: "saved" });
+    expect(await outcomeWhen(rejects(problem(409)))).toMatchObject({
+      outcome: "refused",
+      refused: true,
+    });
+    const unanswered = await outcomeWhen(rejects(timedOut()));
+    expect(unanswered).toMatchObject({ outcome: "unsure", unsure: true });
+    expect(unanswered).not.toHaveProperty(NOT_EXECUTED);
+  });
+
+  it("keeps the win-back's own wording for a send the server never answered", async () => {
+    const result = await run(tools({ sendWinBack: rejects(timedOut()) }), "send_win_back", {
+      guest: "Rivera",
+    });
+
+    expect(result).toMatchObject({
+      error: expect.stringContaining("Couldn't confirm the win-back message to Rivera was sent."),
+    });
+  });
+
+  it("types a message the server answered it didn't send as refused, never saved", async () => {
+    const result = await run(tools({ sendWinBack: resolves({ sent: false }) }), "send_win_back", {
+      guest: "Rivera",
+    });
+
+    expect(result).toMatchObject({ sent: false, outcome: "refused", [NOT_EXECUTED]: true });
+    expect(resultReportsFailure(result)).toBe(true);
   });
 });

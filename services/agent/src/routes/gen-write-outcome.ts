@@ -1,4 +1,5 @@
 import {
+  NOT_EXECUTED,
   notExecuted,
   refusalOf,
   saveUnsure,
@@ -57,7 +58,9 @@ export interface WriteSpec {
 /**
  * Runs `write`. A result it returns without having called `sending` is
  * `not-executed` (`unsure` if it says so itself, as a closure read that never
- * answered does), else `saved`; a thrown error becomes the model-facing failure.
+ * answered does). After `sending` it is `saved`, or `refused` when it carries
+ * `notExecuted`: the server answered that nothing was written. A thrown error
+ * becomes the model-facing failure.
  */
 export async function runWrite<T extends object>(
   { action, onError, describeSent, describeUnsent }: WriteSpec,
@@ -79,7 +82,10 @@ export async function runWrite<T extends object>(
   };
   try {
     const result = await write(steps);
-    if (sent) return { ...result, outcome: "saved" as const };
+    if (sent) {
+      const outcome: WriteOutcome = NOT_EXECUTED in result ? "refused" : "saved";
+      return { ...result, outcome };
+    }
     const outcome: WriteOutcome = saysUnsure(result) ? "unsure" : "not-executed";
     return notExecuted({ ...result, outcome });
   } catch (err) {
