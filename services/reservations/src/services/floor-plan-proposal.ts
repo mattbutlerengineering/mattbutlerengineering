@@ -106,12 +106,24 @@ async function removeTables(tx: Tx, plan: Plan, tables: readonly TableRow[]): Pr
     venueTables.map((t) => t.name),
     (name, n) => `${name.slice(0, -")".length)} ${n})`
   );
+  const tableIds = tables.map((t) => t.id);
+  const [reservationCounts, holdCounts] = await Promise.all([
+    tx.reservation.groupBy({ by: ["tableId"], where: { tableId: { in: tableIds } }, _count: true }),
+    tx.reservationHold.groupBy({
+      by: ["tableId"],
+      where: { tableId: { in: tableIds } },
+      _count: true,
+    }),
+  ]);
+  const history = new Map<string, number>();
+  for (const row of [...reservationCounts, ...holdCounts]) {
+    history.set(row.tableId, (history.get(row.tableId) ?? 0) + row._count);
+  }
+
+  const toDelete: string[] = [];
   for (const [i, table] of tables.entries()) {
-    const history =
-      (await tx.reservation.count({ where: { tableId: table.id } })) +
-      (await tx.reservationHold.count({ where: { tableId: table.id } }));
-    if (history === 0) {
-      await tx.table.delete({ where: { id: table.id } });
+    if ((history.get(table.id) ?? 0) === 0) {
+      toDelete.push(table.id);
       continue;
     }
     await tx.table.update({
@@ -124,6 +136,9 @@ async function removeTables(tx: Tx, plan: Plan, tables: readonly TableRow[]): Pr
         shapeMetadata: Prisma.DbNull,
       },
     });
+  }
+  if (toDelete.length > 0) {
+    await tx.table.deleteMany({ where: { id: { in: toDelete } } });
   }
 }
 
