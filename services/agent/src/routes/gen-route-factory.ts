@@ -567,8 +567,8 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 userId: request.user?.id,
                 venueId: venueIdOf(parsed),
               },
-              async (traceId) => {
-                if (traceId) onTrace?.(traceId);
+              async (replyTraceId) => {
+                if (replyTraceId) onTrace?.(replyTraceId);
                 let emittedEvent = false;
                 const scorer = createTurnScorer();
                 const trackEvent: (event: GenStreamEvent) => Promise<void> = async (event) => {
