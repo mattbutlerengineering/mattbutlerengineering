@@ -43,6 +43,7 @@ export const WithCharacterCounter: Story = {
   args: {
     label: "Comment",
     maxLength: 100,
+    countGraphemes: true,
     placeholder: "Keep it short...",
   },
 };

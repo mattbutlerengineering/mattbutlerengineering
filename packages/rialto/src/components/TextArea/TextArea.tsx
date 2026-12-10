@@ -5,6 +5,7 @@ import { DisabledTooltip } from "../DisabledTooltip/DisabledTooltip";
 import { useField } from "../../hooks/useField";
 import styles from "./TextArea.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { countGraphemes as graphemeLength } from "../../utils/grapheme-length";
 
 /* ── Types ───────────────────────────────────── */
 
@@ -33,8 +34,15 @@ export interface TextAreaProps extends Omit<
   error?: boolean;
   /** Auto-resize to fit content */
   autoResize?: boolean;
-  /** Max character count (shows counter) */
+  /**
+   * Soft maximum. Shows the counter and sets aria-invalid past the limit. Counted in UTF-16 code units unless countGraphemes is set. Not applied as the native maxlength attribute: that attribute would hard-stop input, and when counting graphemes it would also stop on a different boundary than the counter.
+   */
   maxLength?: number;
+  /**
+   * Count maxLength in user-perceived characters (grapheme clusters). Off by default, so the counter matches String.length and Zod .max() on fields a server still limits in UTF-16 code units. Turn it on only where nothing else rejects the value by code units.
+   * @default false
+   */
+  countGraphemes?: boolean;
   /** Explains why the textarea is disabled. Shown in a tooltip; requires `disabled` to be true. */
   disabledReason?: string;
   /** When true and not required, shows "(optional)" after the label */
@@ -51,6 +59,7 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
       error = false,
       autoResize = false,
       maxLength,
+      countGraphemes = false,
       disabledReason,
       showOptional: showOptionalProp,
       className = "",
@@ -80,13 +89,14 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
     const handleChange = useCallback(
       (e: React.ChangeEvent<HTMLTextAreaElement>) => {
         onChange?.(e);
-        setInternalLength(e.target.value.length);
+        setInternalLength(measureLength(e.target.value, countGraphemes));
         handleAutoResize();
       },
-      [onChange, handleAutoResize]
+      [onChange, handleAutoResize, countGraphemes]
     );
 
-    const currentLength = typeof value === "string" ? value.length : internalLength;
+    const currentLength =
+      typeof value === "string" ? measureLength(value, countGraphemes) : internalLength;
     const isOver = maxLength != null && currentLength > maxLength;
     // The character counter is announced via the always-mounted polite status
     // region. The error message is handled separately by the errorProps
@@ -116,6 +126,7 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
               onChange={handleChange}
               disabled={disabled}
               readOnly={readOnly}
+              // `maxLength` is pulled out of `rest` on purpose. See the prop doc.
               {...rest}
             />
             {disabled && disabledReason && (
@@ -148,3 +159,7 @@ export const TextArea = forwardRef<HTMLDivElement, TextAreaProps>(
   }
 );
 TextArea.displayName = "TextArea";
+
+function measureLength(value: string, countGraphemes: boolean): number {
+  return countGraphemes ? graphemeLength(value) : value.length;
+}

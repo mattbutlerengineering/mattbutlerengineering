@@ -79,13 +79,18 @@ describe("DisabledTooltip", () => {
       expect(await screen.findByRole("tooltip")).toHaveTextContent(reason);
     });
 
+    const locked = { disabled: true, disabledReason: reason };
+
     it.each([
-      ["NumberInput", "Covers", NumberInput],
-      ["PinInput", "Door code", PinInput],
-      ["Slider", "Volume", Slider],
-      ["Toggle", "Waitlist", Toggle],
-    ])("names the %s tab stop by the control, described by the reason", (_, name, Field) => {
-      render(<Field label={name} disabled disabledReason={reason} />);
+      {
+        name: "Covers",
+        field: <NumberInput label="Covers" value={2} onChange={vi.fn()} {...locked} />,
+      },
+      { name: "Door code", field: <PinInput label="Door code" {...locked} /> },
+      { name: "Volume", field: <Slider label="Volume" {...locked} /> },
+      { name: "Waitlist", field: <Toggle label="Waitlist" {...locked} /> },
+    ])("names the $name tab stop by the control, described by the reason", ({ name, field }) => {
+      render(field);
       expect(tabStop()).toHaveAccessibleName(name);
       expect(tabStop()).toHaveAccessibleDescription(reason);
     });

@@ -7129,7 +7129,14 @@
           "name": "maxLength",
           "type": "number | undefined",
           "required": false,
-          "description": "Max character count (shows counter)"
+          "description": "Soft maximum. Shows the counter and sets aria-invalid past the limit. Counted in UTF-16 code units unless countGraphemes is set. Not applied as the native maxlength attribute: that attribute would hard-stop input, and when counting graphemes it would also stop on a different boundary than the counter."
+        },
+        {
+          "name": "countGraphemes",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Count maxLength in user-perceived characters (grapheme clusters). Off by default, so the counter matches String.length and Zod .max() on fields a server still limits in UTF-16 code units. Turn it on only where nothing else rejects the value by code units.",
+          "default": "false"
         },
         {
           "name": "disabledReason",
