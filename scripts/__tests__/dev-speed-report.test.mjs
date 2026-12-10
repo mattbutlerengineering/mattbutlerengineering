@@ -10,9 +10,16 @@ import {
   summarizeDeploys,
   verdictRows,
   verdictSample,
+  verdictListing,
+  CI_WORKFLOW,
   renderMarkdown,
 } from "../dev-speed-report.mjs";
 import { selectGateSample } from "../collect-sdlc-speed.mjs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const CLI = fileURLToPath(new URL("../dev-speed-report.mjs", import.meta.url));
+const runCli = (args) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8" });
 
 const at = (min) => new Date(Date.UTC(2026, 10, 27, 12, 0, 0) + min * 60_000).toISOString();
 
@@ -298,6 +305,61 @@ describe("verdictRows", () => {
       control: null,
     });
   });
+});
+
+describe("verdictListing", () => {
+  it("lists ci.yml filtered to pull_request runs, the window every wall statistic is defined over", () => {
+    expect(verdictListing(CI_WORKFLOW, "2026-12-09")).toEqual({
+      workflow: "ci.yml",
+      query: "event=pull_request&created=>=2026-12-09",
+    });
+  });
+
+  it("defaults to ci.yml when no workflow is given", () => {
+    expect(verdictListing(undefined, "2026-12-09")).toEqual({
+      workflow: "ci.yml",
+      query: "event=pull_request&created=>=2026-12-09",
+    });
+  });
+
+  // The bug this pins: `e2e.yml`, `apps-visual.yml` and `preview-deploy.yml`
+  // have NO `pull_request` trigger, so `event=pull_request` returns an empty
+  // listing and the verdict reads `runs: 0` whatever the window. Four ledger
+  // rows (#11575, #11551, #11546, #11475) were unscoreable for that reason.
+  it("drops the pull_request filter for a workflow that has no pull_request trigger", () => {
+    expect(verdictListing("e2e.yml", "2026-12-09")).toEqual({
+      workflow: "e2e.yml",
+      query: "created=>=2026-12-09",
+    });
+  });
+
+  it("keeps the day filter for every workflow, so a verdict never scans the whole history", () => {
+    for (const wf of ["e2e.yml", "apps-visual.yml", "preview-deploy.yml"]) {
+      expect(verdictListing(wf, "2026-12-01").query).toContain("created=>=2026-12-01");
+    }
+  });
+});
+
+// Pinned at the PROCESS level, not just as a predicate: the two outcomes are
+// asymmetric. `--workflow` without `--since` would otherwise list ci.yml and
+// print a full report whose `wall`, `billed` and `deploys` are ci.yml's while
+// the caller believes they are the named workflow's — a silently wrong number,
+// which is worse than no number. The guard must run BEFORE any network call,
+// so this test needs no `gh` and no fixtures.
+describe("dev-speed-report CLI: --workflow requires --since", () => {
+  it("exits non-zero and names the reason, without reaching the network", () => {
+    const r = runCli(["--workflow", "e2e.yml"]);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("--workflow needs --since");
+  });
+
+  it("still rejects it when --json is asked for", () => {
+    expect(runCli(["--workflow", "e2e.yml", "--json"]).status).not.toBe(0);
+  });
+
+  // The accepted combination is covered offline by the `verdictListing` unit
+  // tests above: asserting it through the CLI would make a real `gh` call and
+  // cost ~29s of CI on every run, which this routine exists to avoid.
 });
 
 describe("verdictSample", () => {

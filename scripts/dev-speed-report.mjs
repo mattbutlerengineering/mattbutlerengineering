@@ -10,6 +10,11 @@
  * Usage:
  *   node scripts/dev-speed-report.mjs [--days 7] [--sample 60] [--json]
  *   node scripts/dev-speed-report.mjs --since <ISO> --job <name> [--control <name>]
+ *                                      [--workflow <file>]
+ *
+ * `--workflow` scores a job in a workflow other than `ci.yml` (for example
+ * `--workflow e2e.yml --job "Hospitality E2E (shard 1)"`). It requires
+ * `--since`: see `verdictListing`.
  *
  * Report mode prints the ledger tables (markdown, or JSON with --json):
  *   wall     push -> CI Gate p50/p90 and the share spent waiting, not working
@@ -427,6 +432,33 @@ export function verdictSample(listed, { since, sample }) {
   );
 }
 
+/**
+ * The workflow file and run-listing filter a verdict reads.
+ *
+ * `ci.yml` is listed `event=pull_request`, because every `wall`, `billed` and
+ * `backlog` statistic in the main report is defined over PR runs.
+ *
+ * No other workflow measured here HAS a `pull_request` trigger: `e2e.yml`
+ * (`workflow_dispatch` only, by design — #10025), `apps-visual.yml`,
+ * `preview-deploy.yml` and `e2e-screenshots.yml` run on dispatch or push. The
+ * same filter therefore returned an EMPTY listing for them, and
+ * `--job "<one of their jobs>"` read `runs: 0` whatever the window — not
+ * "the job has not run yet", but "the listing could not contain it". Four
+ * `Changes tried` rows (#11575, #11551, #11546, #11475) were unscoreable for
+ * that reason alone, and `e2e.yml` was mispriced at 3747 against a measured
+ * 2152 billed min/day because nothing read it (measured 2026-12-10, #10009).
+ *
+ * The day filter is kept for every workflow, so a verdict never scans the
+ * whole run history.
+ */
+export const CI_WORKFLOW = "ci.yml";
+
+export function verdictListing(workflow, day) {
+  const file = workflow ?? CI_WORKFLOW;
+  const event = file === CI_WORKFLOW ? "event=pull_request&" : "";
+  return { workflow: file, query: `${event}created=>=${day}` };
+}
+
 const pct = (share) => `${Math.round(share * 100)}%`;
 
 export function renderMarkdown({
@@ -518,7 +550,14 @@ function main(argv) {
     throw new Error("dev-speed-report: --days and --sample take numbers, --since an ISO timestamp");
   }
 
-  const listed = fetchRuns("ci.yml", `event=pull_request&created=>=${day}`);
+  const workflow = flag(argv, "--workflow", CI_WORKFLOW);
+  if (workflow !== CI_WORKFLOW && !since) {
+    throw new Error(
+      "dev-speed-report: --workflow needs --since; the main report's wall, billed, backlog and deploy statistics are defined over ci.yml PR runs only"
+    );
+  }
+  const listing = verdictListing(workflow, day);
+  const listed = fetchRuns(listing.workflow, listing.query);
   const picked = since
     ? verdictSample(listed, { since, sample })
     : selectGateSample(listed, sample);
