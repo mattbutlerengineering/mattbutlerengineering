@@ -130,6 +130,31 @@ describe("hours chat adapter", () => {
     expect(setEndsOn).toHaveBeenCalledWith("2027-08-31");
   });
 
+  // A new schedule shows no days until Starting is set, then the regular week's. One chat turn
+  // sets both at once, so the service the patch does not name must still get those days.
+  it("keeps the other services on the regular week's days when one turn sets the start and one service's days", () => {
+    const lunch = { ...DRAFT.services[0]!, id: "s0", name: "Lunch" };
+    const onChange = vi.fn();
+    const { adapter } = setup({
+      draft: { services: [lunch, DRAFT.services[0]!], days: [] },
+      onChange,
+      schedule: {
+        name: "",
+        startsOn: null,
+        endsOn: null,
+        datesEditable: true,
+        daysOnceStarted: [1, 2, 3],
+        setName: vi.fn(),
+        setStartsOn: vi.fn(),
+        setEndsOn: vi.fn(),
+      },
+    });
+    adapter.commit({ service: "Dinner", days: "fri,sat", startsOn: "2027-06-01" });
+    const next = onChange.mock.calls[0]![0] as QuickSetupDraft;
+    expect(next.days).toEqual([1, 2, 3]);
+    expect(next.services.map((s) => s.days)).toEqual([null, [5, 6]]);
+  });
+
   it("does not touch the week when the patch carries only schedule fields", () => {
     const { adapter, onChange, setName } = setup();
     adapter.commit({ name: "Summer 27" });

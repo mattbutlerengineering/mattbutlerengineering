@@ -121,6 +121,8 @@ export function useScheduleEditor(props: ScheduleEditorInput) {
       ? { ...rawDraft, days: regularDays }
       : { ...rawDraft, days: [], services: rawDraft.services.map((s) => ({ ...s, days: null })) };
   }, [followsRegular, startsOn, rawDraft, regularDays]);
+  /** What the draft's days become when Starting is set; undefined once the Manager chose any. */
+  const daysOnceStarted = followsRegular ? regularDays : undefined;
   const ownDays = (id: string) => rawDraft.services.find((s) => s.id === id)?.days ?? null;
   const changeDraft = (next: QuickSetupDraft) => {
     if (!followsRegular) {
@@ -381,6 +383,7 @@ export function useScheduleEditor(props: ScheduleEditorInput) {
     setEndsOn,
     draft,
     changeDraft,
+    daysOnceStarted,
     draftTouched,
     dirty,
     reset,

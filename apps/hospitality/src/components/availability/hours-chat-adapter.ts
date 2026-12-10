@@ -21,6 +21,8 @@ export interface ScheduleBindings {
   readonly startsOn: string | null;
   readonly endsOn: string | null;
   readonly datesEditable: boolean;
+  /** The days a new schedule takes once Starting is set, while the Manager has chosen none. */
+  readonly daysOnceStarted?: readonly number[];
   readonly setName: (name: string) => void;
   readonly setStartsOn: (date: string | null) => void;
   readonly setEndsOn: (date: string | null) => void;
@@ -75,6 +77,16 @@ function scheduleErrors(fields: Record<string, string>, b: HoursBindings): Recor
   return errors;
 }
 
+/**
+ * The week an hours patch lands on. A patch that sets Starting and days in one turn lands on the
+ * days the start brings, or the services it does not name would be left with none.
+ */
+function weekFor(data: Record<string, string>, b: HoursBindings): QuickSetupDraft {
+  const days = b.schedule?.daysOnceStarted;
+  const starts = b.schedule?.startsOn === null && data.startsOn !== undefined;
+  return days && starts && data.days !== undefined ? { ...b.draft, days } : b.draft;
+}
+
 export function createHoursChatAdapter(b: HoursBindings): FormChatAdapter {
   const ctx: HoursPatchContext = { t: b.t, newId: b.newId, weekdayName: b.weekdayName };
   return {
@@ -97,7 +109,9 @@ export function createHoursChatAdapter(b: HoursBindings): FormChatAdapter {
           ? { days: b.t("formChat.hours.daysFixed") }
           : {};
       const week =
-        Object.keys(hours).length > 0 ? applyHoursServicePatch(b.draft, hours, ctx) : null;
+        Object.keys(hours).length > 0
+          ? applyHoursServicePatch(weekFor(patch.data, b), hours, ctx)
+          : null;
       const errors = {
         ...(week && !week.ok ? week.errors : {}),
         ...daysFixed,
@@ -110,7 +124,7 @@ export function createHoursChatAdapter(b: HoursBindings): FormChatAdapter {
     commit(data) {
       const { hours, schedule } = split(data);
       if (Object.keys(hours).length > 0) {
-        const week = applyHoursServicePatch(b.draft, hours, ctx);
+        const week = applyHoursServicePatch(weekFor(data, b), hours, ctx);
         if (week.ok) b.onChange(week.draft);
       }
       if (!b.schedule) return;
