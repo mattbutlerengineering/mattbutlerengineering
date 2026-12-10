@@ -1,44 +1,3 @@
-## 2026-11-23 — mbe-ui-quality
-
-State: `state.mjs checkout` exit 0, `source: branch` (`ui-quality/ledger` @ `0ec79889`, merged `origin/main` `f701eba8`, resolved `metrics/ui-quality-ledger.jsonl`). All three app builds succeeded — no `unreachable:build` rows.
-
-**Routes:** 40 due (37 rialto-web, 3 hospitality, 0 marketing), 40 captured, 40 audited. 26 rows `unreachable:auth` (all hospitality authenticated routes), never captured. Unjudged: 0. Dropped tells: 0.
-
-**Coverage before this fire: 97.1%** (137/141, `coverage.mjs` exit 1 — a breach). The four uncovered rows were `rialto-web components/{constellation,dust-motes,fireflies,steam}`; all four were due, captured and judged this fire, so coverage closed at **100%** (141/141).
-
-**Findings:** mechanical 0, judged 0. Every one of the 40 routes was judged clean against the rubric's judged tells (rubric v1, 10 judged tells). Both viewports (1280x720 and 375x812) were opened for every route. Ambient-canvas routes (constellation, dust-motes, fireflies, steam) and the Flip Dot dark display panel were judged _not_ `agent-built/unrequested-dark-theme` — deliberate dark scenes built from rialto tokens with zero axe violations, which the rubric explicitly permits.
-
-**Calibration stamp: `stale`.** `calibration-status --model-id claude-opus-5` returned exit 3 (`stale`) — the only calibration trigger. `rate.mjs pairs --calibration` then exited 2: `docs/ui-quality/calibration.json` has no labelled pairs yet (the placeholder set; a human labels >= 10 pairs once at the Verify stage). Logged, not retried. The re-asked `calibration-status` was still exit 3 (`stale`), so this is a stale stamp that calibration could not clear — agent-built findings stay suppressed by design. Rating proceeded: 12 pairs over 2 apps judged and recorded (`rate.mjs record` exit 0 — hospitality 0, rialto-web 4.17).
-
-**Filing:** no rubric migration needed (every findings-ledger key is `r1`, rubric_version 1). 37 distinct issue numbers read over MCP — all 37 `closed`. The labelled-issue set was read with `mcp__github__list_issues` (labels `ui-quality`, both states, `perPage: 100`): 40 issues, `hasNextPage: false`, complete in one page, all closed. **Note:** `mcp__github__search_issues` does not exist in this sandbox, so the label-scoped `list_issues` call was used in its place; it returns the same `{number, title, state}` set with verifiable full pagination, so the plan's completeness guard is still satisfied. `findings.mjs plan --calibration-status stale` exited 0 with **no actions, 0 seeds, no escalation file**. Issues created 0, reopened 0, commented 0. Seeds 0.
-
-**Fix PR: none** — the plan carried no `fix_pr_candidate` (there were no findings to fix).
-
-**P1 SLA:** 0 open `ui-quality:p1` issues; `p1-age.mjs --escalate` exit 0, 0 of 0 older than 7 days, 0 escalation actions. 0 breaches escalated.
-
-Checkpoint `chore(ui-quality): checkpoint 2026-11-23` committed and pushed to `ui-quality/ledger` (`f4bf9960f`). `ledger.mjs record` exit 0: due 40, audited 40, unreachable auth 26 / build 0, unjudged 0, dropped_tells 0.
-
-No `blocker: no-browser` (Chromium resolved at `/opt/pw-browsers/chromium_headless_shell-1243/...`), no stopped filing, no pipeline bug. A clean fire: everything due was captured and judged, and nothing was found.
-
-## 2026-11-23 — mbe-learning-loop
-
-**Sensors:** 17/18 available (e2eStability skipped — not available)
-**Sentry triage:** skipped — stored MCP access token still expired (`mcp__sentry__whoami` refused with "Authorization Expired"), needs human re-authorization; not actionable from an unattended run
-**Regressions:** 1 detected, 0 issues created
-
-- `ciHealth.pass_rate_pct`: 100 → 89 (-11) [high] — duplicate of already-open #9421 (`fix(ciHealth): pass_rate_pct regressed (-9)`, opened 2026-11-22, still `open`/`ready`/`ci-fix`), no new issue filed.
-
-**Verifications:** 4 checked (48h window), 0 verified, 0 failed/reopened, 4 skipped — #9452 and #9395 (no CI runs to verify against), #9429 and #9426 (no matching verifier for labels)
-**AI issue feedback:** budgets refreshed (90d) — ci-fix 16% rejected (n=64), audit 18% (n=44), meta-improvement 0% (n=27), feature 4% (n=49), sentry 0% (n=11), acmm 33% (n=3), agent-failed 100% (n=1, budget stays halved to 1), dependencies 0% (n=1); no category newly crossed the >40% halving line this run; 1 linked-PR lookup failed (non-fatal).
-**Skill proposals:** 0 (not Friday — Step 4 session-log analysis skipped)
-**Threshold notes:** auto-tuner applied 1 adjustment (acmm 1.853 → 1.878, headroom). 30-day fix-effectiveness (non-skip verifications only): 8 verified / 9 scored (~88.9%), well above the 50% floor. Overall false-positive rate across feedback categories ~11% (22/200 rejected), below the 30% loosen-trigger — no threshold changes recommended this run.
-
-## 2026-11-24
-
-**queueEfficiency:** composite 0.965 (baseline n/a) — healthy
-**Difficulty distribution:** size:xs:23, size:m:9, size:s:35, size:xl:7, size:l:2
-**Issues filed:** 0
-
 ## 2026-11-24 — mbe-evening (progress-tracker)
 
 ### Metrics (7d; `audit`+`ci-fix` labels, REST issue search, `created_at`/`closed_at` exact)
@@ -1356,3 +1315,13 @@ In-progress (7, all fresh — none stale under the 24h bound): #11515, #11514, #
 - **Rubric migration:** keys at r1/r2 present; `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
 - **Seeds:** 0. **Fix PRs:** none (no `fix_pr_candidate`). **P1 breaches escalated:** 0 (0 open P1).
 - **Not a rubric tell, noted for a human:** at 375 px the rialto-web cookie consent banner overlays demo pages and wraps one word per line (demos/auth-flow, dashboard, drivers*, login, signup, teams/new, telemetry, layouts).
+
+## 2026-12-10 — mbe-learning-loop
+
+**Sensors:** 20/20 available. Status: Healthy.
+**Sentry triage:** skipped — `mcp__sentry__whoami` still refuses with "Authorization Expired"; needs human re-auth, not actionable unattended.
+**Regressions:** 0 detected, 0 issues created, 0 fix PRs opened (nothing for the fix-protocol to root-cause this fire).
+**Verifications:** 2 checked (48h window) — #11713 verified (CI green after merge), #11675 skipped (no automated security verifier; needs manual `cors-audit.mjs` re-run by a human).
+**AI issue feedback:** 7 categories collected, 0 over the 40%-rejected threshold (audit highest at 29%); all budgets stay at default 3.
+**Skill proposals:** 0 (Thursday — not the Friday session-log day; `sessionLogs` sensor also read 0 sessions/0 commits in the 7d window).
+**Threshold notes:** fix-effectiveness rate over the last 30d of verifications.jsonl is 77.6% (38 verified / 11 reopened / 90 skipped of 139), well above the 50% floor — no loosening or tightening indicated.
