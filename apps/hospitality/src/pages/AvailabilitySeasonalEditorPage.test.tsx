@@ -25,6 +25,10 @@ import {
   type ScopeFields,
 } from "../components/availability/availability-scope-test-helpers.js";
 import { fixtureConfig } from "../components/availability/resolved-day-fixtures.js";
+import {
+  savedDays,
+  weekendBrunchConfig,
+} from "../components/availability/weekend-brunch-fixtures.js";
 import { AvailabilitySeasonalEditorPage } from "./AvailabilitySeasonalEditorPage.js";
 import { tabCloseAsks } from "../components/availability/draft-leave-testing.js";
 
@@ -256,6 +260,72 @@ describe("AvailabilitySeasonalEditorPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start over" }));
     await waitFor(() => expect(screen.getByText("Seasonal list")).toBeInTheDocument());
   });
+
+  /** `weekendBrunchConfig` with Brunch closing an hour later on Sundays. */
+  function lateSundayBrunch(): AvailabilityConfig {
+    const base = weekendBrunchConfig();
+    return {
+      ...base,
+      scheduleServices: base.scheduleServices.map((row) => {
+        if (row.venueServiceId !== "vs-lunch") return row;
+        const { opensAt, lastSeatingAt, closesAt, seating, bookingTypes } = row;
+        const hours = { opensAt, lastSeatingAt, closesAt: closesAt + 60, seating, bookingTypes };
+        return { ...row, dayHours: { version: 1, sets: [{ ...hours, weekdays: [0] }] } };
+      }),
+    };
+  }
+
+  const dayBox = (group: string, day: string) =>
+    within(screen.getByRole("group", { name: group })).getByRole("checkbox", { name: day });
+
+  function setDinnerDays() {
+    fireEvent.click(screen.getByRole("button", { name: /^Dinner/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Different days for this service" }));
+    fireEvent.click(dayBox("Dinner runs on", "Friday"));
+    fireEvent.click(dayBox("Dinner runs on", "Saturday"));
+  }
+
+  function setSharedWeekdays() {
+    for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) {
+      fireEvent.click(dayBox("Days", day));
+    }
+  }
+
+  function typeDate(label: string, value: string) {
+    const field = screen.getByRole("combobox", { name: label });
+    fireEvent.change(field, { target: { value } });
+    fireEvent.keyDown(field, { key: "Enter" });
+  }
+
+  /** An end date too: seven days with no end would be refused as replacing the regular week. */
+  async function saveSummer() {
+    typeDate("Starting", "2027-06-01");
+    typeDate("Ending", "2027-08-31");
+    fireEvent.change(nameField(), { target: { value: "Summer 27" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    return save.mock.calls[0]![0];
+  }
+
+  it.each([
+    ["own days on another service", setDinnerDays, [5, 6]],
+    ["the shared days", setSharedWeekdays, [1, 2, 3, 4, 5]],
+  ])(
+    "keeps a service's own days when days are picked before Starting (#11689: %s)",
+    async (_label, pick, dinner) => {
+      renderPage(
+        "/availability/seasonal/new",
+        scopeOf({ state: { config: lateSundayBrunch(), version: 7, source: "rows" } })
+      );
+      pick();
+      const saved = await saveSummer();
+      expect(savedDays(saved)).toEqual({ brunch: [0, 6], dinner });
+      const brunch = saved.body.changes.upsert.scheduleServices.find(
+        (row: { venueServiceId: string }) => row.venueServiceId === "vs-lunch"
+      );
+      expect(brunch.dayHours.sets.map((s: { weekdays: number[] }) => s.weekdays)).toEqual([[0]]);
+    }
+  );
 
   it("asks before Back and before the tab closes with a change", async () => {
     const router = renderPage("/availability/seasonal");

@@ -35,6 +35,10 @@ import {
   type ScopeFields,
 } from "../components/availability/availability-scope-test-helpers.js";
 import { fixtureConfig } from "../components/availability/resolved-day-fixtures.js";
+import {
+  savedDays,
+  weekendBrunchConfig,
+} from "../components/availability/weekend-brunch-fixtures.js";
 import { AvailabilitySeasonalEditorPage } from "./AvailabilitySeasonalEditorPage.js";
 
 const TODAY = "2026-10-25";
@@ -55,21 +59,6 @@ function twoSchedules(): AvailabilityConfig {
       ...base.assignments,
       { id: "as-wk", scheduleId: "wk", weekdays: [1, 2, 3, 4], precedence: 1 },
     ],
-  };
-}
-
-/** A regular week open daily: Dinner every day, Brunch (on days of its own) at weekends. */
-function weekendBrunch(): AvailabilityConfig {
-  const base = fixtureConfig();
-  return {
-    ...base,
-    venueServices: base.venueServices.map((s) =>
-      s.id === "vs-lunch" ? { ...s, name: "Brunch" } : s
-    ),
-    scheduleServices: base.scheduleServices.map((s) =>
-      s.venueServiceId === "vs-lunch" ? { ...s, weekdays: [0, 6] } : s
-    ),
-    assignments: base.assignments.map((a) => ({ ...a, weekdays: [0, 1, 2, 3, 4, 5, 6] })),
   };
 }
 
@@ -184,7 +173,7 @@ describe("AvailabilitySeasonalEditorPage chat", () => {
     save.mockResolvedValue({ version: 8, changeId: "chg" });
     renderPage(
       "/availability/seasonal/new",
-      scopeOf({ state: { config: weekendBrunch(), version: 7, source: "rows" } })
+      scopeOf({ state: { config: weekendBrunchConfig(), version: 7, source: "rows" } })
     );
     fireEvent.click(toggle());
     for (const [index, data] of turns.entries()) {
@@ -196,14 +185,36 @@ describe("AvailabilitySeasonalEditorPage chat", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
 
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    const rows: Array<{ venueServiceId: string; weekdays: number[] }> =
-      save.mock.calls[0]![0].body.changes.upsert.scheduleServices;
-    const daysOf = (id: string) =>
-      [...(rows.find((r) => r.venueServiceId === id)?.weekdays ?? [])].sort();
-    expect({ brunch: daysOf("vs-lunch"), dinner: daysOf("vs-dinner") }).toEqual({
-      brunch: [0, 6],
-      dinner: [5, 6],
+    expect(savedDays(save.mock.calls[0]![0])).toEqual({ brunch: [0, 6], dinner: [5, 6] });
+  });
+
+  it("builds a second patch in one reply on the first (#11689)", async () => {
+    save.mockResolvedValue({ version: 8, changeId: "chg" });
+    renderPage(
+      "/availability/seasonal/new",
+      scopeOf({ state: { config: weekendBrunchConfig(), version: 7, source: "rows" } })
+    );
+    fireEvent.click(toggle());
+    streamNDJSON.mockImplementation(async function* () {
+      for (const data of [
+        { ...SEASON, ...DINNER_WEEKEND },
+        { service: "Brunch", opens: "09:00" },
+      ]) {
+        yield { type: "form_patch", patch: { form: "seasonalHours", data } };
+      }
+      yield { type: "text", content: "Done." };
     });
+    await sendToChat("both at once");
+    await screen.findByText("Done.");
+    await waitFor(() => expect(nameField()).toHaveValue("Summer 27"));
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(savedDays(save.mock.calls[0]![0])).toEqual({ brunch: [0, 6], dinner: [5, 6] });
+    const rows = save.mock.calls[0]![0].body.changes.upsert.scheduleServices;
+    expect(rows).toContainEqual(
+      expect.objectContaining({ venueServiceId: "vs-lunch", opensAt: 540 })
+    );
   });
 
   it("refuses an end before the start and changes nothing", async () => {
