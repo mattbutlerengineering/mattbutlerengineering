@@ -27,6 +27,7 @@ import {
   closureFailure,
   closureReadToken,
   closureOnDay,
+  closureReadFailure,
   dayNumber,
   findReopenable,
   hasSpecialHours,
@@ -82,7 +83,7 @@ export async function writeIfNoBookings(
   try {
     impact = await api.availability.getClosureImpact(venueId, rule);
   } catch (err) {
-    return notExecuted(closureFailure(err, CHECK_FAILED));
+    return notExecuted(closureReadFailure(err, CHECK_FAILED));
   }
   if (typeof impact?.reservations !== "number" || !Array.isArray(impact.groups)) {
     return notExecuted({ error: CHECK_FAILED });
@@ -197,7 +198,7 @@ export function closureWrite(
     action,
     onError,
     describeSent: (err) => closureFailure(err, SAVE_UNSURE),
-    describeUnsent: (err) => closureFailure(err, unread),
+    describeUnsent: (err) => closureReadFailure(err, unread),
   };
 }
 
@@ -422,7 +423,7 @@ function reopenClosure({ log, api, venueId }: ToolContext) {
               ? CLOSURE_CHANGED
               : closureFailure(err, SAVE_UNSURE),
           describeUnsent: (err) =>
-            closureFailure(err, "Couldn't read the closures. Nothing was changed."),
+            closureReadFailure(err, "Couldn't read the closures. Nothing was changed."),
         },
         async (steps) => {
           if (!venueId) return NO_VENUE;

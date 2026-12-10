@@ -51,6 +51,16 @@ function run(tools: ToolSet, name: string, input: unknown) {
   return execute(input, toolCtx);
 }
 
+/** A failure before any write: released, says so, and never "may have been saved". */
+function expectNothingChanged(result: unknown) {
+  expect(result).toMatchObject({
+    outcome: "not-executed",
+    [NOT_EXECUTED]: true,
+    error: expect.stringContaining("Nothing was changed."),
+  });
+  expect(result).not.toHaveProperty("unsure");
+}
+
 describe("availability tools", () => {
   const state = { config: { venueServices: [], dateRules: [] }, version: 3 };
   const undoable = { id: "change-1", summary: "Paused online booking", at: "2026-01-01T00:00:00Z" };
@@ -278,17 +288,35 @@ describe("closure tools", () => {
     });
   });
 
-  // A read that never answered was already reported unsure (with the release marker) before
-  // the typed outcome; it keeps that, and is never typed saved.
-  it("keeps the unsure flag of a check or read that failed before the write", async () => {
+  it("types a check or read that failed before the write as nothing changed", async () => {
     const createClosure = vi.fn();
-    const checked = await close({ getClosureImpact: rejects(timedOut()), createClosure });
-    const read = await close({ getConfig: rejects(timedOut()), createClosure });
+    const reopenClosure = vi.fn();
+    const down = rejects(timedOut());
+    const special = {
+      date: "2099-01-05",
+      service: "Dinner",
+      opensAt: "16:00",
+      lastSeating: "21:00",
+      closesAt: "22:00",
+    };
+    const reopenInput = {
+      from: closure.startsOn,
+      to: closure.endsOn,
+      scope: "whole_venue",
+      tellCancelledGuests: false,
+      readAs: "x",
+    };
 
-    for (const result of [checked, read]) {
-      expect(result).toMatchObject({ unsure: true, outcome: "unsure", [NOT_EXECUTED]: true });
-    }
+    const results = [
+      await close({ getClosureImpact: down, createClosure }),
+      await close({ getConfig: down, createClosure }),
+      await run(tools({ getConfig: down, createClosure }), "set_special_hours", special),
+      await run(tools({ getConfig: down, reopenClosure }), "reopen_closure", reopenInput),
+    ];
+
+    for (const result of results) expectNothingChanged(result);
     expect(createClosure).not.toHaveBeenCalled();
+    expect(reopenClosure).not.toHaveBeenCalled();
   });
 });
 
@@ -501,8 +529,7 @@ describe("pause tools", () => {
     }
   );
 
-  // The same quirk as the closure tools: a read that never answered keeps its unsure flag.
-  it.each(writes)("keeps %s's unsure flag for a read that failed", async (name, input, method) => {
+  it.each(writes)("types %s's failed read as nothing changed", async (name, input, method) => {
     const write = vi.fn();
     const result = await run(
       tools({ getConfig: rejects(timedOut()), [method]: write }),
@@ -510,8 +537,20 @@ describe("pause tools", () => {
       input
     );
 
-    expect(result).toMatchObject({ unsure: true, outcome: "unsure", [NOT_EXECUTED]: true });
+    expectNothingChanged(result);
     expect(write).not.toHaveBeenCalled();
+  });
+
+  it("types a table pause's failed booking check as nothing changed", async () => {
+    const createClosure = vi.fn();
+    const result = await run(
+      tools({ getClosureImpact: rejects(timedOut()), createClosure }),
+      "pause_tables",
+      { tables: ["12"], until: "until reopened" }
+    );
+
+    expectNothingChanged(result);
+    expect(createClosure).not.toHaveBeenCalled();
   });
 });
 
@@ -577,8 +616,7 @@ describe("schedule tools", () => {
     });
   });
 
-  // The same quirk as the closure tools: a read that never answered keeps its unsure flag.
-  it.each(writes)("keeps %s's unsure flag for a read that failed", async (name, input, method) => {
+  it.each(writes)("types %s's failed read as nothing changed", async (name, input, method) => {
     const write = vi.fn();
     const result = await run(
       tools({ getConfig: rejects(timedOut()), [method]: write }),
@@ -586,8 +624,20 @@ describe("schedule tools", () => {
       input
     );
 
-    expect(result).toMatchObject({ unsure: true, outcome: "unsure", [NOT_EXECUTED]: true });
+    expectNothingChanged(result);
     expect(write).not.toHaveBeenCalled();
+  });
+
+  it("types a repeating closure's failed booking check as nothing changed", async () => {
+    const createClosure = vi.fn();
+    const result = await run(
+      tools({ getClosureImpact: rejects(timedOut()), createClosure }),
+      "close_repeating_days",
+      closeMondays
+    );
+
+    expectNothingChanged(result);
+    expect(createClosure).not.toHaveBeenCalled();
   });
 });
 

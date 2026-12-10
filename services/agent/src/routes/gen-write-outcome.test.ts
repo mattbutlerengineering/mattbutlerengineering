@@ -167,7 +167,7 @@ describe("runWrite", () => {
   });
 
   describe("a tool's own wording for a failure before the write", () => {
-    const runWorded = (failure: { error: string; unsure?: true }, thrown: unknown) =>
+    const runWorded = (failure: { error: string }, thrown: unknown) =>
       runWrite({ action: "close", onError: vi.fn(), describeUnsent: () => failure }, async () => {
         throw thrown;
       });
@@ -175,7 +175,6 @@ describe("runWrite", () => {
     it.each([
       [{ error: "Nothing was changed." }, timedOut(), "not-executed"],
       [{ error: "Not allowed." }, problem(403), "refused"],
-      [{ error: "Couldn't check.", unsure: true as const }, timedOut(), "unsure"],
     ])("types %j and releases the single use", async (failure, thrown, outcome) => {
       expect(await runWorded(failure, thrown)).toEqual({
         ...failure,
@@ -183,12 +182,6 @@ describe("runWrite", () => {
         [NOT_EXECUTED]: true,
       });
     });
-  });
-
-  it("types a returned unsure flag as unsure even though nothing was sent", async () => {
-    const result = await run(async () => ({ error: "Couldn't check.", unsure: true }));
-
-    expect(result).toMatchObject({ outcome: "unsure", [NOT_EXECUTED]: true });
   });
 
   it("tells onError whether a write had been sent", async () => {

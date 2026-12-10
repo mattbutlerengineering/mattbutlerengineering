@@ -57,8 +57,7 @@ export interface WriteSpec {
 
 /**
  * Runs `write`. A result it returns without having called `sending` is
- * `not-executed` (`unsure` if it says so itself, as a closure read that never
- * answered does). After `sending` it is `saved`, or `refused` when it carries
+ * `not-executed`. After `sending` it is `saved`, or `refused` when it carries
  * `notExecuted`: the server answered that nothing was written. A thrown error
  * becomes the model-facing failure.
  */
@@ -86,8 +85,7 @@ export async function runWrite<T extends object>(
       const outcome: WriteOutcome = NOT_EXECUTED in result ? "refused" : "saved";
       return { ...result, outcome };
     }
-    const outcome: WriteOutcome = saysUnsure(result) ? "unsure" : "not-executed";
-    return notExecuted({ ...result, outcome });
+    return notExecuted({ ...result, outcome: "not-executed" as const });
   } catch (err) {
     onError(err, sent);
     if (sent && describeSent) {
@@ -95,20 +93,13 @@ export async function runWrite<T extends object>(
       return { ...describeSent(err), outcome };
     }
     if (!sent && describeUnsent) {
-      const described = describeUnsent(err);
-      const outcome: WriteOutcome = saysUnsure(described)
-        ? "unsure"
-        : refusalOf(err)
-          ? "refused"
-          : "not-executed";
-      return notExecuted({ ...described, outcome });
+      const outcome: WriteOutcome = refusalOf(err) ? "refused" : "not-executed";
+      return notExecuted({ ...describeUnsent(err), outcome });
     }
     const failure = writeFailure(err, { action, unsure, saved, savedSteps });
     return { ...failure, outcome: failedOutcome(failure) };
   }
 }
-
-const saysUnsure = (result: object): boolean => (result as { unsure?: unknown }).unsure === true;
 
 /** A failure that is neither unsure nor a refusal left before any write was sent. */
 function failedOutcome(failure: ReturnType<typeof writeFailure>): WriteOutcome {
