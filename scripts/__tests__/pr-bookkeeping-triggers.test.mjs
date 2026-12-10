@@ -18,14 +18,17 @@ describe("auto-merge.yml (Auto-Merge Policy)", () => {
   });
 
   // The `check_suite` trigger was a third copy of signals the other triggers
-  // already carry, and it is gone. `scripts/merge-guard.mjs` allows a merge on
-  // exactly two inputs — `CI Gate` green on the PR's CURRENT head, and a
-  // `tier:*` label — and each has its own trigger below: `workflow_run: [CI]`
-  // fires on every CI completion (dispatched runs included, which is why
-  // `CI Gate` also publishes a commit status, #4025), and
-  // `pull_request_target` `labeled`/`synchronize` fires on every label and
-  // head change. A check suite belonging to any other workflow cannot move
-  // either input, so its evaluation could only repeat one already made.
+  // already carry, and it is gone. Of `scripts/merge-guard.mjs`'s three
+  // conditions, the two that can change for a PR carrying `auto-merge` are
+  // `CI Gate` green on the PR's CURRENT head and a `tier:*` label — the review
+  // verdict (#11232) never binds, because every `auto-merge` producer opens
+  // from `automation/*`, which `isBookkeepingPr` excludes. Both keep a trigger
+  // below: `workflow_run: [CI]` for a CI run not dispatched by GITHUB_TOKEN
+  // (one that was fires no `workflow_run`, so ci.yml's `Re-evaluate
+  // auto-merge` step dispatches this workflow instead, #11688), and
+  // `pull_request_target` `labeled`/`synchronize` for every label and head
+  // change. A check suite belonging to any other workflow moves neither, so
+  // its evaluation could only repeat one already made.
   // Measured over 2026-12-10T08:16:34Z..19:17:32Z (193 `auto-merge.yml` runs):
   // 31 `check_suite` runs reached a runner, every one of them on a head SHA a
   // `workflow_run` run had already evaluated, none enabled auto-merge, and
