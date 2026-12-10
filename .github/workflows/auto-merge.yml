@@ -14,8 +14,6 @@ name: Auto-Merge Policy
 on:
   pull_request_target:
     types: [labeled, opened, synchronize, reopened]
-  check_suite:
-    types: [completed]
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -38,13 +36,27 @@ jobs:
     name: Evaluate Auto-Merge Eligibility
     runs-on: ubuntu-latest
     # A PR event without the `auto-merge` label always ends "Skipping" below, so
-    # skip the job (no runner) instead (#10011). check_suite and workflow_run
-    # payloads carry no labels, so those paths check inside the job. A push to
-    # main has no PR to evaluate.
+    # skip the job (no runner) instead (#10011). A `workflow_run` payload
+    # carries no labels, so that path checks inside the job. A push to main has
+    # no PR to evaluate.
+    #
+    # There used to be a `check_suite: [completed]` clause here, and a
+    # `check_suite` trigger above. Both are gone (#10009). `merge-guard.mjs`
+    # allows a merge on exactly two inputs -- `CI Gate` green on the PR's
+    # CURRENT head, and a `tier:*` label -- and each already has its own
+    # trigger: `workflow_run: [CI]` fires on every CI completion, dispatched
+    # runs included, and `pull_request_target` labeled/synchronize fires on
+    # every label and head change. A check suite belonging to any other
+    # workflow cannot move either input, so its evaluation could only repeat
+    # one already made. Replayed over 2026-12-10T08:16:34Z..19:17:32Z (193 runs
+    # of this workflow): 31 `check_suite` runs reached a runner, every one of
+    # them on a head SHA a `workflow_run` run had already evaluated, none
+    # enabled auto-merge, and each billed the one-minute minimum for 6-23s of
+    # work -- 67.5 billed min/day. `merge-queue.yml`'s cron is the slow
+    # backstop for anything none of the remaining triggers observes.
     if: >-
       (github.event_name == 'pull_request_target' &&
       contains(github.event.pull_request.labels.*.name, 'auto-merge')) ||
-      (github.event_name == 'check_suite' && github.event.check_suite.conclusion == 'success') ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event != 'push') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
@@ -67,7 +79,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.check_suite.head_sha || github.event.workflow_run.head_sha }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           INPUT_PR_NUMBER: ${{ inputs.pr_number }}
         run: |
           if [ "$EVENT_NAME" = "pull_request_target" ]; then

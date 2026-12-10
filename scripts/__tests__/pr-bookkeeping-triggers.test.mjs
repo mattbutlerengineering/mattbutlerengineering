@@ -17,9 +17,33 @@ describe("auto-merge.yml (Auto-Merge Policy)", () => {
     );
   });
 
-  it("keeps the check_suite re-evaluation path", () => {
-    expect(src).toMatch(/check_suite:\s*\n\s*types: \[completed\]/);
-    expect(src).toContain("github.event.check_suite.conclusion == 'success'");
+  // The `check_suite` trigger was a third copy of signals the other triggers
+  // already carry, and it is gone. `scripts/merge-guard.mjs` allows a merge on
+  // exactly two inputs — `CI Gate` green on the PR's CURRENT head, and a
+  // `tier:*` label — and each has its own trigger below: `workflow_run: [CI]`
+  // fires on every CI completion (dispatched runs included, which is why
+  // `CI Gate` also publishes a commit status, #4025), and
+  // `pull_request_target` `labeled`/`synchronize` fires on every label and
+  // head change. A check suite belonging to any other workflow cannot move
+  // either input, so its evaluation could only repeat one already made.
+  // Measured over 2026-12-10T08:16:34Z..19:17:32Z (193 `auto-merge.yml` runs):
+  // 31 `check_suite` runs reached a runner, every one of them on a head SHA a
+  // `workflow_run` run had already evaluated, none enabled auto-merge, and
+  // each billed the one-minute minimum for 6-23s of work — 67.5 billed
+  // min/day. `merge-queue.yml`'s cron is the slow backstop.
+  it("drops the check_suite trigger", () => {
+    expect(src).not.toMatch(/^\s*check_suite:/m);
+    expect(src).not.toContain("github.event.check_suite");
+  });
+
+  it("keeps a trigger for each input merge-guard reads", () => {
+    const doc = load(src);
+    const on = doc.on ?? doc[true];
+    expect(on.workflow_run).toEqual({ workflows: ["CI"], types: ["completed"] });
+    expect(on.pull_request_target.types).toEqual(
+      expect.arrayContaining(["labeled", "synchronize"])
+    );
+    expect(src).toContain("github.event.workflow_run.conclusion == 'success'");
   });
 });
 
