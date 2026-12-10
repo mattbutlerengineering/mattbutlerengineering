@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
+import { UNPROVEN_GATES, stubGate } from "./fixtures/gh-gate-stub.mjs";
 
 const CI = loadWorkflow("ci.yml");
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
@@ -36,7 +37,7 @@ const FILTER_STEP = getStep(getJob(CI, "prepare"), "Check for code changes");
  */
 
 /** Run the real filter step under bash in a throwaway git repo. */
-function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "" }) {
+function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "", ...gate }) {
   const sandbox = mkdtempSync(join(tmpdir(), "ci-push-rialto-"));
   const git = (...args) => execFileSync("git", args, { cwd: sandbox, encoding: "utf8" });
   git("init", "--quiet", "--initial-branch=main");
@@ -63,11 +64,13 @@ function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "" }) {
   const stepPath = join(sandbox, "step.sh");
   writeFileSync(stepPath, FILTER_STEP.run);
   const resolvedBefore = before === "HEAD~1" ? baseSha : before;
+  const gh = stubGate(sandbox, gate);
   const result = spawnSync("bash", ["-e", stepPath], {
     cwd: sandbox,
     encoding: "utf8",
     env: {
       ...process.env,
+      ...gh.env,
       EVENT_NAME: event,
       BASE_REF: baseRef,
       PUSH_BEFORE: resolvedBefore,
@@ -80,7 +83,13 @@ function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "" }) {
       .filter(Boolean)
       .map((line) => line.split("=", 2))
   );
-  return { outputs, status: result.status, stderr: result.stderr, stdout: result.stdout };
+  return {
+    outputs,
+    status: result.status,
+    stderr: result.stderr,
+    stdout: result.stdout,
+    ghCalls: gh.calls(),
+  };
 }
 
 describe("ci.yml scopes the rialto Storybook suite on a push to main", () => {
@@ -126,6 +135,32 @@ describe("ci.yml scopes the rialto Storybook suite on a push to main", () => {
     expect(outputs.has_code).toBe("true");
     expect(outputs.has_container_changes).toBe("true");
     expect(outputs.has_backend).toBe("true");
+  });
+});
+
+// A push that skips the suite still publishes a green `CI Gate`. Over a commit
+// whose suite failed, that reads as recovery (#11729).
+describe("the suite is skipped on a push only on top of a green CI Gate", () => {
+  const appPush = (options) => runFilter({ files: ["apps/hospitality/src/page.tsx"], ...options });
+
+  for (const [label, options] of UNPROVEN_GATES) {
+    it(`runs the suite when ${label}`, () => {
+      const { outputs, status } = appPush(options);
+      expect(status).toBe(0);
+      expect(outputs.has_rialto).toBe("true");
+      expect(outputs.has_code).toBe("true");
+    });
+  }
+
+  it("skips it when the previous gate is green", () => {
+    const { outputs, ghCalls } = appPush();
+    expect(outputs.has_rialto).toBe("false");
+    expect(ghCalls).toHaveLength(1);
+  });
+
+  it("does not look up a gate on a pull request", () => {
+    const { ghCalls } = appPush({ event: "pull_request", baseRef: "main" });
+    expect(ghCalls).toEqual([]);
   });
 });
 

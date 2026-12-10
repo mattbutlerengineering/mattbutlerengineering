@@ -94,7 +94,7 @@ jobs:
           # The tip `main` carried before this push, for the push scopes
           # below. Empty on every other event.
           PUSH_BEFORE: ${{ github.event.before }}
-          # Reads that tip's `CI Gate` check run on a docs-only push.
+          # Reads that tip's `CI Gate` check run before a push skips work.
           GH_TOKEN: ${{ github.token }}
         run: |
           # Fail closed: without pipefail a failing `git diff` is masked by
@@ -184,45 +184,47 @@ jobs:
             # comment says so).
             #
             # A green `CI Gate` on `main` is read as "this tree is healthy"
-            # (Deploy Services, the revert watchdog, baselines), so a docs-only
-            # push may skip only on top of a tree that already earned one. A
-            # red, pending, missing or unreadable gate on the before-SHA runs
-            # the full chain, rialto suite included.
-            HAS_CODE=true
-            UNPROVEN_BASE=false
+            # (Deploy Services, the revert watchdog, baselines), so a push may
+            # skip work only on top of a tree that already earned one. First
+            # find what the diff alone would skip, then ask for the gate once.
+            #
+            # `Storybook browser tests (rialto)` reads only RIALTO_PATHS: it
+            # runs rialto's own vitest browser project, publishes nothing,
+            # writes no baseline and feeds no cache, so a push changing none of
+            # them cannot change its verdict. That verdict may be a failure,
+            # which is why this skip needs the green gate too (#11729).
+            CODE_UNCHANGED=false
+            RIALTO_UNCHANGED=false
             if [ "$PUSH_RANGE_OK" = true ]; then
               if CODE_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${CODE_PATHSPEC[@]}"); then
                 if [ -z "$CODE_PUSHED" ]; then
-                  if PREVIOUS_GATE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PUSH_BEFORE/check-runs?check_name=CI%20Gate&filter=latest" \
-                    --jq '(.check_runs | length) > 0 and all(.check_runs[]; .conclusion == "success")') &&
-                    [ "$PREVIOUS_GATE" = "true" ]; then
-                    HAS_CODE=false
-                  else
-                    UNPROVEN_BASE=true
-                    echo "::notice::No successful CI Gate on $PUSH_BEFORE; running the full chain for a docs-only push"
-                  fi
+                  CODE_UNCHANGED=true
                 fi
+              fi
+              if RIALTO_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${RIALTO_PATHS[@]}"); then
+                if [ -z "$RIALTO_PUSHED" ]; then
+                  RIALTO_UNCHANGED=true
+                fi
+              fi
+            fi
+            HAS_CODE=true
+            HAS_RIALTO=true
+            if [ "$CODE_UNCHANGED" = true ] || [ "$RIALTO_UNCHANGED" = true ]; then
+              # A red, pending, missing or unreadable gate skips nothing.
+              if PREVIOUS_GATE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PUSH_BEFORE/check-runs?check_name=CI%20Gate&filter=latest" \
+                --jq '(.check_runs | length) > 0 and all(.check_runs[]; .conclusion == "success")') &&
+                [ "$PREVIOUS_GATE" = "true" ]; then
+                if [ "$CODE_UNCHANGED" = true ]; then
+                  HAS_CODE=false
+                fi
+                if [ "$RIALTO_UNCHANGED" = true ]; then
+                  HAS_RIALTO=false
+                fi
+              else
+                echo "::notice::No successful CI Gate on $PUSH_BEFORE; skipping nothing"
               fi
             fi
             echo "has_code=$HAS_CODE" >> "$GITHUB_OUTPUT"
-            # `Storybook browser tests (rialto)` ran on EVERY push to main,
-            # and 84.6% of pushes (126 of the 149 newest readable) touch
-            # nothing it reads, at 2.02 billed min each: a replay of those
-            # runs prices the skip at ~153 billed min/day (#10009). The
-            # gate is a pure function of the tree — it runs rialto's own
-            # vitest browser project, publishes nothing, writes no baseline
-            # and feeds no cache — so a push changing none of RIALTO_PATHS
-            # cannot change its verdict.
-            #
-            # Fails OPEN on the same shared range check as has_code above.
-            HAS_RIALTO=true
-            if [ "$PUSH_RANGE_OK" = true ] && [ "$UNPROVEN_BASE" = false ]; then
-              if RIALTO_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${RIALTO_PATHS[@]}"); then
-                if [ -z "$RIALTO_PUSHED" ]; then
-                  HAS_RIALTO=false
-                fi
-              fi
-            fi
             echo "has_rialto=$HAS_RIALTO" >> "$GITHUB_OUTPUT"
             exit 0
           fi
