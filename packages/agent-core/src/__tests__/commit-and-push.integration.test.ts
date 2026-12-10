@@ -54,7 +54,7 @@ describe("commitAndPush with real git", () => {
     git(work, "add", "-A");
     git(work, "commit", "-m", "agent commit");
 
-    await commitAndPush(work, "fix: address PR feedback");
+    await commitAndPush(work, BRANCH, "fix: address PR feedback");
 
     expect(remoteHead()).toBe(git(work, "rev-parse", "HEAD"));
     expect(git(remote, "log", "-1", "--format=%s", BRANCH)).toBe("agent commit");
@@ -63,7 +63,7 @@ describe("commitAndPush with real git", () => {
   it("commits and pushes changes the agent left uncommitted", async () => {
     edit("uncommitted");
 
-    await commitAndPush(work, "fix: address PR feedback");
+    await commitAndPush(work, BRANCH, "fix: address PR feedback");
 
     expect(git(remote, "log", "-1", "--format=%s", BRANCH)).toBe("fix: address PR feedback");
   });
@@ -78,7 +78,7 @@ describe("commitAndPush with real git", () => {
     git(work, "fetch");
     const before = remoteHead();
 
-    await expect(commitAndPush(work, "fix: nothing")).resolves.toBeUndefined();
+    await expect(commitAndPush(work, BRANCH, "fix: nothing")).resolves.toBeUndefined();
 
     expect(remoteHead()).toBe(before);
   });
@@ -86,8 +86,28 @@ describe("commitAndPush with real git", () => {
   it("pushes a branch that has never been pushed", async () => {
     git(work, "push", "origin", "--delete", BRANCH);
 
-    await commitAndPush(work, "fix: nothing");
+    await commitAndPush(work, BRANCH, "fix: nothing");
 
     expect(remoteHead()).toBe(git(work, "rev-parse", "HEAD"));
+  });
+
+  it.each([
+    ["another branch", ["checkout", "-b", "elsewhere"]],
+    ["a detached HEAD", ["checkout", "--detach"]],
+  ])("refuses to commit or push from %s", async (_, checkout) => {
+    git(work, ...checkout);
+    edit("agent-fix");
+    git(work, "add", "-A");
+    git(work, "commit", "-m", "agent commit");
+    edit("uncommitted");
+    const head = git(work, "rev-parse", "HEAD");
+    const refsBefore = git(remote, "for-each-ref");
+
+    await expect(commitAndPush(work, BRANCH, "fix: address PR feedback")).rejects.toThrow(
+      `expected branch "${BRANCH}"`
+    );
+
+    expect(git(remote, "for-each-ref")).toBe(refsBefore);
+    expect(git(work, "rev-parse", "HEAD")).toBe(head);
   });
 });

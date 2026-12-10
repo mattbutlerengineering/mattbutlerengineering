@@ -369,9 +369,9 @@ describe("commitAndPush", () => {
     // commitChanges: add -A, status --porcelain (dirty), commit, rev-parse HEAD;
     // then commitAndPush resolves the current branch (rev-parse --abbrev-ref), counts
     // the commits ahead of the remote branch (rev-list), and pushes.
-    setupExecFileMock(["", "M src/index.ts", "", "abc123", "agent/fix-bug-abc123", "1", ""]);
+    setupExecFileMock(["agent/fix-bug-abc123", "", "M src/index.ts", "", "abc123", "1", ""]);
 
-    await commitAndPush("/worktree", "fix: address feedback");
+    await commitAndPush("/worktree", "agent/fix-bug-abc123", "fix: address feedback");
 
     const gitCalls = vi.mocked(execFile).mock.calls.filter((call) => call[0] === "git");
     const pushCall = gitCalls.find((call) => (call[1] as string[]).includes("push"));
@@ -380,9 +380,9 @@ describe("commitAndPush", () => {
   });
 
   it("commits with the hooked form (no --no-verify)", async () => {
-    setupExecFileMock(["", "M src/index.ts", "", "abc123", "agent/fix-bug-abc123", ""]);
+    setupExecFileMock(["agent/fix-bug-abc123", "", "M src/index.ts", "", "abc123", "1", ""]);
 
-    await commitAndPush("/worktree", "fix: address feedback");
+    await commitAndPush("/worktree", "agent/fix-bug-abc123", "fix: address feedback");
 
     const commitCall = vi
       .mocked(execFile)
@@ -392,27 +392,26 @@ describe("commitAndPush", () => {
 
   it("does not push when there is nothing to commit and HEAD is not ahead", async () => {
     // add -A, status --porcelain (clean), rev-parse --abbrev-ref, rev-list → 0.
-    setupExecFileMock(["", "", "agent/fix-bug-abc123", "0"]);
+    setupExecFileMock(["agent/fix-bug-abc123", "", "", "0"]);
 
-    await commitAndPush("/worktree", "fix: nothing");
+    await commitAndPush("/worktree", "agent/fix-bug-abc123", "fix: nothing");
 
     const gitCalls = vi.mocked(execFile).mock.calls.filter((call) => call[0] === "git");
     const pushCall = gitCalls.find((call) => (call[1] as string[]).includes("push"));
     expect(pushCall).toBeUndefined();
   });
 
-  it("validates the resolved HEAD branch before pushing (defence-in-depth)", async () => {
-    // commitChanges succeeds (changes exist); the branch resolved from HEAD is
-    // passed through pushBranch's validateGitRef, which rejects a malformed ref.
-    setupExecFileMock(["", "M src/index.ts", "", "abc123", "--upload-pack=evil"]);
-
-    await expect(commitAndPush("/worktree", "msg")).rejects.toThrow("Invalid branchName");
+  it("rejects a malformed branch name before any subprocess (defence-in-depth)", async () => {
+    await expect(commitAndPush("/worktree", "--upload-pack=evil", "msg")).rejects.toThrow(
+      "Invalid branchName"
+    );
+    expect(execFile).not.toHaveBeenCalled();
   });
 
   it("rejects a worktree path with shell metacharacters before any subprocess", async () => {
-    await expect(commitAndPush("/worktree$(whoami)", "msg")).rejects.toThrow(
-      "Invalid worktreePath"
-    );
+    await expect(
+      commitAndPush("/worktree$(whoami)", "agent/fix-bug-abc123", "msg")
+    ).rejects.toThrow("Invalid worktreePath");
     expect(execFile).not.toHaveBeenCalled();
   });
 });

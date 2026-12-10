@@ -143,6 +143,7 @@ describe("runFeedbackLoop", () => {
     expect(vi.mocked(deps.worktreeManager.commitAndPush)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(deps.worktreeManager.commitAndPush)).toHaveBeenCalledWith(
       BASE_PARAMS.repoPath,
+      BASE_PARAMS.branchName,
       expect.stringContaining("address PR feedback")
     );
   });
@@ -179,6 +180,7 @@ describe("runFeedbackLoop", () => {
     );
     expect(vi.mocked(deps.worktreeManager.commitAndPush)).toHaveBeenCalledWith(
       BASE_PARAMS.repoPath,
+      BASE_PARAMS.branchName,
       expect.stringContaining("address PR feedback")
     );
     // The port's getRepoOwner is no longer the loop's identity source.

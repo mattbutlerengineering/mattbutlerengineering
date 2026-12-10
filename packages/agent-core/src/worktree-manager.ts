@@ -220,15 +220,26 @@ async function isAheadOfRemote(worktreePath: string, branchName: string): Promis
 
 /**
  * Feedback-loop commit path: commit anything left in the tree, then push the
- * branch the worktree is currently on (resolved from `HEAD`). The agent may
- * have committed its own work but cannot push (the tool guard denies it), so a
- * clean tree still pushes when HEAD is ahead of the remote branch. Delegates to
- * the validated `commitChanges` and `pushBranch`, which guard the path and ref
- * against argument injection.
+ * PR's branch. The agent may have committed its own work but cannot push (the
+ * tool guard denies it), so a clean tree still pushes when HEAD is ahead of the
+ * remote branch. The agent chooses what is checked out, so anything other than
+ * `branchName` is refused before committing: no other branch is ever pushed.
  */
-export async function commitAndPush(worktreePath: string, message: string): Promise<void> {
+export async function commitAndPush(
+  worktreePath: string,
+  branchName: string,
+  message: string
+): Promise<void> {
+  validatePath(worktreePath, "worktreePath");
+  validateGitRef(branchName, "branchName");
+
+  const checkedOut = await git(["rev-parse", "--abbrev-ref", "HEAD"], worktreePath);
+  if (checkedOut !== branchName) {
+    throw new Error(
+      `Refusing to commit and push: expected branch "${branchName}", found "${checkedOut}"`
+    );
+  }
   await commitChanges(worktreePath, message);
-  const branchName = await git(["rev-parse", "--abbrev-ref", "HEAD"], worktreePath);
   if (!(await isAheadOfRemote(worktreePath, branchName))) {
     return;
   }

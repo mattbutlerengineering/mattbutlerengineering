@@ -140,6 +140,7 @@ export async function runFeedbackLoop(
     // Commit and push the fixes via the validated worktree-manager seam.
     await deps.worktreeManager.commitAndPush(
       config.repoPath,
+      config.branchName,
       `fix: address PR feedback (attempt ${attempt + 1})`
     );
 

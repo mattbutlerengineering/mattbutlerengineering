@@ -58,7 +58,7 @@ export interface WorktreeManagerDeps {
     options?: { readonly noVerify?: boolean }
   ): Promise<string>;
   pushBranch(worktreePath: string, branchName: string): Promise<void>;
-  commitAndPush(worktreePath: string, message: string): Promise<void>;
+  commitAndPush(worktreePath: string, branchName: string, message: string): Promise<void>;
   resolveRepoIdentity(worktreePath: string): Promise<RepoIdentity>;
   removeWorktree(repoPath: string, worktreePath: string): Promise<void>;
 }
