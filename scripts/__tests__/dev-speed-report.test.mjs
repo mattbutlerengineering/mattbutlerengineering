@@ -13,6 +13,7 @@ import {
   verdictListing,
   CI_WORKFLOW,
   DEFAULT_EVENT,
+  RUN_PROJECTION,
   renderMarkdown,
 } from "../dev-speed-report.mjs";
 import { selectGateSample } from "../collect-sdlc-speed.mjs";
@@ -300,12 +301,79 @@ describe("verdictRows", () => {
   });
 
   it("returns null rows when no run after the merge has the job", () => {
-    expect(verdictRows([runA], { since: at(60), job: "Test", control: "Lint" })).toEqual({
+    expect(verdictRows([runA], { since: at(60), job: "Test", control: "Lint" })).toMatchObject({
       since: at(60),
       events: [],
       runs: 0,
       target: null,
       control: null,
+    });
+  });
+
+  // THE TRAP THIS CLOSES, from the real repo: `--job "Deploy Preview"` read
+  // `runs: 0` for FIVE consecutive fires and three of them recorded it as
+  // "the job genuinely is not executing, which IS the narrowing working".
+  // The job is a matrix job named `Deploy Preview (hospitality, @mbe/...)`,
+  // so the name never matched and the window was never empty. A `runs: 0`
+  // that cannot say WHICH of the three causes produced it is how a working
+  // change gets scored, and nearly reverted, on no evidence at all.
+  describe("tells the three causes of runs: 0 apart", () => {
+    const matrixRun = {
+      run: { id: 11, created_at: at(120), event: "pull_request" },
+      jobs: [
+        job("Deploy Preview (hospitality, @mbe/hospitality)", 120, 120, 122),
+        job("Deploy Preview (marketing, @mbe/marketing)", 120, 120, 121),
+        job("Detect Changed Apps", 120, 120, 121),
+      ],
+    };
+
+    it("names the jobs that DID run when the target name is absent", () => {
+      const v = verdictRows([matrixRun], { since: at(60), job: "Deploy Preview" });
+      expect(v.runs).toBe(0);
+      expect(v.target).toBeNull();
+      expect(v.availableJobs).toEqual([
+        "Deploy Preview (hospitality, @mbe/hospitality)",
+        "Deploy Preview (marketing, @mbe/marketing)",
+        "Detect Changed Apps",
+      ]);
+      expect(v.note).toMatch(/no job named "Deploy Preview"/);
+      expect(v.note).toMatch(/availableJobs/);
+    });
+
+    it("says the listing was empty when no run reached the window", () => {
+      const v = verdictRows([runA], { since: at(600), job: "Test" });
+      expect(v.runs).toBe(0);
+      expect(v.note).toMatch(/no runs/i);
+      // Nothing ran, so there is no job list to offer.
+      expect(v.availableJobs).toEqual([]);
+    });
+
+    it("says every job was skipped when runs exist but none executed", () => {
+      const allSkipped = {
+        run: { id: 12, created_at: at(120), event: "pull_request" },
+        jobs: [job("Deploy Preview", 120, null, null, { conclusion: "skipped" })],
+      };
+      const v = verdictRows([allSkipped], { since: at(60), job: "Deploy Preview" });
+      expect(v.runs).toBe(0);
+      expect(v.note).toMatch(/1 run/);
+      expect(v.note).toMatch(/no job in them executed/);
+    });
+
+    it("diagnoses an absent CONTROL too, since it reads the same as a control that never ran", () => {
+      const v = verdictRows([matrixRun], {
+        since: at(60),
+        job: "Deploy Preview (hospitality, @mbe/hospitality)",
+        control: "Deploy Preview",
+      });
+      expect(v.target).not.toBeNull();
+      expect(v.control).toBeNull();
+      expect(v.note).toMatch(/no job named "Deploy Preview"/);
+    });
+
+    it("adds no note or job list when both rows resolved", () => {
+      const v = verdictRows([runA], { since: at(-1), job: "Test", control: "Lint" });
+      expect(v.note).toBeUndefined();
+      expect(v.availableJobs).toBeUndefined();
     });
   });
 
@@ -416,8 +484,19 @@ describe("dev-speed-report CLI: --workflow requires --since", () => {
     expect(r.stderr).toContain("--workflow needs --since");
   });
 
-  it("rejects --event without --since for the same reason", () => {
-    expect(runCli(["--event", "any"]).stderr).toContain("--workflow needs --since");
+  // Naming a flag the operator never passed sends them to the wrong line of
+  // their own command.
+  it("names --event, not --workflow, when --event is the flag that was passed", () => {
+    const r = runCli(["--event", "any"]);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("--event needs --since");
+    expect(r.stderr).not.toContain("--workflow needs --since");
+  });
+
+  it("names both when both were passed", () => {
+    expect(runCli(["--workflow", "e2e.yml", "--event", "any"]).stderr).toContain(
+      "--workflow, --event needs --since"
+    );
   });
 
   // A value-less flag would fall back to ci.yml / pull_request and print
@@ -437,6 +516,17 @@ describe("dev-speed-report CLI: --workflow requires --since", () => {
   // The accepted combination is covered offline by the `verdictListing` unit
   // tests above: asserting it through the CLI would make a real `gh` call and
   // cost ~29s of CI on every run, which this routine exists to avoid.
+});
+
+// `events` was silently always `[]` until `event` was added to this projection,
+// and reverting that one token leaves every other test green — the exact class
+// of invisible regression the `events` field exists to prevent.
+describe("RUN_PROJECTION", () => {
+  it("projects every run field the verdict and sampler read", () => {
+    for (const field of ["id", "conclusion", "run_attempt", "created_at", "event"]) {
+      expect(RUN_PROJECTION).toContain(field);
+    }
+  });
 });
 
 describe("verdictSample", () => {

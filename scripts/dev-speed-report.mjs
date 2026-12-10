@@ -425,12 +425,51 @@ export function verdictRows(runs, { since, job, control }) {
   const scope = (row) => (row && !gateRan ? { ...row, criticalShare: null } : (row ?? null));
   const rows = summarizeJobs(after);
   const target = scope(rows.find((r) => r.name === job));
+  const resolved = scope(rows.find((r) => r.name === control));
+  const missing = [job, control].filter((name) => name && !rows.some((r) => r.name === name));
   return {
     since,
     events: [...new Set(after.map(({ run }) => run?.event).filter(Boolean))].sort(),
     runs: target?.n ?? 0,
     target,
-    control: scope(rows.find((r) => r.name === control)),
+    control: resolved,
+    ...(missing.length ? diagnose(after, rows, missing) : {}),
+  };
+}
+
+/**
+ * Why a requested job row came back null — the three causes of `runs: 0`,
+ * which the number alone cannot tell apart.
+ *
+ * On the real repo `--job "Deploy Preview"` read `runs: 0` for FIVE
+ * consecutive fires of this routine, and the ledger recorded it as "the job
+ * genuinely is not executing, which IS the narrowing working". It was none of
+ * that: `preview-deploy.yml` runs a MATRIX, so the job is named
+ * `Deploy Preview (hospitality, @mbe/hospitality)` and the bare name matched
+ * nothing. A change that had in fact worked was carried as unscoreable, and a
+ * `runs: 0` read as "the job never ran" is one step from reverting it.
+ *
+ * `availableJobs` is the fix an operator can act on: the names that DID run,
+ * to copy into `--job`.
+ */
+function diagnose(after, rows, missing) {
+  const named = missing.map((name) => `"${name}"`).join(" or ");
+  const availableJobs = [...new Set(rows.map((r) => r.name))].sort();
+  if (!after.length) {
+    return {
+      availableJobs,
+      note: `no runs in this listing were created at or after since, so no job named ${named} could be read — widen the window, or check --workflow and --event (an --event the workflow never fires empties the listing)`,
+    };
+  }
+  if (!availableJobs.length) {
+    return {
+      availableJobs,
+      note: `${after.length} run(s) in the window, but no job in them executed (every job skipped or cancelled), so no job named ${named} could be read`,
+    };
+  }
+  return {
+    availableJobs,
+    note: `${after.length} run(s) in the window executed jobs, but no job named ${named} is among them — a matrix job is named "<job> (<matrix values>)", so copy the exact name from availableJobs`,
   };
 }
 
@@ -558,13 +597,19 @@ const JOB_JQ =
   "[.jobs[] | {name,conclusion,created_at,started_at,completed_at,steps:[.steps[]? | {name,conclusion}]}]";
 const fetchJobs = (id) =>
   JSON.parse(gh(["api", `${REPO}/actions/runs/${id}/jobs?per_page=100`, "--jq", JOB_JQ]));
+/**
+ * The run fields every listing projects. Exported because it is pinned: `event`
+ * feeds the verdict's `events` field, which exists so a pooled run population
+ * can never be invisible to whoever reads the verdict — and `events` was
+ * silently always `[]` until that one token was added here. Dropping it again
+ * leaves every other test green, which is the regression this constant pins.
+ */
+export const RUN_PROJECTION = ".workflow_runs[] | {id,conclusion,run_attempt,created_at,event}";
+
 const fetchRuns = (workflow, query) =>
-  ghPaged(
-    `${REPO}/actions/workflows/${workflow}/runs?${query}`,
-    // `event` feeds the verdict's `events` field, which exists so a pooled
-    // run population can never be invisible to whoever reads the verdict.
-    ".workflow_runs[] | {id,conclusion,run_attempt,created_at,event}"
-  ).map((l) => JSON.parse(l));
+  ghPaged(`${REPO}/actions/workflows/${workflow}/runs?${query}`, RUN_PROJECTION).map((l) =>
+    JSON.parse(l)
+  );
 
 const flag = (argv, name, fallback) => {
   const i = argv.indexOf(name);
@@ -592,9 +637,16 @@ function main(argv) {
   }
   const workflow = flag(argv, "--workflow", CI_WORKFLOW);
   const event = flag(argv, "--event", DEFAULT_EVENT);
-  if ((workflow !== CI_WORKFLOW || event !== DEFAULT_EVENT) && !since) {
+  // Name the flag the operator actually passed: a message naming `--workflow`
+  // when only `--event` was given sends them to the wrong line of their own
+  // command.
+  const needSince = [
+    workflow !== CI_WORKFLOW ? "--workflow" : null,
+    event !== DEFAULT_EVENT ? "--event" : null,
+  ].filter(Boolean);
+  if (needSince.length && !since) {
     throw new Error(
-      "dev-speed-report: --workflow needs --since; the main report's wall, billed, backlog and deploy statistics are defined over ci.yml PR runs only"
+      `dev-speed-report: ${needSince.join(", ")} needs --since; the main report's wall, billed, backlog and deploy statistics are defined over ci.yml PR runs only`
     );
   }
   const listing = verdictListing(workflow, day, event);
