@@ -118,6 +118,9 @@ export const METRICS = {
   // One row per route template, rewritten in place by scripts/ui-quality/ledger.mjs
   // (identity from source, audit state from the routine). `-merge` in
   // .gitattributes, not union: a union merge of a rewritten file duplicates rows.
+  // One row per scheduled Search Console collection (#11724); skipped while
+  // GSC_SERVICE_ACCOUNT_JSON is unset.
+  "search-console": { file: "search-console.jsonl", format: "jsonl", durable: true },
   "ui-quality-ledger": { file: "ui-quality-ledger.jsonl", format: "jsonl", durable: true },
   // One row per ui-quality routine fire, appended by `ledger.mjs record`; the
   // first row anchors coverage.mjs's 30-day clock. Union merge via the glob.

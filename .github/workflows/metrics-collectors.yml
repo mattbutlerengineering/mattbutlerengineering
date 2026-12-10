@@ -191,6 +191,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/collect-ai-issue-feedback.mjs
 
+      # Skips (exit 0, writes nothing) until the Owner sets the secret (#11321).
+      - name: Collect Search Console performance
+        env:
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/collect-search-console.mjs
+
       # The self-check (#5529). Runs against the working tree right after
       # collection, so its verdict describes THIS run's output rather than
       # whatever was last merged.
