@@ -225,8 +225,10 @@ says to file an issue instead of fixing, or that caps the fixes per fire.
   with ` (<routine name> held)`. That keeps it out of the routine's open-PR
   limit. Open none while 3 of them are open.
 - A security problem you can fix gets a `needs-review` pull request and no
-  issue. No pull request limit applies to it, so never file it as `ready`. For one you cannot fix, follow the routine's own security rule and
-  leave out exploit detail.
+  issue. No pull request limit applies to it, so never file it as `ready`.
+  Leave exploit detail out of that pull request's title and body.
+  For one you cannot fix, follow the routine's own security rule and leave out
+  exploit detail.
 - Label an issue you are fixing `in-progress`, never `ready`, so no other
   routine takes it. Move it to `has-pr` when the pull request opens. If you
   abandon the fix, remove `in-progress` and label it `ready`.

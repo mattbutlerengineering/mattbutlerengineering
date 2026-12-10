@@ -76,6 +76,7 @@ describe("fix protocol (#9947)", () => {
     expect(section[1]).toMatch(/at most 2 separate pull requests per fire/);
     expect(section[1]).toMatch(/For one you cannot fix/);
     expect(section[1]).toMatch(/No pull request limit applies to it/);
+    expect(section[1]).toMatch(/title\s+and\s+body/);
     expect(section[1]).toContain("(<routine name> held)");
     expect(section[1]).toMatch(/reached a pull request limit/);
     expect(section[1]).toContain("`has-pr`");
