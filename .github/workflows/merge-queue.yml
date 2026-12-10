@@ -16,6 +16,9 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # merge-guard reads the `CI Gate` check run and commit status.
+  checks: read
+  statuses: read
 
 jobs:
   auto-merge:
@@ -32,6 +35,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
         with:
           persist-credentials: false
+
+      # merge-guard classifies an unreviewed agent diff from TypeScript source
+      # (nothing is installed here), which needs the repo's Node.
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
 
       # Note: Do NOT add `gh auth login --with-token` here. The gh CLI
       # auto-picks GITHUB_TOKEN from env and exits 1 when --with-token
@@ -76,8 +86,15 @@ jobs:
             REASON=$(echo "$RESULT" | jq -r '.reason')
 
             if [ "$ACTION" = "enable" ]; then
+              # #11658: CI Gate green, tier label and (agent PRs) a review
+              # verdict, or no auto-merge. A refusal is retried by the cron.
+              SHA=$(gh pr view "$pr" --json headRefOid -q .headRefOid)
+              if ! node scripts/merge-guard.mjs check --pr "$pr" --sha "$SHA"; then
+                echo "Skipping #$pr: merge-guard refused"
+                continue
+              fi
               echo "Enabling auto-merge for PR #$pr (squash merge): $REASON"
-              gh pr merge "$pr" --auto --squash || echo "Skipping #$pr: Auto-merge could not be enabled."
+              gh pr merge "$pr" --auto --squash --match-head-commit "$SHA" || echo "Skipping #$pr: Auto-merge could not be enabled."
             elif [ "$ACTION" = "disable" ]; then
               echo "Disabling stale auto-merge for PR #$pr: $REASON"
               gh pr merge "$pr" --disable-auto
