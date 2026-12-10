@@ -1,4 +1,5 @@
 /// <reference types="@fastify/rate-limit" />
+import { trace } from "@opentelemetry/api";
 import type { FastifyRequest, FastifyPluginAsync, preHandlerAsyncHookHandler } from "fastify";
 import { requireAuth } from "@mbe/auth/fastify";
 import { createProblemDetails } from "@mbe/types";
@@ -18,6 +19,7 @@ import { createSanitizedStream } from "@mbe/agent-core";
 import { logGenRequestSize } from "./gen-request-size.js";
 import { createGenRunner, genRunnerSystemPrompt, GEN_WRITE_TOOLS } from "./gen-runner.js";
 import { conversationIdFromBody, venueIdOf, withGenRunSpan } from "./gen-telemetry.js";
+import { createTurnScorer } from "./gen-turn-scores.js";
 import {
   genCostMicroUsd,
   getGenDailyCeilingUsd,
@@ -561,29 +563,40 @@ export function createGenRoute<TSchema extends z.ZodType>(
               },
               async () => {
                 let emittedEvent = false;
+                const scorer = createTurnScorer();
                 const trackEvent: (event: GenStreamEvent) => Promise<void> = async (event) => {
                   emittedEvent = true;
+                  scorer.observe(event);
                   await onEvent(event);
                 };
-                activeProvider = GEN_PROVIDER;
+                const traceId = trace.getActiveSpan()?.spanContext().traceId;
                 try {
-                  await primaryRunner.run(inputMessages, inputTools, trackEvent, signal);
-                } catch (err) {
-                  if (!fallbackRunner || emittedEvent || signal?.aborted) throw err;
-                  if (!usageReported) {
-                    // The failed primary may have consumed tokens without an onFinish callback.
-                    const failedCost = failedGenCostMicroUsd(GEN_PROVIDER);
-                    config.onRunCost?.(request, failedCost);
-                    await trackGenSpend(failedCost, request.log);
+                  activeProvider = GEN_PROVIDER;
+                  try {
+                    await primaryRunner.run(inputMessages, inputTools, trackEvent, signal);
+                  } catch (err) {
+                    if (!fallbackRunner || emittedEvent || signal?.aborted) throw err;
+                    if (!usageReported) {
+                      // The failed primary may have consumed tokens without an onFinish callback.
+                      const failedCost = failedGenCostMicroUsd(GEN_PROVIDER);
+                      config.onRunCost?.(request, failedCost);
+                      await trackGenSpend(failedCost, request.log);
+                    }
+                    activeProvider = fallbackProvider!;
+                    scorer.markFallback();
+                    // A primary onFinish without output must not suppress charging the fallback attempt.
+                    usageReported = false;
+                    request.log.warn(
+                      { err, primaryProvider: GEN_PROVIDER, fallbackProvider },
+                      "gen primary failed before first event; trying fallback"
+                    );
+                    await fallbackRunner.run(inputMessages, inputTools, trackEvent, signal);
                   }
-                  activeProvider = fallbackProvider!;
-                  // A primary onFinish without output must not suppress charging the fallback attempt.
-                  usageReported = false;
-                  request.log.warn(
-                    { err, primaryProvider: GEN_PROVIDER, fallbackProvider },
-                    "gen primary failed before first event; trying fallback"
+                } finally {
+                  await scorer.flush(
+                    traceId && !/^0+$/.test(traceId) ? traceId : undefined,
+                    request.log
                   );
-                  await fallbackRunner.run(inputMessages, inputTools, trackEvent, signal);
                 }
               }
             );
