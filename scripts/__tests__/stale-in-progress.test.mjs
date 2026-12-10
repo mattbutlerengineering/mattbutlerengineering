@@ -1,0 +1,103 @@
+import { describe, it, expect, vi } from "vitest";
+import { closesIssue, decideStaleInProgress, runStaleInProgress } from "../stale-in-progress.mjs";
+
+const NOW = Date.parse("2026-12-10T12:00:00Z");
+const H = 3_600_000;
+const STALE_MS = 2 * H;
+const at = (msAgo) => new Date(NOW - msAgo).toISOString();
+
+const issue = (o = {}) => ({
+  number: 7,
+  title: "t",
+  updatedAt: at(5 * H),
+  labels: [{ name: "in-progress" }],
+  ...o,
+});
+const pr = (o = {}) => ({ number: 70, body: "Closes #7", updatedAt: at(10 * H), ...o });
+
+describe("closesIssue", () => {
+  it("matches closing keywords", () => {
+    for (const k of ["Closes", "closes", "Fixes", "resolved", "Close"]) {
+      expect(closesIssue(`${k} #7`, 7)).toBe(true);
+    }
+  });
+  it("ignores bare mentions and other numbers", () => {
+    expect(closesIssue("see #7", 7)).toBe(false);
+    expect(closesIssue("Closes #77", 7)).toBe(false);
+    expect(closesIssue(null, 7)).toBe(false);
+  });
+});
+
+describe("decideStaleInProgress", () => {
+  const d = (i, prs) => decideStaleInProgress({ issue: i, prs, now: NOW, staleMs: STALE_MS });
+
+  it("recently updated issue is left alone", () => {
+    expect(d(issue({ updatedAt: at(H) }), [])).toEqual({ action: "skip", reason: "active" });
+  });
+  it("old open closing PR -> has-pr, never ready", () => {
+    expect(d(issue(), [pr()]).action).toBe("has-pr");
+  });
+  it("PR that only mentions the issue does not count", () => {
+    expect(d(issue(), [pr({ body: "related to #7" })]).action).toBe("ready");
+  });
+  it("tracking issue is never moved to ready", () => {
+    expect(d(issue({ labels: [{ name: "in-progress" }, { name: "tracking" }] }), []).action).toBe(
+      "skip"
+    );
+  });
+  it("no PR and stale -> ready", () => {
+    expect(d(issue(), []).action).toBe("ready");
+  });
+  it("failed PR lookup (null) leaves labels unchanged", () => {
+    expect(d(issue(), null).action).toBe("skip");
+  });
+});
+
+describe("runStaleInProgress", () => {
+  it("applies decisions through injected callbacks", async () => {
+    const toReady = vi.fn();
+    const toHasPr = vi.fn();
+    const res = await runStaleInProgress({
+      issues: [issue({ number: 1 }), issue({ number: 2 })],
+      listOpenPrs: async () => [pr({ body: "Fixes #2" })],
+      toReady,
+      toHasPr,
+      now: NOW,
+      staleMs: STALE_MS,
+      dryRun: false,
+    });
+    expect(toReady).toHaveBeenCalledWith(1);
+    expect(toHasPr).toHaveBeenCalledWith(2);
+    expect(res).toEqual({ ready: 1, hasPr: 1 });
+  });
+  it("PR lookup throwing changes nothing", async () => {
+    const toReady = vi.fn();
+    const toHasPr = vi.fn();
+    await runStaleInProgress({
+      issues: [issue()],
+      listOpenPrs: async () => {
+        throw new Error("boom");
+      },
+      toReady,
+      toHasPr,
+      now: NOW,
+      staleMs: STALE_MS,
+      dryRun: false,
+    });
+    expect(toReady).not.toHaveBeenCalled();
+    expect(toHasPr).not.toHaveBeenCalled();
+  });
+  it("dry run changes nothing", async () => {
+    const toReady = vi.fn();
+    await runStaleInProgress({
+      issues: [issue()],
+      listOpenPrs: async () => [],
+      toReady,
+      toHasPr: vi.fn(),
+      now: NOW,
+      staleMs: STALE_MS,
+      dryRun: true,
+    });
+    expect(toReady).not.toHaveBeenCalled();
+  });
+});

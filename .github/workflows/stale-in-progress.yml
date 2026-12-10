@@ -40,6 +40,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
       DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
       STALE_HOURS: ${{ github.event.inputs.stale_hours || '2' }}
 
@@ -60,98 +61,4 @@ jobs:
         run: pnpm build --filter @mbe/cli...
 
       - name: Find and remediate stale in-progress issues
-        run: |
-          node - <<'NODE'
-          const { execSync } = require('node:child_process');
-
-          const DRY_RUN = process.env.DRY_RUN === 'true';
-          const REPO = process.env.GITHUB_REPOSITORY;
-          const STALE_HOURS = parseFloat(process.env.STALE_HOURS || '2');
-          const STALE_MS = STALE_HOURS * 60 * 60 * 1000;
-          const now = Date.now();
-
-          if (DRY_RUN) console.log('[DRY RUN] Labels will not be changed.\n');
-
-          // Fetch all open issues currently labeled in-progress.
-          const issues = JSON.parse(
-            execSync(
-              `gh issue list --repo ${REPO} --label in-progress --state open --limit 100 --json number,title,updatedAt`,
-              { encoding: 'utf8' }
-            )
-          );
-
-          console.log(`Scanning ${issues.length} in-progress issue(s) (stale threshold: ${STALE_HOURS}h)\n`);
-
-          let staleCount = 0;
-
-          for (const issue of issues) {
-            const { number, title, updatedAt } = issue;
-            const ageMs = now - new Date(updatedAt).getTime();
-            const ageH = (ageMs / 3_600_000).toFixed(1);
-
-            // Not stale yet — move on.
-            if (ageMs < STALE_MS) {
-              console.log(`  #${number} "${title}" — active (${ageH}h old)`);
-              continue;
-            }
-
-            // Check whether any open PR referencing this issue has recent activity.
-            // gh pr list --search uses GitHub's issue/PR search syntax.
-            let recentPR = null;
-            try {
-              const prs = JSON.parse(
-                execSync(
-                  `gh pr list --repo ${REPO} --state open --search "#${number}" --limit 10 --json number,title,updatedAt`,
-                  { encoding: 'utf8' }
-                )
-              );
-              recentPR = prs.find(
-                pr => now - new Date(pr.updatedAt).getTime() < STALE_MS
-              );
-            } catch {
-              // Transient search failure — treat as no PR found.
-            }
-
-            if (recentPR) {
-              console.log(
-                `  #${number} "${title}" — active PR #${recentPR.number} updated recently (skipping)`
-              );
-              continue;
-            }
-
-            // Stale: no issue update and no open PR activity within the threshold.
-            console.log(`  #${number} "${title}" — STALE (${ageH}h old, no recent PR activity)`);
-            staleCount++;
-
-            if (DRY_RUN) continue;
-
-            // Transition: in-progress → ready (re-queue for retry), via the
-            // single canonical edge in @mbe/gh-client's label machine (#2933)
-            // rather than a re-encoded raw add/remove pair here.
-            execSync(
-              `node tools/cli/dist/index.js issue transition ${number} --to ready`,
-              { stdio: 'inherit' }
-            );
-
-            const timestamp = new Date().toISOString();
-            const commentBody = [
-              '**Stale in-progress detected** — This issue was labeled `in-progress` but no agent',
-              `activity (commits or PR updates) was detected for ${STALE_HOURS}+ hours.`,
-              '',
-              'Automatically moved back to `ready` for retry by the issue-worker loop.',
-              '',
-              '---',
-              `*Detected by [stale-in-progress](/.github/workflows/stale-in-progress.yml) at ${timestamp}*`,
-            ].join('\n');
-
-            execSync(
-              `gh issue comment ${number} --repo ${REPO} --body ${JSON.stringify(commentBody)}`,
-              { stdio: 'inherit' }
-            );
-
-            console.log(`    → Moved #${number} to ready`);
-          }
-
-          const action = DRY_RUN ? 'would be moved' : 'moved';
-          console.log(`\nDone. ${staleCount} issue(s) ${action} to ready.`);
-          NODE
+        run: node scripts/stale-in-progress.mjs
