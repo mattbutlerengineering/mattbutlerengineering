@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
  */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const PACKAGES = ["apps/rialto-web", "apps/marketing"];
+const VITEST_INCLUDE = /\binclude:\s*\[([^\]]*)\]/;
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 const REL_IMPORT = /(?:from|import\()\s*["'](\.{1,2}\/[^"']+?)(?:\?[a-z]+)?["']/g;
@@ -65,6 +66,22 @@ const repoRelative = (dir, inputs) =>
   new Set(Object.keys(inputs).map((k) => relative(ROOT, resolve(ROOT, dir, k))));
 
 /**
+ * The directories a package's vitest suite is collected from, derived from its
+ * own config rather than assumed. Scanning only `<pkg>/src/` would have left
+ * `apps/marketing`'s `pwa/**` and `e2e/workflow-coverage.test.ts` — and most of
+ * rialto-web's suite — outside the guarantee, so a scripts import added there
+ * would be unhashed and replay a cached green. Each include glob contributes
+ * everything under its fixed prefix (`pwa/**\/*.test.ts` -> `pwa/`), because a
+ * collected test's in-package helpers can carry the out-of-package import.
+ */
+function testRoots(dir) {
+  const config = tracked.find((f) => f.startsWith(`${dir}/vitest.config.`));
+  const match = VITEST_INCLUDE.exec(readFileSync(resolve(ROOT, config), "utf8"));
+  const globs = [...match[1].matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
+  return globs.map((g) => `${dir}/${g.split(/[*{]/)[0]}`);
+}
+
+/**
  * An import names `derive-path.mjs`; its hand-written `derive-path.d.mts`
  * sibling is part of that module's contract and belongs in the same hash, but
  * no specifier mentions it, so the scanner above cannot reach it. Count a
@@ -87,7 +104,8 @@ const tasksBy = {
 };
 
 describe.each(PACKAGES)("%s declares out-of-package imports as turbo inputs", (dir) => {
-  const files = tracked.filter((f) => f.startsWith(`${dir}/src/`) && SOURCE_FILE.test(f));
+  const roots = testRoots(dir);
+  const files = tracked.filter((f) => roots.some((r) => f.startsWith(r)) && SOURCE_FILE.test(f));
   const testImports = new Set(files.flatMap((f) => outsideImports(dir, f)));
   const buildImports = new Set(
     files.filter((f) => !TEST_FILE.test(f)).flatMap((f) => outsideImports(dir, f))
@@ -125,6 +143,32 @@ describe.each(PACKAGES)("%s declares out-of-package imports as turbo inputs", (d
     const outside = [...inputsFor(task)].filter((f) => !f.startsWith(`${dir}/`));
     expect(outside.filter((f) => !reachable(testImports).has(f))).toEqual([]);
   });
+});
+
+/**
+ * The roots come from each package's vitest `include`, so a new include entry
+ * widens the scan on its own. The failure mode left is the parse: if
+ * `VITEST_INCLUDE` stopped matching a reformatted config, the scan would
+ * narrow in SILENCE and the guarantee above would quietly stop covering most
+ * of the suite. Pin the parse instead of the globs it returns — asserting the
+ * globs against the same globs would be circular, and not every `*.test.ts` in
+ * these packages is vitest's (`e2e/a11y.test.ts` is Playwright-authored).
+ */
+it.each(PACKAGES)("%s's scanned roots are parsed from its vitest include", (dir) => {
+  const roots = testRoots(dir);
+  const config = tracked.find((f) => f.startsWith(`${dir}/vitest.config.`));
+  const entries = VITEST_INCLUDE.exec(readFileSync(resolve(ROOT, config), "utf8"));
+  expect(roots).toContain(`${dir}/src/`);
+  expect(roots).toHaveLength([...entries[1].matchAll(/["'][^"']+["']/g)].length);
+  // Every root must still name something tracked, so a renamed test directory
+  // fails here rather than silently scanning nothing.
+  expect(roots.filter((r) => !tracked.some((f) => f.startsWith(r)))).toEqual([]);
+});
+
+it("marketing's pwa and named e2e tests are inside the scan (the reported gap)", () => {
+  const roots = testRoots("apps/marketing");
+  expect(roots).toContain("apps/marketing/pwa/");
+  expect(roots).toContain("apps/marketing/e2e/workflow-coverage.test.ts");
 });
 
 it("the scanner finds the known imports (the probe itself works)", () => {
