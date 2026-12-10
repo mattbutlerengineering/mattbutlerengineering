@@ -90,8 +90,8 @@ section 4.
      re-apply the remaining change, re-run the gates in step 5 and continue to
      step 8.
 
-8. Open one batched pull request per fire against `main`, holding every finding
-   you fixed this fire (#10188: many small PRs saturate the CI queue). Each root
+8. Open one pull request per fire against `main` (the separate ones of section 4
+   aside), holding every finding you fixed this fire (#10188: many small PRs saturate the CI queue). Each root
    cause is its own commit, with its own test and its own `Closes #<N>` where
    an issue tracks it. Keep the total diff under about 400 lines; a finding
    beyond that gets its own pull request (section 4). The title summarises the batch and ends with
