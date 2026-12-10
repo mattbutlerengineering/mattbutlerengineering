@@ -1732,3 +1732,21 @@ jobs:
             -f state=success \
             -f context="Hospitality E2E" \
             -f description="Hospitality E2E skipped: Dependabot branch has no secrets"
+      # #11688: a run dispatched by GITHUB_TOKEN fires no workflow_run, so
+      # auto-merge.yml, which refused while CI Gate was pending, is asked again
+      # from here. `--ref main`: never this branch's copy of that workflow.
+      - name: Re-evaluate auto-merge
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          LABELS=$(gh api "/repos/$REPO/issues/$PR_NUMBER" --jq '.labels[].name')
+          if ! grep -qx auto-merge <<< "$LABELS"; then
+            echo "PR #$PR_NUMBER has no auto-merge label; nothing to re-evaluate."
+            exit 0
+          fi
+          gh workflow run auto-merge.yml --repo "$REPO" --ref main -f pr_number="$PR_NUMBER" ||
+            echo "::warning::Could not dispatch auto-merge.yml for PR #$PR_NUMBER"
