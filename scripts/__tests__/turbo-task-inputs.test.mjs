@@ -899,6 +899,90 @@ describe("@mbe/marketing test/test:coverage hashes ignore its own docs", () => {
 });
 
 /**
+ * `@mbe/hospitality` is NOT a blanket case: unlike `@mbe/rialto-web` below,
+ * `src/sse-events-docs.test.ts` genuinely `readFileSync`s this package's own
+ * `docs/ARCHITECTURE.md` to assert its "Event Types Reference" table matches
+ * `SSE_EVENT_NAMES`, so an `ARCHITECTURE.md` edit must keep busting the
+ * cache. But `grep -rln readFileSync apps/hospitality --include="*.ts"
+ * --include="*.tsx" | xargs grep -l "\.md"` shows every other `.md` hit
+ * across its test files is a comment referencing a doc (`ux.md`,
+ * `architecture.md`, `ui-quality.md`) in prose, never a real file read.
+ * Root `tasks.test(:coverage).inputs` is bare `$TURBO_DEFAULT$`, so a
+ * docs-only edit to `README.md`, `CLAUDE.md`, `AGENTS.md` or any other doc
+ * under `docs/` still replayed the full suite with no code change
+ * (measured: dry-run hash moved from a one-line append to `README.md`). Fix:
+ * `apps/hospitality/turbo.json` narrows both tasks' inputs with a blanket
+ * markdown negation, then re-adds `docs/ARCHITECTURE.md` so its own coverage
+ * test keeps working. Same shape as `@mbe/reservations-service` above.
+ */
+function hospitalityTestHashes() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "test", "test:coverage", "--filter=@mbe/hospitality", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  );
+  const { tasks } = JSON.parse(stdout);
+  const hashOf = (taskId) => {
+    const task = tasks.find((t) => t.taskId === taskId);
+    if (!task) throw new Error(`dry-run has no task ${taskId}`);
+    return task.hash;
+  };
+  return {
+    test: hashOf("@mbe/hospitality#test"),
+    coverage: hashOf("@mbe/hospitality#test:coverage"),
+  };
+}
+
+describe("@mbe/hospitality test/test:coverage hashes ignore unread docs", () => {
+  const baseline = withTurboProbeLock(hospitalityTestHashes);
+
+  it(
+    "a markdown-only edit to an unread doc leaves the hash unchanged (README.md)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/hospitality/README.md");
+      const mutated = withAppendedProbe(target, hospitalityTestHashes);
+      expect(mutated).toEqual(baseline);
+    }
+  );
+
+  it(
+    "a markdown-only edit to an unread doc leaves the hash unchanged (docs/reference.md)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/hospitality/docs/reference.md");
+      const mutated = withAppendedProbe(target, hospitalityTestHashes);
+      expect(mutated).toEqual(baseline);
+    }
+  );
+
+  it(
+    "an edit to docs/ARCHITECTURE.md still moves the hash (sse-events-docs.test.ts reads it)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/hospitality/docs/ARCHITECTURE.md");
+      const mutated = withAppendedProbe(target, hospitalityTestHashes);
+      expect(mutated.test).not.toBe(baseline.test);
+      expect(mutated.coverage).not.toBe(baseline.coverage);
+    }
+  );
+
+  it(
+    "a real source change still moves the hash (the exclusion is not a blanket one)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "apps/hospitality/src/sse-events-docs.test.ts");
+      const mutated = withAppendedProbe(target, hospitalityTestHashes);
+      expect(mutated.test).not.toBe(baseline.test);
+      expect(mutated.coverage).not.toBe(baseline.coverage);
+    }
+  );
+});
+
+/**
  * `@mbe/rialto-web` has no vitest file that reads a `.md` file from disk
  * (verified: `grep -rn "readFileSync\|\.md['\"]" --include="*.test.ts*"
  * apps/rialto-web/src` finds nothing). `apps/rialto-web/turbo.json`'s
