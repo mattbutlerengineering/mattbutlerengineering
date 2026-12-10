@@ -3,7 +3,7 @@ import { test, expect } from "./fixtures.js";
 import { FORMS, chatRegion, chatToggle } from "./form-chat-forms.js";
 
 /**
- * chat-fills-forms M3: where the chat sits next to each of the four staff forms. Geometry only
+ * chat-fills-forms M3: where the chat sits next to each staff form in `FORMS`. Geometry only
  * (bounding boxes, visibility, scroll size), never screenshots, so nothing here depends on the
  * machine's font rendering. No model is called: the chat is opened and left idle. Reduced motion
  * is emulated so the Drawer's spring slide-in (rialto's `useMotionPreset` drops springs under
@@ -14,6 +14,10 @@ const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 375, height: 812 };
 // The panel's own bound (FormChatPanel.module.css): 22rem, at most 60dvh.
 const CHAT_MAX_PX = 22 * 16;
+const DESKTOP_CASE = {
+  beside: "chat and form sit side by side, and the form is wider with the chat on",
+  above: "chat sits above the fields it fills",
+};
 
 async function noHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(
@@ -39,9 +43,7 @@ for (const form of FORMS) {
       await expect(form.firstField(surface)).toBeVisible();
     });
 
-    test("desktop: chat and form sit side by side, and the form is wider with the chat on", async ({
-      mockedPage: page,
-    }) => {
+    test(`desktop: ${DESKTOP_CASE[form.chat]}`, async ({ mockedPage: page }) => {
       await page.setViewportSize(DESKTOP);
       const surface = await form.open(page);
       const widthOff = (await surface.boundingBox())!.width;
@@ -52,15 +54,19 @@ for (const form of FORMS) {
 
       const chat = (await chatRegion(page).boundingBox())!;
       const field = (await form.firstField(surface).boundingBox())!;
-      // Side by side: the chat ends before the field's column starts, and it does not start
-      // below the field (a stacked layout would put the field under the whole chat).
-      expect(chat.x + chat.width).toBeLessThanOrEqual(field.x + 1);
-      expect(chat.y).toBeLessThan(field.y + field.height);
+      if (form.chat === "above") {
+        expect(chat.y + chat.height).toBeLessThanOrEqual(field.y + 1);
+      } else {
+        // Side by side: the chat ends before the field's column starts, and it does not start
+        // below the field (a stacked layout would put the field under the whole chat).
+        expect(chat.x + chat.width).toBeLessThanOrEqual(field.x + 1);
+        expect(chat.y).toBeLessThan(field.y + field.height);
 
-      // Polled: the surface widens when the chat opens, in the same frame or the next.
-      await expect
-        .poll(async () => (await surface.boundingBox())?.width ?? 0)
-        .toBeGreaterThan(widthOff);
+        // Polled: the surface widens when the chat opens, in the same frame or the next.
+        await expect
+          .poll(async () => (await surface.boundingBox())?.width ?? 0)
+          .toBeGreaterThan(widthOff);
+      }
       await noHorizontalOverflow(page);
     });
 
