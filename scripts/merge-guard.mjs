@@ -13,7 +13,10 @@
  *   - a `tier:*` label is present (mirrors `decideAutoMergeAction` in
  *     `merge-queue-eligibility.mjs`: no classification is not low risk). Any
  *     tier passes — a reviewed `tier:sensitive` PR may still be merged by the
- *     reviewed hand-off; this guard only refuses the unclassified.
+ *     reviewed hand-off; this guard only refuses the unclassified, and
+ *   - an agent-authored PR that is not fast-path eligible
+ *     (`fast-path-decision.mjs`) has a passing review verdict (#11232, see
+ *     `lib/merge-review-evidence.mjs`).
  *
  * Does not touch branch protection; `enforce_admins` stays an Owner decision.
  *
@@ -24,9 +27,17 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { evaluatePr, fetchHeadShaCheckRuns, isGraphqlBlocked } from "./ci-gate-status.mjs";
+import { isFastPathDiff, makePrReaders } from "./fast-path-decision.mjs";
+import { findReviewVerdict, isAgentAuthoredPr } from "./lib/merge-review-evidence.mjs";
 import { TIER_LABEL_PREFIX } from "./merge-queue-eligibility.mjs";
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
+
+const missingVerdictReason = (headSha) =>
+  `agent-authored PR is not fast-path eligible and has no passing review verdict for ${headSha}. ` +
+  "Run the `reviewer` subagent on the diff, then post a PR comment as the repo owner whose first " +
+  "line is `reviewer-verdict: pass (score <N>, threshold 7)` or " +
+  `\`reviewed-merge: ${headSha} PASS <score>/10\`, and run the guard again`;
 
 /**
  * Pure decision.
@@ -35,11 +46,23 @@ const SHA_PATTERN = /^[0-9a-f]{40}$/;
  *   labels?: string[] | null,
  *   headSha?: string,
  *   gateSha?: string,
+ *   agentAuthored?: boolean,
+ *   fastPath?: boolean,
+ *   verdict?: "pass"|"flag"|null,
  * }} input `gate` is a `classifyCiGateStatus` result; `gateSha` is the SHA it
- *   was computed on; `headSha` is the SHA being merged.
+ *   was computed on; `headSha` is the SHA being merged; `verdict` is the newest
+ *   review verdict on it.
  * @returns {{ allow: boolean, reason: string }}
  */
-export function decideMerge({ gate, labels, headSha, gateSha } = {}) {
+export function decideMerge({
+  gate,
+  labels,
+  headSha,
+  gateSha,
+  agentAuthored,
+  fastPath,
+  verdict,
+} = {}) {
   const state = gate?.state ?? "unknown";
   if (state !== "green") {
     return { allow: false, reason: `CI Gate is ${state}: ${gate?.reason ?? "no classification"}` };
@@ -56,54 +79,104 @@ export function decideMerge({ gate, labels, headSha, gateSha } = {}) {
   if (!classified) {
     return { allow: false, reason: "no tier:* label — tier-classifier has not run" };
   }
+  if (agentAuthored && !fastPath && verdict !== "pass") {
+    return { allow: false, reason: missingVerdictReason(headSha) };
+  }
   return { allow: true, reason: "CI Gate green on the current head, tier label present" };
+}
+
+/** What the review rule needs; each fetch runs only if the previous leaves it open. */
+async function reviewFacts(prNumber, view, headSha, deps) {
+  const agentAuthored = isAgentAuthoredPr(view, deps.fetchCommitMessages(prNumber));
+  if (!agentAuthored) return { agentAuthored };
+  const verdict = findReviewVerdict(deps.fetchComments(prNumber), headSha);
+  if (verdict === "pass") return { agentAuthored, verdict };
+  const fastPath = await deps.isFastPath(deps.fetchFiles(prNumber), view.labels);
+  return { agentAuthored, verdict, fastPath };
 }
 
 /**
  * Fetch-and-decide with injected fetchers (testable without GitHub).
  * @param {string} prNumber
- * @param {{ viewPr: (pr: string) => {statusCheckRollup?: unknown[]|null, headRefOid: string, labels?: string[]}, fetchCheckRuns: (sha: string) => unknown[]|null }} deps
+ * @param {{
+ *   viewPr: (pr: string) => {statusCheckRollup?: unknown[]|null, headRefOid: string, labels?: string[], headRefName?: string, body?: string|null, author?: string},
+ *   fetchCheckRuns: (sha: string) => unknown[]|null,
+ *   fetchCommitMessages: (pr: string) => string[],
+ *   fetchComments: (pr: string) => object[],
+ *   fetchFiles: (pr: string) => string[],
+ *   isFastPath: (files: string[], labels: string[]) => Promise<boolean>,
+ * }} deps
  * @param {{ expectedSha?: string }} [options] SHA the caller reviewed or built the merge body for
  */
-export function evaluateMergeGuard(prNumber, deps, options = {}) {
+export async function evaluateMergeGuard(prNumber, deps, options = {}) {
   const view = deps.viewPr(prNumber);
-  const gate = evaluatePr(prNumber, { ...deps, viewPr: () => view });
-  return decideMerge({
-    gate,
+  const input = {
+    gate: evaluatePr(prNumber, { ...deps, viewPr: () => view }),
     labels: view.labels,
     headSha: options.expectedSha ?? view.headRefOid,
     gateSha: view.headRefOid,
-  });
+  };
+  const gated = decideMerge(input);
+  if (!gated.allow) return gated;
+  return decideMerge({ ...input, ...(await reviewFacts(prNumber, view, input.headSha, deps)) });
 }
+
+const gh = (args) =>
+  execFileSync("gh", args, {
+    encoding: "utf-8",
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 64 * 1024 * 1024,
+  });
 
 function viewPr(pr) {
   try {
     const v = JSON.parse(
-      execFileSync("gh", ["pr", "view", pr, "--json", "statusCheckRollup,headRefOid,labels"], {
-        encoding: "utf-8",
-        stdio: ["ignore", "pipe", "pipe"],
-      })
+      gh([
+        "pr",
+        "view",
+        pr,
+        "--json",
+        "statusCheckRollup,headRefOid,labels,headRefName,body,author",
+      ])
     );
-    return { ...v, labels: (v.labels ?? []).map((l) => l.name) };
+    return { ...v, labels: (v.labels ?? []).map((l) => l.name), author: v.author?.login };
   } catch (error) {
     if (!isGraphqlBlocked(error)) throw error;
-    const rest = JSON.parse(
-      execFileSync("gh", ["api", `repos/{owner}/{repo}/pulls/${pr}`], { encoding: "utf-8" })
-    );
+    const rest = JSON.parse(gh(["api", `repos/{owner}/{repo}/pulls/${pr}`]));
     return {
       statusCheckRollup: null,
       headRefOid: rest.head.sha,
+      headRefName: rest.head.ref,
+      body: rest.body,
+      author: rest.user?.login,
       labels: (rest.labels ?? []).map((l) => l.name),
     };
   }
 }
+
+/** Every row of a paginated REST list; `jq` maps each to one JSON line. */
+const restRows = (path, jq) =>
+  gh(["api", "--paginate", `repos/{owner}/{repo}/${path}?per_page=100`, "--jq", jq])
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+
+const realDeps = {
+  viewPr,
+  fetchCheckRuns: fetchHeadShaCheckRuns,
+  fetchCommitMessages: (pr) => restRows(`pulls/${pr}/commits`, ".[].commit.message | @json"),
+  fetchComments: (pr) =>
+    restRows(`issues/${pr}/comments`, ".[] | {body, author_association, created_at} | @json"),
+  fetchFiles: makePrReaders(gh).getFiles,
+  isFastPath: isFastPathDiff,
+};
 
 function readFlag(args, name) {
   const idx = args.indexOf(name);
   return idx !== -1 ? args[idx + 1] : null;
 }
 
-function main(argv) {
+async function main(argv) {
   const pr = readFlag(argv, "--pr");
   if (argv[0] !== "check" || !/^\d+$/.test(pr ?? "")) {
     process.stderr.write("Usage: merge-guard.mjs check --pr <N> [--sha <head SHA>]\n");
@@ -112,11 +185,9 @@ function main(argv) {
   const print = (decision) =>
     process.stdout.write(`${JSON.stringify({ pr: Number(pr), ...decision })}\n`);
   try {
-    const decision = evaluateMergeGuard(
-      pr,
-      { viewPr, fetchCheckRuns: fetchHeadShaCheckRuns },
-      { expectedSha: readFlag(argv, "--sha") ?? undefined }
-    );
+    const decision = await evaluateMergeGuard(pr, realDeps, {
+      expectedSha: readFlag(argv, "--sha") ?? undefined,
+    });
     print(decision);
     return decision.allow ? 0 : 1;
   } catch (error) {
@@ -127,5 +198,5 @@ function main(argv) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exit(main(process.argv.slice(2)));
+  process.exitCode = await main(process.argv.slice(2));
 }

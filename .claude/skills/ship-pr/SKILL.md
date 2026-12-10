@@ -112,16 +112,19 @@ pull_request`), then run `gh pr ready <N>`. A same-second ready leaves
    - step 2's `holdForHuman: true` (a changed file matches a gate path)
      — report `held for human merge — gate path`.
 
-   Otherwise follow `.claude/implement-queue.md` § merge-command:
+   Otherwise follow `.claude/implement-queue.md` § merge-command. Before the
+   guard, post the reviewer's verdict (§ verdict) as a PR comment whose first
+   line is `reviewer-verdict: pass (score <N>, threshold 7)`; a fast-path skip
+   posts none.
 
    ```bash
    node scripts/merge-guard.mjs check --pr <N> --sha <headRefOid>
    gh pr merge <N> --auto --squash --delete-branch --match-head-commit <headRefOid>
    ```
 
-   Run the guard as its own Bash call first (#10168). Exit 1 means `CI Gate` is
-   not green on the current head, or no `tier:*` label is present: do not run
-   the merge line; report `held — merge-guard: <reason>`.
+   Run the guard as its own Bash call first (#10168). Exit 1 means `CI Gate` is not green on the current head, no `tier:*` label is
+   present, or an agent PR outside the fast path has no passing verdict (#11232):
+   do not run the merge line; report `held — merge-guard: <reason>`.
 
    `<headRefOid>` is the literal SHA step 1 read, the head step 4 reviewed.
    If GitHub refuses because the head moved, stop and report

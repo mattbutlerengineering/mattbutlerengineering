@@ -191,7 +191,7 @@ node scripts/merge-guard.mjs check --pr <N> --sha <headRefOid>
 gh pr merge <N> --auto --squash --delete-branch --match-head-commit <headRefOid>
 ```
 
-**Guard first, as its own Bash call (#10168):** it exits 1 unless `CI Gate` is green on the current head and some `tier:*` label exists (absence only; [no tier hold](#no-tier-hold)). On exit 1 do not run the merge line; report `held — merge-guard: <reason>`.
+**Post the § verdict comment, then guard, as its own Bash call (#10168, #11232):** exit 1 means `CI Gate` is not green on head, no `tier:*` label ([no tier hold](#no-tier-hold)), or an unreviewed non-fast-path agent PR. Do not merge; report `held — merge-guard: <reason>`.
 
 `<headRefOid>` is the SHA the review passed (read before dispatching reviewers). If GitHub refuses a moved head, re-review; never drop the flag.
 
@@ -201,7 +201,7 @@ The merge line is the whole Bash call (no `cd`, `&&`, `;`, `|`, subshell, assign
 
 **On `"flag"` verdict or specialist `block`:** one retry (new worker, same branch, `--no-pr`); if it flags again, label every linked issue `needs-review` and **do not enqueue**.
 
-**After `needs-review`:** a human or new session fixes from the PR comment, pushes, then `gh pr merge <N> --auto --squash --delete-branch`.
+**After `needs-review`:** a human or new session fixes from the PR comment, pushes, re-reviews, then § merge-command.
 
 ### No tier hold
 

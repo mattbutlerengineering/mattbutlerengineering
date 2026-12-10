@@ -17,6 +17,8 @@
  * SHA. Gate paths and `needs-review` always wait for a human. A `fast-path`
  * verdict is trusted the same way as a score: both are the routine's own
  * finding, and the gate-path and hold checks above still run here.
+ * `merge-guard.mjs` then re-checks it: a `fast-path` verdict on an agent PR
+ * merges only if the classifier agrees the diff is fast-path (#11232).
  *
  * Usage:
  *   node scripts/reviewed-merge.mjs decide --pr <N>
