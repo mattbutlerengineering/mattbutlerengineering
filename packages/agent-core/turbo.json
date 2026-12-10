@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "//": "Package Configuration for @mbe/agent-core. Root tasks.test(:coverage).inputs is $TURBO_DEFAULT$ (every tracked file in the package), so an edit to either of its .md files, CLAUDE.md or README.md, busted the cache and replayed the full suite with no code change (measured: dry-run hash moved from a one-line append to each file). No vitest file under src/ reads either file from disk (every .md hit in the suite is a filename string handed to a classifier as fixture data, not a real file read; node:fs is fully mocked where CLAUDE.md content is exercised), so excluding them cannot hide a real dependency. Pinned by scripts/__tests__/turbo-task-inputs.test.mjs.",
+  "tasks": {
+    "test": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
+    },
+    "test:coverage": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
+    }
+  }
+}
