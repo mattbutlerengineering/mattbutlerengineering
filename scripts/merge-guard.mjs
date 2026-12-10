@@ -37,7 +37,8 @@ const missingVerdictReason = (headSha) =>
   `agent-authored PR is not fast-path eligible and has no passing review verdict for ${headSha}. ` +
   "Run the `reviewer` subagent on the diff, then post a PR comment as the repo owner whose first " +
   `line is \`reviewer-verdict: pass (score <N>, threshold 7) at ${headSha}\` or ` +
-  `\`reviewed-merge: ${headSha} PASS <score>/10\`, and run the guard again`;
+  `\`reviewed-merge: ${headSha} PASS <score>/10\` (the verdict line must name no other SHA), ` +
+  "and run the guard again";
 
 /**
  * Pure decision.

@@ -149,6 +149,9 @@ describe("findReviewVerdict freshness and flags (#11661)", () => {
     "reviewer-verdict: Flag (score 5, threshold 7) at aaaaaaaaa",
     "reviewer-verdict: flag (score 5, threshold 7). Regressed by bbbbbbbbb.",
     "reviewer-verdict: flag (score 5) at aaaaaaaaa, the pass was at bbbbbbbbb",
+    "reviewer-verdict: flag (score 5, threshold 7). Regression introduced at bbbbbbbbb.",
+    "reviewer-verdict: flag (score 5, threshold 7). The job times out at 10000000 ms.",
+    "reviewer-verdict: pass (score 3, threshold 7). Regression introduced at bbbbbbbbb.",
     `reviewed-merge: ${SHA} FLAG`,
     `reviewed-merge: ${SHA} FLAG 5/10`,
   ])("a later %s overrides an older pass", (body) => {
@@ -158,6 +161,8 @@ describe("findReviewVerdict freshness and flags (#11661)", () => {
   it.each([
     "reviewer-verdict: FLAG (score 5, threshold 7) at bbbbbbbbb",
     "reviewer-verdict: flag (score 5, threshold 7) at head bbbbbbbbb",
+    "reviewer-verdict: flag 5/10 at bbbbbbbbb",
+    "reviewer-verdict: flag at bbbbbbbbb",
     `reviewed-merge: ${OLD_SHA} FLAG`,
   ])("a later flag about another head does not: %s", (body) => {
     expect(find([comment(PASS, { at: early }), comment(body, { at: late })])).toBe("pass");
@@ -169,6 +174,7 @@ describe("recommended verdict line includes the head SHA (#11661)", () => {
     const { reason } = decideMerge({ ...BASE, agentAuthored: true, fastPath: false });
     const line = `reviewer-verdict: pass (score <N>, threshold 7) at ${SHA}`;
     expect(reason).toContain(line);
+    expect(reason).toContain("must name no other SHA");
     expect(findReviewVerdict([comment(line.replace("<N>", "8"))], SHA)).toBe("pass");
   });
 

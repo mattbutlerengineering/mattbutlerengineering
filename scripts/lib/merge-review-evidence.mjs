@@ -41,7 +41,8 @@ const REVIEWER_VERDICT_RE = /^reviewer-verdict:\s*(pass|flag|error)\b(.*)$/i;
 const ROUTINE_FLAG_RE = /^reviewed-merge:\s*([0-9a-f]{7,40})\s+(?:flag|error)\b/i;
 /** Anything SHA-shaped, in any wording. A long number or all-hex word matches too: fails closed. */
 const SHA_RE = /(?<![0-9a-z])[0-9a-f]{7,40}(?![0-9a-z])/gi;
-const AT_SHA_RE = /\bat\s+(?:head\s+)?([0-9a-f]{7,40})\b/gi;
+/** The SHA in verdict position: `at <sha>` straight after the word or its score. */
+const JUDGED_SHA_RE = /^\s*(?:\([^)]*\)|\d+(?:\.\d+)?\/10)?\s*at\s+(?:head\s+)?([0-9a-f]{7,40})\b/i;
 /** `score 8`, `score 9/10` or a bare `8/10`; the first one stated. */
 const SCORE_RE = /\bscore\b[\s:=]*(\d+(?:\.\d+)?)|(?<![\d./])(\d+(?:\.\d+)?)\s*\/\s*10(?!\d)/i;
 
@@ -49,8 +50,8 @@ const isHead = (headSha, sha) => headSha.startsWith(sha.toLowerCase());
 
 /**
  * The verdict in the rest of a `reviewer-verdict:` line. A pass counts only if
- * every SHA it names is the head. A flag is dropped only if it says it was
- * `at` another head, so a SHA it merely mentions cannot revive an older pass.
+ * every SHA it names is the head. A flag is dropped only if its verdict position
+ * says it judged another head, so a SHA mentioned later cannot revive an older pass.
  */
 function gatedVerdict(word, rest, headSha) {
   const stated = SCORE_RE.exec(rest);
@@ -59,8 +60,8 @@ function gatedVerdict(word, rest, headSha) {
     const named = rest.match(SHA_RE) ?? [];
     return named.every((sha) => isHead(headSha, sha)) ? "pass" : null;
   }
-  const judged = [...rest.matchAll(AT_SHA_RE)].map((m) => m[1]);
-  return judged.length > 0 && !judged.some((sha) => isHead(headSha, sha)) ? null : "flag";
+  const judged = JUDGED_SHA_RE.exec(rest)?.[1];
+  return judged && !isHead(headSha, judged) ? null : "flag";
 }
 
 /** One comment's verdict on `headSha`, or null when it says nothing about it. */
