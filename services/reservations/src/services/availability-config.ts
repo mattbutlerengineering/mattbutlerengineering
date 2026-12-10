@@ -27,6 +27,7 @@ import {
   summarizeDay,
   type BookedReservation,
 } from "./availability-config-checks.js";
+import { createStepTrace, type StepTrace } from "./availability-config-timing.js";
 import type { AvailabilityRefusal } from "./availability-refusal.js";
 import { configSavedDetail, readDetail } from "./availability-change-detail.js";
 import {
@@ -100,19 +101,24 @@ function legacyIds(venueId: string): () => string {
 export async function loadConfigState(
   db: StoreDb,
   venueId: string,
-  now: Date
+  now: Date,
+  trace?: StepTrace
 ): Promise<ConfigState | null> {
+  const timed = <T>(step: "venueLoad" | "storedConfigLoad", fn: () => Promise<T>): Promise<T> =>
+    trace ? trace.time(step, fn) : fn();
   const [venue, stored] = await Promise.all([
-    db.venue.findUnique({
-      where: { id: venueId },
-      select: {
-        ianaTimezone: true,
-        settings: true,
-        operatingHours: true,
-        availabilityVersion: true,
-      },
-    }),
-    readStoredConfig(db, venueId),
+    timed("venueLoad", () =>
+      db.venue.findUnique({
+        where: { id: venueId },
+        select: {
+          ianaTimezone: true,
+          settings: true,
+          operatingHours: true,
+          availabilityVersion: true,
+        },
+      })
+    ),
+    timed("storedConfigLoad", () => readStoredConfig(db, venueId)),
   ]);
   if (!venue) return null;
   const base = {
@@ -171,7 +177,8 @@ async function isCarriedOver(db: StoreDb, venueId: string): Promise<boolean> {
 export async function getAvailabilityConfig(
   venueId: string,
   now: Date,
-  client: StoreClient = prisma
+  client: StoreClient = prisma,
+  trace: StepTrace = createStepTrace(venueId)
 ): Promise<{
   config: AvailabilityConfig;
   version: number;
@@ -180,11 +187,21 @@ export async function getAvailabilityConfig(
   legacyNotes?: LegacyNotes;
   legacyProblem?: { reason: string; detail: string };
 } | null> {
-  const read = await inVenueTransaction(client, venueId, async (tx) => {
-    const loaded = await loadConfigState(tx, venueId, now);
-    const migrated = loaded?.source === "rows" && (await isCarriedOver(tx, venueId));
-    return { loaded, migrated };
-  });
+  let read;
+  try {
+    read = await inVenueTransaction(client, venueId, async (tx) => {
+      trace.lap("txStart");
+      const loaded = await loadConfigState(tx, venueId, now, trace);
+      const migrated =
+        loaded?.source === "rows" &&
+        (await trace.time("changeLookup", () => isCarriedOver(tx, venueId)));
+      trace.touch();
+      return { loaded, migrated };
+    });
+    trace.lap("commit");
+  } finally {
+    trace.flush();
+  }
   const state = read.loaded;
   if (!state) return null;
   const { effective: config, version, source, legacyNotes, legacyProblem } = state;
