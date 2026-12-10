@@ -64,8 +64,25 @@ describe("fix protocol (#9947)", () => {
     }
   });
 
-  it("files an issue only when the cause or the decision is out of reach", () => {
-    expect(protocol).toMatch(/File an issue only when/);
+  it("fixes an issue in the same fire that files it (#11615)", () => {
+    const section = /## 4\. ([\s\S]*?)\n## 5\./.exec(protocol);
+    expect(section, "section 4").not.toBeNull();
+    expect(section[1]).toMatch(/fix it in that same fire/);
+    expect(section[1]).toMatch(/overrides any routine prompt/);
+    expect(section[1]).toContain("`in-progress`");
+    expect(section[1]).toMatch(/Leave an issue unfixed only when/);
+    expect(section[1]).toMatch(/Fix several issues in one fire when it makes sense/);
+    // Bounded, or one fire could saturate CI (#10188).
+    expect(section[1]).toMatch(/at most 2 separate pull requests per fire/);
+    expect(section[1]).toMatch(/For one you cannot fix/);
+    expect(section[1]).toMatch(/No pull request limit applies to it/);
+    expect(section[1]).toMatch(/title\s+and\s+body/);
+    expect(section[1]).toContain("(<routine name> held)");
+    expect(section[1]).toMatch(/reached a pull request limit/);
+    expect(section[1]).toContain("`has-pr`");
+    // An over-size fix used to end in a ticket; it now gets its own PR.
+    expect(protocol).not.toMatch(/beyond that go to section 4/);
+    expect(protocol).not.toMatch(/or file it\s+under section 4/);
   });
 
   it("re-checks open and merged PRs by touched path right before opening the PR (#10195)", () => {
