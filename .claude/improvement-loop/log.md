@@ -1333,3 +1333,13 @@ In-progress (7, all fresh — none stale under the 24h bound): #11515, #11514, #
 ### Skipped Issues
 
 0 skipped after max retries (`agent-skip` label: empty).
+
+## 2026-12-10
+
+**queueEfficiency:** composite 0.891 (baseline n/a) — healthy
+**Difficulty distribution:** size:m:42, size:xl:6, size:s:80, size:xs:55, size:l:19
+**Issues filed:** 0
+
+**context:** median 127k tokens/worker, n=22 (prior 175k, -28%) · prompt 126 KB — not regressed. Biggest prompt file: the skill's own `SKILL.md` (20.7 KB), ahead of `references/work-orders.md` (16.3 KB) and this repo's own `.claude/implement-queue.md` (14.6 KB). Biggest worker row: PR #10990 at 369,963 tokens (`feat(agent): localized localDateTime for chat prose, drop post-tool restatements (F35)` — verified live, still 14 files/553 additions/31 deletions, merged — a cross-cutting change touching many call sites, not an outlier worth investigating; same PR has topped this line for several runs now as newer batches stay smaller).
+**tooling:** nothing new — 3 web searches (Claude Code changelog/subagents/worktrees, context compaction/progressive disclosure, tool search) returned no concrete, sourced change with a measurable expected effect on this queue.
+**3d:** no finding to file or fix — context improved (not regressed) and the tooling scan found nothing qualifying.
