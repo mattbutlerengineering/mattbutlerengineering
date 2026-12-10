@@ -1,0 +1,81 @@
+import { notExecuted, saveUnsure, writeFailure, type SavedSteps } from "./gen-tool-support.js";
+
+/**
+ * One helper that runs a write tool's reads and writes and types what happened
+ * (#11647), so no tool tracks `unsure` or wraps its early returns by hand. Tool
+ * families move here one at a time (#11326).
+ */
+
+const WRITE_OUTCOMES = ["saved", "refused", "not-executed", "unsure"] as const;
+
+/**
+ * - `saved`: the write went through.
+ * - `refused`: the server answered no; `saved` on the result names any earlier step that landed.
+ * - `not-executed`: no write was sent.
+ * - `unsure`: the change may have gone through.
+ */
+export type WriteOutcome = (typeof WRITE_OUTCOMES)[number];
+
+/** The typed outcome a result carries; undefined for a family not yet migrated. */
+export function outcomeOfResult(output: unknown): WriteOutcome | undefined {
+  const outcome = (output as { outcome?: unknown } | null | undefined)?.outcome;
+  return WRITE_OUTCOMES.find((known) => known === outcome);
+}
+
+export interface WriteSteps {
+  /** Call before the first write request leaves; `read` names what shows the real state. */
+  readonly sending: (read: string) => void;
+  /** Records what the earlier writes of a multi-write tool have saved so far. */
+  readonly saved: (summary: string, steps: SavedSteps) => void;
+}
+
+export interface WriteSpec {
+  /** What the tool is doing, as a verb phrase: "seat the party". */
+  readonly action: string;
+  /**
+   * For a tool whose failure counts as unsure even before `sending`: names the
+   * read that shows the real state.
+   */
+  readonly unsureFromStart?: string;
+  readonly onError: (err: unknown) => void;
+}
+
+/**
+ * Runs `write`. A result it returns without having called `sending` is
+ * `not-executed`, else `saved`; a thrown error becomes the model-facing failure.
+ */
+export async function runWrite<T extends object>(
+  { action, unsureFromStart, onError }: WriteSpec,
+  write: (steps: WriteSteps) => Promise<T>
+) {
+  let unsure = unsureFromStart === undefined ? undefined : saveUnsure(unsureFromStart);
+  let sent = false;
+  let saved: string | undefined;
+  let savedSteps: SavedSteps | undefined;
+  const steps: WriteSteps = {
+    sending: (read) => {
+      sent = true;
+      unsure = saveUnsure(read);
+    },
+    saved: (summary, done) => {
+      saved = summary;
+      savedSteps = done;
+    },
+  };
+  try {
+    const result = await write(steps);
+    return sent
+      ? { ...result, outcome: "saved" as const }
+      : notExecuted({ ...result, outcome: "not-executed" as const });
+  } catch (err) {
+    onError(err);
+    const failure = writeFailure(err, { action, unsure, saved, savedSteps });
+    return { ...failure, outcome: failedOutcome(failure) };
+  }
+}
+
+/** A failure that is neither unsure nor a refusal left before any write was sent. */
+function failedOutcome(failure: ReturnType<typeof writeFailure>): WriteOutcome {
+  if ("unsure" in failure && failure.unsure) return "unsure";
+  return "refused" in failure && failure.refused ? "refused" : "not-executed";
+}
