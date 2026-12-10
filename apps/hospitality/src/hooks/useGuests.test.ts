@@ -303,6 +303,44 @@ describe("useAddStaffNote", () => {
   });
 });
 
+describe("useGuests — previous page across a page change", () => {
+  it("keeps the old rows, flagged as placeholder, until the new page lands", async () => {
+    mockList.mockImplementation(
+      ({ page }: { page: number }) =>
+        new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                data: [makeGuest({ id: `page-${page}` })],
+                pagination: {
+                  page,
+                  limit: 50,
+                  total: 2,
+                  totalPages: 2,
+                  hasNext: page < 2,
+                  hasPrev: page > 1,
+                },
+              }),
+            30
+          )
+        )
+    );
+
+    const { result, rerender } = renderHook(({ page }) => useGuests({ venueId: "venue-1", page }), {
+      wrapper: createWrapper(),
+      initialProps: { page: 1 },
+    });
+
+    await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("page-1"));
+    rerender({ page: 2 });
+
+    expect(result.current.data?.data[0]?.id).toBe("page-1");
+    expect(result.current.isPlaceholderData).toBe(true);
+    await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("page-2"));
+    expect(result.current.isPlaceholderData).toBe(false);
+  });
+});
+
 describe("useGuestSearch vs useGuestLookupSearch — previous data", () => {
   const rerenderTo = (hook: typeof useGuestSearch) => {
     mockSearch.mockImplementation(

@@ -53,6 +53,9 @@ export const useGuests = createQueryHook<PaginatedResponse<Guest>, UseGuestsPara
     });
   },
   getEnabled: (params) => !!params?.venueId,
+  // Keeps the current page's rows on screen while the next page loads, so paging
+  // doesn't drop into GuestsPage's full-skeleton branch (isLoading && guests.length === 0).
+  keepPreviousData: true,
 });
 
 /* ── useGuestSearch ──────────────────────────────────── */
