@@ -7,13 +7,11 @@ import {
   NO_VENUE,
   failureLog,
   localTimeIn,
-  notExecuted,
   readFailure,
-  saveUnsure,
   todayIn,
-  writeFailure,
   type ApiClient,
 } from "./gen-tool-support.js";
+import { runWrite } from "./gen-write-outcome.js";
 
 /**
  * Chat tool for the Briefing page (#7973): the day's pending and confirmed
@@ -170,61 +168,65 @@ export function createBriefingTools(
           .describe("That move's party, exactly as get_autopilot_suggestions gave it"),
         to: z.string().min(1).describe("That move's destination table, exactly as given"),
       }),
-      execute: async ({ moveId, party: shownParty, to: shownTo }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId, moveId }, "approve_autopilot_move tool called");
-        let unsure: string | undefined;
-        let seatedAt: string | undefined;
-        try {
-          // The engine's own answer for tonight is the re-check: a table that is no longer free or
-          // a party that is no longer waiting drops the move from it.
-          const { moves } = await api.reservations.getAutopilotProposals({ venueId });
-          const move = moves.find((m) => m.id === moveId);
-          if (!move) {
-            return notExecuted({
-              error:
-                "That move is no longer suggested, so nothing was changed. Read the suggestions again with get_autopilot_suggestions.",
+      execute: async ({ moveId, party: shownParty, to: shownTo }) =>
+        runWrite(
+          {
+            action: "apply the move",
+            onError: (err) =>
+              log.error({ ...failureLog(err), venueId, moveId }, "approve_autopilot_move failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId, moveId }, "approve_autopilot_move tool called");
+            // The engine's own answer for tonight is the re-check: a table that is no longer free
+            // or a party that is no longer waiting drops the move from it.
+            const { moves } = await api.reservations.getAutopilotProposals({ venueId });
+            const move = moves.find((m) => m.id === moveId);
+            if (!move) {
+              return {
+                error:
+                  "That move is no longer suggested, so nothing was changed. Read the suggestions again with get_autopilot_suggestions.",
+              };
+            }
+            const party = move.partyLabel ?? `party of ${move.partySize}`;
+            // The confirm bar shows `party` and `to`, so they must be this move's, not the model's
+            // guess.
+            if (!sameText(shownParty, party) || !sameText(shownTo, move.toTableName)) {
+              return {
+                error:
+                  "The party or table doesn't match that moveId, so nothing was changed. Read the suggestions again with get_autopilot_suggestions.",
+              };
+            }
+            if (move.kind === "reseat" && move.reservationId) {
+              steps.sending("list_today_reservations");
+              await api.reservations.update(move.reservationId, { tableId: move.toTableId });
+              return { moved: true, party, from: move.fromTableName, to: move.toTableName };
+            }
+            if (!move.waitlistEntryId) {
+              return { error: "That move can't be applied. Nothing was changed." };
+            }
+            steps.sending("list_today_reservations");
+            await api.reservations.walkIn({
+              venueId,
+              partySize: move.partySize,
+              tableId: move.toTableId,
+              ...(move.partyLabel ? { guestName: move.partyLabel } : {}),
             });
+            try {
+              await api.waitlist.seat(move.waitlistEntryId);
+            } catch (err) {
+              // The walk-in exists, so the party is seated; only the waitlist row is stale.
+              log.error({ ...failureLog(err), venueId, moveId }, "approve_autopilot_move failed");
+              return {
+                seated: true,
+                waitlistStale: true,
+                to: move.toTableName,
+                note: `The party is seated at ${move.toTableName}, but they are still shown on the waitlist. Tell the user to remove them from the Waitlist page.`,
+              };
+            }
+            return { seated: true, party, to: move.toTableName };
           }
-          const party = move.partyLabel ?? `party of ${move.partySize}`;
-          // The confirm bar shows `party` and `to`, so they must be this move's, not the model's guess.
-          if (!sameText(shownParty, party) || !sameText(shownTo, move.toTableName)) {
-            return notExecuted({
-              error:
-                "The party or table doesn't match that moveId, so nothing was changed. Read the suggestions again with get_autopilot_suggestions.",
-            });
-          }
-          unsure = saveUnsure("list_today_reservations");
-          if (move.kind === "reseat" && move.reservationId) {
-            await api.reservations.update(move.reservationId, { tableId: move.toTableId });
-            return { moved: true, party, from: move.fromTableName, to: move.toTableName };
-          }
-          if (!move.waitlistEntryId) {
-            return notExecuted({ error: "That move can't be applied. Nothing was changed." });
-          }
-          await api.reservations.walkIn({
-            venueId,
-            partySize: move.partySize,
-            tableId: move.toTableId,
-            ...(move.partyLabel ? { guestName: move.partyLabel } : {}),
-          });
-          seatedAt = move.toTableName;
-          await api.waitlist.seat(move.waitlistEntryId);
-          return { seated: true, party, to: move.toTableName };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId, moveId }, "approve_autopilot_move failed");
-          // The walk-in exists, so the party is seated; only the waitlist row is stale.
-          if (seatedAt) {
-            return {
-              seated: true,
-              waitlistStale: true,
-              to: seatedAt,
-              note: `The party is seated at ${seatedAt}, but they are still shown on the waitlist. Tell the user to remove them from the Waitlist page.`,
-            };
-          }
-          return writeFailure(err, { action: "apply the move", unsure });
-        }
-      },
+        ),
     }),
     get_turned_away_demand: tool({
       description:

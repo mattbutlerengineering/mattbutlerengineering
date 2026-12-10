@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { ToolSet } from "ai";
 import type { FastifyBaseLogger } from "fastify";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
+import { createBriefingTools } from "./gen-agent-briefing-tools.js";
 import { NOT_EXECUTED, type ApiClient } from "./gen-tool-support.js";
 
 /** The typed write outcome on each write tool family (#11326). */
@@ -117,5 +118,61 @@ describe("availability tools", () => {
       outcome: "not-executed",
       [NOT_EXECUTED]: true,
     });
+  });
+});
+
+describe("briefing tools", () => {
+  const move = {
+    id: "move-1",
+    kind: "seat",
+    waitlistEntryId: "wait-1",
+    partyLabel: "Rivera",
+    partySize: 2,
+    toTableId: "table-1",
+    toTableName: "12",
+  };
+
+  const approve = (reservations: object, waitlist: object = {}) =>
+    run(
+      createBriefingTools(
+        log,
+        asApi({
+          reservations: {
+            getAutopilotProposals: resolves({ moves: [move] }),
+            ...reservations,
+          },
+          waitlist,
+        }),
+        context
+      ),
+      "approve_autopilot_move",
+      { moveId: "move-1", party: "Rivera", to: "12" }
+    );
+
+  it("types an applied move as saved, also when only the waitlist row is stale", async () => {
+    expect(await approve({ walkIn: resolves({}) }, { seat: resolves({}) })).toMatchObject({
+      seated: true,
+      outcome: "saved",
+    });
+    expect(await approve({ walkIn: resolves({}) }, { seat: rejects(timedOut()) })).toMatchObject({
+      seated: true,
+      waitlistStale: true,
+      outcome: "saved",
+    });
+  });
+
+  it("types a walk-in the server never answered as unsure", async () => {
+    expect(await approve({ walkIn: rejects(timedOut()) })).toEqual({
+      error:
+        "Couldn't confirm the change was saved. Check list_today_reservations before trying again.",
+      unsure: true,
+      outcome: "unsure",
+    });
+  });
+
+  it("types a move that no longer holds as not-executed", async () => {
+    const result = await approve({ getAutopilotProposals: resolves({ moves: [] }) });
+
+    expect(result).toMatchObject({ outcome: "not-executed", [NOT_EXECUTED]: true });
   });
 });
