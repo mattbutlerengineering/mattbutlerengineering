@@ -34,8 +34,8 @@ from conductor import RUNS, WORKER_ENV, answers, append, ask_row, \
 from conductor import run_id as make_run_id
 from conductor_plan import span
 from conductor_next import deliver
-from conductor_spend import CEILING_OUTCOME, record_spend, ref_rows, \
-    run_commits, spend_run, worktree_path
+from conductor_spend import CEILING_OUTCOME, held_spend, record_spend, \
+    ref_rows, run_commits, spend_run, unspent_runs, worktree_path
 from knowledge_plane import WO_TOKEN, work_orders
 from orientation_pack import orientation_pack
 from protocol import read_frontmatter
@@ -65,7 +65,7 @@ ALLOWED_TOOLS = allowed_tools(
 # refuses), and no credential helper hands out a token. Local-path
 # remotes still work, so the suite's own scratch-repo pushes pass.
 WORKER_STRIPPED = re.compile(r"GH_.*|GITHUB_(?:ENTERPRISE_)?TOKEN|CLAUDECODE"
-                             r"|GIT_CONFIG_(?:COUNT|KEY_\d+|VALUE_\d+)"
+                             r"|GIT_CONFIG_(?:COUNT|KEY_\d+|VALUE_\d+|PARAMETERS|GLOBAL|SYSTEM)"
                              r"|GIT_SSH(?:_COMMAND)?|(?:GIT|SSH)_ASKPASS")
 NO_PUSH = "/dev/null/conductor-worker-may-not-push/"
 WORKER_GIT_CONFIG = ((f"url.{NO_PUSH}.pushInsteadOf", "https://"),
@@ -172,7 +172,8 @@ def push_gaps(git, worktree, netrc):
                  " transport would hand a Worker's push; move it aside"
                  " while a batch runs"
                  for host in hosts or [] if host == "default"
-                 or host == "github.com" or host.endswith(".github.com")]
+                 or host.lower() == "github.com"
+                 or host.lower().endswith(".github.com")]
     return problems
 
 
@@ -187,10 +188,11 @@ def harness_command(brief, model, effort, ceiling_usd,
 
 def compose_brief(step, item, item_type, worktree, branch, block, wo,
                   context, issue_body, ceiling, tools=ALLOWED_TOOLS,
-                  prior=""):
+                  prior="", answered=()):
     """The Worker's brief in its fixed shape. The issue body is an input
     only for a spec step (ADR-0032: owner-authored issues only). `prior`
-    is a retry's note on the work its stalled run committed (#725)."""
+    is a retry's note on the work its stalled run committed (#725), and
+    `answered` the item's owner_answers (#2227)."""
     scale = ("maintenance run from capture" if item_type == "fix"
              else "feature run from idea")
     reserved = ", ".join(f"{kind} {span(values)}"
@@ -209,6 +211,7 @@ def compose_brief(step, item, item_type, worktree, branch, block, wo,
         "## Objective", "",
         OBJECTIVES[step].format(item=item, scale=scale, wo=wo), "",
         *(["## Prior work", "", prior, ""] if prior else []),
+        *_answers_section(answered),
         "## Output", "",
         f"The stage artifact or code, as commits on {branch}. Write the"
         f" pull request body to {PR_BODY_FILE} at the worktree root and"
@@ -217,15 +220,53 @@ def compose_brief(step, item, item_type, worktree, branch, block, wo,
         f"Only these: {', '.join(tools)}. never git push, and"
         " never run any gh command: this environment carries no GitHub"
         " credential, and every push fails.", "",
+        "## Bash shapes", "",
+        "One plain command per call: no heredoc, no `&&`, `||`, `;` or"
+        " `|` compound, and never `cd`, since each allowed Bash pattern"
+        f" matches one command and your working directory is already"
+        f" {worktree}. Name files by absolute path. Write file content"
+        " with Write or Edit, never through the shell. Run git in its"
+        " plain allowed form from that directory, never `git -C`, which"
+        " the patterns do not match. Put logic with more than one step in"
+        " a python3 script written with Write outside the repo's tracked"
+        " files, and run it as one `python3 <absolute script path>` call.",
+        "",
         "## Boundaries", "",
         f"Work only in {worktree}. New PRD, ADR and WO ids come only from"
         f" this item's reserved block ({reserved}); if it runs out, stop"
         " and say so. never edit .claude-plugin/plugin.json's version.",
+        "Run the repo's git hooks. Skip them (HUSKY=0, --no-verify) only"
+        " when a hook cannot run in this worktree; then name each skipped"
+        f" hook in {PR_BODY_FILE} and list the checks you ran by hand.",
         "",
         "## Context budget", "",
         "The run directory on this branch, and:", *inputs,
         f"Your budget is ${ceiling:.2f}: the dollar ceiling is the whole"
         " context budget.", ""])
+
+
+def owner_answers(rows, item):
+    """[(question, choice, note)]: the Owner's recorded answers to the
+    item's clarify asks, in the ledger order of the answers (#2227). An
+    ask's recommendation is never one of them."""
+    asked = {row["id"]: row for row in rows if row["kind"] == "ask"
+             and row["item"] == item and row["ask_kind"] == "clarify"}
+    return [(asked[row["ask"]]["question"], row["choice"], row["note"])
+            for row in rows
+            if row["kind"] == "answer" and row["ask"] in asked]
+
+
+def _answers_section(answered):
+    """The brief's lines for owner_answers: none when there are none."""
+    if not answered:
+        return []
+    lines = ["## Owner answers", "",
+             "The Owner's recorded answers to this item's clarify"
+             " questions, in the order given. Follow them:"]
+    for question, choice, note in answered:
+        lines += [f"- Question: {question}", f"  Answer: {choice}",
+                  *([f"  Note: {note}"] if note else [])]
+    return lines + [""]
 
 
 def _git(git, args, what):
@@ -303,6 +344,39 @@ def _setup(setup, argv, worktree, minutes):
     return None
 
 
+def _own_hooks(git, worktree):
+    """The stall reason when the item worktree cannot be given its own
+    hooks, else None (#2057). A linked worktree shares the main
+    checkout's config, so a core.hooksPath that points into the main
+    checkout (husky's absolute `<main>/.husky/_`) makes a branch that
+    edits a hook run main's old hooks. When the worktree has the same
+    directory, a per-worktree relative path points it there; a path
+    outside the main checkout, an unset one, or a directory the worktree
+    lacks is left as it is."""
+    wt = str(worktree)
+    try:
+        hooks = git(["-C", wt, "config", "--get",
+                     "core.hooksPath"]).stdout.strip()
+        common = git(["rev-parse", "--path-format=absolute",
+                      "--git-common-dir"]).stdout.strip()
+    except CLI_FAILURES:
+        return None  # no hooksPath set: git's own default is per-worktree
+    if not hooks or not os.path.isabs(hooks):
+        return None
+    try:
+        rel = Path(hooks).relative_to(Path(common).parent)
+    except ValueError:
+        return None
+    if not (worktree / rel).is_dir():
+        return None
+    try:
+        git(["-C", wt, "config", "extensions.worktreeConfig", "true"])
+        git(["-C", wt, "config", "--worktree", "core.hooksPath", str(rel)])
+    except CLI_FAILURES as err:
+        return f"worktree hooks path `{rel}` not set: {detail(err)}"
+    return None
+
+
 def _harness(harness, cmd, worktree, minutes, batch):
     """(result event or None, how it ended): completed, timeout,
     missing (no process ever started) or unaccounted (no result)."""
@@ -328,10 +402,15 @@ def _meter(root, batch, run_id, event, ended, ceiling, model):
         return 0, 0.0, "agent-failed", [], "the harness could not start"
     if event is not None:
         runs = Path(root) / RUNS.format(batch=batch)
-        runs.mkdir(parents=True, exist_ok=True)
         kept = runs / f"{run_id}.json"
-        kept.write_text(prettier_json(event), encoding="utf-8")
-        metered, error = read_execution(kept)
+        try:
+            runs.mkdir(parents=True, exist_ok=True)
+            kept.write_text(prettier_json(event), encoding="utf-8")
+            metered, error = read_execution(kept)
+        except OSError as err:
+            # The Worker has already spent: an unkeepable event is an
+            # unmeterable one, charged at the ceiling like any other.
+            metered, error = None, str(err)
         if error is None:
             reported = sorted(event.get("modelUsage") or {})
             if event.get("subtype") == "success" \
@@ -372,17 +451,6 @@ def _prior_work(git, rows, item, step, branch):
                              branch=branch, commits="\n".join(commits)), []
 
 
-def _verdict(git, worktree, branch):
-    """The review.md verdict on the item branch, or None."""
-    changed, problems = flow.changed_files(git, branch)
-    for path in [] if problems else changed:
-        if path.endswith("/review.md") and (worktree / path).is_file():
-            fields = read_frontmatter(worktree / path) or {}
-            verdict = (fields.get("verdict") or "").strip()
-            return verdict if verdict in flow.VERDICTS else None
-    return None
-
-
 def _stall_cause(stall, ended, failed):
     """The class of a run's stall (conductor.CAUSES, #819): a wall-clock
     kill, a budget stop, a failed spend commit, push or PR (`failed`),
@@ -414,7 +482,9 @@ def month_spend(git, rows, batch, now):
     (cost_ledger.row_key), selected by cost_ledger.dispatched, the
     breaker's one row rule. The batch worktree's own costs.jsonl is a
     snapshot from the batch's open, and item spend stays on item
-    branches until it merges."""
+    branches until it merges. A finished run with no row on either is
+    looked for in its item worktree (held_spend), where a failed spend
+    commit leaves it (#939)."""
     read = view(rows)
     launched = [entry["item"] for entry in read["plan"]["items"]
                 if any("run_id" in row
@@ -427,6 +497,13 @@ def month_spend(git, rows, batch, now):
             return None, problems, malformed
         entries.update((cost_ledger.row_key(entry), entry)
                        for entry in found)
+    for item in launched:
+        held, problems, malformed = held_spend(
+            git, batch, item, unspent_runs(rows, item, entries.values()))
+        if problems or malformed:
+            return None, problems, malformed
+        entries.update((cost_ledger.row_key(entry), entry)
+                       for found in held.values() for entry in found)
     month = now.strftime("%Y-%m")
     return sum(entry["cost"] for entry in cost_ledger.dispatched(
         list(entries.values()), month)), [], []
@@ -448,13 +525,16 @@ def preflight(root, git, netrc):
 
 def _in_flight_usd(rows):
     """The ceilings of every launched run with no finishing run row: each
-    may still spend up to its ceiling."""
+    may still spend up to its ceiling. An idle stall names its live run
+    (conductor_flow._in_flight), whose step is the one it stalled in."""
     read = view(rows)
     total = 0.0
     for entry in read["plan"]["items"]:
         found = read["items"][entry["item"]]
         if found["in_flight"]:
-            total += found["steps"][found["state"]]["ceiling_usd"]
+            step = found["last"]["from"] if found["state"] == "stalled" \
+                else found["state"]
+            total += found["steps"][step]["ceiling_usd"]
     return total
 
 
@@ -493,12 +573,16 @@ def hold_dispatch(root, batch, now, item, step, refusals):
                        f" is paused behind {held_by[-1]['id']}"]
 
 
-def _launch(root, batch, now, launch, spent, cap):
+def _launch(root, batch, now, launch, git, cap):
     """(problems): the launch state row, written under the ledger lock
     only while the month's spend, every in-flight ceiling and this run's
-    ceiling fit the monthly cap (review major 2). Otherwise dispatch is
-    paused behind a batch-level spend ask, reusing a pending one, and
-    nothing is launched."""
+    ceiling fit the monthly cap (review major 2). The spend is read
+    under the lock too (amendment 11): a run finishing in between moves
+    its ceiling out of flight and its spend row onto its branch, and a
+    figure read before the lock would miss that spend. Otherwise
+    dispatch is paused behind a batch-level spend ask, reusing a pending
+    one, and nothing is launched; a spend read that fails launches
+    nothing either."""
     item, step, ceiling = launch["item"], launch["step"], launch["ceiling"]
     refused = []
 
@@ -507,6 +591,9 @@ def _launch(root, batch, now, launch, spent, cap):
                                             launch["fields"])
         if problems:
             return None, problems
+        spent, unread, malformed = month_spend(git, rows, batch, now)
+        if unread or malformed:
+            return None, unread + malformed
         month = spent + _in_flight_usd(rows) + ceiling
         if month <= cap:
             return flow.state_row(now, item, current_state(rows, item),
@@ -604,14 +691,17 @@ def run_step(root, batch, item, step, clock, git, gh, harness=harness_run,
     setup_argv, _ = factory_config.resolve_worktree_setup(config or {})
     refusals = problems or found or unusable
     if not refusals:
-        spent, problems, refusals = month_spend(git, ctx["rows"], batch,
-                                                now)
+        # Read once before the lock for the refusals no retry fixes,
+        # which pause dispatch; _launch reads the figure under the lock.
+        _, problems, refusals = month_spend(git, ctx["rows"], batch, now)
     if refusals:
         return None, hold_dispatch(root, batch, now, item, step, refusals)
     if not problems:
         problems = _launch(root, batch, now, {
             "item": item, "step": step, "ceiling": ceiling,
-            "fields": {"run_id": run_id, "pid": pid}}, spent, cap)
+            "fields": {"run_id": run_id, "pid": pid,
+                   **({"reviewed_head": ctx["head"]} if step == "review"
+                      else {})}}, git, cap)
     if problems:
         return None, problems
     # pr-body.md is this step's output only (review minor 7): one left by
@@ -619,17 +709,20 @@ def run_step(root, batch, item, step, clock, git, gh, harness=harness_run,
     (worktree / PR_BODY_FILE).unlink(missing_ok=True)
     minutes = flow.WALL_CLOCK_MINUTES[entry["size"]]
     stall = setup_argv and _setup(setup, setup_argv, worktree, minutes)
+    stall = stall or _own_hooks(git, worktree)
     if stall:
         recommended, why = flow.worker_advice(ctx["rows"], entry, step,
                                               band, stall)
         _, problems = flow.queue_stall(root, batch, clock(), item, stall,
-                                       "setup-failed", recommended, why)
+                                       "setup-failed", recommended, why,
+                                       run_id)
         return {"run_id": run_id, "outcome": "setup-failed",
                 "stall": stall}, problems
     tools = allowed_tools(gate)
     brief = compose_brief(step, item, entry["type"], worktree, branch,
                           ctx["block"], ctx["wo"], ctx["context"],
-                          ctx["body"], ceiling, tools, ctx["prior"])
+                          ctx["body"], ceiling, tools, ctx["prior"],
+                          owner_answers(ctx["rows"], item))
     event, ended, _ = _harness(
         harness, harness_command(brief, model, effort, ceiling, tools),
         worktree, minutes, batch)
@@ -652,28 +745,55 @@ def run_step(root, batch, item, step, clock, git, gh, harness=harness_run,
     stall = stall or failed
     if stall is None and ctx["briefed"] is not None:
         stall = _left_unchecked(git, branch, ctx["briefed"], ctx["wo"])
-    _, problems = append(root, batch, lambda rows: ({
+    stalled = stall and (stall, _stall_cause(stall, ended, failed))
+    written, problems = _record_run(root, batch, done, ctx, event, stalled, {
         "at": stamp(done), "kind": "run",
         "item": item, "step": step, "charter": policy["charter"],
         "band": band,
         "model": model, "models_reported": reported, "effort": effort,
-        "run_id": run_id, "pid": pid, "outcome": outcome}, []))
-    if problems:
+        "run_id": run_id, "pid": pid, "outcome": outcome})
+    if written is None:
         return None, problems
     if stall is None and step == "review":
-        verdict = _verdict(git, worktree, branch)
+        verdict = flow.review_verdict(git, worktree, branch)
         if verdict is None:
-            stall = "review.md carries no verdict: pass|changes line"
+            stall = flow.NO_VERDICT
+            recommended, why = flow.worker_advice(
+                ctx["rows"], entry, step, band, stall, event,
+                "agent-failed")
+            _, problems = flow.queue_stall(root, batch, done, item, stall,
+                                           "agent-failed", recommended,
+                                           why, run_id)
         else:
             _, problems = flow.record_verdict(root, batch, done, item,
                                               verdict, run_id, ctx["head"])
-    if stall is not None:
-        cause = _stall_cause(stall, ended, failed)
-        recommended, why = flow.worker_advice(ctx["rows"], entry, step,
-                                              band, stall, event, cause)
-        _, problems = flow.queue_stall(root, batch, done, item, stall,
-                                       cause, recommended, why)
     return {"run_id": run_id, "outcome": outcome, "stall": stall}, problems
+
+
+def _record_run(root, batch, done, ctx, event, stalled, run):
+    """(rows written or None, problems): the run's `run` row and, when
+    its own checks decided a stall (`stalled`: (reason, cause)), that
+    stall's rows, under the one lock (#2160; architecture.md, Worker
+    runner step 7). Written apart, a runner that died between them left
+    a completed run that skipped its stall, and `next` advanced it. A
+    stall queue_stall's refusals refuse leaves the run row written and
+    the refusal returned as a problem; None only when nothing was."""
+    refused = []
+
+    def build(rows):
+        if not stalled:
+            return [run], []
+        reason, cause = stalled
+        recommended, why = flow.worker_advice(
+            ctx["rows"], ctx["entry"], run["step"], run["band"], reason,
+            event, cause)
+        rows_out, problems = flow.guarded_stall(
+            rows + [run], done, run["item"], reason, cause, recommended,
+            why, run["run_id"])
+        refused.extend(problems)
+        return [run, *(rows_out or [])], []
+    written, problems = append(root, batch, build)
+    return written, problems or refused
 
 
 def run_cli(root, args, clock, git, gh, harness):

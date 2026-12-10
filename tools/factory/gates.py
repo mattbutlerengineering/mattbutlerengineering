@@ -49,9 +49,11 @@ ai-tooling suite where the rule is the same idea):
   I STALENESS      — no knowledge-plane doc links to a path that no longer
                      exists on disk
   K STANDARDS-DRIFT — docs/standards.json's ADR-derived entries match a
-                     fresh standards_index.build_index regen, and
-                     every `enforced`-status entry's source ADR is
-                     in force (ADR-0073, ADR-0089)
+                     fresh standards_index.build_index regen,
+                     every entry is an object whose status is in
+                     standards_index.STATUSES, and every
+                     `enforced`-status entry's source ADR is in force
+                     (ADR-0073, ADR-0089)
   M CAPTURE-COMPLETENESS — every docs/fixes/<slug>/defect.md that exists
                      carries skills/capture/TEMPLATE.md's required
                      sections, each with real (non-placeholder) content
@@ -63,17 +65,22 @@ ai-tooling suite where the rule is the same idea):
                      declared id is cited by a work-order row of its run's
                      breakdown, or carries a reasoned coverage waiver
                      (ADR-0072)
+  P EVAL-APPEND-ONLY — a PR rewrites, deletes or renames no existing
+                     record under evals/results/ or plugin-evals/records/;
+                     adding one is fine. The one detector that reads a
+                     diff (local git, base sha from the event payload;
+                     SKIP locally) (ADR-0139)
 
 The letter namespace does not end at I. Detector L (LABEL-SYNC) is
 network-side and lives in label_sync.py, driven by scheduled sweeps —
-network calls stay out of this offline gate. K, M, N and O are claimed
-above; a new detector takes the next free letter (P).
+network calls stay out of this offline gate. K, M, N, O and P are
+claimed above; a new detector takes the next free letter (Q).
 ROSTER below is the full roster, and what run_all dispatches from.
 
 `--selftest` runs the checkers against fixture trees and exits nonzero
 on a failing assertion; the fixtures and the selftest live in
 gates_selftest.py, mirrored beside this module. Both run in CI (validator.yml, via `make check`)
-on every push/PR.
+on every PR and every push to main.
 
 The knowledge plane's shared grammar (typed-ID tokens, run_dirs,
 repo_root) lives in knowledge_plane.py, and the cost ledger's shape in
@@ -92,15 +99,17 @@ from pathlib import Path
 import cost_ledger
 import factory_config
 import standards_index
-from cli import read_event, read_file, report
+from cli import CLI_FAILURES, detail, read_event, read_file, report, runner
 from cost_ledger import COST_LEDGER
 from knowledge_plane import (ADR_TOKEN, CLOSES_TOKEN, PLAIN_PATH, PRD_TOKEN,
                              WO_TOKEN,
-                             adr_record, breakdown_rows, fenced,
-                             local_link_targets, parse_run, repo_root,
+                             adr_file_number, adr_record, breakdown_rows,
+                             fenced,
+                             link_target_problem, local_link_targets,
+                             parse_run, repo_root,
                              resolve_link, run_dirs, status_head, unfenced,
                              work_orders)
-from protocol import frontmatter_end, parse_frontmatter, read_frontmatter
+from protocol import frontmatter_end, parse_frontmatter
 # Not every factory PR implements a work order: a governance or chore PR
 # (the merge-auth removal in #139, a docs fix) closes an issue but maps to no
 # `WO-####`. Such a PR declares that EXPLICITLY — the same "declared, never
@@ -111,6 +120,19 @@ from protocol import frontmatter_end, parse_frontmatter, read_frontmatter
 # deliberate lie the same as any other gamed gate. The Closes-#N audit link is
 # still required in both cases. (ADR-0033, amended: merge stays gated, but the
 # gate no longer assumes every PR is a work order.)
+# A closed comment anywhere, or an unclosed one that opens a line (up to
+# three spaces in): that is an HTML block GitHub hides to the end of the
+# body. A `<!--` mid-line or in a code span with no `-->` is rendered as
+# literal text, so it hides nothing.
+HTML_COMMENT = re.compile(r"<!--.*?-->|^ {0,3}<!--.*\Z",
+                          re.DOTALL | re.MULTILINE)
+# H, M and O read an artifact's VISIBLE text, so a comment is blanked line
+# by line before their section split (_blank_html_comments): one closed on
+# its own line, or a block one opened at a line start (up to three spaces
+# in) and running to the line holding `-->` (or to the end, unclosed).
+# Read outside fences only — a `<!--` quoted in fenced evidence is output.
+LINE_COMMENT = re.compile(r"<!--.*?-->")
+BLOCK_COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
 NO_WO_DECLARATION = re.compile(r"\bno[\s-]+work[\s-]+order\b[ \t]*:[ \t]*\S",
                                re.IGNORECASE)
 
@@ -172,12 +194,29 @@ NOT_A_SETEXT_TITLE = re.compile(r"^\s{0,3}(?:[-*+>]|\d+[.)])\s")
 # verdict). Both close with a trailing delimiter — ` |` / `</summary>` — that
 # the value capture drops OUTSIDE the group, so `_is_disclosure` still reads
 # the verdict's true head (a table-cell `NOT VERIFIED` still discloses).
+# Relabelling is the escape hatch #137 closed, so the label is read widely
+# (#1900): an optional plural (`Results:`), up to two qualifier words
+# (`Overall result:`, `Final verdict:`), `*` or `_` emphasis around it
+# (`__Result:__`, `_Result_:`), a task-list box (`- [x] Result: PASS`) and
+# an HTML bold tag (`<b>Result:</b> PASS`, `<strong>`) all assert. So
+# do a leading emoji or other symbol (`✅ Result: PASS` — any character
+# that is neither a word, a space nor one of the markers above, one per
+# repetition so no two alternatives can split the same run), a qualifier
+# that starts with a digit (`Test 2 result:`), and a short `for`/`of`
+# clause or parenthetical before the colon (`Result for AC1:`, `Verdict
+# (AC1):`), each bounded so the match stays linear; a clause holding
+# sentence punctuation is prose ("a finding for Review (below). Next
+# stage: Review."), not a label.
 RESULT_LINE = re.compile(
-    r"^\s*(?:(?:[-*+>]|\d+[.)]|\||<summary[^>]*>)\s*)*"
-    r"\**\s*(?:result|verdict|outcome|status"
+    r"^\s*(?:(?:[-*+>]|\d+[.)]|\||<summary[^>]*>|<(?:b|strong)>"
+    r"|\[[ xX]\]|[^\w\s\-*+>|<\[])\s*)*"
+    r"[*_]*\s*(?:[A-Za-z0-9][\w'-]*\s+){0,2}"
+    r"(?:result|verdict|outcome|status"
     r"|conclusion|assessment|finding|determination|evaluation|judge?ment"
-    r"|disposition|decision|ruling|appraisal)\**"
-    r"\s*:\s*(\S.*?)\s*(?:\|\s*|</summary>\s*)?$",
+    r"|disposition|decision|ruling|appraisal)s?"
+    r"(?:\s+(?:for|of)\s+[^:.;!?\n]{1,40}?|\s*\([^():\n]{1,40}\))?[*_]*"
+    r"\s*:\s*(?:</(?:b|strong)>|[*_]+)?\s*(\S.*?)\s*"
+    r"(?:\|\s*|</summary>\s*)?$",
     re.IGNORECASE)
 # The disclaimer must be explicit, and it must be WRITTEN: read from body
 # text, never from a heading. TEMPLATE.md ships a `## Not verified` slot in
@@ -422,12 +461,69 @@ def pr_body_problems(body):
     """B's body rule on a bare string: the one owner of it and of its two
     problem strings, judged by check_pr_traceability on CI and by the
     root-only pr_body_preflight hook before `gh pr create` runs.
-    `""` stands for a missing body."""
+    `""` stands for a missing body. HTML comments are stripped first: the
+    PR template's own comment is never the author's declaration (issue
+    #1907)."""
+    body = HTML_COMMENT.sub("", body)
     problems = []
     if not WO_TOKEN.search(body) and not NO_WO_DECLARATION.search(body):
         problems.append("B: PR body cites no work-order id")
     if not CLOSES_TOKEN.search(body):
         problems.append("B: PR body has no Closes #N link")
+    return problems
+
+
+# P's scope: the dated eval-run records CLAUDE.md's Eval honesty section
+# and evals/README.md call append-only (ADR-0139).
+EVAL_RECORD_DIRS = ("evals/results/", "plugin-evals/records/")
+# The git port P reads its diff through; tests and the selftest's
+# fixture repos use it too.
+git_runner = runner("git")
+
+
+def check_eval_append_only(root, env=None):
+    """P: a PR may add eval records but never rewrite, delete or rename
+    one (ADR-0139). The only detector that reads a diff rather than the
+    tree: `git diff <base>...HEAD` over EVAL_RECORD_DIRS, the base read
+    from the PR event as B reads its body. SKIPs silently outside a PR
+    run. A base the checkout does not hold (a shallow clone) is a
+    problem, never a pass: validator.yml fetches full history."""
+    if env is None:
+        env = os.environ
+    pr, error = pr_event(env)
+    if error:
+        return [f"P: {error}"]
+    if pr is None:
+        return []
+    base = pr.get("base")
+    sha = base.get("sha") if isinstance(base, dict) else None
+    if not isinstance(sha, str) or not sha:
+        return ["P: PR event carries no base sha"]
+    try:
+        out = git_runner(["diff", "-z", "--name-status", "-M",
+                          "--diff-filter=MDR", f"{sha}...HEAD", "--",
+                          *EVAL_RECORD_DIRS], cwd=root).stdout
+    except CLI_FAILURES as err:
+        return [f"P: cannot diff eval records against base {sha}: "
+                f"{detail(err)}"]
+    return eval_change_problems(out)
+
+
+def eval_change_problems(out):
+    """P's problem strings from `git diff -z --name-status` output: one
+    per rewritten (M), deleted (D) or renamed (R<score>) record."""
+    fields = out.split("\0")
+    problems = []
+    i = 0
+    while i < len(fields) and fields[i]:
+        code = fields[i][0]
+        if code == "R":
+            change = f"is renamed to {fields[i + 2]}"
+            path, i = fields[i + 1], i + 3
+        else:
+            change = "is rewritten" if code == "M" else "is deleted"
+            path, i = fields[i + 1], i + 2
+        problems.append(f"P: {path} {change}; an eval record is append-only")
     return problems
 
 
@@ -472,12 +568,19 @@ def check_link_integrity(root, parsed=None):
         (entry["path"] / "breakdown.md", entry["breakdown"])
         for entry in parsed["runs"] if entry["breakdown"] is not None])
     problems.extend(f"C: {duplicate}" for duplicate in duplicates)
-    adr_numbers = {adr_record(path, lines)["number"]
-                   for path, lines in parsed["adr_files"]}
+    adr_by_number = {}
+    for path, lines in parsed["adr_files"]:
+        adr_by_number.setdefault(
+            adr_record(path, lines)["number"], []).append(path)
+    for number, paths in sorted(adr_by_number.items()):
+        if len(paths) > 1:
+            listed = ", ".join(str(p.relative_to(root)) for p in paths)
+            problems.append(
+                f"C: duplicate ADR number ADR-{number} in {listed}")
+    adr_numbers = set(adr_by_number)
     wo_rows = collect_wo_rows(parsed)
     for path, lines in parsed["scannable"]:
         rel = path.relative_to(root)
-        in_breakdown = path.name == "breakdown.md"
         for lineno, line in enumerate(lines, 1):
             for token in PRD_TOKEN.findall(line):
                 if token not in prd_ids:
@@ -489,12 +592,11 @@ def check_link_integrity(root, parsed=None):
                     problems.append(
                         f"C: {rel}:{lineno} dangling ADR-{number}"
                         " (no docs/adr file)")
-            if not in_breakdown:
-                for token in WO_TOKEN.findall(line):
-                    if token not in wo_rows:
-                        problems.append(
-                            f"C: {rel}:{lineno} dangling {token}"
-                            " (no breakdown row)")
+            for token in WO_TOKEN.findall(line):
+                if token not in wo_rows:
+                    problems.append(
+                        f"C: {rel}:{lineno} dangling {token}"
+                        " (no breakdown row)")
     return problems
 
 
@@ -506,7 +608,9 @@ def _claim_path(root, raw):
             or not ARCH_PLAIN_PATH.match(cleaned):
         return None, (f"tree claim '{raw}' is not a plain repo path"
                       " (no globs, no '..')")
-    return root / cleaned, None
+    # A leading `/` is the repo root, as resolve_link reads it — never the
+    # host filesystem (issue #1903).
+    return root / cleaned.lstrip("/"), None
 
 
 def _declared_claims(root, rel, lineno, line):
@@ -654,6 +758,13 @@ def check_blueprint_drift(root, parsed=None):
             if not match:
                 continue
             number = match.group("num")
+            if number in rows:
+                # The first row is the one a reader sees, so it is the one
+                # judged; a repeat further down could otherwise hide it.
+                problems.append(
+                    f"D: docs/adr/README.md:{lineno} ADR-{number} is indexed"
+                    f" twice (first at line {rows[number][0]})")
+                continue
             rows[number] = (lineno, match.group("status"))
             filename = next(iter(local_link_targets(match.group("cell"))), "")
             named = resolve_link(root, adr_dir / "README.md", filename)
@@ -661,6 +772,12 @@ def check_blueprint_drift(root, parsed=None):
                 problems.append(
                     f"D: docs/adr/README.md:{lineno} index row ADR-{number}"
                     f" links to missing file {filename}")
+                continue
+            linked = adr_file_number(named.name)
+            if linked is not None and linked[0] != number:
+                problems.append(
+                    f"D: docs/adr/README.md:{lineno} index row ADR-{number}"
+                    f" links to {filename}, which is ADR-{linked[0]}")
         for number, text in sorted(statuses.items()):
             if number not in rows:
                 problems.append(
@@ -736,15 +853,25 @@ def check_cost_ledger(root, parsed=None):
         # merged-row cross-check have no ledger to bite on.
         return problems
     wo_rows = collect_wo_rows(parsed)
-    recorded = set()
-    for lineno, entry, located in rows:
+    recorded, keys = set(), set()
+    for lineno, entry, located, shown in rows:
         problems.extend(located)
+        if entry is not None and not located:
+            # One run, one row: a repeat (a run recorded on two branches,
+            # in the aggregate and in its run file) is counted once by
+            # cost_ledger.read, and reported here, where CI sees it.
+            key = cost_ledger.row_key(entry)
+            if key in keys:
+                problems.append(f"G: {shown}:{lineno} repeats run"
+                                f" {key[1]!r} of {key[0]}, already recorded"
+                                " — one run, one ledger row")
+            keys.add(key)
         wo = cost_ledger.wo_token(entry) if entry is not None else None
         if wo:
             if cost_ledger.gate_wait(entry) is None:
                 recorded.add(wo)
             if wo not in wo_rows:
-                problems.append(f"G: {COST_LEDGER}:{lineno} wo {wo}"
+                problems.append(f"G: {shown}:{lineno} wo {wo}"
                                 " has no breakdown row")
     for rel, lineno, wo in merged_wo_rows(root, parsed):
         if wo not in recorded:
@@ -771,10 +898,12 @@ def check_staleness(root, parsed=None):
         for lineno, line in enumerate(lines, 1):
             for target in local_link_targets(line):
                 resolved = resolve_link(root, path, target)
-                if resolved is not None and not resolved.exists():
+                why = (None if resolved is None
+                       else link_target_problem(root, resolved))
+                if why:
                     problems.append(
                         f"I: {rel}:{lineno} stale link"
-                        f" {target.split('#', 1)[0]} (no such path)")
+                        f" {target.split('#', 1)[0]} ({why})")
     return problems
 
 
@@ -896,7 +1025,8 @@ def mirror_problems(root, expected):
         elif actual[rel] != digest:
             problems.append(
                 f"E: factory/{rel} does not match its manifest checksum"
-                " (re-run manifest update, never hand-edit)")
+                " (re-run `python3 tools/factory_init.py update-manifest`"
+                " in the skills repo, never hand-edit)")
     return problems + [f"E: factory/{rel} is not in the manifest"
                        for rel in sorted(actual) if rel not in expected]
 
@@ -905,7 +1035,8 @@ def check_scaffold_sync(root):
     """E: the template payload must match its checksum manifest exactly, and
     a stamped repo's executable payload must match what it was stamped
     from. A tools-only stamp (INSTALL_KEY) has no payload mirror by
-    design, so only the second half runs there."""
+    design, so only the second half runs there — unless a
+    factory/templates/ exists after all, which is then checked."""
     manifest, problem = read_file(root / "factory" / "manifest.json",
                                   "factory/manifest.json", dict)
     if problem:
@@ -915,8 +1046,11 @@ def check_scaffold_sync(root):
     files = manifest.get("files")
     if not isinstance(files, dict) or not files:
         return ["E: factory/manifest.json has no files map"]
-    mirror = ([] if manifest.get(INSTALL_KEY) == TOOLS_ONLY
-              else mirror_problems(root, files))
+    # the marker stands the mirror half down only where there is no
+    # mirror: a payload that IS there is checked whatever the manifest says
+    tools_only = (manifest.get(INSTALL_KEY) == TOOLS_ONLY
+                  and not (root / "factory" / "templates").is_dir())
+    mirror = [] if tools_only else mirror_problems(root, files)
     return mirror + stamped_destination_problems(root, files)
 
 
@@ -962,8 +1096,12 @@ def label_declarers():
 MAKEFILE_LABEL = re.compile(r"--label\s+([a-z][a-z0-9:._-]*)")
 
 
-def declared_labels(root):
+def declared_labels(root, problems=None):
     """{label: sorted [where it is named]} across the factory's tools.
+
+    A Makefile that cannot be read (non-UTF-8 bytes, issue #1906) is
+    skipped, and its unlabelled problem string is appended to PROBLEMS
+    when the caller passes a list.
 
     The modules are imported lazily and their absence is silent. A tool
     missing from a stamped repo is a partial stamp, which detector E
@@ -981,12 +1119,12 @@ def declared_labels(root):
             continue
         for label in getattr(module, LABELS_NAME):
             named.setdefault(label, set()).add(f"{name}.py")
-    makefile = root / "Makefile"
-    if makefile.is_file():
-        for lineno, line in enumerate(
-                makefile.read_text(encoding="utf-8").splitlines(), 1):
-            for label in MAKEFILE_LABEL.findall(line):
-                named.setdefault(label, set()).add(f"Makefile:{lineno}")
+    text, problem = read_file(root / "Makefile", "Makefile", str)
+    if problem and problems is not None:
+        problems.append(problem)
+    for lineno, line in enumerate((text or "").splitlines(), 1):
+        for label in MAKEFILE_LABEL.findall(line):
+            named.setdefault(label, set()).add(f"Makefile:{lineno}")
     return {label: sorted(sites) for label, sites in named.items()}
 
 
@@ -1049,11 +1187,13 @@ def check_label_wiring(root):
     if not taxonomy:
         return problems
     known = {label["name"] for label in taxonomy}
-    return problems + [
+    makefile_problems = []
+    declared = declared_labels(root, makefile_problems)
+    return problems + [f"J: {problem}" for problem in makefile_problems] + [
         f"J: {site} names {label} but the taxonomy has no such label"
         " (add it to .github/labels.json, or the flip fails when CI"
         " runs it)"
-        for label, sites in sorted(declared_labels(root).items())
+        for label, sites in sorted(declared.items())
         if label not in known for site in sites]
 
 
@@ -1094,6 +1234,13 @@ def check_config_shape(root):
                 or sorted(routing) != sorted(factory_config.BANDS):
             expected = ", ".join(factory_config.BANDS)
             problems.append(f"F: {rel} routing must map exactly {expected}")
+        # effort is optional, but a table that is there is read per band at
+        # plan time (factory_config.resolve_effort), so it owes every band
+        efforts = config.get("effort")
+        if isinstance(efforts, dict) \
+                and sorted(efforts) != sorted(factory_config.BANDS):
+            expected = ", ".join(factory_config.BANDS)
+            problems.append(f"F: {rel} effort must map exactly {expected}")
         problems += [f"F: {rel} {problem}"
                      for problem in factory_config.config_problems(config)]
     return problems
@@ -1137,6 +1284,55 @@ def _skip_frontmatter(lines):
     capture_sections for M) so frontmatter skipping has one home."""
     end = frontmatter_end(lines)
     return 0 if end is None else end + 1
+
+
+def _opens_fence(line):
+    """Does LINE open a fence? knowledge_plane.fenced's own answer: a lone
+    opener is reported as its unclosed event."""
+    return any(text is None for _, text, _ in fenced([line]))
+
+
+def _closes_fence(opener, line):
+    """Does LINE close the fence OPENER opened? fenced yields nothing for
+    an opener and its closer."""
+    return not any(True for _ in fenced([opener, line]))
+
+
+def _blank_html_comments(lines):
+    """LINES with every HTML comment outside a fence blanked, one output
+    line per input line so line numbers survive. GitHub hides a comment,
+    so its content — a fence, a heading, a verdict, a "not run" — is not
+    what a reader sees and must not count for H, M or O (fail-open
+    otherwise). A block comment (BLOCK_COMMENT_OPEN) runs to the line
+    holding `-->`, whose remainder is read on; a mid-line `<!--` with no
+    `-->` on its line is literal text, the HTML_COMMENT rule."""
+    out = []
+    opener = None  # the line that opened the fence we are in
+    in_comment = False
+    for line in lines:
+        if opener is not None:
+            if _closes_fence(opener, line):
+                opener = None
+            out.append(line)
+            continue
+        if in_comment:
+            end = line.find("-->")
+            if end < 0:
+                out.append("")
+                continue
+            in_comment = False
+            line = line[end + 3:]
+        elif _opens_fence(line):
+            opener = line
+            out.append(line)
+            continue
+        line = LINE_COMMENT.sub("", line)
+        block = BLOCK_COMMENT_OPEN.match(line)
+        if block:
+            in_comment = True
+            line = ""
+        out.append(line)
+    return out
 
 
 def _walk_sections(lines, body_start):
@@ -1231,6 +1427,7 @@ def verification_sections(text):
 
     lines = text.splitlines()
     body = _skip_frontmatter(lines)
+    lines = lines[:body] + _blank_html_comments(lines[body:])
     sections = []
     current = blank("(untitled)", body + 1)
     unclosed = None
@@ -1399,6 +1596,9 @@ def check_evidence_honesty(root, parsed=None):
 # it — and a marker inside a code span or a fenced block is quoted, not
 # live: the PRD and architecture templates document the syntax that way.
 CLARIFICATION_MARKER = re.compile(r"\[NEEDS CLARIFICATION:")
+# The same marker hard-wrapped across a line break (docs wrap near 72
+# columns): matched against a line joined to the next one.
+WRAPPED_CLARIFICATION = re.compile(r"\[NEEDS\s+CLARIFICATION:")
 CODE_SPAN = re.compile(r"(`+).*?\1")
 
 # O (ADR-0072): a PRD section's coverage waiver, directly under its
@@ -1406,7 +1606,6 @@ CODE_SPAN = re.compile(r"(`+).*?\1")
 # reason — a bare marker waives nothing.
 COVERAGE_WAIVER = re.compile(
     r"^\s*<!--\s*coverage-waiver:\s*(?!-->)\S.*?-->\s*$")
-SECTION_CITATION = re.compile(r"§\s*([^,;)§]+)")
 # O's grandfather cutoff: ADR-0072's own date. Coverage is a NEW rule, and
 # a PRD approved and decomposed before it existed does not owe it — the
 # principle ADR-0043's `(pre-ledger)` annotation established for G, keyed
@@ -1437,36 +1636,85 @@ def check_needs_clarification(root, parsed=None):
             if entry[key] is None:
                 continue
             rel = (entry["path"] / name).relative_to(root)
-            for lineno, line in unfenced(entry[key]):
-                if CLARIFICATION_MARKER.search(CODE_SPAN.sub("", line)):
+            lines = [(lineno, CODE_SPAN.sub("", line))
+                     for lineno, line in unfenced(entry[key])]
+            for i, (lineno, line) in enumerate(lines):
+                after = lines[i + 1] if i + 1 < len(lines) else None
+                joined = (line + "\n" + after[1]
+                          if after and after[0] == lineno + 1 else line)
+                wrapped = any(m.start() < len(line) < m.end()
+                              for m in WRAPPED_CLARIFICATION.finditer(joined))
+                if CLARIFICATION_MARKER.search(line) or wrapped:
                     problems.append(f"N: {rel}:{lineno} unresolved"
                                     " [NEEDS CLARIFICATION] marker")
     return problems
 
 
 def _prd_sections(lines):
-    """(lineno, title, waived) per `##` section of a PRD, fences skipped.
-    `waived`: the first non-blank line under the heading is a reasoned
-    coverage waiver."""
+    """(lineno, title, waived) per `##` section of a PRD, fences, HTML
+    comments and the frontmatter skipped; an ATX `## Title` or a Setext
+    `Title` over `---` counts. `waived`: the first non-blank line under
+    the heading is a reasoned coverage waiver — itself a comment, so it is
+    read from the line as written; any other comment is invisible and
+    skipped."""
+    start = (frontmatter_end(lines) or -1) + 1
+    visible = lines[:start] + _blank_html_comments(lines[start:])
+    body = [(lineno, line, lines[lineno - 1])
+            for lineno, line in unfenced(visible) if lineno > start]
+    texts = [line for _, line, _ in body]
     sections = []
     pending = None  # the section still looking for its first body line
-    for lineno, line in unfenced(lines):
+    skip = False  # the line is a Setext underline already consumed
+    for idx, (lineno, line, written) in enumerate(body):
+        if skip:
+            skip = False
+            continue
         heading = HEADING_LINE.match(line)
         if heading and len(heading.group(1)) == 2:
             pending = [lineno, heading.group(2), False]
             sections.append(pending)
+        elif (_is_setext_title(texts, idx)
+              and texts[idx + 1].lstrip().startswith("-")):
+            pending = [lineno, line.strip(), False]
+            sections.append(pending)
+            skip = True
+        elif pending is not None and COVERAGE_WAIVER.match(written):
+            pending[2] = True
+            pending = None
         elif pending is not None and line.strip():
-            pending[2] = bool(COVERAGE_WAIVER.match(line))
             pending = None
     return [tuple(section) for section in sections]
 
 
-def _cites(citations, title):
-    """Does any `§` citation name this whole section title?"""
-    title = title.casefold()
-    return any(cited == title or (cited.startswith(title)
-                                  and not cited[len(title)].isalnum())
-               for cited in citations)
+def _cited_titles(texts, prd_id, titles):
+    """The TITLES the row TEXTS cite for PRD_ID. Each `§` is attached to
+    the nearest PRD id before it in its row (the row's first id when none
+    precedes it) and credits only the LONGEST title it spells out whole,
+    matched as a literal, case-insensitively — so `§Solution details`
+    covers that section, not `§Solution`, and another PRD's `§Scope` in
+    the same row covers nothing here. A title holding `,`, `;` or `)`
+    counts (issue #1904); a longer word starting with one does not."""
+    by_length = sorted({title.strip() for title in titles},
+                       key=len, reverse=True)
+    cited = set()
+    for text in texts:
+        ids = list(PRD_TOKEN.finditer(text))
+        if not ids:
+            continue
+        for mark in re.finditer(r"§\s*", text):
+            owner = ids[0].group()
+            for match in ids:
+                if match.start() < mark.start():
+                    owner = match.group()
+            if owner != prd_id:
+                continue
+            rest = text[mark.end():]
+            for title in by_length:
+                if (rest[:len(title)].casefold() == title.casefold()
+                        and not re.match(r"[^\W_]", rest[len(title):])):
+                    cited.add(title.casefold())
+                    break
+    return cited
 
 
 def check_prd_coverage(root, parsed=None):
@@ -1491,13 +1739,15 @@ def check_prd_coverage(root, parsed=None):
             continue
         if _grandfathered(entry["prd_date"], COVERAGE_ADOPTED):
             continue
-        citations = [cited.strip().casefold()
+        citations = [row["text"]
                      for row in breakdown_rows(entry["breakdown"])
-                     if row["wo"] and prd_id in row["prd_ids"]
-                     for cited in SECTION_CITATION.findall(row["text"])]
+                     if row["wo"] and prd_id in row["prd_ids"]]
         rel = (entry["path"] / "prd.md").relative_to(root)
-        for lineno, title, waived in _prd_sections(entry["prd"]):
-            if not waived and not _cites(citations, title):
+        sections = _prd_sections(entry["prd"])
+        cited = _cited_titles(citations, prd_id,
+                              [title for _, title, _ in sections])
+        for lineno, title, waived in sections:
+            if not waived and title.strip().casefold() not in cited:
                 problems.append(
                     f"O: {rel}:{lineno} {prd_id} §{title} is cited by no"
                     " breakdown row and carries no coverage waiver")
@@ -1538,7 +1788,7 @@ def check_standards_drift(root, parsed=None):
     index, because a reviewer citing a slug trusts it still matches its
     source.
 
-    K fails two independent ways, kept in one detector because both read
+    K fails three independent ways, kept in one detector because all read
     the same committed file:
 
     (1) the committed file's ADR-derived entries (every entry whose
@@ -1553,6 +1803,9 @@ def check_standards_drift(root, parsed=None):
         and adr_status use, not a second status parser) is not one of
         ENFORCEABLE_STANDINGS — accepted, amended, or superseded only in
         part (ADR-0089).
+    (3) a member is not an object, or carries a status outside
+        standards_index.STATUSES: a misspelt `Enforced` would otherwise
+        skip (2) in silence.
 
     An absent docs/standards.json is not a K problem — mirrors detector
     G's "an absent ledger is silent" precedent (check_cost_ledger): the
@@ -1589,18 +1842,34 @@ def check_standards_drift(root, parsed=None):
         root, parsed["adr_files"])
     problems = [f"K: {p}" for p in build_problems]
 
+    # key=repr: a hand-edited entry missing a field puts None beside a str,
+    # which a plain tuple sort cannot order (issue #1860). Equal tuples
+    # have equal reprs, so the comparison below stays exact.
     committed_adr = sorted(
-        _drift_fingerprint(entry) for entry in committed
-        if isinstance(entry, dict)
-        and not (isinstance(entry.get("source"), str)
-                 and entry["source"].startswith(
-                     standards_index.HAND_CURATED_PREFIX)))
-    fresh_fingerprint = sorted(_drift_fingerprint(entry) for entry in fresh)
+        (_drift_fingerprint(entry) for entry in committed
+         if isinstance(entry, dict)
+         and not (isinstance(entry.get("source"), str)
+                  and entry["source"].startswith(
+                      standards_index.HAND_CURATED_PREFIX))),
+        key=repr)
+    fresh_fingerprint = sorted(
+        (_drift_fingerprint(entry) for entry in fresh), key=repr)
     if committed_adr != fresh_fingerprint:
         problems.append(
             f"K: {standards_index.STANDARDS_PATH} has drifted from a"
-            " fresh ADR regeneration (run"
-            " `python3 standards_index.py update`)")
+            " fresh ADR regeneration (run `python3 standards_index.py"
+            " update`, the script beside gates.py)")
+
+    statuses = ", ".join(standards_index.STATUSES)
+    for index, entry in enumerate(committed):
+        if not isinstance(entry, dict):
+            problems.append(f"K: {standards_index.STANDARDS_PATH} entry"
+                            f" {index} is not a JSON object")
+        elif entry.get("status") not in standards_index.STATUSES:
+            problems.append(
+                f"K: {standards_index.STANDARDS_PATH} entry"
+                f" {entry.get('slug')!r} has status {entry.get('status')!r},"
+                f" not one of {statuses}")
 
     records = {record["number"]: record for record in
                (adr_record(path, lines)
@@ -1636,9 +1905,10 @@ CAPTURE_REQUIRED_SECTIONS = (
     "Ruled out",
 )
 
-# TEMPLATE.md's own placeholder shape: a whole line (an optional leading
+# TEMPLATE.md's own placeholder shape: a whole SECTION (an optional leading
 # list marker, for "## Ruled out"'s `- <...>` bullet form) that is
-# nothing but a single bracketed span of instructional prose, e.g.
+# nothing but a single bracketed span of instructional prose (which may
+# wrap over several lines, as TEMPLATE.md's own do), e.g.
 # `<What is broken — observed vs expected behavior...>`. Deliberately a
 # looser shape rule than H's PLACEHOLDER_LINE (which matches by FILLER
 # TEXT, not by shape alone — H's own comment explains why: `<html>`-shaped
@@ -1647,7 +1917,10 @@ CAPTURE_REQUIRED_SECTIONS = (
 # prose, not short filler tokens, and a capture brief's prose is never
 # expected to be a single line wrapped end-to-end in angle brackets, so
 # the shape alone is the safe, sufficient signal here.
-CAPTURE_PLACEHOLDER = re.compile(r"^\s*[-*+]?\s*<[^>]*>\s*$")
+CAPTURE_PLACEHOLDER = re.compile(r"\s*[-*+]?\s*<[^>]*>\s*")
+# An autolink (`<https://…>`, `<a@b.c>`) is real content, not filler.
+CAPTURE_AUTOLINK = re.compile(
+    r"\s*[-*+]?\s*<(?:[A-Za-z][A-Za-z0-9+.-]*:[^\s<>]*|[^\s<>@]+@[^\s<>]+)>\s*")
 
 # M's grandfather cutoff (ADR-0073): CAPTURE_REQUIRED_SECTIONS is a NEW
 # rule, and a new rule cannot retroactively apply to briefs written
@@ -1692,6 +1965,7 @@ def capture_sections(text):
     out, the same H-derived convention (evidence_problems)."""
     lines = text.splitlines()
     body = _skip_frontmatter(lines)
+    lines = lines[:body] + _blank_html_comments(lines[body:])
     sections = []
     current = {"title": "(untitled)", "lineno": body + 1, "lines": []}
     for kind, lineno, payload in _walk_sections(lines, body):
@@ -1709,8 +1983,11 @@ def capture_sections(text):
 def _section_has_content(section):
     """Does this capture section carry anything beyond blank lines and
     TEMPLATE.md's own unfilled placeholder?"""
-    return any(line.strip() and not CAPTURE_PLACEHOLDER.match(line)
-              for line in section["lines"])
+    text = "\n".join(section["lines"])
+    if not text.strip():
+        return False
+    return (CAPTURE_AUTOLINK.fullmatch(text) is not None
+            or CAPTURE_PLACEHOLDER.fullmatch(text) is None)
 
 
 def capture_completeness_problems(text):
@@ -1758,13 +2035,19 @@ def check_capture_completeness(root):
     problems = []
     for run in run_dirs(root):
         defect = run / "defect.md"
-        if not defect.is_file():
+        rel = defect.relative_to(root)
+        # Guarded read (ADR-0075): a non-UTF-8 defect.md is this
+        # detector's finding, not a crash that loses every other
+        # detector's output (issue #1879).
+        text, problem = read_file(defect, rel.as_posix(), str)
+        if problem:
+            problems.append(f"M: {problem}")
             continue
-        frontmatter = read_frontmatter(defect) or {}
+        if text is None:
+            continue
+        frontmatter = parse_frontmatter(text) or {}
         if _grandfathered(frontmatter.get("date"), CAPTURE_ADOPTED):
             continue
-        rel = defect.relative_to(root)
-        text = defect.read_text(encoding="utf-8")
         problems.extend(f"M: {rel} {suffix}"
                         for suffix in capture_completeness_problems(text))
     return problems
@@ -1780,15 +2063,16 @@ def check_capture_completeness(root):
 # here: L reads the repo's live label set through gh, which is why it
 # lives in label_sync.py and not here (the same posture that keeps every
 # ADR-0037 seam offline). K and M are claimed (ADR-0073), and N and O
-# (ADR-0071, ADR-0072) skipped them while that work was in flight. A new
-# detector takes the next free letter (P) and adds its row here — the
-# one edit run_all and tests/test_gates.py's TestRoster both read.
+# (ADR-0071, ADR-0072) skipped them while that work was in flight. P
+# (ADR-0139) reads the local clone's git history, which is offline too.
+# A new detector takes the next free letter (Q) and adds its row here —
+# the one edit run_all and tests/test_gates.py's TestRoster both read.
 #
 # `input` is what run_all hands the checker after `root`:
 #   root             — nothing more: E, F, J and M each read their own
 #                      seam (factory_config.py, the manifest, the label
 #                      taxonomy, the capture briefs) exactly once
-#   env              — the process environment: B reads the CI event
+#   env              — the process environment: B and P read the CI event
 #   parsed           — the one knowledge_plane.parse_run of this pass
 #   parsed+scannable — the same parse, which then must carry the
 #                      _scannable_files docs: C, D and I scan them, and
@@ -1827,6 +2111,8 @@ ROSTER = (
              check_needs_clarification, "parsed"),
     Detector("O", "PRD-COVERAGE", "gates.py", "offline",
              check_prd_coverage, "parsed"),
+    Detector("P", "EVAL-APPEND-ONLY", "gates.py", "offline",
+             check_eval_append_only, "env"),
 )
 
 # Issue #443 (the sequence's "contract" step) asked whether dropping the
@@ -1883,7 +2169,17 @@ def run_all(root, env=None):
 
 
 def main(argv):
-    if "--selftest" in argv:
+    if argv in (["-h"], ["--help"]):
+        print("usage: python3 tools/gates.py [--selftest]")
+        return 0
+    if argv not in ([], ["--selftest"]):
+        # A mistyped flag must not fall through to the real gates and
+        # exit 0: the check the caller asked for would silently not run.
+        print(f"gates: unknown argument(s): {' '.join(argv)} "
+              "(usage: python3 tools/gates.py [--selftest])",
+              file=sys.stderr)
+        return 2
+    if argv:
         # The planted-defect fixtures and selftest() live in their own
         # mirrored module (#784); imported here, not at the top, because
         # it imports this one.

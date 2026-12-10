@@ -25,7 +25,7 @@ mutation — committing the appended ledger rows — signalled through the
 Conventions match validator.py: functions return gd:-prefixed problem
 strings; the CLI prints them and exits nonzero.
 
-  python3 gate_digest.py daily
+  python3 tools/gate_digest.py daily
         Read the gate queues, append new gate-latency rows to the cost
         ledger, and create-or-update the pinned digest issue. Writes
         `changed` ('true'/'false': did the ledger gain rows?) to
@@ -37,8 +37,10 @@ from collections import namedtuple
 from datetime import datetime, timezone
 
 import cost_ledger
-from cli import marked_issue, report, upsert_pinned_issue, write_outputs
-from human_gates import gate_passages, open_queues, read_gate_issues
+from cli import (gh_read, marked_issue, report, upsert_pinned_issue,
+                 write_outputs)
+from human_gates import (SEARCH_WINDOW, gate_passages, open_queues,
+                         read_gate_issues)
 from knowledge_plane import mirror_map, repo_root
 from cli import gh_runner
 
@@ -114,23 +116,46 @@ def compose_digest(queues, as_of, listing_truncated):
     return "\n".join(lines) + "\n"
 
 
-# How far back the issue listing can see. cli.gh_read owns the window —
-# the limit it sends gh and the truncation it reports are the same
-# number, so the two can no longer drift apart.
-LIST_WINDOW = 1000
+# The pinned-issue lookup is a `--search` read, which GitHub caps at
+# 1000 results whatever --limit asks: its window is
+# human_gates.SEARCH_WINDOW, so the truncation check can fire (a 2000
+# window never could, and a missed pinned issue would be re-created —
+# #1892). The gate issue listing reads only the work-order issues
+# (human_gates.read_work_order_issues).
+
+
+def upsert_marked_issue(title, marker, body, label, run):
+    """(problems): create-or-update the writer's pinned issue, finding it
+    with its own narrow title search rather than inside a shared
+    whole-tracker listing — an issue older than a window is invisible
+    there, and a miss would create and pin a duplicate (#1892). A lookup
+    that cannot be read posts nothing: no answer is not "no issue". The
+    gate digest and the rejection miner share it."""
+    found = gh_read(["issue", "list", "--state", "open", "--search",
+                     f'"{title}" in:title', "--json", "number,body"],
+                    "gh issue list (find pinned issue)", label, run,
+                    window=SEARCH_WINDOW)
+    if found.value is None:
+        return found.problems
+    return found.problems + upsert_pinned_issue(
+        marked_issue(found.value, marker), title, body, label, run)
 
 
 def _capture_latency(root, mirror, events_by_issue, problems):
     """Append every not-yet-recorded gate passage to the cost ledger and
-    return the new rows. The dedup identity is cost_ledger.row_key
-    (ADR-0041): gate_entry keys run_id on the passage timestamp, so a
-    daily re-scan of the same history appends nothing — the skip is
+    return the new rows. The dedup identity is cost_ledger.row_key plus,
+    for gate rows, cost_ledger.gate_stay (ADR-0041, ADR-0132): gate_entry
+    keys run_id on the stay's start, so a daily re-scan of the same
+    history appends nothing, even after a walk change moves the end, and
+    a passage already recorded under a legacy end key is not
+    re-recorded either — the skip is
     cost_ledger.record_new's, in one ledger read (#772). A ledger that
     cannot be read stops the capture (#736): with no recorded set to
     dedup against, every past passage would be re-appended."""
-    rows = [cost_ledger.gate_entry(mirror[number], gate, waited, passed_at)
+    rows = [cost_ledger.gate_entry(mirror[number], gate, waited, passed_at,
+                                   started_at)
             for number, events in sorted(events_by_issue.items())
-            for gate, waited, passed_at in gate_passages(events)]
+            for gate, waited, passed_at, started_at in gate_passages(events)]
     landed, refused = cost_ledger.record_new(root, rows)
     problems.extend(refused)
     return landed
@@ -162,7 +187,7 @@ def run_daily(root, run=gh_runner, clock=None):
     clock = clock or (lambda: datetime.now(timezone.utc))
     now = clock()
     mirror = mirror_map(root)
-    issues = read_gate_issues(mirror, run, "gd", window=LIST_WINDOW)
+    issues = read_gate_issues(mirror, run, "gd")
     if issues.listing is None:
         return {"changed": "false"}, issues.problems
     # A failed timeline read is a problem, never a lost queue item: the
@@ -177,8 +202,8 @@ def run_daily(root, run=gh_runner, clock=None):
     queues = _queues(mirror, open_issues, events_by_issue, now)
     body = compose_digest(queues, now.date().isoformat(),
                           issues.truncated)
-    problems += upsert_pinned_issue(marked_issue(open_issues, DIGEST_MARKER),
-                                    DIGEST_TITLE, body, "gd", run)
+    problems += upsert_marked_issue(DIGEST_TITLE, DIGEST_MARKER, body,
+                                    "gd", run)
 
     waiting = sum(len(items) for _, _, items in queues)
     return ({"changed": "true" if new_rows else "false",
@@ -188,6 +213,9 @@ def run_daily(root, run=gh_runner, clock=None):
 
 
 def main(argv, env=None, root=None, run=gh_runner, clock=None):
+    if argv in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
     env = os.environ if env is None else env
     root = root or repo_root()
     if argv == ["daily"]:

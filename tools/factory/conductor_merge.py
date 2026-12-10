@@ -22,9 +22,9 @@ Owner as provisional ADR-0085).
 The turn runs in this plugin's repo and in a stamped consumer repo
 alike (#678): its gate is factory.json's conductor.gate_command, and the
 plugin-version bump and the manifest regeneration happen only in the
-factory source repo, the one whose root holds factory_init.py beside
-.claude-plugin/plugin.json. factory_init is root-only, so it is imported
-only there.
+factory source repo, the one that holds tools/factory_init.py beside
+.claude-plugin/plugin.json. factory_init is not mirrored, so it is
+imported only there.
 """
 import json
 import os
@@ -177,16 +177,18 @@ def _git(git, worktree, args, what, recommended=BLOCK):
 
 
 def factory_source(worktree):
-    """True in this plugin's own repo: factory_init.py, which writes the
-    manifest and is never mirrored, beside the plugin.json it pins. A
-    consumer repo, plugin or not, has no factory_init.py at its root."""
+    """True in this plugin's own repo: tools/factory_init.py, which writes
+    the manifest and is never mirrored, beside the plugin.json it pins. A
+    consumer repo, plugin or not, has no tools/factory_init.py (a stamped
+    repo's copies sit under tools/factory/)."""
     root = Path(worktree)
-    return (root / "factory_init.py").is_file() and (root / PLUGIN).is_file()
+    return ((root / "tools" / "factory_init.py").is_file()
+            and (root / PLUGIN).is_file())
 
 
 def _regenerate(tool, worktree):
     try:
-        tool(["python3", str(worktree / "factory_init.py"),
+        tool(["python3", str(worktree / "tools" / "factory_init.py"),
               "update-manifest"])
     except CLI_FAILURES as err:
         raise Stall(f"regenerating the manifest failed: {detail(err)}")
@@ -203,14 +205,91 @@ def _written(worktree, *paths):
             if (worktree / path).is_file()]
 
 
+def _version_of(text):
+    found = VERSION.search(text)
+    return found.group(2) if found else None
+
+
+def _at_version(text, version):
+    return VERSION.sub(lambda m: m.group(1) + version + m.group(3), text,
+                       count=1)
+
+
+def plugin_resolution(base, ours, theirs):
+    """plugin.json's merged text when the version line is the only
+    conflict, else None. PURE. The version line takes origin/main's
+    (`theirs`) value, which step 3 then bumps; past that line, a side
+    that left the file as `base` takes the other side's edits. A turn
+    that committed its bump and stalled conflicts here once main's
+    version moves, and only here."""
+    if None in (base, ours, theirs) or _version_of(theirs) is None:
+        return None
+    version = _version_of(theirs)
+    base, ours = _at_version(base, version), _at_version(ours, version)
+    if ours in (base, theirs):
+        return theirs
+    return ours if theirs == base else None
+
+
+def _stage(git, worktree, number):
+    """The conflicted plugin.json's text at merge stage `number` (1 base,
+    2 ours, 3 theirs), or None when that side has none."""
+    try:
+        return git(["-C", str(worktree), "show",
+                    f":{number}:{PLUGIN}"]).stdout
+    except CLI_FAILURES:
+        return None
+
+
+def _mechanical(git, worktree, conflicted):
+    """True when the conflicts are mechanical in the factory source repo:
+    the manifest, which regeneration rewrites, and plugin.json when its
+    version line alone conflicts, which this resolves by writing
+    plugin_resolution's text."""
+    if not conflicted or not set(conflicted) <= {MANIFEST, PLUGIN} \
+            or not factory_source(worktree):
+        return False
+    if PLUGIN not in conflicted:
+        return True
+    resolved = plugin_resolution(*(_stage(git, worktree, number)
+                                   for number in (1, 2, 3)))
+    if resolved is None:
+        return False
+    (worktree / PLUGIN).write_text(resolved, encoding="utf-8")
+    return True
+
+
+def rollback_writes(git, worktree, item):
+    """(problems): restore the Conductor's own write slots, plugin.json
+    and the manifest, to HEAD in the item worktree when a stalled turn
+    left them uncommitted (#2211): left dirty, a retry's merge of
+    origin/main is refused once main changes either. Only those two
+    paths; any other uncommitted change is left for the retry to report.
+    Nothing to do in a consumer repo, where the turn writes neither."""
+    if not factory_source(worktree):
+        return []
+    slots = [PLUGIN, MANIFEST]
+    try:
+        if git(["-C", str(worktree), "status", "--porcelain", "--",
+                *slots]).stdout.strip():
+            git(["-C", str(worktree), "checkout", "HEAD", "--", *slots])
+    except CLI_FAILURES as err:
+        return [f"cd: merge of {item} stalled, but rolling back its"
+                f" uncommitted {', '.join(slots)} failed:"
+                f" {detail(err, every_line=True)}; restore them to HEAD by"
+                " hand before a retry"]
+    return []
+
+
 def update_branch(git, tool, worktree, branch):
     """Steps 1-2: merge origin/main into the item branch. Item branches
     do not edit docs/factory/costs.jsonl — spend is a per-run file — so a
     conflict in that aggregate is a real conflict and aborts. GitHub does
-    not honor a merge=union driver. A conflict in the manifest alone is
-    resolved by regeneration in the factory source repo; any other
-    conflict, or a manifest conflict in a consumer repo, aborts the
-    merge."""
+    not honor a merge=union driver. In the factory source repo a conflict
+    in the manifest is resolved by regeneration, and one in plugin.json's
+    version line by taking origin/main's (plugin_resolution), which step
+    3 bumps again; any other conflict, or either in a consumer repo,
+    aborts the merge."""
     _git(git, worktree, ["fetch", "origin", "main"], "fetching origin/main",
          RETRY)
     try:
@@ -221,7 +300,7 @@ def update_branch(git, tool, worktree, branch):
     conflicted = _git(git, worktree, ["diff", "--name-only",
                                       "--diff-filter=U"],
                       "listing conflicts").split()
-    if conflicted != [MANIFEST] or not factory_source(worktree):
+    if not _mechanical(git, worktree, conflicted):
         if conflicted:
             # A merge git refused before starting (a dirty tracked file,
             # #726) left nothing to abort, and its reason is the stall.
@@ -231,7 +310,8 @@ def update_branch(git, tool, worktree, branch):
                     else f"merging origin/main into {branch} failed:"
                     f" {failure}")
     _regenerate(tool, worktree)
-    _git(git, worktree, ["add", "--", *_written(worktree, MANIFEST)],
+    _git(git, worktree, ["add", "--", *_written(
+        worktree, *dict.fromkeys([MANIFEST, *conflicted]))],
          "staging the regenerated manifest")
     _git(git, worktree, ["commit", "--no-edit"],
          "committing the merge of origin/main")
@@ -261,13 +341,15 @@ def bump_version(git, tool, worktree, branch):
                     " MAJOR.MINOR.PATCH")
     major, minor, patch = parts.groups()
     version = f"{major}.{minor}.{int(patch) + 1}"
-    path = worktree / PLUGIN
-    text = path.read_text(encoding="utf-8")
-    bumped = VERSION.sub(lambda m: m.group(1) + version + m.group(3), text,
-                         count=1)
+    # Judged on the commit, not the worktree: a turn that wrote the bump
+    # and stalled before committing it left the worktree bumped, and its
+    # retry must still regenerate, commit and reserve.
+    text = _git(git, worktree, ["show", f"HEAD:{PLUGIN}"],
+                f"reading HEAD's {PLUGIN}")
+    bumped = _at_version(text, version)
     if bumped == text:
         return None
-    path.write_text(bumped, encoding="utf-8")
+    (worktree / PLUGIN).write_text(bumped, encoding="utf-8")
     _regenerate(tool, worktree)
     _git(git, worktree, ["add", "--",
                          *_written(worktree, PLUGIN, MANIFEST)],
@@ -278,12 +360,34 @@ def bump_version(git, tool, worktree, branch):
     return version
 
 
+def _main_bytes(worktree, path):
+    """origin/main's copy of PATH decoded with surrogateescape, for a
+    blob the strict git runner cannot decode. A read that fails here,
+    after the strict read reached the blob, is a Stall: never "new"."""
+    try:
+        blob = subprocess.run(
+            ["git", "-C", str(worktree), "show", f"origin/main:{path}"],
+            capture_output=True, check=True, timeout=60).stdout
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired,
+            OSError) as err:
+        raise Stall(f"{path} on origin/main is not UTF-8 and could not be"
+                    f" read as bytes: {detail(err)}") from None
+    return blob.decode("utf-8", errors="surrogateescape")
+
+
 def _texts(git, worktree, path):
     """(origin/main's lines, the branch's lines) of one changed path: a
     path new on the item has no main lines; a deleted one no branch
     lines. surrogateescape round-trips any bytes the rewrite keeps."""
     try:
         main = git(["show", f"origin/main:{path}"]).stdout
+    except UnicodeDecodeError:
+        # Not "absent" (read as new, every line on main would count as
+        # added and a renumber could rewrite them), and not a stall (a
+        # binary file on main is ordinary): read the blob's bytes the way
+        # the head side reads its file. CLI_FAILURES carries decode
+        # errors since #2254, so this must come first.
+        main = _main_bytes(worktree, path)
     except CLI_FAILURES:
         main = ""
     head = worktree / path
@@ -699,12 +803,16 @@ def _drift(rows, item, git, branch, worktree):
     try:
         # --no-renames: a rename onto an allowed path would otherwise
         # list only its new name and hide the deletion it carries.
-        changed = git(["diff", "--name-only", "--no-renames", head,
-                       branch]).stdout.split()
-        added = git(["diff", "--name-only", "--no-renames",
-                     "--diff-filter=A", head, branch]).stdout.split()
-        verified = git(["diff", "--name-only",
-                        f"origin/main...{head}"]).stdout.split()
+        # -z (#1919): a path with a space is one name, and a non-ASCII one is not
+        # C-quoted into something no allowed path equals.
+        changed = git(["diff", "--name-only", "-z", "--no-renames", head,
+                       branch]).stdout.split("\0")
+        added = git(["diff", "--name-only", "-z", "--no-renames",
+                     "--diff-filter=A", head, branch]).stdout.split("\0")
+        verified = git(["diff", "--name-only", "-z",
+                        f"origin/main...{head}"]).stdout.split("\0")
+        changed, added, verified = ([p for p in names if p] for names in
+                                    (changed, added, verified))
     except CLI_FAILURES as err:
         return None, [f"cd: git diff {head[:12]} {branch} failed:"
                       f" {detail(err, every_line=True)}"]
@@ -723,6 +831,21 @@ def _show(git, ref, path):
         return git(["show", f"{ref}:{path}"]).stdout
     except CLI_FAILURES:
         return None
+
+
+def _merged_by_repo(git, gh, worktree, branch):
+    """{pr, sha, checks} when the repo already merged a shipped item's
+    PR (#807's reading, extended to item PRs by ADR-0105), else None.
+    Read before the turn touches the branch, so no commit is pushed onto
+    a merged one; an open PR on the head means an older merged PR is
+    not this item's merge (#1881)."""
+    if _read(gh, ["pr", "list", "--head", branch, "--state", "open",
+                  "--json", "number"], "gh pr list", expect=list):
+        return None
+    landed = landed_by_repo(git, gh, worktree, branch)
+    if landed is None:
+        return None
+    return {"pr": landed[0], "sha": landed[1], "checks": {}}
 
 
 def merge_turn(root, batch, item, clock, git, gh, tool, sleep, pid=None,
@@ -765,27 +888,35 @@ def merge_turn(root, batch, item, clock, git, gh, tool, sleep, pid=None,
                             pid=os.getpid() if pid is None else pid)
     if problems:
         return None, problems
+    branch = flow.item_branch(batch, item)
+    reason = None
     try:
-        merged, problems = _turn(root, batch, item,
-                                 (git, gh, tool, clock, sleep), worktree,
-                                 gate, policy)
+        merged = _merged_by_repo(git, gh, worktree, branch)
+        if merged is None:
+            merged, problems = _turn(root, batch, item,
+                                     (git, gh, tool, clock, sleep),
+                                     worktree, gate, policy)
+        else:
+            problems = []
+            reason = f"merged by the repo as PR #{merged['pr']}"
     except Stall as stall:
+        rolled = rollback_writes(git, worktree, item)
         _, problems = flow.queue_stall(
             root, batch, clock(), item, stall.reason, "merge-failed",
             stall.recommended,
             RETRY_WHY if stall.recommended == RETRY else BLOCK_WHY)
-        return {"item": item, "stall": stall.reason}, problems
+        return {"item": item, "stall": stall.reason}, problems + rolled
     if problems:
         return None, problems
     _, problems = flow.move(root, batch, clock(), item, "merged",
-                            f"merged as {merged['sha']}", **merged)
+                            reason or f"merged as {merged['sha']}", **merged)
     return {"item": item, "stall": None, **merged}, problems
 
 
 def run_tool(argv, cwd=None):
     """The tool port: run argv (in `cwd`), raising CLI_FAILURES."""
     return subprocess.run(argv, check=True, capture_output=True, text=True,
-                          cwd=cwd)
+                          encoding="utf-8", cwd=cwd)
 
 
 def merge_cli(root, args, clock, git, gh, tool=None, sleep=None):

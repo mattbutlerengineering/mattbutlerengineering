@@ -21,12 +21,11 @@ Conventions match gates.py: functions return (value, problems) with
 config:-prefixed problem strings; a field the config does not cover is a
 problem, never a silent default.
 """
-import math
 import re
 import shlex
 from pathlib import Path
 
-from cli import read_file
+from cli import finite, read_file
 
 # The routing-band vocabulary (ADR-0034): the exact key set factory.json's
 # routing table must map. One home (ADR-0048) — gates' detector F and the
@@ -96,7 +95,8 @@ def resolve_model(band, config):
     if not isinstance(routing, dict):
         return None, ["config: factory.json has no routing table"]
     model = routing.get(band)
-    if not isinstance(model, str) or not model:
+    # whitespace names no model: dispatch could not pass it to --model
+    if not isinstance(model, str) or not model.strip():
         return None, [
             f"config: factory.json routes no model to the {band} band"]
     return model, []
@@ -129,7 +129,7 @@ def _positive_number(value):
     has two sides. NaN needs no clause — `nan > 0` is already false."""
     return (not isinstance(value, bool)
             and isinstance(value, (int, float))
-            and math.isfinite(value) and value > 0)
+            and finite(value) and value > 0)
 
 
 def resolve_budget(size, config):
@@ -442,7 +442,7 @@ def config_problems(config):
     if isinstance(routing, dict):
         problems += [f"routing.{route} must name a model id"
                      for route, model in routing.items()
-                     if not isinstance(model, str) or not model]
+                     if not isinstance(model, str) or not model.strip()]
     wip = config.get("wip_cap")
     if isinstance(wip, bool) or not isinstance(wip, int) or wip < 1:
         problems.append("wip_cap must be a positive integer")

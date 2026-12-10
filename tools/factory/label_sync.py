@@ -7,9 +7,9 @@ runs in scheduled sweeps only and its gates.py ROSTER row carries no
 checker (run_all stays offline). Conventions match gates.py/lint.py: functions return
 L:-prefixed problem strings; the CLI prints them and exits nonzero.
 
-  python3 label_sync.py           report drift (gh label list)
-  python3 label_sync.py --apply   also create/update each drifted label
-                                  (gh label create --force)
+  python3 tools/label_sync.py          report drift (gh label list)
+  python3 tools/label_sync.py --apply  also create/update each drifted
+                                       label (gh label create --force)
 
 Drift is one-way: labels outside the taxonomy are ignored (GitHub's
 default labels are not drift), so --apply never deletes anything.
@@ -118,8 +118,11 @@ def plan(current, desired):
 
 # How far back the label listing can see. cli.gh_read owns the window —
 # the limit it sends gh and the truncation it reports are the same
-# number, so the two can no longer drift apart.
-LIST_WINDOW = 1000
+# number, so the two can no longer drift apart. Matches the sibling
+# gh_read callers' LIST_WINDOW (test_sweeps.py pins the set) — bumped
+# with the rest once the repo passed 1000 issues of all states
+# (2026-11-18).
+LIST_WINDOW = 2000
 LIST_ARGS = ("label", "list", "--json", "name,color,description")
 
 
@@ -207,6 +210,9 @@ def ensure(root, names, run=gh_runner):
 
 
 def main(argv, run=gh_runner):
+    if argv in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
     apply = "--apply" in argv
     if [arg for arg in argv if arg != "--apply"]:
         print(__doc__.strip())

@@ -51,9 +51,10 @@ ID_GREP = ["grep", "-h", "-o", "-E", "(PRD|WO)-[0-9]{4}", "origin/main",
 # An ADR is taken by its file, never by a citation (#821): a consumer's
 # docs cite this plugin's ADRs, and its own files may be 3-digit
 # (`ADR-020-*.md`), which ADR_TOKEN deliberately does not read (#774).
-ADR_LIST = ["ls-tree", "--name-only", "origin/main", "--", "docs/adr/"]
+ADR_LIST = ["ls-tree", "--name-only", "-z", "origin/main", "--",
+            "docs/adr/"]
 BATCHES = str(PurePosixPath(batch_dir("b")).parent) + "/"
-BATCH_LIST = ["ls-tree", "--name-only", "origin/main", "--", BATCHES]
+BATCH_LIST = ["ls-tree", "--name-only", "-z", "origin/main", "--", BATCHES]
 ISSUE_FIELDS = "number,state,author,labels"
 SPEND_OPTIONS = ["approve", "decline"]
 # Workflows on origin/main that merge pull requests on their own (#938):
@@ -65,12 +66,13 @@ AUTO_MERGE_GREP = ["grep", "-l", "-i", "-E",
 
 
 def _listed(git, args):
-    """(the names `git ls-tree --name-only` prints for ARGS, problems)."""
+    """(the names `git ls-tree --name-only -z` prints for ARGS, problems).
+    NUL-separated, since git C-quotes a non-ASCII name otherwise (#1880)."""
     try:
         out = git(args).stdout
     except CLI_FAILURES as err:
         return None, [f"cd: git ls-tree origin/main failed: {detail(err)}"]
-    return [PurePosixPath(line).name for line in out.splitlines()], []
+    return [PurePosixPath(line).name for line in out.split("\0") if line], []
 
 
 def ids_on_main(git):
@@ -141,7 +143,17 @@ def ids_in_use(git):
 
 
 def repo_owner(run):
-    """(the repo owner's login, problems), failing closed."""
+    """(the repo owner's login, problems), failing closed. An org-owned
+    repo names its Owner in the FACTORY_OWNER_LOGIN repository variable
+    (#2105, ADR-0134), read as work_queue and assembler.yml read it —
+    without it the org's login authored no issue, and every item was
+    deferred as not the Owner's."""
+    override, problems = work_queue.owner_override(run)
+    if problems:
+        return None, [problem.replace("wq:", "cd:", 1)
+                      for problem in problems]
+    if override is not None:
+        return override, []
     result = gh_read(["repo", "view", "--json", "owner"], "gh repo view",
                      "cd", run=run, expect=dict)
     if result.problems:
@@ -251,11 +263,18 @@ def _deferral(issue, labels, owner, rules=None):
 def ceilings(estimate, steps, weights):
     """step -> ceiling: the estimate split across `steps` by weight, in
     cents. The first step takes the rounding remainder, so the ceilings
-    sum to the estimate exactly (#724)."""
+    sum to the estimate exactly (#724); every ceiling stays at least one
+    cent, the shortfall of a tiny share coming off the largest (#1941)."""
     total = sum(weights[step] for step in steps)
-    rest = {step: round(estimate * weights[step] / total, 2)
-            for step in steps[1:]}
-    return {steps[0]: round(estimate - sum(rest.values()), 2), **rest}
+    cents = round(estimate * 100)
+    shares = [max(1, round(estimate * weights[step] / total * 100))
+              for step in steps[1:]]
+    shares.insert(0, cents - sum(shares))
+    if shares[0] < 1:
+        shares[0] = 1
+    while sum(shares) > cents and max(shares) > 1:
+        shares[shares.index(max(shares))] -= 1
+    return {step: share / 100 for step, share in zip(steps, shares)}
 
 
 def _steps(item_type, labels, config, agents_dir, ceiling):
@@ -445,10 +464,17 @@ def open_batch(batch, plan, now, git):
              for item in plan["items"]
              for kind, values in item["block"].items()]
     ledger = worktree / ledger_path
-    ledger.parent.mkdir(parents=True, exist_ok=True)
-    with open(ledger, "x", encoding="utf-8") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        handle.write("".join(json.dumps(row) + "\n" for row in rows))
+    try:
+        ledger.parent.mkdir(parents=True, exist_ok=True)
+        with open(ledger, "x", encoding="utf-8") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            handle.write("".join(json.dumps(row) + "\n" for row in rows))
+    except OSError as err:
+        # git has already made the worktree: say so, or a retry meets
+        # "already exists" with no hint why.
+        return None, [f"cd: cannot write {ledger_path}: {detail(err)};"
+                      f" {shown} was already created: remove it before"
+                      " opening again"]
     left = plan["cap_usd"] - plan["month_to_date_usd"]
     estimate = plan["estimate_usd"]
     _, problems = ask(
