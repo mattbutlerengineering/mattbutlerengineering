@@ -1,42 +1,3 @@
-## 2026-11-23 — mbe-evening
-
-### Metrics
-
-| Metric                       | Value                                                                                              | Status |
-| ---------------------------- | -------------------------------------------------------------------------------------------------- | ------ |
-| Created (7d, audit+ci-fix)   | 32 (17 audit + 15 ci-fix)                                                                          | -      |
-| Closed (7d, audit+ci-fix)    | 39 (20 audit + 19 ci-fix)                                                                          | -      |
-| Closure Rate                 | 122%                                                                                               | Green  |
-| Time-to-Close                | mean 49.2h / median 3.0h (n=39; long-tail-skewed, same shape as 11-21/11-22)                       | Yellow |
-| Agent Success                | 0 open has-pr, 0 agent-failed — undefined this instant (no open flow to rate)                      | n/a    |
-| CI Pass (main, last 20 runs) | 16 success / 4 skipped / 0 failure                                                                 | Green  |
-| Queue (ready)                | 13 (see Patterns — none safely claimable this iteration)                                           | Red    |
-| Stale (ready >7d)            | 2 (#7715 since 10-26, #4670 since 08-29 — both `ready-for-human`, awaiting a human merge/decision) | Yellow |
-| Blocked (agent-failed)       | 0                                                                                                  | Green  |
-| Skipped (agent-skip)         | 0                                                                                                  | Green  |
-| Daily Spend (attributed)     | $0 today (agent-core) + 1 queue-worker session tonight (122,282 tokens), cost unknown              | n/a    |
-| 7d Spend                     | $2 attributed (5 agent-core sessions) + 8 queue-worker sessions, 1,123,965 tokens, cost unknown    | n/a    |
-| Cost/Issue (attributed only) | ~$0.05 ($2 / 39 closed)                                                                            | Green  |
-| Reverts (7d)                 | 0                                                                                                  | Green  |
-
-### Patterns
-
-- **The `ready` queue is cluttered, not empty: 13 issues carry `ready` but none were safely claimable this iteration.** Breakdown: 4 held by `hold_labels` (`needs-review`: #9356, #9346, #9317, #9238); 1 `needs-human` (#9428); 3 `ready-for-human` (#9234, #7715, #4670) — a human-merge/decision signal, not implementation-ready despite the label; 1 tracking epic (#9335, `[Ideation] Batch 2026-11-21`); 1 `needs-triage` findings tracker (#9312, not a single actionable fix); 3 large arch-deepening refactors (#9314, #9315, #9316) whose bodies each explicitly end "The interface is not designed yet. Do not start implementation from this issue alone." This exact clutter — `ready` co-occurring with `ready-for-human`/`needs-human` — is already being fixed: #9426 (`process: make ready and ready-for-human mutually exclusive`) is `in-progress` right now, filed and claimed earlier today (created 00:27Z), so no duplicate meta-improvement issue filed here.
-- **New, not yet covered by #9426:** the three arch-deepening issues (#9314–9316) are `ready`-only (no `needs-human`/`ready-for-human`) yet are explicitly not implementable as filed — a different mislabeling shape (a design-gate inside the body text, invisible to a label-based `ready`/`ready-for-human` exclusivity fix). Worth adding to #9426's scope or a follow-up once #9426 lands, rather than a second new issue tonight (2/run budget, and this is one occurrence, not yet a 3-day pattern).
-- Promoted the one well-specified stateless candidate (`node scripts/reconcile-issue-states.mjs check` → 1 stateless, #9417) to `ready`, claimed it, dispatched one worker. Outcome: investigated, no repo change warranted — the issue's "3 new FAILs" narrative didn't match the actual committed ACMM data across the window (two of the three "new" FAILs had been failing since before Oct 12; the "13 FAILs today" list itself substituted 5 PASS criteria for 5 real FAILs it omitted). Root cause: the issue's numbers look reconstructed from memory rather than re-derived from the live `/acmm-report.json` — exactly the anti-pattern CLAUDE.md's "Trust live output" rule warns against. Evidence posted on #9417, labeled `needs-review`. Not a circuit-breaker failure (evidence outcome).
-- CI on main: 16/20 sampled runs succeeded, 4 skipped, 0 failures — healthy, no instability signal. 0 open PRs at Phase 0 start; last night's parked telemetry PR (#9368) confirmed merged (02:44Z 2026-11-22) — the two-night merge-classifier-denial pattern flagged on 2026-11-21/22 did not need escalation tonight, since this run never called `gh pr merge` itself (just opened the telemetry PR via REST and left it `has-pr` for the next iteration's gate/merge-train, per the profile).
-- 0 reverts in 7d.
-
-### Recommendations
-
-- No circuit-breaker or threshold action needed.
-- Once #9426 merges, re-check whether #9314/#9315/#9316 still read as falsely-ready; if so, file the follow-up then (not tonight — single occurrence, budget-conscious).
-- #9417 stays `needs-review` for a human to close or redirect to the real ask (per-criterion history on the ACMM dashard) if still wanted.
-
-### Skipped Issues
-
-0 skipped after max retries (`agent-skip` label: empty).
-
 ## 2026-11-23 — mbe-ui-quality
 
 State: `state.mjs checkout` exit 0, `source: branch` (`ui-quality/ledger` @ `0ec79889`, merged `origin/main` `f701eba8`, resolved `metrics/ui-quality-ledger.jsonl`). All three app builds succeeded — no `unreachable:build` rows.
@@ -1333,3 +1294,42 @@ In-progress (7, all fresh — none stale under the 24h bound): #11515, #11514, #
 - P1 SLA: 0 open P1, 0 escalated.
 - Coverage before this fire: 99.3% (coverage.mjs exit 1 — `marketing observability` uncovered); after: 100%.
 - Non-tell observations from capture (not filed; no rubric tell): marketing observability "OpenTelemetry" card title overflows its card at 1280; rialto-web examples/reservation-kanban board paints nothing below intro at 375; split-flap/chalkboard boards overflow viewport at 375; command-palette/dialog/handshake code/props blocks clip at 375; sidebar nav highlights no current item on most rialto-web routes.
+
+## 2026-12-10 — mbe-evening
+
+### Metrics
+
+| Metric                       | Value                                                                                                                                                                           | Status |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Created (7d, audit+ci-fix)   | 31                                                                                                                                                                              | -      |
+| Closed (7d, audit+ci-fix)    | 45                                                                                                                                                                              | -      |
+| Closure Rate                 | 145%                                                                                                                                                                            | Green  |
+| Time-to-Close                | mean 96.1h / median 18.5h (n=45; long-tail-skewed — a few old issues closed in bulk this week)                                                                                  | Yellow |
+| Agent Success                | 1 open `has-pr`, 0 `agent-failed` → 100% (n too small to be meaningful)                                                                                                         | n/a    |
+| CI Pass (main, last 20 runs) | 14 success / 6 skipped / 0 failure — the naive success/total formula reads 70%, but all 6 "skipped" are legitimate conditional-job skips, not failures; true failure rate is 0% | Green  |
+| Queue (ready)                | 0 — 9 "stateless" issues exist but all are explicitly `deferred`, Owner-gated ("needs the Owner's go before it is labelled ready"); none promoted                               | Green  |
+| Stale (ready >7d)            | 0 (no `ready` issues at all)                                                                                                                                                    | Green  |
+| Blocked (agent-failed)       | 0                                                                                                                                                                               | Green  |
+| Skipped (agent-skip)         | 0                                                                                                                                                                               | Green  |
+| Daily Spend (attributed)     | $0 today (agent-core)                                                                                                                                                           | Green  |
+| 7d Spend                     | $2.89 attributed (8 agent-core sessions) + 26 queue-worker sessions, 3,565,121 tokens, cost unknown                                                                             | n/a    |
+| Cost/Issue (attributed only) | ~$0.06 ($2.89 / 45 closed)                                                                                                                                                      | Green  |
+| Reverts (7d)                 | 0 (via `commits?sha=main&since=...`, not the shallow local checkout)                                                                                                            | Green  |
+
+### Patterns
+
+- **Empty, clean queue tonight.** 0 issues carry `ready`; Phase 1's `promote` hook correctly declined to promote any of the 9 reconciler-flagged "stateless" issues (#11333, #10485, #10484, #10483, #10482, #10481, #10480, #10479, #10478) — all 9 are `deferred` and the reservations-availability ones (#10478–10485) explicitly say they're waiting on the Owner's go-ahead before `ready`. This iteration correctly claimed and did nothing rather than force work.
+- The 3 open PRs (#11625, #11618, #11609) are all already `needs-review`/`agent-authored` from other routines, outside this queue's hold — not re-gated, not blocking.
+- Found and filed #11626: the live `mbe-evening` trigger (`updated_at: 2026-11-27`) has drifted from its authoritative doc (`docs/routines/mbe-evening.md`), missing a sentence about `/optimize-implement-queue`'s steps 3b–3d. No behavior change (those steps are marked "always" in the skill itself), but this is exactly the pattern CLAUDE.md's doc-wins rule exists to catch — the same shape as the still-open #10817/#11155 Owner-only trigger-resync issues. `update_trigger` refused me (routine created via `http_api`, not by an agent); only the Owner can apply it.
+- CI on main: 0 failures in the last 20 runs; the "skipped" conclusions are legitimate (conditional jobs), consistent with the known zero-job-skip noise pattern in `gotchas-ci-merge.md`.
+- 0 reverts in 7d.
+
+### Recommendations
+
+- No circuit-breaker or threshold action needed — everything is Green/healthy tonight.
+- #11626 (trigger resync) and the pre-existing #10817/#11155 are the same recurring shape (doc edited, live trigger not synced) — worth a standing reminder or lightweight drift-check rather than three separate one-off issues, if a fourth occurrence shows up.
+- Time-to-close's long tail (mean 96h vs median 18.5h) is the same shape seen historically; not flagging as a new regression without a multi-day trend.
+
+### Skipped Issues
+
+0 skipped after max retries (`agent-skip` label: empty).
