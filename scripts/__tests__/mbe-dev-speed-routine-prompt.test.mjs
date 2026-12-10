@@ -33,6 +33,12 @@ describe("docs/routines/mbe-dev-speed.md", () => {
     expect(read("docs/scheduled-tasks.md")).toContain("every 3 hours at :57 (`57 */3 * * *`");
   });
 
+  it("scores a job outside ci.yml with --workflow, else the verdict reads runs: 0 (#11633)", () => {
+    const stepD = /^d\. Score earlier changes\..*$/m.exec(block)?.[0] ?? "";
+    expect(stepD).toContain("--workflow <workflow file>");
+    expect(stepD).toContain("ci.yml");
+  });
+
   it("measures with the script's flags, never the newest-N window", () => {
     expect(block).toContain("node scripts/dev-speed-report.mjs --days 7 --json");
     expect(block).toContain("node scripts/dev-speed-report.mjs --since");
