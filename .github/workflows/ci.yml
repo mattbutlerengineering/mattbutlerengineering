@@ -105,13 +105,19 @@ jobs:
           #     it can change how the stories transpile. It was missing from
           #     the pull_request list too, so adding it here fixes that gap as
           #     well;
-          #   - the install inputs, the same set the container scope below
-          #     uses: `pnpm-lock.yaml`, root `package.json` and `.npmrc`. The
-          #     job runs `pnpm/action-setup` with no pinned `version`, so
-          #     `packageManager` in the root manifest is what decides the pnpm
-          #     that installs it, and `.npmrc` carries settings the lockfile
-          #     does not all mirror. Together they appear in 1.7% of pushes,
-          #     so covering them costs almost nothing.
+          #   - the install inputs: `pnpm-lock.yaml`, root `package.json` and
+          #     `.npmrc`. The job runs `pnpm/action-setup` with no pinned
+          #     `version`, so `packageManager` in the root manifest is what
+          #     decides the pnpm that installs it, and `.npmrc` carries
+          #     settings the lockfile does not all mirror. Root
+          #     `package.json` appears in 1.7% of pushes and `.npmrc` in
+          #     none, so covering them costs nothing measurable.
+          #     `pnpm-workspace.yaml` and `patches/` are deliberately ABSENT,
+          #     though the container scope below does list them: pnpm records
+          #     a catalog's specifier and a patch's hash in `pnpm-lock.yaml`,
+          #     so under `--frozen-lockfile` the lockfile is their proxy and
+          #     a change to either cannot reach the install without moving
+          #     it. Do not read this list as the container one.
           #
           # scripts/__tests__/ci-push-rialto-scope.test.mjs derives rialto's
           # workspace closure from the package manifests and fails if a new

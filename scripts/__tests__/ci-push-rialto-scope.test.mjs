@@ -245,12 +245,18 @@ describe("the rialto path list covers the suite's inputs", () => {
     }
   });
 
-  it("covers the install inputs, the same set the container scope uses", () => {
+  it("covers the install inputs", () => {
     // The job runs `pnpm/action-setup` with no pinned `version`, so the root
     // manifest's `packageManager` decides which pnpm installs the suite, and
-    // `.npmrc` carries settings the lockfile does not all mirror. Derived
-    // from the container scope in the same step rather than retyped, so the
-    // two cannot drift apart silently.
+    // `.npmrc` carries settings the lockfile does not all mirror.
+    //
+    // This is NOT the container scope's set: that one also lists
+    // `pnpm-workspace.yaml` and `patches/`, which the rialto scope omits
+    // because pnpm records a catalog's specifier and a patch's hash in
+    // `pnpm-lock.yaml`, and it does not list `.npmrc`. What is checked
+    // against the container line is only that root `package.json` is still
+    // treated as an install input there, so the two cannot diverge on that
+    // point in silence.
     const container = FILTER_STEP.run.match(/^\s*CONTAINER_CHANGES=.*$/m)?.[0];
     expect(container, "could not find the CONTAINER_CHANGES line").toBeTruthy();
     const installInputs = ["pnpm-lock.yaml", "package.json", ".npmrc"].filter(
