@@ -126,6 +126,10 @@ describe("explain_availability", () => {
       { code: "after_latest_date", latestLocalDate: "2026-12-20" },
       /last bookable date is 2026-12-20/i,
     ],
+    [
+      { code: "party_size", partySize: 6, maxPartySize: 4 },
+      /party of 6 is over the online limit of 4/i,
+    ],
   ])("explains a removed time with reason code %j", async (reason, expected) => {
     const { run } = build(
       vi.fn().mockResolvedValue({

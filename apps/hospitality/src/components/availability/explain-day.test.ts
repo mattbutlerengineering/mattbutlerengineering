@@ -78,6 +78,21 @@ describe("reasonText", () => {
     );
   });
 
+  it("states the online party limit, in the viewer's language, and links to Booking rules", () => {
+    const reason: TraceReason = { code: "party_size", partySize: 6, maxPartySize: 4 };
+    expect(reasonText(reason, removed(reason), en, format)).toBe(
+      "A party of 6 is over the online limit of 4."
+    );
+    expect(reasonText(reason, removed(reason), es, format)).toBe(
+      "Un grupo de 6 supera el límite en línea de 4."
+    );
+    expect(reasonText(reason, removed(reason), fr, format)).toBe(
+      "Un groupe de 6 dépasse la limite en ligne de 4."
+    );
+    expect(summaryText([removed(reason)], 6, en)).toMatch(/the online party limit/);
+    expect(destinationOf(reason)).toBe("bookingRules");
+  });
+
   it("reads the channel in the viewer's language", () => {
     const reason: TraceReason = { code: "booking_paused", channel: "phone" };
     expect(reasonText(reason, removed(reason), en, format)).toBe("Pause: phone booking is paused.");
@@ -99,6 +114,7 @@ describe("reasonText", () => {
       { code: "before_earliest", earliest: "2026-12-04T17:00:00.000Z" },
       { code: "after_latest_date", latestLocalDate: "2026-12-04" },
       { code: "no_free_table", suitableTables: 4 },
+      { code: "party_size", partySize: 6, maxPartySize: 4 },
       PACING,
       { ...PACING, scope: "service" },
     ];

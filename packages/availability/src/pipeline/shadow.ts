@@ -6,6 +6,7 @@ import {
   type BookingRequest,
   type BookingSnapshot,
   type HardReason,
+  type SoftLimit,
   type Slot,
   type Verdict,
 } from "../slots.js";
@@ -34,10 +35,13 @@ const WINDOW_OR_DAY: ReasonCode[] = [
   "channel_not_offered",
 ];
 
+/** A closed time may also be reported as the block that closed it, gate 6 (#11691). */
+const SHUT_CODES: ReasonCode[] = [...WINDOW_OR_DAY, "blocked"];
+
 /** The pipeline codes each of today's hard reasons may become. `outside_service` also splits into `after_last_seating` (ADR-039). */
 const LEGACY_HARD_CODES: Record<HardReason, ReasonCode[]> = {
-  closed: WINDOW_OR_DAY,
-  booking_closed: WINDOW_OR_DAY,
+  closed: SHUT_CODES,
+  booking_closed: SHUT_CODES,
   outside_service: ["outside_service", "after_last_seating"],
   table_blocked: ["no_table", "blocked"],
   table_unavailable: ["no_table"],
@@ -46,6 +50,49 @@ const LEGACY_HARD_CODES: Record<HardReason, ReasonCode[]> = {
 
 const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+/**
+ * Refusals whose code depends on the order of the checks, so the legacy maps
+ * cannot list them without also accepting them elsewhere (#11691). Both sides
+ * refuse the time.
+ */
+function refusedInAnotherOrder(reason: HardReason, result: PipelineResult): boolean {
+  switch (reason) {
+    // ADR-037 runs seating times (gate 5) before blocks (gate 6): a shut time
+    // may miss the hours, the grid or the last seating first.
+    case "closed":
+    case "booking_closed":
+      return (
+        result.stoppedAt === 5 &&
+        (result.code === "outside_service" || result.code === "after_last_seating")
+      );
+    // No service covers the time, and the pipeline says why the day is shut.
+    case "outside_service":
+      return (
+        result.venueServiceId === undefined &&
+        (result.code === "closed" || result.code === "booking_off")
+      );
+    default:
+      return false;
+  }
+}
+
+/**
+ * The phone listing offers times to a party over `maxPartySize`, which the
+ * pipeline asks a staff reason for (ADR-039). Accepted as it is (#11691). Only
+ * the phone channel answers `needs_override`. `listed` is the other soft
+ * limits the legacy side reports, which must still match.
+ */
+function overPartyLimitByPhone(result: PipelineResult, listed: readonly SoftLimit[]): boolean {
+  return (
+    result.outcome === "needs_override" &&
+    result.code === "party_size" &&
+    sameSet(
+      result.softLimits.filter((limit) => limit !== "party_size"),
+      listed
+    )
+  );
+}
 
 /** Why the pipeline's answer differs from `judge`'s, or null when they agree. */
 export function pipelineDisagreement(
@@ -75,7 +122,8 @@ export function pipelineDisagreement(
     case "hard":
       if (result.outcome !== "unavailable")
         return `outcome: judge hard, pipeline ${result.outcome}`;
-      return result.code && LEGACY_HARD_CODES[legacy.reason].includes(result.code)
+      return (result.code && LEGACY_HARD_CODES[legacy.reason].includes(result.code)) ||
+        refusedInAnotherOrder(legacy.reason, result)
         ? null
         : `code: judge ${legacy.reason}, pipeline ${result.code ?? "none"}`;
   }
@@ -119,6 +167,12 @@ export function shadowJudge(
 
 /** Why the pipeline's answer for one listed seating differs from `listSlots`', or null when they agree. */
 export function slotDisagreement(slot: Slot, result: PipelineResult): string | null {
+  const listed: SoftLimit[] | null = slot.available
+    ? []
+    : slot.reason === "pacing"
+      ? ["pacing"]
+      : null;
+  if (listed && overPartyLimitByPhone(result, listed)) return null;
   if (slot.available) {
     return result.outcome === "available" && result.softLimits.length === 0
       ? null
@@ -173,17 +227,22 @@ export function shadowListSlots(
 const TRACE_CODES: Record<TraceReason["code"], ReasonCode[]> = {
   booking_paused: WINDOW_OR_DAY,
   channel_not_offered: WINDOW_OR_DAY,
-  closure: WINDOW_OR_DAY,
+  closure: SHUT_CODES,
   nonexistent_local_time: [],
-  no_suitable_table: ["party_size", "no_table"],
+  // The window (gate 2) runs before the tables (gate 8) in the pipeline (#11691).
+  no_suitable_table: ["party_size", "no_table", "too_soon", "too_far"],
   before_earliest: ["too_soon"],
   after_latest_date: ["too_far"],
   no_free_table: ["no_table", "blocked"],
+  party_size: ["party_size"],
   pacing: ["pacing"],
 };
 
 /** Why the pipeline's answer for one traced time differs from `traceDay`'s, or null when they agree. */
 export function traceDisagreement(time: TracedTime, result: PipelineResult): string | null {
+  const listed: SoftLimit[] | null =
+    time.outcome === "bookable" ? [] : time.reason?.code === "pacing" ? ["pacing"] : null;
+  if (listed && overPartyLimitByPhone(result, listed)) return null;
   if (time.outcome === "bookable") {
     return result.outcome === "available" && result.softLimits.length === 0
       ? null

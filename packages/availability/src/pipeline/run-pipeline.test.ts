@@ -353,6 +353,56 @@ describe("runPipeline", () => {
     expect(result).toMatchObject({ outcome: "available", serviceDate: DATE });
   });
 
+  describe("an online guest past last seating (ADR-039: the soft limit is a hard stop)", () => {
+    const refused = { outcome: "unavailable", code: "after_last_seating", stoppedAt: 5 };
+
+    it("keeps the code when every table is taken", () => {
+      const full = snapshot({
+        reservations: TABLES.map((t) => ({
+          id: `r-${t.id}`,
+          tableId: t.id,
+          startTime: at("18:00"),
+          endTime: at("20:00"),
+          partySize: 2,
+        })),
+      });
+      const result = runPipeline(full, online("18:30"), NOW);
+      expect(result).toMatchObject(refused);
+      expect(statuses(result).slice(4)).toEqual([
+        "stop",
+        "not_reached",
+        "not_reached",
+        "not_reached",
+      ]);
+    });
+
+    it("keeps the code when the party is over maxPartySize, noted at gate 4", () => {
+      const limited = snapshot({ settings: { maxPartySize: 1 } });
+      expect(runPipeline(limited, online("18:30"), NOW)).toMatchObject({
+        ...refused,
+        softLimits: ["party_size"],
+      });
+    });
+
+    it("reports it before a block, since seating times run first (ADR-037)", () => {
+      const band = withRules({
+        id: "b",
+        kind: "closure",
+        targetKind: "venue",
+        startsOn: DATE,
+        window: { version: 1, from: 1110, to: 1140 },
+      });
+      expect(runPipeline(band, online("18:30"), NOW)).toMatchObject(refused);
+    });
+
+    it("stays soft for staff: noted, and the run goes on to capacity", () => {
+      const result = runPipeline(snapshot(), phone("18:30"), NOW);
+      expect(result).toMatchObject({ outcome: "needs_override", code: "after_last_seating" });
+      expect(statuses(result)[4]).toBe("soft");
+      expect(statuses(result)[7]).toBe("pass");
+    });
+  });
+
   describe("agrees with judge on paths the property test does not generate", () => {
     const closedDay = withRules({ id: "c", kind: "closure", targetKind: "venue", startsOn: DATE });
 

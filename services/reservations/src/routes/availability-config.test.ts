@@ -776,6 +776,21 @@ describe("availability config routes", () => {
       expect(svc.traceDay).toHaveBeenCalledWith("venue-1", "2026-11-06", 4, expect.any(Date));
     });
 
+    it("serialises a time removed by the online party limit", async () => {
+      const limited = {
+        ...TRACE,
+        times: [
+          { ...TRACE.times[0], reason: { code: "party_size", partySize: 4, maxPartySize: 2 } },
+        ],
+      };
+      svc.traceDay.mockResolvedValueOnce(limited);
+
+      const res = await get();
+
+      expect(res.statusCode).toBe(200);
+      expect(DayTraceResultSchema.parse(res.json().data)).toEqual(limited);
+    });
+
     it("labels a past date as what today's rules produce", async () => {
       svc.traceDay.mockResolvedValueOnce({ ...TRACE, basis: "current_rules_past_date" });
       const res = await get("date=2020-01-01&partySize=2");

@@ -175,6 +175,37 @@ describe("traceDay", () => {
     expect(reasonAt(trace, "vs-dinner", 1020)).toEqual({ code: "no_suitable_table", partySize: 9 });
   });
 
+  it("removes an online party over maxPartySize with party_size, with the limit", () => {
+    const limited = snapshot({ settings: { maxPartySize: 2 } });
+    const trace = traceDay(limited, DATE, { partySize: 3, now: NOW });
+    expect(reasonAt(trace, "vs-dinner", 1020)).toEqual({
+      code: "party_size",
+      partySize: 3,
+      maxPartySize: 2,
+    });
+    expect(trace.times.filter((t) => t.outcome === "bookable")).toEqual([]);
+  });
+
+  it("keeps the phone trace open over maxPartySize, as the phone listing is", () => {
+    const limited = snapshot({ settings: { maxPartySize: 2 } });
+    const trace = traceDay(limited, DATE, { partySize: 3, now: NOW, channel: "phone" });
+    expect(trace.times.find((t) => t.minute === 1020)?.outcome).toBe("bookable");
+  });
+
+  it("reports a taken table before the party limit, as the pipeline does", () => {
+    const trace = traceDay(
+      snapshot({
+        settings: { maxPartySize: 2 },
+        reservations: [
+          { id: "r", tableId: "t-4", startTime: at("17:00"), endTime: at("18:30"), partySize: 4 },
+        ],
+      }),
+      DATE,
+      { partySize: 3, now: NOW }
+    );
+    expect(reasonAt(trace, "vs-dinner", 1020)).toMatchObject({ code: "no_free_table" });
+  });
+
   it("reports the booking window facts for too-soon and too-far times", () => {
     const earliest = at("17:15");
     const soon = traceDay(snapshot(), DATE, {
@@ -266,7 +297,7 @@ describe("traceDay", () => {
         ],
       }),
     ];
-    for (const snap of cases) {
+    for (const snap of [...cases, snapshot({ settings: { maxPartySize: 2 } })]) {
       for (const partySize of [1, 2, 3, 4, 9]) {
         for (const channel of ["online", "phone"] as const) {
           const expected = listSlots(snap, DATE, partySize, channel, NOW)

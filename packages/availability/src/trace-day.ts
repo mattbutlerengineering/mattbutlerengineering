@@ -5,6 +5,7 @@ import { filterSuitableTables, pacingRefusal } from "./slot-rules.js";
 import {
   closesSeating,
   freeTables,
+  overGuestPartyLimit,
   seatingMinutes,
   type BookingChannel,
   type BookingSnapshot,
@@ -43,6 +44,7 @@ export type TraceReason =
   | { code: "before_earliest"; earliest: string }
   | { code: "after_latest_date"; latestLocalDate: string }
   | { code: "no_free_table"; suitableTables: number }
+  | { code: "party_size"; partySize: number; maxPartySize: number }
   | {
       code: "pacing";
       scope: "venue" | "service";
@@ -79,6 +81,8 @@ export function traceDay(
   const channel = options.channel ?? "online";
   const day = resolveDay(snapshot, serviceDate);
   const suitable = filterSuitableTables(snapshot.tables, partySize).length;
+  const maxPartySize = snapshot.settings?.maxPartySize;
+  const overLimit = overGuestPartyLimit(snapshot.settings, partySize, channel);
 
   const times = day.services.flatMap((service) =>
     seatingMinutes(service).map((minute): TracedTime => {
@@ -108,6 +112,10 @@ export function traceDay(
         }
         if (freeTables(snapshot, day, minute, partySize, start, now).length === 0) {
           return { code: "no_free_table", suitableTables: suitable };
+        }
+        // After the tables, as the pipeline answers: no table is a hard stop, the limit a soft one.
+        if (overLimit && maxPartySize !== undefined) {
+          return { code: "party_size", partySize, maxPartySize };
         }
         const refusal = pacingRefusal(
           start,

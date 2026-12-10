@@ -3721,6 +3721,7 @@
       "before_earliest": "the minimum notice in Booking rules",
       "after_latest_date": "how far ahead guests can book",
       "no_free_table": "tables already booked",
+      "party_size": "the online party limit",
       "pacing": "pacing"
     },
     "reason": {
@@ -3741,6 +3742,7 @@
       "before_earliest": "Too soon: guests can book from {{earliest}}.",
       "after_latest_date": "Too far ahead: guests can book up to {{latest}}.",
       "no_free_table": "Every suitable table is booked. Tables that seat this party: {{tables}}.",
+      "party_size": "A party of {{partySize}} is over the online limit of {{maxPartySize}}.",
       "pacing": {
         "venue": "Pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over.",
         "service": "{{service}} pacing: {{covers}} of {{limit}} covers already booked at {{time}}, so a party of {{partySize}} would go over."
