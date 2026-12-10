@@ -136,6 +136,7 @@ export const genAgentRoutes = createGenRoute({
   },
   schema: GenAgentBodySchema,
   streamFormat: "ndjson",
+  emitTraceId: true,
   // One more than before, for a load_tools step (#11378).
   maxSteps: 6,
   // Chat answers in prose, not a generated UI: the factory default ("no UI

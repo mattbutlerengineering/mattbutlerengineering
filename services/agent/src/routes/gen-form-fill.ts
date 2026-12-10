@@ -182,6 +182,7 @@ export const genFormFillRoutes = createGenRoute({
   rateLimit: { max: 60, timeWindow: "1 hour" },
   schema: GenFormFillBodySchema,
   streamFormat: "ndjson",
+  emitTraceId: true,
   // search, slots, propose, confirm.
   maxSteps: 4,
   getSystemPrompt: (parsed) => formFillSystemPrompt(parsed),

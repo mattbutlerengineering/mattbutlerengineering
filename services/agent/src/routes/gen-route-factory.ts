@@ -66,6 +66,11 @@ export interface GenRouteConfig<TSchema extends z.ZodType> {
    * successful runs are stored; a hit replays the exact lines a miss streamed.
    */
   readonly cache?: boolean;
+  /**
+   * Send a `{type:"trace"}` line so a chat client can rate the turn. Off for routes whose
+   * client reads every line as content.
+   */
+  readonly emitTraceId?: boolean;
   /** Derives the chat messages from the parsed body (default: `parsed.messages`). */
   readonly toMessages?: (parsed: z.infer<TSchema>) => GenMessages;
   /**
@@ -552,7 +557,8 @@ export function createGenRoute<TSchema extends z.ZodType>(
             inputMessages: typeof messages,
             inputTools: typeof tools,
             onEvent: (event: GenStreamEvent) => Promise<void>,
-            signal?: AbortSignal
+            signal?: AbortSignal,
+            onTrace?: (traceId: string) => void
           ) {
             await withGenRunSpan(
               {
@@ -561,7 +567,8 @@ export function createGenRoute<TSchema extends z.ZodType>(
                 userId: request.user?.id,
                 venueId: venueIdOf(parsed),
               },
-              async () => {
+              async (replyTraceId) => {
+                if (replyTraceId) onTrace?.(replyTraceId);
                 let emittedEvent = false;
                 const scorer = createTurnScorer();
                 const trackEvent: (event: GenStreamEvent) => Promise<void> = async (event) => {
@@ -698,7 +705,13 @@ export function createGenRoute<TSchema extends z.ZodType>(
                   lines.push(line);
                   write(encoder.encode(JSON.stringify(line) + "\n"));
                 },
-                clientGone.signal
+                clientGone.signal,
+                // Written here, not through onEvent: it is not reply content and is never cached.
+                (traceId) => {
+                  if (config.emitTraceId) {
+                    write(encoder.encode(JSON.stringify({ type: "trace", traceId }) + "\n"));
+                  }
+                }
               );
               // An aborted run is partial: charge it, never cache it.
               if (clientGone.signal.aborted) {

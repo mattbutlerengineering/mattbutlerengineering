@@ -218,6 +218,57 @@ describe("createGenRoute factory", () => {
     });
   });
 
+  describe("trace id line (#11649)", () => {
+    const TRACE_ID = "0af7651916cd43dd8448eb211c80319c";
+
+    async function postTurn(emitTraceId: boolean): Promise<unknown[]> {
+      app = buildTestApp();
+      await app.register(
+        createGenRoute({
+          path: TEST_PATH.chat,
+          costLogLabel: "test-chat cost log",
+          rateLimit: { max: 50, timeWindow: "1 hour" },
+          schema: ChatSchema,
+          streamFormat: "ndjson",
+          maxSteps: 1,
+          getTools: async () => ({}),
+          emitTraceId,
+        })
+      );
+      await app.ready();
+      vi.mocked(withGenRunSpan).mockImplementationOnce((_telemetry, run) => run(TRACE_ID));
+      vi.mocked(streamText).mockReturnValueOnce({
+        fullStream: mockStream([{ type: "text-delta", text: "x" }]),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 3 }),
+        providerMetadata: Promise.resolve({}),
+      } as never);
+
+      const response = await app.inject({
+        method: "POST",
+        url: TEST_PATH.chat,
+        payload: { messages: [{ role: "user", content: "hi" }] },
+      });
+
+      return response.body
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as unknown);
+    }
+
+    it("sends the turn's trace id ahead of the reply", async () => {
+      const lines = await postTurn(true);
+
+      expect(lines[0]).toEqual({ type: "trace", traceId: TRACE_ID });
+      expect(lines.length).toBeGreaterThan(1);
+    });
+
+    it("sends none on a route that did not ask for it", async () => {
+      const lines = await postTurn(false);
+
+      expect(lines).not.toContainEqual({ type: "trace", traceId: TRACE_ID });
+    });
+  });
+
   describe("conversation tracing", () => {
     const CONVERSATION_ID = "3f1c2a52-6a52-4d7e-9a53-0d2f4b8f1a10";
 

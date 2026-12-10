@@ -86,6 +86,31 @@ describe("useChatStream", () => {
     expect(second).toBe(first);
   });
 
+  it("keeps the turn's trace id on the reply and never sends it back (#11649)", async () => {
+    const traceId = "0af7651916cd43dd8448eb211c80319c";
+    vi.mocked(streamNDJSON)
+      .mockReturnValueOnce(
+        mockStream([
+          { type: "trace", traceId },
+          { type: "text", content: "one" },
+        ])
+      )
+      .mockReturnValueOnce(mockStream([{ type: "text", content: "two" }]));
+    const { result } = renderHook(() => useChatStream(createMockProps()));
+
+    await act(async () => {
+      await result.current.send("first");
+    });
+    await act(async () => {
+      await result.current.send("second");
+    });
+
+    expect(result.current.messages[1]).toMatchObject({ content: "one", traceId });
+    expect(result.current.messages[3]).not.toHaveProperty("traceId");
+    const sent = vi.mocked(streamNDJSON).mock.calls[1]![0].body as { messages: object[] };
+    expect(sent.messages[1]).toEqual({ role: "assistant", content: "one" });
+  });
+
   it("starts a new conversationId for a new chat", async () => {
     vi.mocked(streamNDJSON)
       .mockReturnValueOnce(mockStream([{ type: "text", content: "a" }]))
@@ -987,6 +1012,24 @@ describe("useChatStream", () => {
         await second.result.current.send("any VIPs?");
       });
       expect(conversationIdOfCall(1)).toBe(conversationIdOfCall(0));
+    });
+
+    it("keeps the reply's trace id across a remount (#11649)", async () => {
+      const traceId = "0af7651916cd43dd8448eb211c80319c";
+      vi.mocked(streamNDJSON).mockReturnValueOnce(
+        mockStream([
+          { type: "trace", traceId },
+          { type: "text", content: "Two bookings." },
+        ])
+      );
+      const first = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await first.result.current.send("tonight?");
+      });
+      first.unmount();
+
+      const second = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      expect(second.result.current.messages[1]).toMatchObject({ traceId });
     });
 
     it("does not keep a turn that never got a reply", async () => {

@@ -89,6 +89,7 @@ export const genOnboardingRoutes = createGenRoute({
   rateLimit: { max: 40, timeWindow: "1 hour" },
   schema: GenOnboardingBodySchema,
   streamFormat: "ndjson",
+  emitTraceId: true,
   maxSteps: 2,
   getSystemPrompt: (parsed) => onboardingSystemPrompt(parsed),
   // A "continue with the form" answer, not an error: the client falls back to the plain form.
