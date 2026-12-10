@@ -76,7 +76,7 @@ describe("recognizeGuest", () => {
     expect(result).not.toHaveProperty("phone");
   });
 
-  it("recognizes a returning guest whose typed email differs only in case from the one on file (#11615 case-insensitive identity)", async () => {
+  it("recognizes a returning guest whose typed email differs only in case from the one on file", async () => {
     vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(mockVenue as never);
     vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce({
       id: "guest-1",

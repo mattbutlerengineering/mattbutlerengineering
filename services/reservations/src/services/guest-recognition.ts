@@ -31,7 +31,7 @@ function hasGuestPreferences(guest: { notes: string | null; tags: unknown }): bo
 export async function recognizeGuest(venueId: string, email: string): Promise<GuestRecognition> {
   // Case-insensitive: a returning guest who types their email with different
   // casing than the one on file (autofill, a capitalized first letter, ...)
-  // must still be recognized, not treated as a stranger (#11615).
+  // must still be recognized, not treated as a stranger.
   const guest = await prisma.guest.findFirst({
     where: { venueId, email: { equals: email, mode: "insensitive" } },
   });

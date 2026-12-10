@@ -135,7 +135,7 @@ describe("guestService", () => {
   });
 
   describe("findByEmail", () => {
-    it("finds guest by venue + email, case-insensitively (#11615)", async () => {
+    it("finds guest by venue + email, case-insensitively", async () => {
       vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(makePrismaGuest() as never);
 
       const result = await guestService.findByEmail("venue-1", "guest@example.com");
@@ -146,7 +146,7 @@ describe("guestService", () => {
       });
     });
 
-    it("matches a guest on file under a different email casing than the one looked up (#11615)", async () => {
+    it("matches a guest on file under a different email casing than the one looked up", async () => {
       vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(
         makePrismaGuest({ email: "Guest@Example.com" }) as never
       );
@@ -185,7 +185,7 @@ describe("guestService", () => {
       expect(prisma.guest.create).not.toHaveBeenCalled();
     });
 
-    it("matches an existing guest when the booked email differs only in case, instead of creating a duplicate (#11615)", async () => {
+    it("matches an existing guest when the booked email differs only in case, instead of creating a duplicate", async () => {
       const existing = makePrismaGuest({ email: "Guest@Example.com" });
       vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(existing as never);
       // Same identity, different casing: the stored email is refreshed to what was just typed,

@@ -137,7 +137,7 @@ export const guestService = {
 
   // Case-insensitive: a guest who typed their email with different casing than
   // the one on file (autofill, a capitalized first letter, ...) is still the
-  // same guest, not a stranger (#11615).
+  // same guest, not a stranger.
   async findByEmail(venueId: string, email: string): Promise<Guest | null> {
     const guest = await prisma.guest.findFirst({
       where: { venueId, email: { equals: email, mode: "insensitive" } },
@@ -167,7 +167,7 @@ export const guestService = {
     }
   ): Promise<Guest> {
     // Resolve identity: email takes precedence over phone. Email matches
-    // case-insensitively, same as findByEmail (#11615).
+    // case-insensitively, same as findByEmail.
     const existing =
       (data.email
         ? await prisma.guest.findFirst({
