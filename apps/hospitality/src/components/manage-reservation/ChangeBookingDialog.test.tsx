@@ -206,6 +206,31 @@ describe("ChangeBookingDialog", () => {
     );
   });
 
+  it("hides the time slots while a hold request is in flight, so a second tap can't race it (#11672)", async () => {
+    let resolveHold!: (value: { hold: { id: string } }) => void;
+    mockCreateForVenue.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveHold = resolve;
+        })
+    );
+    mockGetSlots.mockResolvedValue([slot, { time: "2099-06-17T21:00:00.000Z", available: true }]);
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
+    const first = await screen.findByRole("option", { name: /8:00/ });
+    fireEvent.click(first);
+    await waitFor(() => expect(mockCreateForVenue).toHaveBeenCalledTimes(1));
+
+    // The first hold is still in flight: no slot — including the one just
+    // tapped — may be re-clicked, or a second hold could race the first and
+    // leave the reservation confirmed against the wrong time.
+    expect(screen.queryByRole("option")).toBeNull();
+
+    resolveHold({ hold: { id: "h1" } });
+    await screen.findByRole("button", { name: /confirm change/i });
+    expect(mockCreateForVenue).toHaveBeenCalledTimes(1);
+  });
+
   it("releases the hold when closed", async () => {
     const { onClose } = setup();
     await pickSlot();
