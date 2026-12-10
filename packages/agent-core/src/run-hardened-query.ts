@@ -25,7 +25,7 @@ import { mapSdkMessage } from "./event-mapper.js";
 import { sanitizeStreamChunk } from "./sanitize-output.js";
 import { ContextWindowExhaustedError } from "./retry.js";
 import { CircuitBreaker, CircuitState } from "./circuit-breaker.js";
-import { createToolPermissionHandler } from "./tool-permissions.js";
+import { createPreToolUseGuard, createToolPermissionHandler } from "./tool-permissions.js";
 import { emitEvent } from "./utils.js";
 import type { SessionEventCallback, HeartbeatConfig } from "./types.js";
 import { DEFAULT_HEARTBEAT_CONFIG } from "./types.js";
@@ -203,7 +203,10 @@ export async function runHardenedQuery(
               },
             }),
         ...(config.outputFormat !== undefined ? { outputFormat: config.outputFormat } : {}),
+        // canUseTool is not asked about allowedTools entries; the hook is what
+        // enforces the checks.
         canUseTool: async (toolName, input) => canUseTool(toolName, input),
+        hooks: { PreToolUse: [createPreToolUseGuard(config.cwd)] },
       },
     });
   } catch (err) {

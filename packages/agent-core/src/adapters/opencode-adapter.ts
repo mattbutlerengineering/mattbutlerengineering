@@ -11,12 +11,16 @@
 import { CliAdapterBase } from "./cli-adapter-base.js";
 import type { AdapterConfig } from "../cli-adapter.js";
 import { parseOpenCodeUsage, extractOpenCodeError, type CliUsage } from "./cli-usage-parser.js";
+import { MODEL_PROVIDER_ENV_NAMES, type EnvAllowlist } from "./cli-env.js";
 
 export class OpenCodeAdapter extends CliAdapterBase {
   readonly name = "opencode";
   readonly cliBinary = "opencode";
   protected override get displayName(): string {
     return "OpenCode";
+  }
+  protected override get authEnv(): EnvAllowlist {
+    return { names: MODEL_PROVIDER_ENV_NAMES, prefixes: ["OPENCODE_"] };
   }
 
   protected buildArgs(config: AdapterConfig): string[] {

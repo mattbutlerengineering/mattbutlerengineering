@@ -31,7 +31,7 @@ Gate implementation lives in `src/gates/` (individual gate modules) and `src/pha
 
 ## Tool Permissions
 
-Agents run in `permissionMode: "acceptEdits"` with a `canUseTool` handler.
+Agents run in `permissionMode: "acceptEdits"`. The checks below are enforced by a `PreToolUse` hook (`createPreToolUseGuard`); `canUseTool` alone is not consulted for `allowedTools` entries. CLI adapters have none of these checks, only a reduced subprocess env (`src/adapters/cli-env.ts`).
 
 **Blocked tools:** `WebSearch`, `WebFetch`, `AskUserQuestion`, `EnterPlanMode`, `EnterWorktree`
 
@@ -39,7 +39,7 @@ Agents run in `permissionMode: "acceptEdits"` with a `canUseTool` handler.
 
 **Encoding bypass protection:** Blocks base64-decode-to-shell, hex/octal printf-to-shell, eval of variable expansion, generic pipe-to-shell (`| sh`, `| bash`)
 
-**File path restriction:** Write/Edit operations are denied outside the worktree path (prevents path traversal).
+**File path restriction:** Write/Edit/NotebookEdit operations are denied outside the worktree path (symlinks resolved). Bash commands are not path-confined.
 
 ## Model Routing
 

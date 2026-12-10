@@ -12,6 +12,7 @@
 import { CliAdapterBase } from "./cli-adapter-base.js";
 import type { AdapterConfig } from "../cli-adapter.js";
 import { parseOmpUsage, extractOmpError, type CliUsage } from "./cli-usage-parser.js";
+import { MODEL_PROVIDER_ENV_NAMES, type EnvAllowlist } from "./cli-env.js";
 
 /**
  * The session router fills `model` with a Claude id (`claude-sonnet-5`).
@@ -29,6 +30,12 @@ export class OmpCliAdapter extends CliAdapterBase {
   readonly cliBinary = "omp";
   protected override get displayName(): string {
     return "omp";
+  }
+  protected override get authEnv(): EnvAllowlist {
+    return {
+      names: [...MODEL_PROVIDER_ENV_NAMES, "ANTHROPIC_OAUTH_TOKEN"],
+      prefixes: ["PI_", "OMP_"],
+    };
   }
 
   /**

@@ -10,12 +10,16 @@
 import { CliAdapterBase } from "./cli-adapter-base.js";
 import type { AdapterConfig } from "../cli-adapter.js";
 import { parseGrokUsage, extractGrokError, type CliUsage } from "./cli-usage-parser.js";
+import type { EnvAllowlist } from "./cli-env.js";
 
 export class GrokCliAdapter extends CliAdapterBase {
   readonly name = "grok";
   readonly cliBinary = "grok";
   protected override get displayName(): string {
     return "Grok";
+  }
+  protected override get authEnv(): EnvAllowlist {
+    return { names: ["XAI_API_KEY"], prefixes: ["GROK_"] };
   }
 
   /**

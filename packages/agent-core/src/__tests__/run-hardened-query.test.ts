@@ -28,6 +28,7 @@ vi.mock("../sanitize-output.js", () => ({
 
 vi.mock("../tool-permissions.js", () => ({
   createToolPermissionHandler: vi.fn(),
+  createPreToolUseGuard: vi.fn(),
 }));
 
 vi.mock("@opentelemetry/api", () => ({
@@ -60,7 +61,7 @@ vi.mock("../observability.js", () => ({
 
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { createMockQueryStream } from "../testing/index.js";
-import { createToolPermissionHandler } from "../tool-permissions.js";
+import { createToolPermissionHandler, createPreToolUseGuard } from "../tool-permissions.js";
 import { runHardenedQuery } from "../run-hardened-query.js";
 import type { HardenedQueryConfig } from "../run-hardened-query.js";
 
@@ -274,6 +275,19 @@ describe("runHardenedQuery", () => {
 
     expect(resultMessage).toBeNull();
     expect(stuckReason).toBeNull();
+  });
+
+  // allowedTools entries are approved before canUseTool is asked, so the checks
+  // must also be registered as a PreToolUse hook.
+  it("registers the tool guard as a PreToolUse hook for the working directory", async () => {
+    const guard = { hooks: [], onFailure: "block" as const };
+    vi.mocked(createPreToolUseGuard).mockReturnValue(guard);
+    vi.mocked(query).mockReturnValue(createMockQueryStream([]) as ReturnType<typeof query>);
+
+    await runHardenedQuery(BASE_CONFIG);
+
+    expect(createPreToolUseGuard).toHaveBeenCalledWith(BASE_CONFIG.cwd);
+    expect(vi.mocked(query).mock.calls[0]![0].options?.hooks).toEqual({ PreToolUse: [guard] });
   });
 
   it("forwards outputFormat to query() options when provided", async () => {

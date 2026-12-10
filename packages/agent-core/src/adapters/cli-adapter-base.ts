@@ -20,6 +20,7 @@ import type { SessionConfig, SessionEventCallback, SessionResult } from "../type
 import { runCliAdapterSession } from "./run-cli-adapter-session.js";
 import type { CliAdapterContract } from "./cli-adapter-contract.js";
 import type { CliUsage } from "./cli-usage-parser.js";
+import { buildCliEnv, type EnvAllowlist } from "./cli-env.js";
 
 const execFileAsync = promisify(execFileCb);
 
@@ -52,6 +53,14 @@ export abstract class CliAdapterBase implements AgentAdapter, CliAdapterContract
    * The task description passed here is already truncated.
    */
   protected abstract buildArgs(config: AdapterConfig): string[];
+
+  /**
+   * Variables the CLI needs beyond the shared toolchain set: its own auth and
+   * configuration. Everything else in the parent env is withheld (cli-env.ts).
+   */
+  protected get authEnv(): EnvAllowlist {
+    return { names: [], prefixes: [] };
+  }
 
   /**
    * Parse cost/token usage from the CLI's stdout, when the CLI backend
@@ -193,6 +202,7 @@ export abstract class CliAdapterBase implements AgentAdapter, CliAdapterContract
     try {
       const result = await execFileAsync(this.cliBinary, [...args], {
         cwd,
+        env: buildCliEnv(process.env, this.authEnv),
         timeout,
         maxBuffer: 10 * 1024 * 1024, // 10 MB
       });

@@ -16,6 +16,7 @@ vi.mock("../feedback-prompt-builder.js", () => ({
 
 vi.mock("../tool-permissions.js", () => ({
   createToolPermissionHandler: vi.fn(),
+  createPreToolUseGuard: vi.fn(),
 }));
 
 import { query } from "@anthropic-ai/claude-agent-sdk";
