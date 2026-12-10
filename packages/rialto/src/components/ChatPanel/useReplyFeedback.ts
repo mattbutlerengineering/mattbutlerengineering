@@ -17,6 +17,8 @@ export interface ReplyFeedbackState {
 export function useReplyFeedback(onFeedback?: (feedback: ChatFeedback) => Promise<void>) {
   const [states, setStates] = useState<Readonly<Record<string, ReplyFeedbackState>>>({});
   const queuesRef = useRef(new Map<string, Promise<void>>());
+  // Thumbs ups queued per reply: each one clears the comment sent before it.
+  const upsRef = useRef(new Map<string, number>());
 
   const update = useCallback((traceId: string, patch: ReplyFeedbackState) => {
     setStates((current) => ({ ...current, [traceId]: { ...current[traceId], ...patch } }));
@@ -26,11 +28,16 @@ export function useReplyFeedback(onFeedback?: (feedback: ChatFeedback) => Promis
     (feedback: ChatFeedback) => {
       const { traceId } = feedback;
       update(traceId, { failed: false });
+      if (feedback.rating === "up") {
+        upsRef.current.set(traceId, (upsRef.current.get(traceId) ?? 0) + 1);
+      }
+      const upsBefore = upsRef.current.get(traceId);
       const next = (queuesRef.current.get(traceId) ?? Promise.resolve())
         .then(async () => {
           await onFeedback?.(feedback);
           // An earlier send may have failed after this one was queued.
-          update(traceId, { failed: false });
+          const stands = feedback.comment && upsRef.current.get(traceId) === upsBefore;
+          update(traceId, { failed: false, ...(stands ? { commentSent: true } : {}) });
         })
         // The host reports the cause; the control only has to say it was not saved.
         .catch(() => update(traceId, { failed: true, commentSent: false }));

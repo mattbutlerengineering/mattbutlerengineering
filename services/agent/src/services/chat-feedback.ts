@@ -49,8 +49,9 @@ export async function writeUserFeedbackScore(feedback: ChatFeedback): Promise<vo
       name: SCORE_NAME,
       value: feedback.rating === "up" ? 1 : 0,
       dataType: "BOOLEAN",
-      // Always sent, so a vote changed to thumbs up clears the old complaint.
-      comment: feedback.rating === "down" ? (feedback.comment ?? "") : "",
+      // A thumbs up sends "" to clear the old complaint. A bare thumbs down sends
+      // none, so a comment already saved stays.
+      comment: feedback.rating === "up" ? "" : feedback.comment || undefined,
     }),
     signal: AbortSignal.timeout(SCORE_TIMEOUT_MS),
   });

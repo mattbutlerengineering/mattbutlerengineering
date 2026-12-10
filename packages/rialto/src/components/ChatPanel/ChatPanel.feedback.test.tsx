@@ -146,6 +146,50 @@ describe("ChatPanel reply rating (#11650)", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
+  it("keeps the box closed when the comment lands after the vote before it failed", async () => {
+    let fail: () => void = () => {};
+    let land: () => void = () => {};
+    const onFeedback = vi
+      .fn()
+      .mockImplementationOnce(
+        () => new Promise<void>((_resolve, reject) => (fail = () => reject(new Error("down"))))
+      )
+      .mockImplementationOnce(() => new Promise<void>((resolve) => (land = resolve)));
+    renderPanel({ onFeedback });
+    const user = await ask();
+    await user.click(bad());
+    await user.type(commentBox()!, "Wrong date.");
+    await user.click(screen.getByRole("button", { name: "Send comment" }));
+
+    fail();
+    await waitFor(() => expect(onFeedback).toHaveBeenCalledTimes(2));
+    land();
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Comment sent");
+    expect(commentBox()).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("does not report a comment as sent once a thumbs up has replaced it", async () => {
+    let land: () => void = () => {};
+    const onFeedback = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(() => new Promise<void>((resolve) => (land = resolve)))
+      .mockResolvedValue(undefined);
+    renderPanel({ onFeedback });
+    const user = await ask();
+    await user.click(bad());
+    await user.type(commentBox()!, "Wrong date.");
+    await user.click(screen.getByRole("button", { name: "Send comment" }));
+    await user.click(good());
+
+    land();
+
+    await waitFor(() => expect(onFeedback).toHaveBeenCalledTimes(3));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("shows no control while the reply is still streaming", async () => {
     let finish: () => void = () => {};
     const stream: ChatStreamFn = async function* () {

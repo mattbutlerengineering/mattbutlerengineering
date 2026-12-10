@@ -97,6 +97,15 @@ describe("POST /api/gen/feedback, a vote on a chat reply", () => {
     expect(sentScores()[0]).toMatchObject({ comment: "" });
   });
 
+  it.each([
+    ["no comment", {}],
+    ["a blank comment", { comment: "   " }],
+  ])("leaves a saved comment alone on a thumbs down with %s", async (_label, extra) => {
+    await vote({ traceId: TRACE, rating: "down", ...extra });
+    expect(sentScores()[0]).toMatchObject({ value: 0 });
+    expect(sentScores()[0]).not.toHaveProperty("comment");
+  });
+
   it("needs a signed-in user", async () => {
     currentUserId = undefined;
     const res = await vote({ traceId: TRACE, rating: "up" });
