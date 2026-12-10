@@ -339,6 +339,7 @@ describe("waitlist chat tools", () => {
         expect(result).toEqual({
           error: `Couldn't confirm the change was saved. Check ${check} before trying again.`,
           unsure: true,
+          outcome: "unsure",
         });
       });
     });
@@ -348,7 +349,11 @@ describe("waitlist chat tools", () => {
 
       const result = await run("notify_waitlist_party", { guestName: "Lopez" });
 
-      expect(result).toEqual({ refused: true, error: "Refused. Nothing was changed." });
+      expect(result).toEqual({
+        refused: true,
+        error: "Refused. Nothing was changed.",
+        outcome: "refused",
+      });
     });
 
     it("still says nothing changed when the read before the write fails", async () => {

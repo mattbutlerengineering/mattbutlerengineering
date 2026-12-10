@@ -11,6 +11,7 @@ import { createMenuStructureTools } from "./gen-agent-menu-structure-tools.js";
 import { createPauseTools } from "./gen-agent-pause-tools.js";
 import { createScheduleTools } from "./gen-agent-schedule-tools.js";
 import { createSettingsTools } from "./gen-agent-settings-tools.js";
+import { createWaitlistTools } from "./gen-agent-waitlist-tools.js";
 import { resultReportsFailure } from "./gen-runner.js";
 import { NOT_EXECUTED, type ApiClient } from "./gen-tool-support.js";
 
@@ -611,5 +612,49 @@ describe("settings tools", () => {
       notExecutedResult
     );
     expect(await run(tools({}), name, {})).toMatchObject(notExecutedResult);
+  });
+});
+
+describe("waitlist tools", () => {
+  const entry = { id: "w1", guestName: "Rivera", partySize: 2, status: "waiting" };
+  const tools = (waitlist: object, walkIn: unknown = resolves({})) =>
+    createWaitlistTools(
+      log,
+      asApi({
+        waitlist: { list: resolves([entry]), seat: resolves({}), ...waitlist },
+        tables: {
+          list: resolves({ data: [{ id: "t1", tableNumber: "12", status: "AVAILABLE" }] }),
+        },
+        reservations: { walkIn },
+      }),
+      context
+    );
+  const party = { guestName: "Rivera" };
+  const writes: readonly WriteCase[] = [
+    ["add_to_waitlist", { guestName: "Chen", partySize: 2, guestPhone: "555" }, "create"],
+    ["notify_waitlist_party", party, "notify"],
+    ["remove_from_waitlist", party, "cancel"],
+  ];
+
+  it.each(writes)("types %s as saved, refused or unsure", async (name, input, method) => {
+    await expectSentOutcomes((write) => run(tools({ [method]: write }), name, input));
+  });
+
+  const seat = { ...party, table: "12" };
+
+  it("types a seating as saved, refused or unsure by its walk-in", async () => {
+    await expectSentOutcomes((walkIn) => run(tools({}, walkIn), "seat_waitlist_party", seat));
+  });
+
+  it("types a seating whose waitlist row is stale as saved", async () => {
+    const result = await run(tools({ seat: rejects(timedOut()) }), "seat_waitlist_party", seat);
+
+    expect(result).toMatchObject({ seated: true, waitlistStale: true, outcome: "saved" });
+  });
+
+  it("types a party that isn't waiting as not-executed", async () => {
+    expect(await run(tools({}), "remove_from_waitlist", { guestName: "Nobody" })).toMatchObject(
+      notExecutedResult
+    );
   });
 });
