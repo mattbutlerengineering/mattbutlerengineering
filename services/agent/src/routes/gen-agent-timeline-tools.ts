@@ -192,8 +192,6 @@ export function createTimelineTools(
         runWrite(
           {
             action: "cancel the reservation",
-            // A failed read before the cancel is reported unsure as well.
-            unsureFromStart: "lookup_reservation",
             onError: (err) =>
               log.error({ ...failureLog(err), reservationId }, "cancel_reservation failed"),
           },

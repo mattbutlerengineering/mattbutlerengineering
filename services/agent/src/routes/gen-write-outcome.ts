@@ -32,11 +32,6 @@ export interface WriteSteps {
 export interface WriteSpec {
   /** What the tool is doing, as a verb phrase: "seat the party". */
   readonly action: string;
-  /**
-   * For a tool whose failure counts as unsure even before `sending`: names the
-   * read that shows the real state.
-   */
-  readonly unsureFromStart?: string;
   readonly onError: (err: unknown) => void;
 }
 
@@ -45,10 +40,10 @@ export interface WriteSpec {
  * `not-executed`, else `saved`; a thrown error becomes the model-facing failure.
  */
 export async function runWrite<T extends object>(
-  { action, unsureFromStart, onError }: WriteSpec,
+  { action, onError }: WriteSpec,
   write: (steps: WriteSteps) => Promise<T>
 ) {
-  let unsure = unsureFromStart === undefined ? undefined : saveUnsure(unsureFromStart);
+  let unsure: string | undefined;
   let sent = false;
   let saved: string | undefined;
   let savedSteps: SavedSteps | undefined;
