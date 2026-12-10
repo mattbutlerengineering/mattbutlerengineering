@@ -159,7 +159,7 @@ else
 fi
 ```
 
-**Comment the output line on every reviewed PR before merging** (`gh pr comment <N> --body "<line>"`, line first) (#9308).
+**Comment on every reviewed PR before merging** (#9308), first line the output plus the head: `reviewer-verdict: <pass|flag> (score <N>, threshold 7) at <head SHA>`.
 
 ## reviewers
 

@@ -1,6 +1,7 @@
 // #11232: merge-guard refuses agent-authored, non-fast-path PRs that carry no
 // passing review verdict.
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { decideMerge, evaluateMergeGuard } from "../merge-guard.mjs";
@@ -99,6 +100,93 @@ describe("findReviewVerdict", () => {
     const late = "2026-12-09T02:00:00Z";
     expect(find([comment(FLAG, { at: late }), comment(PASS, { at: early })])).toBe("flag");
     expect(find([comment(FLAG, { at: early }), comment(PASS, { at: late })])).toBe("pass");
+  });
+});
+
+// #11661: verdict freshness, score and flag handling.
+describe("findReviewVerdict freshness and flags (#11661)", () => {
+  const find = (comments) => findReviewVerdict(comments, SHA);
+  const one = (body) => find([comment(body)]);
+  const early = "2026-12-09T01:00:00Z";
+  const late = "2026-12-09T02:00:00Z";
+  const line = "reviewer-verdict: pass (score 8, threshold 7)";
+
+  it.each([
+    `${line}. Scored on bbbbbbbbb; its finding is fixed in a later commit.`,
+    `${line} — head bbbbbbbbb`,
+    `${line} at head bbbbbbbbb; CI Gate green.`,
+    `${line}. Judged \`bbbbbbbbb\`.`,
+    `${line}. Re-review of head ${OLD_SHA}: delta only.`,
+    `${line} (_BBBBBBBBB_)`,
+    `${line} at aaaaaaaaa, after an earlier flag at bbbbbbbbb`,
+    "reviewer-verdict: PASS 8/10 on head bbbbbbbbb.",
+  ])("does not pass a line naming a non-head SHA: %s", (body) => {
+    expect(one(body)).toBeNull();
+  });
+
+  it.each([
+    `${line} at aaaaaaaaa`,
+    `${line} at ${SHA}; CI Gate green.`,
+    `${line} at head aaaaaaaaa; both findings fixed in aaaaaaaaa`,
+    "reviewer-verdict: PASS 8/10 on head aaaaaaaaa.",
+    "reviewer-verdict: pass (score 9/10, threshold 7)",
+    `${line}. Held: tier:sensitive. #10213 added 3 of 4.`,
+  ])("still passes %s", (body) => {
+    expect(one(body)).toBe("pass");
+  });
+
+  it.each([
+    "reviewer-verdict: pass (score 3, threshold 7)",
+    "reviewer-verdict: pass (score 6.5, threshold 7)",
+    "reviewer-verdict: pass (score 3/10, threshold 7)",
+    "reviewer-verdict: pass 3/10",
+  ])("does not pass a score below 7: %s", (body) => {
+    expect(one(body)).toBe("flag");
+  });
+
+  it.each([
+    "reviewer-verdict: FLAG",
+    "reviewer-verdict: Flag (score 5, threshold 7) at aaaaaaaaa",
+    "reviewer-verdict: flag (score 5, threshold 7). Regressed by bbbbbbbbb.",
+    "reviewer-verdict: flag (score 5) at aaaaaaaaa, the pass was at bbbbbbbbb",
+    `reviewed-merge: ${SHA} FLAG`,
+    `reviewed-merge: ${SHA} FLAG 5/10`,
+  ])("a later %s overrides an older pass", (body) => {
+    expect(find([comment(PASS, { at: early }), comment(body, { at: late })])).toBe("flag");
+  });
+
+  it.each([
+    "reviewer-verdict: FLAG (score 5, threshold 7) at bbbbbbbbb",
+    "reviewer-verdict: flag (score 5, threshold 7) at head bbbbbbbbb",
+    `reviewed-merge: ${OLD_SHA} FLAG`,
+  ])("a later flag about another head does not: %s", (body) => {
+    expect(find([comment(PASS, { at: early }), comment(body, { at: late })])).toBe("pass");
+  });
+});
+
+describe("recommended verdict line includes the head SHA (#11661)", () => {
+  it("in the refusal message, and the line it recommends passes", () => {
+    const { reason } = decideMerge({ ...BASE, agentAuthored: true, fastPath: false });
+    const line = `reviewer-verdict: pass (score <N>, threshold 7) at ${SHA}`;
+    expect(reason).toContain(line);
+    expect(findReviewVerdict([comment(line.replace("<N>", "8"))], SHA)).toBe("pass");
+  });
+
+  it.each([
+    "docs/routines/fix-protocol.md",
+    "docs/routines/mbe-daily-issue.md",
+    "docs/routines/mbe-feature-drain.md",
+    "docs/routines/mbe-prune.md",
+    ".claude/skills/ship-pr/SKILL.md",
+    ".claude/skills/ci-monitor/SKILL.md",
+    ".claude/implement-queue.md",
+  ])("in %s", (file) => {
+    const text = readFileSync(resolve(import.meta.dirname, "../..", file), "utf8");
+    const templates = text.match(/reviewer-verdict: [^`"\n]*\(score <[^`"\n]*/g) ?? [];
+    expect(templates.length).toBeGreaterThan(0);
+    for (const template of templates) {
+      expect(template).toMatch(/\(score <N>, threshold 7\) at <head SHA>$/);
+    }
   });
 });
 

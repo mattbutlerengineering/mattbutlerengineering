@@ -177,7 +177,7 @@ Dispatch the Reviewer (per the [Reviewer Contract](../../../docs/agents/reviewer
 First post the verdict on the PR, since the guard refuses an unreviewed fix PR (#11232):
 
 ```bash
-gh pr comment <PR_NUMBER> --body "reviewer-verdict: pass (score <N>, threshold 7)"
+gh pr comment <PR_NUMBER> --body "reviewer-verdict: pass (score <N>, threshold 7) at <head SHA>"
 ```
 
 Then run the guard as its own step (#10168):
