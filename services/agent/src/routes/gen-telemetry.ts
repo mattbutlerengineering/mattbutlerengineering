@@ -12,7 +12,8 @@ import { z } from "zod";
  * set, spans still go to that endpoint (Grafana). So without LANGFUSE_PUBLIC_KEY the AI
  * SDK integration is not registered, record flags are off and error text is left off
  * the run span; the run span itself (ids and form name) is still exported. With the
- * key set, prompt and response text goes to Langfuse AND to the OTLP endpoint if set.
+ * key set, prompt and response text goes to Langfuse only: service-bootstrap strips it,
+ * and recorded errors, from the OTLP copy (#11646, chat-content-redaction.ts).
  */
 
 function isLangfuseEnabled(): boolean {

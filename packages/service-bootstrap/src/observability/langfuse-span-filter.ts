@@ -6,7 +6,7 @@ import type { ReadableSpan } from "@opentelemetry/sdk-trace-base";
  * It carries the Langfuse session, user and metadata attributes, but has no `gen_ai.*`
  * attribute and an unknown scope, so Langfuse's default filter would drop it (#11168).
  */
-const APP_EXPORTED_SCOPES: ReadonlySet<string> = new Set(["mbe-agent-gen"]);
+export const APP_EXPORTED_SCOPES: ReadonlySet<string> = new Set(["mbe-agent-gen"]);
 
 /** Langfuse's default export filter, plus the app's own scopes that carry trace attributes. */
 export function shouldExportToLangfuse({ otelSpan }: { otelSpan: ReadableSpan }): boolean {

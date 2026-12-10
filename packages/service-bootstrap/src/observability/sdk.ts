@@ -15,6 +15,7 @@ import {
 } from "@opentelemetry/semantic-conventions";
 import { LangfuseSpanProcessor } from "@langfuse/otel";
 import { shouldExportToLangfuse } from "./langfuse-span-filter.js";
+import { redactChatContent } from "./chat-content-redaction.js";
 import { resolveTelemetryPlan } from "./otel-config.js";
 import { resolveBuildInfo } from "@mbe/sentry";
 
@@ -114,8 +115,11 @@ export function initTelemetry(config: OtelConfig): NodeSDK {
     spanProcessors.push(new LangfuseSpanProcessor({ shouldExportSpan: shouldExportToLangfuse }));
     // NodeSDK ignores `traceExporter` once `spanProcessors` is supplied
     // (sdk.js:202), so with Langfuse on the OTLP export must ride in the list
-    // or Grafana loses every trace (#11170).
-    if (traceExporter) spanProcessors.push(new BatchSpanProcessor(traceExporter));
+    // or Grafana loses every trace (#11170). Chat text is for Langfuse only, so
+    // the OTLP copy is redacted (#11646).
+    if (traceExporter) {
+      spanProcessors.push(new BatchSpanProcessor(redactChatContent(traceExporter)));
+    }
   }
 
   // The empty collections below are load-bearing, and `undefined` is NOT an
