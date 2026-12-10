@@ -200,6 +200,14 @@ export function closureFailure(err: unknown, unsure: string) {
   }
 }
 
+/**
+ * A read or check that failed before any write. Nothing was sent, so it is never
+ * `unsure`: a refusal keeps its own words, anything else says `unread`.
+ */
+export function closureReadFailure(err: unknown, unread: string) {
+  return refusalOf(err) ? closureFailure(err, unread) : { error: unread };
+}
+
 // ── What a request names ────────────────────────────────────
 
 export const SCOPES = ["whole_venue", "service"] as const;

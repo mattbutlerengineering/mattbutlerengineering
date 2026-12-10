@@ -12,6 +12,7 @@ import {
   checkHours,
   checkSpan,
   closureFailure,
+  closureReadFailure,
   dayNumber,
   scopeNeedsService,
   scopeOf,
@@ -228,7 +229,8 @@ function setRegularHours({ log, api, venueId }: ToolContext) {
           action: "change the hours",
           onError: (err) => log.error({ ...failureLog(err), venueId }, "set_regular_hours failed"),
           describeSent: hoursFailure,
-          describeUnsent: hoursFailure,
+          describeUnsent: (err) =>
+            closureReadFailure(err, "Couldn't change the hours right now. Nothing was changed."),
         },
         async (steps) => {
           if (!venueId) return NO_VENUE;

@@ -13,7 +13,7 @@ import {
 import {
   CHECK_FAILED,
   affectedResult,
-  closureFailure,
+  closureReadFailure,
   spanText,
 } from "./gen-agent-closure-support.js";
 import { refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
@@ -130,7 +130,7 @@ async function previewPause({ api, venueId, timeZone }: Ctx, input: Input): Prom
     };
   } catch (err) {
     captureMcpToolError(err, "pause_tables", venueId);
-    return closureFailure(err, "Couldn't check the pause right now. Nothing was changed.");
+    return closureReadFailure(err, "Couldn't check the pause right now. Nothing was changed.");
   }
 }
 
@@ -148,7 +148,7 @@ async function previewResume({ api, venueId, timeZone }: Ctx, input: Input): Pro
     };
   } catch (err) {
     captureMcpToolError(err, "resume_tables", venueId);
-    return closureFailure(err, "Couldn't read the pauses. Nothing was changed.");
+    return closureReadFailure(err, "Couldn't read the pauses. Nothing was changed.");
   }
 }
 
