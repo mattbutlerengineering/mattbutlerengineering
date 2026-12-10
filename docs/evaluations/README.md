@@ -8,6 +8,7 @@ Point-in-time evaluations of third-party tools, providers, and architectural cho
 
 | Date       | Evaluation                                                                           | Topic                                                                          |
 | ---------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| 2026-12-09 | [MCP per-agent identity (WAG)](./2026-12-09-mcp-agent-identity-wag.md)               | Workload Authorization Grant (#11608): not now, one access token per agent     |
 | 2026-12-09 | [Cloudflare cf CLI vs Wrangler](./2026-12-09-cloudflare-cf-cli-vs-wrangler.md)       | cf 1.0 GA (#11579): stay on Wrangler, upgrade 3 to 4 first (#11590)            |
 | 2026-11-11 | [Dynamic Invite og:image](./2026-11-11-dynamic-invite-og-image.md)                   | Satori + resvg-wasm at the edge (#8668): fits size, fails Free-plan 10 ms CPU  |
 | 2026-10-24 | [Generative UI Bake-off: Claude Haiku 5.5](./2026-10-24-gen-ui-bakeoff-anthropic.md) | Deciding bake-off arm (#6948): 100%/100%, $0.70/1k cached; Haiku 5.5 confirmed |
