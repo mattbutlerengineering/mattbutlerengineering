@@ -178,6 +178,7 @@
         "hook-input.mjs",
         "instruction-budget-hook.mjs",
         "issue-zone.mjs",
+        "langfuse-triage.mjs",
         "lib/nightly-compliance-signature.mjs",
         "main-strictness.mjs",
         "merge-train-lock.mjs",
