@@ -73,6 +73,7 @@ import { PaperStamp } from "../../components/PaperStamp/PaperStamp";
 import { PaperEnvelope } from "../../components/PaperEnvelope/PaperEnvelope";
 import { StickerPeel } from "../../components/StickerPeel/StickerPeel";
 import { PaperLoader } from "../../components/PaperLoader/PaperLoader";
+import { KitchenTimerLoader } from "../../components/KitchenTimerLoader/KitchenTimerLoader";
 import { PaperReceipt } from "../../components/PaperReceipt/PaperReceipt";
 import { PaperTear } from "../../components/PaperTear/PaperTear";
 import { Heading } from "../../components/Heading/Heading";
@@ -196,6 +197,7 @@ export type BarrelExportName =
   | "PaperEnvelope"
   | "StickerPeel"
   | "PaperLoader"
+  | "KitchenTimerLoader"
   | "PaperReceipt"
   | "PaperTear"
   | "Heading"
@@ -623,6 +625,9 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
   },
   PaperLoader: {
     element: <PaperLoader aria-label="Loading" />,
+  },
+  KitchenTimerLoader: {
+    element: <KitchenTimerLoader aria-label="Loading" />,
   },
   PaperReceipt: {
     element: <PaperReceipt>84 covers</PaperReceipt>,
