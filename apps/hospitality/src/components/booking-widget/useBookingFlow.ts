@@ -185,12 +185,19 @@ const INITIAL_DATA: BookingFlowData = {
  * "today" in the venue's timezone (#4981) — the guest's first screen used to
  * show an empty date input and a disabled CTA with no explanation. Falls
  * back to the device clock when `venueTimezone` isn't known yet;
- * see `venueDate`.
+ * see `venueDate`. An `initialDraft` replaces those defaults.
  */
-function createInitialState(venueTimezone?: string): BookingFlowState {
+function createInitialState({
+  venueTimezone,
+  initialDraft,
+}: Pick<UseBookingFlowDeps, "venueTimezone" | "initialDraft">): BookingFlowState {
   return {
     step: "date-party",
-    data: { ...INITIAL_DATA, selectedDate: venueDate(new Date(), venueTimezone) },
+    data: {
+      ...INITIAL_DATA,
+      selectedDate: initialDraft?.date ?? venueDate(new Date(), venueTimezone),
+      partySize: initialDraft?.partySize ?? INITIAL_DATA.partySize,
+    },
   };
 }
 
@@ -556,6 +563,8 @@ export interface UseBookingFlowDeps {
   maxDate?: string;
   /** Extra days a verified member may book beyond the public window (#9627). */
   memberLeadDays?: number;
+  /** The date and party size to start from, e.g. those of a booking being changed. Read once. */
+  initialDraft?: { date: string; partySize: number };
 }
 
 export function useBookingFlow({
@@ -566,8 +575,13 @@ export function useBookingFlow({
   venueTimezone,
   maxDate,
   memberLeadDays = 0,
+  initialDraft,
 }: UseBookingFlowDeps): BookingFlowResult {
-  const [flowState, dispatch] = useReducer(reducer, venueTimezone, createInitialState);
+  const [flowState, dispatch] = useReducer(
+    reducer,
+    { venueTimezone, initialDraft },
+    createInitialState
+  );
   const { venueConfig } = flowState.data;
   const advanceDays = venueConfig?.settings.maxAdvanceBooking;
   const bookableThrough =
