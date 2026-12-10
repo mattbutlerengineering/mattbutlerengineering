@@ -55,8 +55,11 @@ export interface McpRoutesOptions {
 /** Under /api/gen, the prefix edge and ingress already route to the agent service. */
 export const MCP_PATH = "/api/gen/mcp";
 const WWW_AUTHENTICATE = 'Bearer realm="mbe-mcp"';
-/** The reservations API's personal access token prefix; nothing else is forwarded. */
-const PAT_PREFIX = "mbe_pat_";
+/**
+ * The shape reservations' access-token service mints (the prefix, then 32 random
+ * bytes in base64url). Nothing else is forwarded.
+ */
+const PAT_SHAPE = /^mbe_pat_[A-Za-z0-9_-]{43}$/;
 const SILENT_LOG = { info() {}, error() {}, warn() {}, debug() {} } as unknown as FastifyBaseLogger;
 
 const defaultCreateApi: McpApiFactory = (token, headers) =>
@@ -166,8 +169,9 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (fastify, o
       createHash("sha256").update(tokenOf(request.headers.authorization)).digest("hex"),
   });
 
-  // Per client IP, counting only refused tokens: each made-up token would
-  // otherwise get a fresh per-token bucket and a trip to the reservations API.
+  // Per client IP, for refused tokens: each made-up token would otherwise get a
+  // fresh per-token bucket and a trip to the reservations API. A slot is taken
+  // before that trip and refunded unless refused, so a burst cannot slip past.
   const refusedLimiter = fastify.createRateLimit({ max: 10, timeWindow: "1 minute" });
 
   const tooMany = (reply: FastifyReply, retryAfter: number) =>
@@ -184,15 +188,19 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (fastify, o
 
   fastify.post(MCP_PATH, async (request, reply) => {
     const token = tokenOf(request.headers.authorization);
-    if (!token.startsWith(PAT_PREFIX)) {
+    if (!PAT_SHAPE.test(token)) {
       return unauthorized(reply, "A personal access token is required.");
     }
 
-    const refused = await refusedLimiter(request, { increment: false });
-    if (!refused.isAllowed && refused.isExceeded) return tooMany(reply, refused.ttlInSeconds);
-
     const rate = await tokenLimiter(request);
     if (!rate.isAllowed && rate.isExceeded) return tooMany(reply, rate.ttlInSeconds);
+
+    const slot = await refusedLimiter(request);
+    const refund = () => refusedLimiter(request, { refund: true });
+    if (!slot.isAllowed && slot.isExceeded) {
+      await refund();
+      return tooMany(reply, slot.ttlInSeconds);
+    }
 
     const api = createApi(token);
     try {
@@ -200,9 +208,9 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (fastify, o
     } catch (err) {
       const status = refusalOf(err)?.status;
       if (status === 401 || status === 403) {
-        await refusedLimiter(request);
         return unauthorized(reply, "The personal access token is invalid, expired or revoked.");
       }
+      await refund();
       request.log.error({ status }, "mcp token check failed");
       return reply
         .code(503)
@@ -210,6 +218,8 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (fastify, o
           createProblemDetails(503, "Service Unavailable", "Couldn't verify the token right now.")
         );
     }
+
+    await refund();
 
     // Stateless: a fresh server and transport per request, answered as plain JSON.
     const write = (await isWriteScoped(api)) ? { token, createApi } : undefined;

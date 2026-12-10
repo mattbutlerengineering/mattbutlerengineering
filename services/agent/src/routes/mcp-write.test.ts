@@ -14,8 +14,10 @@ function problem(status: number, detail = "Refused.") {
 }
 
 const VENUE = { id: "v1", name: "Bar Uno", slug: "bar-uno", ianaTimezone: "America/New_York" };
-const WRITER = "mbe_pat_writer";
-const READER = "mbe_pat_reader";
+/** A token of the shape the reservations API mints: the prefix and 43 base64url characters. */
+const pat = (name: string) => `mbe_pat_${name.padEnd(43, "x")}`;
+const WRITER = pat("writer");
+const READER = pat("reader");
 const PAUSE_RULE = {
   id: "rule-1",
   kind: "closure",
@@ -284,7 +286,7 @@ describe("MCP write tools (#9781)", () => {
     it("refuses a token minted with a different access token", async () => {
       const mine = await connect(WRITER);
       const first = await call(mine, "modify_reservation", modifyArgs);
-      const theirs = await connect("mbe_pat_other_writer");
+      const theirs = await connect(pat("other_writer"));
       const second = await call(theirs, "modify_reservation", {
         ...modifyArgs,
         confirmToken: first.json?.confirmToken,

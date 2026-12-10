@@ -55,6 +55,11 @@ function createMockApi() {
   };
 }
 
+/** A token of the shape the reservations API mints: the prefix and 43 base64url characters. */
+const pat = (name: string) => `mbe_pat_${name.padEnd(43, "x")}`;
+
+const ROUND_TRIP_MS = 20;
+
 describe("remote MCP endpoint", () => {
   let app: FastifyInstance;
   let api: ReturnType<typeof createMockApi>;
@@ -66,7 +71,7 @@ describe("remote MCP endpoint", () => {
     seenTokens = [];
     const factory: McpApiFactory = (token) => {
       seenTokens.push(token);
-      if (new Set(["mbe_pat_revoked"]).has(token)) {
+      if (new Set([pat("revoked")]).has(token)) {
         return {
           ...api,
           venues: { ...api.venues, list: vi.fn(async () => Promise.reject(problem(401))) },
@@ -118,7 +123,7 @@ describe("remote MCP endpoint", () => {
       headers: {
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
-        authorization: "Bearer mbe_pat_revoked",
+        authorization: `Bearer ${pat("revoked")}`,
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
@@ -127,7 +132,7 @@ describe("remote MCP endpoint", () => {
   });
 
   it("lists exactly the five read tools plus list_venues, none of them writes", async () => {
-    const client = await connect("mbe_pat_ok");
+    const client = await connect(pat("ok"));
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual(
@@ -150,10 +155,10 @@ describe("remote MCP endpoint", () => {
   });
 
   it("list_venues returns the venues the token's user belongs to, forwarding the bearer", async () => {
-    const client = await connect("mbe_pat_ok");
+    const client = await connect(pat("ok"));
     const result = await client.callTool({ name: "list_venues", arguments: {} });
     expect(JSON.stringify(result.content)).toContain("Bar Uno");
-    expect(seenTokens.every((t) => t === "mbe_pat_ok")).toBe(true);
+    expect(seenTokens.every((t) => t === pat("ok"))).toBe(true);
     await client.close();
   });
 
@@ -170,7 +175,7 @@ describe("remote MCP endpoint", () => {
   });
 
   it("check_availability happy path", async () => {
-    const client = await connect("mbe_pat_ok");
+    const client = await connect(pat("ok"));
     const result = await client.callTool({
       name: "check_availability",
       arguments: { venueId: "v1", date: "2026-12-01", partySize: 2 },
@@ -184,7 +189,7 @@ describe("remote MCP endpoint", () => {
   });
 
   it("explain_availability happy path, traced for the venue", async () => {
-    const client = await connect("mbe_pat_ok");
+    const client = await connect(pat("ok"));
     const result = await client.callTool({
       name: "explain_availability",
       arguments: { venueId: "v1", date: "2026-12-01", partySize: 2 },
@@ -198,7 +203,7 @@ describe("remote MCP endpoint", () => {
   });
 
   it("tells the model check_booking_time is not available here", async () => {
-    const client = await connect("mbe_pat_ok");
+    const client = await connect(pat("ok"));
     const { tools } = await client.listTools();
     for (const name of ["check_availability", "explain_availability"]) {
       expect(tools.find((t) => t.name === name)?.description).toMatch(
@@ -209,7 +214,7 @@ describe("remote MCP endpoint", () => {
   });
 
   it("lookup_reservation happy path", async () => {
-    const client = await connect("mbe_pat_ok");
+    const client = await connect(pat("ok"));
     const result = await client.callTool({
       name: "lookup_reservation",
       arguments: { venueId: "v1", date: "2026-12-01" },
@@ -220,7 +225,7 @@ describe("remote MCP endpoint", () => {
   });
 
   it("search_guests happy path", async () => {
-    const client = await connect("mbe_pat_ok");
+    const client = await connect(pat("ok"));
     const result = await client.callTool({
       name: "search_guests",
       arguments: { venueId: "v1", query: "ana" },
@@ -231,7 +236,7 @@ describe("remote MCP endpoint", () => {
   });
 
   it("list_today_reservations happy path", async () => {
-    const client = await connect("mbe_pat_ok");
+    const client = await connect(pat("ok"));
     const result = await client.callTool({
       name: "list_today_reservations",
       arguments: { venueId: "v1", date: "2026-12-01" },
@@ -244,7 +249,7 @@ describe("remote MCP endpoint", () => {
   });
 
   it("refuses a venue the token's user does not belong to without reading any data", async () => {
-    const client = await connect("mbe_pat_ok");
+    const client = await connect(pat("ok"));
     const result = await client.callTool({
       name: "search_guests",
       arguments: { venueId: "someone-elses", query: "ana" },
@@ -263,7 +268,7 @@ describe("remote MCP endpoint", () => {
     it("captures an unexpected venue lookup failure with the tool and venue tags", async () => {
       const boom = new Error("db down");
       api.venues.get.mockRejectedValue(boom);
-      const client = await connect("mbe_pat_ok");
+      const client = await connect(pat("ok"));
       const result = await client.callTool({
         name: "search_guests",
         arguments: { venueId: "v1", query: "ana" },
@@ -282,7 +287,7 @@ describe("remote MCP endpoint", () => {
         if (params?.limit === 100) throw boom;
         return { data: [VENUE] };
       });
-      const client = await connect("mbe_pat_ok");
+      const client = await connect(pat("ok"));
       const result = await client.callTool({ name: "list_venues", arguments: {} });
       expect(result.isError).toBe(true);
       expect(captureHandledError).toHaveBeenCalledWith(boom, { tool: "list_venues" });
@@ -290,7 +295,7 @@ describe("remote MCP endpoint", () => {
     });
 
     it("does not capture a refusal such as a venue the user does not belong to", async () => {
-      const client = await connect("mbe_pat_ok");
+      const client = await connect(pat("ok"));
       await client.callTool({
         name: "search_guests",
         arguments: { venueId: "someone-elses", query: "ana" },
@@ -319,9 +324,9 @@ describe("remote MCP endpoint", () => {
         },
         payload: { jsonrpc: "2.0", id: 1, method: "tools/list" },
       });
-    await init("mbe_pat_a");
-    expect((await init("mbe_pat_a")).statusCode).toBe(429);
-    expect((await init("mbe_pat_b")).statusCode).not.toBe(429);
+    await init(pat("a"));
+    expect((await init(pat("a"))).statusCode).toBe(429);
+    expect((await init(pat("b"))).statusCode).not.toBe(429);
   });
 
   describe("failed tokens", () => {
@@ -336,10 +341,12 @@ describe("remote MCP endpoint", () => {
         createApi: (token) => {
           forwarded.push(token);
           if (!token.startsWith("mbe_pat_made_up")) return api as never;
-          return {
-            ...api,
-            venues: { ...api.venues, list: vi.fn(async () => Promise.reject(problem(401))) },
-          } as never;
+          // Refused after a round trip, so requests sent together overlap.
+          const refuse = async () => {
+            await new Promise((resolve) => setTimeout(resolve, ROUND_TRIP_MS));
+            throw problem(401);
+          };
+          return { ...api, venues: { ...api.venues, list: vi.fn(refuse) } } as never;
         },
       });
     });
@@ -360,7 +367,7 @@ describe("remote MCP endpoint", () => {
     const guess = async (count: number) => {
       const codes: number[] = [];
       for (let i = 0; i < count; i++) {
-        codes.push((await post(`mbe_pat_made_up_${i}`)).statusCode);
+        codes.push((await post(pat(`made_up_${i}`))).statusCode);
       }
       return codes;
     };
@@ -375,18 +382,43 @@ describe("remote MCP endpoint", () => {
     it("leaves other IPs alone", async () => {
       await guess(15);
 
-      expect((await post("mbe_pat_ok", "10.0.0.2")).statusCode).toBe(200);
+      expect((await post(pat("ok"), "10.0.0.2")).statusCode).toBe(200);
     });
 
     it("never counts accepted tokens", async () => {
-      for (let i = 0; i < 20; i++) expect((await post("mbe_pat_ok")).statusCode).toBe(200);
+      for (let i = 0; i < 20; i++) expect((await post(pat("ok"))).statusCode).toBe(200);
     });
 
-    it("refuses a bearer that is not a personal access token without forwarding it", async () => {
-      const res = await post("header.claims.signature");
+    it.each([
+      ["a JWT", "header.claims.signature"],
+      ["a JWT behind the token prefix", "mbe_pat_a.b.c"],
+      ["a short token", "mbe_pat_ok"],
+      ["a long token", `${pat("ok")}x`],
+      ["a token with a dot", pat("a.b.c")],
+    ])("refuses %s without forwarding it", async (_name, bearer) => {
+      const res = await post(bearer);
 
       expect(res.statusCode).toBe(401);
       expect(forwarded).toHaveLength(0);
+    });
+
+    it("forwards no more than 10 of 100 made-up tokens sent at once", async () => {
+      const responses = await Promise.all(
+        Array.from({ length: 100 }, (_, i) => post(pat(`made_up_${i}`)))
+      );
+
+      const codes = responses.map((r) => r.statusCode);
+      expect(forwarded).toHaveLength(10);
+      expect(codes.filter((c) => c === 401)).toHaveLength(10);
+      expect(codes.filter((c) => c === 429)).toHaveLength(90);
+    });
+
+    it("gives the slot back when a token is accepted, even after a burst", async () => {
+      await Promise.all(Array.from({ length: 30 }, () => post(pat("ok"))));
+
+      const codes = await guess(10);
+
+      expect(codes).toEqual(Array(10).fill(401));
     });
   });
 

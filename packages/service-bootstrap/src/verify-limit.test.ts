@@ -6,8 +6,10 @@ import { createServiceApp } from "./create-service-app.js";
 const VALID_JWT = "header.valid.signature";
 const EXPIRED_JWT = "header.expired.signature";
 
+const VALID_PAT = "mbe_pat_valid";
+
 const verify = vi.fn(async (token: string) => {
-  if (token === VALID_JWT) return { sub: "auth0|me" };
+  if (token === VALID_JWT || token === VALID_PAT) return { sub: "auth0|me" };
   if (token === EXPIRED_JWT) {
     throw Object.assign(new Error("expired"), { code: "ERR_JWT_EXPIRED" });
   }
@@ -90,6 +92,36 @@ describe("failed token verification limit", () => {
     await fail(10, badJwt);
 
     expect((await get(VALID_JWT)).statusCode).toBe(429);
+  });
+
+  it("never counts a prefixed token as a JWT, whatever its shape", async () => {
+    await fail(15, (i) => `mbe_pat_a.b.c${i}`);
+
+    expect((await get(VALID_JWT)).statusCode).toBe(200);
+  });
+
+  it("verifies no more than 100 of the opaque tokens an IP sends at once", async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 150 }, (_, i) => get(`mbe_pat_made_up_${i}`))
+    );
+
+    const codes = responses.map((r) => r.statusCode);
+    expect(verify).toHaveBeenCalledTimes(100);
+    expect(codes.filter((c) => c === 429)).toHaveLength(50);
+  });
+
+  it("gives the slot back when an opaque token verifies", async () => {
+    await Promise.all(Array.from({ length: 60 }, () => get(VALID_PAT)));
+
+    const codes = await fail(100, (i) => `mbe_pat_made_up_${i}`);
+
+    expect(codes).toEqual(Array(100).fill(401));
+  });
+
+  it("does not throttle JWTs verified at the same time", async () => {
+    const responses = await Promise.all(Array.from({ length: 50 }, () => get(VALID_JWT)));
+
+    expect(responses.map((r) => r.statusCode)).toEqual(Array(50).fill(200));
   });
 
   it("does not charge rejected tokens to the global per-IP bucket", async () => {

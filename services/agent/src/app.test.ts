@@ -52,7 +52,7 @@ describe("App factory", () => {
     process.env.AUTH_AUDIENCE = "https://api.example.com";
     process.env.API_BASE_URL = "http://127.0.0.1:1";
     const app = await buildApp({ logger: false });
-    const headers = { authorization: "Bearer mbe_pat_not_a_jwt" };
+    const headers = { authorization: `Bearer mbe_pat_${"x".repeat(43)}` };
     // A non-excluded route: the global hook rejects a non-JWT bearer.
     const hook = await app.inject({ method: "POST", url: "/api/gen/agent", headers, payload: {} });
     expect(hook.statusCode).toBe(401);

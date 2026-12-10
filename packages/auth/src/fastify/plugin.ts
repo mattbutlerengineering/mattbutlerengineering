@@ -115,21 +115,49 @@ export function createJoseVerifier(authority: string, audience: string): JwtVeri
 
 type FailureLimiter = (
   request: FastifyRequest,
-  options?: { increment: boolean }
+  options?: { increment?: boolean; refund?: boolean }
 ) => Promise<{ isAllowed: boolean; isExceeded?: boolean; ttlInSeconds?: number }>;
 
+type FailureBudget = (
+  request: FastifyRequest
+) => Promise<{ retryAfter: number } | { settle: (failed: boolean) => Promise<void> }>;
+
 /**
- * A per-IP counter from `@fastify/rate-limit`'s `createRateLimit`, or undefined
- * when the consumer registered no limiter. The cast supplies its shape because
- * @mbe/auth does not depend on that package. (`fastify.rateLimit()` only builds a
- * hook handler; calling it limits nothing.)
+ * A per-IP budget of failed verifications over `@fastify/rate-limit`'s
+ * `createRateLimit`, or undefined when the consumer registered no limiter. The
+ * cast supplies its shape because @mbe/auth does not depend on that package.
+ * (`fastify.rateLimit()` only builds a hook handler; calling it limits nothing.)
+ *
+ * With `reserve`, a slot is taken before verifying and given back on success, so
+ * attempts sent together cannot all pass; in-flight ones count against `max`.
+ * Without it the budget is only read first and failures are counted afterwards.
  */
-function createFailureLimiter(fastify: FastifyInstance, max: number): FailureLimiter | undefined {
+function createFailureBudget(
+  fastify: FastifyInstance,
+  { max, reserve }: { max: number; reserve: boolean }
+): FailureBudget | undefined {
   if (!fastify.hasDecorator("createRateLimit")) return undefined;
   const { createRateLimit } = fastify as unknown as {
     createRateLimit: (opts: { max: number; timeWindow: string }) => FailureLimiter;
   };
-  return createRateLimit.call(fastify, { max, timeWindow: "1 minute" });
+  const limiter = createRateLimit.call(fastify, { max, timeWindow: "1 minute" });
+
+  return async (request) => {
+    const refund = async () => {
+      await limiter(request, { refund: true });
+    };
+    const state = await limiter(request, { increment: reserve });
+    if (!state.isAllowed && state.isExceeded) {
+      if (reserve) await refund();
+      return { retryAfter: state.ttlInSeconds ?? 60 };
+    }
+    return {
+      settle: async (failed) => {
+        if (reserve && !failed) await refund();
+        if (!reserve && failed) await limiter(request);
+      },
+    };
+  };
 }
 
 /**
@@ -175,10 +203,11 @@ async function authPluginImpl(fastify: FastifyInstance, options: AuthPluginOptio
   // Per-IP budgets for FAILED verifications. The consumer's global limiter is a
   // route hook, which runs after this one, so a rejected token never reaches it.
   // JWTs and opaque tokens are budgeted apart: one service (the agent's MCP
-  // endpoint) forwards its callers' opaque tokens from a single IP, and their
-  // failures must not block the JWTs it sends from that same IP.
-  const jwtFailures = createFailureLimiter(fastify, 10);
-  const opaqueFailures = createFailureLimiter(fastify, 100);
+  // endpoint) forwards its callers' personal access tokens from a single IP, and
+  // their failures must not block the JWTs it sends from that same IP.
+  // JWTs are not reserved: a page load verifies more than 10 at once.
+  const jwtFailures = createFailureBudget(fastify, { max: 10, reserve: false });
+  const opaqueFailures = createFailureBudget(fastify, { max: 100, reserve: true });
 
   // github[js/missing-rate-limiting] - rate limiting is the consumer's responsibility.
   // Consuming services (e.g., services/users) register @fastify/rate-limit globally
@@ -215,13 +244,13 @@ async function authPluginImpl(fastify: FastifyInstance, options: AuthPluginOptio
     const token = authHeader.slice(7);
 
     // 4. Refuse to verify once this IP has used up its failed-attempt budget.
-    // Peek only: successful verifications are never counted.
-    const limiter = token.split(".").length === 3 ? jwtFailures : opaqueFailures;
-    const budget = await limiter?.(request, { increment: false });
-    if (budget && !budget.isAllowed && budget.isExceeded) {
+    // A personal access token is opaque whatever else it looks like.
+    const isJwt = !token.startsWith("mbe_pat_") && token.split(".").length === 3;
+    const attempt = await (isJwt ? jwtFailures : opaqueFailures)?.(request);
+    if (attempt && "retryAfter" in attempt) {
       return reply
         .code(429)
-        .header("Retry-After", budget.ttlInSeconds)
+        .header("Retry-After", attempt.retryAfter)
         .send(createProblemDetails(429, titleForStatus(429), "Authentication rate limit exceeded"));
     }
 
@@ -231,20 +260,19 @@ async function authPluginImpl(fastify: FastifyInstance, options: AuthPluginOptio
       const user = toAuthUser(payload);
 
       if (!user) {
-        await limiter?.(request);
+        await attempt?.settle(true);
         request.log.warn("JWT missing required 'sub' claim");
         return reply
           .code(401)
           .send(createProblemDetails(401, titleForStatus(401), "Invalid token: missing sub"));
       }
 
+      await attempt?.settle(false);
       request.user = user;
     } catch (error) {
       // An expired token had a good signature (jose checks that first), so it is
       // a client due for a refresh rather than a guess.
-      if ((error as { code?: unknown } | null)?.code !== "ERR_JWT_EXPIRED") {
-        await limiter?.(request);
-      }
+      await attempt?.settle((error as { code?: unknown } | null)?.code !== "ERR_JWT_EXPIRED");
       request.log.warn({ error }, "JWT validation failed");
       return reply.code(401).send(createProblemDetails(401, titleForStatus(401), "Invalid token"));
     }
