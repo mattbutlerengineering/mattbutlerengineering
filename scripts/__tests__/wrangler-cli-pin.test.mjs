@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { jobRunText, loadWorkflow } from "../lib/workflow.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -12,23 +13,20 @@ const WORKFLOW_FILES = ["preview-deploy.yml", "deploy-static.yml"];
  * The single Wrangler CLI version every workflow that deploys or manages a
  * Cloudflare Worker is allowed to run.
  *
- * `deploy-static.yml` (production) already pinned `npx wrangler@3` — a
- * floating major, not an exact version. `npm view wrangler@3 version`
- * resolves that today to 3.114.17 (the highest published 3.x release,
- * npm's "legacy" dist-tag) — the version production is actually shipping
- * with right now. `preview-deploy.yml` ran bare `npx wrangler` with no pin
- * at all, resolving to whatever `latest` npm serves (4.x at the time this
- * test was written) — a different major than production, silently. This
- * test pins both workflows to the exact version production already
- * resolves to, so the pin change ships zero behavior change to production
- * and only pulls preview back in line with it.
+ * Before the first pin, production ran a floating `npx wrangler@3` and preview
+ * ran bare `npx wrangler` (a different major, silently). Same class as the
+ * Pulumi CLI pin in `pulumi-cli-pin.test.mjs`: a tool version can change with
+ * a zero-diff push (npm simply publishing a release) — pin explicitly, and
+ * back it with a test that reads the real workflow files.
  *
- * Same class as the Pulumi CLI pin in `pulumi-cli-pin.test.mjs`: a tool
- * version can change with a zero-diff push (runner image bump, or here, npm
- * simply publishing a new major) — pin explicitly, and back it with a test
- * that reads the real workflow files.
+ * #11590: 4.x, at least 4.163.0 (what the `cf` CLI requires of a project that
+ * builds with Wrangler). It declares `engines.node >= 22.12.0`, so every job
+ * that runs it must set Node up itself — the runner image's default Node is
+ * not a contract.
  */
-const PINNED_VERSION = "3.114.17";
+const PINNED_VERSION = "4.171.0";
+
+const INVOCATION = /\bnpx\s+wrangler[@\s]/;
 
 describe.each(WORKFLOW_FILES)("%s wrangler CLI pin", (file) => {
   const workflow = readFileSync(resolve(ROOT, ".github/workflows", file), "utf8");
@@ -54,5 +52,28 @@ describe.each(WORKFLOW_FILES)("%s wrangler CLI pin", (file) => {
     ].filter(([, pin]) => pin !== `@${PINNED_VERSION}`);
 
     expect(bareOrFloating.map(([full]) => full)).toEqual([]);
+  });
+
+  it("sets up Node 22 before wrangler in every job that runs it", () => {
+    const jobs = Object.entries(loadWorkflow(file).jobs).filter(([, job]) =>
+      INVOCATION.test(jobRunText(job))
+    );
+    expect(jobs.length).toBeGreaterThan(0);
+
+    for (const [jobId, job] of jobs) {
+      const setup = job.steps.findIndex((s) => s.uses?.startsWith("actions/setup-node@"));
+      const first = job.steps.findIndex((s) => INVOCATION.test(s.run ?? ""));
+      expect(setup, `${jobId} has no setup-node step`).toBeGreaterThan(-1);
+      expect(setup, `${jobId} sets Node up after wrangler`).toBeLessThan(first);
+      expect(String(job.steps[setup].with["node-version"]), jobId).toBe("22");
+    }
+  });
+});
+
+describe("wrangler pin version", () => {
+  it("is a 4.x release at or above 4.163.0 (#11590)", () => {
+    const [major, minor] = PINNED_VERSION.split(".").map(Number);
+    expect(major).toBe(4);
+    expect(minor).toBeGreaterThanOrEqual(163);
   });
 });

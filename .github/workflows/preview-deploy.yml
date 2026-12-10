@@ -190,7 +190,7 @@ jobs:
         run: |
           set -euo pipefail
           WORKER_NAME="mbe-preview-${PR_NUM}-${APP}"
-          npx wrangler@3.114.17 deploy \
+          npx wrangler@4.171.0 deploy \
             --config "apps/${APP}/wrangler.toml" \
             --name "$WORKER_NAME" \
             --no-bundle | tee wrangler-deploy.log
@@ -292,6 +292,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # Wrangler 4 requires Node >= 22.12 (#11590). The delete below hides its
+      # stderr, so a too-old Node would read as "No preview" and leak Workers.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
       - name: Delete preview Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.MBE_CLOUDFLARE_API_TOKEN }}
@@ -300,7 +306,7 @@ jobs:
         run: |
           for APP in marketing hospitality rialto-web; do
             WORKER_NAME="mbe-preview-${PR_NUM}-${APP}"
-            npx wrangler@3.114.17 delete --name "$WORKER_NAME" 2>/dev/null && \
+            npx wrangler@4.171.0 delete --name "$WORKER_NAME" 2>/dev/null && \
               echo "Deleted $WORKER_NAME" || \
               echo "No preview for $WORKER_NAME"
           done
