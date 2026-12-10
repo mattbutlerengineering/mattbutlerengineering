@@ -147,28 +147,36 @@ describe.each(PACKAGES)("%s declares out-of-package imports as turbo inputs", (d
 
 /**
  * The roots come from each package's vitest `include`, so a new include entry
- * widens the scan on its own. The failure mode left is the parse: if
- * `VITEST_INCLUDE` stopped matching a reformatted config, the scan would
- * narrow in SILENCE and the guarantee above would quietly stop covering most
- * of the suite. Pin the parse instead of the globs it returns — asserting the
- * globs against the same globs would be circular, and not every `*.test.ts` in
- * these packages is vitest's (`e2e/a11y.test.ts` is Playwright-authored).
+ * widens the scan on its own. The failure mode left is the parse: both configs
+ * also carry a `coverage: { include: [...] }`, and `VITEST_INCLUDE` takes the
+ * FIRST `include:`, so a reformat that hoisted coverage above it — or a `]`
+ * inside the array — would latch onto the wrong one and the scan would narrow
+ * in SILENCE, back to `src/` alone.
+ *
+ * Pin that by naming, per package, a root only the TEST-level include can
+ * yield: `coverage.include` lists `src/**` and (for marketing) `pwa/**`, never
+ * an exact `*.test.ts` path. Counting the parsed roots against the same regex
+ * over the same captured string would be a tautology and can never fail, and a
+ * sweep of every `*.test.ts` encodes a false premise, because not all of them
+ * are vitest's — `e2e/a11y.test.ts` is Playwright-authored in both packages.
  */
+const TEST_ONLY_ROOTS = {
+  // The gap reported on this PR: both lie outside `src/`.
+  "apps/marketing": ["apps/marketing/pwa/", "apps/marketing/e2e/workflow-coverage.test.ts"],
+  // Exact paths, so `coverage.include`'s `src/**` cannot produce either.
+  "apps/rialto-web": [
+    "apps/rialto-web/route-html.test.ts",
+    "apps/rialto-web/e2e/frozen-fonts.test.ts",
+  ],
+};
+
 it.each(PACKAGES)("%s's scanned roots are parsed from its vitest include", (dir) => {
   const roots = testRoots(dir);
-  const config = tracked.find((f) => f.startsWith(`${dir}/vitest.config.`));
-  const entries = VITEST_INCLUDE.exec(readFileSync(resolve(ROOT, config), "utf8"));
   expect(roots).toContain(`${dir}/src/`);
-  expect(roots).toHaveLength([...entries[1].matchAll(/["'][^"']+["']/g)].length);
+  for (const root of TEST_ONLY_ROOTS[dir]) expect(roots).toContain(root);
   // Every root must still name something tracked, so a renamed test directory
   // fails here rather than silently scanning nothing.
   expect(roots.filter((r) => !tracked.some((f) => f.startsWith(r)))).toEqual([]);
-});
-
-it("marketing's pwa and named e2e tests are inside the scan (the reported gap)", () => {
-  const roots = testRoots("apps/marketing");
-  expect(roots).toContain("apps/marketing/pwa/");
-  expect(roots).toContain("apps/marketing/e2e/workflow-coverage.test.ts");
 });
 
 it("the scanner finds the known imports (the probe itself works)", () => {
