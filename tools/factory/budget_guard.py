@@ -15,15 +15,15 @@ RESILIENTLY, so a WIP-push failure (the normal no-upstream case) still
 leaves the handoff and ledger behind. See
 docs/adr/0034-work-order-budgets-and-routing.md.
 
-  python3 budget_guard.py check <size> <spend_usd>
+  python3 tools/budget_guard.py check <size> <spend_usd>
         Resolve <size>'s dollar budget from factory.json and print CONTINUE
         or HARD-STOP against <spend_usd>. Exits nonzero only on a genuine
         misconfiguration (fails CLOSED: an unresolvable budget prints
         HARD-STOP and still exits nonzero, so a broken config can never
         silently wave a run through).
 
-  python3 budget_guard.py record <wo> <run_id> <model> <tokens> <cost>
-                                 [outcome]
+  python3 tools/budget_guard.py record <wo> <run_id> <model> <tokens>
+                                       <cost> [outcome]
         Append ONE completed run's line to the ledger (outcome defaults to
         "completed"). The success-path counterpart to hard_stop: until this
         existed, hard_stop was the only in-repo writer of a dispatched-run
@@ -32,8 +32,8 @@ docs/adr/0034-work-order-budgets-and-routing.md.
         $0.00 (issue #222). Refuses BEFORE writing on a malformed row or a
         (wo, run_id) already recorded.
 
-  python3 budget_guard.py record-run <wo> <run_id> <model>
-                                     <execution_file> [outcome]
+  python3 tools/budget_guard.py record-run <wo> <run_id> <model>
+                                           <execution_file> [outcome]
         record, with tokens and cost read from the claude-code-action
         execution file the dispatched run left behind (cli.read_execution)
         — the assembler workflow's caller (issue #222), so the figures are
@@ -49,7 +49,7 @@ import factory_config
 import handoff
 from cli import CLI_FAILURES as GIT_FAILURES
 from cli import detail as _git_detail
-from cli import read_execution, report, runner
+from cli import finite, read_execution, report, runner
 from knowledge_plane import repo_root
 
 # one-owner: cost_report.CONTINUE (ADR-0061) — one word, two verdict sets:
@@ -66,7 +66,7 @@ def _validate_spend(spend_usd):
     here and guard fails CLOSED on it (ADR-0034: an unaccountable run is
     treated as out of budget, never waved through)."""
     if isinstance(spend_usd, bool) or not isinstance(spend_usd, (int, float)) \
-            or not math.isfinite(spend_usd) or spend_usd < 0:
+            or not finite(spend_usd) or spend_usd < 0:
         return [f"bg: spend {spend_usd!r} is not a finite, non-negative"
                 " number"]
     return []
@@ -219,6 +219,11 @@ def _record_args(argv):
     except ValueError:
         cost, _ = 0.0, problems.append(
             f"bg: cost {cost_raw!r} is not a number")
+    else:
+        if not math.isfinite(cost) or cost < 0:
+            cost, _ = 0.0, problems.append(
+                f"bg: cost {cost_raw!r} is not a finite, non-negative"
+                " number")
     return dict(wo=wo, run_id=run_id, model=model, tokens=tokens,
                 cost=cost, outcome=outcome), problems
 
@@ -228,6 +233,9 @@ def main(argv, clock=None, root=None):
     from __file__, so a test that only chdir'd into a temp tree would write
     its fabricated row into the REAL ledger — an append-only file the
     honesty rules say may never carry invented runs."""
+    if argv in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
     if len(argv) in (6, 7) and argv[0] == "record":
         fields, problems = _record_args(argv[1:])
         if not problems:

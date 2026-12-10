@@ -17,11 +17,12 @@ prefix their own label and location (detector G keeps its G: strings
 byte-for-byte).
 """
 import json
+import math
 import re
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from cli import json_lines, read_file
+from cli import append_line, detail, finite, json_lines, read_file
 from knowledge_plane import WO_TOKEN
 
 # The append-only cost ledger (ADR-0034). The outcome vocabulary is
@@ -55,6 +56,8 @@ AT_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 # long a work order waited at one of the three human gates, written by the
 # daily gate digest inside ADR-0034's open outcome vocabulary.
 GATE_OUTCOME = re.compile(r"gate_wait:([a-z]+):(\d+)s")
+# The run_id marker of a start-keyed gate row (ADR-0132).
+GATE_START_MARKER = "entered-"
 
 # Owner-session markers (ADR-0069): a $0 row recording that a work order
 # was worked in an owner session, not dispatched — "not a dispatch", so
@@ -82,12 +85,19 @@ def entry(wo, run_id, model, tokens, cost, outcome, at):
     return record
 
 
-def gate_entry(wo, gate, waited_seconds, passed_at):
+def gate_entry(wo, gate, waited_seconds, passed_at, started_at):
     """A gate-latency observation as a well-formed ledger record
-    (ADR-0041): the work order waited `waited_seconds` at `gate` and
-    passed it at `passed_at` (ISO timestamp, which keys the run_id so a
-    re-observed passage dedups instead of double-recording, and whose date
-    part is the row's `at` — gate rows need no clock).
+    (ADR-0041): the work order entered `gate`'s queue at `started_at`,
+    waited `waited_seconds` and passed it at `passed_at` (UTC ISO
+    timestamps; the passage's date part is the row's `at` — gate rows
+    need no clock).
+
+    The run_id is keyed on the stay's START (ADR-0132, amending
+    ADR-0041's passage-timestamp key): the queue label's add time is a
+    label event, while the end is the walk's computation and moved once
+    already (ADR-0074), re-recording every passage under a new key. The
+    `entered-` marker tells a start key from a legacy end key, which
+    gate_stay reads both of.
 
     The composed outcome is checked against GATE_OUTCOME, the reader's
     own pattern, so the writer cannot state the grammar more loosely
@@ -102,8 +112,79 @@ def gate_entry(wo, gate, waited_seconds, passed_at):
             f"{outcome!r} is not a gate row gate_wait can read: the gate "
             "name must be lowercase letters and the wait a whole "
             "non-negative number of seconds")
-    return entry(wo, f"gate-{gate}-{passed_at}", "none", 0, 0.0, outcome,
-                 at=passed_at[:10])
+    return entry(wo, f"gate-{gate}-{GATE_START_MARKER}{started_at}", "none",
+                 0, 0.0, outcome, at=passed_at[:10])
+
+
+def _utc_instant(text):
+    """`text` as an aware UTC datetime, or None when it does not read as
+    an offset-carrying ISO timestamp."""
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        return None
+    return moment.astimezone(timezone.utc)
+
+
+def gate_stay(entry):
+    """(wo, gate, stay start as UTC "YYYY-MM-DDTHH:MM:SSZ") for a gate
+    row, else None — the identity of the stay the row measures
+    (ADR-0132). A start-keyed row (gate_entry's run_id,
+    "gate-<gate>-entered-<start>") names its start. A legacy end-keyed
+    row ("gate-<gate>-<end>", ADR-0041) yields end minus its wait: the
+    wait is whole seconds between two whole-second GitHub timestamps, so
+    the difference is the stay's start exactly, whichever walk computed
+    the end. A row whose run_id does not hold a readable timestamp names
+    no stay (None) and is never merged with another."""
+    try:
+        return _gate_stay(entry)
+    except (OverflowError, ValueError):
+        # A well-formed row whose end minus its wait leaves the datetime
+        # range (year 1, or a wait past C int): it names no stay, rather
+        # than crashing gate_rows and the digest's record_new.
+        return None
+
+
+def _gate_stay(entry):
+    wait = gate_wait(entry)
+    run_id = entry.get("run_id") if wait is not None else None
+    if not isinstance(run_id, str):
+        return None
+    gate, waited = wait
+    prefix = f"gate-{gate}-"
+    if not run_id.startswith(prefix):
+        return None
+    rest = run_id[len(prefix):]
+    if rest.startswith(GATE_START_MARKER):
+        start = _utc_instant(rest[len(GATE_START_MARKER):])
+    else:
+        end = _utc_instant(rest)
+        start = None if end is None else end - timedelta(seconds=waited)
+    if start is None:
+        return None
+    return entry["wo"], gate, start.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def gate_rows(entries):
+    """The gate-latency rows of `entries`, one per stay (ADR-0132), in
+    ledger order — the reader every gate-row consumer counts through.
+
+    The ledger is append-only, so a stay recorded twice stays recorded
+    twice: ADR-0074's walk change re-recorded four passages under new
+    end keys. Rule: rows naming the same gate_stay are one stay, and the
+    LAST recorded of them is kept — the latest walk's measurement, which
+    for those four is ADR-0074's corrected wait. A row naming no stay is
+    kept as it is."""
+    gates = [entry for entry in entries if gate_wait(entry) is not None]
+    last = {}
+    for index, row in enumerate(gates):
+        stay = gate_stay(row)
+        if stay is not None:
+            last[stay] = index
+    return [row for index, row in enumerate(gates)
+            if gate_stay(row) is None or last[gate_stay(row)] == index]
 
 
 def in_month(entry, month):
@@ -114,6 +195,20 @@ def in_month(entry, month):
     (a non-dict record or malformed field is simply not in the month)."""
     value = entry.get("at") if isinstance(entry, dict) else None
     return isinstance(value, str) and value.startswith(month + "-")
+
+
+def future_problems(entries, today):
+    """A problem per row dated in a month after `today`'s ("YYYY-MM-DD",
+    UTC). `at` is the UTC date the row was appended, so a later month
+    cannot be true — and such a row falls outside the month the breaker
+    windows, moving its spend out of sight. (A later day of the current
+    month still counts toward it, so it hides nothing.) The breaker
+    inputs fail closed on it."""
+    return [f"ledger: a row dated {entry['at']} is in a month after today"
+            f" ({today}) — its spend falls outside the month being checked"
+            for entry in entries
+            if isinstance(entry, dict) and isinstance(entry.get("at"), str)
+            and entry["at"][:7] > today[:7]]
 
 
 def gate_wait(entry):
@@ -165,8 +260,7 @@ def append(root, entry):
     primitive: it checks nothing, so writers go through record()."""
     ledger = Path(root) / COST_LEDGER
     ledger.parent.mkdir(parents=True, exist_ok=True)
-    with open(ledger, "a", encoding="utf-8") as handle:
-        handle.write(json.dumps(entry) + "\n")
+    append_line(ledger, json.dumps(entry))
 
 
 def record(root, entry):
@@ -195,7 +289,10 @@ def record(root, entry):
         return [f"run_id {entry['run_id']!r} is already in the ledger —"
                 " recording it twice would double-count the run against"
                 " the monthly cap"]
-    append(root, entry)
+    try:
+        append(root, entry)
+    except OSError as err:
+        return [f"cannot write {COST_LEDGER}: {detail(err)}"]
     return []
 
 
@@ -233,9 +330,11 @@ def record_isolated(root, entry, skip_existing=False):
                 " recording it twice would double-count the run against"
                 " the monthly cap"]
     path = Path(root) / rel
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a", encoding="utf-8") as handle:
-        handle.write(json.dumps(entry) + "\n")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        append_line(path, json.dumps(entry))
+    except OSError as err:
+        return [f"cannot write {rel}: {detail(err)}"]
     return []
 
 
@@ -263,6 +362,9 @@ def record_new(root, rows):
     is already in the ledger, or earlier in the batch, is skipped, not
     refused: callers carrying or re-scanning rows hand over everything
     and never restate the dedup. landed is the rows appended, in order.
+    A gate row is also skipped when its gate_stay is already recorded
+    (ADR-0132): under its start key, or under a legacy end key from any
+    walk, so the key switch re-records nothing.
 
     Fails closed before any write: a read() problem, or any row
     line_problems rejects, refuses the whole batch and lands nothing.
@@ -276,11 +378,19 @@ def record_new(root, rows):
     if problems:
         return [], problems
     present = {row_key(existing) for existing in entries}
+    stays = {gate_stay(existing) for existing in entries} - {None}
     landed = []
     for row in rows:
-        if row_key(row) not in present:
-            append(root, row)
+        stay = gate_stay(row)
+        if row_key(row) not in present and stay not in stays:
+            try:
+                append(root, row)
+            except OSError as err:
+                return landed, [
+                    f"ledger: cannot write {COST_LEDGER}: {detail(err)}"]
             present.add(row_key(row))
+            if stay is not None:
+                stays.add(stay)
             landed.append(row)
     return landed, []
 
@@ -288,8 +398,9 @@ def record_new(root, rows):
 def row_key(entry):
     """The row's (wo, run_id) identity — ADR-0041's dedup rule in the
     module that composes both fields: gate_entry keys run_id on the
-    passage timestamp so a daily re-scan builds a row with the SAME key,
-    and the gate digest drops any row whose key is already recorded.
+    stay's start (ADR-0132) so a daily re-scan builds a row with the SAME
+    key, and the gate digest drops any row whose key — or, for a gate
+    row, whose gate_stay — is already recorded.
     Takes a well-formed row (read() entries, entry/gate_entry outputs);
     both fields are required on every row, so this subscripts — the read
     contract."""
@@ -342,15 +453,24 @@ def line_problems(entry):
                     or value < 0:
                 problems.append("tokens must be a non-negative integer")
         elif field == "cost":
+            # finite(): a huge int raised OverflowError here — a crash
+            # where read() and the cap check promise a problem string.
             if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                    or not finite(value) \
                     or value < 0:
-                problems.append("cost must be a non-negative number")
+                problems.append("cost must be a finite non-negative number")
             elif value != 0 and owner_session(entry):
                 # dispatched() drops markers from spend on the grounds
                 # that they are $0 (ADR-0069); a paid row mislabelled as
                 # one would escape the monthly cap unreported (#815).
                 problems.append("an owner-session marker must cost 0"
                                 f" (ADR-0069), not {value!r}")
+            elif value != 0 and gate_wait(entry) is not None:
+                # The same escape through the other $0 kind dispatched()
+                # drops: `budget_guard record` accepts any outcome, so a
+                # paid row given a gate_wait outcome left the cap unseen.
+                problems.append("a gate-latency row must cost 0"
+                                f" (ADR-0041), not {value!r}")
     for field in LEDGER_OPTIONAL_FIELDS:
         if field not in entry:
             continue
@@ -400,7 +520,8 @@ def _load_one(path, shown, label):
         return None, []
     rows = [(lineno, record,
              [f"{label}: {shown}:{lineno} {suffix}"
-              for suffix in suffixes])
+              for suffix in suffixes],
+             shown)
             for lineno, record, suffixes in parse(text)]
     return rows, []
 
@@ -409,8 +530,9 @@ def load(root, label, ledger_path=None):
     """(rows, problems): the labelled ledger read every reader is built
     on — one existence check, one guarded read (cli.read_file), one
     located problem grammar. rows is parse()'s [(lineno, entry, problems)]
-    with each problem located and prefixed for the caller
-    ("<label>: <path>:<lineno> <suffix>"), or None when the ledger does
+    plus the displayed path of the file the line came from —
+    [(lineno, entry, problems, shown)] — with each problem located and
+    prefixed for the caller ("<label>: <path>:<lineno> <suffix>"), or None when the ledger does
     not exist — None, not [], so a caller whose rules bite only once the
     ledger exists (detector G's merged-row cross-check) can tell an
     absent ledger from an empty one. problems carries only the file-level
@@ -460,9 +582,21 @@ def read(root, ledger_path=None):
     semantic rules over a row: row_key (identity), in_month (window),
     gate_wait (gate rows), wo_token (typed token)."""
     rows, problems = load(root, "ledger", ledger_path=ledger_path)
-    entries = []
-    for _, record, located in rows or ():
+    entries, seen = [], set()
+    for lineno, record, located, shown in rows or ():
         problems.extend(located)
-        if record is not None and not located:
-            entries.append(record)
+        if record is None or located:
+            continue
+        # record() refuses a second row for one run ("recording it twice
+        # would double-count the run against the monthly cap"); a repeat
+        # already in the ledger (one run recorded on two branches, in the
+        # aggregate file and in its per-run file) is counted once here,
+        # so every caller agrees. It is NOT a read problem: every caller
+        # fails closed on one, and a merge leaving a repeat stopped every
+        # writer and the planner. Detector G reports it, in CI.
+        key = row_key(record)
+        if key in seen:
+            continue
+        seen.add(key)
+        entries.append(record)
     return entries, problems

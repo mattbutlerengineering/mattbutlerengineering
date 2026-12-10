@@ -110,14 +110,16 @@ def feature_slugs(paths):
     return slugs
 
 
-def pr_create_refusal(git, gh, branch, item):
+def pr_create_refusal(git, gh, branch, item, landed=None):
     """A reason not to open a new PR, else None. An already-open PR is
     updated and never reaches here. A `#N` item whose issue is closed, or
     whose state cannot be read, is refused: re-opening a finished issue
     is how duplicate feature directories landed on main. A branch that
     touches docs/features/<slug> when that directory already exists on
     origin/main is refused the same way. Anything that is not `#N` skips
-    the issue check and still gets the directory check."""
+    the issue check and still gets the directory check. After a PR
+    merged outside the batch (`landed`, #938) the directory on main is
+    that PR's own work, so the directory check is skipped (#1873)."""
     if cost_ledger.ISSUE_KEY.fullmatch(item):
         state, problems = issue_state(gh, item)
         if problems:
@@ -131,7 +133,7 @@ def pr_create_refusal(git, gh, branch, item):
     changed, problems = flow.changed_files(git, branch)
     if problems:
         return problems[0]
-    for slug in feature_slugs(changed):
+    for slug in [] if landed else feature_slugs(changed):
         path = f"docs/features/{slug}"
         listed, problems = git_call(
             git, ["ls-tree", "--name-only", "origin/main", "--", path],
@@ -179,7 +181,8 @@ def deliver(git, gh, worktree, branch, item, batch):
             landed, problems = merged_pr(gh, branch)
             if problems:
                 raise OSError(problems[0])
-            refusal = pr_create_refusal(git, gh, branch, item)
+            refusal = pr_create_refusal(git, gh, branch, item,
+                                            landed)
             if refusal:
                 return refusal + (LANDED_NOTE.format(pr=landed["pr"])
                                   if landed else "")
@@ -273,6 +276,16 @@ def _spend_committed(git, root, batch, worktree, branch, item, run, now):
                         cost, run["outcome"], now), []
 
 
+def _review_outcome(git, rows, now, run, worktree, branch):
+    """(stall reason or None, verdict rows, problems) for a completed
+    review run whose bookkeeping was retried: the verdict in review.md,
+    recorded over `rows` (the ledger with the resume row) as
+    conductor_flow.recorded_verdict reads it."""
+    verdict = flow.review_verdict(git, worktree, branch)
+    return flow.recorded_verdict(rows, now, run["item"], run["run_id"],
+                                 verdict)
+
+
 def retry_bookkeeping(git, gh, root, batch, rows, now, due):
     """(rows to write, problems): the bookkeeping turn of every item in
     `due` (bookkeeping_due) — its spend row committed, its branch
@@ -304,13 +317,25 @@ def retry_bookkeeping(git, gh, root, batch, rows, now, due):
         resumed = flow.state_row(now, item, "stalled", step,
                                  RESUMED.format(run_id=run_id),
                                  run_id=run_id)
+        cause, verdicted = "delivery-failed", []
+        if failed is None and step == "review":
+            # The runner would have recorded the verdict had its push
+            # not failed; it is read from review.md here (#1959).
+            cause = "agent-failed"
+            failed, verdicted, problems = _review_outcome(
+                git, rows + written + [resumed], now, run, worktree, branch)
+            if problems:
+                return None, problems
         if failed is None:
             (worktree / PR_BODY_FILE).unlink(missing_ok=True)
-            written.append(resumed)
+            written += [resumed, *verdicted]
             continue
+        recommended, why = ("retry", flow.DELIVERY_WHY) \
+            if cause == "delivery-failed" else flow.worker_advice(
+                rows, entry, step, run["band"], failed, None, cause)
         stalled, problems = flow.stall_rows(
-            rows + written + [resumed], now, entry, failed,
-            "delivery-failed", "retry", flow.DELIVERY_WHY)
+            rows + written + [resumed], now, entry, failed, cause,
+            recommended, why)
         if problems:
             return None, problems
         written += [resumed, *stalled]
@@ -329,10 +354,11 @@ def pid_alive(pid):
 
 
 def shipped_facts(git, batch, rows):
-    """({item: {"gate_blobs"}}, problems) for the shipped items, which
-    conductor_consent.cover reads (issue #734)."""
+    """({item: {"gate_blobs"}}, problems) for the shipped items and the
+    items stalled in a merge turn, which conductor_consent.cover reads
+    (issue #734)."""
     facts = {}
-    for item in flow.shipped_items(rows):
+    for item in flow.shipped_items(rows) + flow.stalled_merges(rows):
         blobs, problems = flow.gate_blobs(git, item_branch(batch, item))
         if problems:
             return None, problems
@@ -355,6 +381,21 @@ def standing_facts(gh, rows, facts, policy):
             item, facts[item]["gate_blobs"], labels, policy),
             "labels": labels, "policy": policy}
     return verdicts, []
+
+
+def review_facts(git, batch, rows):
+    """({item: {"verdict"}}, problems): the review.md verdict (or None)
+    of each review conductor_flow.unrecorded_reviews names — a completed
+    run with no verdict row, which the survey records once its runner is
+    gone (stall rule 1)."""
+    facts = {}
+    for item in flow.unrecorded_reviews(rows):
+        worktree, problems = worktree_path(git, batch, item)
+        if problems:
+            return None, problems
+        facts[item] = {"verdict": flow.review_verdict(
+            git, worktree, item_branch(batch, item))}
+    return facts, []
 
 
 def landed_facts(gh, batch, rows):
@@ -384,6 +425,10 @@ def _facts(git, gh, batch, rows, policy):
     if problems:
         return None, problems
     facts.update(shipped)
+    verdicts, problems = review_facts(git, batch, rows)
+    if problems:
+        return None, problems
+    facts.update(verdicts)
     standing, problems = standing_facts(gh, rows, facts, policy)
     if problems:
         return None, problems

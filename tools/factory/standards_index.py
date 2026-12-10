@@ -64,8 +64,8 @@ import re
 import sys
 from pathlib import Path
 
-from cli import read_file, report
-from knowledge_plane import adr_file_number, read_adrs, repo_root
+from cli import detail, read_file, report, write_atomic
+from knowledge_plane import adr_file_number, fenced, read_adrs, repo_root
 
 STANDARDS_PATH = "docs/standards.json"
 
@@ -113,6 +113,13 @@ def _normative_sections(lines):
     the line after the heading to the next heading of any level, or EOF.
     An ADR with no such heading yields nothing; one with several (not
     expected, not forbidden) yields each independently."""
+    # Fenced content is quoted, not asserted: a heading inside a fence
+    # neither opens nor closes a section, and a fenced line (or the fence
+    # marker itself) is blanked out of a real section's body.
+    outside = {lineno - 1 for lineno, _, fence in fenced(lines)
+               if fence is None}
+    lines = [line if number in outside else ""
+             for number, line in enumerate(lines)]
     sections = []
     index = 0
     total = len(lines)
@@ -253,17 +260,25 @@ def foreign_entries(root):
     such entry. An existing file that is not valid JSON, or not a JSON
     array, is a problem: `update` must refuse to overwrite a committed
     file it cannot make sense of half of, the same fail-closed direction
-    cost_ledger.load takes on an unreadable ledger."""
+    cost_ledger.load takes on an unreadable ledger. A hand-curated entry
+    whose slug is missing or not a non-empty string is a problem too:
+    update sorts and merges by slug, so it could not place the entry."""
     existing, problem = read_file(Path(root) / STANDARDS_PATH,
                                   STANDARDS_PATH, list)
     if problem:
         return [], [problem]
     if existing is None:
         return [], []
-    return [entry for entry in existing
-            if isinstance(entry, dict)
-            and isinstance(entry.get("source"), str)
-            and entry["source"].startswith(HAND_CURATED_PREFIX)], []
+    entries = [entry for entry in existing
+               if isinstance(entry, dict)
+               and isinstance(entry.get("source"), str)
+               and entry["source"].startswith(HAND_CURATED_PREFIX)]
+    problems = [f"{STANDARDS_PATH}: hand-curated entry"
+                f" {entry['source']!r} has no slug (a non-empty string)"
+                for entry in entries
+                if not isinstance(entry.get("slug"), str)
+                or not entry["slug"]]
+    return ([] if problems else entries), problems
 
 
 def update(root):
@@ -279,16 +294,36 @@ def update(root):
     entries, problems = index_tree(root)
     foreign, foreign_problems = foreign_entries(root)
     problems = problems + foreign_problems
+    derived = {entry["slug"] for entry in entries}
+    problems += [f"{STANDARDS_PATH}: hand-curated entry {entry['source']!r}"
+                 f" reuses ADR-derived slug {entry['slug']!r}"
+                 for entry in foreign if entry["slug"] in derived]
+    # "A slug must resolve to one statement" holds among the hand-curated
+    # entries too, not only against the derived ones.
+    seen = set()
+    for entry in foreign:
+        if entry["slug"] in seen:
+            problems.append(f"{STANDARDS_PATH}: hand-curated entry"
+                            f" {entry['source']!r} reuses slug"
+                            f" {entry['slug']!r}")
+        seen.add(entry["slug"])
     if problems:
         return [f"standards-index: {p}" for p in problems]
     merged = sorted(entries + foreign, key=lambda entry: entry["slug"])
     path = root / STANDARDS_PATH
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(path, json.dumps(merged, indent=2) + "\n")
+    except OSError as err:
+        return [f"standards-index: cannot write {STANDARDS_PATH}: "
+                f"{detail(err)}"]
     return []
 
 
 def main(argv):
+    if argv in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
     if argv == ["update"]:
         problems = update(repo_root())
     else:

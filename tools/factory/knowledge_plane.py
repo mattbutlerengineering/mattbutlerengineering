@@ -23,9 +23,11 @@ keeps `_scannable_files` (its OWN policy — which directories count as
 parse_run the already-selected path list to read once, alongside
 everything else this function already reads once.
 """
+import os
 import re
 from collections import namedtuple
 from pathlib import Path
+from urllib.parse import unquote
 
 from cli import read_file
 from protocol import (RUN_ARTIFACTS, frontmatter_end, next_stage,
@@ -186,9 +188,36 @@ def resolve_link(root, doc, target):
     path = target.split("#", 1)[0].split("?", 1)[0]
     if not path:
         return None
+    path = unquote(path)
     if path.startswith("/"):
         return Path(root) / path.lstrip("/")
     return Path(doc).parent / path
+
+
+def link_target_problem(root, path):
+    """None when PATH (a resolve_link result) names something inside
+    ROOT whose every component matches an on-disk name exactly, case
+    included; else the reason it does not: "outside the repo" or "no
+    such path". exists() alone is the host's answer, and a
+    case-insensitive filesystem (macOS) finds `readme.md` for
+    `README.md` where Linux CI and GitHub do not."""
+    # Both sides normalised, never resolved: resolving one and not the
+    # other breaks under a symlinked root (macOS's /var -> /private/var).
+    base = Path(os.path.normpath(Path(root).absolute()))
+    try:
+        rel = Path(os.path.normpath(Path(path).absolute())).relative_to(base)
+    except ValueError:
+        return "outside the repo"
+    here = base
+    for part in rel.parts:
+        try:
+            names = os.listdir(here)
+        except OSError:
+            return "no such path"
+        if part not in names:
+            return "no such path"
+        here = here / part
+    return None
 
 
 # A plain repo path: no glob, placeholder, whitespace, quote or URL
@@ -289,12 +318,37 @@ def row_pre_ledger(line):
 
 # A row's own declared metadata. `size:` is the cost band (factory_config
 # resolves it to a dollar budget) and `blocked by:` is the dependency edge
-# the ROW comment above refers to as "later tokens". Both are clause-scoped
-# so the trailing `(PRD-...)` and `(tracker: #N)` markers can never be read
-# as part of them.
+# the ROW comment above refers to as "later tokens". A blocked-by clause
+# ends at its first parenthetical unless a list separator follows it
+# (_clause), so the trailing `(PRD-...)` and `(tracker: #N)` markers and
+# the prose after them are never read as part of it, and a note on one
+# blocker (`WO-0001 (the API), WO-0003`) never hides the next.
 DONE_ROW = re.compile(r"^\s*[-*+]\s+\[x\]", re.IGNORECASE)
 SIZE = re.compile(r"\bsize:\s*([SML])\b")
-BLOCKED_BY = re.compile(r"\bblocked by:\s*([^(]*)")
+BLOCKED_BY = re.compile(r"\bblocked by:[ \t]*([^\n]*)", re.IGNORECASE)
+# The same edge written as the decompose template writes it: a sub-bullet
+# under the row (`  - Blocked by: WO-0001`).
+BLOCKED_BY_BULLET = re.compile(
+    r"(?m)^\s*[-*+]\s+blocked by:[ \t]*([^\n]*)", re.IGNORECASE)
+# What, right after a closed parenthetical, continues the blocker list.
+_LIST_CONTINUES = re.compile(r"\s*(?:[,;&]|and\b)")
+
+
+def _clause(text):
+    """The blocked-by clause in `text` (everything after `blocked by:`
+    on its line): up to the first parenthetical, resuming after it only
+    when a list separator follows. A parenthetical names nothing, even a
+    work order, and an unclosed one ends the clause."""
+    parts = []
+    while True:
+        head, paren, tail = text.partition("(")
+        parts.append(head)
+        close = tail.find(")")
+        if not paren or close < 0:
+            return " ".join(parts)
+        text = tail[close + 1:]
+        if not _LIST_CONTINUES.match(text):
+            return " ".join(parts)
 
 
 def row_size(line):
@@ -329,6 +383,17 @@ def row_title(line):
     return title or None
 
 
+def _blocked_clauses(text):
+    """Every `blocked by:` clause a row declares: the inline one on the
+    row's own line, and any sub-bullet clause in the block under it
+    (`text` is the row line, or the row's block — _row_block). Matched
+    case-insensitively, because the template writes `Blocked by:`."""
+    first, _, rest = text.partition("\n")
+    clauses = [m.group(1) for m in BLOCKED_BY.finditer(first)][:1]
+    clauses += [m.group(1) for m in BLOCKED_BY_BULLET.finditer(rest)]
+    return [_clause(clause) for clause in clauses]
+
+
 def row_blockers(line):
     """The work orders this row declares it is blocked by.
 
@@ -339,8 +404,8 @@ def row_blockers(line):
     """
     if not ROW.match(line):
         return []
-    match = BLOCKED_BY.search(line)
-    return WO_TOKEN.findall(match.group(1)) if match else []
+    return [wo for clause in _blocked_clauses(line)
+            for wo in WO_TOKEN.findall(clause)]
 
 
 # What a blocked-by clause may hold besides WO tokens: separators, and a
@@ -361,14 +426,15 @@ def row_unreadable_blockers(line):
     """
     if not ROW.match(line):
         return None
-    match = BLOCKED_BY.search(line)
-    if not match:
-        return None
-    rest = WO_TOKEN.sub(" ", match.group(1)).strip()
-    if rest in _NOTHING:
-        return None
-    residue = " ".join(_BLOCKER_SEPARATORS.sub(" ", rest).split())
-    return residue or None
+    residues = []
+    for clause in _blocked_clauses(line):
+        rest = WO_TOKEN.sub(" ", clause).strip()
+        if rest in _NOTHING:
+            continue
+        residue = " ".join(_BLOCKER_SEPARATORS.sub(" ", rest).split())
+        if residue:
+            residues.append(residue)
+    return "; ".join(residues) or None
 
 
 def row_done(line):
@@ -417,11 +483,33 @@ def _row_block(lines, index):
     stripped, plus the lines under it — indented sub-bullets, blank
     lines between them included (a loose list) — up to the next row or
     the first unindented line, prose or heading. Trailing blank lines
-    are not the block's."""
-    block = [lines[index].strip()]
+    are not the block's.
+
+    Not every checkbox under the row ends it: one nested deeper that
+    names no work order is a sub-task, and an indented fenced block is
+    quoted — cutting the block there lost the Accept: and Blocked by:
+    lines after it, and dispatch ran before a dependency. A nested row
+    that names a work order is its own row (its blockers are its own)."""
+    head = lines[index]
+    indent = len(head) - len(head.lstrip())
+    block, fence = [head.strip()], None
     for line in lines[index + 1:]:
-        if ROW.match(line) or (line.strip() and not line[:1].isspace()):
+        if fence is not None:
+            if _fence_closes(line, fence):
+                fence = None
+            block.append(line.rstrip())
+            continue
+        if line.strip() and not line[:1].isspace():
             break
+        opened = _fence_open(line, 0)
+        if opened is not None:
+            fence = opened
+        else:
+            row = parse_row(line)
+            if row is not None and (
+                    row["wo"] is not None
+                    or len(line) - len(line.lstrip()) <= indent):
+                break
         block.append(line.rstrip())
     return "\n".join(block).rstrip()
 
@@ -431,19 +519,46 @@ def breakdown_rows(lines):
     its 1-based `lineno` and its `block` (_row_block) — the walk A, C,
     G, O and the dispatch-plane tools share instead of each re-reading
     every line."""
-    return [{**row, "lineno": index + 1, "block": _row_block(lines, index)}
-            for index, row in ((n, parse_row(line))
-                               for n, line in enumerate(lines))
-            if row is not None]
+    out = []
+    for lineno, line in unfenced(lines):
+        # A row quoted in a fenced block (a template, a defect's
+        # evidence) is not a work order; protocol.checkbox_progress
+        # skips it too, so the board and dispatch count the same rows.
+        index = lineno - 1
+        row = parse_row(line)
+        if row is None:
+            continue
+        block = _row_block(lines, index)
+        # A dependency may sit in the row's sub-bullets (the decompose
+        # template's form), so blockers are read from the whole block —
+        # outside its fences: the block keeps an indented fenced example
+        # (#2188), and a `Blocked by:` quoted there is no edge.
+        asserted = "\n".join(text for _, text in unfenced(
+            block.splitlines()))
+        out.append({**row, "lineno": index + 1, "block": block,
+                    "blockers": row_blockers(asserted),
+                    "unreadable": row_unreadable_blockers(asserted)})
+    return out
 
 
-def run_dirs(root):
-    """Candidate run directories per the pipeline protocol."""
+def run_dirs(root, unreadable=None):
+    """Candidate run directories per the pipeline protocol.
+
+    A parent (docs/features, docs/fixes) that cannot be listed raises,
+    unless the caller passes an UNREADABLE list: then (parent, error) is
+    appended to it and the walk goes on, so docs/ and the other parent's
+    runs are still found (#2180)."""
     dirs = [root / "docs"]
     for parent in ("features", "fixes"):
         base = root / "docs" / parent
-        if base.is_dir():
+        if not base.is_dir():
+            continue
+        try:
             dirs.extend(p for p in sorted(base.iterdir()) if p.is_dir())
+        except OSError as err:
+            if unreadable is None:
+                raise
+            unreadable.append((base, err))
     return [d for d in dirs if d.is_dir()]
 
 
@@ -452,14 +567,22 @@ def active_runs(root):
     candidate directory holding at least one run artifact whose next
     stage is not `complete`. A run whose artifacts cannot be read
     (unreadable, undecodable) is still listed, with stage None and the
-    error, so a reader reports it instead of aborting on it. board and
-    dashboard share it (two walks until the 2026-10-25 consolidation;
-    the dashboard's had no per-run guard)."""
-    found = []
-    for run_dir in run_dirs(Path(root)):
+    error, so a reader reports it instead of aborting on it. A parent
+    (docs/features, docs/fixes) that cannot be listed is one such entry,
+    first, under the parent's own path; the runs the walk can still see
+    follow it (#2180). board and dashboard share it (two walks until the
+    2026-10-25 consolidation; the dashboard's had no per-run guard)."""
+    unreadable = []
+    candidates = run_dirs(Path(root), unreadable)
+    found = [(parent, None, err) for parent, err in unreadable]
+    for run_dir in candidates:
         try:
             # Inside the guard: before 3.14, is_file() raises on a
-            # directory the walk cannot enter rather than answering False.
+            # directory the walk cannot enter; from 3.14 it answers
+            # False, which would drop the run silently — so list the
+            # directory first, which raises on either version.
+            with os.scandir(run_dir):
+                pass
             if not any((run_dir / artifact).is_file()
                        for artifact in RUN_ARTIFACTS):
                 continue
@@ -472,8 +595,13 @@ def active_runs(root):
     return found
 
 
-def breakdown_files(root):
+def breakdown_files(root, problems=None):
     """(breakdown path, its lines) per run that has a breakdown.md.
+
+    The read is guarded (ADR-0075, issue #1879): a breakdown.md that
+    cannot be read (non-UTF-8 bytes) is skipped rather than raised, and
+    its unlabelled `cannot read <path>: <err>` problem is appended to
+    PROBLEMS when the caller passes a list.
 
     The layout walk in one place: every dispatch-plane reader of
     work-order rows — the assembler, the validator and gates'
@@ -483,9 +611,13 @@ def breakdown_files(root):
     """
     for run in run_dirs(root):
         breakdown = run / "breakdown.md"
-        if breakdown.is_file():
-            yield breakdown, breakdown.read_text(
-                encoding="utf-8").splitlines()
+        text, problem = read_file(
+            breakdown, breakdown.relative_to(root).as_posix(), str)
+        if problem:
+            if problems is not None:
+                problems.append(problem)
+        elif text is not None:
+            yield breakdown, text.splitlines()
 
 
 def work_orders(root, files=None):
@@ -508,7 +640,8 @@ def work_orders(root, files=None):
     parse_run already read rather than reading it again (issue #886)."""
     root = Path(root)
     index, problems = {"wo": {}, "issue": {}}, []
-    for path, lines in breakdown_files(root) if files is None else files:
+    walk = breakdown_files(root, problems) if files is None else files
+    for path, lines in walk:
         for row in breakdown_rows(lines):
             record = {**row, "path": path, "clashes": []}
             for kind, key, shown in (
@@ -641,10 +774,11 @@ def standing(text):
 
 
 def _declared_status(lines):
-    """(lineno, raw status text) from the `- Status:` line, else from a
+    """(lineno, raw status text) from the `- Status:` line outside any
+    fence (fenced lines are quoted, issue #1902), else from a
     frontmatter `status:` field, else (0, None). The block is the one
     protocol.frontmatter_end bounds (ADR-0118)."""
-    for lineno, line in enumerate(lines, 1):
+    for lineno, line in unfenced(lines):
         match = ADR_STATUS_LINE.match(line)
         if match:
             return lineno, match.group(1)
@@ -676,7 +810,7 @@ def adr_record(path, lines):
             "standing": standing(text),
             "superseded_by": (match.group("by")
                               if match and match.group("retired") else None),
-            "title": next((line[2:].strip() for line in lines
+            "title": next((line[2:].strip() for _, line in unfenced(lines)
                            if line.startswith("# ")), None),
             "lines": lines}
 

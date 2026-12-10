@@ -40,6 +40,7 @@ importing it tool-to-tool from label_sync. gh_read is the whole gh read
 above it — run, catch, parse, shape-check, window, prefix — one call
 where fourteen sites each composed five undocumented facts by hand.
 """
+import codecs
 import contextlib
 import json
 import math
@@ -49,16 +50,28 @@ import secrets
 import select
 import signal
 import subprocess
+import tempfile
 import time
 from collections import namedtuple
 from pathlib import Path
 
 # A failed or missing binary raises one of these, as does one that
-# outlives its runner's timeout; callers turn that into a label-prefixed
-# problem string instead of a traceback.
+# outlives its runner's timeout, or whose output is not UTF-8 (runner
+# decodes strictly: a Latin-1 file at a ref, a non-UTF-8 path from
+# `diff -z`); callers turn that into a label-prefixed problem string
+# instead of a traceback.
 CLI_FAILURES = (subprocess.CalledProcessError, subprocess.TimeoutExpired,
-                OSError)
+                OSError, UnicodeDecodeError)
 
+
+def finite(number):
+    """True when `number` is a finite float or converts to one: an int
+    too large for a float makes math.isfinite raise OverflowError, and
+    any sum of it with a float raises too, so it is not a cost."""
+    try:
+        return math.isfinite(number)
+    except OverflowError:
+        return False
 
 def child_env():
     """The environment for a harness child process: the caller's environ
@@ -122,7 +135,7 @@ def version(binary):
     """
     try:
         proc = subprocess.run([binary, "--version"], capture_output=True,
-                              text=True, timeout=15)
+                              text=True, encoding="utf-8", timeout=15)
         return proc.stdout.strip() or None
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -170,10 +183,11 @@ class EventStream:
         return self._iter
 
     def _lines(self, process, timeout):
-        start_time = time.time()
+        start_time = time.monotonic()
         buffer = ""
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         while True:
-            if time.time() - start_time >= timeout:
+            if time.monotonic() - start_time >= timeout:
                 self.timed_out = True
                 return
             exited = process.poll() is not None
@@ -187,7 +201,7 @@ class EventStream:
             chunk = os.read(process.stdout.fileno(), 8192)
             if not chunk:
                 return
-            buffer += chunk.decode("utf-8", errors="replace")
+            buffer += decoder.decode(chunk)
 
             while "\n" in buffer:
                 line, buffer = buffer.split("\n", 1)
@@ -252,6 +266,55 @@ def _heredoc_delimiter(text):
             return delim
 
 
+def write_atomic(path, text):
+    """Replace PATH's contents with TEXT in one rename, so a concurrent
+    reader sees the old file or the new one, never a truncated one, and
+    a crash mid-write leaves the old file whole. The temp file sits in
+    PATH's own directory (os.replace cannot cross filesystems), takes
+    the target's mode — or, for a new file, the umask default, not the
+    0600 NamedTemporaryFile creates — and is removed if anything fails.
+    Raises OSError like write_text; the caller words it.
+
+    A symlink (or a path through one) is written THROUGH: the rename
+    lands on the real file, so `CLAUDE.md -> AGENTS.md` keeps its link
+    and both names see the new text."""
+    path = Path(os.path.realpath(path))
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(
+                "w", encoding="utf-8", dir=path.parent, delete=False,
+                prefix=f".{path.name}.") as handle:
+            temp = handle.name
+            handle.write(text)
+        try:
+            mode = path.stat().st_mode & 0o7777
+        except FileNotFoundError:
+            umask = os.umask(0)
+            os.umask(umask)
+            mode = 0o666 & ~umask
+        os.chmod(temp, mode)
+        os.replace(temp, path)
+    except BaseException:
+        if temp:
+            Path(temp).unlink(missing_ok=True)
+        raise
+
+
+def append_line(path, line):
+    """Append LINE and its newline to PATH, creating it. When the file
+    already ends without a newline (a hand edit, an editor that strips
+    the last one) the new line starts on its own: written straight on,
+    it would fuse onto the last row and leave one line of invalid JSON
+    in a JSONL ledger, unreadable for every later reader."""
+    with open(path, "ab+") as handle:
+        lead = b""
+        if handle.seek(0, os.SEEK_END):
+            handle.seek(-1, os.SEEK_END)
+            if handle.read(1) != b"\n":
+                lead = b"\n"
+        handle.write(lead + line.encode("utf-8") + b"\n")
+
+
 def write_outputs(env, outputs):
     """Append outputs to $GITHUB_OUTPUT for the workflow's downstream steps.
     Multiline values (e.g. the assembler's prompt) use GitHub's heredoc
@@ -289,7 +352,10 @@ def read_event(env):
         return None, None
     try:
         event = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as err:
+    except (OSError, ValueError, RecursionError) as err:
+        # ValueError covers JSONDecodeError, UnicodeDecodeError and an
+        # integer past the digit limit; RecursionError deep nesting
+        # (ADR-0075's parse guard).
         return None, f"cannot read {name} {path}: {err}"
     if not isinstance(event, dict):
         return None, f"{name} {path} is not a JSON object"
@@ -485,7 +551,7 @@ def read_execution(path):
         return None, f"execution file {path} is not valid JSON: {err}"
     try:
         log = json.loads(text)
-    except json.JSONDecodeError as err:
+    except (ValueError, RecursionError) as err:  # ADR-0075's parse guard
         return None, f"execution file {path} is not valid JSON: {err}"
     entries = log if isinstance(log, list) else [log]
     results = [entry for entry in entries
@@ -495,7 +561,8 @@ def read_execution(path):
     result = results[-1]
     cost = result.get("total_cost_usd")
     if isinstance(cost, bool) or not isinstance(cost, (int, float)) \
-            or not math.isfinite(cost) or cost < 0:
+            or not finite(cost) \
+            or cost < 0:
         return None, (f"execution file {path} result entry's"
                       f" total_cost_usd {cost!r} is not a non-negative"
                       " number")
@@ -527,6 +594,7 @@ def runner(binary, timeout=None):
     def run(args, input=None, cwd=None):
         return subprocess.run([binary, *args], check=True,
                               capture_output=True, text=True,
+                              encoding="utf-8",
                               timeout=timeout, input=input, cwd=cwd)
     return run
 
@@ -586,7 +654,7 @@ def gh_read(args, operation, label=None, run=gh_runner, expect=list,
                                f" {detail(err)}"], False)
     try:
         value = json.loads(out)
-    except json.JSONDecodeError as err:
+    except (ValueError, RecursionError) as err:  # ADR-0075's parse guard
         return GhResult(None, [f"{prefix}{operation} returned unparseable"
                                f" JSON: {err}"], False)
     if not isinstance(value, expect):
@@ -609,7 +677,11 @@ def json_lines(text):
     never a raise; what an error means — skip, refuse the file, report
     and go on — stays each caller's. Seven readers held copies until the
     2026-10-25 consolidation, and three of them raised on deep nesting."""
-    for lineno, line in enumerate(text.splitlines(), 1):
+    # Split on "\n" alone: str.splitlines also breaks on U+2028, U+2029
+    # and U+0085, which JSON allows unescaped inside a string.
+    for lineno, line in enumerate(text.split("\n"), 1):
+        if line.endswith("\r"):
+            line = line[:-1]
         if not line.strip():
             continue
         try:

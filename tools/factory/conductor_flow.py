@@ -30,6 +30,8 @@ from conductor import (BLOCK, COMPLETED, TERMINAL, answers, append,
                        ask_row, current_state, item_branch, item_view,
                        parsed_at, stamp, view)
 from conductor_spend import LOST
+from knowledge_plane import parse_row, unfenced
+from protocol import read_frontmatter
 
 STEPS = ("spec", "build", "verify", "review", "ship")
 SEQUENCE = ("planned", "spec", "awaiting-gate", "build", "verify",
@@ -47,7 +49,6 @@ HOLD_CHOICES = ("decline", "stop")
 FAILURE_PAUSE = 3
 GATE_PATH = re.compile(r"docs/adr/.+|docs/design/.+|(?:.+/)?"
                        r"(?:prd|architecture)\.md")
-UNCHECKED_ROW = re.compile(r"- \[ \] .*")
 VERDICTS = ("pass", "changes")
 
 
@@ -59,17 +60,29 @@ def shipped_items(rows):
             and read["items"][entry["item"]]["completed"]]
 
 
+def stalled_merges(rows):
+    """The plan's items stalled in a merge turn (from `merging`), in plan
+    order: a retry resumes them as a merge, which needs its cover read
+    like a shipped item's — a renumbered gate file can leave a train
+    item owing its own merge ask."""
+    read = view(rows)
+    return [entry["item"] for entry in (read["plan"] or {}).get("items", [])
+            if read["items"][entry["item"]]["state"] == "stalled"
+            and read["items"][entry["item"]]["last"]["from"] == "merging"]
+
+
 def merge_due(rows, facts, policy=None):
-    """The shipped items that wait for a merge ask the Conductor words:
-    conductor_consent.cover reads them OWED, and no ask is pending,
-    whether the item's own or a train listing it. `facts` maps an item
-    to its branch facts; a shipped item with no gate_blobs read yet is
-    not judged. PURE."""
+    """The shipped items, and the items stalled in a merge turn, that
+    wait for a merge ask the Conductor words: conductor_consent.cover
+    reads them OWED, and no ask is pending, whether the item's own (a
+    stall's included) or a train listing it. `facts` maps an item to its
+    branch facts; an item with no gate_blobs read yet is not judged.
+    PURE."""
     given = answers(rows)
     pending = [row for row in rows if row["kind"] == "ask"
                and row["ask_kind"] == "merge" and row["id"] not in given]
     due = []
-    for item in shipped_items(rows):
+    for item in shipped_items(rows) + stalled_merges(rows):
         blobs = facts.get(item, {}).get("gate_blobs")
         if blobs is None or item_view(rows, item)["pending"] is not None \
                 or any(item in row.get("covers", []) for row in pending):
@@ -108,6 +121,11 @@ def _successors(item_type, state, rows, item):
     return list(SEQUENCE[following:following + 1])
 
 
+# States that are not steps resume at their next step (#1870): the gate
+# answer is already in at awaiting-gate, and a reviewed item ships.
+RESUMES = {"awaiting-gate": "build", "reviewed": "ship"}
+
+
 def _stalled_problems(rows, found, to, fields):
     stalled, resumed = found["last"], found["resumed"]
     if to == landed.MERGED:
@@ -116,9 +134,16 @@ def _stalled_problems(rows, found, to, fields):
             return []
         return [f"cd: {found['item']} leaves stalled for merged only after"
                 " a merged answer to its stall ask"]
-    if to != stalled["from"] or not found["retry"]:
+    resume = RESUMES.get(stalled["from"], stalled["from"])
+    if to != resume or not found["retry"]:
         return [f"cd: {found['item']} leaves stalled only for"
-                f" {stalled['from']}, after a retry answer"]
+                f" {resume}, after a retry answer"]
+    # An idle stall names its live run (_in_flight): that run keeps its
+    # worktree until its finishing run row lands, or `next` writes a lost
+    # one for a runner found dead.
+    if found["in_flight"]:
+        return [f"cd: {found['item']}'s {stalled['from']} run"
+                f" {stalled['run_id']} is still in flight"]
     # A launch carries a fresh run id; `next`'s bookkeeping resume
     # carries the completed run's own (#939).
     run = delivered_run(rows, found)
@@ -218,13 +243,14 @@ def stall_rows(rows, now, entry, reason, cause, recommended, why,
     item = entry["item"]
     found = item_view(rows, item)
     state, finishing = found["state"], found["finishing"]
+    band = (finishing["band"] if finishing is not None
+            else found["steps"].get(state, {}).get("band"))
     if options is None:
-        options = stall_options(finishing["band"] if finishing is not None
-                                else found["steps"].get(state, {})
-                                .get("band"))
-    if cause == "delivery-failed":
+        options = stall_options(band)
+    if cause == "delivery-failed" or band is None:
         # The Worker finished; a retry redoes its bookkeeping (#939),
-        # and no band is involved.
+        # and no band is involved. A state with no step (`merging`)
+        # has no band to move up from either (#1874).
         options = [option for option in options if option != "retry-up"]
     moved = state_row(now, item, state, "stalled", reason, cause=cause,
                       **fields)
@@ -335,15 +361,31 @@ def never_started(result):
     return None if started else figures
 
 
-def queue_stall(root, batch, now, item, reason, cause, recommended, why):
-    """(rows written, problems): stall the item and queue its ask."""
-    def build(rows):
-        found = item_view(rows, item)
-        if found["unknown"]:
-            return None, [found["unknown"]]
-        return stall_rows(rows, now, found["entry"], reason, cause,
-                          recommended, why)
-    return append(root, batch, build)
+def queue_stall(root, batch, now, item, reason, cause, recommended, why,
+                run_id=None):
+    """(rows written, problems): stall the item and queue its ask,
+    refused unless the item may move to stalled and, given `run_id`, its
+    last launch is that run's: a stale runner never writes a stall onto
+    an item that stalled, blocked or relaunched in the meantime."""
+    return append(root, batch, lambda rows: guarded_stall(
+        rows, now, item, reason, cause, recommended, why, run_id))
+
+
+def guarded_stall(rows, now, item, reason, cause, recommended, why,
+                  run_id=None):
+    """(stall rows, problems) over `rows`, under queue_stall's refusals.
+    PURE: the runner writes them with its run row (#2160)."""
+    found = item_view(rows, item)
+    if found["unknown"]:
+        return None, [found["unknown"]]
+    problems = transition_problems(rows, item, "stalled", {})
+    if not problems and run_id is not None \
+            and found["last"].get("run_id") != run_id:
+        problems = [f"cd: {item}'s state moved on from run {run_id}"]
+    if problems:
+        return None, problems
+    return stall_rows(rows, now, found["entry"], reason, cause,
+                      recommended, why)
 
 
 OPTION_WORDS = {"retry": "retry", "retry-up": "retry one band up",
@@ -391,38 +433,87 @@ def review_change(row):
             and (row["to"] == "build" or row["reason"] == CHANGES_AGAIN))
 
 
-def record_verdict(root, batch, now, item, verdict, reviewer_run, head):
-    """(rows written, problems): the review step's verdict. pass writes
-    `reviewed` with the item's author runs (every run but a review) and
-    `head`, the item branch head the review run was launched on, which
-    the merge holds the merged tree to; the first `changes` returns the
-    item to build for one fix step; the second stalls it."""
+def verdict_rows(rows, now, item, verdict, reviewer_run, head):
+    """(rows to write, problems): the review step's verdict on `rows`.
+    pass writes `reviewed` with the item's author runs (every run but a
+    review) and `head`, the item branch head the review run was launched
+    on, which the merge holds the merged tree to; the first `changes`
+    returns the item to build for one fix step; the second stalls it.
+    PURE."""
     if verdict not in VERDICTS:
         return None, [f"cd: verdict {verdict!r} is not pass or changes"]
+    found = item_view(rows, item)
+    entry = found["entry"]
+    if found["unknown"]:
+        return None, [found["unknown"]]
+    if verdict == "pass":
+        fields = {"verdict": "pass",
+                  "author_runs": list(found["author_runs"]),
+                  "reviewer_run": reviewer_run, "reviewed_head": head}
+        to, reason = "reviewed", "the reviewer passed it"
+    else:
+        fields, to = {}, "build"
+        reason = "the reviewer requested changes; one fix step"
+        if "build" not in _successors(entry["type"], "review", rows, item):
+            return stall_rows(rows, now, entry, CHANGES_AGAIN,
+                              "changes-again", BLOCK, CHANGES_WHY)
+    problems = transition_problems(rows, item, to, fields)
+    if problems:
+        return None, problems
+    return [state_row(now, item, current_state(rows, item), to, reason,
+                      **fields)], []
 
-    def build(rows):
-        found = item_view(rows, item)
-        entry = found["entry"]
-        if found["unknown"]:
-            return None, [found["unknown"]]
-        if verdict == "pass":
-            fields = {"verdict": "pass",
-                      "author_runs": list(found["author_runs"]),
-                      "reviewer_run": reviewer_run, "reviewed_head": head}
-            to, reason = "reviewed", "the reviewer passed it"
-        else:
-            fields, to = {}, "build"
-            reason = "the reviewer requested changes; one fix step"
-            if "build" not in _successors(entry["type"], "review", rows,
-                                          item):
-                return stall_rows(rows, now, entry, CHANGES_AGAIN,
-                                  "changes-again", BLOCK, CHANGES_WHY)
-        problems = transition_problems(rows, item, to, fields)
-        if problems:
-            return None, problems
-        return [state_row(now, item, current_state(rows, item), to, reason,
-                          **fields)], []
-    return append(root, batch, build)
+
+def record_verdict(root, batch, now, item, verdict, reviewer_run, head):
+    """(rows written, problems): append the review step's verdict rows
+    (verdict_rows) under the ledger lock."""
+    return append(root, batch, lambda rows: verdict_rows(
+        rows, now, item, verdict, reviewer_run, head))
+
+
+NO_VERDICT = "review.md carries no verdict: pass|changes line"
+
+
+def unrecorded_reviews(rows):
+    """The plan's items whose review run completed with no verdict row
+    after it (record_verdict moves the item out of `review`): the ones
+    whose review.md verdict `next` reads, in case their runner died
+    before recording it (stall rule 1). PURE."""
+    read = view(rows)
+    found = [read["items"][entry["item"]]
+             for entry in (read["plan"] or {}).get("items", [])]
+    return [one["item"] for one in found
+            if one["state"] == "review" and one["completed"]]
+
+
+def recorded_verdict(rows, now, item, run_id, verdict):
+    """(stall reason or None, verdict rows, problems) for review run
+    `run_id`, completed with `verdict` read from review.md (None: none
+    read): the rows record_verdict would have written, over `rows`. The
+    head the run was launched on is its launch row's reviewed_head.
+    PURE."""
+    launch = next((row for row in reversed(rows) if row["kind"] == "state"
+                   and row["item"] == item and row["to"] == "review"
+                   and row.get("run_id") == run_id and "pid" in row), {})
+    if verdict is None:
+        return NO_VERDICT, [], []
+    if "reviewed_head" not in launch:
+        return (f"review run {run_id}'s launch recorded no reviewed head,"
+                " so its verdict cannot be recorded"), [], []
+    written, problems = verdict_rows(rows, now, item, verdict, run_id,
+                                     launch["reviewed_head"])
+    return None, written or [], problems
+
+
+def review_verdict(git, worktree, branch):
+    """The review.md verdict on the item branch, or None."""
+    changed, problems = changed_files(git, branch)
+    for path in [] if problems else changed:
+        if path.endswith("/review.md") and (worktree / path).is_file():
+            fields = read_frontmatter(worktree / path) or {}
+            verdict = (fields.get("verdict") or "").strip()
+            return verdict if verdict in VERDICTS else None
+    return None
 
 
 def held(rows):
@@ -548,8 +639,9 @@ def _in_flight(rows, now, entry, launched, alive):
     row first (#937): outcome LOST, under the policy it was launched
     with, so the stall offers retry-up by the band it ran at (#732) and
     the spend row `next` charges joins it like any failed run's. An
-    idle runner is alive and may yet write its own."""
-    pid, lost = launched["pid"], []
+    idle runner is alive and may yet write its own, so its stall row
+    names its run and pid: the run stays in flight (_stalled_flight)."""
+    pid, lost, running = launched["pid"], [], {}
     if not alive(pid):
         reason = f"its runner (pid {pid}) is gone with no finishing run row"
         lost = [lost_run_row(rows, now, entry, launched)]
@@ -559,9 +651,23 @@ def _in_flight(rows, now, entry, launched, alive):
         if idle <= limit:
             return True, []
         reason = f"no state change for over {limit} minutes"
+        running = {"run_id": launched["run_id"], "pid": pid}
     written, _ = stall_rows(rows + lost, now, entry, reason, "runner-lost",
-                            "retry", IDLE_WHY)
+                            "retry", IDLE_WHY, **running)
     return False, lost + written
+
+
+def _stalled_flight(rows, now, entry, stalled, alive):
+    """(in flight?, rows to write) for an idle stall's run with no
+    finishing run row: in flight while its runner lives; once that
+    runner is found dead, its lost run row (#937), which `next` charges
+    the ceiling, so the retry may launch."""
+    if alive(stalled["pid"]):
+        return True, []
+    launched = next(row for row in item_view(rows, entry["item"])["states"]
+                    if row["to"] == stalled["from"]
+                    and row.get("run_id") == stalled["run_id"])
+    return False, [lost_run_row(rows, now, entry, launched)]
 
 
 def lost_run_row(rows, now, entry, launched):
@@ -576,6 +682,42 @@ def lost_run_row(rows, now, entry, launched):
             "model": policy["model"], "models_reported": [],
             "effort": policy["effort"], "run_id": launched["run_id"],
             "pid": launched["pid"], "outcome": LOST}
+
+
+def _unrecorded(rows, now, entry, found, alive, facts):
+    """Rows for a finished run its runner recorded nothing after (stall
+    rule 1): a run that did not complete, or a completed review with no
+    verdict row. While its runner is alive and within twice the step's
+    wall-clock limit of the run row, [] — it may yet record its own.
+    Once it is not, a failed run stalls, and a review's verdict, read
+    from review.md into facts[item]["verdict"], is recorded as the
+    runner would have, or the item stalls; [] until that read is in."""
+    item, run, launched = entry["item"], found["finishing"], found["last"]
+    limit = 2 * WALL_CLOCK_MINUTES[entry["size"]]
+    ended = f"its run {run['run_id']} ended {run['outcome']}, and"
+    if not alive(run["pid"]):
+        reason = (f"{ended} its runner (pid {run['pid']}) is gone with"
+                  " nothing recorded after it")
+    elif (now - parsed_at(run["at"])).total_seconds() / 60 > limit:
+        reason = (f"{ended} nothing was recorded after it for over {limit}"
+                  " minutes")
+    else:
+        return []
+    if found["completed"]:
+        if "verdict" not in facts.get(item, {}):
+            return []
+        # verdict_rows cannot refuse here: the item is in review with no
+        # pending ask and its run finished, so its problems are unused.
+        failed, written, _ = recorded_verdict(
+            rows, now, item, run["run_id"], facts[item]["verdict"])
+        if failed is None:
+            return written
+        reason = failed
+    recommended, why = worker_advice(rows[:rows.index(launched)], entry,
+                                     launched["to"], run["band"], reason)
+    written, _ = stall_rows(rows, now, entry, reason, "agent-failed",
+                            recommended, why)
+    return written
 
 
 def _merge_gone(rows, now, entry, merging, alive):
@@ -621,12 +763,22 @@ def _step(rows, now, entry, alive, facts, policy):
         return None, False, []
     if state == "merging":
         return None, False, _merge_gone(rows, now, entry, launched, alive)
+    if state == "stalled" and found["in_flight"]:
+        flying, written = _stalled_flight(rows, now, entry, launched, alive)
+        return None, flying, written
     if state == "stalled":
         # A finished run's bookkeeping is `next`'s own turn (#939), and
         # a merge turn that stalled resumes as a merge, not a step.
         if found["retry"] and delivered_run(rows, found) is None:
-            resume = launched["from"]
-            return ("merge" if resume == "merging" else resume), False, []
+            resume = RESUMES.get(launched["from"], launched["from"])
+            if resume != "merging":
+                return resume, False, []
+            # The turn re-checks the cover, so a merge it would refuse
+            # waits for the merge ask merge_due raises.
+            blobs = facts.get(entry["item"], {}).get("gate_blobs")
+            covered = blobs is not None and consent.cover(
+                rows, entry["item"], blobs, policy)[0] == consent.COVERED
+            return ("merge" if covered else None), False, []
         return None, False, []
     if found["pending"] is not None:
         return None, False, []
@@ -643,8 +795,9 @@ def _step(rows, now, entry, alive, facts, policy):
     if found["in_flight"]:
         flying, written = _in_flight(rows, now, entry, launched, alive)
         return None, flying, written
-    if not found["completed"]:
-        return None, False, []
+    if not found["completed"] or state == "review":
+        return None, False, _unrecorded(rows, now, entry, found, alive,
+                                        facts)
     ready, written = _after_step(rows, now, entry, launched, facts,
                                  policy)
     return ready, False, written
@@ -691,36 +844,49 @@ def _git(git, args, what):
         return None, [f"cd: git {what} failed: {detail(err)}"]
 
 
-def changed_files(git, branch):
-    out, problems = _git(git, ["diff", "--name-only",
-                               f"origin/main...{branch}"],
+def _diff_entries(git, branch):
+    """([(path, blob id on the branch)], problems) for what the item
+    branch changes against origin/main. NUL-separated and rename-free,
+    so a path with spaces or non-ASCII characters is read whole and the
+    old side of a rename is a deletion; a deleted file's blob id is
+    all zeros (#1871)."""
+    out, problems = _git(git, ["diff", "--raw", "-z", "--no-renames",
+                               "--no-abbrev", f"origin/main...{branch}"],
                          f"diff for {branch}")
-    return (None, problems) if problems else (out.split(), [])
+    if problems:
+        return None, problems
+    tokens = [token for token in out.split("\0") if token]
+    return [(path, meta.split()[3]) for meta, path
+            in zip(tokens[0::2], tokens[1::2])], []
+
+
+def changed_files(git, branch):
+    entries, problems = _diff_entries(git, branch)
+    return (None, problems) if problems else (
+        [path for path, _ in entries], [])
 
 
 def gate_blobs(git, branch):
     """({gate path: blob id}, problems) for the gate files the item
-    branch changes against origin/main."""
-    changed, problems = changed_files(git, branch)
+    branch changes against origin/main. A deleted gate file carries the
+    all-zero id, which no approval ever equals."""
+    entries, problems = _diff_entries(git, branch)
     if problems:
         return None, problems
-    gates = [path for path in changed if GATE_PATH.fullmatch(path)]
-    if not gates:
-        return {}, []
-    out, problems = _git(git, ["ls-tree", branch, "--", *gates],
-                         f"ls-tree for {branch}")
-    if problems:
-        return None, problems
-    blobs = {}
-    for line in out.splitlines():
-        meta, _, path = line.partition("\t")
-        blobs[path] = meta.split()[2]
-    return blobs, []
+    return {path: blob for path, blob in entries
+            if GATE_PATH.fullmatch(path)}, []
+
+
+def _unchecked(row):
+    return row is not None and not row["done"]
 
 
 def unchecked_rows(git, branch):
     """(unchecked top-level breakdown rows, problems) from the
-    breakdown.md or defect.md the item branch changes."""
+    breakdown.md or defect.md the item branch changes. A row is
+    knowledge_plane.parse_row's — any of `-`, `*`, `+` bullets, as
+    protocol counts boxes — so a build the protocol still calls
+    implement is never routed to verify here."""
     changed, problems = changed_files(git, branch)
     if problems:
         return None, problems
@@ -732,8 +898,11 @@ def unchecked_rows(git, branch):
                              f"show {branch}:{path}")
         if problems:
             return None, problems
-        rows += [line for line in out.splitlines()
-                 if UNCHECKED_ROW.fullmatch(line)]
+        # A row quoted in a fence (a defect's evidence) is not work:
+        # protocol.checkbox_progress skips it too, so the protocol and
+        # this routing agree on implement vs verify.
+        rows += [line for _, line in unfenced(out.splitlines())
+                 if not line[:1].isspace() and _unchecked(parse_row(line))]
     return rows, []
 
 

@@ -7,12 +7,13 @@ place before any rule is written. Two streams exist on the dispatch
 plane, and this tool reads both through the injected gh runner (same
 seam as gate_digest.py, so tests never touch the network):
 
-- gate rejections — a `wo:` queue stay that ended WITHOUT the gate's
-  pass label. These are exactly the stays human_gates.gate_passages
-  deliberately skips: a flip to wo:failed / wo:blocked records no
-  latency row there, so this tool is where those flips finally land.
-  One walk answers both (human_gates.completed_stays, ADR-0056): the
-  digest keeps the confirmed stays, this keeps the rest.
+- gate rejections — a `wo:` queue stay that was sent back: it ended in
+  wo:failed / wo:blocked or moved backward in GATES order. Such a flip
+  records no latency row in the digest, so this tool is where it
+  finally lands. One walk answers both (human_gates.completed_stays,
+  ADR-0056): the digest keeps the passed stays, this keeps the rejected
+  ones, and a forward skip past a gate (wo:draft straight to wo:merged)
+  is a bypass that neither keeps (ADR-0137, #2309).
 - PR change-requests — CHANGES_REQUESTED reviews on the work orders'
   PRs, joined to their WO through the `Closes #N` grammar
   (knowledge_plane.CLOSES_TOKEN).
@@ -41,7 +42,7 @@ strings; the CLI prints them and exits nonzero. Problems are the miner's
 own faults (a failed gh call or post); a batch ledger it cannot mine is a
 counted gap in the queue body instead.
 
-  python3 rejection_mining.py mine
+  python3 tools/rejection_mining.py mine
         Harvest gate rejections and change-requested reviews for the
         mirrored work orders, and Conductor review rework from the
         batch ledgers, then create-or-update the pinned toolsmith-queue
@@ -54,9 +55,9 @@ from datetime import datetime, timezone
 import conductor_close
 from conductor_flow import CHANGES_AGAIN, review_change
 
-from cli import (gh_read, gh_runner, marked_issue, report,
-                 upsert_pinned_issue, write_outputs)
-from human_gates import gate_rejections, read_gate_issues
+from cli import GhResult, gh_read, gh_runner, report, write_outputs
+from gate_digest import upsert_marked_issue
+from human_gates import SEARCH_WINDOW, gate_rejections, read_gate_issues
 from knowledge_plane import CLOSES_TOKEN, mirror_map, repo_root, sanitize
 
 # First line of the queue issue's body — how the weekly run finds its
@@ -64,12 +65,18 @@ from knowledge_plane import CLOSES_TOKEN, mirror_map, repo_root, sanitize
 MARKER = "<!-- factory-toolsmith-queue -->"
 QUEUE_TITLE = "Toolsmith queue — mined rejections"
 
-# How far back the two listings can see. cli.gh_read owns the window —
-# the limit it sends gh and the truncation it reports are the same
-# number, so the two can no longer drift apart.
-LIST_WINDOW = 1000
-PR_ARGS = ("pr", "list", "--state", "all", "--json",
-           "number,state,body,reviews")
+# The PR read searches rather than lists the whole repo, which was
+# filling a 2000 window (#2212). change_requests counts a review only on
+# a PR whose Closes clause names a mirrored issue, and such a body holds
+# that number as a search term, so a body search over the mirrored
+# numbers returns every PR it can count from (and more, which it skips).
+# GitHub search answers a query with more than five OR operators with no
+# results rather than an error, so the numbers go six to a query. Each
+# query's window is human_gates.SEARCH_WINDOW, GitHub's own search cap,
+# so a capped query still reads as a full one. The issue side reads only
+# the work-order issues too (human_gates.read_work_order_issues).
+PR_SEARCH_GROUP = 6
+PR_FIELDS = "number,state,body,reviews"
 
 
 def _excerpt(body):
@@ -216,14 +223,40 @@ def _change_requests(mirror, run, problems, truncated):
     a second value: None answers "was it read", which truncation does not
     contradict — a full window is read, usable, and short. Two facts, two
     channels, so neither has to encode the other."""
-    read = gh_read(list(PR_ARGS), "gh pr list", label="rm", run=run,
-                   window=LIST_WINDOW)
+    read = _pr_listing(sorted(mirror), run)
     problems.extend(read.problems)
     if read.truncated:
         truncated.append("the PR listing")
     if read.value is None:
         return None
     return change_requests(read.value, mirror)
+
+
+def _pr_listing(numbers, run):
+    """GhResult(listing, problems, truncated): every PR whose body holds
+    one of `numbers` (the mirrored issues), PR_SEARCH_GROUP numbers to a
+    search, each PR once however many searches return it — a review
+    counted twice would read as a recurrence. listing is None when any
+    search is unusable, since a missing group is a missing stream."""
+    listing, seen, problems, truncated = [], set(), [], False
+    for start in range(0, len(numbers), PR_SEARCH_GROUP):
+        group = numbers[start:start + PR_SEARCH_GROUP]
+        query = "in:body " + " OR ".join(str(number) for number in group)
+        read = gh_read(["pr", "list", "--state", "all", "--search", query,
+                        "--json", PR_FIELDS], "gh pr list", label="rm",
+                       run=run, window=SEARCH_WINDOW)
+        problems += read.problems
+        if read.value is None:
+            return GhResult(None, problems, False)
+        truncated = truncated or read.truncated
+        for entry in read.value:
+            number = entry.get("number") if isinstance(entry, dict) else None
+            if number in seen:
+                continue
+            if isinstance(number, int):
+                seen.add(number)
+            listing.append(entry)
+    return GhResult(listing, problems, truncated)
 
 
 def _sources(mirrored, events_by_issue, requests, truncated, ledgers):
@@ -274,7 +307,7 @@ def run_mine(root, run=gh_runner, clock=None):
     clock = clock or (lambda: datetime.now(timezone.utc))
     now = clock()
     mirror = mirror_map(root)
-    issues = read_gate_issues(mirror, run, "rm", window=LIST_WINDOW)
+    issues = read_gate_issues(mirror, run, "rm")
     if issues.listing is None:
         return {}, issues.problems
     # A failed timeline read is a problem, never a silently thinner
@@ -301,10 +334,7 @@ def run_mine(root, run=gh_runner, clock=None):
                                           requests, truncated,
                                           ledgers),
                          rework_by_wo=rework_by_wo)
-    open_issues = [entry for entry in listing
-                   if (entry.get("state") or "").upper() == "OPEN"]
-    problems += upsert_pinned_issue(marked_issue(open_issues, MARKER),
-                                    QUEUE_TITLE, body, "rm", run)
+    problems += upsert_marked_issue(QUEUE_TITLE, MARKER, body, "rm", run)
 
     candidates = set(rejections_by_wo) | set(requests_by_wo) | \
         set(rework_by_wo)
@@ -317,6 +347,9 @@ def run_mine(root, run=gh_runner, clock=None):
 
 
 def main(argv, env=None, root=None, run=gh_runner, clock=None):
+    if argv in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
     env = os.environ if env is None else env
     root = root or repo_root()
     if argv == ["mine"]:

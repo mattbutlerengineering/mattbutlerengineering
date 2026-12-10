@@ -16,14 +16,14 @@ tests never touch the network (same shape as label_sync.py).
 Conventions match gates.py/label_sync.py: functions return V:-prefixed
 problem strings; the CLI prints them and exits nonzero.
 
-  python3 validator.py pr-event --pr <N> --out <path>
+  python3 tools/validator.py pr-event --pr <N> --out <path>
         The dispatch shim (WO-0030). GitHub suppresses the pull_request
         event for a PR the factory's own token opened, so the validator is
         dispatched against a PR NUMBER — and the legs below still need an
         event to read. Write the payload cli.read_event will hand them.
         One owner for a shape three workflow steps used to build by hand.
 
-  python3 validator.py review --findings <file> [--status <rc>]
+  python3 tools/validator.py review --findings <file> [--status <rc>]
         Post the check run's output on the PR as review findings, from an
         actor that is not the PR's author — PRD-0001: no work is verified by
         the agent that produced it. The reviewing identity is derived from
@@ -33,14 +33,14 @@ problem strings; the CLI prints them and exits nonzero.
         job: failing the build is the check job's work, and a reviewer that
         goes silent on red is useless.
 
-  python3 validator.py pr-merged
+  python3 tools/validator.py pr-merged
         The merge leg. Make wo:merged the only wo: lifecycle label on the
         work order's mirrored issue (ADR-0032: exactly one at a time). The
         issue number comes from the breakdown row, never from the issue
         itself — the knowledge plane is authoritative and the mirror is
         one-way.
 
-  python3 validator.py pr-opened
+  python3 tools/validator.py pr-opened
         The PR-open leg: wo:needs-review, the same PR-shaped resolution.
 
         Both PR legs skip an uncited PR (ADR-0057), so a PR citing no work
@@ -52,7 +52,7 @@ problem strings; the CLI prints them and exits nonzero.
         both. The rule is the verb's, not the caller's: there is no flag
         to forget (#302-#306 were a recipe that forgot one).
 
-  python3 validator.py claim <N>
+  python3 tools/validator.py claim <N>
         The dispatch claim: flip KNOWN issue N (no PR to resolve) to
         wo:in-progress and write transitioned=true/false to
         $GITHUB_OUTPUT — true only when the flip took the order out of
@@ -60,15 +60,15 @@ problem strings; the CLI prints them and exits nonzero.
         (a repeat label event gets false and the paid agent step is
         skipped).
 
-  python3 validator.py fail <N>
+  python3 tools/validator.py fail <N>
         The dispatch failure leg: the same KNOWN-issue flip, to wo:failed,
         writing no verdict. The assembler runs it from a failure() step,
         so an order whose agent run died lands on wo:failed instead of
         sitting on wo:in-progress forever — the state both the gate digest
         and the improvement routine read as work still in flight.
 
-  python3 validator.py lifecycle --label <label> [--issue <N> [--verdict skip]
-                                                  | --uncited skip]
+  python3 tools/validator.py lifecycle --label <label>
+                             [--issue <N> [--verdict skip] | --uncited skip]
         The grammar before the verbs, where the recipe named the label and
         a flag picked the leg. Kept as an alias because factory-init
         update never refreshes a stamped Makefile
@@ -297,7 +297,9 @@ def cited_work_order(root, body):
     cited = list(dict.fromkeys(WO_TOKEN.findall(body)))
     if not cited:
         return None, ["V: PR body cites no work-order id"]
-    closes = sorted({int(n) for n in CLOSES_TOKEN.findall(body)})
+    # GitHub acts on no closing keyword in a fence or a quote, so neither
+    # does the citation: a fenced template's Closes line closes nothing.
+    closes = sorted({int(n) for n in CLOSES_TOKEN.findall(_unquoted(body))})
     if not closes:
         return None, ["V: PR body has no Closes #N link, so the work order it"
                       " implements cannot be told from the ones it only"
@@ -360,10 +362,12 @@ def run_review(root, findings, status, env, run=gh_runner):
     # (None, None). The file is another job's output handed over as
     # untrusted data (ADR-0098): read only as many bytes as the rendered
     # cap can use (four per UTF-8 character at worst), and replace what
-    # does not decode rather than let the text refuse its own review.
+    # does not decode rather than let the text refuse its own review. One
+    # byte more than the cap can use, so a file past it always decodes to
+    # more than MAX_FINDINGS_CHARS characters and gets the truncation note.
     try:
         with open(findings, "rb") as handle:
-            raw = handle.read(4 * MAX_FINDINGS_CHARS)
+            raw = handle.read(4 * MAX_FINDINGS_CHARS + 1)
     except OSError as err:
         return [f"V: cannot read findings file {findings}: {err}"]
     output = raw.decode("utf-8", errors="replace")
@@ -377,9 +381,10 @@ def run_review(root, findings, status, env, run=gh_runner):
     return post_review(pr.get("number"), body, run)
 
 
-def _flip(number, label, lifecycle, run):
+def _flip(number, label, lifecycle, run, only_from=None):
     """(labels removed, problems): make `label` the only lifecycle label
-    on issue `number`. An already-correct issue is a no-op ([], [])."""
+    on issue `number`. An already-correct issue is a no-op ([], []), and
+    so is one that does not carry `only_from` when it is given."""
     read = gh_read(["issue", "view", str(number), "--json", "labels"],
                    f"gh issue view {number}", label="V", run=run,
                    expect=dict)
@@ -389,6 +394,8 @@ def _flip(number, label, lifecycle, run):
     # compared, added, or removed by name, and passing None through
     # would put a non-name into the lifecycle comparison below.
     names = label_names(read.value)
+    if only_from is not None and only_from not in names:
+        return [], []
     add, remove = transition(names, lifecycle, label)
     if not add and not remove:
         return [], []
@@ -422,10 +429,12 @@ def _unquoted(body):
     made this repo redact live ids to WO-00xx inside the very fences whose
     purpose is to show what the tool printed.
 
-    Only the gate reads this. Resolution (`cited_work_order`) still reads
-    the whole body, so a quoted token that DOES resolve to an issue the PR
-    closes still flips its label — the gate is reached only after
-    resolution has failed.
+    The gate reads this, and so does resolution's Closes half: a closing
+    keyword in a fence or quote closes nothing on GitHub. Resolution's
+    work-order tokens still come from the whole body, so a quoted token
+    that DOES resolve to an issue the PR closes (in its own prose) still
+    flips its label — the gate is reached only after resolution has
+    failed.
 
     Line numbers are not preserved: nothing downstream reads any. An
     unterminated fence swallows the rest of the body, which biases the
@@ -435,7 +444,8 @@ def _unquoted(body):
                      if not line.lstrip().startswith(">"))
 
 
-def run_lifecycle(root, label, env, run=gh_runner, uncited="problem"):
+def run_lifecycle(root, label, env, run=gh_runner, uncited="problem",
+                  open_only=False):
     """The merged-label job: flip the cited work order's lifecycle label.
 
     uncited="skip" makes a PR that cites no work order at all a silent
@@ -470,6 +480,10 @@ def run_lifecycle(root, label, env, run=gh_runner, uncited="problem"):
     pr, problems = _pull_request(env)
     if problems:
         return problems
+    if open_only and pr.get("state", "open") != "open":
+        # A dispatched re-run of a merged or closed PR must not move its
+        # order back into the merge gate's queue.
+        return []
     body = pr.get("body") or ""
     wo, problems = cited_work_order(root, body)
     if problems:
@@ -488,7 +502,7 @@ def run_lifecycle(root, label, env, run=gh_runner, uncited="problem"):
     return problems
 
 
-def _known_issue_flip(root, label, issue, run, require=()):
+def _known_issue_flip(root, label, issue, run, require=(), only_from=None):
     """(labels removed, problems): the shared half of the two KNOWN-issue
     legs — the ones handed an issue number outright, with no PR to resolve
     a citation against. Loads the taxonomy once, refuses any label the
@@ -503,7 +517,7 @@ def _known_issue_flip(root, label, issue, run, require=()):
         if name not in lifecycle:
             return [], [f"V: {name} is not a lifecycle label in the"
                         " taxonomy"]
-    return _flip(issue, label, lifecycle, run)
+    return _flip(issue, label, lifecycle, run, only_from=only_from)
 
 
 def run_outcome(root, label, issue, run=gh_runner):
@@ -530,9 +544,13 @@ def run_claim(root, label, issue, env, run=gh_runner):
     # The verdict is "did the flip take the order out of ready" — a
     # taxonomy that lost the ready label would make every verdict false
     # and silently stop all dispatch. Fail loudly instead.
+    # Only an order still in ready is claimed, and only then is it
+    # edited: a stale or repeat event that finds it advanced must not
+    # pull it back to wo:in-progress (with transitioned=false nothing
+    # would ever move it on — ADR-0045), nor erase a terminal state.
     ready = assembler.READY_LABEL
     removed, problems = _known_issue_flip(root, label, issue, run,
-                                          require=(ready,))
+                                          require=(ready,), only_from=ready)
     if problems:
         return problems
     claimed = ready in removed
@@ -544,7 +562,7 @@ def pr_opened(root, env, run=gh_runner):
     """The PR-open leg: the cited work order enters the merge gate's
     queue. An uncited PR is a no-op (ADR-0057)."""
     return run_lifecycle(root, MERGE_GATE.queue, env, run=run,
-                         uncited="skip")
+                         uncited="skip", open_only=True)
 
 
 def pr_merged(root, env, run=gh_runner):
@@ -657,6 +675,9 @@ def parse(argv):
 
 
 def main(argv, env=None, run=gh_runner):
+    if argv in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
     env = os.environ if env is None else env
     root = repo_root()
     command, options = parse(argv)

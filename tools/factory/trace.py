@@ -2,8 +2,8 @@
 """trace: one dated view of ticket -> requirement -> decision -> feedback
 for a key (ADR-0092).
 
-    python3 trace.py <key> [--json] [--budget BYTES] [--since DATE]
-                           [--root DIR]
+    python3 tools/trace.py <key> [--json] [--budget BYTES] [--since DATE]
+                                 [--root DIR]
 
 A key is a run ref (`feature:<slug>`, `maintenance:<slug>`, `product`),
 a typed id (`PRD-####`, `ADR-####`, `WO-####`), an issue number (`#N`)
@@ -34,9 +34,10 @@ import json
 import os
 import re
 import sys
+from datetime import date, datetime, timezone
 from pathlib import Path
 
-from cli import CLI_FAILURES, detail, gh_read, gh_runner, report, runner
+from cli import CLI_FAILURES, detail, gh_read, read_file, report, runner
 from cost_ledger import ISSUE_KEY
 from human_gates import read_timelines
 from knowledge_plane import (ADR_TOKEN, CLOSES_TOKEN, PRD_TOKEN, WO_TOKEN,
@@ -44,7 +45,7 @@ from knowledge_plane import (ADR_TOKEN, CLOSES_TOKEN, PRD_TOKEN, WO_TOKEN,
                              parse_run, sanitize, status_head, unfenced,
                              work_orders)
 from protocol import (MAINTENANCE_STAGE_ARTIFACTS, STAGE_ARTIFACTS,
-                      read_frontmatter, run_ref)
+                      parse_frontmatter, run_ref)
 
 LABEL = "trace"
 DEFAULT_BUDGET = 4096
@@ -62,6 +63,19 @@ ADR_DATE = re.compile(r"^-\s*Date:\s*(\d{4}-\d{2}-\d{2})\b")
 # one-owner: cost_ledger.AT_DATE (ADR-0061) — the --since argument's shape,
 # not a ledger row's at field; the pattern is shared, the fact is not
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def valid_day(text):
+    """True when `text` is a real YYYY-MM-DD calendar day (#2000)."""
+    if not DAY.fullmatch(text):
+        return False
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
 SCALES = ("feature:", "maintenance:")
 
 
@@ -92,18 +106,28 @@ def _tokens(lines):
     return found
 
 
-def read_runs(root):
+def read_runs(root, notes):
     """One record per run_dirs run, from parse_run: its run ref, PRD id,
-    breakdown lines, and each present artifact's lines and cited ids."""
+    breakdown lines, and each present artifact's lines and cited ids. An
+    artifact the guarded read refuses is skipped and named in notes."""
     runs = []
     for entry in parse_run(root)["runs"]:
         path = entry["path"]
-        artifacts = {}
+        artifacts, refused = {}, False
         for name, _ in artifact_sections():
-            file = path / name
-            if file.is_file():
-                lines = file.read_text(encoding="utf-8").splitlines()
+            text, problem = read_file(
+                path / name, (path / name).relative_to(root).as_posix(), str)
+            if problem:
+                notes.append(problem)
+                refused = True
+            elif text is not None:
+                lines = text.splitlines()
                 artifacts[name] = {"lines": lines, "ids": _tokens(lines)}
+        if not artifacts and not refused:
+            # A candidate directory with no run artifact (docs/ in a repo
+            # with no product run) is no run: its key must fall through
+            # to "names no run directory", not an empty view and exit 0.
+            continue
         runs.append({"path": path, "ref": run_ref(root, path),
                      "prd": entry["prd_id"], "breakdown": entry["breakdown"],
                      "artifacts": artifacts})
@@ -211,7 +235,10 @@ def resolve_kb(root, key, runs):
     page = root / key
     if not page.is_file():
         return None, [f"{key} does not exist"]
-    sources = (read_frontmatter(page) or {}).get("sources", "")
+    text, problem = read_file(page, key, str)
+    if problem:
+        return None, [problem]
+    sources = (parse_frontmatter(text) or {}).get("sources", "")
     for run in runs:
         rel = run["path"].relative_to(root).as_posix()
         if run["ref"] != "product" and f"{rel}/" in sources:
@@ -250,7 +277,24 @@ def resolve(root, key, runs, state, run):
 
 # --- events -----------------------------------------------------------
 
+def _utc(stamp):
+    """An ISO timestamp as a UTC instant `YYYY-MM-DDTHH:MM:SSZ`, the shape
+    GitHub reports. git's %aI keeps the author's offset, and comparing
+    that text with GitHub's UTC text mis-orders events and mixes local
+    and UTC days. A day-only or unparseable value is returned as given."""
+    try:
+        moment = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return stamp
+    if moment.tzinfo is None:
+        return stamp
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def event(sort, date, text, commit=None, ref=None):
+    sort = _utc(sort)
+    if "T" in sort:
+        date = sort[:10]
     return {"sort": sort, "date": date, "text": text, "commit": commit,
             "ref": ref}
 
@@ -359,7 +403,13 @@ def ticket_events(tickets, state, run):
 def citing_events(record, tickets, state, run):
     """Issues whose text cites the run ref or its PRD id — feedback the
     citation rule (ADR-0092 clause 7) ties to the run."""
-    terms = [t for t in (record["ref"], record["prd"]) if t]
+    # The product run's ref is the bare word `product`; searching it lists
+    # every issue that merely mentions the word (resolve_issue and
+    # resolve_kb exclude it for the same reason).
+    terms = [t for t in (record["ref"], record["prd"])
+             if t and t != "product"]
+    if not terms:
+        return []
     found = _gh(state, ["issue", "list", "--state", "all", "--search",
                         " OR ".join(f'"{t}"' for t in terms), "--json",
                         LIST_FIELDS], "gh issue list", run,
@@ -440,7 +490,8 @@ def _git(args):
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(
-        prog="trace.py", description="One dated view of ticket ->"
+        prog="python3 tools/trace.py",
+        description="One dated view of ticket ->"
         " requirement -> decision -> feedback for a key (ADR-0092).")
     parser.add_argument("key")
     parser.add_argument("--json", action="store_true")
@@ -450,14 +501,25 @@ def parse_args(argv):
     return parser.parse_args(argv)
 
 
-def main(argv, run=gh_runner, environ=os.environ, git=_git):
+def root_gh(root):
+    """The gh port scoped to root: gh resolves its repo from the working
+    directory, which must be the checkout being traced (#1875)."""
+    run = runner("gh")
+    return lambda args: run(args, cwd=root).stdout
+
+
+def main(argv, run=None, environ=os.environ, git=_git):
     args = parse_args(argv)
-    if args.since is not None and not DAY.fullmatch(args.since):
+    if args.since is not None and not valid_day(args.since):
         return report(LABEL, [f"{LABEL}: --since takes YYYY-MM-DD, not"
                               f" {args.since!r}"])
     root = Path(args.root).resolve()
+    if not root.is_dir():
+        return report(LABEL, [f"{LABEL}: --root {args.root!r} is not a"
+                              " directory"])
+    run = run or root_gh(root)
     state = gh_state(environ)
-    runs = read_runs(root)
+    runs = read_runs(root, state["notes"])
     record, notes, problems = resolve(root, args.key, runs, state, run)
     if problems:
         return report(LABEL, problems)
