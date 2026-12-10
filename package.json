@@ -42,6 +42,7 @@
     "check:claude-md-table-drift": "node scripts/check-claude-md-table-drift.mjs",
     "check:memory-refs": "node scripts/check-memory-refs.mjs",
     "check:ci-gate-coverage": "node scripts/check-ci-gate-coverage.mjs",
+    "check:skill-sources": "node scripts/check-skill-sources.mjs",
     "check:markdown": "node scripts/audit-markdown.mjs",
     "audit:security": "pnpm audit --audit-level=high",
     "graph": "node scripts/generate-dep-graph.js",
