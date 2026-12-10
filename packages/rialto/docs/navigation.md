@@ -52,7 +52,7 @@ Switch between related panels of content.
 
 ### Accessibility {#tabs-accessibility}
 
-- Left/Right arrows select the previous/next tab. The mapping does not mirror in RTL
+- Arrow keys navigate between tabs (LTR: left/right select previous/next, RTL: mirrored)
 - Tab key moves focus into active panel
 - Home/End navigate to first/last tab
 - `aria-selected`, `aria-controls`, `role="tablist"`

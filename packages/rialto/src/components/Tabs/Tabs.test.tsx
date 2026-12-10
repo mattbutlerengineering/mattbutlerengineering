@@ -153,6 +153,31 @@ describe("Tabs", () => {
     });
   });
 
+  describe("keyboard navigation in right-to-left layouts", () => {
+    const renderRtl = (defaultTab: string) =>
+      render(
+        <div dir="rtl">
+          <Tabs tabs={tabs} defaultTab={defaultTab} />
+        </div>
+      );
+
+    it.each([
+      ["{ArrowLeft}", "overview", "Details"],
+      ["{ArrowRight}", "details", "Overview"],
+      ["{ArrowLeft}", "history", "Overview"],
+      ["{ArrowRight}", "overview", "History"],
+      ["{Home}", "history", "Overview"],
+      ["{End}", "overview", "History"],
+    ])("%s from %s selects %s", async (key, from, expected) => {
+      const user = userEvent.setup();
+      renderRtl(from);
+      screen.getByRole("tab", { selected: true }).focus();
+      await user.keyboard(key);
+      expect(screen.getByRole("tab", { name: expected })).toHaveFocus();
+      expect(screen.getByRole("tab", { name: expected })).toHaveAttribute("aria-selected", "true");
+    });
+  });
+
   describe("ARIA attributes", () => {
     it("active tab has tabIndex=0", () => {
       render(<Tabs tabs={tabs} />);

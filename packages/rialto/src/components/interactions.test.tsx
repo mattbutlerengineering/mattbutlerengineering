@@ -67,7 +67,8 @@ describe("Interaction tests", () => {
 
   it("Input with disabledReason renders native disabled attribute", () => {
     render(<Input label="Email" disabled disabledReason="Account locked" />);
-    const input = screen.getByLabelText("Email");
+    // By role: the tab stop around the input carries the same name.
+    const input = screen.getByRole("textbox", { name: "Email" });
     expect(input).toBeDisabled();
   });
 

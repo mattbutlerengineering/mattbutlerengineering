@@ -75,7 +75,17 @@ export interface ConfirmDialogProps {
 }
 
 export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(function ConfirmDialog(
-  { open, onConfirm, onCancel, title, description, confirmLabel, cancelLabel, variant = "default" },
+  {
+    open,
+    onConfirm,
+    onCancel,
+    title,
+    description,
+    confirmLabel,
+    cancelLabel,
+    variant = "default",
+    className,
+  },
   ref
 ) {
   const { messages } = useRialtoLocale();
@@ -104,6 +114,7 @@ export const ConfirmDialog = forwardRef<HTMLDivElement, ConfirmDialogProps>(func
   return (
     <Dialog
       ref={ref}
+      className={className}
       open={open}
       onClose={onCancel}
       role={variant === "destructive" ? "alertdialog" : "dialog"}

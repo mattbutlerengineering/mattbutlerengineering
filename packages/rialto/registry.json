@@ -2406,7 +2406,7 @@
     },
     {
       "name": "DisabledTooltip",
-      "description": "Wraps a disabled control and says why it is disabled in a tooltip.\n\nNot for: hints on enabled controls (use Tooltip).",
+      "description": "Wraps a disabled control and says why it is disabled in a tooltip, on hover\nor keyboard focus. Screen readers get the same reason. The control stays disabled.\n\nNot for: hints on enabled controls (use Tooltip).",
       "importPath": "@mattbutlerengineering/rialto",
       "props": [
         {
@@ -2427,6 +2427,16 @@
         {
           "prop": "disabledReason",
           "max": 120
+        }
+      ],
+      "keyboard": [
+        {
+          "press": "Tab",
+          "action": "Reaches the control, or its wrapper when natively disabled, and shows the reason"
+        },
+        {
+          "press": "Escape",
+          "action": "Hides the reason"
         }
       ],
       "invalidCombinations": [
@@ -6694,7 +6704,7 @@
       "keyboard": [
         {
           "press": "ArrowLeft / ArrowRight",
-          "action": "Moves to and selects the next or previous tab, wrapping"
+          "action": "Moves to and selects the previous or next tab, wrapping; mirrored in right-to-left layouts"
         },
         {
           "press": "Home / End",
