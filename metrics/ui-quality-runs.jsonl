@@ -55,3 +55,4 @@
 {"ts":"2026-12-07T08:30:34Z","due":40,"audited":39,"unreachable":{"auth":34,"build":1},"unjudged":0,"dropped_tells":0,"git_depth":"full","rubric_version":3,"issue_drift":{"open_with_closed_issue":0,"unknown_state":0}}
 {"ts":"2026-12-08T08:32:57Z","due":40,"audited":39,"unreachable":{"auth":34,"build":1},"unjudged":0,"dropped_tells":0,"git_depth":"full","rubric_version":3,"issue_drift":{"open_with_closed_issue":0,"unknown_state":0}}
 {"ts":"2026-12-09T08:31:35Z","due":40,"audited":39,"unreachable":{"auth":34,"build":1},"unjudged":0,"dropped_tells":0,"git_depth":"full","rubric_version":3,"issue_drift":{"open_with_closed_issue":0,"unknown_state":0}}
+{"ts":"2026-12-10T08:32:10Z","due":40,"audited":39,"unreachable":{"auth":34,"build":1},"unjudged":0,"dropped_tells":0,"git_depth":"full","rubric_version":3,"issue_drift":{"open_with_closed_issue":1,"unknown_state":0}}

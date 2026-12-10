@@ -794,7 +794,9 @@
   "rialto-web|components/sidebar|r3|accessibility/heading-content-mismatch": {
     "issue": 11547,
     "carrier": "issue",
-    "state": "open",
+    "state": "closed",
+    "closed_at": "2026-12-10",
+    "state_reason": "issue_closed",
     "severity": "P2",
     "first_seen": "2026-12-09",
     "last_seen": "2026-12-09",
