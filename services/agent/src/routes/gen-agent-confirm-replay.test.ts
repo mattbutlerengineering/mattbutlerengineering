@@ -20,7 +20,7 @@ const list = vi.fn();
 const updateStatus = vi.fn();
 const TABLES = { data: [{ id: "t1", tableNumber: "3", status: "OCCUPIED" }] };
 const INPUT = { table: "3", status: "DIRTY" };
-const SAVED = { table: { id: "t1", status: "DIRTY" } };
+const SAVED = { table: { id: "t1", status: "DIRTY" }, outcome: "saved" };
 const log = { info: vi.fn(), error: vi.fn(), warn: vi.fn() };
 
 const WONT_RESEND = /This card won't send it again\. To retry, ask for the change again\.$/;
@@ -96,6 +96,7 @@ describe("a resent confirm (#11494)", () => {
     const second = await confirm("unsure");
     expect(first["unsure"]).toBe(true);
     expect(second).toEqual({
+      outcome: "unsure",
       unsure: true,
       wontResend: true,
       error: expect.stringMatching(WONT_RESEND),
