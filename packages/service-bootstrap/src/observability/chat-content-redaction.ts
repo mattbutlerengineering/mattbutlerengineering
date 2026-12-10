@@ -10,6 +10,7 @@ const AI_SDK_SCOPES: ReadonlySet<string> = new Set(["gen_ai", "ai"]);
  */
 const METADATA_KEYS: ReadonlySet<string> = new Set([
   "error.type",
+  "http.response.status_code",
   "server.address",
   "server.port",
   "gen_ai.agent.name",

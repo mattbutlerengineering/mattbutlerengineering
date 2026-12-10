@@ -31,6 +31,7 @@ const METADATA = {
   "gen_ai.usage.input_tokens": 12,
   "langfuse.session.id": "session-under-test",
   "langfuse.trace.metadata.form": "form-under-test",
+  "http.response.status_code": 529,
 } as const;
 
 interface Sink {
