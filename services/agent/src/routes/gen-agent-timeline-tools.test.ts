@@ -293,7 +293,11 @@ describe("timeline chat tools", () => {
 
       const result = await run("cancel_reservation", { reservationId: "r1" });
 
-      expect(result).toEqual({ refused: true, error: "Refused. Nothing was changed." });
+      expect(result).toEqual({
+        refused: true,
+        error: "Refused. Nothing was changed.",
+        outcome: "refused",
+      });
     });
 
     it("still says nothing changed when the read before the write fails", async () => {

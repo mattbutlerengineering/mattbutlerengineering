@@ -62,6 +62,11 @@ async function completedStatus(api: ReturnType<typeof createMockApiClient>, tabl
     confirmedAction: { actionId: "call-1", toolName: "seat_reservation", toolInput: input },
   });
   const output = await tools.seat_reservation!.execute!(input as never, toolCtx);
+  return statusOf(output, tools);
+}
+
+/** The runner's `tool_status` for one seat_reservation result. */
+async function statusOf(output: unknown, tools: Record<string, unknown> = {}) {
   vi.mocked(streamText).mockReturnValueOnce({
     fullStream: (async function* () {
       yield { type: "tool-result", toolCallId: "call-1", toolName: "seat_reservation", output };
@@ -111,5 +116,32 @@ describe("a half-saved seat_reservation through the runner (#11324)", () => {
 
     expect(status).toMatchObject({ failed: true });
     expect(status).not.toHaveProperty("unsure");
+  });
+});
+
+describe("the runner reads the typed outcome, not the wording (#11647)", () => {
+  it("flags unsure from the outcome field alone", async () => {
+    const status = await statusOf({ outcome: "unsure", error: "The line went quiet." });
+
+    expect(status).toMatchObject({ failed: true, unsure: true });
+  });
+
+  it.each(["refused", "not-executed"])("flags %s as failed, not unsure", async (outcome) => {
+    const status = await statusOf({ outcome, error: "Couldn't confirm the change was saved." });
+
+    expect(status).toMatchObject({ failed: true });
+    expect(status).not.toHaveProperty("unsure");
+  });
+
+  it("does not flag a saved write as failed", async () => {
+    const status = await statusOf({ outcome: "saved", seated: true });
+
+    expect(status).not.toHaveProperty("failed");
+  });
+
+  it("keeps reading the unsure flag of a family not yet migrated", async () => {
+    const status = await statusOf({ error: "Anything.", unsure: true });
+
+    expect(status).toMatchObject({ failed: true, unsure: true });
   });
 });
