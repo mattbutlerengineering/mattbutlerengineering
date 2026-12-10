@@ -7,6 +7,7 @@ vi.mock("./database.js", async () => {
       guest: {
         findMany: vi.fn(),
         findUnique: vi.fn(),
+        findFirst: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
         delete: vi.fn(),
@@ -134,15 +135,25 @@ describe("guestService", () => {
   });
 
   describe("findByEmail", () => {
-    it("finds guest by venue + email compound key", async () => {
-      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(makePrismaGuest() as never);
+    it("finds guest by venue + email, case-insensitively", async () => {
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(makePrismaGuest() as never);
 
       const result = await guestService.findByEmail("venue-1", "guest@example.com");
 
       expect(result!.email).toBe("guest@example.com");
-      expect(prisma.guest.findUnique).toHaveBeenCalledWith({
-        where: { venueId_email: { venueId: "venue-1", email: "guest@example.com" } },
+      expect(prisma.guest.findFirst).toHaveBeenCalledWith({
+        where: { venueId: "venue-1", email: { equals: "guest@example.com", mode: "insensitive" } },
       });
+    });
+
+    it("matches a guest on file under a different email casing than the one looked up", async () => {
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(
+        makePrismaGuest({ email: "Guest@Example.com" }) as never
+      );
+
+      const result = await guestService.findByEmail("venue-1", "guest@example.com");
+
+      expect(result!.id).toBe("guest-1");
     });
   });
 
@@ -162,7 +173,7 @@ describe("guestService", () => {
   describe("findOrCreate", () => {
     it("returns existing guest found by email without updates", async () => {
       const existing = makePrismaGuest();
-      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(existing as never);
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(existing as never);
 
       const result = await guestService.findOrCreate("venue-1", {
         email: "guest@example.com",
@@ -174,9 +185,27 @@ describe("guestService", () => {
       expect(prisma.guest.create).not.toHaveBeenCalled();
     });
 
+    it("matches an existing guest when the booked email differs only in case, instead of creating a duplicate", async () => {
+      const existing = makePrismaGuest({ email: "Guest@Example.com" });
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(existing as never);
+      // Same identity, different casing: the stored email is refreshed to what was just typed,
+      // same as any other email change on a matched guest (buildGuestUpdateData).
+      vi.mocked(prisma.guest.update).mockResolvedValueOnce(
+        makePrismaGuest({ email: "guest@example.com" }) as never
+      );
+
+      const result = await guestService.findOrCreate("venue-1", {
+        email: "guest@example.com",
+        name: "Jane Doe",
+      });
+
+      expect(result.id).toBe("guest-1");
+      expect(prisma.guest.create).not.toHaveBeenCalled();
+    });
+
     it("updates name when existing email guest has different name", async () => {
       const existing = makePrismaGuest({ name: "Old Name" });
-      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(existing as never);
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(existing as never);
       const updated = makePrismaGuest({ name: "New Name" });
       vi.mocked(prisma.guest.update).mockResolvedValueOnce(updated as never);
 
@@ -194,7 +223,7 @@ describe("guestService", () => {
 
     it("updates phone on email-matched guest when phone differs", async () => {
       const existing = makePrismaGuest({ phone: "+10000000000" });
-      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(existing as never);
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(existing as never);
       const updated = makePrismaGuest({ phone: "+19999999999" });
       vi.mocked(prisma.guest.update).mockResolvedValueOnce(updated as never);
 
@@ -208,7 +237,7 @@ describe("guestService", () => {
     });
 
     it("saves notes on a matched guest that has none", async () => {
-      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(
         makePrismaGuest({ notes: null }) as never
       );
       vi.mocked(prisma.guest.update).mockResolvedValueOnce(
@@ -228,7 +257,7 @@ describe("guestService", () => {
     });
 
     it("appends notes to existing notes on a matched guest", async () => {
-      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(
         makePrismaGuest({ notes: "VIP" }) as never
       );
       vi.mocked(prisma.guest.update).mockResolvedValueOnce(
@@ -248,7 +277,7 @@ describe("guestService", () => {
     });
 
     it("does not duplicate a note the matched guest already has", async () => {
-      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(
         makePrismaGuest({ notes: "VIP\nnut allergy" }) as never
       );
 
@@ -262,9 +291,8 @@ describe("guestService", () => {
     });
 
     it("falls back to phone lookup when email not found", async () => {
-      vi.mocked(prisma.guest.findUnique)
-        .mockResolvedValueOnce(null as never) // email lookup
-        .mockResolvedValueOnce(makePrismaGuest() as never); // phone lookup
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(null as never); // email lookup
+      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(makePrismaGuest() as never); // phone lookup
       // Phone-matched guest gets email updated since "new@example.com" differs from existing
       vi.mocked(prisma.guest.update).mockResolvedValueOnce(
         makePrismaGuest({ email: "new@example.com" }) as never
@@ -280,9 +308,8 @@ describe("guestService", () => {
     });
 
     it("creates new guest when neither email nor phone match", async () => {
-      vi.mocked(prisma.guest.findUnique)
-        .mockResolvedValueOnce(null as never) // email lookup
-        .mockResolvedValueOnce(null as never); // phone lookup
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(null as never); // email lookup
+      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(null as never); // phone lookup
       vi.mocked(prisma.guest.create).mockResolvedValueOnce(
         makePrismaGuest({ id: "guest-new", email: "brand-new@test.com" }) as never
       );

@@ -10,6 +10,7 @@ vi.mock("./database.js", async () => {
       },
       guest: {
         findUnique: vi.fn(),
+        findFirst: vi.fn(),
       },
     },
   });
@@ -30,7 +31,7 @@ describe("recognizeGuest", () => {
 
   it("returns recognized guest with first name, visit count, and preferences flag (no phone)", async () => {
     vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(mockVenue as never);
-    vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce({
+    vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce({
       id: "guest-1",
       venueId: "venue-123",
       email: "jane@example.com",
@@ -56,7 +57,7 @@ describe("recognizeGuest", () => {
 
   it("does NOT include phone in recognition response", async () => {
     vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(mockVenue as never);
-    vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce({
+    vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce({
       id: "guest-1",
       venueId: "venue-123",
       email: "jane@example.com",
@@ -75,9 +76,38 @@ describe("recognizeGuest", () => {
     expect(result).not.toHaveProperty("phone");
   });
 
+  it("recognizes a returning guest whose typed email differs only in case from the one on file", async () => {
+    vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(mockVenue as never);
+    vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce({
+      id: "guest-1",
+      venueId: "venue-123",
+      email: "Jane@Example.com",
+      phone: "+1-555-999-1234",
+      name: "Jane Smith",
+      notes: null,
+      visitCount: 7,
+      lifetimeSpend: null,
+      tags: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as never);
+
+    const result = await recognizeGuest("venue-123", "jane@example.com");
+
+    expect(prisma.guest.findFirst).toHaveBeenCalledWith({
+      where: { venueId: "venue-123", email: { equals: "jane@example.com", mode: "insensitive" } },
+    });
+    expect(result).toEqual({
+      recognized: true,
+      firstName: "Jane",
+      visitCount: 7,
+      hasPreferences: false,
+    });
+  });
+
   it("returns { recognized: false } for unknown email", async () => {
     vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(mockVenue as never);
-    vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(null as never);
+    vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(null as never);
 
     const result = await recognizeGuest("venue-123", "unknown@example.com");
 
@@ -91,7 +121,7 @@ describe("recognizeGuest", () => {
 
   it("returns hasPreferences true when guest has tags", async () => {
     vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(mockVenue as never);
-    vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce({
+    vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce({
       id: "guest-2",
       venueId: "venue-123",
       email: "vip@example.com",
@@ -117,7 +147,7 @@ describe("recognizeGuest", () => {
 
   it("returns hasPreferences true when guest has notes", async () => {
     vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(mockVenue as never);
-    vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce({
+    vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce({
       id: "guest-3",
       venueId: "venue-123",
       email: "noted@example.com",
@@ -143,7 +173,7 @@ describe("recognizeGuest", () => {
 
   it("handles guest with no last visit", async () => {
     vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(mockVenue as never);
-    vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce({
+    vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce({
       id: "guest-4",
       venueId: "venue-123",
       email: "new@example.com",
@@ -169,7 +199,7 @@ describe("recognizeGuest", () => {
 
   it("never exposes sensitive data (id, phone, notes, lifetimeSpend, tags, email)", async () => {
     vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(mockVenue as never);
-    vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce({
+    vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce({
       id: "guest-5",
       venueId: "venue-123",
       email: "secret@example.com",

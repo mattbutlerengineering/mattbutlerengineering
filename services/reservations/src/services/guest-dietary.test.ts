@@ -10,6 +10,7 @@ vi.mock("./database.js", async () => {
       guest: {
         findMany: vi.fn(),
         findUnique: vi.fn(),
+        findFirst: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
         delete: vi.fn(),
@@ -125,7 +126,7 @@ describe("guestService — dietary restrictions", () => {
   describe("findOrCreate merges dietary restrictions", () => {
     it("unions dietary restrictions when finding existing guest by email", async () => {
       const existing = makePrismaGuest({ dietaryRestrictions: ["gluten-free"] });
-      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(existing as never);
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(existing as never);
       const updated = makePrismaGuest({
         dietaryRestrictions: ["gluten-free", "dairy-free"],
       });
@@ -149,7 +150,7 @@ describe("guestService — dietary restrictions", () => {
     it("does not duplicate existing restrictions in the union", async () => {
       // ["vegan"] is already a subset of ["vegan","gluten-free"] — no update is made
       const existing = makePrismaGuest({ dietaryRestrictions: ["vegan", "gluten-free"] });
-      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(existing as never);
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(existing as never);
 
       const result = await guestService.findOrCreate("venue-1", {
         email: "guest@example.com",
@@ -165,7 +166,7 @@ describe("guestService — dietary restrictions", () => {
 
     it("does not update if incoming restrictions are already a subset", async () => {
       const existing = makePrismaGuest({ dietaryRestrictions: ["vegan", "gluten-free"] });
-      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(existing as never);
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(existing as never);
 
       await guestService.findOrCreate("venue-1", {
         email: "guest@example.com",
@@ -197,8 +198,8 @@ describe("guestService — dietary restrictions", () => {
     });
 
     it("creates new guest with dietaryRestrictions when no match found", async () => {
-      // Only email provided (no phone) → single findUnique call (email miss), then create
-      vi.mocked(prisma.guest.findUnique).mockResolvedValueOnce(null as never);
+      // Only email provided (no phone) → single findFirst call (email miss), then create
+      vi.mocked(prisma.guest.findFirst).mockResolvedValueOnce(null as never);
       vi.mocked(prisma.guest.create).mockResolvedValueOnce(
         makePrismaGuest({ dietaryRestrictions: ["kosher"] }) as never
       );
