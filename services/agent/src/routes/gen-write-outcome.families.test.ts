@@ -7,6 +7,7 @@ import { createClosureTools } from "./gen-agent-closure-tools.js";
 import { createFloorPlanTools } from "./gen-agent-floor-plan-tools.js";
 import { createGuestTools } from "./gen-agent-guest-tools.js";
 import { createMenuTools } from "./gen-agent-menu-tools.js";
+import { createMenuStructureTools } from "./gen-agent-menu-structure-tools.js";
 import { resultReportsFailure } from "./gen-runner.js";
 import { NOT_EXECUTED, type ApiClient } from "./gen-tool-support.js";
 
@@ -425,5 +426,25 @@ describe("menu tools", () => {
     expect(
       await run(tools({ list: rejects(timedOut()) }), "update_menu_item", input)
     ).toMatchObject(notExecutedResult);
+  });
+});
+
+describe("menu structure tools", () => {
+  const tools = (menus: object) =>
+    createMenuStructureTools(log, asApi({ menus: { ...menuReads, ...menus } }), context);
+  const writes: readonly WriteCase[] = [
+    ["create_menu", { name: "Lunch" }, "create"],
+    ["reorder_menu_sections", { menu: "Dinner", sections: ["Mains"] }, "reorderSections"],
+    ["reorder_menu_items", { menu: "Dinner", section: "Mains", items: ["Soup"] }, "reorderItems"],
+  ];
+
+  it.each(writes)("types %s as saved, refused or unsure", async (name, input, method) => {
+    await expectSentOutcomes((write) => run(tools({ [method]: write }), name, input));
+  });
+
+  it("types a menu that already exists as not-executed", async () => {
+    expect(await run(tools({}), "create_menu", { name: "Dinner" })).toMatchObject(
+      notExecutedResult
+    );
   });
 });
