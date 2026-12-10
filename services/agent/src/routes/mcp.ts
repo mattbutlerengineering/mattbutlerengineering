@@ -11,6 +11,7 @@ import { createAgentTools } from "./gen-agent-tools.js";
 import { agentApiOrigin } from "./gen-agent.js";
 import { refusalOf, type ApiClient } from "./gen-tool-support.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
+import { mcpResult } from "./mcp-result.js";
 import { registerWriteTools } from "./mcp-write-tools.js";
 
 /**
@@ -63,12 +64,7 @@ const defaultCreateApi: McpApiFactory = (token, headers) =>
     ...(headers ? { defaultHeaders: headers } : {}),
   });
 
-function text(value: unknown, isError = false) {
-  return {
-    content: [{ type: "text" as const, text: JSON.stringify(value) }],
-    ...(isError ? { isError } : {}),
-  };
-}
+const text = mcpResult;
 
 /** A fresh MCP server over `api`: the six read tools, plus the write tools when `write` is given. */
 function createMcpServer(

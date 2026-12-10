@@ -18,6 +18,7 @@ import {
 } from "./gen-agent-closure-support.js";
 import { refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
+import { mcpResult } from "./mcp-result.js";
 import { signConfirm, verifyConfirm } from "./mcp-confirm.js";
 
 /**
@@ -187,10 +188,7 @@ const TOOLS: Readonly<Record<WriteToolName, WriteTool>> = {
   },
 };
 
-const json = (value: unknown, isError = false) => ({
-  content: [{ type: "text" as const, text: JSON.stringify(value) }],
-  ...(isError ? { isError } : {}),
-});
+const json = mcpResult;
 
 const REFUSED: Record<"invalid" | "expired", string> = {
   invalid:

@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { unwrapMcpResult } from "./mcp-result.js";
 import { mcpRoutes, type McpApiFactory } from "./mcp.js";
 import { CONFIRM_TTL_MS } from "./mcp-confirm.js";
 
@@ -124,7 +125,7 @@ describe("MCP write tools (#9781)", () => {
     const first = (result as { content?: { text?: string }[] }).content?.[0]?.text;
     try {
       return first
-        ? (JSON.parse(first) as { confirmToken?: string; preview?: Record<string, unknown> })
+        ? (unwrapMcpResult(first) as { confirmToken?: string; preview?: Record<string, unknown> })
         : undefined;
     } catch {
       return undefined;
@@ -442,5 +443,28 @@ describe("MCP write tools (#9781)", () => {
       expect(first.json?.confirmToken).toBeUndefined();
       await client.close();
     });
+  });
+  it("returns every registered tool's result as a labelled untrusted-data block (#11735)", async () => {
+    const client = await connect(WRITER);
+    const { tools } = await client.listTools();
+    expect(tools.length).toBeGreaterThanOrEqual(9);
+    for (const tool of tools) {
+      // An unknown venue refuses every venue tool before any schema-specific work.
+      const args: Record<string, unknown> = {};
+      for (const key of tool.inputSchema.required ?? []) {
+        args[key] =
+          key === "venueId"
+            ? "not-a-member"
+            : key === "partySize"
+              ? 2
+              : key === "tables"
+                ? ["T1"]
+                : "2026-12-01";
+      }
+      const result = await client.callTool({ name: tool.name, arguments: args });
+      const first = (result.content as { text: string }[])[0]!.text;
+      expect(() => unwrapMcpResult(first), tool.name).not.toThrow();
+    }
+    await client.close();
   });
 });
