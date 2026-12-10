@@ -206,7 +206,7 @@ describe("ChangeBookingDialog", () => {
     );
   });
 
-  it("hides the time slots while a hold request is in flight, so a second tap can't race it (#11672)", async () => {
+  it("hides the time slots while a hold request is in flight, so a second tap can't race it", async () => {
     let resolveHold!: (value: { hold: { id: string } }) => void;
     mockCreateForVenue.mockImplementation(
       () =>

@@ -163,7 +163,7 @@ export function ChangeBookingDialog({
             selectedSlot={selected}
             // Also loading while a hold request for a just-tapped slot is in
             // flight, so a second tap can't race it into holding (and then
-            // confirming) a different slot than the one shown selected (#11672).
+            // confirming) a different slot than the one shown selected.
             isLoading={slotsLoading || status === "holding"}
             error={slotsError}
             onSelectSlot={pick}
