@@ -161,7 +161,10 @@ export function ChangeBookingDialog({
           <TimeSlotPicker
             slots={slots}
             selectedSlot={selected}
-            isLoading={slotsLoading}
+            // Also loading while a hold request for a just-tapped slot is in
+            // flight, so a second tap can't race it into holding (and then
+            // confirming) a different slot than the one shown selected.
+            isLoading={slotsLoading || status === "holding"}
             error={slotsError}
             onSelectSlot={pick}
             onBack={() => {
