@@ -1014,6 +1014,24 @@ describe("useChatStream", () => {
       expect(conversationIdOfCall(1)).toBe(conversationIdOfCall(0));
     });
 
+    it("keeps the reply's trace id across a remount (#11649)", async () => {
+      const traceId = "0af7651916cd43dd8448eb211c80319c";
+      vi.mocked(streamNDJSON).mockReturnValueOnce(
+        mockStream([
+          { type: "trace", traceId },
+          { type: "text", content: "Two bookings." },
+        ])
+      );
+      const first = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      await act(async () => {
+        await first.result.current.send("tonight?");
+      });
+      first.unmount();
+
+      const second = renderHook(() => useChatStream({ ...createMockProps(), storageKey: KEY }));
+      expect(second.result.current.messages[1]).toMatchObject({ traceId });
+    });
+
     it("does not keep a turn that never got a reply", async () => {
       vi.mocked(streamNDJSON)
         .mockReturnValueOnce(mockStream([{ type: "text", content: "Two bookings." }]))
