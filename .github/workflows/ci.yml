@@ -86,15 +86,83 @@ jobs:
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           EVENT_NAME: ${{ github.event_name }}
+          # The tip `main` carried before this push, for the rialto scope
+          # below. Empty on every other event.
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           # Fail closed: without pipefail a failing `git diff` is masked by
           # `| wc -l`, yielding CODE_CHANGES=0 -> has_code=false -> CI skipped.
           set -euo pipefail
+          # The files the rialto Storybook suite (storybook-tests job) reads,
+          # declared once because the push scope and the pull_request scope
+          # below must diff the SAME list. Three groups:
+          #
+          #   - the suite itself: `packages/rialto/` (sources, stories, both
+          #     vitest configs, `.storybook/`, the quarantine list) and the
+          #     gate scripts the job invokes;
+          #   - `packages/config/`, rialto's only workspace dependency — its
+          #     `tsconfig.json` and `vitest.config.ts` extend that package, so
+          #     it can change how the stories transpile. It was missing from
+          #     the pull_request list too, so adding it here fixes that gap as
+          #     well;
+          #   - the install inputs: `pnpm-lock.yaml`, root `package.json` and
+          #     `.npmrc`. The job runs `pnpm/action-setup` with no pinned
+          #     `version`, so `packageManager` in the root manifest is what
+          #     decides the pnpm that installs it, and `.npmrc` carries
+          #     settings the lockfile does not all mirror. Root
+          #     `package.json` appears in 1.7% of pushes and `.npmrc` in
+          #     none, so covering them costs nothing measurable.
+          #     `pnpm-workspace.yaml` and `patches/` are deliberately ABSENT,
+          #     though the container scope below does list them: pnpm records
+          #     a catalog's specifier and a patch's hash in `pnpm-lock.yaml`,
+          #     so under `--frozen-lockfile` the lockfile is their proxy and
+          #     a change to either cannot reach the install without moving
+          #     it. Do not read this list as the container one.
+          #
+          # scripts/__tests__/ci-push-rialto-scope.test.mjs derives rialto's
+          # workspace closure from the package manifests and fails if a new
+          # workspace dependency or install input is added without widening
+          # this.
+          RIALTO_PATHS=(
+            packages/rialto/
+            packages/config/
+            scripts/storybook-test-gate.mjs
+            scripts/lib/storybook-gate-reporter.mjs
+            pnpm-lock.yaml
+            package.json
+            .npmrc
+            .github/workflows/ci.yml
+          )
           if [ "$EVENT_NAME" != "pull_request" ]; then
             echo "has_code=true" >> "$GITHUB_OUTPUT"
-            echo "has_rialto=true" >> "$GITHUB_OUTPUT"
             echo "has_container_changes=true" >> "$GITHUB_OUTPUT"
             echo "has_backend=true" >> "$GITHUB_OUTPUT"
+            # `Storybook browser tests (rialto)` ran on EVERY push to main,
+            # and 84.6% of pushes (126 of the 149 newest readable) touch
+            # nothing it reads, at 2.02 billed min each: a replay of those
+            # runs prices the skip at ~153 billed min/day (#10009). The
+            # gate is a pure function of the tree — it runs rialto's own
+            # vitest browser project, publishes nothing, writes no baseline
+            # and feeds no cache — so a push changing none of RIALTO_PATHS
+            # cannot change its verdict.
+            #
+            # Fails OPEN, never closed: an unusable before-SHA (a new
+            # branch's all-zeros, a force-push whose old tip is gone) or a
+            # failing diff runs the suite. Only `push` carries a pushed
+            # range, so merge_group and workflow_dispatch keep the old
+            # unconditional behaviour.
+            HAS_RIALTO=true
+            if [ "$EVENT_NAME" = "push" ] &&
+              [ -n "${PUSH_BEFORE:-}" ] &&
+              [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] &&
+              git rev-parse --verify --quiet "${PUSH_BEFORE}^{commit}" >/dev/null; then
+              if RIALTO_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${RIALTO_PATHS[@]}"); then
+                if [ -z "$RIALTO_PUSHED" ]; then
+                  HAS_RIALTO=false
+                fi
+              fi
+            fi
+            echo "has_rialto=$HAS_RIALTO" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Container Checks job (#10010): the Trivy and hadolint scans read
@@ -109,7 +177,7 @@ jobs:
           fi
           # Files that define the rialto Storybook browser-test suite
           # (storybook-tests job, #8117). Only the storybook-tests job reads this.
-          RIALTO_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- packages/rialto/ scripts/storybook-test-gate.mjs scripts/lib/storybook-gate-reporter.mjs pnpm-lock.yaml .github/workflows/ci.yml | wc -l | tr -d ' ')
+          RIALTO_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- "${RIALTO_PATHS[@]}" | wc -l | tr -d ' ')
           if [ "$RIALTO_CHANGES" -gt 0 ]; then
             echo "has_rialto=true" >> "$GITHUB_OUTPUT"
           else
