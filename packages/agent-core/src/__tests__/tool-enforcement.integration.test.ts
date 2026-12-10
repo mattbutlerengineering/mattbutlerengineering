@@ -5,7 +5,7 @@
 
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from "vitest";
 import { createServer, type Server, type ServerResponse } from "node:http";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -123,6 +123,20 @@ describe("tool enforcement inside a real agent session", () => {
     expect(existsSync(join(outside, "escaped.txt"))).toBe(false);
     expect(existsSync(join(worktree, "allowed.txt"))).toBe(true);
     expect(existsSync(join(worktree, "written.txt"))).toBe(true);
+  }, 90_000);
+
+  it("does not show the parent's credentials to Bash", async () => {
+    const secrets = ["GITHUB_TOKEN", "GH_TOKEN", "AWS_SECRET_ACCESS_KEY", "DATABASE_URL"];
+    for (const name of secrets) vi.stubEnv(name, "parent-only-value");
+    const dump = join(worktree, "env.txt");
+
+    await runScript([["Bash", { command: `env > ${dump}` }]]);
+
+    const names = readFileSync(dump, "utf8")
+      .split("\n")
+      .map((line) => line.split("=")[0]);
+    expect(names).toContain("PATH");
+    for (const name of secrets) expect(names).not.toContain(name);
   }, 90_000);
 
   it("applies the same checks to a subagent's tool calls", async () => {

@@ -35,6 +35,19 @@ export const MODEL_PROVIDER_ENV_NAMES: readonly string[] = [
   ...["OLLAMA_HOST", "OLLAMA_API_KEY"],
 ];
 
+/**
+ * For Claude Code, whether spawned by the CLI adapter or by the Agent SDK. A
+ * subscription login lives under HOME/Keychain; these cover the env-based forms.
+ */
+export const CLAUDE_AUTH_ENV: EnvAllowlist = {
+  names: [
+    ...["CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY"],
+    ...["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS"],
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+  ],
+  prefixes: [],
+};
+
 /** Returns a new env holding only the toolchain variables and `auth`. */
 export function buildCliEnv(source: NodeJS.ProcessEnv, auth: EnvAllowlist): NodeJS.ProcessEnv {
   const names = new Set([...TOOLCHAIN_ENV.names, ...auth.names]);

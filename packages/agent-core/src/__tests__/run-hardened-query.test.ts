@@ -290,6 +290,25 @@ describe("runHardenedQuery", () => {
     expect(vi.mocked(query).mock.calls[0]![0].options?.hooks).toEqual({ PreToolUse: [guard] });
   });
 
+  // Without `env` the SDK hands its subprocess, and so Bash, all of process.env.
+  it("gives the SDK subprocess its auth but not the parent's other credentials", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "placeholder");
+    vi.stubEnv("CLAUDE_CODE_OAUTH_TOKEN", "placeholder");
+    vi.stubEnv("GITHUB_TOKEN", "placeholder");
+    vi.stubEnv("DATABASE_URL", "placeholder");
+    vi.mocked(query).mockReturnValue(createMockQueryStream([]) as ReturnType<typeof query>);
+
+    await runHardenedQuery(BASE_CONFIG);
+
+    const env = vi.mocked(query).mock.calls[0]![0].options?.env;
+    expect(env).toHaveProperty("ANTHROPIC_API_KEY");
+    expect(env).toHaveProperty("CLAUDE_CODE_OAUTH_TOKEN");
+    expect(env).toHaveProperty("PATH");
+    expect(env).not.toHaveProperty("GITHUB_TOKEN");
+    expect(env).not.toHaveProperty("DATABASE_URL");
+    vi.unstubAllEnvs();
+  });
+
   it("forwards outputFormat to query() options when provided", async () => {
     const mockResult = createMockResultMessage();
     vi.mocked(query).mockReturnValue(

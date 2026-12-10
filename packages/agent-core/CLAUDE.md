@@ -31,7 +31,7 @@ Gate implementation lives in `src/gates/` (individual gate modules) and `src/pha
 
 ## Tool Permissions
 
-Agents run in `permissionMode: "acceptEdits"`. The checks below are enforced by a `PreToolUse` hook (`createPreToolUseGuard`); `canUseTool` alone is not consulted for `allowedTools` entries. CLI adapters have none of these checks, only a reduced subprocess env (`src/adapters/cli-env.ts`).
+Agents run in `permissionMode: "acceptEdits"`. The checks below are enforced by a `PreToolUse` hook (`createPreToolUseGuard`); `canUseTool` alone is not consulted for `allowedTools` entries. CLI adapters have none of these checks. Both the SDK subprocess and the CLI adapters get an allowlisted env (`src/adapters/cli-env.ts`), so agent shell commands do not see `GH_TOKEN` or other parent credentials.
 
 **Blocked tools:** `WebSearch`, `WebFetch`, `AskUserQuestion`, `EnterPlanMode`, `EnterWorktree`
 

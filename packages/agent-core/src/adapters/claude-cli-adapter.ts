@@ -19,7 +19,7 @@ import {
   extractClaudeCliResultText,
   type CliUsage,
 } from "./cli-usage-parser.js";
-import type { EnvAllowlist } from "./cli-env.js";
+import { CLAUDE_AUTH_ENV, type EnvAllowlist } from "./cli-env.js";
 
 export class ClaudeCliAdapter extends CliAdapterBase {
   readonly name = "claude-cli";
@@ -28,15 +28,8 @@ export class ClaudeCliAdapter extends CliAdapterBase {
     return "Claude";
   }
 
-  /** Subscription login lives under HOME/Keychain; these cover the env-based forms. */
   protected override get authEnv(): EnvAllowlist {
-    return {
-      names: [
-        ...["CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY"],
-        ...["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS"],
-      ],
-      prefixes: [],
-    };
+    return CLAUDE_AUTH_ENV;
   }
 
   /**
