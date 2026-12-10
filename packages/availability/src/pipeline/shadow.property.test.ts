@@ -4,8 +4,11 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "../civil-date.js";
 import { localDateTimeOf, serviceDayInstant } from "../instant.js";
 import { validateConfig } from "../validate-config.js";
+import { resolveDay } from "../resolve-day.js";
 import {
+  containing,
   owningServiceDate,
+  seatingMinutes,
   type BookingChannel,
   type BookingRequest,
   type BookingSnapshot,
@@ -297,6 +300,17 @@ type Gap =
   | "party_limit_in_day_view"
   | "tables_before_window";
 
+/** Whether a guest's start is none of the instants the resolved service offers. */
+function isOffGrid(pipeline: PipelineResult, start: Date, snapshot: BookingSnapshot): boolean {
+  const { serviceDate, minute, venueServiceId } = pipeline;
+  const service = resolveDay(snapshot, serviceDate)
+    .services.filter((s) => s.venueServiceId === venueServiceId)
+    .find(containing(minute));
+  if (!service) return false;
+  const offered = serviceDayInstant(serviceDate, minute, snapshot.timezone);
+  return !seatingMinutes(service).includes(minute) || offered?.getTime() !== start.getTime();
+}
+
 function judgeGap(
   { legacy, pipeline }: ShadowMismatch,
   request: BookingRequest,
@@ -311,7 +325,9 @@ function judgeGap(
   }
   if (shut && code === "outside_service" && stoppedAt === 5) {
     // Off the grid for a guest, or the service is gone from the resolved day.
-    const gridFirst = request.channel === "online" || venueServiceId === undefined;
+    const gridFirst =
+      venueServiceId === undefined ||
+      (request.channel === "online" && isOffGrid(pipeline, request.start, snapshot));
     return gridFirst ? "grid_before_blocks" : null;
   }
   if (legacy.reason !== "outside_service") return null;

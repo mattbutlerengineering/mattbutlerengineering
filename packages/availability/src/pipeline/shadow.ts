@@ -66,6 +66,9 @@ export function pipelineDisagreement(
       // A soft limit asks staff for a reason and is a plain refusal for a guest (ADR-039).
       if (result.outcome !== (channel === "phone" ? "needs_override" : "unavailable"))
         return `outcome: judge soft, pipeline ${result.outcome}`;
+      // The refusal must be the soft limit itself, not a hard stop that came after it.
+      if (result.code && !(result.softLimits as readonly ReasonCode[]).includes(result.code))
+        return `code: judge soft, pipeline ${result.code}`;
       return sameSet(legacy.limits, result.softLimits)
         ? null
         : `limits: judge ${legacy.limits.join("+")}, pipeline ${result.softLimits.join("+")}`;

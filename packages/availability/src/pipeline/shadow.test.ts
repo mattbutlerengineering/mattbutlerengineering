@@ -107,6 +107,16 @@ describe("pipelineDisagreement", () => {
     expect(pipelineDisagreement(soft, asking, "online")).toMatch(/outcome/);
   });
 
+  it("reports a hard stop behind a guest soft limit, even with the same soft limits", () => {
+    const soft: Verdict = { kind: "soft", limits: ["party_size"] };
+    for (const code of ["no_table", "blocked", "outside_service", "members_only"] as const) {
+      const stopped = result({ outcome: "unavailable", code, softLimits: ["party_size"] });
+      expect(pipelineDisagreement(soft, stopped, "online")).toBe(
+        `code: judge soft, pipeline ${code}`
+      );
+    }
+  });
+
   it("reports an outcome mismatch and a soft-limit mismatch", () => {
     expect(
       pipelineDisagreement(
