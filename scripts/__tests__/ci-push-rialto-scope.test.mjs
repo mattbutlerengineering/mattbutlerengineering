@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
+import { REPOSITORY, UNPROVEN_GATES, stubGate } from "./fixtures/gh-gate-stub.mjs";
 
 const CI = loadWorkflow("ci.yml");
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
@@ -36,7 +37,7 @@ const FILTER_STEP = getStep(getJob(CI, "prepare"), "Check for code changes");
  */
 
 /** Run the real filter step under bash in a throwaway git repo. */
-function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "" }) {
+function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "", ...gate }) {
   const sandbox = mkdtempSync(join(tmpdir(), "ci-push-rialto-"));
   const git = (...args) => execFileSync("git", args, { cwd: sandbox, encoding: "utf8" });
   git("init", "--quiet", "--initial-branch=main");
@@ -63,11 +64,13 @@ function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "" }) {
   const stepPath = join(sandbox, "step.sh");
   writeFileSync(stepPath, FILTER_STEP.run);
   const resolvedBefore = before === "HEAD~1" ? baseSha : before;
+  const gh = stubGate(sandbox, gate);
   const result = spawnSync("bash", ["-e", stepPath], {
     cwd: sandbox,
     encoding: "utf8",
     env: {
       ...process.env,
+      ...gh.env,
       EVENT_NAME: event,
       BASE_REF: baseRef,
       PUSH_BEFORE: resolvedBefore,
@@ -80,7 +83,14 @@ function runFilter({ files, event = "push", before = "HEAD~1", baseRef = "" }) {
       .filter(Boolean)
       .map((line) => line.split("=", 2))
   );
-  return { outputs, status: result.status, stderr: result.stderr, stdout: result.stdout };
+  return {
+    outputs,
+    status: result.status,
+    stderr: result.stderr,
+    stdout: result.stdout,
+    baseSha,
+    ghCalls: gh.calls(),
+  };
 }
 
 describe("ci.yml scopes the rialto Storybook suite on a push to main", () => {
@@ -125,6 +135,50 @@ describe("ci.yml scopes the rialto Storybook suite on a push to main", () => {
     expect(outputs.has_code).toBe("true");
     expect(outputs.has_container_changes).toBe("true");
     expect(outputs.has_backend).toBe("true");
+  });
+});
+
+// A push that skips the suite still publishes a green `CI Gate`. Over a commit
+// whose suite failed, that reads as recovery (#11729).
+describe("the suite is skipped on a push only on top of a green CI Gate", () => {
+  const appPush = (options) => runFilter({ files: ["apps/hospitality/src/page.tsx"], ...options });
+
+  for (const [label, options] of UNPROVEN_GATES) {
+    it(`runs the suite when ${label}`, () => {
+      const { outputs, status } = appPush(options);
+      expect(status).toBe(0);
+      expect(outputs.has_rialto).toBe("true");
+    });
+  }
+
+  it("skips it when the before-SHA's latest CI Gate check runs are green", () => {
+    const { outputs, baseSha, ghCalls } = appPush();
+    expect(outputs.has_rialto).toBe("false");
+    expect(ghCalls).toHaveLength(1);
+    expect(ghCalls[0]).toContain(
+      `api repos/${REPOSITORY}/commits/${baseSha}/check-runs?check_name=CI%20Gate&filter=latest`
+    );
+  });
+
+  it("does not look up a gate when the diff alone runs the suite", () => {
+    const { ghCalls } = runFilter({ files: ["packages/rialto/src/Button.tsx"] });
+    expect(ghCalls).toEqual([]);
+  });
+
+  it("does not look up a gate on a pull request", () => {
+    const { ghCalls } = appPush({ event: "pull_request", baseRef: "main" });
+    expect(ghCalls).toEqual([]);
+  });
+
+  it("leaves has_code true on a docs-only push", () => {
+    // main's backstop for the tests that read markdown stays in place.
+    const { outputs } = runFilter({ files: ["docs/guide.md"] });
+    expect(outputs.has_code).toBe("true");
+  });
+
+  it("gives prepare the token and only the added checks: read permission", () => {
+    expect(FILTER_STEP.env.GH_TOKEN).toBe("${{ github.token }}");
+    expect(getJob(CI, "prepare").permissions).toEqual({ contents: "read", checks: "read" });
   });
 });
 
