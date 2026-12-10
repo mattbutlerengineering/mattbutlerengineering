@@ -6,7 +6,7 @@ import { GuestDrawer } from "./GuestDrawer.js";
 
 const auth = { isAuthenticated: true, accessToken: "tok" };
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => auth }));
-vi.mock("@mbe/sentry/react", () => ({ reportHandledError: vi.fn() }));
+vi.mock("@mbe/sentry/react", () => ({ reportHandledError: vi.fn(), reportApiError: vi.fn() }));
 
 const streamNDJSON = vi.fn<(request: ChatStreamRequest) => AsyncIterable<unknown>>();
 vi.mock("@mbe/api-client/streaming", () => ({

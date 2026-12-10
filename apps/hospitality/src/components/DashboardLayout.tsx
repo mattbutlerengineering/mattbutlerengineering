@@ -26,6 +26,7 @@ import {
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
+import { useChatFeedback } from "../hooks/useChatFeedback.js";
 import { FloorPlanProposalProvider, useFloorPlanProposal } from "../hooks/useFloorPlanProposal.js";
 import { getSessionLapseCopy } from "../constants/session-lapse-copy.js";
 import { useCommandPalette } from "../hooks/use-command-palette.js";
@@ -146,6 +147,7 @@ function DashboardLayoutInner() {
   const describeChatTool = useDescribeChatTool();
   const chatStorageKey = useChatStorageKey();
   const chatStream = useRefreshingChatStream();
+  const sendChatFeedback = useChatFeedback();
   useSSESync();
   useArrivalAlerts();
 
@@ -550,6 +552,7 @@ function DashboardLayoutInner() {
                 suggestions={chatSuggestions}
                 describeAction={describeChatAction}
                 describeTool={describeChatTool}
+                onFeedback={sendChatFeedback}
                 resourceIcon={chatResourceIcon}
               />
             </div>

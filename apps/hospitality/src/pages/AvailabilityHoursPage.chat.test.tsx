@@ -6,7 +6,7 @@ import type { AvailabilityConfig, AvailabilityConfigState } from "@mbe/types";
 
 const auth = { isAuthenticated: true, accessToken: "tok", user: { id: "auth0|me" } };
 vi.mock("@mbe/auth/react", () => ({ useAuth: () => auth }));
-vi.mock("@mbe/sentry/react", () => ({ reportHandledError: vi.fn() }));
+vi.mock("@mbe/sentry/react", () => ({ reportHandledError: vi.fn(), reportApiError: vi.fn() }));
 const streamNDJSON = vi.hoisted(() => vi.fn());
 vi.mock("@mbe/api-client/streaming", () => ({
   streamNDJSON: (request: unknown) => streamNDJSON(request),

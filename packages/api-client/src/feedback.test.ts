@@ -37,6 +37,18 @@ describe("FeedbackClient", () => {
     expect(result).toEqual({ accepted: true });
   });
 
+  it("rateChatReply posts the vote and accepts an empty 204", async () => {
+    mockFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const vote = { traceId: "0af7651916cd43dd8448eb211c80319c", rating: "down" } as const;
+
+    await expect(makeClient().rateChatReply(vote)).resolves.toBeUndefined();
+
+    const [url, init] = mockFetch.mock.calls[0]!;
+    expect(url).toBe("http://api.test/api/gen/feedback");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(init?.body as string)).toEqual(vote);
+  });
+
   it("submit surfaces the problem detail of a failure", async () => {
     mockFetch.mockResolvedValueOnce(
       jsonResponse(

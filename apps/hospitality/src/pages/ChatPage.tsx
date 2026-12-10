@@ -13,6 +13,7 @@ import {
 import { useChatStorageKey } from "../hooks/useChatStorageKey.js";
 import { useDescribeChatTool } from "../constants/chatToolLabel.js";
 import { useRefreshingChatStream } from "../hooks/useRefreshingChatStream.js";
+import { useChatFeedback } from "../hooks/useChatFeedback.js";
 import { chatResourceIcon } from "../resource-identity/chat-resource-icon.js";
 import { LoadingPage } from "./LoadingPage.js";
 import styles from "./ChatPage.module.css";
@@ -31,6 +32,7 @@ export function ChatPage() {
   const describeTool = useDescribeChatTool();
   const storageKey = useChatStorageKey();
   const chatStream = useRefreshingChatStream();
+  const sendFeedback = useChatFeedback();
 
   const getAccessToken = useCallback(() => accessToken, [accessToken]);
 
@@ -55,6 +57,7 @@ export function ChatPage() {
           describeAction={describeAction}
           resourceIcon={chatResourceIcon}
           describeTool={describeTool}
+          onFeedback={sendFeedback}
         />
       ) : (
         <LoadingPage />

@@ -1,5 +1,10 @@
 /// <reference types="@fastify/rate-limit" />
-import type { FastifyPluginAsync, FastifyRequest, preHandlerAsyncHookHandler } from "fastify";
+import type {
+  FastifyPluginAsync,
+  FastifyReply,
+  FastifyRequest,
+  preHandlerAsyncHookHandler,
+} from "fastify";
 import { requireAuth } from "@mbe/auth/fastify";
 import { createProblemDetails } from "@mbe/types";
 import {
@@ -9,6 +14,11 @@ import {
   sendFeedbackToSentry,
   type FeedbackReport,
 } from "../services/feedback-issue.js";
+import {
+  chatFeedbackSchema,
+  isChatFeedback,
+  writeUserFeedbackScore,
+} from "../services/chat-feedback.js";
 
 /**
  * Mounted under the gen prefix because that prefix already routes to agent-api
@@ -18,6 +28,8 @@ import {
 const API_PREFIX = "/api";
 const FEEDBACK_PATH = `${API_PREFIX}/gen/feedback`;
 const FEEDBACK_RATE_LIMIT = { max: 5, timeWindow: "1 hour" } as const;
+// Votes on chat answers are one click each, and a long shift has many answers.
+const CHAT_FEEDBACK_RATE_LIMIT = { max: 60, timeWindow: "1 hour" } as const;
 const UNAVAILABLE_DETAIL = "Feedback is not available right now.";
 
 export interface FeedbackRouteOptions {
@@ -36,14 +48,18 @@ export const feedbackRoutes: FastifyPluginAsync<FeedbackRouteOptions> = async (
 
   // Per-user cap by hand after requireAuth: a route-level config.rateLimit would
   // run before request.user exists and key on the IP (gotchas-fastify.md).
-  const userLimiter = fastify.createRateLimit({
-    max: FEEDBACK_RATE_LIMIT.max,
-    timeWindow: FEEDBACK_RATE_LIMIT.timeWindow,
-    keyGenerator: (request: FastifyRequest) => request.user?.id ?? request.ip,
-  });
+  // Each limiter keeps its own count, so votes never use up the app feedback cap.
+  const perUser = (cap: { readonly max: number; readonly timeWindow: string }) =>
+    fastify.createRateLimit({
+      ...cap,
+      keyGenerator: (request: FastifyRequest) => request.user?.id ?? request.ip,
+    });
+  const userLimiter = perUser(FEEDBACK_RATE_LIMIT);
+  const voteLimiter = perUser(CHAT_FEEDBACK_RATE_LIMIT);
 
   const enforceUserLimit: preHandlerAsyncHookHandler = async (request, reply) => {
-    const limit = await userLimiter(request);
+    const limiter = isChatFeedback(request.body) ? voteLimiter : userLimiter;
+    const limit = await limiter(request);
     if (limit.isAllowed || !limit.isExceeded) return;
 
     reply.header("Retry-After", limit.ttlInSeconds);
@@ -58,6 +74,22 @@ export const feedbackRoutes: FastifyPluginAsync<FeedbackRouteOptions> = async (
       );
   };
 
+  const handleVote = async (request: FastifyRequest, reply: FastifyReply) => {
+    const parsed = chatFeedbackSchema.safeParse(request.body);
+    if (!parsed.success) {
+      const detail = parsed.error.issues.map((issue) => issue.message).join(" ");
+      return reply.code(400).send(createProblemDetails(400, "Bad Request", detail));
+    }
+    try {
+      await writeUserFeedbackScore(parsed.data);
+      return reply.code(204).send();
+    } catch (err) {
+      request.log.warn({ err }, "chat feedback score failed");
+      const detail = "We couldn't save your rating. Please try again.";
+      return reply.code(502).send(createProblemDetails(502, "Bad Gateway", detail));
+    }
+  };
+
   fastify.get(`${FEEDBACK_PATH}/status`, { preHandler: [requireAuth] }, async () => ({
     success: true,
     data: { available: isConfigured() },
@@ -68,6 +100,9 @@ export const feedbackRoutes: FastifyPluginAsync<FeedbackRouteOptions> = async (
     FEEDBACK_PATH,
     { preHandler: [requireAuth, enforceUserLimit] },
     async (request, reply) => {
+      // A vote on a chat answer goes to Langfuse, whether or not Sentry is set up.
+      if (isChatFeedback(request.body)) return handleVote(request, reply);
+
       if (!isConfigured()) {
         return reply
           .code(503)

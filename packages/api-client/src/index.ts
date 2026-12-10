@@ -51,6 +51,7 @@ export {
   type FeedbackContext,
   type SubmitFeedbackRequest,
   type SubmittedFeedback,
+  type ChatReplyRating,
 } from "./feedback.js";
 export type { SystemHealth, ServiceHealth } from "./health.js";
 export { HealthClient } from "./health.js";
