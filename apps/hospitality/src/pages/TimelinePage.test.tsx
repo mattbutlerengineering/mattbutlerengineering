@@ -2416,6 +2416,7 @@ describe("TimelinePage", () => {
 
     const desktopMatchMedia = vi.mocked(window.matchMedia).getMockImplementation();
     afterEach(() => {
+      vi.useRealTimers();
       if (desktopMatchMedia) vi.mocked(window.matchMedia).mockImplementation(desktopMatchMedia);
     });
 
@@ -2466,15 +2467,20 @@ describe("TimelinePage", () => {
       await waitFor(() => screen.getByTestId("drawer"));
       const walkIn = screen.getByRole("button", { name: "Walk-in" });
       fireEvent.click(walkIn);
+      // Hold every frame from here: real ones can fire between the Drawer's restore and the page's
+      // re-assertion, so what an assertion sees would depend on machine load (#11360, #11715).
+      vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+      const drawerRestore = vi.spyOn(resBlock, "focus");
       await seatNow();
       expect(screen.queryByTestId("drawer")).toBeNull();
-      // This page's own restore wins immediately (it runs synchronously in the same commit as the
-      // Drawer closing) — the bug only shows up a frame later, when the Drawer's own restore fires.
-      expect(document.activeElement).toBe(walkIn);
-      // The Drawer's restore and `SETTLE_AFTER_RESTORE`'s re-assertion each ride their own
-      // requestAnimationFrame; how many real frames that takes varies under CI load (#11360), so
-      // wait for the outcome instead of flushing a fixed frame count.
+      // The page's own restore has landed, and the Drawer's is still waiting for its frame.
       await waitFor(() => expect(document.activeElement).toBe(walkIn));
+      expect(drawerRestore).not.toHaveBeenCalled();
+      act(() => {
+        vi.runAllTimers();
+      });
+      expect(drawerRestore).toHaveBeenCalled();
+      expect(document.activeElement).toBe(walkIn);
     });
   });
 
