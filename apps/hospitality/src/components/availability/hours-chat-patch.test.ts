@@ -73,6 +73,28 @@ describe("applyHoursServicePatch", () => {
     expect(out.draft.services).toHaveLength(3);
   });
 
+  // A new schedule opens on one blank service: appending beside it would leave a nameless,
+  // timeless row that the form's Save then refuses.
+  it("names the blank service a new schedule opens on, instead of adding one beside it", () => {
+    const blank: QuickSetupDraft = { services: [emptyService("s0")], days: [] };
+    const out = applyHoursServicePatch(
+      blank,
+      { service: "Dinner", opens: "17:00", closes: "23:00", days: "fri,sat" },
+      ctx
+    );
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.draft.services).toHaveLength(1);
+    expect(out.draft.services[0]).toMatchObject({ id: "s0", name: "Dinner", opens: "17:00" });
+    expect(out.draft.days).toEqual([5, 6]);
+  });
+
+  it("adds beside an unnamed service that already has times", () => {
+    const timed: QuickSetupDraft = { services: [service("s0", "")], days: WEEKDAYS };
+    const out = applyHoursServicePatch(timed, { service: "Brunch" }, ctx);
+    expect(out.ok && out.draft.services).toHaveLength(2);
+  });
+
   it("gives a NEW service its own days and leaves an existing one on the shared days", () => {
     const out = applyHoursServicePatch(
       ONE,

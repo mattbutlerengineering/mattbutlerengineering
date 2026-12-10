@@ -138,6 +138,47 @@ describe("hours chat adapter", () => {
     expect(setEndsOn).toHaveBeenCalledWith("2027-08-31");
   });
 
+  // A new schedule shows no days until Starting is set, its services' own included. A days patch
+  // lands on the draft as Starting would show it, so a service it does not name keeps its days.
+  it.each([
+    ["with the start", { startsOn: "2027-06-01" }, [0, 1, 2, 3, 4, 5, 6]],
+    ["before the start", {}, []],
+  ])("keeps another service's own days on a days patch %s", (_when, start, shared) => {
+    const brunch = {
+      ...DRAFT.services[0]!,
+      id: "s0",
+      name: "Brunch",
+      opens: "10:00",
+      lastSeating: "13:30",
+      closes: "14:00",
+    };
+    const onChange = vi.fn();
+    const { adapter } = setup({
+      draft: { services: [brunch, DRAFT.services[0]!], days: [] },
+      onChange,
+      schedule: {
+        name: "",
+        startsOn: null,
+        endsOn: null,
+        datesEditable: true,
+        draftOnceStarted: {
+          services: [{ ...brunch, days: [6, 0] }, DRAFT.services[0]!],
+          days: [0, 1, 2, 3, 4, 5, 6],
+        },
+        setName: vi.fn(),
+        setStartsOn: vi.fn(),
+        setEndsOn: vi.fn(),
+      },
+    });
+    adapter.commit({ service: "Dinner", days: "fri,sat", ...start });
+    const next = onChange.mock.calls[0]![0] as QuickSetupDraft;
+    expect(next.days).toEqual(shared);
+    expect(next.services.map((s) => s.days)).toEqual([
+      [6, 0],
+      [5, 6],
+    ]);
+  });
+
   it("does not touch the week when the patch carries only schedule fields", () => {
     const { adapter, onChange, setName } = setup();
     adapter.commit({ name: "Summer 27" });
