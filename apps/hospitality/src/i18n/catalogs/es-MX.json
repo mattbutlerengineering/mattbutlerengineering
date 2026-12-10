@@ -687,6 +687,7 @@
       "minCoversMin": "Los comensales mínimos deben ser al menos 1.",
       "minCoversExceedsMax": "Los comensales mínimos no pueden superar a los máximos.",
       "maxCoversMin": "Los comensales máximos deben ser al menos 1.",
+      "maxCoversExceedsMin": "Los comensales máximos no pueden ser menores que los mínimos.",
       "saveTable": "Guardar mesa",
       "saveTableFailed": "No se pudo guardar la mesa."
     },
