@@ -65,7 +65,7 @@ Agents cannot create or modify ADRs autonomously — ADR authorship requires hum
 | PR text         | Descriptions, review comments, check status   | `gh` CLI and GitHub MCP server                      |
 | CI logs         | GitHub Actions workflow output                | `gh run view`                                       |
 | Public docs     | Cloudflare Pages sites, npm registry metadata | Web fetch to allowlisted domains                    |
-| Langfuse traces | Session metrics, prompt templates             | Langfuse MCP server (read-only)                     |
+| Langfuse traces | Session metrics, chat turn scores             | Langfuse public API (read-only keys)                |
 
 ### What AI agents CANNOT access
 

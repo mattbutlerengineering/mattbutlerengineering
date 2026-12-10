@@ -7,10 +7,10 @@ import {
   failureLog,
   notExecuted,
   readFailure,
-  saveUnsure,
   writeFailure,
   type ApiClient,
 } from "./gen-tool-support.js";
+import { runWrite } from "./gen-write-outcome.js";
 
 /**
  * Chat tools for the guest directory (#7927): add a guest, update tags, dietary
@@ -39,8 +39,6 @@ function shown(guest: Guest) {
     dietaryRestrictions: guest.dietaryRestrictions ?? [],
   };
 }
-
-const GUEST_SAVE_UNSURE = saveUnsure("search_guests");
 
 /**
  * A win-back with no answer may or may not have gone out. The server claims a send before it
@@ -175,62 +173,68 @@ export function createGuestTools(
         .refine((input) => Boolean(input.phone || input.email), {
           message: "A phone number or an email is required to add a guest",
         }),
-      execute: async ({ name, phone, email, dietaryRestrictions }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId }, "add_guest tool called");
-        try {
-          const saved = await api.guests.findOrCreate({
-            venueId,
-            name,
-            ...(phone ? { phone } : {}),
-            ...(email ? { email } : {}),
-            ...(dietaryRestrictions ? { dietaryRestrictions } : {}),
-          });
-          return { saved: true, guest: shown(saved) };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId }, "add_guest failed");
-          // The write is the tool's first call, so any failure may have saved.
-          return writeFailure(err, { action: "add the guest", unsure: GUEST_SAVE_UNSURE });
-        }
-      },
+      execute: async ({ name, phone, email, dietaryRestrictions }) =>
+        runWrite(
+          {
+            action: "add the guest",
+            onError: (err) => log.error({ ...failureLog(err), venueId }, "add_guest failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId }, "add_guest tool called");
+            // The write is the tool's first call, so any failure may have saved.
+            steps.sending("search_guests");
+            const saved = await api.guests.findOrCreate({
+              venueId,
+              name,
+              ...(phone ? { phone } : {}),
+              ...(email ? { email } : {}),
+              ...(dietaryRestrictions ? { dietaryRestrictions } : {}),
+            });
+            return { saved: true, guest: shown(saved) };
+          }
+        ),
     }),
 
     update_guest: tool({
       description:
         "Update a guest's profile: correct their name, phone or email, add or remove tags, or replace their dietary restrictions. Requires confirmation.",
       inputSchema: UpdateGuestInputSchema,
-      execute: async (input) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId }, "update_guest tool called");
-        let unsure: string | undefined;
-        try {
-          const found = await findGuest(api, venueId, input.guest, input.contact);
-          if ("error" in found) return notExecuted(found);
-          const current = found.guest.tags ?? [];
-          const tagsChange = input.addTags || input.removeTags;
-          const tags = tagsChange
-            ? [
-                ...current.filter((tag) => !(input.removeTags ?? []).some((r) => sameText(r, tag))),
-                ...(input.addTags ?? []).filter((tag) => !current.some((c) => sameText(c, tag))),
-              ]
-            : undefined;
-          unsure = GUEST_SAVE_UNSURE;
-          const updated = await api.guests.update(found.guest.id, {
-            ...(input.name ? { name: input.name } : {}),
-            ...(input.phone ? { phone: input.phone } : {}),
-            ...(input.email ? { email: input.email } : {}),
-            ...(tags ? { tags } : {}),
-            ...(input.dietaryRestrictions
-              ? { dietaryRestrictions: input.dietaryRestrictions }
-              : {}),
-            ...(input.notes ? { notes: input.notes } : {}),
-          });
-          return { updated: true, guest: shown(updated) };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId }, "update_guest failed");
-          return writeFailure(err, { action: "update the guest", unsure });
-        }
-      },
+      execute: async (input) =>
+        runWrite(
+          {
+            action: "update the guest",
+            onError: (err) => log.error({ ...failureLog(err), venueId }, "update_guest failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId }, "update_guest tool called");
+            const found = await findGuest(api, venueId, input.guest, input.contact);
+            if ("error" in found) return found;
+            const current = found.guest.tags ?? [];
+            const tagsChange = input.addTags || input.removeTags;
+            const tags = tagsChange
+              ? [
+                  ...current.filter(
+                    (tag) => !(input.removeTags ?? []).some((r) => sameText(r, tag))
+                  ),
+                  ...(input.addTags ?? []).filter((tag) => !current.some((c) => sameText(c, tag))),
+                ]
+              : undefined;
+            steps.sending("search_guests");
+            const updated = await api.guests.update(found.guest.id, {
+              ...(input.name ? { name: input.name } : {}),
+              ...(input.phone ? { phone: input.phone } : {}),
+              ...(input.email ? { email: input.email } : {}),
+              ...(tags ? { tags } : {}),
+              ...(input.dietaryRestrictions
+                ? { dietaryRestrictions: input.dietaryRestrictions }
+                : {}),
+              ...(input.notes ? { notes: input.notes } : {}),
+            });
+            return { updated: true, guest: shown(updated) };
+          }
+        ),
     }),
 
     add_guest_note: tool({
@@ -240,21 +244,22 @@ export function createGuestTools(
         ...GuestRefSchema,
         text: z.string().min(1).max(1000).describe("The note"),
       }),
-      execute: async ({ guest, contact, text }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId }, "add_guest_note tool called");
-        let unsure: string | undefined;
-        try {
-          const found = await findGuest(api, venueId, guest, contact);
-          if ("error" in found) return notExecuted(found);
-          unsure = GUEST_SAVE_UNSURE;
-          await api.guests.addNote(found.guest.id, text);
-          return { noted: true, guest: found.guest.name };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId }, "add_guest_note failed");
-          return writeFailure(err, { action: "add the note", unsure });
-        }
-      },
+      execute: async ({ guest, contact, text }) =>
+        runWrite(
+          {
+            action: "add the note",
+            onError: (err) => log.error({ ...failureLog(err), venueId }, "add_guest_note failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId }, "add_guest_note tool called");
+            const found = await findGuest(api, venueId, guest, contact);
+            if ("error" in found) return found;
+            steps.sending("search_guests");
+            await api.guests.addNote(found.guest.id, text);
+            return { noted: true, guest: found.guest.name };
+          }
+        ),
     }),
 
     send_win_back: tool({
@@ -264,39 +269,46 @@ export function createGuestTools(
         guest: z.string().min(1).describe("The lapsing guest's name, as listed"),
       }),
       execute: async ({ guest }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId }, "send_win_back tool called");
-        let unsure: string | undefined;
-        try {
-          const lapsing = await api.guests.getLapsing(venueId);
-          const matches = lapsing.filter((g) => sameText(g.name, guest));
-          if (matches.length !== 1) {
-            return notExecuted({
-              error:
-                matches.length === 0
-                  ? `${guest} isn't on the lapsing guest list, so no win-back was sent.`
-                  : `More than one lapsing guest is called ${guest}. Send it from the Dashboard instead.`,
-            });
+        const action = "send the win-back message";
+        // The listed name, once there is one: the unsure wording names the guest.
+        let recipient = guest;
+        return runWrite(
+          {
+            action,
+            onError: (err) => log.error({ ...failureLog(err), venueId }, "send_win_back failed"),
+            describeSent: (err) => writeFailure(err, { action, unsure: winBackUnsure(recipient) }),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId }, "send_win_back tool called");
+            const lapsing = await api.guests.getLapsing(venueId);
+            const matches = lapsing.filter((g) => sameText(g.name, guest));
+            if (matches.length !== 1) {
+              return {
+                error:
+                  matches.length === 0
+                    ? `${guest} isn't on the lapsing guest list, so no win-back was sent.`
+                    : `More than one lapsing guest is called ${guest}. Send it from the Dashboard instead.`,
+              };
+            }
+            if (recentWinBack(matches[0]!)) {
+              return {
+                error: `A win-back for ${matches[0]!.name} was already sent or attempted in the last week, so none was sent now.`,
+              };
+            }
+            recipient = matches[0]!.name;
+            steps.sending("list_lapsing_guests");
+            const { sent } = await api.guests.sendWinBack(matches[0]!.guestId);
+            // An unsent message is reported as an error so the chat never shows a saved card.
+            return sent
+              ? { sent: true, guest: recipient }
+              : notExecuted({
+                  sent: false,
+                  guest: recipient,
+                  error: `The message to ${recipient} wasn't sent, usually because of the guest's contact preferences. Say so.`,
+                });
           }
-          if (recentWinBack(matches[0]!)) {
-            return notExecuted({
-              error: `A win-back for ${matches[0]!.name} was already sent or attempted in the last week, so none was sent now.`,
-            });
-          }
-          unsure = winBackUnsure(matches[0]!.name);
-          const { sent } = await api.guests.sendWinBack(matches[0]!.guestId);
-          // An unsent message is reported as an error so the chat never shows a saved card for it.
-          return sent
-            ? { sent: true, guest: matches[0]!.name }
-            : notExecuted({
-                sent: false,
-                guest: matches[0]!.name,
-                error: `The message to ${matches[0]!.name} wasn't sent, usually because of the guest's contact preferences. Say so.`,
-              });
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId }, "send_win_back failed");
-          return writeFailure(err, { action: "send the win-back message", unsure });
-        }
+        );
       },
     }),
   };

@@ -34,14 +34,9 @@ All agent sessions are traced to [Langfuse Cloud](https://cloud.langfuse.com):
 - Failed agent issues — count of open `agent-failed` labeled issues
 - Agent regressions — count of `agent-regression` labeled PRs
 
-### Health Check Script
+### Bad chat turns
 
-```bash
-./scripts/acmm/ai-health-check.sh          # Human-readable report
-./scripts/acmm/ai-health-check.sh --json   # Machine-readable for automation
-```
-
-The script works without Langfuse credentials by computing metrics from GitHub data.
+`/langfuse-triage` files issues for chat turns scored `tool-error` or thumbs-down in Langfuse, deduped by trace id.
 
 ## Alerting
 
@@ -71,7 +66,7 @@ The script works without Langfuse credentials by computing metrics from GitHub d
 
 ### Cost is spiking
 
-1. Run `./scripts/acmm/ai-health-check.sh` for current PR volume
+1. Run `/progress-tracker` for current PR volume
 2. Check Langfuse for sessions with high `cost_usd` scores
 3. Verify model tiering — are Opus sessions running where Sonnet would suffice?
 4. Check scheduled trigger frequency — `mbe-issue-worker` runs every 2h
@@ -90,7 +85,7 @@ Agent Session
      ↓
 Langfuse Trace ─── Scores (success, cost, turns, stuck)
      ↓
-ai-health-check.sh ─── GitHub API (PRs, issues, CI runs)
+/progress-tracker ─── GitHub API (PRs, issues, CI runs)
      ↓
 /progress-tracker ─── Aggregated dashboard
      ↓

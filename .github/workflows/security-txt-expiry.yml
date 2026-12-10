@@ -1,0 +1,31 @@
+name: security.txt Expiry
+
+on:
+  schedule:
+    # Weekly, Wednesday 07:23 UTC. Warns 30 days before security.txt `Expires` (#11333).
+    - cron: "23 7 * * 3"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: Check security.txt Expires
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
+
+      - uses: ./.github/actions/setup-workspace
+
+      - name: Build gh-client
+        # The script imports @mbe/gh-client, which resolves to dist/ under Node.
+        run: pnpm build --filter @mbe/gh-client
+
+      - name: Check Expires
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/security-txt-expiry.mjs

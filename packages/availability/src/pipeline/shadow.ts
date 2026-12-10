@@ -48,7 +48,11 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 /** Why the pipeline's answer differs from `judge`'s, or null when they agree. */
-export function pipelineDisagreement(legacy: Verdict, result: PipelineResult): string | null {
+export function pipelineDisagreement(
+  legacy: Verdict,
+  result: PipelineResult,
+  channel: BookingChannel
+): string | null {
   switch (legacy.kind) {
     case "ok":
       return result.outcome === "available" && result.softLimits.length === 0
@@ -59,8 +63,12 @@ export function pipelineDisagreement(legacy: Verdict, result: PipelineResult): s
         ? null
         : `outcome: judge ok_with_override, pipeline ${result.outcome}`;
     case "soft":
-      if (result.outcome !== "needs_override")
+      // A soft limit asks staff for a reason and is a plain refusal for a guest (ADR-039).
+      if (result.outcome !== (channel === "phone" ? "needs_override" : "unavailable"))
         return `outcome: judge soft, pipeline ${result.outcome}`;
+      // The refusal must be the soft limit itself, not a hard stop that came after it.
+      if (result.code && !(result.softLimits as readonly ReasonCode[]).includes(result.code))
+        return `code: judge soft, pipeline ${result.code}`;
       return sameSet(legacy.limits, result.softLimits)
         ? null
         : `limits: judge ${legacy.limits.join("+")}, pipeline ${result.softLimits.join("+")}`;
@@ -98,7 +106,7 @@ export function shadowJudge(
   onCompared?.();
   try {
     const pipeline = run(snapshot, request, now, facts);
-    const reason = pipelineDisagreement(legacy, pipeline);
+    const reason = pipelineDisagreement(legacy, pipeline, request.channel);
     if (reason) onMismatch({ legacy, pipeline, reason });
   } catch (error) {
     onMismatch({

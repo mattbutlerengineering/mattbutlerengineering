@@ -106,6 +106,14 @@ function shapeErrors(fields: Record<string, string>, ctx: HoursPatchContext): Er
   return errors;
 }
 
+/** Nothing entered yet: the one service a new schedule opens on. */
+const isBlank = (s: ServiceDraft) =>
+  s.name.trim() === "" &&
+  s.opens === null &&
+  s.lastSeating === null &&
+  s.closes === null &&
+  s.blocks.length === 0;
+
 /** The service the patch is for, and whether it is new; an error when it cannot be told. */
 function targetOf(
   current: QuickSetupDraft,
@@ -115,8 +123,11 @@ function targetOf(
   const named = fields.service?.trim();
   if (named) {
     const found = current.services.find((s) => sameName(s.name, named));
-    return found
-      ? { service: found, isNew: false }
+    if (found) return { service: found, isNew: false };
+    // A lone blank service takes the name: beside it, it would stay unfinished and block Save.
+    const [only, ...others] = current.services;
+    return only && others.length === 0 && isBlank(only)
+      ? { service: { ...only, name: named }, isNew: false }
       : { service: { ...emptyService(ctx.newId()), name: named }, isNew: true };
   }
   if (current.services.length === 1) return { service: current.services[0]!, isNew: false };

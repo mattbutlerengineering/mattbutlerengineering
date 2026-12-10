@@ -832,6 +832,18 @@
     "requestSha256": "cbd4bcbcd7566f68e28e3f58e4f09f3c7da54033eb5c9a789511d7955d5d06b6",
     "responseSha256": "ccecb5cd6c4e3b13178b7a109072b67257bbc1f1bcab26ac62c533a1a8be6671"
   },
+  "publicAvailabilityEndpoints.list": {
+    "method": "GET",
+    "url": "/public/v1/venues/:slug/availability",
+    "request": {
+      "params": ["slug"],
+      "querystring": ["date", "partySize", "time"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "cff7c55142fdfdb81eabd489ac07c48f4f5ff0d184263f8124ad80c0c62a35ed",
+    "responseSha256": "95570b539418f66cb6158e974617298edcabc7b9bbcc722e5e936324509c4974"
+  },
   "briefingEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/briefing",

@@ -133,9 +133,10 @@ under section 4, with what you learned in the issue body.
 1. Dispatch the `reviewer` subagent (Agent tool, `subagent_type: reviewer`)
    with the diff, the finding, its evidence and the gate output.
 2. Post one PR comment whose first line is exactly
-   `reviewer-verdict: <pass|flag> (score <N>, threshold 7)`, with the findings
+   `reviewer-verdict: <pass|flag> (score <N>, threshold 7) at <head SHA>`, with the findings
    below it. The queueEfficiency sensor counts a PR as reviewed only from this
-   line.
+   line, and `merge-guard.mjs` rejects a pass line that names any SHA other
+   than the head (#11661).
 3. On a flag or a score below 7, fix what it found, re-run the gates and
    review once more. Before you push that fix, follow "Before every later
    push" below. If it is still flagged, label the PR `needs-review` and move

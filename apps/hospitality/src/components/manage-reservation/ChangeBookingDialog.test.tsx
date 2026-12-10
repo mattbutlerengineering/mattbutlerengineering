@@ -1,20 +1,26 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import type { ManagedReservation, ManagedReservationVenue } from "@mbe/api-client";
 import { ChangeBookingDialog } from "./ChangeBookingDialog.js";
 
-const mockGetSlots = vi.fn();
 const mockCreateForVenue = vi.fn();
 const mockReleaseForVenue = vi.fn();
 const mockGetSessionId = vi.fn();
 const mockModifyManaged = vi.fn();
+const mockGetPublicConfig = vi.fn();
+const mockGetClosedDates = vi.fn();
+const mockGetAvailability = vi.fn();
 
 vi.mock("@mbe/sentry/react", () => ({ reportApiError: vi.fn() }));
 vi.mock("../../hooks/usePublicApiClient.js", () => ({ usePublicApiClient: () => api }));
 
 const api = {
-  availability: { getTimeSlotsForVenue: mockGetSlots },
+  availability: {
+    getPublicAvailability: mockGetAvailability,
+    getClosedDates: mockGetClosedDates,
+  },
+  venues: { getPublicConfig: mockGetPublicConfig },
   holds: {
     createForVenue: mockCreateForVenue,
     releaseForVenue: mockReleaseForVenue,
@@ -74,11 +80,140 @@ async function pickSlot() {
 describe("ChangeBookingDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGetSlots.mockResolvedValue([slot]);
+    mockGetAvailability.mockResolvedValue({ data: [slot] });
     mockCreateForVenue.mockResolvedValue({ hold: { id: "h1" }, sessionId: "s1" });
     mockReleaseForVenue.mockResolvedValue(undefined);
     mockGetSessionId.mockReturnValue("s1");
     mockModifyManaged.mockResolvedValue({ ...reservation, partySize: 4 });
+    mockGetPublicConfig.mockRejectedValue(new Error("no config"));
+    mockGetClosedDates.mockResolvedValue([]);
+  });
+
+  describe("closure reason from the time listing (#11659)", () => {
+    // The closures feed is down, so only the listing knows 2099-06-17 is closed.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2099-06-01T12:00:00.000Z"));
+      mockGetClosedDates.mockRejectedValue(new Error("feed down"));
+      mockGetAvailability.mockResolvedValue({ data: [], closure: { message: "Private event" } });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const day = (iso: string) => document.querySelector(`[data-date="${iso}"]`) as HTMLElement;
+
+    async function listClosedDate() {
+      setup();
+      fireEvent.click(day("2099-06-17"));
+      fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
+      await screen.findByText("Private event");
+    }
+
+    it("shows the venue's closure message in the time picker", async () => {
+      await listClosedDate();
+      expect(screen.queryByText(/no available times/i)).toBeNull();
+      expect(mockGetAvailability).toHaveBeenCalledWith("oak", {
+        date: "2099-06-17",
+        partySize: 4,
+      });
+    });
+
+    it("marks the date closed in the dialog's calendar", async () => {
+      await listClosedDate();
+      fireEvent.click(screen.getByRole("button", { name: /see other dates/i }));
+
+      expect(day("2099-06-17").getAttribute("aria-disabled")).toBe("true");
+      expect(day("2099-06-17").getAttribute("aria-label")).toMatch(/Private event/);
+    });
+  });
+
+  it("shows the venue's pause notice from the listing, as the booking widget does", async () => {
+    mockGetAvailability.mockResolvedValue({
+      data: [],
+      bookingPaused: { message: "Online booking is paused tonight" },
+    });
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
+    expect(await screen.findByText("Online booking is paused tonight")).toBeDefined();
+  });
+
+  it("keeps the change-booking message when the time listing fails", async () => {
+    mockGetAvailability.mockRejectedValue(new Error("listing down"));
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/couldn.t load|could not load/i);
+  });
+
+  describe("bookable dates (#11643)", () => {
+    // Monday 2099-06-01; the 20-day window ends on 2099-06-21.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2099-06-01T12:00:00.000Z"));
+      mockGetPublicConfig.mockResolvedValue({
+        ianaTimezone: "UTC",
+        currencyCode: "USD",
+        settings: { maxAdvanceBooking: 20 },
+        operatingHours: { sunday: { open: "09:00", close: "17:00", closed: true } },
+        deposit: { amountCents: null },
+      });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const day = (iso: string) => document.querySelector(`[data-date="${iso}"]`) as HTMLElement;
+    const isDisabled = (iso: string) => day(iso).getAttribute("aria-disabled") === "true";
+    const closed = (date: string) => ({ date, closure: { message: "Private event" } });
+
+    it("disables a closed date and a date past the booking window", async () => {
+      mockGetClosedDates.mockResolvedValue([closed("2099-06-10")]);
+      setup();
+
+      await waitFor(() => expect(isDisabled("2099-06-10")).toBe(true));
+      await waitFor(() => expect(isDisabled("2099-06-22")).toBe(true));
+      expect(isDisabled("2099-06-21")).toBe(false);
+      expect(mockGetClosedDates).toHaveBeenCalledWith("oak", expect.anything());
+    });
+
+    it("keeps the reservation's current date selectable when closed or past the window", async () => {
+      mockGetClosedDates.mockResolvedValue([closed("2099-06-25"), closed("2099-06-26")]);
+      setup({ reservation: { ...reservation, date: "2099-06-25" } });
+
+      await waitFor(() => expect(isDisabled("2099-06-26")).toBe(true));
+      await waitFor(() => expect(isDisabled("2099-06-24")).toBe(true));
+      expect(isDisabled("2099-06-25")).toBe(false);
+      fireEvent.click(day("2099-06-17"));
+      fireEvent.click(day("2099-06-25"));
+      expect(day("2099-06-25").getAttribute("aria-selected")).toBe("true");
+    });
+
+    it("lets the guest page back from a current date months past the window, and return", async () => {
+      setup({ reservation: { ...reservation, date: "2099-09-15" } });
+      await waitFor(() => expect(isDisabled("2099-09-16")).toBe(true));
+
+      for (const _month of ["August", "July", "June"]) {
+        fireEvent.click(screen.getByRole("button", { name: /previous month/i }));
+      }
+      fireEvent.click(day("2099-06-17"));
+      expect(day("2099-06-17").getAttribute("aria-selected")).toBe("true");
+
+      for (const _month of ["July", "August", "September"]) {
+        fireEvent.click(screen.getByRole("button", { name: /next month/i }));
+      }
+      expect(isDisabled("2099-09-15")).toBe(false);
+    });
+
+    it("falls back to the weekly closed days when the closures feed fails", async () => {
+      mockGetClosedDates.mockRejectedValue(new Error("feed down"));
+      setup();
+
+      await waitFor(() => expect(isDisabled("2099-06-07")).toBe(true));
+      expect(isDisabled("2099-06-08")).toBe(false);
+    });
   });
 
   it("labels the dialog with a semantic heading", () => {
@@ -132,6 +267,33 @@ describe("ChangeBookingDialog", () => {
     );
   });
 
+  it("hides the time slots while a hold request is in flight, so a second tap can't race it", async () => {
+    let resolveHold!: (value: { hold: { id: string } }) => void;
+    mockCreateForVenue.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveHold = resolve;
+        })
+    );
+    mockGetAvailability.mockResolvedValue({
+      data: [slot, { time: "2099-06-17T21:00:00.000Z", available: true }],
+    });
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
+    const first = await screen.findByRole("option", { name: /8:00/ });
+    fireEvent.click(first);
+    await waitFor(() => expect(mockCreateForVenue).toHaveBeenCalledTimes(1));
+
+    // The first hold is still in flight: no slot — including the one just
+    // tapped — may be re-clicked, or a second hold could race the first and
+    // leave the reservation confirmed against the wrong time.
+    expect(screen.queryByRole("option")).toBeNull();
+
+    resolveHold({ hold: { id: "h1" } });
+    await screen.findByRole("button", { name: /confirm change/i });
+    expect(mockCreateForVenue).toHaveBeenCalledTimes(1);
+  });
+
   it("releases the hold when closed", async () => {
     const { onClose } = setup();
     await pickSlot();
@@ -143,10 +305,16 @@ describe("ChangeBookingDialog", () => {
   });
 
   it("groups the new times by venue service, as the booking widget does", async () => {
-    mockGetSlots.mockResolvedValue([
-      { time: "2099-06-16T19:00:00.000Z", available: true, service: { id: "s2", name: "Dinner" } },
-      { time: "2099-06-16T12:00:00.000Z", available: true, service: { id: "s1", name: "Lunch" } },
-    ]);
+    mockGetAvailability.mockResolvedValue({
+      data: [
+        {
+          time: "2099-06-16T19:00:00.000Z",
+          available: true,
+          service: { id: "s2", name: "Dinner" },
+        },
+        { time: "2099-06-16T12:00:00.000Z", available: true, service: { id: "s1", name: "Lunch" } },
+      ],
+    });
     setup();
     fireEvent.click(screen.getByRole("button", { name: /find available times/i }));
     await screen.findByRole("listbox", { name: "Available Lunch times" });

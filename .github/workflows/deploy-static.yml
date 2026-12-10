@@ -258,7 +258,7 @@ jobs:
           node scripts/verify-sentry-sourcemaps.mjs apps/marketing/dist
 
       - name: Deploy to Workers Static Assets
-        run: npx wrangler@3.114.17 deploy --config apps/marketing/wrangler.toml
+        run: npx wrangler@4.171.0 deploy --config apps/marketing/wrangler.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.MBE_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -352,7 +352,7 @@ jobs:
           node scripts/verify-sentry-sourcemaps.mjs apps/hospitality/dist
 
       - name: Deploy to Workers Static Assets
-        run: npx wrangler@3.114.17 deploy --config apps/hospitality/wrangler.toml
+        run: npx wrangler@4.171.0 deploy --config apps/hospitality/wrangler.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.MBE_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -432,7 +432,7 @@ jobs:
           node scripts/verify-sentry-sourcemaps.mjs apps/rialto-web/dist
 
       - name: Deploy to Workers Static Assets
-        run: npx wrangler@3.114.17 deploy --config apps/rialto-web/wrangler.toml
+        run: npx wrangler@4.171.0 deploy --config apps/rialto-web/wrangler.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.MBE_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -483,6 +483,12 @@ jobs:
     needs: [detect-changes, deploy-marketing, deploy-hospitality, deploy-rialto-web, verify]
     if: failure() && needs.verify.result == 'failure'
     steps:
+      # Wrangler 4 requires Node >= 22.12 (#11590); the runner's default Node
+      # is not a contract, and this job must not be the one that finds out.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
       - name: Rollback marketing
         if: needs.detect-changes.outputs.marketing == 'true'
         env:
@@ -490,7 +496,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           echo "::warning::Rolling back mattbutlerengineering-marketing"
-          npx wrangler@3.114.17 rollback --name mattbutlerengineering-marketing --message "Auto-rollback: post-deploy verification failed"
+          npx wrangler@4.171.0 rollback --name mattbutlerengineering-marketing --message "Auto-rollback: post-deploy verification failed"
 
       - name: Rollback hospitality
         if: needs.detect-changes.outputs.hospitality == 'true'
@@ -499,7 +505,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           echo "::warning::Rolling back mattbutlerengineering-hospitality"
-          npx wrangler@3.114.17 rollback --name mattbutlerengineering-hospitality --message "Auto-rollback: post-deploy verification failed"
+          npx wrangler@4.171.0 rollback --name mattbutlerengineering-hospitality --message "Auto-rollback: post-deploy verification failed"
 
       - name: Rollback rialto-web
         if: needs.detect-changes.outputs.rialto-web == 'true'
@@ -508,7 +514,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           echo "::warning::Rolling back mattbutlerengineering-rialto-web"
-          npx wrangler@3.114.17 rollback --name mattbutlerengineering-rialto-web --message "Auto-rollback: post-deploy verification failed"
+          npx wrangler@4.171.0 rollback --name mattbutlerengineering-rialto-web --message "Auto-rollback: post-deploy verification failed"
 
       - name: Re-verify after rollback
         run: |

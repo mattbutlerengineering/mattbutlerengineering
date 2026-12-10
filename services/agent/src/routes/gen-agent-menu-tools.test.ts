@@ -149,6 +149,7 @@ describe("menu chat tools", () => {
       expect(result).toEqual({
         error: "Couldn't confirm the change was saved. Check get_menu before trying again.",
         unsure: true,
+        outcome: "unsure",
       });
     });
 
@@ -157,7 +158,11 @@ describe("menu chat tools", () => {
 
       const result = await run("update_menu_item", input);
 
-      expect(result).toEqual({ refused: true, error: "Refused. Nothing was changed." });
+      expect(result).toEqual({
+        refused: true,
+        error: "Refused. Nothing was changed.",
+        outcome: "refused",
+      });
     });
 
     it("still says nothing changed when the read before the write fails", async () => {

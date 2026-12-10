@@ -381,7 +381,11 @@ describe("guest chat tools", () => {
 
       const result = await run("send_win_back", { guest: "Sam Park" });
 
-      expect(result).toEqual({ refused: true, error: "Refused. Nothing was changed." });
+      expect(result).toEqual({
+        refused: true,
+        error: "Refused. Nothing was changed.",
+        outcome: "refused",
+      });
     });
 
     it("still says no message went when the read before the send fails", async () => {

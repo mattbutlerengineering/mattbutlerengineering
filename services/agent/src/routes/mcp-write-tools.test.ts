@@ -262,6 +262,8 @@ describe("mcp write tools", () => {
         });
 
         expect(result.isError).toBe(true);
+        expect(body(result)).not.toHaveProperty("unsure");
+        expect(body(result)["error"]).toMatch(/Nothing was changed/);
         expect(captureHandledError).toHaveBeenCalledWith(boom, { tool, venueId: "venue-1" });
       }
     );

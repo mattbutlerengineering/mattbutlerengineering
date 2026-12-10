@@ -1,0 +1,27 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "//": "Package Configuration for @mbe/reservations-service. Root tasks.test(:coverage).inputs is $TURBO_DEFAULT$ (every tracked file in the package), so an edit to README.md, AGENTS.md, docs/reference.md, docs/RUNBOOK.md or .claude/** busted the cache and replayed the full suite with no code change (measured: dry-run hash moved from a one-line append to README.md). Unlike the other services with this fix, CLAUDE.md stays hashed on purpose: src/services/rls-force-coverage.test.ts genuinely readFileSync's it to assert its content, so a CLAUDE.md edit must keep busting this cache. grep -rn readFileSync src | grep -i '.md' confirms CLAUDE.md is the only .md file any test reads. Pinned by scripts/__tests__/turbo-task-inputs.test.mjs.",
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!README.md",
+        "!AGENTS.md",
+        "!docs/**/*.md",
+        "!.claude/skills/**/*.md",
+        "!.claude/memory/**/*.md"
+      ]
+    },
+    "test:coverage": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!README.md",
+        "!AGENTS.md",
+        "!docs/**/*.md",
+        "!.claude/skills/**/*.md",
+        "!.claude/memory/**/*.md"
+      ]
+    }
+  }
+}

@@ -1,0 +1,4 @@
+# Applies on the Worker itself (workers.dev, previews). On the public domain the
+# edge router sets Cache-Control and overrides this.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

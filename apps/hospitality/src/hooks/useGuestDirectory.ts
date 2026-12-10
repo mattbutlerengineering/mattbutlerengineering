@@ -23,6 +23,8 @@ export interface UseGuestDirectoryResult {
   guests: Guest[];
   segments: GuestSegment[] | undefined;
   isLoading: boolean;
+  /** `guests` is the previous page's, kept on screen until the current one lands. */
+  isPlaceholderData?: boolean;
   error: Error | null;
   refetch: () => void;
 
@@ -93,7 +95,8 @@ export function useGuestDirectory({ venueId }: UseGuestDirectoryParams): UseGues
 
   const { data: segments } = useGuestSegments(venueId);
 
-  const { data: guestPage, isLoading, error, refetch } = isSearchActive ? searchResult : listResult;
+  const activeResult = isSearchActive ? searchResult : listResult;
+  const { data: guestPage, isLoading, isPlaceholderData, error, refetch } = activeResult;
   const guests = useMemo(() => guestPage?.data ?? [], [guestPage]);
   const totalCount = guestPage?.pagination.total ?? guests.length;
   const totalPages = guestPage?.pagination.totalPages ?? 1;
@@ -145,6 +148,7 @@ export function useGuestDirectory({ venueId }: UseGuestDirectoryParams): UseGues
     guests,
     segments,
     isLoading,
+    isPlaceholderData,
     error,
     refetch,
     totalCount,

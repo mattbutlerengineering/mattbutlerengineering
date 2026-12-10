@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery, type Query, type UseQueryOptions } from "@tanstack/react-query";
 import { useApiClient } from "./useApiClient.js";
 
 /* ── Types ───────────────────────────────────────────── */
@@ -54,12 +54,19 @@ export function createQueryHook<TData, TParams = undefined, TResult = TData>(
     const enabled = resolveEnabled(params, getEnabled);
     const queryParams = stripEnabled(params);
 
-    const query = useQuery({
+    // Overload resolution can't rule out TData itself being a function, so the plain object
+    // literal is ambiguous against useQuery's overloads; asserting the one options shape we
+    // mean sidesteps that, same as TanStack's own generic-wrapper examples.
+    const queryOptions = {
       queryKey: buildQueryKey(key, params),
       queryFn: () => fetcher(queryParams as TParams | undefined, api),
       enabled,
-      ...(keepPrevious ? { placeholderData: keepPreviousData } : {}),
-    });
+      ...(keepPrevious
+        ? { placeholderData: placeholderDataScopedToVenue<TData>(queryParams) }
+        : {}),
+    } as UseQueryOptions<TData, Error, TData, readonly unknown[]>;
+
+    const query = useQuery(queryOptions);
 
     const data = select !== undefined ? select(query.data) : (query.data as unknown as TResult);
 
@@ -88,6 +95,36 @@ export function buildQueryKey<TParams>(
 }
 
 /* ── Private helpers ─────────────────────────────────── */
+
+/**
+ * `keepPreviousData` as `placeholderData`, but scoped to `venueId`: every hook built
+ * here that varies by venue also carries other params (page, query, date) in the same
+ * key, so a plain `keepPreviousData` would carry one venue's rows onto another venue's
+ * query while it loads — a cross-tenant flash, not just a stale page. Guard it instead
+ * of using TanStack's `keepPreviousData` export directly.
+ */
+function placeholderDataScopedToVenue<TData>(
+  queryParams: unknown
+): (
+  previousData: TData | undefined,
+  previousQuery: Pick<Query, "queryKey"> | undefined
+) => TData | undefined {
+  return (previousData, previousQuery) => {
+    if (previousQuery === undefined) return undefined;
+    const previousVenueId = venueIdOf(previousQuery.queryKey[1]);
+    if (previousVenueId !== undefined && previousVenueId !== venueIdOf(queryParams)) {
+      return undefined;
+    }
+    return previousData;
+  };
+}
+
+function venueIdOf(params: unknown): unknown {
+  if (params !== null && typeof params === "object" && "venueId" in params) {
+    return (params as { venueId?: unknown }).venueId;
+  }
+  return undefined;
+}
 
 function resolveEnabled<TParams>(
   params: (TParams & { enabled?: boolean }) | undefined,

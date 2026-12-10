@@ -35,6 +35,10 @@ import {
   type ScopeFields,
 } from "../components/availability/availability-scope-test-helpers.js";
 import { fixtureConfig } from "../components/availability/resolved-day-fixtures.js";
+import {
+  savedDays,
+  weekendBrunchConfig,
+} from "../components/availability/weekend-brunch-fixtures.js";
 import { AvailabilitySeasonalEditorPage } from "./AvailabilitySeasonalEditorPage.js";
 
 const TODAY = "2026-10-25";
@@ -157,6 +161,60 @@ describe("AvailabilitySeasonalEditorPage chat", () => {
       form: "seasonalHours",
       timeZone: "America/Los_Angeles",
     });
+  });
+
+  const DINNER_WEEKEND = { service: "Dinner", days: "fri,sat" };
+  const SEASON = { name: "Summer 27", startsOn: "2027-06-01", endsOn: "2027-08-31" };
+
+  it.each([
+    ["one turn", [{ ...SEASON, ...DINNER_WEEKEND }]],
+    ["days first, then the dates", [DINNER_WEEKEND, SEASON]],
+  ])("saves a service the chat did not name on its own days (%s)", async (_label, turns) => {
+    save.mockResolvedValue({ version: 8, changeId: "chg" });
+    renderPage(
+      "/availability/seasonal/new",
+      scopeOf({ state: { config: weekendBrunchConfig(), version: 7, source: "rows" } })
+    );
+    fireEvent.click(toggle());
+    for (const [index, data] of turns.entries()) {
+      streamPatch(data);
+      await sendToChat(`turn ${index}`);
+      await waitFor(() => expect(screen.getAllByText("Done.")).toHaveLength(index + 1));
+    }
+    await waitFor(() => expect(nameField()).toHaveValue("Summer 27"));
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(savedDays(save.mock.calls[0]![0])).toEqual({ brunch: [0, 6], dinner: [5, 6] });
+  });
+
+  it("builds a second patch in one reply on the first (#11689)", async () => {
+    save.mockResolvedValue({ version: 8, changeId: "chg" });
+    renderPage(
+      "/availability/seasonal/new",
+      scopeOf({ state: { config: weekendBrunchConfig(), version: 7, source: "rows" } })
+    );
+    fireEvent.click(toggle());
+    streamNDJSON.mockImplementation(async function* () {
+      for (const data of [
+        { ...SEASON, ...DINNER_WEEKEND },
+        { service: "Brunch", opens: "09:00" },
+      ]) {
+        yield { type: "form_patch", patch: { form: "seasonalHours", data } };
+      }
+      yield { type: "text", content: "Done." };
+    });
+    await sendToChat("both at once");
+    await screen.findByText("Done.");
+    await waitFor(() => expect(nameField()).toHaveValue("Summer 27"));
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(savedDays(save.mock.calls[0]![0])).toEqual({ brunch: [0, 6], dinner: [5, 6] });
+    const rows = save.mock.calls[0]![0].body.changes.upsert.scheduleServices;
+    expect(rows).toContainEqual(
+      expect.objectContaining({ venueServiceId: "vs-lunch", opensAt: 540 })
+    );
   });
 
   it("refuses an end before the start and changes nothing", async () => {

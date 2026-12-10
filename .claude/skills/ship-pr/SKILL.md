@@ -114,7 +114,7 @@ pull_request`), then run `gh pr ready <N>`. A same-second ready leaves
 
    Otherwise follow `.claude/implement-queue.md` § merge-command. Before the
    guard, post the reviewer's verdict (§ verdict) as a PR comment whose first
-   line is `reviewer-verdict: pass (score <N>, threshold 7)`; a fast-path skip
+   line is `reviewer-verdict: pass (score <N>, threshold 7) at <head SHA>`; a fast-path skip
    posts none.
 
    ```bash

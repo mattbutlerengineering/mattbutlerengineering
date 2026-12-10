@@ -446,6 +446,7 @@ describe("createAgentTools", () => {
       const tools = createConfirmedTools("create_reservation", input);
 
       expect(await tools.create_reservation!.execute!(input, toolCtx)).toEqual({
+        outcome: "unsure",
         error:
           "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
         unsure: true,
@@ -470,6 +471,7 @@ describe("createAgentTools", () => {
       const result = await tools.create_reservation!.execute!(input, toolCtx);
 
       expect(result).toEqual({
+        outcome: "refused",
         error: "Failed to create reservation: body/startTime invalid",
       });
       expect(result).not.toHaveProperty("refused");
@@ -852,7 +854,7 @@ describe("createAgentTools", () => {
         tableId: "t1",
         venueId: "v1",
       });
-      expect(result).toEqual({ reservation: mockReservation });
+      expect(result).toEqual({ outcome: "saved", reservation: mockReservation });
     });
 
     it("ends the booking by the venue's duration rules when no end time is given", async () => {
@@ -1019,6 +1021,7 @@ describe("createAgentTools", () => {
       );
 
       expect(result).toEqual({
+        outcome: "unsure",
         error:
           "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
         unsure: true,
@@ -1107,7 +1110,7 @@ describe("createAgentTools", () => {
         endTime: "2026-12-06T05:30:00.000Z",
         partySize: 6,
       });
-      expect(result).toEqual({ reservation: mockUpdated });
+      expect(result).toEqual({ outcome: "saved", reservation: mockUpdated });
     });
 
     it("does not resend the values the proposal prefilled unchanged", async () => {
@@ -1164,6 +1167,7 @@ describe("createAgentTools", () => {
       );
 
       expect(result).toEqual({
+        outcome: "unsure",
         error:
           "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
         unsure: true,
@@ -1176,6 +1180,7 @@ describe("createAgentTools", () => {
       const tools = createConfirmedTools("modify_reservation", input);
 
       expect(await tools.modify_reservation!.execute!(input, toolCtx)).toEqual({
+        outcome: "refused",
         refused: true,
         error: "Table is taken. Nothing was changed.",
       });
@@ -1197,7 +1202,7 @@ describe("createAgentTools", () => {
       const result = await cancelReservationTool.execute!({ reservationId: "r1" }, toolCtx);
 
       expect(api.reservations.cancel).toHaveBeenCalledWith("r1", { maxRetries: 0 });
-      expect(result).toEqual({ reservation: mockCancelled });
+      expect(result).toEqual({ reservation: mockCancelled, outcome: "saved" });
     });
 
     it("returns error on failure", async () => {
@@ -1212,6 +1217,7 @@ describe("createAgentTools", () => {
         error:
           "Couldn't confirm the change was saved. Check lookup_reservation before trying again.",
         unsure: true,
+        outcome: "unsure",
       });
     });
   });
@@ -1240,7 +1246,7 @@ describe("createAgentTools", () => {
         tableId: "t2",
         guestName: "Jones",
       });
-      expect(result).toEqual({ reservation: mockWalkIn });
+      expect(result).toEqual({ outcome: "saved", reservation: mockWalkIn });
     });
 
     it("returns error when no tableId provided", async () => {
@@ -1250,6 +1256,7 @@ describe("createAgentTools", () => {
       const result = await seatWalkInTool.execute!({ venueId: "v1", partySize: 2 }, toolCtx);
 
       expect(result).toEqual({
+        outcome: "not-executed",
         error: "A table must be specified for walk-ins. Check available tables first.",
       });
     });
@@ -1270,6 +1277,7 @@ describe("createAgentTools", () => {
       );
 
       expect(result).toEqual({
+        outcome: "unsure",
         error: "Couldn't confirm the change was saved. Check get_table_status before trying again.",
         unsure: true,
       });
@@ -1281,6 +1289,7 @@ describe("createAgentTools", () => {
       const tools = createConfirmedTools("seat_walk_in", input);
 
       expect(await tools.seat_walk_in!.execute!(input, toolCtx)).toEqual({
+        outcome: "refused",
         refused: true,
         error: "Table is taken. Nothing was changed.",
       });
@@ -1323,7 +1332,7 @@ describe("createAgentTools", () => {
 
       expect(api.reservations.cancel).toHaveBeenCalledTimes(1);
       expect(api.reservations.cancel).toHaveBeenCalledWith("r1", { maxRetries: 0 });
-      expect(result).toEqual({ reservation: mockCancelled });
+      expect(result).toEqual({ reservation: mockCancelled, outcome: "saved" });
     });
 
     it("executes a confirmed action at most once per request", async () => {
@@ -1556,7 +1565,7 @@ describe("createAgentTools", () => {
 
       expect(api.tables.list).toHaveBeenCalledWith({ venueId: "v1", limit: 100 });
       expect(api.tables.updateStatus).toHaveBeenCalledWith("t1", "DIRTY");
-      expect(result).toEqual({ table: mockTable });
+      expect(result).toEqual({ outcome: "saved", table: mockTable });
     });
 
     it("finds a table by its name when it has no number", async () => {
@@ -1577,7 +1586,7 @@ describe("createAgentTools", () => {
       );
 
       expect(api.tables.updateStatus).toHaveBeenCalledWith("t-patio", "READY");
-      expect(result).toEqual({ table: { id: "t-patio", status: "READY" } });
+      expect(result).toEqual({ outcome: "saved", table: { id: "t-patio", status: "READY" } });
     });
 
     it("prefers a table's number, and refuses an ambiguous name instead of guessing", async () => {
@@ -1611,7 +1620,10 @@ describe("createAgentTools", () => {
         toolCtx
       );
       expect(api.tables.updateStatus).not.toHaveBeenCalled();
-      expect(result).toEqual({ error: expect.stringMatching(/ambiguous/i) });
+      expect(result).toEqual({
+        outcome: "not-executed",
+        error: expect.stringMatching(/ambiguous/i),
+      });
     });
 
     it("returns error when table not found", async () => {
@@ -1636,7 +1648,10 @@ describe("createAgentTools", () => {
         toolCtx
       );
 
-      expect(result).toEqual({ error: "Table 99 not found in this venue." });
+      expect(result).toEqual({
+        outcome: "not-executed",
+        error: "Table 99 not found in this venue.",
+      });
     });
 
     describe("a venue with more tables than the client's default page", () => {
@@ -1686,6 +1701,7 @@ describe("createAgentTools", () => {
       );
 
       expect(result).toEqual({
+        outcome: "not-executed",
         error:
           "Couldn't update the table status right now. Nothing was changed. Ask the user to try again shortly.",
       });
@@ -1698,6 +1714,7 @@ describe("createAgentTools", () => {
       const tools = createConfirmedTools("update_table_status", input);
 
       expect(await tools.update_table_status!.execute!(input, toolCtx)).toEqual({
+        outcome: "unsure",
         error: "Couldn't confirm the change was saved. Check get_table_status before trying again.",
         unsure: true,
       });

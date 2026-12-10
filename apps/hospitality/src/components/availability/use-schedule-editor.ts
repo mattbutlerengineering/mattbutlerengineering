@@ -21,6 +21,7 @@ import {
   emptyDraft,
   scheduleDays,
   type QuickSetupDraft,
+  type ServiceDraft,
 } from "./quick-setup-draft.js";
 import { issueMessage, validateDraft } from "./quick-setup-validate.js";
 import { useWeekdayName } from "./quick-setup-field-helpers.js";
@@ -121,7 +122,26 @@ export function useScheduleEditor(props: ScheduleEditorInput) {
       ? { ...rawDraft, days: regularDays }
       : { ...rawDraft, days: [], services: rawDraft.services.map((s) => ({ ...s, days: null })) };
   }, [followsRegular, startsOn, rawDraft, regularDays]);
+  /** The draft as Starting would show it; undefined once Starting is set or days are chosen. */
+  const draftOnceStarted =
+    followsRegular && !startsOn ? { ...rawDraft, days: regularDays } : undefined;
   const ownDays = (id: string) => rawDraft.services.find((s) => s.id === id)?.days ?? null;
+  /**
+   * Before Starting no service shows its own days, so one the change leaves without any keeps the
+   * raw draft's, and its blocks' days with them.
+   */
+  const restoreOwnDays = (service: ServiceDraft): ServiceDraft => {
+    const raw = rawDraft.services.find((s) => s.id === service.id);
+    if (service.days !== null || !raw?.days) return service;
+    return {
+      ...service,
+      days: raw.days,
+      blocks: service.blocks.map((block) => ({
+        ...block,
+        days: raw.blocks.find((b) => b.id === block.id)?.days ?? block.days,
+      })),
+    };
+  };
   const changeDraft = (next: QuickSetupDraft) => {
     if (!followsRegular) {
       if (seed === "regular") setDaysTouched(true);
@@ -129,19 +149,15 @@ export function useScheduleEditor(props: ScheduleEditorInput) {
       return;
     }
     if (!startsOn) {
-      // Nothing is shown, so any days now are the Manager's; otherwise the services keep the days
-      // the regular week gave them.
+      // Nothing is shown, so any days now are the Manager's; the services they set none on keep
+      // the days the regular week gave them.
       const chosen = next.days.length > 0 || next.services.some((s) => s.days !== null);
       if (chosen) setDaysTouched(true);
-      setDraft(
-        chosen
-          ? next
-          : {
-              ...next,
-              days: rawDraft.days,
-              services: next.services.map((s) => ({ ...s, days: ownDays(s.id) })),
-            }
-      );
+      setDraft({
+        ...next,
+        days: chosen ? next.days : rawDraft.days,
+        services: next.services.map(restoreOwnDays),
+      });
       return;
     }
     // Still the followed days: keep them unset in the draft; any other days are the Manager's.
@@ -381,6 +397,7 @@ export function useScheduleEditor(props: ScheduleEditorInput) {
     setEndsOn,
     draft,
     changeDraft,
+    draftOnceStarted,
     draftTouched,
     dirty,
     reset,

@@ -76,7 +76,7 @@ All `mbe agent run` sessions are traced to Langfuse Cloud with:
 - **Success/failure status** — `success`, `stuck`, `agent-failed`
 - **Generation spans** — one per SDK turn, with input/output and token usage
 
-The Langfuse MCP server (`.mcp.json`) exposes traces to Claude Code sessions for retrospective audit.
+Traces are read in the Langfuse UI or its public API; no Langfuse MCP server is wired.
 
 ## Non-Repudiation Guarantees
 

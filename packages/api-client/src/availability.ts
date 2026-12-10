@@ -40,7 +40,12 @@ import type {
   HolidayDecision,
   HolidayDecisionKind,
 } from "@mbe/types";
-import { availabilityConfigEndpoints, holdEndpoints, holidayDecisionEndpoints } from "@mbe/types";
+import {
+  availabilityConfigEndpoints,
+  holdEndpoints,
+  holidayDecisionEndpoints,
+  publicAvailabilityEndpoints,
+} from "@mbe/types";
 import type { ApiClient, PerRequestOptions, QueryParams } from "./client.js";
 
 export interface GetTimeSlotsParams {
@@ -124,9 +129,9 @@ export class AvailabilityClient {
     slug: string,
     params: GetVenueTimeSlotsParams
   ): Promise<PublicAvailabilityResponse> {
-    return this.client.get<PublicAvailabilityResponse>(publicAvailabilityPath(slug), {
-      date: params.date,
-      partySize: params.partySize,
+    return this.client.call(publicAvailabilityEndpoints.list, {
+      params: { slug },
+      query: { date: params.date, partySize: String(params.partySize) },
     });
   }
 

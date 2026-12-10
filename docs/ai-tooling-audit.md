@@ -139,7 +139,7 @@
 | **Cost Efficiency — tool output (Layer 1)** | headroom             | MISSING   | 60-95% tool-output compression; no Layer-1 tool installed |
 | **Observability — live**                    | abtop                | MISSING   | real-time TUI; not installed                              |
 | **Observability — historical**              | ccusage              | MISSING   | session cost reports; Langfuse partially covers this      |
-| **Observability — LLM tracing**             | langfuse             | INSTALLED | via `.mcp.json`; agent sessions are traced                |
+| **Observability — LLM tracing**             | langfuse             | PARTIAL   | public API only, no MCP server; agent sessions are traced |
 | **Security — skill supply-chain**           | SkillSpector         | MISSING   | conditional; relevant now that skill ecosystem is growing |
 | **Memory**                                  | claude-mem           | INSTALLED | primary memory system                                     |
 |                                             | OMEGA (omega-memory) | REDUNDANT | see Redundancies; W4 in #2526 tracks formal retirement    |

@@ -6,13 +6,11 @@ import {
   NO_VENUE,
   failureLog,
   localTimeIn,
-  notExecuted,
   readFailure,
   resolveTable,
-  saveUnsure,
-  writeFailure,
   type ApiClient,
 } from "./gen-tool-support.js";
+import { runWrite } from "./gen-write-outcome.js";
 
 /**
  * Chat tools for the waitlist (#7926): list it, add a party, tell a party their
@@ -36,8 +34,6 @@ const PartySchema = {
     .optional()
     .describe("Only when two waiting parties share the name: this party's size"),
 };
-
-const WAITLIST_SAVE_UNSURE = saveUnsure("list_waitlist");
 
 /**
  * The one active party called `guestName` (case-insensitive), narrowed by `partySize`
@@ -117,50 +113,55 @@ export function createWaitlistTools(
         partySize: z.number().int().min(1).describe("Number of guests"),
         guestPhone: z.string().min(1).describe("The guest's phone number"),
       }),
-      execute: async ({ guestName, partySize, guestPhone }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId, partySize }, "add_to_waitlist tool called");
-        try {
-          const added = await api.waitlist.create({ venueId, guestName, partySize, guestPhone });
-          return {
-            added: true,
-            position: added.position,
-            quotedWaitMinutes: added.estimatedWaitMinutes,
-          };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId }, "add_to_waitlist failed");
-          // The write is the tool's first call, so any failure may have saved.
-          return writeFailure(err, { action: "add the party", unsure: WAITLIST_SAVE_UNSURE });
-        }
-      },
+      execute: async ({ guestName, partySize, guestPhone }) =>
+        runWrite(
+          {
+            action: "add the party",
+            onError: (err) => log.error({ ...failureLog(err), venueId }, "add_to_waitlist failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId, partySize }, "add_to_waitlist tool called");
+            // The write is the tool's first call, so any failure may have saved.
+            steps.sending("list_waitlist");
+            const added = await api.waitlist.create({ venueId, guestName, partySize, guestPhone });
+            return {
+              added: true,
+              position: added.position,
+              quotedWaitMinutes: added.estimatedWaitMinutes,
+            };
+          }
+        ),
     }),
 
     notify_waitlist_party: tool({
       description:
         "Tell a waiting party their table is ready (sends them a text). Requires confirmation.",
       inputSchema: z.object(PartySchema),
-      execute: async ({ guestName, partySize }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId }, "notify_waitlist_party tool called");
-        let unsure: string | undefined;
-        try {
-          const found = await findParty(api, venueId, guestName, partySize);
-          if ("error" in found) return notExecuted(found);
-          // The server notifies only a waiting party: a second notify sends nothing but still answers 200.
-          if (found.entry.status === "notified") {
-            const at = localTimeIn(found.entry.notifiedAt, timeZone);
-            return notExecuted({
-              error: `${found.entry.guestName} was already told their table is ready${at ? ` at ${at}` : ""}. No new text was sent.`,
-            });
+      execute: async ({ guestName, partySize }) =>
+        runWrite(
+          {
+            action: "notify the party",
+            onError: (err) =>
+              log.error({ ...failureLog(err), venueId }, "notify_waitlist_party failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId }, "notify_waitlist_party tool called");
+            const found = await findParty(api, venueId, guestName, partySize);
+            if ("error" in found) return found;
+            // The server notifies only a waiting party: a second notify sends nothing but still answers 200.
+            if (found.entry.status === "notified") {
+              const at = localTimeIn(found.entry.notifiedAt, timeZone);
+              return {
+                error: `${found.entry.guestName} was already told their table is ready${at ? ` at ${at}` : ""}. No new text was sent.`,
+              };
+            }
+            steps.sending("list_waitlist");
+            await api.waitlist.notify(found.entry.id);
+            return { notified: true, guestName: found.entry.guestName };
           }
-          unsure = WAITLIST_SAVE_UNSURE;
-          await api.waitlist.notify(found.entry.id);
-          return { notified: true, guestName: found.entry.guestName };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId }, "notify_waitlist_party failed");
-          return writeFailure(err, { action: "notify the party", unsure });
-        }
-      },
+        ),
     }),
 
     seat_waitlist_party: tool({
@@ -170,75 +171,79 @@ export function createWaitlistTools(
         ...PartySchema,
         table: z.string().min(1).describe("The table's name or number, as staff call it"),
       }),
-      execute: async ({ guestName, partySize, table: tableRef }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId, tableRef }, "seat_waitlist_party tool called");
-        let seatedAt: string | undefined;
-        let unsure: string | undefined;
-        try {
-          const found = await findParty(api, venueId, guestName, partySize);
-          if ("error" in found) return notExecuted(found);
-          const { entry } = found;
-          const { data: tables } = await api.tables.list({
-            venueId,
-            limit: TABLES_LIMIT,
-            activeOnly: true,
-          });
-          const resolved = resolveTable(tables, tableRef);
-          if ("error" in resolved) return notExecuted(resolved);
-          const { table } = resolved;
-          const label = table.name ?? table.tableNumber ?? tableRef;
-          if (table.status !== "AVAILABLE") {
-            return notExecuted({
-              error: `Table ${label} is ${table.status.toLowerCase()}, so the party can't be seated there. Nothing was changed.`,
+      execute: async ({ guestName, partySize, table: tableRef }) =>
+        runWrite(
+          {
+            action: "seat the party",
+            onError: (err) =>
+              log.error({ ...failureLog(err), venueId }, "seat_waitlist_party failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId, tableRef }, "seat_waitlist_party tool called");
+            const found = await findParty(api, venueId, guestName, partySize);
+            if ("error" in found) return found;
+            const { entry } = found;
+            const { data: tables } = await api.tables.list({
+              venueId,
+              limit: TABLES_LIMIT,
+              activeOnly: true,
             });
+            const resolved = resolveTable(tables, tableRef);
+            if ("error" in resolved) return resolved;
+            const { table } = resolved;
+            const label = table.name ?? table.tableNumber ?? tableRef;
+            if (table.status !== "AVAILABLE") {
+              return {
+                error: `Table ${label} is ${table.status.toLowerCase()}, so the party can't be seated there. Nothing was changed.`,
+              };
+            }
+            // The walk-in is what would have saved, and the party stays listed either way.
+            steps.sending("get_table_status");
+            await api.reservations.walkIn({
+              venueId,
+              partySize: entry.partySize,
+              tableId: table.id,
+              guestName: entry.guestName,
+            });
+            try {
+              await api.waitlist.seat(entry.id);
+            } catch (err) {
+              // The walk-in exists, so the party is seated; only the waitlist row is stale (as WaitlistPage reports it).
+              log.error({ ...failureLog(err), venueId }, "seat_waitlist_party failed");
+              return {
+                seated: true,
+                waitlistStale: true,
+                table: label,
+                note: `The party is seated at ${label}, but they are still shown on the waitlist. Tell the user to remove them from the Waitlist page.`,
+              };
+            }
+            return { seated: true, guestName: entry.guestName, table: label };
           }
-          // The walk-in is what would have saved, and the party stays listed either way.
-          unsure = saveUnsure("get_table_status");
-          await api.reservations.walkIn({
-            venueId,
-            partySize: entry.partySize,
-            tableId: table.id,
-            guestName: entry.guestName,
-          });
-          seatedAt = label;
-          await api.waitlist.seat(entry.id);
-          return { seated: true, guestName: entry.guestName, table: label };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId }, "seat_waitlist_party failed");
-          // The walk-in exists, so the party is seated; only the waitlist row is stale (as WaitlistPage reports it).
-          if (seatedAt) {
-            return {
-              seated: true,
-              waitlistStale: true,
-              table: seatedAt,
-              note: `The party is seated at ${seatedAt}, but they are still shown on the waitlist. Tell the user to remove them from the Waitlist page.`,
-            };
-          }
-          return writeFailure(err, { action: "seat the party", unsure });
-        }
-      },
+        ),
     }),
 
     remove_from_waitlist: tool({
       description:
         "Take a party off the waitlist (they left or no longer want a table). Requires confirmation.",
       inputSchema: z.object(PartySchema),
-      execute: async ({ guestName, partySize }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId }, "remove_from_waitlist tool called");
-        let unsure: string | undefined;
-        try {
-          const found = await findParty(api, venueId, guestName, partySize);
-          if ("error" in found) return notExecuted(found);
-          unsure = WAITLIST_SAVE_UNSURE;
-          await api.waitlist.cancel(found.entry.id);
-          return { removed: true, guestName: found.entry.guestName };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId }, "remove_from_waitlist failed");
-          return writeFailure(err, { action: "remove the party", unsure });
-        }
-      },
+      execute: async ({ guestName, partySize }) =>
+        runWrite(
+          {
+            action: "remove the party",
+            onError: (err) =>
+              log.error({ ...failureLog(err), venueId }, "remove_from_waitlist failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId }, "remove_from_waitlist tool called");
+            const found = await findParty(api, venueId, guestName, partySize);
+            if ("error" in found) return found;
+            steps.sending("list_waitlist");
+            await api.waitlist.cancel(found.entry.id);
+            return { removed: true, guestName: found.entry.guestName };
+          }
+        ),
     }),
   };
 }

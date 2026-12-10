@@ -5,12 +5,10 @@ import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import { GUEST_MESSAGE_MAX_LENGTH } from "@mbe/types";
 import type { AvailabilityConfig } from "@mbe/types";
-import { saveIfNoBookings } from "./gen-agent-closure-tools.js";
+import { closureWrite, writeIfNoBookings } from "./gen-agent-closure-tools.js";
 import {
-  SAVE_UNSURE,
   UNTIL_REOPENED,
   childrenOf,
-  closureFailure,
   dayNumber,
   spanText,
   type ClosureRule,
@@ -19,11 +17,11 @@ import {
   NO_REPLAY,
   NO_VENUE,
   failureLog,
-  notExecuted,
   resolveTable,
   todayIn,
   type ApiClient,
 } from "./gen-tool-support.js";
+import { runWrite, type WriteSteps } from "./gen-write-outcome.js";
 
 /**
  * Chat tools for booking pauses and table pauses (#9479). A pause starts today and
@@ -82,29 +80,26 @@ export function checkUntil(
 
 /** Reopens one pause's closure. It sends the closure as read, so a change in the gap is refused. */
 async function resumeRule(
-  { log, api, venueId }: ToolContext,
+  { api, venueId }: ToolContext,
+  steps: WriteSteps,
   config: AvailabilityConfig,
   rule: ClosureRule,
   fields: Record<string, unknown>
 ) {
-  try {
-    const saved = await api.availability.reopenClosure(venueId!, rule.id, false, NO_REPLAY, {
-      rule,
-      children: childrenOf(config, rule.id),
-    });
-    if (saved.stillClosed?.everyDate) {
-      return {
-        resumed: false,
-        pauseRemoved: true,
-        ...fields,
-        note: "The pause was removed, but another closure still keeps those dates shut, so nothing can be booked yet.",
-      };
-    }
-    return { resumed: true, ...fields, was: spanText(rule) };
-  } catch (err) {
-    log.error({ ...failureLog(err), venueId }, "resume pause failed");
-    return closureFailure(err, SAVE_UNSURE);
+  steps.sending("list_closures");
+  const saved = await api.availability.reopenClosure(venueId!, rule.id, false, NO_REPLAY, {
+    rule,
+    children: childrenOf(config, rule.id),
+  });
+  if (saved.stillClosed?.everyDate) {
+    return {
+      resumed: false,
+      pauseRemoved: true,
+      ...fields,
+      note: "The pause was removed, but another closure still keeps those dates shut, so nothing can be booked yet.",
+    };
   }
+  return { resumed: true, ...fields, was: spanText(rule) };
 }
 
 function pauseOnlineBooking(ctx: ToolContext) {
@@ -121,54 +116,55 @@ function pauseOnlineBooking(ctx: ToolContext) {
         .optional()
         .describe("A short message guests see while booking is paused"),
     }),
-    execute: async ({ until, message }) => {
-      if (!venueId) return notExecuted(NO_VENUE);
-      log.info({ venueId }, "pause_online_booking tool called");
-      const today = todayIn(timeZone);
-      const end = checkUntil(until, today);
-      if ("error" in end) return notExecuted(end);
-      try {
-        const state = await api.availability.getConfig(venueId);
-        const existing = onlinePauses(state.config, today)[0];
-        if (existing) {
-          return notExecuted({
-            error: `Online booking is already paused (${spanText(existing)}). Resume it first to change when it ends. Nothing was changed.`,
-          });
-        }
-        const rule: ClosureRule = {
-          id: randomUUID(),
-          kind: "closure",
-          targetKind: "booking",
-          bookingTypes: ["online"],
-          origin: "pause",
-          startsOn: today,
-          endsOn: end.endsOn,
-          window: null,
-          ...(message ? { guestMessage: message } : {}),
-        };
-        try {
+    execute: async ({ until, message }) =>
+      runWrite(
+        closureWrite(
+          "pause online booking",
+          "Couldn't pause online booking right now. Nothing was changed.",
+          (err, sent) =>
+            log.error(
+              { ...failureLog(err), venueId },
+              sent ? "pause_online_booking save failed" : "pause_online_booking failed"
+            )
+        ),
+        async (steps) => {
+          if (!venueId) return NO_VENUE;
+          log.info({ venueId }, "pause_online_booking tool called");
+          const today = todayIn(timeZone);
+          const end = checkUntil(until, today);
+          if ("error" in end) return end;
+          const state = await api.availability.getConfig(venueId);
+          const existing = onlinePauses(state.config, today)[0];
+          if (existing) {
+            return {
+              error: `Online booking is already paused (${spanText(existing)}). Resume it first to change when it ends. Nothing was changed.`,
+            };
+          }
+          const rule: ClosureRule = {
+            id: randomUUID(),
+            kind: "closure",
+            targetKind: "booking",
+            bookingTypes: ["online"],
+            origin: "pause",
+            startsOn: today,
+            endsOn: end.endsOn,
+            window: null,
+            ...(message ? { guestMessage: message } : {}),
+          };
+          steps.sending("list_closures");
           await api.availability.createClosure(
             venueId,
             { expectedVersion: state.version, rule, decisions: [] },
             randomUUID()
           );
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId }, "pause_online_booking save failed");
-          return closureFailure(err, SAVE_UNSURE);
+          return {
+            saved: true,
+            from: today,
+            until: end.endsOn ?? UNTIL_REOPENED,
+            note: "Online booking is paused. Existing bookings are untouched. resume_online_booking undoes it.",
+          };
         }
-        return {
-          saved: true,
-          from: today,
-          until: end.endsOn ?? UNTIL_REOPENED,
-          note: "Online booking is paused. Existing bookings are untouched. resume_online_booking undoes it.",
-        };
-      } catch (err) {
-        log.error({ ...failureLog(err), venueId }, "pause_online_booking failed");
-        return notExecuted(
-          closureFailure(err, "Couldn't pause online booking right now. Nothing was changed.")
-        );
-      }
-    },
+      ),
   });
 }
 
@@ -178,26 +174,33 @@ function resumeOnlineBooking(ctx: ToolContext) {
     description:
       "Resume online booking: remove the pause so guests can book online again. This undoes pause_online_booking and the Pause button. Requires confirmation. Pauses for only tonight are ended with end_tonight_change.",
     inputSchema: z.object({}),
-    execute: async () => {
-      if (!venueId) return notExecuted(NO_VENUE);
-      log.info({ venueId }, "resume_online_booking tool called");
-      try {
-        const state = await api.availability.getConfig(venueId);
-        const pauses = onlinePauses(state.config, todayIn(timeZone));
-        if (pauses.length !== 1) {
-          return notExecuted({
-            error:
-              pauses.length === 0
-                ? "Online booking isn't paused by a pause made from the dashboard or chat. Check list_closures; a Tonight pause is ended with end_tonight_change. Nothing was changed."
-                : "More than one online pause is in force, so they can't be told apart here. Use the Availability page. Nothing was changed.",
-          });
+    execute: async () =>
+      runWrite(
+        closureWrite(
+          "resume online booking",
+          "Couldn't read the pauses. Nothing was changed.",
+          (err, sent) =>
+            log.error(
+              { ...failureLog(err), venueId },
+              sent ? "resume pause failed" : "resume_online_booking failed to read"
+            )
+        ),
+        async (steps) => {
+          if (!venueId) return NO_VENUE;
+          log.info({ venueId }, "resume_online_booking tool called");
+          const state = await api.availability.getConfig(venueId);
+          const pauses = onlinePauses(state.config, todayIn(timeZone));
+          if (pauses.length !== 1) {
+            return {
+              error:
+                pauses.length === 0
+                  ? "Online booking isn't paused by a pause made from the dashboard or chat. Check list_closures; a Tonight pause is ended with end_tonight_change. Nothing was changed."
+                  : "More than one online pause is in force, so they can't be told apart here. Use the Availability page. Nothing was changed.",
+            };
+          }
+          return resumeRule(ctx, steps, state.config, pauses[0]!, { booking: "online" });
         }
-        return await resumeRule(ctx, state.config, pauses[0]!, { booking: "online" });
-      } catch (err) {
-        log.error({ ...failureLog(err), venueId }, "resume_online_booking failed to read");
-        return notExecuted(closureFailure(err, "Couldn't read the pauses. Nothing was changed."));
-      }
-    },
+      ),
   });
 }
 
@@ -242,30 +245,33 @@ function pauseTables(ctx: ToolContext) {
     description:
       "Take tables out of booking from today until a date or until resumed (a table pause: nothing can be booked on them). It saves only when no booking sits on those tables; otherwise it refuses and the user finishes it on the Availability page. Requires confirmation. To undo, use resume_tables. For only the rest of tonight use change_tonight_availability.",
     inputSchema: z.object({ tables: TablesField, until: UntilField }),
-    execute: async ({ tables, until }) => {
-      if (!venueId) return notExecuted(NO_VENUE);
-      log.info({ venueId }, "pause_tables tool called");
-      const today = todayIn(timeZone);
-      const end = checkUntil(until, today);
-      if ("error" in end) return notExecuted(end);
-      try {
-        const named = await namedTableIds(api, venueId, tables);
-        if ("error" in named) return notExecuted(named);
-        const state = await api.availability.getConfig(venueId);
-        const rule = tablePauseRule(named.ids, today, end.endsOn);
-        const outcome = await saveIfNoBookings(api, venueId, rule, state.version);
-        if (!("saved" in outcome)) return outcome;
-        return {
-          saved: true,
-          tables: named.names,
-          from: today,
-          until: end.endsOn ?? UNTIL_REOPENED,
-        };
-      } catch (err) {
-        log.error({ ...failureLog(err), venueId }, "pause_tables failed");
-        return notExecuted(closureFailure(err, "Couldn't pause the tables. Nothing was changed."));
-      }
-    },
+    execute: async ({ tables, until }) =>
+      runWrite(
+        closureWrite("pause the tables", "Couldn't pause the tables. Nothing was changed.", (err) =>
+          log.error({ ...failureLog(err), venueId }, "pause_tables failed")
+        ),
+        async (steps) => {
+          if (!venueId) return NO_VENUE;
+          log.info({ venueId }, "pause_tables tool called");
+          const today = todayIn(timeZone);
+          const end = checkUntil(until, today);
+          if ("error" in end) return end;
+          const named = await namedTableIds(api, venueId, tables);
+          if ("error" in named) return named;
+          const state = await api.availability.getConfig(venueId);
+          const rule = tablePauseRule(named.ids, today, end.endsOn);
+          const outcome = await writeIfNoBookings(api, venueId, rule, state.version, () =>
+            steps.sending("list_closures")
+          );
+          if (!("saved" in outcome)) return outcome;
+          return {
+            saved: true,
+            tables: named.names,
+            from: today,
+            until: end.endsOn ?? UNTIL_REOPENED,
+          };
+        }
+      ),
   });
 }
 
@@ -303,19 +309,26 @@ function resumeTables(ctx: ToolContext) {
     description:
       "Put paused tables back into booking: remove the table pause that holds exactly these tables. This undoes pause_tables. Requires confirmation. Section closures and Tonight table blocks are not ended here.",
     inputSchema: z.object({ tables: TablesField }),
-    execute: async ({ tables }) => {
-      if (!venueId) return notExecuted(NO_VENUE);
-      log.info({ venueId }, "resume_tables tool called");
-      try {
-        const found = await findTablePause(api, venueId, tables, timeZone);
-        if ("error" in found) return notExecuted(found);
-        const { state, named, rule } = found;
-        return await resumeRule(ctx, state.config, rule, { tables: named.names });
-      } catch (err) {
-        log.error({ ...failureLog(err), venueId }, "resume_tables failed to read");
-        return notExecuted(closureFailure(err, "Couldn't read the pauses. Nothing was changed."));
-      }
-    },
+    execute: async ({ tables }) =>
+      runWrite(
+        closureWrite(
+          "resume the tables",
+          "Couldn't read the pauses. Nothing was changed.",
+          (err, sent) =>
+            log.error(
+              { ...failureLog(err), venueId },
+              sent ? "resume pause failed" : "resume_tables failed to read"
+            )
+        ),
+        async (steps) => {
+          if (!venueId) return NO_VENUE;
+          log.info({ venueId }, "resume_tables tool called");
+          const found = await findTablePause(api, venueId, tables, timeZone);
+          if ("error" in found) return found;
+          const { state, named, rule } = found;
+          return resumeRule(ctx, steps, state.config, rule, { tables: named.names });
+        }
+      ),
   });
 }
 

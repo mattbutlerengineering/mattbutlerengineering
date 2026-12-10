@@ -13,6 +13,8 @@ const GUARD = "scripts/merge-guard.mjs check";
 // occurrence and before it, so deleting any one guard fails.
 const SITES = [
   { file: ".github/workflows/reviewed-merge.yml", markers: ["-X PUT"] },
+  { file: ".github/workflows/merge-queue.yml", markers: ['gh pr merge "$pr" --auto'] },
+  { file: ".github/workflows/auto-merge.yml", markers: ['gh pr merge "$PR_NUMBER" --auto'] },
   { file: ".claude/skills/ship-pr/SKILL.md", markers: ["gh pr merge <N> --auto"] },
   { file: ".claude/skills/ci-monitor/SKILL.md", markers: ["gh pr merge <PR_NUMBER>"] },
   {

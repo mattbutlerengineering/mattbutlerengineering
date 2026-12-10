@@ -71,6 +71,10 @@
   margin-inline-end: var(--rialto-space-xs);
 }
 
+.statusGap {
+  position: absolute;
+}
+
 /* Status-specific colors */
 .statusPending {
   background: var(--rialto-warning-muted);

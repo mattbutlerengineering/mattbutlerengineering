@@ -115,7 +115,11 @@ describe("write tools the api-client would replay", () => {
       const result = await run("cancel_reservation", { reservationId: "r1" });
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ error: unsure("lookup_reservation"), unsure: true });
+      expect(result).toEqual({
+        error: unsure("lookup_reservation"),
+        unsure: true,
+        outcome: "unsure",
+      });
     });
 
     it("cancel_reservation doesn't report its own in-flight attempt as a refusal", async () => {
@@ -129,7 +133,11 @@ describe("write tools the api-client would replay", () => {
       const result = await run("cancel_reservation", { reservationId: "r1" });
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ error: unsure("lookup_reservation"), unsure: true });
+      expect(result).toEqual({
+        error: unsure("lookup_reservation"),
+        unsure: true,
+        outcome: "unsure",
+      });
     });
 
     it("end_tonight_change doesn't turn a committed end into a refusal", async () => {
@@ -143,7 +151,11 @@ describe("write tools the api-client would replay", () => {
       const result = await run("end_tonight_change", { change: "pause_online" });
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ error: unsure("list_tonight_changes"), unsure: true });
+      expect(result).toEqual({
+        error: unsure("list_tonight_changes"),
+        unsure: true,
+        outcome: "unsure",
+      });
     });
 
     it("reopen_closure doesn't turn a committed reopen into a refusal", async () => {
@@ -162,7 +174,7 @@ describe("write tools the api-client would replay", () => {
       });
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ error: unsure("list_closures"), unsure: true });
+      expect(result).toEqual({ error: unsure("list_closures"), unsure: true, outcome: "unsure" });
     });
   });
 
@@ -176,6 +188,7 @@ describe("write tools the api-client would replay", () => {
     expect(result).toEqual({
       refused: true,
       error: "This booking is already seated. Nothing was changed.",
+      outcome: "refused",
     });
   });
 });

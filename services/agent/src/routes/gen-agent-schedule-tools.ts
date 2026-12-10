@@ -5,27 +5,21 @@ import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import type { AvailabilityConfig, ScheduleService } from "@mbe/types";
 import { AVAILABILITY_PAGE, ClockSchema, resolveService } from "./gen-agent-availability-tools.js";
-import { saveIfNoBookings } from "./gen-agent-closure-tools.js";
+import { closureWrite, writeIfNoBookings } from "./gen-agent-closure-tools.js";
 import {
   SCOPES,
   WEEKDAYS,
   checkHours,
   checkSpan,
   closureFailure,
+  closureReadFailure,
   dayNumber,
   scopeNeedsService,
   scopeOf,
   type ClosureRule,
 } from "./gen-agent-closure-support.js";
-import {
-  NO_VENUE,
-  failedBeforeWrite,
-  failureLog,
-  notExecuted,
-  refusalOf,
-  todayIn,
-  type ApiClient,
-} from "./gen-tool-support.js";
+import { NO_VENUE, failureLog, refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
+import { runWrite } from "./gen-write-outcome.js";
 
 /**
  * Chat tools for repeating closures ("close every Monday in January") and a
@@ -91,48 +85,50 @@ function closeRepeating({ log, api, venueId, timeZone }: ToolContext) {
         to: z.string().min(1).describe("Last date of the run, YYYY-MM-DD"),
       })
       .superRefine(scopeNeedsService),
-    execute: async ({ scope, service, weekdays, from, to }) => {
-      if (!venueId) return notExecuted(NO_VENUE);
-      log.info({ venueId, scope }, "close_repeating_days tool called");
-      try {
-        const span = checkSpan(from, to, todayIn(timeZone));
-        if ("error" in span) return notExecuted(span);
-        const days = weekdayIndexes(weekdays);
-        if (!runsInSpan(days, span.from, span.to)) {
-          return notExecuted({
-            error: `No ${listDays(days.map((d) => WEEKDAYS[d]!))} falls between ${span.from} and ${span.to}, so nothing would close. Nothing was changed.`,
-          });
+    execute: async ({ scope, service, weekdays, from, to }) =>
+      runWrite(
+        closureWrite(
+          "close those days",
+          "Couldn't close those days right now. Nothing was changed.",
+          (err) => log.error({ ...failureLog(err), venueId }, "close_repeating_days failed")
+        ),
+        async (steps) => {
+          if (!venueId) return NO_VENUE;
+          log.info({ venueId, scope }, "close_repeating_days tool called");
+          const span = checkSpan(from, to, todayIn(timeZone));
+          if ("error" in span) return span;
+          const days = weekdayIndexes(weekdays);
+          if (!runsInSpan(days, span.from, span.to)) {
+            return {
+              error: `No ${listDays(days.map((d) => WEEKDAYS[d]!))} falls between ${span.from} and ${span.to}, so nothing would close. Nothing was changed.`,
+            };
+          }
+          const state = await api.availability.getConfig(venueId);
+          const target = scope === "service" ? resolveService(state.config, service!) : undefined;
+          if (target && "error" in target) return target;
+          const rule: ClosureRule = {
+            id: randomUUID(),
+            kind: "closure",
+            targetKind: target ? "service" : "venue",
+            ...(target ? { venueServiceId: target.id } : {}),
+            startsOn: span.from,
+            endsOn: span.to,
+            repeat: { version: 1, weekdays: days },
+            window: null,
+          };
+          const outcome = await writeIfNoBookings(api, venueId, rule, state.version, () =>
+            steps.sending("list_closures")
+          );
+          if (!("saved" in outcome)) return outcome;
+          const names = listDays(days.map((d) => WEEKDAYS[d]!));
+          return {
+            saved: true,
+            scope: scopeOf(rule, state.config),
+            summary: `Closed every ${names} from ${span.from} to ${span.to}`,
+            note: "No booking was affected, so no guest was told.",
+          };
         }
-        const state = await api.availability.getConfig(venueId);
-        const target = scope === "service" ? resolveService(state.config, service!) : undefined;
-        if (target && "error" in target) return notExecuted(target);
-        const rule: ClosureRule = {
-          id: randomUUID(),
-          kind: "closure",
-          targetKind: target ? "service" : "venue",
-          ...(target ? { venueServiceId: target.id } : {}),
-          startsOn: span.from,
-          endsOn: span.to,
-          repeat: { version: 1, weekdays: days },
-          window: null,
-        };
-        const outcome = await saveIfNoBookings(api, venueId, rule, state.version);
-        if (!("saved" in outcome)) return outcome;
-        const names = listDays(days.map((d) => WEEKDAYS[d]!));
-        return {
-          saved: true,
-          scope: scopeOf(rule, state.config),
-          summary: `Closed every ${names} from ${span.from} to ${span.to}`,
-          note: "No booking was affected, so no guest was told.",
-        };
-      } catch (err) {
-        log.error({ ...failureLog(err), venueId }, "close_repeating_days failed");
-        // The save's own failures are caught in saveIfNoBookings: anything thrown here was a read.
-        return notExecuted(
-          closureFailure(err, "Couldn't close those days right now. Nothing was changed.")
-        );
-      }
-    },
+      ),
   });
 }
 
@@ -227,46 +223,48 @@ function setRegularHours({ log, api, venueId }: ToolContext) {
       lastSeating: ClockSchema.describe("Last seating, HH:MM venue-local"),
       closesAt: ClockSchema.describe("Closing time, HH:MM venue-local; after midnight is fine"),
     }),
-    execute: async ({ service, weekdays, ...times }) => {
-      if (!venueId) return notExecuted(NO_VENUE);
-      log.info({ venueId }, "set_regular_hours tool called");
-      let unsure: string | undefined;
-      try {
-        const hours = checkHours(times);
-        if ("error" in hours) return notExecuted(hours);
-        const state = await api.availability.getConfig(venueId);
-        const target = resolveService(state.config, service);
-        if ("error" in target) return notExecuted(target);
-        const current = regularRow(state.config, target.id);
-        if (!current) {
-          return notExecuted({
-            error: `${service} isn't on the regular schedule. ${AVAILABILITY_PAGE}`,
+    execute: async ({ service, weekdays, ...times }) =>
+      runWrite(
+        {
+          action: "change the hours",
+          onError: (err) => log.error({ ...failureLog(err), venueId }, "set_regular_hours failed"),
+          describeSent: hoursFailure,
+          describeUnsent: (err) =>
+            closureReadFailure(err, "Couldn't change the hours right now. Nothing was changed."),
+        },
+        async (steps) => {
+          if (!venueId) return NO_VENUE;
+          log.info({ venueId }, "set_regular_hours tool called");
+          const hours = checkHours(times);
+          if ("error" in hours) return hours;
+          const state = await api.availability.getConfig(venueId);
+          const target = resolveService(state.config, service);
+          if ("error" in target) return target;
+          const current = regularRow(state.config, target.id);
+          if (!current) {
+            return { error: `${service} isn't on the regular schedule. ${AVAILABILITY_PAGE}` };
+          }
+          if (!weekdays && sameHours(current, hours) && current.dayHours.sets.length === 0) {
+            return { error: `${service} already has those hours. Nothing was changed.` };
+          }
+          const days = weekdays ? weekdayIndexes(weekdays) : undefined;
+          const built = withHours(current, hours, days, coveredDays(state.config));
+          if ("error" in built) return built;
+          steps.sending("the Availability page");
+          await api.availability.saveConfig(venueId, {
+            expectedVersion: state.version,
+            changes: { upsert: { scheduleServices: [built.row] }, remove: {} },
+            scopeConflicts: "keep",
           });
+          return {
+            saved: true,
+            service,
+            ...(weekdays ? { weekdays } : {}),
+            ...times,
+            note: "No booking was affected, so no guest was told.",
+          };
         }
-        if (!weekdays && sameHours(current, hours) && current.dayHours.sets.length === 0) {
-          return notExecuted({ error: `${service} already has those hours. Nothing was changed.` });
-        }
-        const days = weekdays ? weekdayIndexes(weekdays) : undefined;
-        const built = withHours(current, hours, days, coveredDays(state.config));
-        if ("error" in built) return notExecuted(built);
-        unsure = HOURS_UNSURE;
-        await api.availability.saveConfig(venueId, {
-          expectedVersion: state.version,
-          changes: { upsert: { scheduleServices: [built.row] }, remove: {} },
-          scopeConflicts: "keep",
-        });
-        return {
-          saved: true,
-          service,
-          ...(weekdays ? { weekdays } : {}),
-          ...times,
-          note: "No booking was affected, so no guest was told.",
-        };
-      } catch (err) {
-        log.error({ ...failureLog(err), venueId }, "set_regular_hours failed");
-        return failedBeforeWrite(unsure, hoursFailure(err));
-      }
-    },
+      ),
   });
 }
 

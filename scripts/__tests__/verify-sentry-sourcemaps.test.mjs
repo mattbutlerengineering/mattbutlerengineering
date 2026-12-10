@@ -138,8 +138,9 @@ describe("deploy-static.yml runs the guard between each build and its deploy", (
         );
       })
     );
+    // Which version is pinned is wrangler-cli-pin.test.mjs's job, not this one's.
     const deployIndex = steps.findIndex((s) =>
-      s.run?.includes(`wrangler@3.114.17 deploy --config apps/${app}/wrangler.toml`)
+      new RegExp(`wrangler@\\S+ deploy --config apps/${app}/wrangler\\.toml`).test(s.run ?? "")
     );
 
     expect(buildIndex, `deploy-${app} has no build step`).not.toBe(-1);

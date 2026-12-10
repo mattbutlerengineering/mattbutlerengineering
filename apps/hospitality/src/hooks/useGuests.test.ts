@@ -303,6 +303,79 @@ describe("useAddStaffNote", () => {
   });
 });
 
+describe("useGuests — previous page across a page change", () => {
+  it("keeps the old rows, flagged as placeholder, until the new page lands", async () => {
+    mockList.mockImplementation(
+      ({ page }: { page: number }) =>
+        new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                data: [makeGuest({ id: `page-${page}` })],
+                pagination: {
+                  page,
+                  limit: 50,
+                  total: 2,
+                  totalPages: 2,
+                  hasNext: page < 2,
+                  hasPrev: page > 1,
+                },
+              }),
+            30
+          )
+        )
+    );
+
+    const { result, rerender } = renderHook(({ page }) => useGuests({ venueId: "venue-1", page }), {
+      wrapper: createWrapper(),
+      initialProps: { page: 1 },
+    });
+
+    await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("page-1"));
+    rerender({ page: 2 });
+
+    expect(result.current.data?.data[0]?.id).toBe("page-1");
+    expect(result.current.isPlaceholderData).toBe(true);
+    await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("page-2"));
+    expect(result.current.isPlaceholderData).toBe(false);
+  });
+
+  it("never shows one venue's rows under another venue while the switch is in flight", async () => {
+    mockList.mockImplementation(
+      ({ venueId }: { venueId: string }) =>
+        new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                data: [makeGuest({ id: `${venueId}-guest`, venueId })],
+                pagination: {
+                  page: 1,
+                  limit: 50,
+                  total: 1,
+                  totalPages: 1,
+                  hasNext: false,
+                  hasPrev: false,
+                },
+              }),
+            30
+          )
+        )
+    );
+
+    const { result, rerender } = renderHook(({ venueId }) => useGuests({ venueId, page: 1 }), {
+      wrapper: createWrapper(),
+      initialProps: { venueId: "venue-A" },
+    });
+
+    await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("venue-A-guest"));
+    rerender({ venueId: "venue-B" });
+
+    // No cross-tenant leak: venue A's rows must not render as venue B's while B's page loads.
+    expect(result.current.data?.data[0]?.id).not.toBe("venue-A-guest");
+    await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("venue-B-guest"));
+  });
+});
+
 describe("useGuestSearch vs useGuestLookupSearch — previous data", () => {
   const rerenderTo = (hook: typeof useGuestSearch) => {
     mockSearch.mockImplementation(
@@ -346,6 +419,48 @@ describe("useGuestSearch vs useGuestLookupSearch — previous data", () => {
     expect(result.current.data?.data[0]?.id).toBe("al");
     expect(result.current.isPlaceholderData).toBe(true);
     await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("ali"));
+    expect(result.current.isPlaceholderData).toBe(false);
+  });
+});
+
+describe("guest queries across a venue change", () => {
+  const pageOf = (id: string) => ({
+    data: [makeGuest({ id })],
+    pagination: { page: 1, limit: 50, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // venue-1 answers; every other venue stays in flight, so only held-over rows could show.
+    const answerVenueOne = ({ venueId }: { venueId: string }) =>
+      venueId === "venue-1" ? Promise.resolve(pageOf("venue-1-guest")) : new Promise(() => {});
+    mockList.mockImplementation(answerVenueOne);
+    mockSearch.mockImplementation(answerVenueOne);
+  });
+
+  it("useGuests holds nothing over when the venue changed while disabled by a search", async () => {
+    const { result, rerender } = renderHook((params) => useGuests(params), {
+      wrapper: createWrapper(),
+      initialProps: { venueId: "venue-1", enabled: true },
+    });
+    await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("venue-1-guest"));
+    rerender({ venueId: "venue-1", enabled: false });
+    rerender({ venueId: "venue-2", enabled: false });
+    rerender({ venueId: "venue-2", enabled: true });
+
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.isPlaceholderData).toBe(false);
+  });
+
+  it("useGuestLookupSearch holds nothing over from another venue", async () => {
+    const { result, rerender } = renderHook(
+      ({ venueId }) => useGuestLookupSearch({ venueId, query: "al" }),
+      { wrapper: createWrapper(), initialProps: { venueId: "venue-1" } }
+    );
+    await waitFor(() => expect(result.current.data?.data[0]?.id).toBe("venue-1-guest"));
+    rerender({ venueId: "venue-2" });
+
+    expect(result.current.data).toBeUndefined();
     expect(result.current.isPlaceholderData).toBe(false);
   });
 });

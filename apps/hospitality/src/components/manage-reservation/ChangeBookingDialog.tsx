@@ -4,6 +4,7 @@ import type { TimeSlot } from "@mbe/types";
 import type { ManagedReservation, ManagedReservationVenue } from "@mbe/api-client";
 import { Alert, Button, Dialog, Stack } from "@mattbutlerengineering/rialto";
 import { DatePartySelector, TimeSlotPicker } from "../booking-widget/index.js";
+import { useBookingFlow } from "../booking-widget/useBookingFlow.js";
 import { useChangeBooking } from "../../hooks/useChangeBooking.js";
 import { venueDate } from "../../utils/service-day.js";
 import { usePublicApiClient } from "../../hooks/usePublicApiClient.js";
@@ -50,17 +51,21 @@ export function ChangeBookingDialog({
 }: ChangeBookingDialogProps) {
   const { t } = useTranslation();
   const api = usePublicApiClient();
+  // The booking widget's draft, listing, closures and booking window; its hold goes unused here.
+  const { state, data, actions, bookableThrough } = useBookingFlow({
+    api,
+    venueSlug: venue.slug,
+    venueTimezone: venue.ianaTimezone,
+    initialDraft: { date: reservation.date, partySize: reservation.partySize },
+  });
   const { status, error, selectSlot, confirm, abandon } = useChangeBooking({
     token,
     venueSlug: venue.slug,
   });
-  const [date, setDate] = useState(reservation.date);
-  const [partySize, setPartySize] = useState(reservation.partySize);
-  const [step, setStep] = useState<"pick" | "slots">("pick");
-  const [slots, setSlots] = useState<TimeSlot[]>([]);
-  const [slotsLoading, setSlotsLoading] = useState(false);
-  const [slotsError, setSlotsError] = useState<string | null>(null);
   const [selected, setSelected] = useState<TimeSlot | null>(null);
+  // The draft starts from the reservation and a calendar pick never clears it.
+  const date = data.selectedDate ?? reservation.date;
+  const { partySize } = data;
 
   const durationMs =
     new Date(reservation.endTime).getTime() - new Date(reservation.startTime).getTime();
@@ -75,22 +80,15 @@ export function ChangeBookingDialog({
     onClose();
   };
 
-  const findTimes = async () => {
-    setSlotsLoading(true);
-    setSlotsError(null);
+  const findTimes = () => {
     setSelected(null);
-    setStep("slots");
-    try {
-      const response = await api.availability.getTimeSlotsForVenue(venue.slug, {
-        date,
-        partySize,
-      });
-      setSlots(response.filter((s) => s.available));
-    } catch {
-      setSlotsError(t("manageReservation.change.slotsFailed"));
-    } finally {
-      setSlotsLoading(false);
-    }
+    actions.goToTimeSlot();
+  };
+
+  const backToDates = () => {
+    void abandon();
+    setSelected(null);
+    actions.goToDateParty();
   };
 
   const pick = (slot: TimeSlot) => {
@@ -134,32 +132,38 @@ export function ChangeBookingDialog({
       }
     >
       <Stack gap="lg">
-        {step === "pick" ? (
+        {state === "date-party" ? (
           <DatePartySelector
             selectedDate={date}
             partySize={partySize}
-            onDateChange={setDate}
-            onPartySizeChange={setPartySize}
+            onDateChange={actions.setSelectedDate}
+            onPartySizeChange={actions.setPartySize}
             onNext={findTimes}
             maxPartySize={maxPartySize}
             venueTimezone={venue.ianaTimezone}
             phone={venue.phone}
+            maxDate={bookableThrough}
+            closedDates={data.closures}
+            fallbackOperatingHours={data.venueConfig?.operatingHours}
+            closedDatesCoverageEnd={data.closedDatesCoverageEnd}
+            keepSelectableDate={reservation.date}
           />
         ) : (
           <TimeSlotPicker
-            slots={slots}
+            slots={data.slots}
             selectedSlot={selected}
-            isLoading={slotsLoading}
-            error={slotsError}
+            // Also loading while a hold request for a just-tapped slot is in
+            // flight, so a second tap can't race it into holding (and then
+            // confirming) a different slot than the one shown selected.
+            isLoading={data.slotsLoading || status === "holding"}
+            error={data.slotsError ? t("manageReservation.change.slotsFailed") : null}
             onSelectSlot={pick}
-            onBack={() => {
-              void abandon();
-              setSelected(null);
-              setStep("pick");
-            }}
+            onBack={backToDates}
             date={date}
             partySize={partySize}
             venueTimezone={venue.ianaTimezone}
+            closure={data.closures[date]}
+            bookingPaused={data.bookingPaused}
           />
         )}
 

@@ -36,8 +36,33 @@ export function isAgentAuthoredPr(pr, commitMessages) {
   );
 }
 
-const REVIEWER_VERDICT_RE = /^reviewer-verdict:\s*(pass|flag|error)\b(.*)$/;
-const NAMED_SHA_RE = /\bat\s+([0-9a-f]{7,40})\b/;
+const REVIEWER_VERDICT_RE = /^reviewer-verdict:\s*(pass|flag|error)\b(.*)$/i;
+/** `parseVerdict` reads only PASS lines. */
+const ROUTINE_FLAG_RE = /^reviewed-merge:\s*([0-9a-f]{7,40})\s+(?:flag|error)\b/i;
+/** Anything SHA-shaped, in any wording. A long number or all-hex word matches too: fails closed. */
+const SHA_RE = /(?<![0-9a-z])[0-9a-f]{7,40}(?![0-9a-z])/gi;
+/** The SHA in verdict position: `at <sha>` straight after the word or its score. */
+const JUDGED_SHA_RE = /^\s*(?:\([^)]*\)|\d+(?:\.\d+)?\/10)?\s*at\s+(?:head\s+)?([0-9a-f]{7,40})\b/i;
+/** `score 8`, `score 9/10` or a bare `8/10`; the first one stated. */
+const SCORE_RE = /\bscore\b[\s:=]*(\d+(?:\.\d+)?)|(?<![\d./])(\d+(?:\.\d+)?)\s*\/\s*10(?!\d)/i;
+
+const isHead = (headSha, sha) => headSha.startsWith(sha.toLowerCase());
+
+/**
+ * The verdict in the rest of a `reviewer-verdict:` line. A pass counts only if
+ * every SHA it names is the head. A flag is dropped only if its verdict position
+ * says it judged another head, so a SHA mentioned later cannot revive an older pass.
+ */
+function gatedVerdict(word, rest, headSha) {
+  const stated = SCORE_RE.exec(rest);
+  const lowScore = stated !== null && Number(stated[1] ?? stated[2]) < MIN_SCORE;
+  if (word === "pass" && !lowScore) {
+    const named = rest.match(SHA_RE) ?? [];
+    return named.every((sha) => isHead(headSha, sha)) ? "pass" : null;
+  }
+  const judged = JUDGED_SHA_RE.exec(rest)?.[1];
+  return judged && !isHead(headSha, judged) ? null : "flag";
+}
 
 /** One comment's verdict on `headSha`, or null when it says nothing about it. */
 function verdictOn(body, headSha) {
@@ -46,11 +71,10 @@ function verdictOn(body, headSha) {
     .trim();
 
   const gated = REVIEWER_VERDICT_RE.exec(first);
-  if (gated) {
-    const named = NAMED_SHA_RE.exec(gated[2])?.[1];
-    if (named && !headSha.startsWith(named)) return null;
-    return gated[1] === "pass" ? "pass" : "flag";
-  }
+  if (gated) return gatedVerdict(gated[1].toLowerCase(), gated[2], headSha);
+
+  const flagged = ROUTINE_FLAG_RE.exec(first);
+  if (flagged) return isHead(headSha, flagged[1]) ? "flag" : null;
 
   // `PASS fast-path` records that no review ran, so it is not evidence of one.
   const routine = parseVerdict(first);

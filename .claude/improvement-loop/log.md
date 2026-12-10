@@ -1343,3 +1343,16 @@ In-progress (7, all fresh — none stale under the 24h bound): #11515, #11514, #
 **context:** median 127k tokens/worker, n=22 (prior 175k, -28%) · prompt 126 KB — not regressed. Biggest prompt file: the skill's own `SKILL.md` (20.7 KB), ahead of `references/work-orders.md` (16.3 KB) and this repo's own `.claude/implement-queue.md` (14.6 KB). Biggest worker row: PR #10990 at 369,963 tokens (`feat(agent): localized localDateTime for chat prose, drop post-tool restatements (F35)` — verified live, still 14 files/553 additions/31 deletions, merged — a cross-cutting change touching many call sites, not an outlier worth investigating; same PR has topped this line for several runs now as newer batches stay smaller).
 **tooling:** nothing new — 3 web searches (Claude Code changelog/subagents/worktrees, context compaction/progressive disclosure, tool search) returned no concrete, sourced change with a measurable expected effect on this queue.
 **3d:** no finding to file or fix — context improved (not regressed) and the tooling scan found nothing qualifying.
+
+## 2026-12-10 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `main` (`ui-quality/ledger` absent on origin; created from `origin/main` a42943a).
+- **Routes:** 40 due / 39 captured / 39 audited (34 `unreachable:auth`, 1 `unreachable:build` — rialto-web `*`, no fixture). Unjudged 0, dropped tells 0.
+- **Coverage before this fire:** 99.3% (155/156; uncovered `rialto-web components/kitchen-timer-loader`, audited this fire).
+- **Judged:** 0 judged tells across 39 routes.
+- **Calibration stamp:** `failed` (agreement 0.4, 3 inversions vs 0.8/0 pass mark) — `rate.mjs pairs`/`record` skipped, calibration not re-run.
+- **Mechanical:** 1 finding — marketing `shipped` bugs/failed-request (`/videos/venue-availability-…-7493.mp4`, `net::ERR_ABORTED`).
+- **Filing: stopped.** Plan = 1 create + 1 close. The `create` (issue title `ui-quality: marketing shipped — bugs/failed-request (rubric v3)`) was denied by the session's auto-mode permission classifier; not retried, not worked around. Created 0 / reopened 0 / commented 0. `close` recorded (seed `rialto-web|components/sidebar|r3|accessibility/heading-content-mismatch`, #11547 already closed). The finding re-plans next fire.
+- **Rubric migration:** keys at r1/r2 present; `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Seeds:** 0. **Fix PRs:** none (no `fix_pr_candidate`). **P1 breaches escalated:** 0 (0 open P1).
+- **Not a rubric tell, noted for a human:** at 375 px the rialto-web cookie consent banner overlays demo pages and wraps one word per line (demos/auth-flow, dashboard, drivers*, login, signup, teams/new, telemetry, layouts).

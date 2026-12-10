@@ -6,13 +6,11 @@ import {
   NO_REPLAY,
   NO_VENUE,
   failureLog,
-  notExecuted,
   resolveTable,
-  saveUnsure,
-  writeFailure,
   type ApiClient,
   type SavedSteps,
 } from "./gen-tool-support.js";
+import { runWrite, type WriteSteps } from "./gen-write-outcome.js";
 
 /**
  * Chat tools for the timeline's booking actions (#7925): seat a booked party,
@@ -48,6 +46,80 @@ export async function venueReservation(
   return { reservation };
 }
 
+/**
+ * The table to seat a booking at, from reads alone: the named one, else the booked one.
+ * An unknown or unavailable table is an error, so nothing is written for it.
+ */
+async function seatingTable(
+  api: ApiClient,
+  venueId: string,
+  bookedTableId: string | null | undefined,
+  tableRef: string | undefined
+): Promise<{ tableId: string; tableLabel: string } | { error: string }> {
+  const { data: tables } = await api.tables.list({
+    venueId,
+    limit: TABLES_LIMIT,
+    activeOnly: true,
+  });
+  const chosen = tableRef ? resolveTable(tables, tableRef) : undefined;
+  if (chosen && "error" in chosen) return chosen;
+  const tableId = chosen?.table.id ?? bookedTableId;
+  if (!tableId) {
+    return { error: "This booking has no table. Ask which table to seat them at." };
+  }
+  const target = tables.find((t) => t.id === tableId);
+  const tableLabel = target?.name ?? target?.tableNumber ?? tableId;
+  // Only an AVAILABLE table can be seated: check before writing anything.
+  if (target && target.status !== "AVAILABLE") {
+    return {
+      error: `Table ${tableLabel} is ${target.status.toLowerCase()}, so the party can't be seated there. Nothing was changed.`,
+    };
+  }
+  return { tableId, tableLabel };
+}
+
+/** Seats one booked party: its reads, then up to three writes. */
+async function seatReservation(
+  api: ApiClient,
+  venueId: string,
+  reservationId: string,
+  tableRef: string | undefined,
+  steps: WriteSteps
+) {
+  const found = await venueReservation(api, venueId, reservationId);
+  if ("error" in found) return found;
+  const { reservation } = found;
+  if (!SEATABLE_STATUSES.has(reservation.status)) {
+    return {
+      error: `This booking is ${reservation.status.toLowerCase().replace(/_/g, " ")}, so it can't be seated.`,
+    };
+  }
+  const seating = await seatingTable(api, venueId, reservation.tableId, tableRef);
+  if ("error" in seating) return seating;
+  const { tableId, tableLabel } = seating;
+  // The server has no CONFIRMED -> CONFIRMED edge, so only a pending booking changes
+  // status; and it refuses a status change combined with a table change, so they go
+  // as separate requests.
+  steps.sending("lookup_reservation and get_table_status");
+  let summary: string | undefined;
+  let done: SavedSteps | undefined;
+  if (reservation.status === "PENDING") {
+    await api.reservations.update(reservationId, { status: "CONFIRMED" });
+    summary = "Confirming the booking";
+    done = { confirmed: true };
+    steps.saved(summary, done);
+  }
+  if (tableId !== reservation.tableId) {
+    await api.reservations.update(reservationId, { tableId });
+    const moving = summary
+      ? `${summary} and moving it to ${tableLabel}`
+      : `Moving it to ${tableLabel}`;
+    steps.saved(moving, { ...done, table: tableLabel });
+  }
+  await api.tables.updateStatus(tableId, "OCCUPIED");
+  return { seated: true, table: tableLabel };
+}
+
 export function createTimelineTools(
   log: FastifyBaseLogger,
   api: ApiClient,
@@ -65,86 +137,42 @@ export function createTimelineTools(
           .optional()
           .describe("Seat at this table instead, by its name or number; omit for the booked table"),
       }),
-      execute: async ({ reservationId, table: tableRef }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId, reservationId, tableRef }, "seat_reservation tool called");
-        let saved: string | undefined;
-        let savedSteps: SavedSteps | undefined;
-        let unsure: string | undefined;
-        try {
-          const found = await venueReservation(api, venueId, reservationId);
-          if ("error" in found) return notExecuted(found);
-          const { reservation } = found;
-          if (!SEATABLE_STATUSES.has(reservation.status)) {
-            return notExecuted({
-              error: `This booking is ${reservation.status.toLowerCase().replace(/_/g, " ")}, so it can't be seated.`,
-            });
+      execute: async ({ reservationId, table: tableRef }) =>
+        runWrite(
+          {
+            action: "seat the party",
+            onError: (err) =>
+              log.error({ ...failureLog(err), venueId, reservationId }, "seat_reservation failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId, reservationId, tableRef }, "seat_reservation tool called");
+            return seatReservation(api, venueId, reservationId, tableRef, steps);
           }
-          const { data: tables } = await api.tables.list({
-            venueId,
-            limit: TABLES_LIMIT,
-            activeOnly: true,
-          });
-          const chosen = tableRef ? resolveTable(tables, tableRef) : undefined;
-          if (chosen && "error" in chosen) return notExecuted(chosen);
-          const tableId = chosen?.table.id ?? reservation.tableId;
-          if (!tableId) {
-            return notExecuted({
-              error: "This booking has no table. Ask which table to seat them at.",
-            });
-          }
-          const target = tables.find((t) => t.id === tableId);
-          const tableLabel = target?.name ?? target?.tableNumber ?? tableId;
-          // Only an AVAILABLE table can be seated: check before writing anything.
-          if (target && target.status !== "AVAILABLE") {
-            return notExecuted({
-              error: `Table ${tableLabel} is ${target.status.toLowerCase()}, so the party can't be seated there. Nothing was changed.`,
-            });
-          }
-          // The server has no CONFIRMED -> CONFIRMED edge, so only a pending booking changes
-          // status; and it refuses a status change combined with a table change, so they go
-          // as separate requests.
-          unsure = saveUnsure("lookup_reservation and get_table_status");
-          if (reservation.status === "PENDING") {
-            await api.reservations.update(reservationId, { status: "CONFIRMED" });
-            saved = "Confirming the booking";
-            savedSteps = { confirmed: true };
-          }
-          if (tableId !== reservation.tableId) {
-            await api.reservations.update(reservationId, { tableId });
-            saved = saved
-              ? `${saved} and moving it to ${tableLabel}`
-              : `Moving it to ${tableLabel}`;
-            savedSteps = { ...savedSteps, table: tableLabel };
-          }
-          await api.tables.updateStatus(tableId, "OCCUPIED");
-          return { seated: true, table: tableLabel };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId, reservationId }, "seat_reservation failed");
-          return writeFailure(err, { action: "seat the party", unsure, saved, savedSteps });
-        }
-      },
+        ),
     }),
 
     mark_no_show: tool({
       description: "Mark a booking as a no-show: the party never arrived. Requires confirmation.",
       inputSchema: z.object({ reservationId: ReservationIdSchema }),
-      execute: async ({ reservationId }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId, reservationId }, "mark_no_show tool called");
-        let unsure: string | undefined;
-        try {
-          const found = await venueReservation(api, venueId, reservationId);
-          if ("error" in found) return notExecuted(found);
-          if (found.reservation.status === "CANCELLED") return notExecuted(ALREADY_CANCELLED);
-          unsure = saveUnsure("lookup_reservation");
-          const { warning } = await api.reservations.markNoShow(reservationId);
-          return { noShow: true, ...(warning ? { warning } : {}) };
-        } catch (err) {
-          log.error({ ...failureLog(err), venueId, reservationId }, "mark_no_show failed");
-          return writeFailure(err, { action: "mark the no-show", unsure });
-        }
-      },
+      execute: async ({ reservationId }) =>
+        runWrite(
+          {
+            action: "mark the no-show",
+            onError: (err) =>
+              log.error({ ...failureLog(err), venueId, reservationId }, "mark_no_show failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId, reservationId }, "mark_no_show tool called");
+            const found = await venueReservation(api, venueId, reservationId);
+            if ("error" in found) return found;
+            if (found.reservation.status === "CANCELLED") return ALREADY_CANCELLED;
+            steps.sending("lookup_reservation");
+            const { warning } = await api.reservations.markNoShow(reservationId);
+            return { noShow: true, ...(warning ? { warning } : {}) };
+          }
+        ),
     }),
 
     cancel_reservation: tool({
@@ -160,35 +188,36 @@ export function createTimelineTools(
           .describe("Why it is cancelled, when the user says"),
         note: z.string().max(500).optional().describe("A note on the cancellation"),
       }),
-      execute: async ({ reservationId, reason, note }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ reservationId, reason }, "cancel_reservation tool called");
-        try {
-          if (!reservationId) {
-            return notExecuted({
-              error: "Reservation ID is required to cancel. Please look up the reservation first.",
-            });
-          }
-          const found = await venueReservation(api, venueId, reservationId);
-          if ("error" in found) return notExecuted(found);
-          if (found.reservation.status === "CANCELLED") return notExecuted(ALREADY_CANCELLED);
-          const reservation =
-            reason || note
-              ? await api.reservations.cancelWithReason(reservationId, {
-                  ...(reason ? { cancellationReason: reason } : {}),
-                  ...(note ? { cancellationNote: note } : {}),
-                })
-              : await api.reservations.cancel(reservationId, NO_REPLAY);
-          return { reservation };
-        } catch (err) {
-          log.error({ ...failureLog(err), reservationId }, "cancel_reservation failed");
-          // The write is the tool's first call, so any failure may have saved.
-          return writeFailure(err, {
+      execute: async ({ reservationId, reason, note }) =>
+        runWrite(
+          {
             action: "cancel the reservation",
-            unsure: saveUnsure("lookup_reservation"),
-          });
-        }
-      },
+            onError: (err) =>
+              log.error({ ...failureLog(err), reservationId }, "cancel_reservation failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ reservationId, reason }, "cancel_reservation tool called");
+            if (!reservationId) {
+              return {
+                error:
+                  "Reservation ID is required to cancel. Please look up the reservation first.",
+              };
+            }
+            const found = await venueReservation(api, venueId, reservationId);
+            if ("error" in found) return found;
+            if (found.reservation.status === "CANCELLED") return ALREADY_CANCELLED;
+            steps.sending("lookup_reservation");
+            const reservation =
+              reason || note
+                ? await api.reservations.cancelWithReason(reservationId, {
+                    ...(reason ? { cancellationReason: reason } : {}),
+                    ...(note ? { cancellationNote: note } : {}),
+                  })
+                : await api.reservations.cancel(reservationId, NO_REPLAY);
+            return { reservation };
+          }
+        ),
     }),
   };
 }

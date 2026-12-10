@@ -186,10 +186,10 @@ const CRITERIA = [
       "Dashboard or script monitoring AI agent system health (latency, errors, stuck rate).",
     rationale: "The system monitors its own operational health, not just the code it produces.",
     details:
-      "AI health monitoring tracks the agent system itself — session success rate, API errors, stuck loops, cost per session. scripts/acmm/ai-health-check.sh has no caller in this repo.",
+      "AI health monitoring tracks the agent system itself — session success rate, API errors, stuck loops, cost per session.",
     detection: {
       type: "any-of",
-      pattern: ["docs/acmm/ai-health-monitoring.md", "scripts/acmm/ai-health-check.sh"],
+      pattern: ["docs/acmm/ai-health-monitoring.md"],
     },
   },
   {

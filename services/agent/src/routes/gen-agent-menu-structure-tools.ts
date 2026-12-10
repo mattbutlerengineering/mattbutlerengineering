@@ -3,21 +3,14 @@ import type { ToolSet } from "ai";
 import { z } from "zod";
 import type { FastifyBaseLogger } from "fastify";
 import { findMenu, sameName } from "./gen-agent-menu-tools.js";
-import {
-  NO_VENUE,
-  notExecuted,
-  saveUnsure,
-  writeFailure,
-  type ApiClient,
-} from "./gen-tool-support.js";
+import { NO_VENUE, type ApiClient } from "./gen-tool-support.js";
+import { runWrite } from "./gen-write-outcome.js";
 
 /**
  * Chat tools that change a menu's structure (#9478): create a menu, and put
  * a menu's sections or a section's items in a new order. Each write runs only
  * after the user confirms. Deleting stays on the Menus page.
  */
-
-const MENU_SAVE_UNSURE = saveUnsure("get_menu");
 
 /** "late-night-bar-bites" from "Late Night & Bar Bites"; empty when no letter or digit is left. */
 function slugOf(name: string): string {
@@ -82,34 +75,35 @@ export function createMenuStructureTools(
         name: z.string().min(1).describe("The new menu's name"),
         description: z.string().min(1).optional().describe("A short description of the menu"),
       }),
-      execute: async ({ name, description }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId }, "create_menu tool called");
-        let unsure: string | undefined;
-        try {
-          const slug = slugOf(name);
-          if (slug === "") {
-            return notExecuted({ error: "A menu name needs letters or digits in it." });
-          }
-          const menus = await api.menus.list(venueId);
-          if (menus.some((m) => sameName(m.name, name) || m.slug === slug)) {
-            return notExecuted({
-              error: `A menu called ${name} already exists. Nothing was changed.`,
+      execute: async ({ name, description }) =>
+        runWrite(
+          {
+            action: "create the menu",
+            onError: (err) => log.error({ err, venueId }, "create_menu failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId }, "create_menu tool called");
+            const slug = slugOf(name);
+            if (slug === "") {
+              return { error: "A menu name needs letters or digits in it." };
+            }
+            const menus = await api.menus.list(venueId);
+            if (menus.some((m) => sameName(m.name, name) || m.slug === slug)) {
+              return {
+                error: `A menu called ${name} already exists. Nothing was changed.`,
+              };
+            }
+            steps.sending("get_menu");
+            await api.menus.create(venueId, {
+              name,
+              slug,
+              ...(description !== undefined ? { description } : {}),
+              status: "DRAFT",
             });
+            return { created: true, menu: name, status: "DRAFT" };
           }
-          unsure = MENU_SAVE_UNSURE;
-          await api.menus.create(venueId, {
-            name,
-            slug,
-            ...(description !== undefined ? { description } : {}),
-            status: "DRAFT",
-          });
-          return { created: true, menu: name, status: "DRAFT" };
-        } catch (err) {
-          log.error({ err, venueId }, "create_menu failed");
-          return writeFailure(err, { action: "create the menu", unsure });
-        }
-      },
+        ),
     }),
 
     reorder_menu_sections: tool({
@@ -122,24 +116,25 @@ export function createMenuStructureTools(
           .min(1)
           .describe("Every section's name, in the new order"),
       }),
-      execute: async ({ menu: menuRef, sections }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId }, "reorder_menu_sections tool called");
-        let unsure: string | undefined;
-        try {
-          const found = findMenu(await api.menus.list(venueId), menuRef);
-          if ("error" in found) return notExecuted(found);
-          const detail = await api.menus.getById(venueId, found.menu.id);
-          const ordered = orderByNames(detail.sections, sections, "section", detail.name);
-          if ("error" in ordered) return notExecuted(ordered);
-          unsure = MENU_SAVE_UNSURE;
-          await api.menus.reorderSections(venueId, found.menu.id, ordered.ids);
-          return { reordered: true, menu: detail.name, order: ordered.order };
-        } catch (err) {
-          log.error({ err, venueId }, "reorder_menu_sections failed");
-          return writeFailure(err, { action: "reorder the menu", unsure });
-        }
-      },
+      execute: async ({ menu: menuRef, sections }) =>
+        runWrite(
+          {
+            action: "reorder the menu",
+            onError: (err) => log.error({ err, venueId }, "reorder_menu_sections failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId }, "reorder_menu_sections tool called");
+            const found = findMenu(await api.menus.list(venueId), menuRef);
+            if ("error" in found) return found;
+            const detail = await api.menus.getById(venueId, found.menu.id);
+            const ordered = orderByNames(detail.sections, sections, "section", detail.name);
+            if ("error" in ordered) return ordered;
+            steps.sending("get_menu");
+            await api.menus.reorderSections(venueId, found.menu.id, ordered.ids);
+            return { reordered: true, menu: detail.name, order: ordered.order };
+          }
+        ),
     }),
 
     reorder_menu_items: tool({
@@ -150,40 +145,46 @@ export function createMenuStructureTools(
         section: z.string().min(1).describe("The section's name"),
         items: z.array(z.string().min(1)).min(1).describe("Every item's name, in the new order"),
       }),
-      execute: async ({ menu: menuRef, section: sectionRef, items }) => {
-        if (!venueId) return notExecuted(NO_VENUE);
-        log.info({ venueId }, "reorder_menu_items tool called");
-        let unsure: string | undefined;
-        try {
-          const found = findMenu(await api.menus.list(venueId), menuRef);
-          if ("error" in found) return notExecuted(found);
-          const detail = await api.menus.getById(venueId, found.menu.id);
-          const sections = detail.sections.filter((s) => sameName(s.name, sectionRef));
-          if (sections.length !== 1) {
-            const names = detail.sections.map((s) => s.name).join(", ");
-            return notExecuted({
-              error:
-                sections.length === 0
-                  ? `No section called ${sectionRef} on ${detail.name}. The sections are: ${names || "none yet"}.`
-                  : `${sections.length} sections on ${detail.name} are called ${sectionRef}. Rename one on the Menus page first.`,
-            });
+      execute: async ({ menu: menuRef, section: sectionRef, items }) =>
+        runWrite(
+          {
+            action: "reorder the section",
+            onError: (err) => log.error({ err, venueId }, "reorder_menu_items failed"),
+          },
+          async (steps) => {
+            if (!venueId) return NO_VENUE;
+            log.info({ venueId }, "reorder_menu_items tool called");
+            const found = findMenu(await api.menus.list(venueId), menuRef);
+            if ("error" in found) return found;
+            const detail = await api.menus.getById(venueId, found.menu.id);
+            const sections = detail.sections.filter((s) => sameName(s.name, sectionRef));
+            if (sections.length !== 1) {
+              const names = detail.sections.map((s) => s.name).join(", ");
+              return {
+                error:
+                  sections.length === 0
+                    ? `No section called ${sectionRef} on ${detail.name}. The sections are: ${names || "none yet"}.`
+                    : `${sections.length} sections on ${detail.name} are called ${sectionRef}. Rename one on the Menus page first.`,
+              };
+            }
+            const section = sections[0]!;
+            const ordered = orderByNames(
+              section.items,
+              items,
+              "item",
+              `the ${section.name} section`
+            );
+            if ("error" in ordered) return ordered;
+            steps.sending("get_menu");
+            await api.menus.reorderItems(venueId, found.menu.id, section.id, ordered.ids);
+            return {
+              reordered: true,
+              menu: detail.name,
+              section: section.name,
+              order: ordered.order,
+            };
           }
-          const section = sections[0]!;
-          const ordered = orderByNames(section.items, items, "item", `the ${section.name} section`);
-          if ("error" in ordered) return notExecuted(ordered);
-          unsure = MENU_SAVE_UNSURE;
-          await api.menus.reorderItems(venueId, found.menu.id, section.id, ordered.ids);
-          return {
-            reordered: true,
-            menu: detail.name,
-            section: section.name,
-            order: ordered.order,
-          };
-        } catch (err) {
-          log.error({ err, venueId }, "reorder_menu_items failed");
-          return writeFailure(err, { action: "reorder the section", unsure });
-        }
-      },
+        ),
     }),
   };
 }
