@@ -527,3 +527,30 @@ describe("useGuestDirectory — venue switch", () => {
     expect(result.current.selectedGuestId).toBeNull();
   });
 });
+
+describe("useGuestDirectory — page turn", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockImplementation(({ page }: { page: number }) =>
+      page === 1
+        ? Promise.resolve({ data: [makeGuest()], pagination: { total: 2, totalPages: 2 } })
+        : new Promise(() => {})
+    );
+    mockGetSegments.mockResolvedValue([]);
+  });
+
+  it("reports the held-over rows as placeholder data", async () => {
+    const { result } = renderHook(() => useGuestDirectory({ venueId: "venue-1" }), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.guests).toHaveLength(1));
+    expect(result.current.isPlaceholderData).toBe(false);
+
+    act(() => {
+      result.current.setPage(2);
+    });
+
+    expect(result.current.guests).toHaveLength(1);
+    expect(result.current.isPlaceholderData).toBe(true);
+  });
+});

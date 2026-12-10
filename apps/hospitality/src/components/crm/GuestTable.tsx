@@ -14,6 +14,8 @@ export interface GuestTableProps {
   guests: Guest[];
   selectedGuestId: string | null;
   onRowClick: (guestId: string) => void;
+  /** The rows are being replaced (a page turn in flight). */
+  isBusy?: boolean;
 }
 
 /* ── Helpers ────────────────────────────────── */
@@ -147,7 +149,7 @@ const GuestRow = memo(function GuestRow({
 
 /* ── GuestTable ─────────────────────────────── */
 
-export function GuestTable({ guests, selectedGuestId, onRowClick }: GuestTableProps) {
+export function GuestTable({ guests, selectedGuestId, onRowClick, isBusy }: GuestTableProps) {
   const { t } = useTranslation();
   const handleRowClick = useCallback((guestId: string) => onRowClick(guestId), [onRowClick]);
 
@@ -157,7 +159,7 @@ export function GuestTable({ guests, selectedGuestId, onRowClick }: GuestTablePr
       <Card className={styles.desktopTable}>
         <div className={styles.tableWrapper}>
           {/* eslint-disable mbe-local/prefer-rialto-components -- HTML table elements are correct here; Rialto Table has a different API */}
-          <table className={styles.table}>
+          <table className={styles.table} aria-busy={isBusy || undefined}>
             <thead className={styles.thead}>
               <tr>
                 <th className={styles.th}>{t("guests.table.guest")}</th>
@@ -183,7 +185,7 @@ export function GuestTable({ guests, selectedGuestId, onRowClick }: GuestTablePr
       </Card>
 
       {/* Mobile cards */}
-      <div className={styles.mobileCards}>
+      <div className={styles.mobileCards} aria-busy={isBusy || undefined}>
         {guests.map((guest) => (
           <MobileGuestCard key={guest.id} guest={guest} onRowClick={handleRowClick} />
         ))}

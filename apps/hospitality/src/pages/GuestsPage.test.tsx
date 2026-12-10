@@ -486,6 +486,16 @@ describe("GuestsPage - segment stats", () => {
     ).not.toBeNull();
   });
 
+  it("marks the table busy while the previous page's rows are still showing", () => {
+    renderPage({ guests: [makeGuest()], totalPages: 3, isPlaceholderData: true });
+    expect(screen.getByRole("table").getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("does not mark the table busy once the page has landed", () => {
+    renderPage({ guests: [makeGuest()], totalPages: 3 });
+    expect(screen.getByRole("table").getAttribute("aria-busy")).toBeNull();
+  });
+
   it("hides page controls when everything fits on one page", () => {
     renderPage({ guests: [makeGuest()], totalCount: 1, totalPages: 1 });
     expect(screen.queryByText(/Page 1 of/)).toBeNull();
