@@ -6,7 +6,7 @@ How to use Rialto when building interfaces with AI assistance.
 
 ## Finding Components
 
-Rialto has 111 component directories under `src/components/`. The table lists the most used,
+Rialto has 112 component directories under `src/components/`. The table lists the most used,
 by category; `registry.json` lists every export.
 
 | Category       | Components                                                                                            | When to use                |

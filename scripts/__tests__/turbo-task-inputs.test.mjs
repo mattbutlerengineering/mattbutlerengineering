@@ -711,3 +711,67 @@ describe("@mbe/database test/test:coverage hashes ignore its own docs", () => {
     }
   );
 });
+
+/**
+ * `@mbe/agent-core` has no vitest file that reads either of its own `.md`
+ * files from disk (verified: no `readFileSync`/`readFile` call anywhere under
+ * `packages/agent-core/src` resolves to its own `CLAUDE.md` or `README.md` —
+ * `prompt-builder.test.ts`'s "returns file content when CLAUDE.md exists"
+ * mocks `node:fs`/`node:fs/promises` wholesale, and every other `.md` hit in
+ * the suite is a filename string handed to a classifier as fixture data, not
+ * a real file read). Root `tasks.test(:coverage).inputs` is bare
+ * `$TURBO_DEFAULT$`, so a docs-only edit to either file still replayed the
+ * full suite with no code change (measured: dry-run hash moved from a
+ * one-line append to `CLAUDE.md`). Same defect and same fix shape as
+ * `@mbe/database` and `@mbe/users-service` above: `packages/agent-core/turbo.json`
+ * narrows both tasks' inputs with a package-relative negation, not a blanket
+ * content exclusion (the second test below pins that a real source edit
+ * still reddens the cache).
+ */
+function agentCoreTestHashes() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "test", "test:coverage", "--filter=@mbe/agent-core", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  );
+  const { tasks } = JSON.parse(stdout);
+  const hashOf = (taskId) => {
+    const task = tasks.find((t) => t.taskId === taskId);
+    if (!task) throw new Error(`dry-run has no task ${taskId}`);
+    return task.hash;
+  };
+  return {
+    test: hashOf("@mbe/agent-core#test"),
+    coverage: hashOf("@mbe/agent-core#test:coverage"),
+  };
+}
+
+describe("@mbe/agent-core test/test:coverage hashes ignore its own docs", () => {
+  const baseline = withTurboProbeLock(agentCoreTestHashes);
+
+  it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
+    const target = join(ROOT, "packages/agent-core/CLAUDE.md");
+    const mutated = withAppendedProbe(target, agentCoreTestHashes);
+    expect(mutated).toEqual(baseline);
+  });
+
+  it("a markdown-only edit leaves the hash unchanged (README.md)", { timeout: 120_000 }, () => {
+    const target = join(ROOT, "packages/agent-core/README.md");
+    const mutated = withAppendedProbe(target, agentCoreTestHashes);
+    expect(mutated).toEqual(baseline);
+  });
+
+  it(
+    "a real source change still moves the hash (the exclusion is not a blanket one)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "packages/agent-core/src/index.ts");
+      const mutated = withAppendedProbe(target, agentCoreTestHashes);
+      expect(mutated.test).not.toBe(baseline.test);
+      expect(mutated.coverage).not.toBe(baseline.coverage);
+    }
+  );
+});

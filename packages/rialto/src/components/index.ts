@@ -124,5 +124,6 @@ export * from "./PaperStamp";
 export * from "./PaperEnvelope";
 export * from "./StickerPeel";
 export * from "./PaperLoader";
+export * from "./KitchenTimerLoader";
 export * from "./PaperReceipt";
 export * from "./PaperTear";

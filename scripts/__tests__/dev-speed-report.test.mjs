@@ -10,9 +10,17 @@ import {
   summarizeDeploys,
   verdictRows,
   verdictSample,
+  verdictListing,
+  CI_WORKFLOW,
+  DEFAULT_EVENT,
   renderMarkdown,
 } from "../dev-speed-report.mjs";
 import { selectGateSample } from "../collect-sdlc-speed.mjs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const CLI = fileURLToPath(new URL("../dev-speed-report.mjs", import.meta.url));
+const runCli = (args) => spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8" });
 
 const at = (min) => new Date(Date.UTC(2026, 10, 27, 12, 0, 0) + min * 60_000).toISOString();
 
@@ -284,6 +292,7 @@ describe("verdictRows", () => {
     };
     expect(verdictRows([runA, later], { since: at(60), job: "Test", control: "Lint" })).toEqual({
       since: at(60),
+      events: [],
       runs: 1,
       target: expect.objectContaining({ name: "Test", n: 1, runP50: 2 }),
       control: expect.objectContaining({ name: "Lint", n: 1, runP50: 1 }),
@@ -293,11 +302,141 @@ describe("verdictRows", () => {
   it("returns null rows when no run after the merge has the job", () => {
     expect(verdictRows([runA], { since: at(60), job: "Test", control: "Lint" })).toEqual({
       since: at(60),
+      events: [],
       runs: 0,
       target: null,
       control: null,
     });
   });
+
+  // No non-ci.yml workflow has a `CI Gate`, so `criticalChain` returns [] and
+  // every job scores 0 — indistinguishable from a measured "never critical",
+  // which is the number STEP 1e screens rows on.
+  it("reports criticalShare as null, not 0, when no run in the window has a CI Gate", () => {
+    const gateless = {
+      run: { id: 9, created_at: at(120), event: "workflow_dispatch" },
+      jobs: [job("Hospitality E2E (shard 1)", 120, 120, 136)],
+    };
+    const v = verdictRows([gateless], { since: at(60), job: "Hospitality E2E (shard 1)" });
+    expect(v.runs).toBe(1);
+    expect(v.target.runP50).toBe(16);
+    expect(v.target.criticalShare).toBeNull();
+    expect(v.events).toEqual(["workflow_dispatch"]);
+  });
+
+  it("keeps a real criticalShare when the window does have a CI Gate", () => {
+    const v = verdictRows([runA], { since: at(-1), job: "Test", control: "Lint" });
+    expect(v.target.criticalShare).not.toBeNull();
+    expect(typeof v.target.criticalShare).toBe("number");
+  });
+});
+
+describe("verdictListing", () => {
+  it("lists ci.yml filtered to pull_request runs, the window every wall statistic is defined over", () => {
+    expect(verdictListing(CI_WORKFLOW, "2026-12-09")).toEqual({
+      workflow: "ci.yml",
+      query: "event=pull_request&created=>=2026-12-09",
+    });
+  });
+
+  it("defaults to ci.yml and pull_request when neither is given", () => {
+    expect(verdictListing(undefined, "2026-12-09")).toEqual({
+      workflow: "ci.yml",
+      query: "event=pull_request&created=>=2026-12-09",
+    });
+    expect(DEFAULT_EVENT).toBe("pull_request");
+  });
+
+  // The bug this pins: the hardcoded WORKFLOW FILE. Every listing read
+  // `ci.yml`, so a job of any other workflow reported `runs: 0`.
+  it("lists the named workflow instead of ci.yml, keeping the pull_request filter", () => {
+    expect(verdictListing("apps-visual.yml", "2026-12-09")).toEqual({
+      workflow: "apps-visual.yml",
+      query: "event=pull_request&created=>=2026-12-09",
+    });
+  });
+
+  // Measured 2026-12-10 over created=>=2026-12-09: apps-visual.yml lists 56
+  // pull_request runs but 90 once its push arm is pooled, and that arm
+  // PUBLISHES baselines while the pull_request arm COMPARES them. Dropping
+  // the event filter for every non-ci workflow would mix the two in one
+  // median that a verdict reads at a 10% threshold, so the filter STAYS.
+  it("does NOT drop the pull_request filter merely because the workflow is not ci.yml", () => {
+    for (const wf of ["apps-visual.yml", "preview-deploy.yml", "rialto-visual.yml"]) {
+      expect(verdictListing(wf, "2026-12-09").query).toBe(
+        "event=pull_request&created=>=2026-12-09"
+      );
+    }
+  });
+
+  // e2e.yml lists 0 pull_request runs (workflow_dispatch only, #10025) and
+  // e2e-screenshots.yml 0 (push only), both measured 2026-12-10, so those
+  // need an explicit opt-out rather than a silent one.
+  it("drops the event filter only on an explicit --event any", () => {
+    expect(verdictListing("e2e.yml", "2026-12-09", "any")).toEqual({
+      workflow: "e2e.yml",
+      query: "created=>=2026-12-09",
+    });
+  });
+
+  it("takes an explicit event name", () => {
+    expect(verdictListing("e2e.yml", "2026-12-09", "workflow_dispatch").query).toBe(
+      "event=workflow_dispatch&created=>=2026-12-09"
+    );
+  });
+
+  it("keeps the exact day filter for every workflow, so a verdict never scans the whole history", () => {
+    // Asserted with toBe, not toContain: `toContain("created=>=...")` passes
+    // unchanged with the fix reverted, because the buggy query contained it too.
+    expect(verdictListing("e2e.yml", "2026-12-01", "any").query).toBe("created=>=2026-12-01");
+    expect(verdictListing("apps-visual.yml", "2026-12-01").query).toBe(
+      "event=pull_request&created=>=2026-12-01"
+    );
+  });
+});
+
+// Pinned at the PROCESS level, not just as a predicate: the two outcomes are
+// asymmetric. `--workflow` without `--since` would otherwise list ci.yml and
+// print a full report whose `wall`, `billed` and `deploys` are ci.yml's while
+// the caller believes they are the named workflow's — a silently wrong number,
+// which is worse than no number. The guard must run BEFORE any network call,
+// so this test needs no `gh` and no fixtures.
+describe("dev-speed-report CLI: --workflow requires --since", () => {
+  it("exits non-zero and names the reason, without reaching the network", () => {
+    const r = runCli(["--workflow", "e2e.yml"]);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("--workflow needs --since");
+  });
+
+  it("still rejects it when --json is asked for", () => {
+    const r = runCli(["--workflow", "e2e.yml", "--json"]);
+    expect(r.status).not.toBe(0);
+    // The message, not just a non-zero status: an absent or unauthenticated
+    // `gh` also exits non-zero, which would make this pass for the wrong reason.
+    expect(r.stderr).toContain("--workflow needs --since");
+  });
+
+  it("rejects --event without --since for the same reason", () => {
+    expect(runCli(["--event", "any"]).stderr).toContain("--workflow needs --since");
+  });
+
+  // A value-less flag would fall back to ci.yml / pull_request and print
+  // `runs: 0`, the silent symptom this option exists to remove.
+  it("rejects a flag whose value is missing or is itself a flag", () => {
+    expect(
+      runCli(["--since", "2026-12-09T00:00:00Z", "--job", "X", "--workflow"]).stderr
+    ).toContain("--workflow needs a value");
+    expect(
+      runCli(["--since", "2026-12-09T00:00:00Z", "--job", "X", "--workflow", "--json"]).stderr
+    ).toContain("--workflow needs a value");
+    expect(runCli(["--since", "2026-12-09T00:00:00Z", "--job", "X", "--event"]).stderr).toContain(
+      "--event needs a value"
+    );
+  });
+
+  // The accepted combination is covered offline by the `verdictListing` unit
+  // tests above: asserting it through the CLI would make a real `gh` call and
+  // cost ~29s of CI on every run, which this routine exists to avoid.
 });
 
 describe("verdictSample", () => {
