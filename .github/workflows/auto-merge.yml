@@ -4,13 +4,27 @@ name: Auto-Merge Policy
 # the BASE repo only (no `ref:` — never the PR head) so the eligibility script
 # and its trusted-author list cannot be edited by the PR being evaluated, and
 # passes every PR-derived value through `env:`, never by interpolating
-# `${{ }}` into a script body.
+# `${{ }}` into a script body. `workflow_run` and `workflow_dispatch` hold the
+# same token and follow the same rules.
+#
+# #11688: an evaluation while `CI Gate` is pending refuses, so the PR is
+# evaluated again when CI completes: by `workflow_run`, or, for a CI run
+# dispatched by GITHUB_TOKEN (which fires none), by ci.yml dispatching this.
 
 on:
   pull_request_target:
     types: [labeled, opened, synchronize, reopened]
   check_suite:
     types: [completed]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Open PR to evaluate
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -24,12 +38,16 @@ jobs:
     name: Evaluate Auto-Merge Eligibility
     runs-on: ubuntu-latest
     # A PR event without the `auto-merge` label always ends "Skipping" below, so
-    # skip the job (no runner) instead (#10011). check_suite payloads carry no
-    # labels, so that path still resolves the PR and checks inside the job.
+    # skip the job (no runner) instead (#10011). check_suite and workflow_run
+    # payloads carry no labels, so those paths check inside the job. A push to
+    # main has no PR to evaluate.
     if: >-
       (github.event_name == 'pull_request_target' &&
       contains(github.event.pull_request.labels.*.name, 'auto-merge')) ||
-      (github.event_name == 'check_suite' && github.event.check_suite.conclusion == 'success')
+      (github.event_name == 'check_suite' && github.event.check_suite.conclusion == 'success') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event != 'push') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4/v5
@@ -49,15 +67,22 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
-          CHECK_SUITE_HEAD_SHA: ${{ github.event.check_suite.head_sha }}
+          HEAD_SHA: ${{ github.event.check_suite.head_sha || github.event.workflow_run.head_sha }}
+          INPUT_PR_NUMBER: ${{ inputs.pr_number }}
         run: |
           if [ "$EVENT_NAME" = "pull_request_target" ]; then
             echo "number=$EVENT_PR_NUMBER" >> "$GITHUB_OUTPUT"
-          elif [ "$EVENT_NAME" = "check_suite" ]; then
-            PR_NUM=$(gh pr list --state open --json number,headRefOid \
-              -q ".[] | select(.headRefOid == \"$CHECK_SUITE_HEAD_SHA\") | .number" | head -1)
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [[ ! "$INPUT_PR_NUMBER" =~ ^[0-9]+$ ]]; then
+              echo "::error::pr_number must be a number"
+              exit 1
+            fi
+            echo "number=$INPUT_PR_NUMBER" >> "$GITHUB_OUTPUT"
+          else
+            PR_NUM=$(gh pr list --state open --limit 200 --json number,headRefOid \
+              -q ".[] | select(.headRefOid == \"$HEAD_SHA\") | .number" | head -1)
             if [ -z "$PR_NUM" ]; then
-              echo "No open PR found for check_suite SHA $CHECK_SUITE_HEAD_SHA"
+              echo "No open PR found for SHA $HEAD_SHA"
               echo "number=" >> "$GITHUB_OUTPUT"
             else
               echo "number=$PR_NUM" >> "$GITHUB_OUTPUT"
