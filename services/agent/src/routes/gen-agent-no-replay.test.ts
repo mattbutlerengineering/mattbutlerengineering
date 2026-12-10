@@ -174,7 +174,7 @@ describe("write tools the api-client would replay", () => {
       });
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ error: unsure("list_closures"), unsure: true });
+      expect(result).toEqual({ error: unsure("list_closures"), unsure: true, outcome: "unsure" });
     });
   });
 

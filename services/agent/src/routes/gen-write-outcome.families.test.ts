@@ -3,6 +3,7 @@ import type { ToolSet } from "ai";
 import type { FastifyBaseLogger } from "fastify";
 import { createAvailabilityTools } from "./gen-agent-availability-tools.js";
 import { createBriefingTools } from "./gen-agent-briefing-tools.js";
+import { createClosureTools } from "./gen-agent-closure-tools.js";
 import { NOT_EXECUTED, type ApiClient } from "./gen-tool-support.js";
 
 /** The typed write outcome on each write tool family (#11326). */
@@ -174,5 +175,110 @@ describe("briefing tools", () => {
     const result = await approve({ getAutopilotProposals: resolves({ moves: [] }) });
 
     expect(result).toMatchObject({ outcome: "not-executed", [NOT_EXECUTED]: true });
+  });
+});
+
+describe("closure tools", () => {
+  const closure = {
+    id: "rule-1",
+    kind: "closure",
+    targetKind: "venue",
+    startsOn: "2099-01-05",
+    endsOn: "2099-01-05",
+    window: null,
+  };
+  const noImpact = { reservations: 0, covers: 0, groups: [] };
+
+  const tools = (availability: object, dateRules: readonly object[] = []) =>
+    createClosureTools(
+      log,
+      asApi({
+        availability: {
+          getConfig: resolves({ config: { venueServices: [], dateRules }, version: 3 }),
+          getClosureImpact: resolves(noImpact),
+          listClosures: resolves([]),
+          ...availability,
+        },
+      }),
+      context
+    );
+  const close = (availability: object) =>
+    run(tools(availability), "close_dates", { scope: "whole_venue", date: "2099-01-05" });
+
+  async function reopen(availability: object) {
+    const built = tools(availability, [closure]);
+    const listed = (await run(built, "list_closures", {})) as {
+      closures: { readAs: string }[];
+    };
+    return run(built, "reopen_closure", {
+      from: closure.startsOn,
+      to: closure.endsOn,
+      scope: "whole_venue",
+      tellCancelledGuests: false,
+      readAs: listed.closures[0]!.readAs,
+    });
+  }
+
+  it("types a closure or reopen that went through as saved", async () => {
+    expect(await close({ createClosure: resolves({}) })).toMatchObject({
+      saved: true,
+      outcome: "saved",
+    });
+    expect(await reopen({ reopenClosure: resolves({}) })).toMatchObject({
+      reopened: true,
+      outcome: "saved",
+    });
+  });
+
+  it("types a write the server never answered as unsure", async () => {
+    const unsure = { unsure: true, outcome: "unsure" };
+    const closed = await close({ createClosure: rejects(timedOut()) });
+    const reopened = await reopen({ reopenClosure: rejects(timedOut()) });
+
+    for (const result of [closed, reopened]) {
+      expect(result).toMatchObject(unsure);
+      expect(result).not.toHaveProperty(NOT_EXECUTED);
+    }
+  });
+
+  it("types a refused write as refused", async () => {
+    const result = await close({ createClosure: rejects(problem(409, "Nope.")) });
+
+    expect(result).toEqual({
+      refused: true,
+      error: "Nope. Nothing was changed.",
+      outcome: "refused",
+    });
+  });
+
+  it("releases a reopen the server answered with a version conflict", async () => {
+    const result = await reopen({
+      reopenClosure: rejects(problem(409, "Stale.", { code: "version-conflict" })),
+    });
+
+    expect(result).toMatchObject({ changed: true, outcome: "refused", [NOT_EXECUTED]: true });
+  });
+
+  it("types an answer given without writing as not-executed", async () => {
+    const affected = { reservations: 1, covers: 2, groups: [{ date: "2099-01-05" }] };
+
+    expect(await close({ getClosureImpact: resolves(affected) })).toMatchObject({
+      needsDecisions: true,
+      outcome: "not-executed",
+      [NOT_EXECUTED]: true,
+    });
+  });
+
+  // A read that never answered was already reported unsure (with the release marker) before
+  // the typed outcome; it keeps that, and is never typed saved.
+  it("keeps the unsure flag of a check or read that failed before the write", async () => {
+    const createClosure = vi.fn();
+    const checked = await close({ getClosureImpact: rejects(timedOut()), createClosure });
+    const read = await close({ getConfig: rejects(timedOut()), createClosure });
+
+    for (const result of [checked, read]) {
+      expect(result).toMatchObject({ unsure: true, outcome: "unsure", [NOT_EXECUTED]: true });
+    }
+    expect(createClosure).not.toHaveBeenCalled();
   });
 });

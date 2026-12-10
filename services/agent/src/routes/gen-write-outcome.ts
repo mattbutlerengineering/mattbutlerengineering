@@ -44,7 +44,7 @@ export interface DescribedFailure {
 export interface WriteSpec {
   /** What the tool is doing, as a verb phrase: "seat the party". */
   readonly action: string;
-  readonly onError: (err: unknown) => void;
+  readonly onError: (err: unknown, sent: boolean) => void;
   /**
    * The tool's own wording for a write that threw once sent, replacing `writeFailure`'s.
    * Return it from here, not from `write`: a returned result is typed `saved`.
@@ -56,7 +56,8 @@ export interface WriteSpec {
 
 /**
  * Runs `write`. A result it returns without having called `sending` is
- * `not-executed`, else `saved`; a thrown error becomes the model-facing failure.
+ * `not-executed` (`unsure` if it says so itself, as a closure read that never
+ * answered does), else `saved`; a thrown error becomes the model-facing failure.
  */
 export async function runWrite<T extends object>(
   { action, onError, describeSent, describeUnsent }: WriteSpec,
@@ -78,18 +79,18 @@ export async function runWrite<T extends object>(
   };
   try {
     const result = await write(steps);
-    return sent
-      ? { ...result, outcome: "saved" as const }
-      : notExecuted({ ...result, outcome: "not-executed" as const });
+    if (sent) return { ...result, outcome: "saved" as const };
+    const outcome: WriteOutcome = saysUnsure(result) ? "unsure" : "not-executed";
+    return notExecuted({ ...result, outcome });
   } catch (err) {
-    onError(err);
+    onError(err, sent);
     if (sent && describeSent) {
       const outcome: WriteOutcome = refusalOf(err) ? "refused" : "unsure";
       return { ...describeSent(err), outcome };
     }
     if (!sent && describeUnsent) {
       const described = describeUnsent(err);
-      const outcome: WriteOutcome = described.unsure
+      const outcome: WriteOutcome = saysUnsure(described)
         ? "unsure"
         : refusalOf(err)
           ? "refused"
@@ -100,6 +101,8 @@ export async function runWrite<T extends object>(
     return { ...failure, outcome: failedOutcome(failure) };
   }
 }
+
+const saysUnsure = (result: object): boolean => (result as { unsure?: unknown }).unsure === true;
 
 /** A failure that is neither unsure nor a refusal left before any write was sent. */
 function failedOutcome(failure: ReturnType<typeof writeFailure>): WriteOutcome {
