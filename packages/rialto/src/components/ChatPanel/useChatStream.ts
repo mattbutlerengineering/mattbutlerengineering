@@ -388,8 +388,10 @@ export function useChatStream({
       let assistantContent = "";
       const elements: ChatMessageElement[] = [];
       const cards: ResourceCardData[] = [];
+      let traceId: string | undefined;
       const withExtras = (msg: ChatMessage): ChatMessage => ({
         ...msg,
+        ...(traceId ? { traceId } : {}),
         ...(elements.length > 0 ? { elements: [...elements] } : {}),
         ...(cards.length > 0 ? { cards: [...cards] } : {}),
       });
@@ -464,6 +466,8 @@ export function useChatStream({
               ...currentMessages,
               withExtras({ role: "assistant", content: assistantContent }),
             ]);
+          } else if (line.type === "trace" && line.traceId) {
+            traceId = line.traceId;
           } else if (line.type === "tool_status" && line.tool) {
             setActiveTool(line.status === "running" ? line.tool : null);
           } else if (line.type === "permission_denied" && line.toolName) {

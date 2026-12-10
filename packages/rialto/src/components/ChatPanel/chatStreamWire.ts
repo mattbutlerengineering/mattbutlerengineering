@@ -24,7 +24,14 @@ export interface PermissionDenial {
 export interface NDJSONLine {
   fields?: FieldDescriptor[];
   type:
-    "text" | "tool_status" | "element" | "action_request" | "resource_card" | "permission_denied";
+    | "text"
+    | "tool_status"
+    | "element"
+    | "action_request"
+    | "resource_card"
+    | "permission_denied"
+    | "trace";
+  traceId?: string;
   cardId?: string;
   title?: string;
   reason?: string;

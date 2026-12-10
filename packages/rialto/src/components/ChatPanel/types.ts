@@ -32,6 +32,8 @@ export interface ChatMessage {
   cards?: ResourceCardData[];
   /** A local outcome shown under the message (e.g. a cancelled action). */
   note?: string;
+  /** Server's trace id for the turn that wrote this reply. Never sent back. */
+  traceId?: string;
 }
 
 /**

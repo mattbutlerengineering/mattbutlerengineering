@@ -69,7 +69,11 @@ const tracer = trace.getTracer("mbe-agent-gen");
  * Runs one chat turn inside a root span carrying Langfuse's session and user ids,
  * so the AI SDK's child spans group under the conversation.
  */
-export function withGenRunSpan<T>(telemetry: GenRunTelemetry, run: () => Promise<T>): Promise<T> {
+export function withGenRunSpan<T>(
+  telemetry: GenRunTelemetry,
+  /** Gets the turn's Langfuse trace id; undefined without Langfuse, as nothing can be scored. */
+  run: (traceId?: string) => Promise<T>
+): Promise<T> {
   return tracer.startActiveSpan(`gen.${telemetry.functionId}`, async (span) => {
     if (telemetry.conversationId) {
       span.setAttribute("langfuse.session.id", telemetry.conversationId);
@@ -79,7 +83,7 @@ export function withGenRunSpan<T>(telemetry: GenRunTelemetry, run: () => Promise
     span.setAttribute("langfuse.trace.metadata.form", telemetry.functionId);
     if (telemetry.venueId) span.setAttribute("langfuse.trace.metadata.venueId", telemetry.venueId);
     try {
-      return await run();
+      return await run(isLangfuseEnabled() ? span.spanContext().traceId : undefined);
     } catch (err) {
       // Provider and tool errors can quote chat text, so only Langfuse setups get it.
       if (isLangfuseEnabled()) {

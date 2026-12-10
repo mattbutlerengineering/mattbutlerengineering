@@ -4,6 +4,7 @@ const { span, startActiveSpan, registerTelemetry } = vi.hoisted(() => {
   const span = {
     setAttribute: vi.fn(),
     recordException: vi.fn(),
+    spanContext: vi.fn(() => ({ traceId: "0af7651916cd43dd8448eb211c80319c" })),
     setStatus: vi.fn(),
     end: vi.fn(),
   };
@@ -166,6 +167,24 @@ describe("withGenRunSpan", () => {
     expect(span.recordException).not.toHaveBeenCalled();
     expect(span.setStatus).toHaveBeenCalledWith({ code: 2 });
     expect(span.end).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands the run its trace id when Langfuse is enabled (#11649)", async () => {
+    vi.stubEnv("LANGFUSE_PUBLIC_KEY", "pk-lf-test");
+    const run = vi.fn(async () => undefined);
+
+    await withGenRunSpan({ functionId: "form-fill" }, run);
+
+    expect(run).toHaveBeenCalledWith("0af7651916cd43dd8448eb211c80319c");
+  });
+
+  it("hands out no trace id when Langfuse is off, as nothing can be scored", async () => {
+    vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
+    const run = vi.fn(async () => undefined);
+
+    await withGenRunSpan({ functionId: "form-fill" }, run);
+
+    expect(run).toHaveBeenCalledWith(undefined);
   });
 
   it("records the error, ends the span and rethrows", async () => {
