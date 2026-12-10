@@ -118,9 +118,10 @@ describe("ci.yml scopes the rialto Storybook suite on a push to main", () => {
     }
   });
 
-  it("leaves has_code, has_container_changes and has_backend true on a push", () => {
-    // Only the rialto scope narrows. Every other output keeps the behaviour
-    // the deploy chain and the Postgres block depend on.
+  it("leaves has_container_changes and has_backend true on a push", () => {
+    // The rialto scope and the has_code scope (ci-push-code-scope.test.mjs)
+    // are the two that narrow on a push. Every other output keeps the
+    // behaviour the deploy chain and the Postgres block depend on.
     const { outputs } = runFilter({ files: ["apps/hospitality/src/page.tsx"] });
     expect(outputs.has_code).toBe("true");
     expect(outputs.has_container_changes).toBe("true");

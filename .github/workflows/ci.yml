@@ -123,6 +123,23 @@ jobs:
           # workspace closure from the package manifests and fails if a new
           # workspace dependency or install input is added without widening
           # this.
+          # The non-code paths, declared once because the push scope and the
+          # pull_request scope below must diff the SAME list. A push with
+          # nothing outside these is a docs-only push: `docs-format` (which
+          # runs when `has_code != 'true'`) carries the prettier, cursorrules
+          # and instruction-budget checks for it (#5787, #8396), and the Build
+          # chain, Static Checks, every Test leg and Report CI Health skip —
+          # which is what this file's own header comment already claims.
+          # scripts/__tests__/ci-push-code-scope.test.mjs pins that both events
+          # classify the same tree the same way.
+          CODE_PATHSPEC=(
+            .
+            ':!*.md'
+            ':!docs/'
+            ':!*.png'
+            ':!.gitignore'
+            ':!LICENSE'
+          )
           RIALTO_PATHS=(
             packages/rialto/
             packages/config/
@@ -134,9 +151,40 @@ jobs:
             .github/workflows/ci.yml
           )
           if [ "$EVENT_NAME" != "pull_request" ]; then
-            echo "has_code=true" >> "$GITHUB_OUTPUT"
             echo "has_container_changes=true" >> "$GITHUB_OUTPUT"
             echo "has_backend=true" >> "$GITHUB_OUTPUT"
+            # A usable pushed range, computed once for both scopes below.
+            # Fails OPEN, never closed: an unusable before-SHA (a new
+            # branch's all-zeros, a force-push whose old tip is gone) or a
+            # failing diff keeps the old unconditional behaviour. Only `push`
+            # carries a pushed range, so merge_group and workflow_dispatch
+            # always take the open path.
+            PUSH_RANGE_OK=false
+            if [ "$EVENT_NAME" = "push" ] &&
+              [ -n "${PUSH_BEFORE:-}" ] &&
+              [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] &&
+              git rev-parse --verify --quiet "${PUSH_BEFORE}^{commit}" >/dev/null; then
+              PUSH_RANGE_OK=true
+            fi
+            # `has_code` was hardcoded true for every non-`pull_request`
+            # event, so a docs-only push to `main` ran Static Checks, Build,
+            # every Test leg and Report CI Health. Measured over the 200
+            # newest `main`-push runs: 16 were docs-only (8.0%), billing
+            # 17.44 billed min of which 11.81 sat in those jobs — ~72 billed
+            # min/day (#10009). All 16 concluded `success`, so no failing
+            # signal is being removed. Report CI Health is gated on has_code
+            # for a reason of its own: it treats `skipped` as success, so
+            # writing health for a docs-only push would mask the last red
+            # code run (its own comment says so).
+            HAS_CODE=true
+            if [ "$PUSH_RANGE_OK" = true ]; then
+              if CODE_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${CODE_PATHSPEC[@]}"); then
+                if [ -z "$CODE_PUSHED" ]; then
+                  HAS_CODE=false
+                fi
+              fi
+            fi
+            echo "has_code=$HAS_CODE" >> "$GITHUB_OUTPUT"
             # `Storybook browser tests (rialto)` ran on EVERY push to main,
             # and 84.6% of pushes (126 of the 149 newest readable) touch
             # nothing it reads, at 2.02 billed min each: a replay of those
@@ -146,16 +194,9 @@ jobs:
             # and feeds no cache — so a push changing none of RIALTO_PATHS
             # cannot change its verdict.
             #
-            # Fails OPEN, never closed: an unusable before-SHA (a new
-            # branch's all-zeros, a force-push whose old tip is gone) or a
-            # failing diff runs the suite. Only `push` carries a pushed
-            # range, so merge_group and workflow_dispatch keep the old
-            # unconditional behaviour.
+            # Fails OPEN on the same shared range check as has_code above.
             HAS_RIALTO=true
-            if [ "$EVENT_NAME" = "push" ] &&
-              [ -n "${PUSH_BEFORE:-}" ] &&
-              [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] &&
-              git rev-parse --verify --quiet "${PUSH_BEFORE}^{commit}" >/dev/null; then
+            if [ "$PUSH_RANGE_OK" = true ]; then
               if RIALTO_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${RIALTO_PATHS[@]}"); then
                 if [ -z "$RIALTO_PUSHED" ]; then
                   HAS_RIALTO=false
@@ -197,7 +238,7 @@ jobs:
           else
             echo "has_backend=false" >> "$GITHUB_OUTPUT"
           fi
-          CODE_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- . ':!*.md' ':!docs/' ':!*.png' ':!.gitignore' ':!LICENSE' | wc -l | tr -d ' ')
+          CODE_CHANGES=$(git diff --name-only --no-renames "origin/$BASE_REF"...HEAD -- "${CODE_PATHSPEC[@]}" | wc -l | tr -d ' ')
           if [ "$CODE_CHANGES" -gt 0 ]; then
             echo "has_code=true" >> "$GITHUB_OUTPUT"
           else
