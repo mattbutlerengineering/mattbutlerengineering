@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import type { TurnScorer } from "./gen-turn-scores.js";
 
 // Must mock before importing buildApp or the factory
 vi.mock("ai", () => ({
@@ -18,6 +19,24 @@ vi.mock("@ai-sdk/anthropic", () => ({
 vi.mock("./gen-telemetry.js", async (importActual) => {
   const actual = await importActual<Record<string, unknown>>();
   return { ...actual, withGenRunSpan: vi.fn((_telemetry: unknown, run: () => unknown) => run()) };
+});
+
+// Wrap the real scorer so a test can see what a turn flushed.
+const flushed = vi.hoisted(() => ({ names: [] as string[] }));
+vi.mock("./gen-turn-scores.js", async (importActual) => {
+  const actual = await importActual<{ createTurnScorer: () => TurnScorer }>();
+  return {
+    createTurnScorer: () => {
+      const scorer = actual.createTurnScorer();
+      return {
+        ...scorer,
+        markFallback: () => {
+          flushed.names.push("fallback-provider");
+          scorer.markFallback();
+        },
+      };
+    },
+  };
 });
 
 // Partial mock: keep real GEN_MODEL_ID/applyStreamHeaders, spy on logGenCost so we can
@@ -618,6 +637,7 @@ describe("createGenRoute factory", () => {
         model: { modelId?: string };
       };
       expect(fallbackCall.model.modelId).toBe("gemini-3.1-flash-lite");
+      expect(flushed.names).toEqual(["fallback-provider"]);
     });
 
     it("does not retry after the primary has emitted output", async () => {
