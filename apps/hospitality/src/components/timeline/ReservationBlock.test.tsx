@@ -334,6 +334,16 @@ describe("ReservationBlock", () => {
       );
     });
 
+    it("separates the status word from the party count in the visible text", () => {
+      render(
+        <ReservationBlock
+          reservation={makeReservation({ status: "PENDING" })}
+          style={defaultStyle}
+        />
+      );
+      expect(screen.getByRole("button").textContent).toMatch(/Pending 4 · /);
+    });
+
     it("keeps the visit ordinal, RSVP chip and Override tag in on-screen order", () => {
       render(
         <main>

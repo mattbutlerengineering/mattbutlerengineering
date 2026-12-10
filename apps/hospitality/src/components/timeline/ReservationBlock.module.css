@@ -68,7 +68,6 @@
   font-weight: var(--rialto-weight-medium);
   text-transform: uppercase;
   letter-spacing: var(--rialto-tracking-wide);
-  margin-inline-end: var(--rialto-space-xs);
 }
 
 /* Status-specific colors */

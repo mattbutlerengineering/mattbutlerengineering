@@ -139,9 +139,13 @@ function ReservationBlockComponent({
           </div>{" "}
           <div className={styles.details} data-truncate>
             {statusWord !== null && (
-              <span className={styles.statusWord} data-testid="reservation-block-status-word">
-                {statusWord}
-              </span>
+              <>
+                {/* A real space, not a margin: without it the visible text reads "Pending4",
+                    which the accessible name does not contain (WCAG 2.5.3). */}
+                <span className={styles.statusWord} data-testid="reservation-block-status-word">
+                  {statusWord}
+                </span>{" "}
+              </>
             )}
             {reservation.partySize} · {startTime}
             {visitText !== null && ` · ${visitText}`}
