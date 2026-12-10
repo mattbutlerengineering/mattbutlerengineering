@@ -35,25 +35,46 @@ const SURFACES = [
   /(?:^|\/)(?:CLAUDE|AGENTS)\.md$/,
 ];
 
-const URL_PATTERN = /https?:\/\/[^\s"'`<>()[\]{}|\\]+/g;
+const URL_PATTERN = /https?:\/\/[^\s"'`<>()[\]{}|\\]+/gi;
 const INSTRUCTION_FILE = /(?:\.mdx?|\/llms[\w-]*\.txt)$/i;
-const CLONE_COMMAND = /\b(?:git|gh\s+repo)\s+clone\b([^\n`;&|]*)/g;
-const INSTALL_COMMAND = /\b(?:plugin\s+marketplace|skills)\s+add\s+([^\s`;&|]+)/g;
-/** What a clone argument looks like, as opposed to a flag value or prose. */
-const REMOTE_ARGUMENT = /:\/\/|^git@|^\$|^[\w.-]+\/[\w.-]+$/;
+const GIT_CLONE_COMMAND = /\bgit\s+clone\b([^\n`;&|]*)/g;
+const GH_CLONE_COMMAND = /\bgh\s+repo\s+clone\b([^\n`;&|]*)/g;
+const INSTALL_COMMAND = /\b(?:plugin\s+marketplace|skills(?:@[\w.-]+)?)\s+add\b([^\n`;&|]*)/g;
+
+/** `owner/repo`, optionally pinned with `@skill` or `#ref`. */
+const SHORTHAND = /^[\w.-]+\/[\w.-]+(?:[@#]\S*)?$/;
+/** A URL, an scp-style address or a variable. `git` reads a bare `a/b` as a local path. */
+const GIT_REMOTE = /:\/\/|^[\w.-]+@[\w.-]+:|^\$/;
+/** `git clone` flags whose next argument is a value, not the repository. */
+const CLONE_VALUE_FLAGS = new Set(
+  [
+    "-b --branch -c --config -j --jobs -o --origin -u --upload-pack --depth --filter",
+    "--reference --reference-if-able --separate-git-dir --server-option",
+    "--shallow-exclude --shallow-since --template",
+  ].flatMap((flags) => flags.split(" "))
+);
 
 export function isInstructionSurface(path) {
   return SURFACES.some((pattern) => pattern.test(path));
 }
 
+// GitHub owner names are case-insensitive.
+function isTrustedOwner(owner) {
+  return owner?.toLowerCase() === TRUSTED_OWNER;
+}
+
+function unquote(arg) {
+  return arg.replace(/^["']|["']$/g, "");
+}
+
 function isTrustedSource(source) {
-  const bare = source.replace(/^["']|["']$/g, "");
-  if (bare.startsWith(`git@github.com:${TRUSTED_OWNER}/`)) return true;
-  if (/^[\w.-]+\/[\w.-]+$/.test(bare)) return bare.startsWith(`${TRUSTED_OWNER}/`);
+  const bare = unquote(source);
+  if (bare.toLowerCase().startsWith(`git@github.com:${TRUSTED_OWNER}/`)) return true;
+  if (SHORTHAND.test(bare)) return isTrustedOwner(bare.split("/")[0]);
   if (!URL.canParse(bare)) return false;
   // URL() resolves `..`, so a traversal out of the org is judged by where it lands.
   const url = new URL(bare);
-  return TRUSTED_HOSTS.has(url.hostname) && url.pathname.split("/")[1] === TRUSTED_OWNER;
+  return TRUSTED_HOSTS.has(url.hostname) && isTrustedOwner(url.pathname.split("/")[1]);
 }
 
 function remoteInstructionFiles(text) {
@@ -63,22 +84,27 @@ function remoteInstructionFiles(text) {
     .filter((raw) => !REVIEWED_LINKS.has(raw) && !isTrustedSource(raw));
 }
 
-function remoteClones(text) {
-  return [...text.matchAll(CLONE_COMMAND)]
-    .map(([, args]) =>
-      args
-        .trim()
-        .split(/\s+/)
-        .map((arg) => arg.replace(/^["']|["']$/g, ""))
-        .find((arg) => REMOTE_ARGUMENT.test(arg))
-    )
-    .filter((target) => target && !isTrustedSource(target));
+function gitCloneTarget(args) {
+  return args.find((arg, i) => !CLONE_VALUE_FLAGS.has(args[i - 1]) && GIT_REMOTE.test(arg));
 }
 
-function remoteInstalls(text) {
-  return [...text.matchAll(INSTALL_COMMAND)]
-    .map(([, target]) => target)
-    .filter((target) => REMOTE_ARGUMENT.test(target) && !isTrustedSource(target));
+function isRemoteInstall(arg) {
+  return GIT_REMOTE.test(arg) || SHORTHAND.test(arg);
+}
+
+/**
+ * With flags, the first remote-looking argument is the target, since a flag may
+ * take a value. Without them only the first argument is, so prose is not read.
+ */
+function commandTarget(args) {
+  if (args[0].startsWith("-")) return args.find(isRemoteInstall);
+  return isRemoteInstall(args[0]) ? args[0] : undefined;
+}
+
+function untrustedTargets(text, command, pickTarget) {
+  return [...text.matchAll(command)]
+    .map(([, rest]) => pickTarget(rest.trim().split(/\s+/).map(unquote)))
+    .filter((target) => target && !isTrustedSource(target));
 }
 
 function marketplaceSources(settingsText) {
@@ -93,8 +119,9 @@ export function findSkillSourceViolations(path, text) {
   const joined = text.replace(/\\\r?\n\s*/g, " ");
   const sources = [
     ...remoteInstructionFiles(joined),
-    ...remoteClones(joined),
-    ...remoteInstalls(joined),
+    ...untrustedTargets(joined, GIT_CLONE_COMMAND, gitCloneTarget),
+    ...untrustedTargets(joined, GH_CLONE_COMMAND, commandTarget),
+    ...untrustedTargets(joined, INSTALL_COMMAND, commandTarget),
     ...(path.endsWith("settings.json") ? marketplaceSources(text) : []),
   ];
   // A URL can trip two rules (a cloned `.md` URL); report it once.
