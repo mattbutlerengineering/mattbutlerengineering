@@ -4,8 +4,12 @@
  * The agent validates each value again and drops any it doesn't accept.
  */
 
-/** Dashboard pages the agent describes; keep in step with `CHAT_PAGES` in the agent service. */
-const CHAT_PAGES = new Set([
+/**
+ * Dashboard pages the agent describes. Checked against the agent service's own
+ * `CHAT_PAGES` (services/agent/src/routes/gen-agent-pages.ts) by
+ * chatPageContext.pages-sync.test.ts — keep this list in step with that one.
+ */
+export const CHAT_PAGES = new Set([
   "timeline",
   "dashboard",
   "reservations",
