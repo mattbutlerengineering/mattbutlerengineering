@@ -218,6 +218,7 @@ describe("mapWorkflowRun", () => {
       name: "CI",
       head_branch: "main",
       head_sha: "abc123",
+      event: "schedule",
     });
     expect(mapped).toEqual({
       databaseId: 42,
@@ -227,6 +228,16 @@ describe("mapWorkflowRun", () => {
       name: "CI",
       headBranch: "main",
       headSha: "abc123",
+      event: "schedule",
     });
+  });
+
+  // A caller that must tell a scheduled run from a `pull_request` one cannot
+  // recover the trigger from any other field, so an unmapped `event` made this
+  // transport behave differently from `gh` with no error
+  // (scripts/scheduled-workflow-health.mjs).
+  it("maps the trigger event, which no other field carries", () => {
+    expect(mapWorkflowRun({ event: "pull_request" }).event).toBe("pull_request");
+    expect(mapWorkflowRun({}).event).toBeUndefined();
   });
 });
