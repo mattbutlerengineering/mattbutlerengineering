@@ -82,18 +82,42 @@ export function allFailuresPrecede(failingRuns, workflowModifiedAt) {
 }
 
 /**
- * Pure: the newest `createdAt` among runs that concluded `success`, or
- * `undefined` when there is none (no runs, no success, or no parseable
- * timestamp on any success). Does not trust list order.
+ * The only events whose success re-runs the SAME work the schedule does, and
+ * so can stand in for a scheduled run.
  *
- * @param {Array<{conclusion?: string|null, createdAt?: string}>|undefined} runs
+ * `pull_request` and `workflow_run` cannot, even on the same workflow file. A
+ * scheduled workflow that also carries one of them (`codeql.yml`,
+ * `reviewed-merge.yml`, `automation-pr-rescue.yml`, `merge-queue.yml`,
+ * `auto-rollback.yml`) sees those runs land many times an hour against a
+ * weekly or daily schedule, so their successes would always postdate the
+ * newest scheduled failure and suppress a genuine streak forever rather than
+ * for one period. They are also not the same work: `codeql.yml`'s
+ * `pull_request` matrix is narrowed to the languages the diff touches
+ * (`scripts/codeql-language-scope.mjs`) while its weekly run analyses all of
+ * them, so an `Analyze (python)` failure is invisible to every PR run by
+ * design.
+ */
+export const REMEDIATION_SUCCESS_EVENTS = new Set(["schedule", "workflow_dispatch"]);
+
+/**
+ * Pure: the newest `createdAt` among runs that concluded `success` on an event
+ * in {@link REMEDIATION_SUCCESS_EVENTS}, or `undefined` when there is none (no
+ * runs, no qualifying success, or no parseable timestamp on one). Does not
+ * trust list order.
+ *
+ * A run whose `event` is missing does NOT qualify, so the guard this feeds
+ * fails open — keeps the detection — rather than clearing a streak on a run
+ * whose trigger it cannot identify.
+ *
+ * @param {Array<{conclusion?: string|null, createdAt?: string, event?: string}>|undefined} runs
  * @returns {string|undefined}
  */
-export function newestSuccessAt(runs) {
+export function newestRemediatingSuccessAt(runs) {
   let bestMs = -Infinity;
   let best;
   for (const run of runs ?? []) {
     if (run?.conclusion !== "success") continue;
+    if (!REMEDIATION_SUCCESS_EVENTS.has(run.event)) continue;
     const ms = Date.parse(run.createdAt ?? "");
     if (Number.isFinite(ms) && ms > bestMs) {
       bestMs = ms;
@@ -138,14 +162,21 @@ export function successPostdatesFailures(failingRuns, latestSuccessAt) {
 
 /**
  * Pure: the `gh run list` args that find a scheduled workflow's newest
- * successful run of ANY event.
+ * successful run, across events, for {@link newestRemediatingSuccessAt} to
+ * narrow to the qualifying ones.
  *
  * Deliberately carries no `--status` and no `--event`: `@mbe/gh-client`'s REST
  * fallback emulates neither (`EMULATED_FLAGS` in `rest-runner.ts`), so a
  * `--status success` fetch would return the newest run of any status in every
  * cloud session and this would then read a failure as the success that clears
- * the streak. The success is picked out client-side by `newestSuccessAt`
- * instead, which behaves identically on both transports.
+ * the streak. Both are filtered client-side instead, which behaves identically
+ * on either transport. `event` is in the requested fields for exactly that
+ * reason — the narrowing cannot be pushed into the query.
+ *
+ * `cadenceFailureThreshold` only ever lowers a workflow's threshold
+ * (`Math.min`), so `threshold + 5` always reaches past the widest streak
+ * window. A qualifying success further back than that is simply not found,
+ * which keeps the detection.
  */
 export function latestSuccessRunArgs(workflowRef, threshold) {
   return [
@@ -154,7 +185,7 @@ export function latestSuccessRunArgs(workflowRef, threshold) {
     "--limit",
     String(threshold + 5),
     "--json",
-    "conclusion,createdAt",
+    "conclusion,createdAt,event",
   ];
 }
 
@@ -1449,12 +1480,16 @@ function main() {
     return scheduledRunsCache.get(file);
   };
 
-  // Any event, so a manual `workflow_dispatch` re-run verifying a fix is
-  // visible. Only the scheduled arm needs this: the deploy and main-push arms
-  // fetch without an `--event` filter already, so a newer success sits inside
-  // their streak window and breaks it before any guard runs.
+  // Fetched across events so a manual `workflow_dispatch` re-run verifying a
+  // fix is visible, then narrowed to the events that re-run the same work.
+  //
+  // Only the scheduled arm needs this. The deploy arm has no `--event` filter
+  // at all, so any newer success already sits inside its streak window. The
+  // main-push arm does filter (`--event push`), but a fix to `main` is itself
+  // a push that re-runs the workflow, so its remediating success lands inside
+  // that window too.
   const getLatestScheduledSuccessAt = (file) =>
-    newestSuccessAt(ghClient.workflow.runs(latestSuccessRunArgs(file, threshold)));
+    newestRemediatingSuccessAt(ghClient.workflow.runs(latestSuccessRunArgs(file, threshold)));
 
   const scheduledResults = runScheduledWorkflowHealthCheck({
     ...commonDeps,

@@ -19,7 +19,8 @@ import {
   mainPushRunArgs,
   mainPushRateRunArgs,
   classifyScheduledWorkflowHealth,
-  newestSuccessAt,
+  newestRemediatingSuccessAt,
+  REMEDIATION_SUCCESS_EVENTS,
   successPostdatesFailures,
   latestSuccessRunArgs,
   classifyFailureRate,
@@ -527,32 +528,80 @@ describe("runScheduledWorkflowHealthCheck — awaiting-rerun", () => {
 // workflow (`changelog`, `cors-audit`, `dependency-freshness`, `audit-scout`,
 // `reflection-review`) is up to a month of reopening a `ready` ci-fix issue
 // against an already-fixed bug.
-describe("newestSuccessAt", () => {
-  it("returns the newest successful run's timestamp regardless of list order", () => {
+describe("newestRemediatingSuccessAt", () => {
+  it("returns the newest qualifying success regardless of list order", () => {
     expect(
-      newestSuccessAt([
-        { conclusion: "failure", createdAt: "2026-12-11T00:13:31Z" },
-        { conclusion: "success", createdAt: "2026-12-09T02:38:51Z" },
-        { conclusion: "success", createdAt: "2026-12-11T02:54:12Z" },
+      newestRemediatingSuccessAt([
+        { conclusion: "failure", createdAt: "2026-12-11T00:13:31Z", event: "schedule" },
+        { conclusion: "success", createdAt: "2026-12-09T02:38:51Z", event: "schedule" },
+        { conclusion: "success", createdAt: "2026-12-11T02:54:12Z", event: "workflow_dispatch" },
       ])
     ).toBe("2026-12-11T02:54:12Z");
   });
 
   it("ignores non-success conclusions", () => {
     expect(
-      newestSuccessAt([
-        { conclusion: "failure", createdAt: "2026-12-11T00:13:31Z" },
-        { conclusion: "cancelled", createdAt: "2026-12-11T01:00:00Z" },
-        { conclusion: "skipped", createdAt: "2026-12-11T02:00:00Z" },
+      newestRemediatingSuccessAt([
+        { conclusion: "failure", createdAt: "2026-12-11T00:13:31Z", event: "schedule" },
+        { conclusion: "cancelled", createdAt: "2026-12-11T01:00:00Z", event: "schedule" },
+        { conclusion: "skipped", createdAt: "2026-12-11T02:00:00Z", event: "schedule" },
       ])
     ).toBeUndefined();
   });
 
+  // The regression this allowlist exists to prevent. `codeql.yml` carries a
+  // weekly `schedule` AND `pull_request`; measured live 2026-12-11, its newest
+  // 8 runs of any event were all `pull_request`, 7 of them successes, landing
+  // several times an hour. Accepting those would make
+  // `ci-fix: CodeQL has failed 3 consecutive scheduled runs` unfileable
+  // forever — and they are not the same work, since the PR matrix is narrowed
+  // to the languages the diff touches (`scripts/codeql-language-scope.mjs`)
+  // while the weekly run analyses all of them.
+  it("ignores a success from an event that does not re-run the scheduled work", () => {
+    expect(
+      newestRemediatingSuccessAt([
+        { conclusion: "success", createdAt: "2026-12-11T15:29:58Z", event: "pull_request" },
+        { conclusion: "success", createdAt: "2026-12-11T13:34:42Z", event: "pull_request" },
+        { conclusion: "success", createdAt: "2026-12-11T13:37:42Z", event: "workflow_run" },
+        { conclusion: "success", createdAt: "2026-12-11T10:03:30Z", event: "push" },
+      ])
+    ).toBeUndefined();
+  });
+
+  it("picks the qualifying success out of a window dominated by other events", () => {
+    expect(
+      newestRemediatingSuccessAt([
+        { conclusion: "success", createdAt: "2026-12-11T15:29:58Z", event: "pull_request" },
+        { conclusion: "success", createdAt: "2026-12-11T02:54:12Z", event: "workflow_dispatch" },
+        { conclusion: "success", createdAt: "2026-12-11T13:34:42Z", event: "pull_request" },
+      ])
+    ).toBe("2026-12-11T02:54:12Z");
+  });
+
+  // A run with no `event` cannot be identified, so it must not clear a streak.
+  // `@mbe/gh-client`'s REST mapper did not map `event` before this change, and
+  // the fail-open direction is what kept that from silently suppressing.
+  it("ignores a success whose event is missing", () => {
+    expect(
+      newestRemediatingSuccessAt([{ conclusion: "success", createdAt: "2026-12-11T02:54:12Z" }])
+    ).toBeUndefined();
+  });
+
+  it("accepts only schedule and workflow_dispatch", () => {
+    expect([...REMEDIATION_SUCCESS_EVENTS].sort()).toEqual(["schedule", "workflow_dispatch"]);
+  });
+
   it("returns undefined for no runs, no successes, or unparseable timestamps", () => {
-    expect(newestSuccessAt([])).toBeUndefined();
-    expect(newestSuccessAt(undefined)).toBeUndefined();
-    expect(newestSuccessAt([{ conclusion: "success" }])).toBeUndefined();
-    expect(newestSuccessAt([{ conclusion: "success", createdAt: "not-a-date" }])).toBeUndefined();
+    expect(newestRemediatingSuccessAt([])).toBeUndefined();
+    expect(newestRemediatingSuccessAt(undefined)).toBeUndefined();
+    expect(
+      newestRemediatingSuccessAt([{ conclusion: "success", event: "schedule" }])
+    ).toBeUndefined();
+    expect(
+      newestRemediatingSuccessAt([
+        { conclusion: "success", createdAt: "not-a-date", event: "schedule" },
+      ])
+    ).toBeUndefined();
   });
 });
 
@@ -578,12 +627,19 @@ describe("successPostdatesFailures", () => {
     expect(successPostdatesFailures(RELEASE_FAILURES, undefined)).toBe(false);
     expect(successPostdatesFailures(RELEASE_FAILURES, "not-a-date")).toBe(false);
     expect(successPostdatesFailures([], "2026-12-11T02:54:12Z")).toBe(false);
+    expect(successPostdatesFailures(undefined, "2026-12-11T02:54:12Z")).toBe(false);
     expect(
       successPostdatesFailures(
         [...RELEASE_FAILURES, { conclusion: "failure", url: "u4" }],
         "2026-12-11T02:54:12Z"
       )
     ).toBe(false);
+  });
+
+  // A tie is not evidence the success came after, so the comparison is strict.
+  // Pins `<` against `<=`, which no other case here distinguishes.
+  it("is false when the success lands in the same second as the newest failure", () => {
+    expect(successPostdatesFailures(RELEASE_FAILURES, "2026-12-11T00:13:31Z")).toBe(false);
   });
 });
 
@@ -703,6 +759,13 @@ describe("runScheduledWorkflowHealthCheck — recovered (success after the strea
     expect(args).toContain("--workflow");
     expect(args).toContain("release.yml");
     expect(args).toContain("--json");
+  });
+
+  // The narrowing to remediating events cannot be pushed into the query (no
+  // `--event` on this fetch), so `event` must come back in the payload or
+  // `newestRemediatingSuccessAt` can never qualify a run.
+  it("requests the event field, since the narrowing happens client-side", () => {
+    expect(latestSuccessRunArgs("release.yml", 3).at(-1)).toContain("event");
   });
 });
 
