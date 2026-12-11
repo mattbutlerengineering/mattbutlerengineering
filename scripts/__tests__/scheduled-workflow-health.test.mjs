@@ -643,7 +643,7 @@ describe("successPostdatesFailures", () => {
   });
 });
 
-describe("runScheduledWorkflowHealthCheck — recovered (success after the streak, any event)", () => {
+describe("runScheduledWorkflowHealthCheck — recovered (a remediating success after the streak)", () => {
   const RELEASE = { name: "Release", path: ".github/workflows/release.yml", file: "release.yml" };
   const SCHEDULED_FAILURES = [
     { conclusion: "failure", url: "u1", createdAt: "2026-12-11T00:13:31Z" },
@@ -651,7 +651,7 @@ describe("runScheduledWorkflowHealthCheck — recovered (success after the strea
     { conclusion: "failure", url: "u3", createdAt: "2026-12-09T16:48:15Z" },
   ];
 
-  it("files no issue when a run of any event succeeded after the whole streak", () => {
+  it("files no issue when a remediating run succeeded after the whole streak", () => {
     const created = [];
     const reopened = [];
     const results = runScheduledWorkflowHealthCheck({

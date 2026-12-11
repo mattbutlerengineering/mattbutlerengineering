@@ -85,17 +85,25 @@ export function allFailuresPrecede(failingRuns, workflowModifiedAt) {
  * The only events whose success re-runs the SAME work the schedule does, and
  * so can stand in for a scheduled run.
  *
- * `pull_request` and `workflow_run` cannot, even on the same workflow file. A
- * scheduled workflow that also carries one of them (`codeql.yml`,
- * `reviewed-merge.yml`, `automation-pr-rescue.yml`, `merge-queue.yml`,
- * `auto-rollback.yml`) sees those runs land many times an hour against a
- * weekly or daily schedule, so their successes would always postdate the
- * newest scheduled failure and suppress a genuine streak forever rather than
- * for one period. They are also not the same work: `codeql.yml`'s
+ * A high-frequency trigger cannot, even on the same workflow file. Five
+ * scheduled workflows carry one: `codeql.yml` (`pull_request`),
+ * `reviewed-merge.yml` (`pull_request_target`, `workflow_run`),
+ * `automation-pr-rescue.yml` and `auto-rollback.yml` (`workflow_run`), and
+ * `merge-queue.yml` (`pull_request_target`). Those runs land many times an
+ * hour against a weekly or daily schedule, so their successes would always
+ * postdate the newest scheduled failure and suppress a genuine streak forever
+ * rather than for one period. They are also not the same work: `codeql.yml`'s
  * `pull_request` matrix is narrowed to the languages the diff touches
  * (`scripts/codeql-language-scope.mjs`) while its weekly run analyses all of
  * them, so an `Analyze (python)` failure is invisible to every PR run by
  * design.
+ *
+ * A `workflow_dispatch` success can still clear a streak it did not really
+ * fix, where a dispatch input narrows the work (`branch-cleanup.yml`'s
+ * `dry_run` defaults to `true`). That is accepted because it is bounded: the
+ * window is the newest N runs, so the next scheduled failure postdates the
+ * dispatch success and the streak is filed again. A high-frequency trigger has
+ * no such bound, which is the whole distinction.
  */
 export const REMEDIATION_SUCCESS_EVENTS = new Set(["schedule", "workflow_dispatch"]);
 
@@ -1483,11 +1491,13 @@ function main() {
   // Fetched across events so a manual `workflow_dispatch` re-run verifying a
   // fix is visible, then narrowed to the events that re-run the same work.
   //
-  // Only the scheduled arm needs this. The deploy arm has no `--event` filter
-  // at all, so any newer success already sits inside its streak window. The
-  // main-push arm does filter (`--event push`), but a fix to `main` is itself
-  // a push that re-runs the workflow, so its remediating success lands inside
-  // that window too.
+  // Only the scheduled arm is wired. The deploy arm has no `--event` filter at
+  // all, so any newer success already sits inside its streak window. The
+  // main-push arm does filter (`--event push`), and is deliberately left
+  // alone: its window is already push runs, which are what re-run a workflow
+  // triggered by a push to `main`. (7 of its 9 workflows are also `paths:`
+  // filtered, so "a fix to main re-runs it" does not hold in general — a
+  // reason to leave that arm's behaviour unchanged here, not to extend it.)
   const getLatestScheduledSuccessAt = (file) =>
     newestRemediatingSuccessAt(ghClient.workflow.runs(latestSuccessRunArgs(file, threshold)));
 
@@ -1566,10 +1576,14 @@ function main() {
   }
 
   // Separate top-level keys, not merged into `results`: `results` entries
-  // use the failing-streak status enum, `recency` entries use a disjoint one
-  // (fresh/overdue/never-ran/undeterminable), and `rate` entries use its own
+  // use the failing-streak status enum
+  // (healthy/failing-streak/insufficient-history/awaiting-rerun/recovered),
+  // `recency` entries a disjoint one
+  // (fresh/overdue/never-ran/undeterminable), and `rate` entries its own
   // (healthy/flapping/recovered/insufficient-sample) — keeping them apart prevents any
-  // consumer from accidentally treating one status set as another.
+  // consumer from accidentally treating one status set as another. `healthy`
+  // and `recovered` appear in two of the three with the same meaning, which is
+  // why the keys stay separate rather than the names being made unique.
   process.stdout.write(
     `${JSON.stringify({ results, recency: recencyResults, rate: rateResults }, null, 2)}\n`
   );
