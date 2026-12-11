@@ -156,9 +156,9 @@ jobs:
             # green `CI Gate`, which reads as recovery. So the suite skips
             # only when the before-SHA's OWN `Storybook browser tests
             # (rialto)` run says there is nothing red to paint over (#11729):
-            # `success`, or `skipped` because that commit changed none of
-            # these paths either, which anchors a chain of skips at a commit
-            # that really ran the suite green.
+            # `success`, or `skipped` over a successful `Prepare` because
+            # that commit changed none of these paths either, which anchors a
+            # chain of skips at a commit that really ran the suite green.
             #
             # Read the suite's check run, NOT `CI Gate`. A skip can only ever
             # mask this one leg, and `CI Gate` aggregates every other leg
@@ -166,12 +166,22 @@ jobs:
             # whose Storybook run was green and whose hospitality leg was
             # red. Measured over 2026-12-10T19:42Z..2026-12-11T06:46Z: 9 of
             # the 20 rialto-irrelevant pushes to `main` ran the suite anyway
-            # at 2.02 billed min each, and in 0 of the 9 was the before-SHA's
-            # Storybook run red (4 green under a red `CI Gate`, 3 green or
-            # skipped under a gate still pending when the filter read it, 2
-            # with no check runs at all) — ~30.7 billed min/day for no
-            # protection. #11720 shipped the `CI Gate` form; this narrows it
-            # to the leg the protection is about.
+            # at 2.02 billed min each = 39.4 billed min/day, and in 0 of the
+            # 9 was the before-SHA's Storybook run red: 4 green under a red
+            # `CI Gate`, 3 green or skipped under a gate still pending when
+            # the filter read it, and 2 with no check runs at all. The first
+            # 7 are what this scope recovers, ~30.7 billed min/day; the 2
+            # with no check runs are a separate cause and still run the
+            # suite. #11720 shipped the `CI Gate` form; this narrows it to
+            # the leg the protection is about.
+            #
+            # A `skipped` suite run needs one more read. `storybook-tests` is
+            # `needs: [prepare]`, so a `Prepare` that failed, was cancelled
+            # or was itself skipped ALSO leaves the suite `skipped`, and that
+            # skip is unanchored: the suite never ran on that tree and the
+            # filter never decided it need not. So a `skipped` verdict counts
+            # as proven only over a successful `Prepare`, the one state in
+            # which the skip can be the filter's own.
             #
             # Fails OPEN, never closed: an unusable before-SHA (a new
             # branch's all-zeros, a force-push whose old tip is gone), a
@@ -187,10 +197,21 @@ jobs:
               if RIALTO_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${RIALTO_PATHS[@]}"); then
                 if [ -z "$RIALTO_PUSHED" ]; then
                   if PREVIOUS_SUITE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PUSH_BEFORE/check-runs?check_name=Storybook%20browser%20tests%20(rialto)&filter=latest" \
-                    --jq '(.check_runs | length) > 0 and all(.check_runs[]; .conclusion == "success" or .conclusion == "skipped")') &&
-                    [ "$PREVIOUS_SUITE" = "true" ]; then
-                    HAS_RIALTO=false
-                  else
+                    --jq 'if (.check_runs | length) == 0 then "none" elif all(.check_runs[]; .conclusion == "success") then "ran" elif all(.check_runs[]; .conclusion == "success" or .conclusion == "skipped") then "skipped" else "unproven" end'); then
+                    case "$PREVIOUS_SUITE" in
+                      ran)
+                        HAS_RIALTO=false
+                        ;;
+                      skipped)
+                        if PREVIOUS_PREPARE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PUSH_BEFORE/check-runs?check_name=Prepare&filter=latest" \
+                          --jq '(.check_runs | length) > 0 and all(.check_runs[]; .conclusion == "success")') &&
+                          [ "$PREVIOUS_PREPARE" = "true" ]; then
+                          HAS_RIALTO=false
+                        fi
+                        ;;
+                    esac
+                  fi
+                  if [ "$HAS_RIALTO" = "true" ]; then
                     echo "::notice::No proven Storybook browser tests (rialto) run on $PUSH_BEFORE; running the rialto suite"
                   fi
                 fi

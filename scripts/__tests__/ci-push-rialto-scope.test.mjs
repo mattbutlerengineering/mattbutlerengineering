@@ -7,9 +7,11 @@ import { describe, expect, it } from "vitest";
 
 import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
 import {
+  PREPARE_CHECK_NAME,
   PROVEN_GATES,
   REPOSITORY,
   SUITE_CHECK_NAME,
+  UNANCHORED_SKIPS,
   UNPROVEN_GATES,
   stubGate,
 } from "./fixtures/gh-gate-stub.mjs";
@@ -185,6 +187,36 @@ describe("the suite is skipped on a push only over a Storybook run that is not r
         `?check_name=${encodeURIComponent(SUITE_CHECK_NAME)}&filter=latest`
     );
     expect(ghCalls[0]).not.toContain("CI%20Gate");
+  });
+
+  for (const [label, options] of UNANCHORED_SKIPS) {
+    it(`runs the suite when the suite was skipped and ${label}`, () => {
+      // `storybook-tests` is `needs: [prepare]`, so a `Prepare` that did not
+      // succeed leaves the suite `skipped` too. That skip is unanchored: the
+      // suite never ran on that tree and the filter never decided it did.
+      const { outputs, status } = appPush(options);
+      expect(status).toBe(0);
+      expect(outputs.has_rialto).toBe("true");
+    });
+  }
+
+  it("reads Prepare only for a skipped suite run, not for a green one", () => {
+    const green = appPush();
+    expect(green.outputs.has_rialto).toBe("false");
+    expect(green.ghCalls).toHaveLength(1);
+
+    const skipped = appPush({
+      checkRuns: [{ name: SUITE_CHECK_NAME, status: "completed", conclusion: "skipped" }],
+    });
+    expect(skipped.outputs.has_rialto).toBe("false");
+    expect(skipped.ghCalls).toHaveLength(2);
+    expect(skipped.ghCalls[1]).toContain(
+      `check-runs?check_name=${encodeURIComponent(PREPARE_CHECK_NAME)}&filter=latest`
+    );
+  });
+
+  it("names the check prepare itself publishes", () => {
+    expect(getJob(CI, "prepare").name ?? "prepare").toBe(PREPARE_CHECK_NAME);
   });
 
   it("names the check the rialto job actually publishes", () => {
