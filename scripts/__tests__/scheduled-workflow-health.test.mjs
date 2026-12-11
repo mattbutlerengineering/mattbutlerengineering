@@ -19,6 +19,9 @@ import {
   mainPushRunArgs,
   mainPushRateRunArgs,
   classifyScheduledWorkflowHealth,
+  newestSuccessAt,
+  successPostdatesFailures,
+  latestSuccessRunArgs,
   classifyFailureRate,
   hasScheduleTrigger,
   findScheduledWorkflows,
@@ -505,6 +508,201 @@ describe("runScheduledWorkflowHealthCheck — awaiting-rerun", () => {
     });
 
     expect(created).toHaveLength(1);
+  });
+});
+
+// The scheduled arm fetches `--event schedule` only, and its one
+// false-positive guard (`allFailuresPrecede`) compares failures against the
+// WORKFLOW FILE's mtime. A scheduled workflow broken by a change elsewhere,
+// fixed elsewhere, and then verified by a manual `workflow_dispatch` re-run
+// therefore shows no remediation signal at all: the file never changed, and
+// the successful dispatch run is filtered out of the window.
+//
+// Live episode, 2026-12-11 (`Release`, `.github/workflows/release.yml`):
+// scheduled runs failed at 16:48Z 12-09, 06:53Z 12-10 and 00:13Z 12-11 on a
+// mixed changeset; PR #11745 fixed it at 01:39:18Z; a `workflow_dispatch` run
+// succeeded at 02:54:12Z. At ~15:10Z the detector still read `failing-streak`
+// and reopened #11746 — 13h31m after the fix, 12h16m after a green run proved
+// it. The window closes only on the next SCHEDULED run, which for a monthly
+// workflow (`changelog`, `cors-audit`, `dependency-freshness`, `audit-scout`,
+// `reflection-review`) is up to a month of reopening a `ready` ci-fix issue
+// against an already-fixed bug.
+describe("newestSuccessAt", () => {
+  it("returns the newest successful run's timestamp regardless of list order", () => {
+    expect(
+      newestSuccessAt([
+        { conclusion: "failure", createdAt: "2026-12-11T00:13:31Z" },
+        { conclusion: "success", createdAt: "2026-12-09T02:38:51Z" },
+        { conclusion: "success", createdAt: "2026-12-11T02:54:12Z" },
+      ])
+    ).toBe("2026-12-11T02:54:12Z");
+  });
+
+  it("ignores non-success conclusions", () => {
+    expect(
+      newestSuccessAt([
+        { conclusion: "failure", createdAt: "2026-12-11T00:13:31Z" },
+        { conclusion: "cancelled", createdAt: "2026-12-11T01:00:00Z" },
+        { conclusion: "skipped", createdAt: "2026-12-11T02:00:00Z" },
+      ])
+    ).toBeUndefined();
+  });
+
+  it("returns undefined for no runs, no successes, or unparseable timestamps", () => {
+    expect(newestSuccessAt([])).toBeUndefined();
+    expect(newestSuccessAt(undefined)).toBeUndefined();
+    expect(newestSuccessAt([{ conclusion: "success" }])).toBeUndefined();
+    expect(newestSuccessAt([{ conclusion: "success", createdAt: "not-a-date" }])).toBeUndefined();
+  });
+});
+
+describe("successPostdatesFailures", () => {
+  const RELEASE_FAILURES = [
+    { conclusion: "failure", url: "u1", createdAt: "2026-12-11T00:13:31Z" },
+    { conclusion: "failure", url: "u2", createdAt: "2026-12-10T06:53:54Z" },
+    { conclusion: "failure", url: "u3", createdAt: "2026-12-09T16:48:15Z" },
+  ];
+
+  it("is true when a success is newer than every failing run", () => {
+    expect(successPostdatesFailures(RELEASE_FAILURES, "2026-12-11T02:54:12Z")).toBe(true);
+  });
+
+  it("is false when the newest failure postdates the success", () => {
+    expect(successPostdatesFailures(RELEASE_FAILURES, "2026-12-10T12:00:00Z")).toBe(false);
+  });
+
+  // Fails open in every direction the comparison cannot be made: a noisy
+  // detection is recoverable, a silently suppressed one is not. Same rule as
+  // `allFailuresPrecede` above.
+  it("is false when the comparison cannot be made", () => {
+    expect(successPostdatesFailures(RELEASE_FAILURES, undefined)).toBe(false);
+    expect(successPostdatesFailures(RELEASE_FAILURES, "not-a-date")).toBe(false);
+    expect(successPostdatesFailures([], "2026-12-11T02:54:12Z")).toBe(false);
+    expect(
+      successPostdatesFailures(
+        [...RELEASE_FAILURES, { conclusion: "failure", url: "u4" }],
+        "2026-12-11T02:54:12Z"
+      )
+    ).toBe(false);
+  });
+});
+
+describe("runScheduledWorkflowHealthCheck — recovered (success after the streak, any event)", () => {
+  const RELEASE = { name: "Release", path: ".github/workflows/release.yml", file: "release.yml" };
+  const SCHEDULED_FAILURES = [
+    { conclusion: "failure", url: "u1", createdAt: "2026-12-11T00:13:31Z" },
+    { conclusion: "failure", url: "u2", createdAt: "2026-12-10T06:53:54Z" },
+    { conclusion: "failure", url: "u3", createdAt: "2026-12-09T16:48:15Z" },
+  ];
+
+  it("files no issue when a run of any event succeeded after the whole streak", () => {
+    const created = [];
+    const reopened = [];
+    const results = runScheduledWorkflowHealthCheck({
+      workflows: [RELEASE],
+      getRuns: () => SCHEDULED_FAILURES,
+      threshold: 3,
+      createIssue: (title) => {
+        created.push(title);
+        return 1;
+      },
+      reopenIssue: (n) => reopened.push(n),
+      getLatestSuccessAt: () => "2026-12-11T02:54:12Z",
+    });
+
+    expect(created).toEqual([]);
+    expect(reopened).toEqual([]);
+    expect(results).toEqual([{ workflow: "Release", status: "recovered" }]);
+  });
+
+  it("logs the suppression rather than dropping it silently", () => {
+    const logs = [];
+    runScheduledWorkflowHealthCheck({
+      workflows: [RELEASE],
+      getRuns: () => SCHEDULED_FAILURES,
+      threshold: 3,
+      createIssue: () => 1,
+      getLatestSuccessAt: () => "2026-12-11T02:54:12Z",
+      log: (msg) => logs.push(msg),
+    });
+
+    expect(logs.some((m) => m.includes("2026-12-11T02:54:12Z"))).toBe(true);
+    expect(logs.some((m) => m.includes("succeeded after"))).toBe(true);
+  });
+
+  it("still files when the newest failure postdates the last success (#4286/#4289 must survive)", () => {
+    const created = [];
+    runScheduledWorkflowHealthCheck({
+      workflows: [RELEASE],
+      getRuns: () => SCHEDULED_FAILURES,
+      threshold: 3,
+      createIssue: (title) => {
+        created.push(title);
+        return 7;
+      },
+      getLatestSuccessAt: () => "2026-12-09T02:38:51Z",
+    });
+
+    expect(created).toHaveLength(1);
+  });
+
+  // The extra fetch is only worth making for a workflow that would otherwise
+  // be filed, and only the scheduled arm needs it: the deploy and main-push
+  // arms already window over runs the success would sit inside, so a newer
+  // success breaks their streak before any guard runs.
+  it("asks for the latest success only for a workflow that would be filed", () => {
+    const asked = [];
+    runScheduledWorkflowHealthCheck({
+      workflows: [
+        { name: "Healthy", path: ".github/workflows/healthy.yml", file: "healthy.yml" },
+        RELEASE,
+      ],
+      getRuns: (ref) =>
+        ref === "healthy.yml"
+          ? [
+              { conclusion: "success", url: "h1", createdAt: "2026-12-11T00:00:00Z" },
+              { conclusion: "success", url: "h2", createdAt: "2026-12-10T00:00:00Z" },
+              { conclusion: "success", url: "h3", createdAt: "2026-12-09T00:00:00Z" },
+            ]
+          : SCHEDULED_FAILURES,
+      threshold: 3,
+      createIssue: () => 1,
+      getLatestSuccessAt: (ref) => {
+        asked.push(ref);
+        return "2026-12-11T02:54:12Z";
+      },
+    });
+
+    expect(asked).toEqual(["release.yml"]);
+  });
+
+  it("keeps filing when no getLatestSuccessAt is injected", () => {
+    const created = [];
+    runScheduledWorkflowHealthCheck({
+      workflows: [RELEASE],
+      getRuns: () => SCHEDULED_FAILURES,
+      threshold: 3,
+      createIssue: (title) => {
+        created.push(title);
+        return 7;
+      },
+    });
+
+    expect(created).toHaveLength(1);
+  });
+
+  // `--status` is not emulated by @mbe/gh-client's REST fallback (only
+  // --workflow/--limit/--json/--branch/--commit are), so a `--status success`
+  // fetch would silently return the newest run of ANY status in every cloud
+  // session and claim it as a success. The success must be picked
+  // client-side from an unfiltered fetch instead.
+  it("builds a latest-success fetch out of only REST-emulated flags", () => {
+    const args = latestSuccessRunArgs("release.yml", 3);
+    expect(args).not.toContain("--status");
+    expect(args).not.toContain("--event");
+    expect(args).toContain("--workflow");
+    expect(args).toContain("release.yml");
+    expect(args).toContain("--json");
   });
 });
 

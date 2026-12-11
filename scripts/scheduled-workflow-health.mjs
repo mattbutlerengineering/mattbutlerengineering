@@ -82,6 +82,83 @@ export function allFailuresPrecede(failingRuns, workflowModifiedAt) {
 }
 
 /**
+ * Pure: the newest `createdAt` among runs that concluded `success`, or
+ * `undefined` when there is none (no runs, no success, or no parseable
+ * timestamp on any success). Does not trust list order.
+ *
+ * @param {Array<{conclusion?: string|null, createdAt?: string}>|undefined} runs
+ * @returns {string|undefined}
+ */
+export function newestSuccessAt(runs) {
+  let bestMs = -Infinity;
+  let best;
+  for (const run of runs ?? []) {
+    if (run?.conclusion !== "success") continue;
+    const ms = Date.parse(run.createdAt ?? "");
+    if (Number.isFinite(ms) && ms > bestMs) {
+      bestMs = ms;
+      best = run.createdAt;
+    }
+  }
+  return best;
+}
+
+/**
+ * True when a successful run postdates every failing run in the window — i.e.
+ * the workflow has since been seen green, so the streak no longer describes
+ * its current state.
+ *
+ * The companion to `allFailuresPrecede` above, for the fix that did NOT touch
+ * the workflow file. `allFailuresPrecede` can only see a fix to
+ * `.github/workflows/<x>.yml`; a scheduled workflow broken by a change
+ * elsewhere, fixed elsewhere, and then verified by a manual
+ * `workflow_dispatch` re-run has no signal it can read (#11746: `Release`
+ * broken by a mixed changeset file, fixed by #11745 at 2026-12-11T01:39:18Z,
+ * green on dispatch at 02:54:12Z, still reopened as a `failing-streak` at
+ * ~15:10Z because the scheduled arm fetches `--event schedule` only).
+ *
+ * Returns false (keep the detection) whenever the comparison cannot be made:
+ * no timestamp, an unparseable one, no failing runs, or any run missing
+ * `createdAt`.
+ *
+ * @param {Array<{createdAt?: string}>} failingRuns
+ * @param {string|undefined} latestSuccessAt
+ * @returns {boolean}
+ */
+export function successPostdatesFailures(failingRuns, latestSuccessAt) {
+  const successMs = Date.parse(latestSuccessAt ?? "");
+  if (!Number.isFinite(successMs)) return false;
+  if (!Array.isArray(failingRuns) || failingRuns.length === 0) return false;
+
+  return failingRuns.every((run) => {
+    const runMs = Date.parse(run?.createdAt ?? "");
+    return Number.isFinite(runMs) && runMs < successMs;
+  });
+}
+
+/**
+ * Pure: the `gh run list` args that find a scheduled workflow's newest
+ * successful run of ANY event.
+ *
+ * Deliberately carries no `--status` and no `--event`: `@mbe/gh-client`'s REST
+ * fallback emulates neither (`EMULATED_FLAGS` in `rest-runner.ts`), so a
+ * `--status success` fetch would return the newest run of any status in every
+ * cloud session and this would then read a failure as the success that clears
+ * the streak. The success is picked out client-side by `newestSuccessAt`
+ * instead, which behaves identically on both transports.
+ */
+export function latestSuccessRunArgs(workflowRef, threshold) {
+  return [
+    "--workflow",
+    workflowRef,
+    "--limit",
+    String(threshold + 5),
+    "--json",
+    "conclusion,createdAt",
+  ];
+}
+
+/**
  * Pure, network-free decision: classifies a scheduled workflow's health from
  * its recent runs (newest first). Runs with conclusion `cancelled` or
  * `skipped` are excluded from the streak entirely, rather than counted as
@@ -891,6 +968,7 @@ export function runScheduledWorkflowHealthCheck({
   log = () => {},
   getWorkflowModifiedAt = () => undefined,
   getPeriodDays = () => null,
+  getLatestSuccessAt = () => undefined,
 }) {
   return workflows.map((workflow) => {
     const runs = getRuns(runLookupRef(workflow));
@@ -922,6 +1000,18 @@ export function runScheduledWorkflowHealthCheck({
 
     if (health.status !== "failing-streak") {
       return { workflow: workflow.name, status: health.status };
+    }
+
+    // Asked for only now, so the extra fetch is paid once per workflow that
+    // would otherwise be filed, not once per workflow checked.
+    const latestSuccessAt = getLatestSuccessAt(runLookupRef(workflow));
+    if (successPostdatesFailures(health.failingRuns, latestSuccessAt)) {
+      // Logged for the same reason as the `awaiting-rerun` branch above: a
+      // suppression nobody can see is how #4287/#4290 became believable.
+      log(
+        `${workflow.name}: ${health.streak} failing run(s), but a run succeeded after all of them (${latestSuccessAt}) — already recovered, not filing.`
+      );
+      return { workflow: workflow.name, status: "recovered" };
     }
 
     // `kind` defaults to "scheduled" so callers that never set it (every
@@ -1359,10 +1449,18 @@ function main() {
     return scheduledRunsCache.get(file);
   };
 
+  // Any event, so a manual `workflow_dispatch` re-run verifying a fix is
+  // visible. Only the scheduled arm needs this: the deploy and main-push arms
+  // fetch without an `--event` filter already, so a newer success sits inside
+  // their streak window and breaks it before any guard runs.
+  const getLatestScheduledSuccessAt = (file) =>
+    newestSuccessAt(ghClient.workflow.runs(latestSuccessRunArgs(file, threshold)));
+
   const scheduledResults = runScheduledWorkflowHealthCheck({
     ...commonDeps,
     workflows: scheduledWorkflows,
     getRuns: getScheduledRuns,
+    getLatestSuccessAt: getLatestScheduledSuccessAt,
     getPeriodDays: (file) =>
       resolveWorkflowPeriodDays(file, { workflowsDir, estimate: estimateFailureCadenceDays }),
   });
