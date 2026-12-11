@@ -47,6 +47,18 @@ function mockClient(overrides = {}) {
         ],
       };
     }),
+    inspect: vi.fn(async ({ inspectionUrl }) => ({
+      inspectionResult: {
+        indexStatusResult: {
+          verdict: inspectionUrl.endsWith("/work") ? "FAIL" : "PASS",
+          coverageState: inspectionUrl.endsWith("/work")
+            ? "Not found (404)"
+            : "Submitted and indexed",
+          pageFetchState: inspectionUrl.endsWith("/work") ? "NOT_FOUND" : "SUCCESSFUL",
+          indexingState: "INDEXING_ALLOWED",
+        },
+      },
+    })),
   };
 }
 
@@ -58,6 +70,8 @@ describe("buildSearchConsoleRow", () => {
       daily: [{ keys: ["2026-12-08"], clicks: 4, impressions: 100, ctr: 0.04, position: 8.5 }],
       pages: [{ keys: ["https://x/"], clicks: 1, impressions: 2, ctr: 0.5, position: 3 }],
       queries: [{ keys: ["q"], clicks: 1, impressions: 2, ctr: 0.5, position: 3 }],
+      indexCoverage: { sampled_at: NOW.toISOString(), sampled_url_count: 0 },
+      dataWindow: { start_date: "2026-11-10", end_date: "2026-12-07" },
     });
     expect(row.site).toBe(DEFAULT_SITE_URL);
     expect(row.daily).toEqual([
@@ -78,6 +92,7 @@ describe("buildSearchConsoleRow", () => {
       position: 3,
     });
     expect(row.collected_at).toBe(NOW.toISOString());
+    expect(row.data_window).toEqual({ start_date: "2026-11-10", end_date: "2026-12-07" });
   });
 });
 
@@ -110,12 +125,29 @@ describe("collectSearchConsole", () => {
     const dims = client.query.mock.calls.map(([q]) => q.dimensions[0]).sort();
     expect(dims).toEqual(["date", "page", "query"]);
     expect(client.query.mock.calls.find(([q]) => q.dimensions[0] === "page")[0].rowLimit).toBe(2);
+    expect(client.inspect).toHaveBeenCalledTimes(2);
     expect(append).toHaveBeenCalledTimes(1);
     const [name, row] = append.mock.calls[0];
     expect(name).toBe("search-console");
     expect(row.daily).toHaveLength(2);
     expect(row.top_pages).toHaveLength(2);
     expect(row.top_queries).toHaveLength(1);
+    expect(row.data_window).toEqual({ start_date: "2026-11-09", end_date: "2026-12-07" });
+    expect(row.index_coverage).toMatchObject({
+      sampled_url_count: 2,
+      indexed_url_count: 1,
+      error_url_count: 1,
+      excluded_url_count: 0,
+      sampled_at: NOW.toISOString(),
+      error_pages: [
+        {
+          page: "https://mattbutlerengineering.com/work",
+          coverage_state: "Not found (404)",
+          verdict: "FAIL",
+          page_fetch_state: "NOT_FOUND",
+        },
+      ],
+    });
   });
 
   it("honours a configured property URL", async () => {
