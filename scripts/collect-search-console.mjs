@@ -37,15 +37,59 @@ const stats = (r) => ({
 });
 
 /**
- * @param {{ site: string, now: Date, daily: object[], pages: object[], queries: object[] }} input
+ * @param {{ site: string, now: Date, daily: object[], pages: object[], queries: object[], indexCoverage: object, dataWindow: object }} input
  */
-export function buildSearchConsoleRow({ site, now, daily, pages, queries }) {
+export function buildSearchConsoleRow({
+  site,
+  now,
+  daily,
+  pages,
+  queries,
+  indexCoverage,
+  dataWindow,
+}) {
   return {
     collected_at: now.toISOString(),
     site,
+    data_window: dataWindow,
     daily: daily.map((r) => ({ date: r.keys[0], ...stats(r) })),
     top_pages: pages.map((r) => ({ page: r.keys[0], ...stats(r) })),
     top_queries: queries.map((r) => ({ query: r.keys[0], ...stats(r) })),
+    index_coverage: indexCoverage,
+  };
+}
+
+/**
+ * Summarize URL Inspection results for Search Analytics' top-page sample.
+ * This is explicitly a sample, not a whole-site indexed-page count: Google
+ * deprecated `sitemaps[].contents[].indexed` and the inspection API accepts one
+ * known URL per request.
+ *
+ * @param {{ page: string, inspectionResult?: object, indexStatusResult?: object }[]} inspections
+ */
+export function summarizeIndexCoverage(inspections, sampledAt) {
+  const pages = inspections.map(({ page, ...result }) => {
+    const response = result.inspectionResult ?? result;
+    const status = response.indexStatusResult ?? response.inspectionResult?.indexStatusResult;
+    if (!status || typeof status.verdict !== "string") {
+      throw new Error(`Search Console returned no index status for ${page}`);
+    }
+    return {
+      page,
+      verdict: status.verdict,
+      coverage_state: status.coverageState ?? null,
+      page_fetch_state: status.pageFetchState ?? null,
+      indexing_state: status.indexingState ?? null,
+    };
+  });
+  const errorPages = pages.filter((page) => page.verdict === "FAIL");
+  return {
+    sampled_at: sampledAt.toISOString(),
+    sampled_url_count: pages.length,
+    indexed_url_count: pages.filter((page) => page.verdict === "PASS").length,
+    error_url_count: errorPages.length,
+    excluded_url_count: pages.filter((page) => page.verdict === "NEUTRAL").length,
+    error_pages: errorPages,
   };
 }
 
@@ -54,7 +98,10 @@ const isoDay = (d) => d.toISOString().slice(0, 10);
 /**
  * @param {{
  *   env?: Record<string, string|undefined>,
- *   client?: { query: (q: object) => Promise<{ rows?: object[] }> },
+ *   client?: {
+ *     query: (q: object) => Promise<{ rows?: object[] }>;
+ *     inspect: (q: object) => Promise<object>;
+ *   },
  *   append?: (name: string, row: object) => unknown,
  *   now?: Date,
  *   topN?: number,
@@ -96,7 +143,27 @@ export async function collectSearchConsole({
       `Search Console returned an empty response for ${site} (${startDate}..${endDate}); refusing to record zeros`
     );
   }
-  const row = buildSearchConsoleRow({ site, now, daily, pages, queries });
+  const inspections = [];
+  for (const row of pages) {
+    const page = row.keys?.[0];
+    if (typeof page !== "string" || page.length === 0) {
+      throw new Error("Search Console returned a page row without a URL");
+    }
+    inspections.push({
+      page,
+      inspectionResult: await api.inspect({ inspectionUrl: page, siteUrl: site }),
+    });
+  }
+  const indexCoverage = summarizeIndexCoverage(inspections, now);
+  const row = buildSearchConsoleRow({
+    site,
+    now,
+    daily,
+    pages,
+    queries,
+    indexCoverage,
+    dataWindow: { start_date: startDate, end_date: endDate },
+  });
   append("search-console", row);
   return { skipped: false, row };
 }
@@ -168,6 +235,26 @@ function createClient(credentialJson) {
       if (!res.ok) {
         const why = await googleErrorReason(res);
         throw new Error(`Search Console query failed: HTTP ${res.status}${why ? ` (${why})` : ""}`);
+      }
+      return res.json();
+    },
+    async inspect({ inspectionUrl, siteUrl }) {
+      const res = await fetch(
+        "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect",
+        {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${await getToken()}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ inspectionUrl, siteUrl, languageCode: "en-US" }),
+        }
+      );
+      if (!res.ok) {
+        const why = await googleErrorReason(res);
+        throw new Error(
+          `Search Console URL Inspection failed: HTTP ${res.status}${why ? ` (${why})` : ""}`
+        );
       }
       return res.json();
     },

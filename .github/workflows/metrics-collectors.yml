@@ -202,6 +202,47 @@ jobs:
           GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
         run: node scripts/collect-search-console.mjs
 
+      - name: Detect Search Console week-over-week regression
+        if: steps.gsc.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+        run: |
+          report="$RUNNER_TEMP/search-console-regression.json"
+          node scripts/search-console-regression.mjs > "$report"
+          cat "$report"
+          if ! jq -e '.regressions | length > 0' "$report" > /dev/null; then
+            echo "No Search Console week-over-week regression to report."
+            exit 0
+          fi
+
+          body="$RUNNER_TEMP/search-console-regression.md"
+          {
+            echo "Google Search Console recorded a week-over-week drop exceeding the 30% threshold."
+            echo
+            echo "- Site: $(jq -r '.site' "$report")"
+            echo "- Previous: $(jq -r '.previous_period.start_date + " through " + .previous_period.end_date' "$report")"
+            echo "- Current: $(jq -r '.current_period.start_date + " through " + .current_period.end_date' "$report")"
+            echo "- Baseline impressions: $(jq -r '.previous.impressions' "$report")"
+            echo "- Current impressions: $(jq -r '.current.impressions' "$report")"
+            echo
+            jq -r '.regressions[] | "- \(.metric): \(.baseline) → \(.current) (\(.decline_pct)% decline; threshold \(.threshold_pct)%)"' "$report"
+            echo
+            echo "The Search Console API data window ends three days before collection. This issue is updated on each matching run."
+            echo
+            echo "---"
+            echo "*Auto-created by the metrics-collectors workflow (#11321)*"
+          } > "$body"
+
+          node scripts/lib/file-issue-cli.mjs \
+            --title "Google Search Console regression: week-over-week clicks or impressions dropped" \
+            --body-file "$body" \
+            --comment-body-file "$body" \
+            --label seo \
+            --dedupe-key "search-console-week-over-week" \
+            --search-label seo \
+            --contains "Google Search Console regression"
+
       # The self-check (#5529). Runs against the working tree right after
       # collection, so its verdict describes THIS run's output rather than
       # whatever was last merged.
@@ -216,6 +257,7 @@ jobs:
         id: freshness
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
         run: |
           set -o pipefail
 
@@ -247,9 +289,9 @@ jobs:
           fi
 
           # `.blocked` is not always empty. `metrics-freshness.mjs`'s
-          # `partitionFindings` routes two states there: `unconfigured` (a
-          # metric whose credential prerequisite is unset; none today since
-          # domain-metrics was retired, #5561) and `uninstrumented` (the
+          # `partitionFindings` routes two states there: `unconfigured` (for
+          # example, Search Console before its credential is configured) and
+          # `uninstrumented` (the
           # queue-telemetry cost-coverage gap, #9238: nothing records per-issue
           # spend, so no code fix can clear it). Both are shown in the step
           # summary and never file an issue; only `.failures` does.
