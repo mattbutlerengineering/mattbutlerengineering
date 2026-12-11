@@ -47,6 +47,7 @@ export const SHIPPED_SLUGS = [
   "ideation-batch-2026-10-15-6717",
   "ideation-batch-2026-11-07-8457",
   "ideation-batch-2026-11-18-9102",
+  "langfuse-chat-quality-loop-11653",
   "localization-phase-1-tracking-hospitality-rialto-6631",
   "marketing-acmm-panel-on-ai-health-page-4640",
   "marketing-ai-health-page-pr-category-breakdown-5904",
