@@ -34,7 +34,14 @@ vi.mock("../services/resolve-venue.js", () => ({
   resolveVenueId: vi.fn().mockResolvedValue("venue-1"),
 }));
 
+vi.mock("../services/manage-rebook-deps.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof ManageRebookDeps>()),
+  rebookRequiresDeposit: vi.fn().mockResolvedValue(false),
+}));
+
 import { buildApp } from "../app.js";
+import type * as ManageRebookDeps from "../services/manage-rebook-deps.js";
+import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import type { VenuePolicy } from "../services/venue.js";
 import type { DepositService } from "../services/deposit.js";
@@ -193,6 +200,28 @@ describe("POST /public/v1/venues/:slug/deposits/payment-intent", () => {
     expect(response.statusCode).toBe(422);
     const body = response.json<{ detail: string }>();
     expect(body.detail).toContain("not enabled");
+  });
+
+  it("creates the payment intent for a risky guest at a venue with deposits off (#11764)", async () => {
+    // Confirm answers depositRequired=true for this guest, so the route must take the payment.
+    vi.mocked(venueService.getPolicyBySlug).mockResolvedValueOnce({
+      ...mockVenuePolicy,
+      depositEnabled: false,
+    });
+    vi.mocked(reservationService.getById).mockResolvedValueOnce(mockReservation);
+    vi.mocked(rebookRequiresDeposit).mockResolvedValueOnce(true);
+    vi.mocked(depositService.getByReservationId).mockResolvedValueOnce(null);
+    vi.mocked(depositService.create).mockResolvedValueOnce(mockDeposit);
+
+    const response = await app.inject({
+      method: "POST",
+      url: TEST_URL,
+      headers,
+      payload: { reservationId: "res-1" },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(rebookRequiresDeposit).toHaveBeenCalledWith("venue-1", mockReservation);
   });
 
   it("returns 404 when reservation does not belong to the venue", async () => {

@@ -18,10 +18,6 @@ vi.mock("../services/session.js", async (importOriginal) => {
   };
 });
 
-vi.mock("../services/session-trigger.js", () => ({
-  triggerSession: vi.fn(),
-}));
-
 vi.mock("../services/session-executor.js", () => ({
   executeSession: vi.fn().mockResolvedValue(undefined),
   cancelSession: vi.fn(),
@@ -34,7 +30,6 @@ vi.mock("../services/database.js", async () => {
 });
 
 import { sessionService } from "../services/session.js";
-import { triggerSession } from "../services/session-trigger.js";
 import { cancelSession } from "../services/session-executor.js";
 import { buildApp } from "../app.js";
 
@@ -81,12 +76,7 @@ describe("Session Routes", () => {
   });
 
   describe("POST /v1/sessions", () => {
-    it("creates a session and returns 201", async () => {
-      vi.mocked(triggerSession).mockResolvedValueOnce({
-        session: mockSession,
-        accepted: true,
-      });
-
+    it("refuses with a 503 problem+json and creates no database row (#11757)", async () => {
       const response = await app.inject({
         method: "POST",
         url: "/v1/sessions",
@@ -94,49 +84,14 @@ describe("Session Routes", () => {
         payload: { taskDescription: "Fix the login bug" },
       });
 
-      expect(response.statusCode).toBe(201);
+      expect(response.statusCode).toBe(503);
       const body = JSON.parse(response.body);
-      expect(body.data.id).toBe("session-123");
-      expect(body.data.taskDescription).toBe("Fix the login bug");
-    });
-
-    it("stamps the authenticated user's id onto the created session", async () => {
-      vi.mocked(triggerSession).mockResolvedValueOnce({
-        session: mockSession,
-        accepted: true,
+      expect(body).toMatchObject({
+        status: 503,
+        title: "Service Unavailable",
+        detail: "Agent sessions are not run by this service",
       });
-
-      const response = await app.inject({
-        method: "POST",
-        url: "/v1/sessions",
-        headers: { "x-auth-bypass": "true" },
-        payload: { taskDescription: "Fix the login bug" },
-      });
-
-      expect(response.statusCode).toBe(201);
-      // Route persists the creator's id (auth-bypass identity).
-      expect(triggerSession).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: "auth0|user-123" })
-      );
-      // Response serializer exposes userId.
-      const body = JSON.parse(response.body);
-      expect(body.data.userId).toBe("auth0|user-123");
-    });
-
-    it("returns 429 when max concurrent sessions reached", async () => {
-      vi.mocked(triggerSession).mockResolvedValueOnce({
-        session: null,
-        accepted: false,
-      });
-
-      const response = await app.inject({
-        method: "POST",
-        url: "/v1/sessions",
-        headers: { "x-auth-bypass": "true" },
-        payload: { taskDescription: "Another task" },
-      });
-
-      expect(response.statusCode).toBe(429);
+      expect(sessionService.create).not.toHaveBeenCalled();
     });
   });
 

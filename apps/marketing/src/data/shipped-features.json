@@ -1,6 +1,76 @@
 {
-  "generatedAt": "2026-12-07T05:31:45.000Z",
+  "generatedAt": "2026-12-10T17:43:23.000Z",
   "features": [
+    {
+      "slug": "langfuse-chat-quality-loop-11653",
+      "title": "Langfuse chat quality loop",
+      "trackingIssue": 11653,
+      "proposalIssue": null,
+      "proposalEvidence": null,
+      "proposedAt": null,
+      "firstMergedAt": "2026-12-10T11:16:54.000Z",
+      "lastMergedAt": "2026-12-10T17:43:23.000Z",
+      "wallClockHours": 12,
+      "liveUrl": null,
+      "children": [
+        {
+          "issue": 11649,
+          "title": "feat(agent): send the chat turn's trace id to the client",
+          "prs": [
+            {
+              "number": 11660,
+              "title": "feat(agent): send each chat turn's trace id to the client",
+              "mergedAt": "2026-12-10T15:41:13.000Z",
+              "mergeCommit": "ecbe2071c75294d5a6254a1dc2975b67677dd315",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11650,
+          "title": "feat(agent): thumbs up and down on chat answers, saved as Langfuse scores",
+          "prs": [
+            {
+              "number": 11722,
+              "title": "feat(agent): thumbs up and down on chat answers, saved as Langfuse scores",
+              "mergedAt": "2026-12-10T17:43:23.000Z",
+              "mergeCommit": "0b0d4968de745c78a45d47abe4c0f097e836eab1",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11651,
+          "title": "feat(agent): score each chat turn automatically in Langfuse",
+          "prs": [
+            {
+              "number": 11709,
+              "title": "feat(agent): score each chat turn automatically in Langfuse (mbe-feature-drain #11651)",
+              "mergedAt": "2026-12-10T11:16:54.000Z",
+              "mergeCommit": "5c59c19d754f3662fdae53bf95c6ce53ffb055ee",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        },
+        {
+          "issue": 11652,
+          "title": "feat(ci): triage bad chat turns from Langfuse and fix docs that claim missing features",
+          "prs": [
+            {
+              "number": 11711,
+              "title": "feat(ci): triage bad chat turns from Langfuse and fix docs that claim features that do not exist (mbe-feature-drain #11652)",
+              "mergedAt": "2026-12-10T14:39:06.000Z",
+              "mergeCommit": "2b1e5497f357e1ae3061281b9360164a25911d04",
+              "reviewVerdict": "pass",
+              "ciGate": "success"
+            }
+          ]
+        }
+      ]
+    },
     {
       "slug": "typed-endpoints-for-the-guest-manage-booking-routes-10963",
       "title": "Typed endpoints for the guest manage-booking routes",

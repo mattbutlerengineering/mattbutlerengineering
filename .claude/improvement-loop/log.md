@@ -1334,3 +1334,16 @@ In-progress (7, all fresh — none stale under the 24h bound): #11515, #11514, #
 **context:** median 127k tokens/worker, n=22 (prior 175k, -28%) · prompt 126 KB
 
 **tooling:** nothing new — checked Claude Code changelog/subagents/compaction and skill progressive-disclosure/tool-search; the only queue-relevant lead (lazy-loaded skill descriptions, mirroring ToolSearch, github.com/anthropics/claude-code#43816 and 7+ duplicate requests) is still unshipped as of this run.
+
+## 2026-12-11 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `main` (`ui-quality/ledger` absent on origin; created from `origin/main` 7a3c810).
+- **Routes:** 40 due / 39 captured / 39 audited (34 `unreachable:auth`, 1 `unreachable:build` — rialto-web `*`, no fixture). Unjudged 0, dropped tells 0.
+- **Coverage before this fire:** 100% (156/156).
+- **Mechanical:** 0 findings (marketing `*` and `/` link `/gen/`, out of inventory, no finding).
+- **Judged:** 0 judged tells across 39 routes (marketing 2, rialto-web 37).
+- **Calibration stamp:** `failed` (agreement 0.4, 3 inversions vs 0.8/0 pass mark) — `rate.mjs pairs`/`record` skipped, calibration not re-run.
+- **Rubric migration:** keys at r1/r2 present; `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Filing:** plan had no actions. Created 0 / reopened 0 / commented 0. Seeds 0. **Fix PRs:** none (no `fix_pr_candidate`). **P1 breaches escalated:** 0 (0 open P1).
+- **Carry-over:** yesterday's unfiled marketing `shipped` bugs/failed-request was not re-planned — `shipped` was not due this fire.
+- **Not a rubric tell, noted for a human:** rialto-web `examples/pricing-table` paints blank below the fold at both viewports (no `bugs/blank-render` fired — main landmark has text). At 375 px: `components/flip-dot` static display overflows its card; `components/paper-fold` menu panels ~70 px wide, text wraps 1–2 letters per line; `components/toolbar` "Cancel" overflows; `components/date-picker` Saturday column clipped; `components/drawer` props table overflows; `components/file-upload` large blank area below content.

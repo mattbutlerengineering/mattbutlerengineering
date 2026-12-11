@@ -13,10 +13,9 @@
  *
  * A sibling metric, `domain-metrics`, was watched here too until it was
  * retired (#5561): it needed a production venue id and auth token nobody
- * would provision, so it never produced a row. `requiresEnv` below (and the
- * `unconfigured`/blocked classification it drives) is the mechanism that was
- * built for it — kept as generic infrastructure for any future metric with a
- * real credential prerequisite, even though no current policy entry uses it.
+ * would provision, so it never produced a row. The generic `requiresEnv`
+ * mechanism it needed is now used by Search Console, whose collector waits
+ * for the Owner-provided service-account credential (#11321).
  *
  * ## Why this is not a `scripts/check-*.mjs` fitness check
  *
@@ -45,9 +44,9 @@
  * `unconfigured` (empty AND a declared prerequisite env var is absent) is
  * human-blocked; every other non-fresh state is actionable. They must file
  * under DIFFERENT dedupe keys — sharing one let the permanently-blocked
- * domain-metrics issue absorb a real review-burden failure (#5561, the reason
- * the two dedupe keys still exist even though no metric is currently
- * `unconfigured`). Both are still findings, so the exit code is unchanged.
+ * domain-metrics issue absorb a real review-burden failure (#5561). Search
+ * Console can be `unconfigured` until its credential is supplied; both kinds
+ * remain findings, so the exit code is unchanged.
  *
  * Usage:
  *   node scripts/metrics-freshness.mjs           # human-readable
@@ -182,6 +181,18 @@ export const FRESHNESS_POLICY = [
     timestampField: "generatedAt",
     maxAgeDays: 3,
     producer: ".github/workflows/acmm-regression.yml (scripts/generate-metrics-json.mjs)",
+  },
+  {
+    // Daily, but the API's data lags by about 2-3 days. This watches the
+    // collection timestamp (not the latest Search Analytics date) and allows
+    // two missed runs plus the schedule's normal cadence. Missing credentials
+    // are human-blocked until the service account is configured (#11321).
+    metric: "search-console",
+    timestampField: "collected_at",
+    maxAgeDays: 5,
+    requiresEnv: "GSC_SERVICE_ACCOUNT_JSON",
+    isHealthy: (row) => Array.isArray(row?.daily) && row.daily.length > 0,
+    producer: ".github/workflows/metrics-collectors.yml (scripts/collect-search-console.mjs)",
   },
 ];
 

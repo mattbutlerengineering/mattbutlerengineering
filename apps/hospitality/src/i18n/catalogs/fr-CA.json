@@ -4946,6 +4946,19 @@
       "eyebrow": "Pour les restaurants et les salles",
       "start": "Commencer la soirée"
     },
+    "tour": {
+      "pause": "Pause",
+      "play": "Lecture",
+      "replay": "Rejouer",
+      "position": "{{current}} sur {{total}}",
+      "stages": {
+        "setup": "Configurez votre salle et votre dépôt",
+        "hours": "Ouvrez vos heures",
+        "booking": "Un client réserve et sa carte garantit votre dépôt",
+        "visit": "Ils sont assis",
+        "receipt": "Ils se sont présentés : la retenue n'est pas débitée"
+      }
+    },
     "scenes": {
       "hero": {
         "name": "Avant le service",
