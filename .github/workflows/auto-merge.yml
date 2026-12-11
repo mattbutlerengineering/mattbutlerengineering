@@ -14,8 +14,6 @@ name: Auto-Merge Policy
 on:
   pull_request_target:
     types: [labeled, opened, synchronize, reopened]
-  check_suite:
-    types: [completed]
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -38,13 +36,42 @@ jobs:
     name: Evaluate Auto-Merge Eligibility
     runs-on: ubuntu-latest
     # A PR event without the `auto-merge` label always ends "Skipping" below, so
-    # skip the job (no runner) instead (#10011). check_suite and workflow_run
-    # payloads carry no labels, so those paths check inside the job. A push to
-    # main has no PR to evaluate.
+    # skip the job (no runner) instead (#10011). A `workflow_run` payload
+    # carries no labels, so that path checks inside the job. A push to main has
+    # no PR to evaluate.
+    #
+    # There used to be a `check_suite: [completed]` clause here, and a
+    # `check_suite` trigger above. Both are gone (#10009).
+    #
+    # `merge-guard.mjs` refuses on three conditions, and only two of them can
+    # change for a PR carrying `auto-merge`: `CI Gate` green on the PR's
+    # CURRENT head, and a `tier:*` label. (The third, a passing review verdict
+    # for an agent-authored non-fast-path PR (#11232), never binds for this
+    # class: all four `auto-merge` producers open from `automation/*`, which
+    # `isBookkeepingPr` excludes from `isAgentAuthoredPr`.) Both live inputs
+    # keep a trigger of their own:
+    #   - CI completion -> `workflow_run: [CI]` for a run that was NOT
+    #     dispatched by GITHUB_TOKEN; a run that WAS fires no `workflow_run`
+    #     at all (the header above, #11688), and ci.yml's own
+    #     `Re-evaluate auto-merge` step dispatches this workflow for it;
+    #   - the `auto-merge` and `tier:*` labels, and a new head ->
+    #     `pull_request_target` labeled/synchronize.
+    # A check suite belonging to any other workflow moves neither, so its
+    # evaluation could only repeat one already made. Replayed over
+    # 2026-12-10T08:16:34Z..19:17:32Z (193 runs of this workflow): 31
+    # `check_suite` runs reached a runner, every one of them on a head SHA a
+    # `workflow_run` run had already evaluated, none enabled auto-merge, and
+    # each billed the one-minute minimum for 6-23s of work -- 67.5 billed
+    # min/day.
+    #
+    # The backstop is `automation-pr-rescue.yml`, which re-dispatches CI for an
+    # `auto-merge` PR once it falls BEHIND. `merge-queue.yml`'s cron is NOT one
+    # for this class: it lists `gh pr list --label has-pr`, and
+    # `isAutoMergeEligible` refuses without that label, which no `auto-merge`
+    # producer applies.
     if: >-
       (github.event_name == 'pull_request_target' &&
       contains(github.event.pull_request.labels.*.name, 'auto-merge')) ||
-      (github.event_name == 'check_suite' && github.event.check_suite.conclusion == 'success') ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event != 'push') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
@@ -67,7 +94,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.check_suite.head_sha || github.event.workflow_run.head_sha }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           INPUT_PR_NUMBER: ${{ inputs.pr_number }}
         run: |
           if [ "$EVENT_NAME" = "pull_request_target" ]; then

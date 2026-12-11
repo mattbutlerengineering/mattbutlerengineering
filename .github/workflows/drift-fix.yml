@@ -179,7 +179,7 @@ jobs:
 
       - name: Enable auto-merge
         # auto-merge.yml (the workflow that would normally do this) never
-        # runs on this PR -- its own pull_request/check_suite triggers park
+        # runs on this PR -- its own pull_request_target trigger parks
         # at action_required for the same reason ci.yml's do (#3684), so it
         # never reaches its own `gh pr merge --auto` call. Enable it here
         # instead, but through the same combined eligibility gate

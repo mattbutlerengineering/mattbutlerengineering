@@ -8,10 +8,11 @@
  * shipped-features-snapshot.yml each open a PR from an `automation/*` branch, dispatch
  * CI on it, and now enable auto-merge directly right after creating the PR.
  * That direct enable exists because the workflow that would normally do it —
- * auto-merge.yml — never runs on these PRs: its own `pull_request` /
- * `check_suite` triggers park at `action_required` for the same reason
- * `ci.yml`'s do (gotcha #3684), so it never reaches its own `gh pr merge
- * --auto` call.
+ * auto-merge.yml — never runs on these PRs: its own `pull_request_target`
+ * trigger parks at `action_required` for the same reason `ci.yml`'s do
+ * (gotcha #3684), so it never reaches its own `gh pr merge --auto` call. (It
+ * had a `check_suite` trigger too, which parked the same way; removed in
+ * #10009 as a duplicate of `workflow_run: [CI]`.)
  *
  * A same-run enable is not enough on its own, though: `main` is `strict`, so
  * a PR that falls behind hours later — once a sibling PR merges — will not
