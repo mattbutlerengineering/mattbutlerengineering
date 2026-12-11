@@ -323,15 +323,35 @@ function occurrenceAt(file, content, index) {
 }
 
 /**
+ * Reads `file`'s content, from `cache` if another scanner already read it
+ * this run. Every scanner shares one cache per scan, so a file that several
+ * patterns look at (most files, for most patterns) is read from disk once
+ * instead of once per matching scanner (#11744: 30061 reads for one `scanAll`
+ * over this repo, ~5500 distinct files).
+ *
+ * @param {string} file
+ * @param {Map<string, string>} cache
+ * @returns {string}
+ */
+function readCached(file, cache) {
+  const cached = cache.get(file);
+  if (cached !== undefined) return cached;
+  const content = fs.readFileSync(file, "utf-8");
+  cache.set(file, content);
+  return content;
+}
+
+/**
  * Every match of global regex `re` across `files` as occurrence records.
  *
  * @param {string[]} files
  * @param {RegExp} re - must have global flag
+ * @param {Map<string, string>} cache
  */
-function regexOccurrences(files, re) {
+function regexOccurrences(files, re, cache) {
   const found = [];
   for (const f of files) {
-    const content = fs.readFileSync(f, "utf-8");
+    const content = readCached(f, cache);
     for (const m of content.matchAll(re)) found.push(occurrenceAt(f, content, m.index));
   }
   return found;
@@ -339,24 +359,24 @@ function regexOccurrences(files, re) {
 
 /** Pattern scanner implementations, keyed by pattern name. Each returns occurrences. */
 const SCANNERS = {
-  magicTimeouts(files) {
+  magicTimeouts(files, cache) {
     // setTimeout or setInterval with a literal number (not a variable/constant)
-    return regexOccurrences(files, /\b(?:setTimeout|setInterval)\s*\([^,)]+,\s*\d+\s*\)/g);
+    return regexOccurrences(files, /\b(?:setTimeout|setInterval)\s*\([^,)]+,\s*\d+\s*\)/g, cache);
   },
 
-  emptyCatch(files) {
+  emptyCatch(files, cache) {
     // catch (e) {} / catch {}, or a body containing only comments — see
     // isSwallowedCatchBody() above for exactly what counts as "empty".
     const RE = new RegExp(String.raw`catch\s*(?:\([^)]*\))?\s*\{${CATCH_BODY_CORE}\}`, "g");
-    return regexOccurrences(files, RE);
+    return regexOccurrences(files, RE, cache);
   },
 
-  noopTestAssertions(files) {
+  noopTestAssertions(files, cache) {
     // Test files with it/test functions that contain no recognized assertion
     // call. See blockHasAssertion() above for exactly what counts.
     const found = [];
     for (const f of files.filter(isTestFile)) {
-      const content = fs.readFileSync(f, "utf-8");
+      const content = readCached(f, cache);
       // One segment per test declaration — see splitTestBlocks() for exactly
       // which forms count as a declaration. Segment i runs from declaration i
       // to the start of declaration i+1, mirroring splitTestBlocks().
@@ -375,30 +395,33 @@ const SCANNERS = {
     return found;
   },
 
-  hardcodedRoutes(files) {
+  hardcodedRoutes(files, cache) {
     // String literals starting with /api/ (route paths hardcoded in non-route-definition files)
     return regexOccurrences(
       files.filter((f) => !isTestFile(f)),
-      /["'`]\/api\/[^"'`\s]+["'`]/g
+      /["'`]\/api\/[^"'`\s]+["'`]/g,
+      cache
     );
   },
 
-  anyType(files) {
+  anyType(files, cache) {
     // TypeScript `as any` casts or `: any` annotations (but not `// any`)
     return regexOccurrences(
       files.filter((f) => (f.endsWith(".ts") || f.endsWith(".tsx")) && !isTestFile(f)),
-      /(?:as\s+any\b|:\s*any\b)/g
+      /(?:as\s+any\b|:\s*any\b)/g,
+      cache
     );
   },
 
-  consoleLogs(files) {
+  consoleLogs(files, cache) {
     return regexOccurrences(
       files.filter((f) => !isTestFile(f)),
-      /\bconsole\.log\s*\(/g
+      /\bconsole\.log\s*\(/g,
+      cache
     );
   },
 
-  unusedParams(files) {
+  unusedParams(files, cache) {
     // Function params that appear exactly once in the function signature
     // and are not prefixed with _ (heuristic: single-character non-underscore params
     // that don't appear in the function body).
@@ -410,7 +433,7 @@ const SCANNERS = {
       /(?:function\s+\w*\s*\(|(?:const|let|var)\s+\w+\s*=\s*(?:async\s*)?\()[^)]*\b([a-z])\b[^)]*\)/g;
     const found = [];
     for (const f of files) {
-      const content = fs.readFileSync(f, "utf-8");
+      const content = readCached(f, cache);
       let match;
       RE.lastIndex = 0;
       while ((match = RE.exec(content)) !== null) {
@@ -426,11 +449,12 @@ const SCANNERS = {
     return found;
   },
 
-  mockShapeMismatch(files) {
+  mockShapeMismatch(files, cache) {
     // Test mocks using .mockResolvedValue({}) or .mockReturnValue({}) with empty objects
     return regexOccurrences(
       files.filter(isTestFile),
-      /\.(?:mockResolvedValue|mockReturnValue)\s*\(\s*\{\s*\}\s*\)/g
+      /\.(?:mockResolvedValue|mockReturnValue)\s*\(\s*\{\s*\}\s*\)/g,
+      cache
     );
   },
 };
@@ -449,7 +473,7 @@ export function scanForPattern(root, patternName) {
   const scanner = SCANNERS[patternName];
   if (!scanner) throw new Error(`Unknown pattern: ${patternName}`);
   const files = collectFiles(root);
-  return scanner(files).length;
+  return scanner(files, new Map()).length;
 }
 
 /**
@@ -461,7 +485,13 @@ export function scanForPattern(root, patternName) {
  */
 export function scanOccurrences(root) {
   const files = collectFiles(root);
-  return Object.fromEntries(Object.entries(SCANNERS).map(([name, scan]) => [name, scan(files)]));
+  // One cache shared across every scanner: most files are read by several
+  // scanners (see readCached()), so this is the one call site that actually
+  // avoids the repeat reads.
+  const cache = new Map();
+  return Object.fromEntries(
+    Object.entries(SCANNERS).map(([name, scan]) => [name, scan(files, cache)])
+  );
 }
 
 /**

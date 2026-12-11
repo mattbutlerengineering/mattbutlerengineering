@@ -1324,3 +1324,13 @@ In-progress (7, all fresh — none stale under the 24h bound): #11515, #11514, #
 ### Skipped Issues
 
 0 skipped after max retries (`agent-skip` label: empty).
+
+## 2026-12-11
+
+**queueEfficiency:** composite 0.890 (baseline n/a) — healthy
+**Difficulty distribution:** size:l:25, size:s:97, size:xs:60, size:m:53, size:xl:8
+**Issues filed:** 0
+
+**context:** median 127k tokens/worker, n=22 (prior 175k, -28%) · prompt 126 KB
+
+**tooling:** nothing new — checked Claude Code changelog/subagents/compaction and skill progressive-disclosure/tool-search; the only queue-relevant lead (lazy-loaded skill descriptions, mirroring ToolSearch, github.com/anthropics/claude-code#43816 and 7+ duplicate requests) is still unshipped as of this run.
