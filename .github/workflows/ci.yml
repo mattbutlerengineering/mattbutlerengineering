@@ -1290,16 +1290,11 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      - name: Prepare Claude Agent SDK sandbox
+      - name: Install sandbox dependencies (agent-core)
+        # SDK sessions fail closed when the OS sandbox is unavailable. The
+        # rest leg runs real Bash sessions and needs both Linux sandbox tools.
         if: matrix.leg == 'rest'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes bubblewrap socat
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
-          command -v bwrap
-          command -v socat
+        run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap socat
 
       - name: Cache for Turbo
         # #3388: see the Typecheck job's identical step for rationale.
