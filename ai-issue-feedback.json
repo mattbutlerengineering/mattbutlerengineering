@@ -1,7 +1,14 @@
 {
-  "collected_at": "2026-12-10T22:56:06.600Z",
+  "collected_at": "2026-12-11T02:58:36.267Z",
   "period_days": 90,
   "categories": {
+    "ci-fix": {
+      "total": 78,
+      "accepted": 37,
+      "rejected": 2,
+      "wontfix": 39,
+      "rejection_rate": 0.02564102564102564
+    },
     "feature": {
       "total": 78,
       "accepted": 61,
@@ -22,13 +29,6 @@
       "rejected": 5,
       "wontfix": 5,
       "rejection_rate": 0.35714285714285715
-    },
-    "ci-fix": {
-      "total": 78,
-      "accepted": 37,
-      "rejected": 2,
-      "wontfix": 39,
-      "rejection_rate": 0.02564102564102564
     },
     "dependencies": {
       "total": 2,
