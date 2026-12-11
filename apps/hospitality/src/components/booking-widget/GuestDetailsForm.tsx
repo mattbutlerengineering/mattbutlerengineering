@@ -315,7 +315,7 @@ export function GuestDetailsForm({
             notifyDetailsChange({ phone: e.target.value });
           }}
           onBlur={() => setPhoneBlurred(true)}
-          placeholder="(555) 123-4567"
+          placeholder={t("bookingWidget.details.phonePlaceholder")}
         />
 
         <TextArea
