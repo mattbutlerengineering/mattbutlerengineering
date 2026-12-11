@@ -89,10 +89,11 @@ export function allFailuresPrecede(failingRuns, workflowModifiedAt) {
  * scheduled workflows carry one: `codeql.yml` (`pull_request`),
  * `reviewed-merge.yml` (`pull_request_target`, `workflow_run`),
  * `automation-pr-rescue.yml` and `auto-rollback.yml` (`workflow_run`), and
- * `merge-queue.yml` (`pull_request_target`). Those runs land many times an
- * hour against a weekly or daily schedule, so their successes would always
- * postdate the newest scheduled failure and suppress a genuine streak forever
- * rather than for one period. They are also not the same work: `codeql.yml`'s
+ * `merge-queue.yml` (`pull_request_target`). Those runs land on pull-request
+ * and `workflow_run` activity rather than on the schedule, and keep
+ * re-landing, so their successes would always postdate the newest scheduled
+ * failure and suppress a genuine streak forever rather than for one period.
+ * They are also not the same work: `codeql.yml`'s
  * `pull_request` matrix is narrowed to the languages the diff touches
  * (`scripts/codeql-language-scope.mjs`) while its weekly run analyses all of
  * them, so an `Analyze (python)` failure is invisible to every PR run by
@@ -1495,9 +1496,11 @@ function main() {
   // all, so any newer success already sits inside its streak window. The
   // main-push arm does filter (`--event push`), and is deliberately left
   // alone: its window is already push runs, which are what re-run a workflow
-  // triggered by a push to `main`. (7 of its 9 workflows are also `paths:`
-  // filtered, so "a fix to main re-runs it" does not hold in general — a
-  // reason to leave that arm's behaviour unchanged here, not to extend it.)
+  // triggered by a push to `main`. (6 of its 9 push arms are also `paths:`
+  // filtered — all but `adr-check.yml`, `post-merge.yml` and `secret-scan.yml`,
+  // whose push arms match every push — so "a fix to main re-runs it" does not
+  // hold in general: a reason to leave that arm's behaviour unchanged here,
+  // not to extend it.)
   const getLatestScheduledSuccessAt = (file) =>
     newestRemediatingSuccessAt(ghClient.workflow.runs(latestSuccessRunArgs(file, threshold)));
 
