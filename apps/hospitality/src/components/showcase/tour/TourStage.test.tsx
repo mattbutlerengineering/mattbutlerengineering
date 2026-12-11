@@ -29,6 +29,15 @@ describe("TourStage", () => {
     }
   });
 
+  it("puts the knee pin on the leg pivot so pin and joint agree", () => {
+    const { container } = render(<TourStage stage="booking" grainId="g" />);
+    for (const p of container.querySelectorAll("[data-puppet]")) {
+      const pin = p.querySelector('[data-pin="knee"]')!;
+      expect(Number(pin.getAttribute("cy") ?? 0)).toBe(0);
+      expect(Number(pin.getAttribute("cx") ?? 0)).toBe(0);
+    }
+  });
+
   it("sets one stage light property and uses no raster or video", () => {
     const { container } = render(<TourStage stage="receipt" grainId="g" />);
     const root = container.querySelector<HTMLElement>('[data-stage="receipt"]')!;
