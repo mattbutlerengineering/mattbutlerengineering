@@ -1536,7 +1536,6 @@ describe("main-push workflow arm (#6955)", () => {
 
   it("pins the exact list of watched advisory workflows", () => {
     expect(MAIN_PUSH_WORKFLOW_FILES).toEqual([
-      "adr-check.yml",
       "apps-visual.yml",
       "e2e-screenshots.yml",
       "instruction-regression.yml",
