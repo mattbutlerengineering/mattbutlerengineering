@@ -75,8 +75,9 @@ describe("reviewed-merge.yml concurrency (#10192)", () => {
       expect(runs(ciDone("success", "workflow_dispatch"))).toBe(true);
     });
 
-    // This diff makes the cron the backstop for the sweeps it drops, so the
-    // cron and dispatch arms must stay unconditional.
+    // The sweeps this diff drops are backstopped by the remaining non-push CI
+    // completions, with the cron a best-effort extra (GitHub delivers `15,45`
+    // 1-4 times a day, not 48). Both arms must stay unconditional all the same.
     it("runs for the cron and for a manual dispatch", () => {
       expect(runs({ event_name: "schedule", event: {} })).toBe(true);
       expect(runs({ event_name: "workflow_dispatch", event: {} })).toBe(true);
