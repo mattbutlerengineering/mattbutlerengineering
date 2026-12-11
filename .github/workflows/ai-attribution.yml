@@ -1,6 +1,6 @@
 name: ai-attribution
 
-# Audit trail for agent-authored PRs. On PR open/sync, infer whether
+# Audit trail for agent-authored PRs. On PR open/reopen, infer whether
 # the PR was authored by an agent and label it accordingly. Comment
 # the originating Langfuse trace ID if extractable from the PR body or
 # branch name.
@@ -18,7 +18,8 @@ name: ai-attribution
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # Open/reopen only, not every push: the verdict is decided once per PR (#11771).
+    types: [opened, reopened]
 
 permissions:
   contents: read
@@ -55,9 +56,10 @@ jobs:
       - name: Detect agent authorship
         id: detect
         run: |
-          node - <<'NODE'
-          const { execSync } = require('node:child_process');
-          const fs = require('node:fs');
+          node --input-type=module - <<'NODE'
+          import { execSync } from 'node:child_process';
+          import fs from 'node:fs';
+          import { matchesAgentBranch, hasClaudeTrailer } from './scripts/lib/ai-attribution-signals.mjs';
 
           const body = process.env.PR_BODY || '';
           const title = process.env.PR_TITLE || '';
@@ -79,7 +81,7 @@ jobs:
           }
 
           // Signal 2: branch name follows agent conventions.
-          if (/^(claude|agent|ai-fix|chore\/(?:dependabot|acmm))-/.test(branch)) {
+          if (matchesAgentBranch(branch)) {
             signals.push(`branch name matches agent convention (${branch})`);
           }
 
@@ -89,11 +91,19 @@ jobs:
           // which once inverted the L6 human-touch gate (#5638; see
           // .claude/rules/gotchas.md, "A gate that grades the automation ...").
           try {
-            const log = execSync(`git log --format=%B origin/main..HEAD`, { encoding: 'utf-8' });
-            if (/Co-Authored-By:\s*Claude/i.test(log)) {
+            // Read the PR's commits over the API: a single-ref checkout never
+            // fetches origin/main, so a git range cannot resolve (#11771).
+            const out = execSync(
+              `gh api --paginate repos/${process.env.GITHUB_REPOSITORY}/pulls/${process.env.PR_NUMBER}/commits --jq '.[].commit.message | @base64'`,
+              { encoding: 'utf-8' },
+            );
+            const messages = out.split('\n').filter(Boolean).map((b) => Buffer.from(b, 'base64').toString('utf-8'));
+            if (hasClaudeTrailer(messages)) {
               signals.push('commit message contains Co-Authored-By: Claude');
             }
-          } catch { /* log may fail on shallow clones; skip */ }
+          } catch (err) {
+            console.log(`::warning::could not read PR commits: ${err.message}`);
+          }
 
           // Signal 4: bot author (Dependabot, etc.) — known automation.
           if (/^(dependabot|github-actions)\[bot\]$/i.test(author)) {
