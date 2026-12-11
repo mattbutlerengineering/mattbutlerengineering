@@ -1040,3 +1040,64 @@ describe("@mbe/rialto-web test/test:coverage hashes ignore its own docs", () => 
     }
   );
 });
+
+/**
+ * `@mbe/types` has no vitest file that reads a `.md` file (verified by
+ * `grep -rl '\.md' --include='*.test.ts' packages/types/src`: the one hit,
+ * `endpoints/guests.test.ts:8`, is a comment naming `defect.md`, not a file
+ * read). Root `tasks.test(:coverage).inputs` is bare `$TURBO_DEFAULT$`, so a
+ * docs-only edit to either `CLAUDE.md` or `README.md` still replayed all 58
+ * test files with no code change (measured: dry-run hash moved from a
+ * one-line append to `CLAUDE.md`). Same defect and same fix shape as
+ * `@mbe/database` and `@mbe/agent-core` above: `packages/types/turbo.json`
+ * narrows both tasks' inputs with a package-relative negation, not a blanket
+ * content exclusion (the second test below pins that a real source edit
+ * still reddens the cache).
+ */
+function typesTestHashes() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "test", "test:coverage", "--filter=@mbe/types", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  );
+  const { tasks } = JSON.parse(stdout);
+  const hashOf = (taskId) => {
+    const task = tasks.find((t) => t.taskId === taskId);
+    if (!task) throw new Error(`dry-run has no task ${taskId}`);
+    return task.hash;
+  };
+  return {
+    test: hashOf("@mbe/types#test"),
+    coverage: hashOf("@mbe/types#test:coverage"),
+  };
+}
+
+describe("@mbe/types test/test:coverage hashes ignore its own docs", () => {
+  const baseline = withTurboProbeLock(typesTestHashes);
+
+  it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
+    const target = join(ROOT, "packages/types/CLAUDE.md");
+    const mutated = withAppendedProbe(target, typesTestHashes);
+    expect(mutated).toEqual(baseline);
+  });
+
+  it("a markdown-only edit leaves the hash unchanged (README.md)", { timeout: 120_000 }, () => {
+    const target = join(ROOT, "packages/types/README.md");
+    const mutated = withAppendedProbe(target, typesTestHashes);
+    expect(mutated).toEqual(baseline);
+  });
+
+  it(
+    "a real source change still moves the hash (the exclusion is not a blanket one)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "packages/types/src/index.ts");
+      const mutated = withAppendedProbe(target, typesTestHashes);
+      expect(mutated.test).not.toBe(baseline.test);
+      expect(mutated.coverage).not.toBe(baseline.coverage);
+    }
+  );
+});
