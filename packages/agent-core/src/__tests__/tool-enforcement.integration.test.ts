@@ -43,7 +43,6 @@ function scriptedModel(script: readonly ToolCall[]): Server {
     let body = "";
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
-      for (const m of body.match(/"type":"tool_result".{0,500}/g) ?? []) process.stderr.write(`DIAG ${m}\n`);
       if (!req.url?.startsWith("/v1/messages") || req.url.includes("count_tokens")) {
         res.writeHead(200, { "content-type": "application/json" });
         res.end('{"input_tokens":1}');
