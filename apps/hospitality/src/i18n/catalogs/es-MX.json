@@ -4946,6 +4946,19 @@
       "eyebrow": "Para restaurantes y locales",
       "start": "Empezar la noche"
     },
+    "tour": {
+      "pause": "Pausar",
+      "play": "Reproducir",
+      "replay": "Repetir",
+      "position": "{{current}} de {{total}}",
+      "stages": {
+        "setup": "Configura tu local y tu depósito",
+        "hours": "Abre tus horarios",
+        "booking": "Un huésped reserva y su tarjeta retiene tu depósito",
+        "visit": "Ya están sentados",
+        "receipt": "Llegaron, así que no se cobra la retención"
+      }
+    },
     "scenes": {
       "hero": {
         "name": "Antes del servicio",
