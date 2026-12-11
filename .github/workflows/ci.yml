@@ -1327,19 +1327,6 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      - name: Install sandbox dependencies (agent-core)
-        # SDK sessions fail closed when the OS sandbox is unavailable. The
-        # rest leg runs real Bash sessions and needs both Linux sandbox tools.
-        if: matrix.leg == 'rest'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y bubblewrap socat
-          # Ubuntu 26 enables this AppArmor restriction by default; bwrap
-          # needs unprivileged user namespaces to create the SDK sandbox.
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
-
       - name: Cache for Turbo
         # #3388: see the Typecheck job's identical step for rationale.
         uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
@@ -1364,14 +1351,7 @@ jobs:
       # sandbox it requires needs these two tools and unprivileged namespaces.
       - name: Install agent sandbox dependencies
         if: matrix.leg == 'rest'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq bubblewrap socat
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          # Ubuntu's bwrap profile also denies the nested namespace the SDK's
-          # seccomp step creates.
-          profile=/etc/apparmor.d/bwrap-userns-restrict
-          if [ -f "$profile" ]; then sudo apparmor_parser -R "$profile"; fi
+        uses: ./.github/actions/install-agent-sandbox
 
       - name: Run tests with coverage
         # #4519 added `--concurrency=2` after that PR's Test job timed out
