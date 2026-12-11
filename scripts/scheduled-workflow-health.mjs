@@ -413,7 +413,12 @@ export function findUnwatchedDeployWorkflows(workflowsDir) {
  * issue filed. Same never-a-glob rationale as `DEPLOY_WORKFLOW_FILES`.
  */
 export const MAIN_PUSH_WORKFLOW_FILES = [
-  "adr-check.yml",
+  // `adr-check.yml` was here until #10009 removed its `push:` arm (ci.yml's
+  // `static-checks` already runs check-adr on every push). It is now a
+  // pull-request-only workflow, so it is not a main-push workflow to watch and
+  // needs no `MAIN_PUSH_WATCH_EXEMPT_FILES` entry either --
+  // `findUnwatchedMainPushWorkflows()` only reports workflows that can fire on
+  // a push to `main`.
   "apps-visual.yml",
   "e2e-screenshots.yml",
   "instruction-regression.yml",
