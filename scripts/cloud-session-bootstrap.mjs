@@ -4,10 +4,14 @@
  * cloud-session-bootstrap.mjs — SessionStart hook body (#8169). Cloud/CCR
  * sessions start with no built workspace `dist/` and often no `node_modules`,
  * so `@mbe/*` imports fail until `pnpm install --frozen-lockfile` +
- * `pnpm build --filter @mbe/cli...` are run by hand. This runs them once, only
- * when `CLAUDE_CODE_REMOTE=true`; local sessions and cloud sessions already
- * installed from this checkout's lockfile are a no-op that spawns nothing.
- * Never fails the session: errors are logged and exit is 0.
+ * `pnpm build --filter @mbe/cli...` are run by hand. This runs them, only
+ * when `CLAUDE_CODE_REMOTE=true`. A local session is a true no-op that
+ * spawns nothing; a cloud session always runs the build, even when
+ * `node_modules` was installed from this checkout's own lockfile, because a
+ * matching lockfile proves third-party deps are current but not that a
+ * workspace package's own pre-baked `dist/` matches this checkout's commit
+ * (only the slower install step is skipped on a match). Never fails the
+ * session: errors are logged and exit is 0.
  *
  * `node_modules` existing is NOT evidence that the checkout's dependencies are
  * installed. The container image ships a pre-baked `node_modules`, so a
