@@ -30,11 +30,6 @@ vi.mock("../services/database.js", async () => {
   return createMockDatabaseService();
 });
 
-vi.mock("../services/remediation-circuit-breaker.js", () => ({
-  checkCircuitBreaker: vi.fn().mockReturnValue({ allowed: true }),
-  recordRemediationOutcome: vi.fn(),
-}));
-
 vi.stubGlobal("fetch", vi.fn());
 
 import { buildApp } from "../app.js";
