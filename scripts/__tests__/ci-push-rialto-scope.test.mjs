@@ -6,7 +6,15 @@ import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { getJob, getStep, loadWorkflow } from "../lib/workflow.mjs";
-import { REPOSITORY, UNPROVEN_GATES, stubGate } from "./fixtures/gh-gate-stub.mjs";
+import {
+  PREPARE_CHECK_NAME,
+  PROVEN_GATES,
+  REPOSITORY,
+  SUITE_CHECK_NAME,
+  UNANCHORED_SKIPS,
+  UNPROVEN_GATES,
+  stubGate,
+} from "./fixtures/gh-gate-stub.mjs";
 
 const CI = loadWorkflow("ci.yml");
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
@@ -140,7 +148,18 @@ describe("ci.yml scopes the rialto Storybook suite on a push to main", () => {
 
 // A push that skips the suite still publishes a green `CI Gate`. Over a commit
 // whose suite failed, that reads as recovery (#11729).
-describe("the suite is skipped on a push only on top of a green CI Gate", () => {
+/**
+ * The read is scoped to the suite's OWN check run, not to `CI Gate` (#10009).
+ * A skip can only ever paint over the rialto suite's verdict, and `CI Gate`
+ * aggregates every other leg too, so reading the aggregate ran the suite on
+ * pushes whose before-SHA had a perfectly green Storybook run and a red
+ * hospitality leg. Measured over 2026-12-10T19:42Z..2026-12-11T06:46Z: 9 of
+ * the 20 rialto-irrelevant pushes to `main` ran the suite anyway, and in 0 of
+ * the 9 was the before-SHA's Storybook run red — 4 were green under a red
+ * `CI Gate`, 3 green or skipped under a gate still pending at decision time,
+ * and 2 had no check runs at all.
+ */
+describe("the suite is skipped on a push only over a Storybook run that is not red", () => {
   const appPush = (options) => runFilter({ files: ["apps/hospitality/src/page.tsx"], ...options });
 
   for (const [label, options] of UNPROVEN_GATES) {
@@ -151,13 +170,68 @@ describe("the suite is skipped on a push only on top of a green CI Gate", () => 
     });
   }
 
-  it("skips it when the before-SHA's latest CI Gate check runs are green", () => {
+  for (const [label, options] of PROVEN_GATES) {
+    it(`skips the suite when ${label}`, () => {
+      const { outputs, status } = appPush(options);
+      expect(status).toBe(0);
+      expect(outputs.has_rialto).toBe("false");
+    });
+  }
+
+  it("reads the suite's own check run on the before-SHA, not CI Gate", () => {
     const { outputs, baseSha, ghCalls } = appPush();
     expect(outputs.has_rialto).toBe("false");
     expect(ghCalls).toHaveLength(1);
     expect(ghCalls[0]).toContain(
-      `api repos/${REPOSITORY}/commits/${baseSha}/check-runs?check_name=CI%20Gate&filter=latest`
+      `api repos/${REPOSITORY}/commits/${baseSha}/check-runs` +
+        `?check_name=${encodeURIComponent(SUITE_CHECK_NAME)}&filter=latest`
     );
+    expect(ghCalls[0]).not.toContain("CI%20Gate");
+  });
+
+  for (const [label, options] of UNANCHORED_SKIPS) {
+    it(`runs the suite when the suite was skipped and ${label}`, () => {
+      // `storybook-tests` is `needs: [prepare]`, so a `Prepare` that did not
+      // succeed leaves the suite `skipped` too. That skip is unanchored: the
+      // suite never ran on that tree and the filter never decided it did.
+      const { outputs, status } = appPush(options);
+      expect(status).toBe(0);
+      expect(outputs.has_rialto).toBe("true");
+    });
+  }
+
+  it("reads Prepare only for a skipped suite run, not for a green one", () => {
+    const green = appPush();
+    expect(green.outputs.has_rialto).toBe("false");
+    expect(green.ghCalls).toHaveLength(1);
+
+    const skipped = appPush({
+      checkRuns: [{ name: SUITE_CHECK_NAME, status: "completed", conclusion: "skipped" }],
+    });
+    expect(skipped.outputs.has_rialto).toBe("false");
+    expect(skipped.ghCalls).toHaveLength(2);
+    expect(skipped.ghCalls[1]).toContain(
+      `check-runs?check_name=${encodeURIComponent(PREPARE_CHECK_NAME)}&filter=latest`
+    );
+  });
+
+  it("names the check prepare itself publishes", () => {
+    expect(getJob(CI, "prepare").name ?? "prepare").toBe(PREPARE_CHECK_NAME);
+  });
+
+  it("names the check the rialto job actually publishes", () => {
+    // A rename of the job would leave the lookup matching nothing, which fails
+    // open (the suite runs) but silently costs what this scope saves.
+    expect(getJob(CI, "storybook-tests").name).toBe(SUITE_CHECK_NAME);
+  });
+
+  it("still runs the suite when the before-SHA's Storybook run is red under a green CI Gate", () => {
+    // The inverse of the case this scope narrows: the aggregate says nothing
+    // about the only leg a skip can mask.
+    const { outputs } = appPush({
+      checkRuns: [{ name: SUITE_CHECK_NAME, status: "completed", conclusion: "failure" }],
+    });
+    expect(outputs.has_rialto).toBe("true");
   });
 
   it("does not look up a gate when the diff alone runs the suite", () => {
