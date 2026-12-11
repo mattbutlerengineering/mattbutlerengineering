@@ -75,7 +75,7 @@ function Puppet({ who, x, angles }: { who: "host" | "guest"; x: number; angles: 
       <g transform="translate(-6 36)">
         <g data-limb="leg" className={styles.knee}>
           <rect x="-5" y="0" width="10" height="28" rx="4" fill={limb} />
-          <circle data-pin="knee" cy="26" r="2.5" className={styles.pin} />
+          <circle data-pin="knee" r="2.5" className={styles.pin} />
         </g>
       </g>
     </g>
