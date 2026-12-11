@@ -1318,6 +1318,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq bubblewrap socat
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # Ubuntu's bwrap profile also denies the nested namespace the SDK's
+          # seccomp step creates.
+          profile=/etc/apparmor.d/bwrap-userns-restrict
+          if [ -f "$profile" ]; then sudo apparmor_parser -R "$profile"; fi
 
       - name: Run tests with coverage
         # #4519 added `--concurrency=2` after that PR's Test job timed out
