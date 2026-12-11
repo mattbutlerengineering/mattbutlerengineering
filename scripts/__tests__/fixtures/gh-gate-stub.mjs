@@ -1,6 +1,7 @@
 // A stand-in `gh` for the tests that run `ci.yml`'s `Check for code changes`
-// step: a push may skip the rialto suite only on top of a green `CI Gate`,
-// which the step reads through `gh api`.
+// step: a push may skip the rialto suite only when the before-SHA's own
+// `Storybook browser tests (rialto)` run is not red, which the step reads
+// through `gh api`.
 
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,21 +9,34 @@ import { join } from "node:path";
 
 export const REPOSITORY = "owner/repo";
 
+export const SUITE_CHECK_NAME = "Storybook browser tests (rialto)";
+
 export const gateRun = (conclusion, status = "completed") => ({
-  name: "CI Gate",
+  name: SUITE_CHECK_NAME,
   status,
   conclusion,
 });
 
-/** Every state of the before-SHA's gate that must not allow a skip. */
+/** Every state of the before-SHA's suite run that must not allow a skip. */
 export const UNPROVEN_GATES = [
-  ["the previous commit was red", { checkRuns: [gateRun("failure")] }],
-  ["the previous run was cancelled", { checkRuns: [gateRun("cancelled")] }],
-  ["the previous gate was skipped", { checkRuns: [gateRun("skipped")] }],
-  ["the previous gate is still running", { checkRuns: [gateRun(null, "in_progress")] }],
-  ["one of two gate runs failed", { checkRuns: [gateRun("success"), gateRun("failure")] }],
-  ["the previous commit has no CI Gate", { checkRuns: [] }],
+  ["the previous suite run was red", { checkRuns: [gateRun("failure")] }],
+  ["the previous suite run was cancelled", { checkRuns: [gateRun("cancelled")] }],
+  ["the previous suite run timed out", { checkRuns: [gateRun("timed_out")] }],
+  ["the previous suite run is still running", { checkRuns: [gateRun(null, "in_progress")] }],
+  ["one of two suite runs failed", { checkRuns: [gateRun("success"), gateRun("failure")] }],
+  ["the previous commit has no suite run at all", { checkRuns: [] }],
   ["the lookup errors", { apiError: true }],
+];
+
+/**
+ * The two states that prove nothing red is being painted over, so a skip is
+ * safe. `skipped` is one of them: that commit did not change the suite's
+ * inputs either, and its own before-SHA was checked the same way, so a chain
+ * of skips is anchored at a commit that really ran the suite green.
+ */
+export const PROVEN_GATES = [
+  ["the previous suite run was green", { checkRuns: [gateRun("success")] }],
+  ["the previous suite run was itself skipped", { checkRuns: [gateRun("skipped")] }],
 ];
 
 // The stub feeds the fixture through the step's own `--jq` expression, so that

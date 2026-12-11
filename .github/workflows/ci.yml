@@ -64,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # The filter step reads the before-SHA's `CI Gate` check run.
+      # The filter step reads the before-SHA's Storybook suite check run.
       checks: read
     outputs:
       has_code: ${{ steps.filter.outputs.has_code }}
@@ -93,7 +93,7 @@ jobs:
           # The tip `main` carried before this push, for the rialto scope
           # below. Empty on every other event.
           PUSH_BEFORE: ${{ github.event.before }}
-          # Reads that tip's `CI Gate` check run before a push skips the suite.
+          # Reads that tip's Storybook suite check run before a push skips it.
           GH_TOKEN: ${{ github.token }}
         run: |
           # Fail closed: without pipefail a failing `git diff` is masked by
@@ -154,15 +154,31 @@ jobs:
             #
             # That verdict may be a failure, and a skip still publishes a
             # green `CI Gate`, which reads as recovery. So the suite skips
-            # only when the before-SHA already has a successful `CI Gate`
-            # (#11729).
+            # only when the before-SHA's OWN `Storybook browser tests
+            # (rialto)` run says there is nothing red to paint over (#11729):
+            # `success`, or `skipped` because that commit changed none of
+            # these paths either, which anchors a chain of skips at a commit
+            # that really ran the suite green.
+            #
+            # Read the suite's check run, NOT `CI Gate`. A skip can only ever
+            # mask this one leg, and `CI Gate` aggregates every other leg
+            # too, so reading the aggregate ran the suite over before-SHAs
+            # whose Storybook run was green and whose hospitality leg was
+            # red. Measured over 2026-12-10T19:42Z..2026-12-11T06:46Z: 9 of
+            # the 20 rialto-irrelevant pushes to `main` ran the suite anyway
+            # at 2.02 billed min each, and in 0 of the 9 was the before-SHA's
+            # Storybook run red (4 green under a red `CI Gate`, 3 green or
+            # skipped under a gate still pending when the filter read it, 2
+            # with no check runs at all) — ~30.7 billed min/day for no
+            # protection. #11720 shipped the `CI Gate` form; this narrows it
+            # to the leg the protection is about.
             #
             # Fails OPEN, never closed: an unusable before-SHA (a new
             # branch's all-zeros, a force-push whose old tip is gone), a
-            # failing diff, or a red, pending, missing or unreadable gate
-            # runs the suite. Only `push` carries a pushed range, so
-            # merge_group and workflow_dispatch keep the old unconditional
-            # behaviour.
+            # failing diff, or a red, cancelled, timed-out, pending, missing
+            # or unreadable suite run runs the suite. Only `push` carries a
+            # pushed range, so merge_group and workflow_dispatch keep the old
+            # unconditional behaviour.
             HAS_RIALTO=true
             if [ "$EVENT_NAME" = "push" ] &&
               [ -n "${PUSH_BEFORE:-}" ] &&
@@ -170,12 +186,12 @@ jobs:
               git rev-parse --verify --quiet "${PUSH_BEFORE}^{commit}" >/dev/null; then
               if RIALTO_PUSHED=$(git diff --name-only --no-renames "$PUSH_BEFORE" HEAD -- "${RIALTO_PATHS[@]}"); then
                 if [ -z "$RIALTO_PUSHED" ]; then
-                  if PREVIOUS_GATE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PUSH_BEFORE/check-runs?check_name=CI%20Gate&filter=latest" \
-                    --jq '(.check_runs | length) > 0 and all(.check_runs[]; .conclusion == "success")') &&
-                    [ "$PREVIOUS_GATE" = "true" ]; then
+                  if PREVIOUS_SUITE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PUSH_BEFORE/check-runs?check_name=Storybook%20browser%20tests%20(rialto)&filter=latest" \
+                    --jq '(.check_runs | length) > 0 and all(.check_runs[]; .conclusion == "success" or .conclusion == "skipped")') &&
+                    [ "$PREVIOUS_SUITE" = "true" ]; then
                     HAS_RIALTO=false
                   else
-                    echo "::notice::No successful CI Gate on $PUSH_BEFORE; running the rialto suite"
+                    echo "::notice::No proven Storybook browser tests (rialto) run on $PUSH_BEFORE; running the rialto suite"
                   fi
                 fi
               fi
