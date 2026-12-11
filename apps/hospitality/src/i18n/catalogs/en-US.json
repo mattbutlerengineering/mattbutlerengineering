@@ -1679,6 +1679,7 @@
       "email": "Email",
       "emailPlaceholder": "john@example.com",
       "phone": "Phone",
+      "phonePlaceholder": "(555) 123-4567",
       "contactHint": "Please provide either email or phone for confirmation.",
       "emailInvalid": "Enter a full email address, like name@example.com.",
       "phoneInvalid": "Enter a phone number with at least 7 digits.",

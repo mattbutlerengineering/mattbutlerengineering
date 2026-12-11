@@ -213,6 +213,13 @@ describe("GuestDetailsForm", () => {
     expect(screen.getByTestId("special-requests")).toBeDefined();
   });
 
+  it("should take the phone placeholder from the locale catalog, not a hardcoded US example", () => {
+    render(<GuestDetailsForm {...defaultProps} />);
+    expect(screen.getByTestId("phone").getAttribute("placeholder")).toBe(
+      enUS.bookingWidget.details.phonePlaceholder
+    );
+  });
+
   it("should display reservation summary", () => {
     render(<GuestDetailsForm {...defaultProps} />);
     expect(screen.getByText(/reservation details/i)).toBeDefined();

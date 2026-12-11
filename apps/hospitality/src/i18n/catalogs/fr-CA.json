@@ -1722,6 +1722,7 @@
       "email": "Courriel",
       "emailPlaceholder": "jean@exemple.com",
       "phone": "Téléphone",
+      "phonePlaceholder": "514 123-4567",
       "contactHint": "Veuillez fournir un courriel ou un numéro de téléphone pour la confirmation.",
       "emailInvalid": "Entrez une adresse courriel complète, comme nom@exemple.com.",
       "phoneInvalid": "Entrez un numéro de téléphone d'au moins 7 chiffres.",

@@ -1722,6 +1722,7 @@
       "email": "Correo electrónico",
       "emailPlaceholder": "juan@ejemplo.com",
       "phone": "Teléfono",
+      "phonePlaceholder": "55 1234 5678",
       "contactHint": "Proporciona un correo electrónico o un teléfono para la confirmación.",
       "emailInvalid": "Escribe un correo electrónico completo, como nombre@ejemplo.com.",
       "phoneInvalid": "Escribe un número de teléfono con al menos 7 dígitos.",
