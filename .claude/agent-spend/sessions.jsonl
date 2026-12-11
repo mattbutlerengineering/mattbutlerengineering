@@ -65,3 +65,8 @@
 {"date":"2026-12-08","timestamp":"2026-12-08T01:53:16.015Z","costUsd":0.3471206,"model":"claude-sonnet-5","adapter":"claude-cli","status":"succeeded","inputTokens":12,"outputTokens":1201,"numTurns":6}
 {"date":"2026-12-10","timestamp":"2026-12-10T01:36:03.311Z","costUsd":0.37418979999999996,"model":"claude-sonnet-5","adapter":"claude-cli","status":"succeeded","inputTokens":16,"outputTokens":2024,"numTurns":8}
 {"date":"2026-12-11","timestamp":"2026-12-11T01:33:30.141Z","costUsd":0.3897508,"model":"claude-sonnet-5","adapter":"claude-cli","status":"succeeded","inputTokens":16,"outputTokens":1927,"numTurns":8}
+{"date":"2026-12-11","timestamp":"2026-12-11T15:08:17.147Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-11","timestamp":"2026-12-11T15:08:46.869Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-11","timestamp":"2026-12-11T15:09:07.765Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-11","timestamp":"2026-12-11T15:09:23.227Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
+{"date":"2026-12-11","timestamp":"2026-12-11T15:09:37.723Z","costUsd":0,"model":"claude-sonnet-5","adapter":"claude-cli","status":"failed","inputTokens":0,"outputTokens":0}
