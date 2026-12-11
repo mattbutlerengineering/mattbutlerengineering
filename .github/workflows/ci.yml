@@ -1290,6 +1290,17 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
+      - name: Prepare Claude Agent SDK sandbox
+        if: matrix.leg == 'rest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes bubblewrap socat
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          command -v bwrap
+          command -v socat
+
       - name: Cache for Turbo
         # #3388: see the Typecheck job's identical step for rationale.
         uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
