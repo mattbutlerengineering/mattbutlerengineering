@@ -38,18 +38,28 @@ import { createRunGit, dataDir, pullDataBranch, pushDataBranch } from "./metrics
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-export const CLOUD_BOOTSTRAP_COMMANDS = Object.freeze([
-  Object.freeze({ cmd: "pnpm", args: Object.freeze(["install", "--frozen-lockfile"]) }),
-  Object.freeze({ cmd: "pnpm", args: Object.freeze(["build", "--filter", "@mbe/cli..."]) }),
-]);
+const INSTALL_COMMAND = Object.freeze({
+  cmd: "pnpm",
+  args: Object.freeze(["install", "--frozen-lockfile"]),
+});
+const BUILD_COMMAND = Object.freeze({
+  cmd: "pnpm",
+  args: Object.freeze(["build", "--filter", "@mbe/cli..."]),
+});
+
+export const CLOUD_BOOTSTRAP_COMMANDS = Object.freeze([INSTALL_COMMAND, BUILD_COMMAND]);
 
 /** Where pnpm records the lockfile it last installed from, relative to the repo root. */
 export const LAST_INSTALL_LOCKFILE = join("node_modules", ".pnpm", "lock.yaml");
 
 /**
- * True for a cloud session (`CLAUDE_CODE_REMOTE=true`) whose `node_modules` is
- * absent, was installed from a different lockfile than this checkout carries,
- * or cannot be traced to one.
+ * Whether the `pnpm install --frozen-lockfile` step is needed: true for a
+ * cloud session (`CLAUDE_CODE_REMOTE=true`) whose `node_modules` is absent,
+ * was installed from a different lockfile than this checkout carries, or
+ * cannot be traced to one. This says nothing about the build step — see
+ * `runCloudSessionBootstrap`, which runs that regardless, because a matching
+ * lockfile only proves third-party deps are current, not that a workspace
+ * package's own `dist/` was built from this checkout's source.
  *
  * `installedLockfileMatches` is `undefined` when the provenance is unreadable;
  * that repairs rather than trusts the tree, because a pre-baked `node_modules`
@@ -94,24 +104,37 @@ export function runCloudSessionBootstrap({
   exec = execFileSync,
   log = (msg) => process.stderr.write(`${msg}\n`),
 } = {}) {
-  const hasNodeModules = exists(join(repoRoot, "node_modules"));
-  // Only a cloud session can act on the answer, and the comparison reads two
-  // ~669 KB lockfiles, so a local session never pays for it.
-  const installedLockfileMatches =
-    hasNodeModules && env?.CLAUDE_CODE_REMOTE === "true"
-      ? installedFromThisLockfile({ repoRoot, readText })
-      : undefined;
-  if (!shouldBootstrapCloudSession({ env, hasNodeModules, installedLockfileMatches })) {
+  if (env?.CLAUDE_CODE_REMOTE !== "true") {
     return { ran: false, ok: true };
   }
+  const hasNodeModules = exists(join(repoRoot, "node_modules"));
+  const installedLockfileMatches = hasNodeModules
+    ? installedFromThisLockfile({ repoRoot, readText })
+    : undefined;
+  const needsInstall = shouldBootstrapCloudSession({
+    env,
+    hasNodeModules,
+    installedLockfileMatches,
+  });
+  // The build always runs for a cloud session, lockfile match or not: a
+  // matching lockfile only proves third-party deps are current, never that a
+  // pre-baked workspace package `dist/` (e.g. `@mbe/types`) was built from
+  // this checkout's own commit — a schema change with no lockfile diff can
+  // still leave a stale `dist/` behind it. Re-running the build is cheap even
+  // when nothing changed: turbo's own content-hash cache answers a clean tree
+  // in well under a second ("FULL TURBO"), so there is no real cost to paying
+  // for that guarantee every time.
+  const commands = needsInstall ? CLOUD_BOOTSTRAP_COMMANDS : [BUILD_COMMAND];
 
   log(
-    hasNodeModules
-      ? "cloud-session-bootstrap: node_modules was not installed from this checkout's lockfile — installing and building @mbe/cli..."
-      : "cloud-session-bootstrap: no node_modules — installing and building @mbe/cli..."
+    needsInstall
+      ? hasNodeModules
+        ? "cloud-session-bootstrap: node_modules was not installed from this checkout's lockfile — installing and building @mbe/cli..."
+        : "cloud-session-bootstrap: no node_modules — installing and building @mbe/cli..."
+      : "cloud-session-bootstrap: refreshing @mbe/cli... in case a pre-baked dist/ is stale"
   );
   try {
-    for (const { cmd, args } of CLOUD_BOOTSTRAP_COMMANDS) {
+    for (const { cmd, args } of commands) {
       exec(cmd, args, { cwd: repoRoot, stdio: ["ignore", 2, 2] });
     }
   } catch (err) {

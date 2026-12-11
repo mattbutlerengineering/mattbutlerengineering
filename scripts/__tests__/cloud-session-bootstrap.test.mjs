@@ -89,7 +89,16 @@ describe("runCloudSessionBootstrap", () => {
     expect(exec).not.toHaveBeenCalled();
   });
 
-  test("cloud session installed from this checkout's lockfile spawns nothing", () => {
+  // A matching lockfile proves third-party deps are current; it says nothing
+  // about whether a pre-baked workspace package `dist/` (e.g. `@mbe/types`)
+  // was built from this checkout's own commit. Measured 2026-12-11: a
+  // session's baked `@mbe/types/dist` predated a merged schema change with
+  // no lockfile diff, so `shouldBootstrapCloudSession` skipped the build
+  // entirely and every reservations route serving that schema 500'd. The
+  // build still runs here — turbo's content-hash cache makes a no-op rebuild
+  // near-instant ("FULL TURBO", ~100ms measured), so skipping install when
+  // the lockfile matches stays cheap while the build keeps checking freshness.
+  test("cloud session installed from this checkout's lockfile still refreshes the build", () => {
     const exec = vi.fn();
     const result = runCloudSessionBootstrap({
       ...base,
@@ -98,8 +107,10 @@ describe("runCloudSessionBootstrap", () => {
       readText: () => "lockfile-A",
       exec,
     });
-    expect(result).toEqual({ ran: false, ok: true });
-    expect(exec).not.toHaveBeenCalled();
+    expect(result).toEqual({ ran: true, ok: true });
+    expect(exec.mock.calls.map(([cmd, args]) => [cmd, ...args].join(" "))).toEqual([
+      "pnpm build --filter @mbe/cli...",
+    ]);
   });
 
   // #8169 gated the install on `node_modules` being absent. The container
