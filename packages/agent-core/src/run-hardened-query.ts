@@ -27,6 +27,7 @@ import { ContextWindowExhaustedError } from "./retry.js";
 import { CircuitBreaker, CircuitState } from "./circuit-breaker.js";
 import { createPreToolUseGuard, createToolPermissionHandler } from "./tool-permissions.js";
 import { buildCliEnv, CLAUDE_AUTH_ENV } from "./adapters/cli-env.js";
+import { AGENT_SANDBOX } from "./sandbox.js";
 import { emitEvent } from "./utils.js";
 import type { SessionEventCallback, HeartbeatConfig } from "./types.js";
 import { DEFAULT_HEARTBEAT_CONFIG } from "./types.js";
@@ -189,6 +190,7 @@ export async function runHardenedQuery(
         allowedTools: [...config.allowedTools],
         permissionMode: "acceptEdits",
         settingSources: ["project"],
+        sandbox: AGENT_SANDBOX,
         // Replaces the inherited env, which Bash commands would otherwise see.
         env: buildCliEnv(process.env, CLAUDE_AUTH_ENV),
         ...(config.systemPromptAppend !== undefined
