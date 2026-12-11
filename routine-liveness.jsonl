@@ -217,3 +217,17 @@
 {"detected_at":"2026-12-09T23:24:15.726Z","routine":"mbe-dev-speed","status":"alive","artifact_age_hours":0.6}
 {"detected_at":"2026-12-09T23:24:15.726Z","routine":"mbe-hourly-fix","status":"alive","artifact_age_hours":0.7}
 {"detected_at":"2026-12-09T23:24:15.726Z","routine":"mbe-test-prune","status":"pending","artifact_age_hours":null}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-evening","status":"alive","artifact_age_hours":23.9}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-auditor","status":"alive","artifact_age_hours":14.6}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-daily-issue","status":"alive","artifact_age_hours":10.1}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-morning","status":"alive","artifact_age_hours":8.4}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-learning-loop","status":"alive","artifact_age_hours":6.2}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-weekly-improve","status":"dark","artifact_age_hours":308.3}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-doc-rot","status":"alive","artifact_age_hours":52.7}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-weekly-retro","status":"alive","artifact_age_hours":96.7}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-monthly-meta-audit","status":"alive","artifact_age_hours":226.2}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-ui-quality","status":"alive","artifact_age_hours":16.9}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-feature-drain","status":"alive","artifact_age_hours":1.4}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-dev-speed","status":"alive","artifact_age_hours":0.3}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-hourly-fix","status":"alive","artifact_age_hours":1}
+{"detected_at":"2026-12-11T01:29:14.043Z","routine":"mbe-test-prune","status":"pending","artifact_age_hours":null}
