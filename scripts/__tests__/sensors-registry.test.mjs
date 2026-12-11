@@ -1795,6 +1795,7 @@ describe("metricsFreshness sensor (#5529)", () => {
     "lighthouse.jsonl": `${JSON.stringify({ date: "2026-09-20" })}\n`,
     "mutation-score.jsonl": `${JSON.stringify({ date: "2026-09-20" })}\n`,
     "sentry-errors.jsonl": `${JSON.stringify({ date: "2026-09-20" })}\n`,
+    "search-console.jsonl": `${JSON.stringify({ collected_at: "2026-09-20T00:00:00.000Z", daily: [{ date: "2026-09-18", impressions: 1 }] })}\n`,
     "audit-coverage.jsonl": `${JSON.stringify({ date: "2026-09-20" })}\n`,
     "process-metrics.jsonl": `${JSON.stringify({ date: "2026-09-20", sensor: "queueEfficiency", available: true })}\n${JSON.stringify({ date: "2026-09-20", sensor: "sdlcSpeed", available: true })}\n`,
     "ai-issue-feedback.json": JSON.stringify({
@@ -1845,7 +1846,7 @@ describe("metricsFreshness sensor (#5529)", () => {
     });
 
     expect(data.available).toBe(true);
-    expect(data.stale_count).toBe(11);
+    expect(data.stale_count).toBe(12);
 
     const regressions = sensor().detectRegression(data, undefined, {});
     expect(regressions.map((r) => r.metric).sort()).toEqual([
@@ -1858,6 +1859,7 @@ describe("metricsFreshness sensor (#5529)", () => {
       "queueEfficiency",
       "review-burden",
       "sdlcSpeed",
+      "search-console",
       "sentry-errors",
       "shipped-features",
     ]);
