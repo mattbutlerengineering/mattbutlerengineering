@@ -61,6 +61,15 @@ describe("ai-attribution.yml wiring (#11771)", () => {
     expect(workflow).toMatch(/pulls\/\$\{process\.env\.PR_NUMBER\}\/commits/);
   });
 
+  // A PR branch cut before the module landed does not contain it, so the job
+  // must run the base branch's copy, not the PR head's (#11793 failed on this).
+  it("checks out the base commit, not the PR head", () => {
+    const checkout = workflow.slice(workflow.indexOf("- name: Checkout"));
+    const step = checkout.slice(0, checkout.indexOf("- name:", 10));
+    expect(step).toContain("github.event.pull_request.base.sha");
+    expect(step).not.toContain("head.sha");
+  });
+
   it("uses the shared signals module", () => {
     expect(workflow).toContain("scripts/lib/ai-attribution-signals.mjs");
   });
