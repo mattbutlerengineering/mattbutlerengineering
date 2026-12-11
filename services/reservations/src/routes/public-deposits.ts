@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "crypto";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { createProblemDetails, publicDepositBodyJsonSchema } from "@mbe/types";
 import { calculateDepositAmount } from "../services/deposit.js";
+import { rebookRequiresDeposit } from "../services/manage-rebook-deps.js";
 import { StripeOperationError } from "../services/stripe.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 
@@ -103,20 +104,28 @@ export const publicDepositRoutes: FastifyPluginAsync = async (fastify) => {
           .send(createProblemDetails(404, "Not Found", `No venue found with slug '${slug}'.`));
       }
 
+      // A deposits-off venue still takes a deposit from a risky guest when an amount is
+      // configured: the same verdict hold-confirm answers as `depositRequired` (#11764).
+      let preloaded: Awaited<ReturnType<typeof reservationService.getById>> | undefined;
       if (!policy.depositEnabled) {
-        return reply
-          .status(422)
-          .send(
-            createProblemDetails(
-              422,
-              "Unprocessable Entity",
-              "Deposits are not enabled for this venue."
-            )
-          );
+        preloaded = await reservationService.getById(reservationId);
+        const riskyOverride =
+          preloaded?.venueId === policy.id && (await rebookRequiresDeposit(policy.id, preloaded));
+        if (!riskyOverride) {
+          return reply
+            .status(422)
+            .send(
+              createProblemDetails(
+                422,
+                "Unprocessable Entity",
+                "Deposits are not enabled for this venue."
+              )
+            );
+        }
       }
 
       // Verify reservation belongs to this venue
-      const reservation = await reservationService.getById(reservationId);
+      const reservation = preloaded ?? (await reservationService.getById(reservationId));
       if (!reservation || reservation.venueId !== policy.id) {
         return reply
           .status(404)
