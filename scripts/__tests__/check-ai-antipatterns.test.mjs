@@ -525,6 +525,38 @@ describe("check-ai-antipatterns", () => {
       expect(counts.emptyCatch).toBeGreaterThanOrEqual(1);
       expect(counts.anyType).toBeGreaterThanOrEqual(1);
     });
+
+    test("reads each file from disk once, not once per scanner (#11744)", async () => {
+      // Each line below is matched by a different ALL-files or non-test-files
+      // scanner (magicTimeouts, emptyCatch, unusedParams, hardcodedRoutes,
+      // anyType, consoleLogs), so an unoptimized scan re-reads this file six
+      // times; a cached scan reads it once. The magicTimeouts/emptyCatch
+      // triggers are built from parts, like the `--list` tests below, so this
+      // file's own source doesn't count as a ratchet hit.
+      const content = [
+        ["setTimeout(fn,", "1000);"].join(" "),
+        ["try { risky();", "} catch (e)", "{}"].join(" "),
+        'fetch("/api/widgets");',
+        "const y: any = 1;",
+        'console.log("x");',
+      ].join("\n");
+      for (let i = 0; i < 5; i++) {
+        fs.writeFileSync(path.join(tmpDir, "src", `file${i}.ts`), content);
+      }
+      const { scanAll } = await import("../check-ai-antipatterns.mjs");
+      const original = fs.readFileSync;
+      let calls = 0;
+      fs.readFileSync = (...args) => {
+        calls++;
+        return original(...args);
+      };
+      try {
+        scanAll(tmpDir);
+      } finally {
+        fs.readFileSync = original;
+      }
+      expect(calls).toBe(5);
+    });
   });
 
   // ── --list (#10149) ─────────────────────────────────────────────────────────
