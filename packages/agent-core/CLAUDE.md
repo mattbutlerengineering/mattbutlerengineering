@@ -33,6 +33,8 @@ Gate implementation lives in `src/gates/` (individual gate modules) and `src/pha
 
 Agents run in `permissionMode: "acceptEdits"`. The checks below are enforced by a `PreToolUse` hook (`createPreToolUseGuard`); `canUseTool` alone is not consulted for `allowedTools` entries. CLI adapters have none of these checks. Both the SDK subprocess and the CLI adapters get an allowlisted env (`src/adapters/cli-env.ts`), so agent shell commands do not see `GH_TOKEN` or other parent credentials.
 
+SDK sessions that run Bash also run inside the SDK sandbox (`src/sandbox.ts`): commands reach only the allowlisted hosts, and a host without sandbox support fails the session. CLI adapters are not sandboxed.
+
 **Blocked tools:** `WebSearch`, `WebFetch`, `AskUserQuestion`, `EnterPlanMode`, `EnterWorktree`
 
 **Blocked bash patterns:** `rm -rf /`, `sudo`, `curl|bash`, `git push`, `npm/pnpm publish`

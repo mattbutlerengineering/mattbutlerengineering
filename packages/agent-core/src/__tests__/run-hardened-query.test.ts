@@ -290,6 +290,24 @@ describe("runHardenedQuery", () => {
     expect(vi.mocked(query).mock.calls[0]![0].options?.hooks).toEqual({ PreToolUse: [guard] });
   });
 
+  it("sandboxes Bash with a closed network allowlist and no escape hatch", async () => {
+    vi.mocked(query).mockReturnValue(createMockQueryStream([]) as ReturnType<typeof query>);
+
+    await runHardenedQuery(BASE_CONFIG);
+
+    expect(vi.mocked(query).mock.calls[0]![0].options?.sandbox).toEqual({
+      enabled: true,
+      failIfUnavailable: true,
+      allowUnsandboxedCommands: false,
+      autoAllowBashIfSandboxed: false,
+      network: {
+        allowedDomains: ["registry.npmjs.org"],
+        strictAllowlist: true,
+        allowLocalBinding: true,
+      },
+    });
+  });
+
   // Without `env` the SDK hands its subprocess, and so Bash, all of process.env.
   it("gives the SDK subprocess its auth but not the parent's other credentials", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "placeholder");

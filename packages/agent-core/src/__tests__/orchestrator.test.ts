@@ -21,6 +21,7 @@ vi.stubGlobal("fetch", mockFetch);
 import { query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { AgentSessionStatusSchema } from "@mbe/types";
 import { runOrchestrator } from "../orchestrator.js";
+import { AGENT_SANDBOX } from "../sandbox.js";
 
 function createConfig(overrides: Partial<OrchestratorConfig> = {}): OrchestratorConfig {
   return {
@@ -183,6 +184,7 @@ describe("runOrchestrator", () => {
     expect(callArgs.options.allowedTools).toContain("mcp__session-manager__check_session");
     expect(callArgs.options.allowedTools).toContain("mcp__session-manager__list_sessions");
     expect(callArgs.options.allowedTools).toContain("mcp__session-manager__cancel_session");
+    expect(callArgs.options).toHaveProperty("sandbox", AGENT_SANDBOX);
   });
 
   it("calculates total cost including orchestrator and child sessions", async () => {
