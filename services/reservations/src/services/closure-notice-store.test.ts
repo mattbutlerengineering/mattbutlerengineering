@@ -16,7 +16,7 @@ vi.mock("@mbe/availability", async (importOriginal) => ({
   rebookOffers,
 }));
 
-const { loadNoticeOutcome, loadRebookSlots, listNotifiable, listSummaries } =
+const { loadNoticeOutcome, loadRebookSlots, listNotifiable, listSummaries, recordDeliveries } =
   await import("./closure-notice-store.js");
 
 const now = new Date("2026-10-20T12:00:00Z");
@@ -242,6 +242,38 @@ describe("listSummaries", () => {
     const [summary] = await listSummaries("v1", now, db as never);
 
     expect(summary).toMatchObject({ ruleId: "r1", cancelled: 3, upcomingCancelled: 1 });
+  });
+});
+
+// recordDeliveries is the sole write path for a closure's per-channel delivery status
+// (closure-notice.ts's `deps.record`), read back by `isOnCallList` and `summarizeOutcomes`
+// to decide who still needs a notice. Nothing else in this suite exercises the real
+// `closureOutcome.update` call it makes.
+describe("recordDeliveries", () => {
+  it("writes the deliveries onto the outcome row by id", async () => {
+    const db = { closureOutcome: { update: vi.fn().mockResolvedValue(undefined) } };
+
+    await recordDeliveries("out_1", { email: "sent", sms: "skipped" }, db as never);
+
+    expect(db.closureOutcome.update).toHaveBeenCalledWith({
+      where: { id: "out_1" },
+      data: { deliveries: { email: "sent", sms: "skipped" } },
+    });
+  });
+
+  it("writes the reopen notice's statuses nested under reopen, leaving the closure notice's own untouched", async () => {
+    const db = { closureOutcome: { update: vi.fn().mockResolvedValue(undefined) } };
+
+    await recordDeliveries(
+      "out_1",
+      { email: "sent", sms: "failed", reopen: { email: "sent" } },
+      db as never
+    );
+
+    expect(db.closureOutcome.update).toHaveBeenCalledWith({
+      where: { id: "out_1" },
+      data: { deliveries: { email: "sent", sms: "failed", reopen: { email: "sent" } } },
+    });
   });
 });
 
