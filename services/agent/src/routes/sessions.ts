@@ -11,9 +11,8 @@ import {
 import { requireAuth, hasPermission, requireOwnershipOrAdmin } from "@mbe/auth/fastify";
 import { parsePaginationQuery, createListResponseSchema } from "@mbe/database";
 import { sessionService } from "../services/session.js";
-import { triggerSession } from "../services/session-trigger.js";
+import { sessionsNotRunProblem } from "../lib/sessions-not-run.js";
 import { cancelSession } from "../services/session-executor.js";
-import { defaultConcurrency } from "../services/session-concurrency.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -61,9 +60,9 @@ export const sessionRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireAuth],
       schema: {
-        summary: "Create a new agent session",
+        summary: "Create a new agent session (disabled)",
         operationId: "createSession",
-        description: "Creates a session and immediately begins execution in the background.",
+        description: "Always answers 503: agent sessions are not run by this service.",
         tags: ["Sessions"],
         body: { $ref: "CreateSessionBody#" },
         response: {
@@ -74,31 +73,14 @@ export const sessionRoutes: FastifyPluginAsync = async (fastify) => {
           },
           400: { $ref: "AgentProblemDetails#" },
           429: { $ref: "AgentProblemDetails#" },
+          503: { $ref: "AgentProblemDetails#" },
         },
       },
     },
-    async (request, reply) => {
-      // Stamp the authenticated creator's id. Sourced exclusively from the
-      // verified auth context (requireAuth preHandler) — never from the
-      // client-supplied request body — so callers cannot spoof ownership.
-      const result = await triggerSession({
-        ...request.body,
-        userId: request.user?.id,
-      });
-
-      if (!result.accepted) {
-        return reply
-          .code(429)
-          .send(
-            createProblemDetails(
-              429,
-              "Too Many Requests",
-              `Maximum concurrent sessions (${defaultConcurrency.limit}) reached. Try again later.`
-            )
-          );
-      }
-
-      return reply.code(201).send({ data: result.session! });
+    async (_request, reply) => {
+      // Agent sessions are not run by this service (#11757): refuse before
+      // any row is created.
+      return reply.code(503).send(sessionsNotRunProblem());
     }
   );
 

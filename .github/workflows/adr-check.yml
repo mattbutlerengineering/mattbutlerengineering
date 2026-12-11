@@ -8,7 +8,20 @@ name: ADR check
 # Code PRs get check-adr from ci.yml's `architecture-audit` job. That job chains
 # to `prepare`, which is gated on has_code, so an ADR-only (markdown) PR gets no
 # audit there. PRs therefore trigger here only for check-adr's own inputs
-# (#10011); pushes to main are always audited.
+# (#10011).
+#
+# There is deliberately NO `push:` arm (#10009). ci.yml's `static-checks` job
+# runs the same `pnpm --filter @mbe/cli start check-adr`, and `prepare` sets
+# has_code=true for every non-`pull_request` event, so that job is reached on
+# every push to `main` — squash-merges and --no-verify commits included. The
+# arm here was a second, identical full-repo audit of the same commit: measured
+# 34 `adr-check.yml` push jobs/day against 34 ci.yml `Static Checks` push
+# jobs/day, exactly 1:1, at 34 billed runner min/day, with 100 of the 100
+# newest push runs green. The only pushes ci.yml does not run are those whose
+# every file is in its `paths-ignore` (`*.png`, `.gitignore`, `LICENSE`), none
+# of which check-adr reads. All four preconditions are pinned by
+# scripts/__tests__/pr-bookkeeping-triggers.test.mjs: if any stops holding,
+# that test fails and this arm has to come back.
 on:
   pull_request:
     branches: [main]
@@ -17,12 +30,10 @@ on:
       - "tools/cli/src/check-adr.ts"
       - "tools/cli/src/commands/adr*.ts"
       - ".github/workflows/adr-check.yml"
-  push:
-    branches: [main]
 
 # A new push to a pull request supersedes its older run (#8723: runners are
-# capped at 20 concurrent jobs). Push runs fall back to the unique run id, so
-# a run on main is never cancelled and never queues behind another.
+# capped at 20 concurrent jobs). The run-id fallback is kept for
+# `workflow_dispatch`-style manual runs, which must never cancel each other.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true

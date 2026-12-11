@@ -1,0 +1,67 @@
+.stage {
+  /* Defaults; TourStage sets the tint and shadow per stage. */
+  --tour-tint: var(--rialto-surface-tinted);
+  --tour-shadow: var(--rialto-surface-deep);
+  --shoulder-angle: 0deg;
+  --elbow-angle: 0deg;
+  --knee-angle: 0deg;
+
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--rialto-radius-soft);
+}
+
+/* Shadows sit on static planes only; nothing here animates yet. */
+.shadow {
+  fill: var(--tour-shadow);
+}
+
+.tint {
+  fill: var(--tour-tint);
+  opacity: 0.22;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* Each limb turns on its pin; a later slice animates the custom properties. */
+.shoulder {
+  transform: rotate(var(--shoulder-angle));
+}
+
+.elbow {
+  transform: rotate(var(--elbow-angle));
+}
+
+.knee {
+  transform: rotate(var(--knee-angle));
+}
+
+.pin {
+  fill: var(--rialto-warning);
+  stroke: var(--rialto-border-strong);
+  stroke-width: 0.5;
+}
+
+.defs {
+  position: absolute;
+}
+
+.stills {
+  position: relative;
+}
+
+.stillList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--rialto-space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.still figure {
+  display: grid;
+  gap: var(--rialto-space-sm);
+  margin: 0;
+}

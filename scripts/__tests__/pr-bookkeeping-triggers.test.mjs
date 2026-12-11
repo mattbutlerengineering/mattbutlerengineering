@@ -91,8 +91,48 @@ describe("adr-check.yml", () => {
     );
   });
 
-  it("still audits every push to main", () => {
-    expect(on.push.branches).toEqual(["main"]);
-    expect(on.push.paths).toBeUndefined();
+  // #10009: the push arm was a SECOND full `check-adr` on every push to main.
+  // ci.yml's `static-checks` job already runs `check-adr`, and `prepare` forces
+  // has_code=true on every non-pull_request event, so that job is reached on
+  // every push. Measured over the 12 h to 2026-12-11T13:00Z: `adr-check.yml`
+  // push jobs 34/day and ci.yml `Static Checks` push jobs 34/day, exactly 1:1,
+  // at 34 billed min/day for the duplicate; 100 of the 100 newest adr-check
+  // push runs were green, so the arm never caught anything ci.yml missed.
+  it("declares no push arm, because ci.yml audits every push to main", () => {
+    expect(on.push).toBeUndefined();
+  });
+
+  // The preconditions that make the removal above safe. Each one is pinned
+  // rather than written in prose: if any stops holding, `check-adr` would stop
+  // covering pushes to `main` and this workflow's push arm has to come back.
+  describe("the precondition that keeps check-adr on every push to main", () => {
+    const ciSrc = read("ci.yml");
+    const ci = load(ciSrc);
+    const ciOn = ci.on ?? ci[true];
+
+    it("ci.yml runs on pushes to main", () => {
+      expect(ciOn.push.branches).toEqual(["main"]);
+    });
+
+    // A push whose every file is one of these runs no ci.yml -- and so no
+    // check-adr. That is only safe while none of them is an input check-adr
+    // reads. Widening this list means re-adding the push arm here.
+    it("ci.yml's push paths-ignore holds nothing check-adr reads", () => {
+      expect(ciOn.push["paths-ignore"]).toEqual(["*.png", ".gitignore", "LICENSE"]);
+    });
+
+    it("ci.yml's static-checks job runs check-adr", () => {
+      const runsCheckAdr = (ci.jobs["static-checks"].steps ?? []).some((step) =>
+        (step.run ?? "").includes("start check-adr")
+      );
+      expect(runsCheckAdr).toBe(true);
+    });
+
+    it("static-checks is gated only on has_code, which prepare forces on every push", () => {
+      expect(ci.jobs["static-checks"].if).toBe("needs.prepare.outputs.has_code == 'true'");
+      expect(ciSrc).toMatch(
+        /if \[ "\$EVENT_NAME" != "pull_request" \]; then\n\s*echo "has_code=true"/
+      );
+    });
   });
 });

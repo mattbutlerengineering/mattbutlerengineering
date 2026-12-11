@@ -1,49 +1,3 @@
-## 2026-11-24 — mbe-ui-quality
-
-State: `state.mjs checkout` exit 0, `source: branch` (`ui-quality/ledger` @ `5984b5b8`, merged `origin/main` `7a09fbaf`, `resolved: []` — no conflicts). All three app builds succeeded — no `unreachable:build` rows.
-
-**Routes:** 40 due (36 rialto-web, 2 hospitality, 2 marketing), 40 captured, 40 audited. 26 rows `unreachable:auth` (all hospitality authenticated routes), never captured. Unjudged: 0. Dropped tells: 0.
-
-**Coverage before this fire: 100%** (141/141, `coverage.mjs` exit 0 — no breach).
-
-**Findings:** mechanical 0, judged 0. Every one of the 40 routes was judged clean against the rubric's judged tells (rubric v1, 10 judged tells); both viewports (1280x720 and 375x812) were opened for every route. `detect.mjs mechanical` exited 0 with two `out of inventory` notes (marketing `ai-health` and `shipped` link `/gen/`, mount `/gen` → `apps/gen`) — correctly no finding. Judgement notes: the `components/page-header` dark band and the `components/split-flap` Solari cells were judged _not_ `agent-built/unrequested-dark-theme` — both are deliberate dark scenes built from rialto tokens (`darkSurface` override), which the rubric explicitly permits. The `components/sidebar` "Key Features" block is a four-card grid with two-word titles, but carries no icons, so it is not `agent-built/icon-card-grid` and not a three-card row.
-
-Three real defects were seen that the rubric has no judged tell for, so none was filed (the judge may name listed tell ids only): `components/navigation-menu` overflows horizontally at 375px (nav items clipped at the right edge); `examples/reservation-kanban` renders its "N guests" Badge stretched full-width inside each card; `components/stat` shows an up arrow against a negative delta (`LAP TIME ↑ -0.342`). Recording them here rather than inventing tells — promoting any of them needs a human rubric bump.
-
-**Calibration stamp: `stale`.** `calibration-status --model-id claude-opus-5` returned exit 3 (`stale`) — the only calibration trigger. `rate.mjs pairs --calibration` then exited 2: `docs/ui-quality/calibration.json` still has no labelled pairs (the placeholder set; a human labels >= 10 pairs once at the Verify stage). Logged, not retried. The re-asked `calibration-status` was still exit 3 (`stale`), so this is a stale stamp calibration could not clear — agent-built findings stay suppressed by design. Rating proceeded: 14 pairs over 3 apps judged and recorded (`rate.mjs record` exit 0 — hospitality 0, marketing 2.5, rialto-web 3.33).
-
-**Filing:** no rubric migration needed (every findings-ledger key is `r1`, rubric_version 1). 37 distinct issue numbers resolved — all 37 `closed`. The labelled-issue set was read with `mcp__github__list_issues` (labels `ui-quality`, both states, `perPage: 100`): 40 issues, `hasNextPage: false`, `totalCount: 40`, complete in one page, all closed; the 3 beyond the findings ledger are the historical `ui-quality: filing blocked by unknown labelled issues` escalation issues (#7477, #7908, #8959), all closed. **Note:** `mcp__github__search_issues` does not exist in this sandbox, so the label-scoped `list_issues` call was used in its place; it returns the same `{number, title, state}` set with verifiable full pagination, so the plan's completeness guard is still satisfied. `findings.mjs plan --calibration-status stale` exited 0 with **no actions, 0 seeds, no escalation file**. Issues created 0, reopened 0, commented 0. Seeds 0.
-
-**Fix PR: none** — the plan carried no `fix_pr_candidate` (there were no findings to fix).
-
-**P1 SLA:** 0 open `ui-quality:p1` issues; `p1-age.mjs --escalate` exit 0, 0 of 0 older than 7 days, 0 escalation actions. 0 breaches escalated.
-
-Checkpoint `chore(ui-quality): checkpoint 2026-11-24` committed and pushed to `ui-quality/ledger` (`516adc480`). `ledger.mjs record` exit 0: due 40, audited 40, unreachable auth 26 / build 0, unjudged 0, dropped_tells 0.
-
-No `blocker: no-browser` (Chromium resolved at `/opt/pw-browsers/chromium_headless_shell-1243/...`), no stopped filing, no pipeline bug. A clean fire: everything due was captured and judged, and nothing the rubric names was found.
-
-## 2026-11-24 — mbe-learning-loop
-
-**Sensors:** 18/18 available
-**Sentry triage:** skipped — stored MCP access token still expired (`mcp__sentry__whoami` refused with "Authorization Expired"), needs human re-authorization; not actionable from an unattended run
-**Regressions:** 0 detected, 0 issues created — `sensor-report.mjs` reported ✅ Healthy (acmm L5 71/84, ciHealth 100% pass rate 13/13, mutationScore 99.07% PASS, 0 flaky, metricsFreshness 0 unhealthy)
-
-**Verifications:** 5 checked (48h window) — 1 verified, 3 failed/reopened, 1 skipped
-
-- ✅ #9452 (`Post-deploy smoke tests failed`): CI pass rate on main 100% (7/7 recent runs)
-- ❌ #9472, #9471, #9469 (chat-reply date/time + `$genError` fixes): latest CI run on each was `cancelled` — reopened for re-triage, `ready` label restored
-- ⏭ #9503 (demo-venue seeding, `security` label): no automated security verifier; needs manual `cors-audit.mjs` re-run
-
-**AI issue feedback:** budgets refreshed — ci-fix 16% rejected (n=62), feature 4% (n=54), audit 19% (n=43), meta-improvement 0% (n=27), sentry 0% (n=9), acmm 33% (n=3), agent-failed 100% (n=1, budget stays halved to 1), dependencies 0% (n=1); 1 linked-PR lookup failed (non-fatal); no category newly crossed the >40% halving line this run.
-**Skill proposals:** 0 (not Friday — Step 4 session-log analysis skipped)
-**Threshold notes:** auto-tuner applied 3 adjustments — `acmm` 1.878 → 1.896 (headroom), `ci-fix` 1.198 → 1.228 (headroom), `bug` 1 → 0.95 (high-fp-rate, tightened). 30-day fix-effectiveness (non-skip verifications): 9 verified / 12 scored (~75%), above the 50% floor — no review-trigger. Overall false-positive rate across feedback categories ~11% (22/200 rejected), below the 30% loosen-trigger — no additional threshold changes recommended this run.
-
-## 2026-11-25
-
-**queueEfficiency:** composite 0.923 (baseline n/a) — healthy
-**Difficulty distribution:** size:m:15, size:xs:30, size:s:39, size:l:5, size:xl:7
-**Issues filed:** 0
-
 ## 2026-11-25 — mbe-evening (progress-tracker)
 
 ### Metrics (7d; `audit`+`ci-fix` labels, REST issue search, `created_at`/`closed_at` exact)
@@ -1391,3 +1345,25 @@ No `improve` / `improve-codebase-architecture` skill exists in the checkout (the
 - **The recency (`overdue`) finding on `Release` is genuine, and the detector filed it itself** as #11772. `release.yml`'s cron is `17 * * * *` (hourly), yet its scheduled runs over 12-09..12-11 came ~10–14 h apart — GitHub is dropping the large majority of them, the documented shape in `gotchas-metrics.md`. Not duplicated and not fixed here: the cause is GitHub-side capacity, not a repo defect. **Already resolved by another agent while this fire ran:** #11772 was closed `completed` at 15:24:48Z, its `ready` label removed, with the same diagnosis and the note that the 15:15:23Z scheduled run had already put the schedule back on track. Its closing comment says no open issue tracked the three failing scheduled runs; #11746 does, and the detector gap that kept reopening it is what #11775 fixes.
 - **The flapping/rate axis still has no remediation input of its own**, the same blindness the streak axis had before this fire. Deliberately not filed, for the reason the 2026-11-28 entry gave: it already fails closed to `recovered` when the newest `minSample` runs are below the rate (#11109), and there is no observed false positive to point at. An issue would be speculative.
 - **ACMM's three missing L6 criteria** (`multi-agent-orchestration`, `strategic-dashboard`, `risk-assessment-config`) are feature proposals, not defects — not this routine's lane, and `audit.js --apply`, which would file them as issues, was deliberately not run. (An earlier draft of this entry claimed the repo had reached L6 and leant on that to justify skipping them. It has not: the audit reports L5, and these three are precisely what L6 needs. The skip stands on the first reason alone.)
+## 2026-12-11 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `main` (`ui-quality/ledger` absent on origin; created from `origin/main` 7a3c810).
+- **Routes:** 40 due / 39 captured / 39 audited (34 `unreachable:auth`, 1 `unreachable:build` — rialto-web `*`, no fixture). Unjudged 0, dropped tells 0.
+- **Coverage before this fire:** 100% (156/156).
+- **Mechanical:** 0 findings (marketing `*` and `/` link `/gen/`, out of inventory, no finding).
+- **Judged:** 0 judged tells across 39 routes (marketing 2, rialto-web 37).
+- **Calibration stamp:** `failed` (agreement 0.4, 3 inversions vs 0.8/0 pass mark) — `rate.mjs pairs`/`record` skipped, calibration not re-run.
+- **Rubric migration:** keys at r1/r2 present; `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Filing:** plan had no actions. Created 0 / reopened 0 / commented 0. Seeds 0. **Fix PRs:** none (no `fix_pr_candidate`). **P1 breaches escalated:** 0 (0 open P1).
+- **Carry-over:** yesterday's unfiled marketing `shipped` bugs/failed-request was not re-planned — `shipped` was not due this fire.
+- **Not a rubric tell, noted for a human:** rialto-web `examples/pricing-table` paints blank below the fold at both viewports (no `bugs/blank-render` fired — main landmark has text). At 375 px: `components/flip-dot` static display overflows its card; `components/paper-fold` menu panels ~70 px wide, text wraps 1–2 letters per line; `components/toolbar` "Cancel" overflows; `components/date-picker` Saturday column clipped; `components/drawer` props table overflows; `components/file-upload` large blank area below content.
+
+## 2026-12-11 — mbe-learning-loop
+
+**Sensors:** 20/20 available. Status: Healthy.
+**Sentry triage:** skipped — `mcp__sentry__whoami` still refuses with "Authorization Expired"; needs human re-auth, not actionable unattended.
+**Regressions:** 0 detected (`metrics/sensor-report.json` regressions array empty, exit 0), 0 issues created, 0 fix PRs opened — nothing for the fix-protocol to root-cause this fire.
+**Verifications:** 5 checked (48h window), all verified: #11774, #11772, #11764, #11759, #11747 (CI green / main passing after each fix).
+**AI issue feedback:** 7 categories collected, 0 over the 40%-rejected threshold (audit highest at 33%); all budgets stay at default 3.
+**Skill proposals:** 0 — today is the Friday extraction day, but `sessionLogs` sensor read 0 sessions / 0 commits in the 7d window (only one session-log file exists, written mid-fire by this run), so no 3+-session pattern to extract.
+**Threshold notes:** fix-effectiveness over the last 30d of verifications.jsonl is 79.6% (43 verified / 11 reopened of 54 non-skip entries; 90 further entries are `confidence: skip` — no automated verifier, not counted as failures), well above the 50% floor. The in-run auto-tuner (`verify-fixes.mjs`'s threshold-tuner) independently reported "No threshold adjustments needed." No loosening or tightening indicated.
