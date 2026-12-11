@@ -1,4 +1,11 @@
 .stage {
+  /* Defaults; TourStage sets the tint and shadow per stage. */
+  --tour-tint: var(--rialto-surface-tinted);
+  --tour-shadow: var(--rialto-surface-deep);
+  --shoulder-angle: 0deg;
+  --elbow-angle: 0deg;
+  --knee-angle: 0deg;
+
   display: block;
   width: 100%;
   height: auto;
@@ -19,15 +26,15 @@
 
 /* Each limb turns on its pin; a later slice animates the custom properties. */
 .shoulder {
-  transform: rotate(var(--shoulder-angle, 0deg));
+  transform: rotate(var(--shoulder-angle));
 }
 
 .elbow {
-  transform: rotate(var(--elbow-angle, 0deg));
+  transform: rotate(var(--elbow-angle));
 }
 
 .knee {
-  transform: rotate(var(--knee-angle, 0deg));
+  transform: rotate(var(--knee-angle));
 }
 
 .pin {
