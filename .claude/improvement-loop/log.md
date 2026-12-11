@@ -1,43 +1,3 @@
-## 2026-11-24 — mbe-evening (progress-tracker)
-
-### Metrics (7d; `audit`+`ci-fix` labels, REST issue search, `created_at`/`closed_at` exact)
-
-| Metric                 | Value                                                                                                                                                           | Status                                                                 |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Created (7d)           | 27 (14 audit + 13 ci-fix)                                                                                                                                       | -                                                                      |
-| Closed (7d)            | 37 (18 audit + 19 ci-fix)                                                                                                                                       | -                                                                      |
-| Closure Rate           | 37/27 = 137%                                                                                                                                                    | Green (>80%)                                                           |
-| Time-to-Close          | mean 98.3h — driven almost entirely by one 86-day-old backlog issue (#4670, 2058.9h) finally closing; median 3.0h, mean excluding that one outlier 43.8h (n=36) | Red by the raw formula, but not a current-flow slowdown — see Patterns |
-| Agent Success          | has-pr/(has-pr+failed) = 1/(1+0) = 100% (small sample; this run's own batch produced 0 PRs from issues, both evidence outcomes, which don't count as failures)  | Green (>70%), tiny sample                                              |
-| CI Pass                | 17/17 = 100% (last 20 main-branch runs, 3 skipped excluded from denominator)                                                                                    | Green (>95%)                                                           |
-| Queue (ready)          | 4 (#9458, #9457 — promoted this run from `stateless`; #9417; #9335 tracking epic)                                                                               | Green (<5)                                                             |
-| Stale (ready>7d)       | 0 (oldest is #9335 at ~2.3 days)                                                                                                                                | Green                                                                  |
-| Blocked (agent-failed) | 0                                                                                                                                                               | Green                                                                  |
-| Skipped (agent-skip)   | 0                                                                                                                                                               | Green                                                                  |
-| Daily Spend            | $0 attributed `recordSpend` today; this run's 2 queue workers (192,796 tokens combined) have cost unknown, not reported as $0                                   | n/a                                                                    |
-| 7d Spend               | $2 attributed (5 agent-core sessions) + 6 queue-worker sessions, 821,613 tokens, cost unknown (36 rows without usage)                                           | n/a                                                                    |
-| Cost/Issue             | unknown — denominator mismatch (attributed spend tracks `agent-core` sessions, not audit/ci-fix closures); not reported as a number                             | n/a                                                                    |
-| Reverts (7d)           | 0                                                                                                                                                               | Green                                                                  |
-
-### Patterns
-
-- **This run's implement-queue iteration (batch: #9421, #9356) produced zero code PRs — both were evidence-only, and that's the correct outcome, not a failure.** #9421 (ciHealth pass_rate_pct regression): the worker found the actual fix already exists and is sitting green at PR #9447 (visual-baseline regen, unmerged since 2026-11-23, held by `needs-review`/`tier:standard` since baseline regen always needs a human look); posted evidence, issue now `needs-review`. #9356 (e2eStability flip-flop, re-file of #9173): already fixed on `main` by PR #9373 (merged 2026-11-22); the worker tried to close the issue itself and was correctly denied (closing isn't a worker's job) — the orchestrator's own close attempt was then denied too, by the same `[Undermining Oversight]` auto-mode classifier that blocks merges, so the issue is labeled `ready-for-human` instead with the evidence posted, rather than left with no state label.
-- **The merge-denial pattern (#6125, documented in gotchas.md for `gh pr merge`) now also covers issue-close (`state=closed`) via both `gh issue close` and the raw REST `PATCH .../issues/<N>` form.** This is new information worth a closer look: previous entries in this log only ever recorded the merge call being denied; tonight is the first time a plain label-transition-adjacent REST write (closing an issue) was denied by the same class of guard. Raw label add/remove (`POST`/`DELETE .../labels`) and plain issue `PATCH` for _labels_ continued to work fine all run (used repeatedly for claim transitions and promotions) — only `merge` and `state=closed` were refused. Not filing a meta-improvement issue for this (it's the runtime's own safety boundary working as intended, not a bug), but noting it here since it changes what a cloud implement-queue session can self-serve going forward: expect "already-resolved" outcomes to always end `ready-for-human`, never auto-closed, from a cloud session.
-- Promoted the two well-specified `stateless` candidates (`node scripts/reconcile-issue-states.mjs check` → 2 stateless, #9457 `/gen` missing skip link, #9458 `/ai-health` missing panels) to `ready` for a future iteration to claim; neither fit this iteration's zone-spread batch (both resolve to the `null`/global zone under `issueZone`, already occupied by #9356, since their bodies name no explicit repo path).
-- Opened one telemetry housekeeping PR (#9463, `chore(metrics): queue telemetry 2026-11-24`) for this run's two queue-telemetry rows. It is green and fast-path eligible (`fastPath: true`, no specialist matched) but, per the pattern above, the merge call was denied — parked `<!-- merge-denied: <head-sha> -->`, awaiting a human merge.
-- CI on main: 17/20 sampled runs succeeded, 3 skipped, 0 failures — healthy, no instability signal; matches the clean preflight read at Phase 0 start (no failed runs on the last 5).
-- 0 reverts in 7d.
-
-### Recommendations
-
-- No circuit-breaker or threshold action needed — all signals in range except the raw time-to-close mean, which is a one-off backlog-clearing artifact, not a trend (median and outlier-excluded mean are both well within bounds).
-- #9447 (the pending visual-baseline-regen PR that actually resolves #9421's root cause) and #9463 (this run's telemetry PR) both need a human `gh pr merge` — surfacing both together since they're both green and waiting for the same manual step.
-- #9356 stays `ready-for-human`: a human (or a session with merge/close permission) should confirm the evidence at https://github.com/mattbutlerengineering/mattbutlerengineering/issues/9356#issuecomment-7119145043 and close it.
-
-### Skipped Issues
-
-0 skipped after max retries (`agent-skip` label: empty).
-
 ## 2026-11-24 — mbe-ui-quality
 
 State: `state.mjs checkout` exit 0, `source: branch` (`ui-quality/ledger` @ `5984b5b8`, merged `origin/main` `7a09fbaf`, `resolved: []` — no conflicts). All three app builds succeeded — no `unreachable:build` rows.
@@ -1325,3 +1285,52 @@ In-progress (7, all fresh — none stale under the 24h bound): #11515, #11514, #
 **AI issue feedback:** 7 categories collected, 0 over the 40%-rejected threshold (audit highest at 29%); all budgets stay at default 3.
 **Skill proposals:** 0 (Thursday — not the Friday session-log day; `sessionLogs` sensor also read 0 sessions/0 commits in the 7d window).
 **Threshold notes:** fix-effectiveness rate over the last 30d of verifications.jsonl is 77.6% (38 verified / 11 reopened / 90 skipped of 139), well above the 50% floor — no loosening or tightening indicated.
+
+## 2026-12-11 — mbe-evening (progress-tracker)
+
+### Metrics
+
+| Metric                       | Value                                                                                                                                                                                                    | Status |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Created (7d, audit+ci-fix)   | 29 (7 audit + 22 ci-fix)                                                                                                                                                                                 | -      |
+| Closed (7d, audit+ci-fix)    | 46 (12 audit + 34 ci-fix)                                                                                                                                                                                | -      |
+| Closure Rate                 | 159%                                                                                                                                                                                                     | Green  |
+| Time-to-Close                | mean 95.0h / median 24.8h (n=46; long-tail-skewed — same shape as 12-10's 96.1h/18.5h, not a new regression)                                                                                             | Yellow |
+| Agent Success                | 0 open `has-pr`, 0 open `agent-failed`, 1 `in-progress` → n/a (queue currently empty/clean)                                                                                                              | n/a    |
+| CI Pass (main, last 20 runs) | 11 success / 7 skipped (legit conditional-job skips) / 1 failure / 1 empty-conclusion → 91.7% of 12 terminal runs. The 1 failure is real (not skip-noise): root-caused and fixed this run (see Patterns) | Yellow |
+| Queue (ready)                | 0                                                                                                                                                                                                        | Green  |
+| Stale (ready >7d)            | 0                                                                                                                                                                                                        | Green  |
+| Blocked (agent-failed)       | 0                                                                                                                                                                                                        | Green  |
+| Skipped (agent-skip)         | 0                                                                                                                                                                                                        | Green  |
+| Daily Spend (attributed)     | $0 today (agent-core)                                                                                                                                                                                    | Green  |
+| 7d Spend                     | $3.26 attributed (9 agent-core sessions) + 218 queue-worker rows, 26 priced, 3,565,121 tokens — cost unknown for the rest                                                                                | n/a    |
+| Cost/Issue (attributed only) | ~$0.07 ($3.26 / 46 closed)                                                                                                                                                                               | Green  |
+| Reverts (7d)                 | 0 (1 `commits?sha=main&since=...` regex hit was a false positive — a docs commit whose body discusses a "Reverts" count column, not an actual `git revert`)                                              | Green  |
+
+### Patterns
+
+- **Main was red tonight at the start of this run's implement-queue iteration**: the scheduled `Release` workflow's `Version Packages` job has been failing since `.changeset/chat-card-wont-resend.md` landed — it bumped both `@mattbutlerengineering/rialto` (public) and `@mbe/agent-service` (`private: true`, so changesets treats it as ignored) in one changeset file, and changesets refuses mixed ignored/not-ignored changesets. `CI Gate` itself stayed green throughout (this only blocks the release-versioning cron, not PR merges), but per the queue profile's `preflight` hook, any main-branch run failure makes fixing it the iteration. Root-caused, reproduced locally (`pnpm exec changeset status`), fixed by splitting into two single-package changesets, and opened PR #11745 — not merged by this session (cloud-session auto-mode denies `gh pr merge`, and this session does not self-merge). No ready-issue batch was claimed this cycle as a result.
+- Queue is otherwise empty: 0 `ready`, 0 `has-pr`, 0 `agent-failed`; 1 `in-progress` left untouched (not this run's claim).
+- The 4 open PRs (#11744, #11743, #11732, #11731) are all foreign to this queue — authored by `mbe-dev-speed`, `mbe-hourly-fix`, and `acmm-regression` respectively — not gated or re-reviewed here.
+- Time-to-close's long tail is unchanged from 12-10 (mean ~95-96h, median ~19-25h): not flagged as a new regression.
+- 0 real reverts in 7d.
+
+### Recommendations
+
+- Merge PR #11745 (changeset split) once CI is green — needs a human or `reviewed-merge.yml`, this session cannot self-merge.
+- No circuit-breaker or threshold action needed otherwise.
+- No new meta-improvement issue: time-to-close's shape is unchanged from the prior entry, not a fresh multi-day signal.
+
+### Skipped Issues
+
+0 skipped after max retries (`agent-skip` label: empty).
+
+## 2026-12-11
+
+**queueEfficiency:** composite 0.890 (baseline n/a) — healthy
+**Difficulty distribution:** size:l:25, size:s:97, size:xs:60, size:m:53, size:xl:8
+**Issues filed:** 0
+
+**context:** median 127k tokens/worker, n=22 (prior 175k, -28%) · prompt 126 KB
+
+**tooling:** nothing new — checked Claude Code changelog/subagents/compaction and skill progressive-disclosure/tool-search; the only queue-relevant lead (lazy-loaded skill descriptions, mirroring ToolSearch, github.com/anthropics/claude-code#43816 and 7+ duplicate requests) is still unshipped as of this run.
