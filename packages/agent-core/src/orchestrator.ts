@@ -14,6 +14,7 @@ import { AgentSessionStatusSchema } from "@mbe/types";
 import { AgentSessionClient, ApiClientError } from "@mbe/api-client";
 import type { OrchestratorConfig, OrchestratorResult } from "./task-decomposer.js";
 import { buildOrchestratorPrompt } from "./task-decomposer.js";
+import { AGENT_SANDBOX } from "./sandbox.js";
 
 // ── MCP tool factory ─────────────────────────────────────────────────
 
@@ -276,6 +277,7 @@ export async function runOrchestrator(
         maxTurns: 200, // orchestrator needs many turns for polling
         maxBudgetUsd: config.maxBudgetPerSession * config.maxConcurrentSessions * 2,
         permissionMode: "acceptEdits",
+        sandbox: AGENT_SANDBOX,
         mcpServers: {
           "session-manager": mcpServer,
         },

@@ -1,5 +1,35 @@
 # @mattbutlerengineering/rialto
 
+## 3.5.3
+
+### Patch Changes
+
+- [#11601](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11601) [`211eac3`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/211eac38d1d0c52b2cc8549c2350b4e9afb2605e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Calendar previous and next month controls, and keyboard month changes, stay inside `min` and `max` even when `isDateDisabled` decides which days are disabled. An empty calendar whose `max` is in the past now opens on that month, with or without a predicate.
+
+- [#11535](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11535) [`2dde260`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/2dde2602baa06a51110de88857aaf8b0482dc1e8) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - A chat card says it will not send an action again, and turns Confirm off, after an unsure or partial save ([#11510](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/11510)).
+
+- [#11722](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11722) [`0b0d496`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/0b0d4968de745c78a45d47abe4c0f097e836eab1) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel takes `onFeedback`: each settled reply that has a trace id gets a thumbs up and down, with an optional comment on thumbs down.
+
+- [#11660](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11660) [`ecbe207`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ecbe2071c75294d5a6254a1dc2975b67677dd315) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel keeps the server's trace id on each reply it streamed (`ChatMessage.traceId`), from a `trace` line, and never sends it back.
+
+- [#11620](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11620) [`6655895`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/665589509692e27668f9a20f2d720766527b1aba) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ConfirmDialog: `className` is now applied to the dialog panel.
+
+- [#11620](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11620) [`6655895`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/665589509692e27668f9a20f2d720766527b1aba) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - DisabledTooltip: the disabled reason now shows on keyboard focus and is announced to screen readers. A natively disabled control gets a tab stop on its wrapper; the control stays disabled.
+
+- [#11586](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11586) [`a581846`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/a581846caae9f58e3dabc0a718b8a00022e5c60a) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - ChatPanel, Combobox and TagsInput ignore Enter while an IME composition is active, so confirming a candidate no longer sends, selects or commits half-typed text.
+
+- [#11557](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11557) [`bfe3494`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/bfe34944fa827d0afc628de4ccd1e1a677d1072e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - The mobile navigation menu scrolls inside the viewport, so the last links stay reachable on a short landscape screen.
+
+- [#11621](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11621) [`b0377a7`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/b0377a779450af1ca7aa824b41d3147564578c2f) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - registry.json now carries prop defaults declared only in a component's parameter destructuring.
+
+- [#11611](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11611) [`fb83ca2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/fb83ca293c2fb45f8fc4adb5f34c47ff70b421f1) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - `registry.json` now carries each prop's `default` (from JSDoc `@default`) and allowed `values` (literal unions, type aliases expanded), plus `keyboard` and `focus` for components tagged `@keyboard` and `invalidCombinations` from `@invalid`. Interactive components document their keys, every entry has a description, and look-alike components say what they are not for.
+
+- [#11625](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11625) [`d131de2`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/d131de28f01cb39a9f8ecf3d0c02671eb241f54e) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Add `KitchenTimerLoader`, an indeterminate loader drawn as a mechanical kitchen timer. The dial counts down, the timer shakes at zero and winds back up; it holds still under reduced motion.
+
+- [#11620](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11620) [`6655895`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/665589509692e27668f9a20f2d720766527b1aba) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Tabs: ArrowLeft and ArrowRight now follow the visual tab order in right-to-left layouts.
+
+- [#11610](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11610) [`c06dc7e`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/c06dc7e42f66f881dad0a559605e4a367152d3cc) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - TextArea can count user-perceived characters (grapheme clusters) when `countGraphemes` is set, so an emoji counts as one. The default stays UTF-16 code units, matching `String.length` and Zod `.max()`. The limit stays soft: the native `maxlength` attribute is not applied.
+
 ## 3.5.2
 
 ### Patch Changes
