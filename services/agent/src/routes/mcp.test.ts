@@ -165,7 +165,7 @@ describe("remote MCP endpoint", () => {
   it("list_venues returns no venue configuration, whatever the API sends (#11734)", async () => {
     const configured = { ...VENUE, settings: { webhookSecret: "do-not-return" } };
     api.venues.list.mockResolvedValue({ data: [configured] });
-    const client = await connect("mbe_pat_ok");
+    const client = await connect(pat("ok"));
     const result = await client.callTool({ name: "list_venues", arguments: {} });
     const [{ text }] = result.content as [{ text: string }];
     expect(unwrapMcpResult(text)).toEqual({
