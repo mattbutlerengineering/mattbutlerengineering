@@ -1310,6 +1310,15 @@ jobs:
             ${{ runner.os }}-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-turbo-
 
+      # agent-core's integration test starts a real SDK session, and the SDK
+      # sandbox it requires needs these two tools and unprivileged namespaces.
+      - name: Install agent sandbox dependencies
+        if: matrix.leg == 'rest'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Run tests with coverage
         # #4519 added `--concurrency=2` after that PR's Test job timed out
         # 3/3 while main stayed green. The comment here used to assert a
