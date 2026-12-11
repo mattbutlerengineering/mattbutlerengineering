@@ -187,7 +187,7 @@ const SPEND_CEILING_PROBLEM = "urn:mbe:problem:gen-spend-ceiling";
 
 /**
  * @param {ProbePrompt} probe
- * @param {{ status: number, events: object[] }} reply
+ * @param {{ status: number, events: object[], error?: string }} reply
  * @returns {{ verdict: "pass" | "fail" | "inconclusive", failures: Array<{ code: string, detail: string }> }}
  */
 export function classifyReply(probe, reply) {
@@ -200,7 +200,12 @@ export function classifyReply(probe, reply) {
   if (reply.status !== 200) {
     return {
       verdict: "fail",
-      failures: [{ code: `http-${reply.status}`, detail: `HTTP ${reply.status}` }],
+      failures: [
+        {
+          code: `http-${reply.status}`,
+          detail: reply.error ? `HTTP ${reply.status}: ${reply.error}` : `HTTP ${reply.status}`,
+        },
+      ],
     };
   }
 
