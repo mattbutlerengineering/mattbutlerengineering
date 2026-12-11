@@ -153,6 +153,23 @@ describe("metrics-collectors workflow self-check is not decorative", () => {
     expect(WORKFLOW).toMatch(/--dedupe-key/);
   });
 
+  it("evaluates Search Console regressions and updates one SEO issue", () => {
+    const steps = getJob(loadWorkflow(WORKFLOW_PATH), "collect").steps;
+    const step = steps.find(
+      (item) => item.name === "Detect Search Console week-over-week regression"
+    );
+    expect(step).toBeDefined();
+    expect(step.if).toBe("steps.gsc.outcome == 'success'");
+    expect(step.run).toContain("scripts/search-console-regression.mjs");
+    expect(step.run).toContain('--dedupe-key "search-console-week-over-week"');
+    expect(step.run).toContain('--comment-body-file "$body"');
+    expect(step.run).toContain("--search-label seo");
+    expect(steps.find((item) => item.name === "Metrics freshness self-check").env).toHaveProperty(
+      "GSC_SERVICE_ACCOUNT_JSON",
+      "${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}"
+    );
+  });
+
   it("files the staleness issue WITHOUT the `ready` label", () => {
     // The most likely cause is a missing production secret only a human can
     // supply (#5527). A `ready` label would feed an unfixable issue to
@@ -184,7 +201,7 @@ describe("metrics-collectors workflow self-check is not decorative", () => {
   it("asks the check for machine-readable output so it CAN route", () => {
     // The partition only exists if the workflow reads it. A bare
     // `metrics-freshness.mjs` invocation cannot tell failures apart from
-    // any (currently always-empty) human-blocked findings.
+    // human-blocked findings from a collector whose credential is absent.
     expect(WORKFLOW).toMatch(/metrics-freshness\.mjs --json/);
     expect(WORKFLOW).toMatch(/\.failures \| length/);
   });

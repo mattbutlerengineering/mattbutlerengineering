@@ -45,6 +45,7 @@ const FRESH_ROWS = [
     sensor: "queueEfficiency",
     available: true,
     categories: {},
+    daily: [{ date: "2026-09-18", clicks: 0, impressions: 1, ctr: 0, position: 4 }],
   },
   { date: "2026-09-20", sensor: "sdlcSpeed", available: true },
   {
@@ -142,6 +143,7 @@ describe("FRESHNESS_POLICY", () => {
       "process-metrics", // sdlcSpeed (#6654)
       "queue-telemetry",
       "review-burden",
+      "search-console", // daily collector, #11321
       "sentry-errors", // daily, #11515
       "shipped-features", // weekly snapshot file, #8204
     ]);
@@ -159,6 +161,11 @@ describe("FRESHNESS_POLICY", () => {
     const byMetric = Object.fromEntries(FRESHNESS_POLICY.map((p) => [p.metric, p]));
     // scripts/acmm/review-burden-metrics.js writes `timestamp`.
     expect(byMetric["review-burden"].timestampField).toBe("timestamp");
+    expect(byMetric["search-console"]).toMatchObject({
+      timestampField: "collected_at",
+      maxAgeDays: 5,
+      requiresEnv: "GSC_SERVICE_ACCOUNT_JSON",
+    });
     // scripts/queue-telemetry-store.mjs rows carry `claimed_at` (always set);
     // `merged_at` is null until reconciled, so it must not be the field.
     expect(byMetric["queue-telemetry"].timestampField).toBe("claimed_at");
@@ -179,6 +186,29 @@ describe("FRESHNESS_POLICY", () => {
       };
       expect(entry.maxAgeDays).toBeLessThanOrEqual(weekly[entry.label ?? entry.metric] ?? 7);
     }
+  });
+
+  it("treats Search Console as unconfigured until its credential is set", () => {
+    const results = assessFreshness({
+      readMetric: () => [],
+      now: NOW,
+      env: {},
+      policy: FRESHNESS_POLICY.filter((entry) => entry.metric === "search-console"),
+    });
+    expect(results[0].state).toBe("unconfigured");
+    expect(partitionFindings(results).blocked).toHaveLength(1);
+    expect(partitionFindings(results).failures).toHaveLength(0);
+  });
+
+  it("treats configured Search Console without a row as a collector failure", () => {
+    const results = assessFreshness({
+      readMetric: () => [],
+      now: NOW,
+      env: { GSC_SERVICE_ACCOUNT_JSON: "configured" },
+      policy: FRESHNESS_POLICY.filter((entry) => entry.metric === "search-console"),
+    });
+    expect(results[0].state).toBe("empty");
+    expect(partitionFindings(results).failures).toHaveLength(1);
   });
 });
 
@@ -483,6 +513,13 @@ describe("queueEfficiency + ai-issue-feedback policy (#6312)", () => {
           return { generatedAt: daysAgo(0), features: [{ slug: "a" }] };
         if (metric === "marketing-metrics")
           return { generatedAt: daysAgo(0), history: [{ date: "2026-09-20" }] };
+        if (metric === "search-console")
+          return [
+            {
+              collected_at: daysAgo(0),
+              daily: [{ date: "2026-09-18", clicks: 0, impressions: 1, ctr: 0, position: 4 }],
+            },
+          ];
         return [{ timestamp: daysAgo(0), date: daysAgo(0).slice(0, 10) }];
       },
       now: NOW,
