@@ -4825,6 +4825,19 @@
       "eyebrow": "For venues and restaurants",
       "start": "Start the night"
     },
+    "tour": {
+      "pause": "Pause",
+      "play": "Play",
+      "replay": "Replay",
+      "position": "{{current}} of {{total}}",
+      "stages": {
+        "setup": "Set up your venue and your deposit",
+        "hours": "Open your hours",
+        "booking": "A guest books, and their card holds your deposit",
+        "visit": "They're seated",
+        "receipt": "They showed up, so the hold isn't charged"
+      }
+    },
     "scenes": {
       "hero": {
         "name": "Before service",
