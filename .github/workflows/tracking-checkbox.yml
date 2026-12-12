@@ -70,9 +70,23 @@ jobs:
       # `!cancelled()` so a failing tick step cannot SKIP the promotion the way
       # a separate workflow could never be skipped; no `continue-on-error`, so
       # the job still goes red on exactly the inputs that reddened either
-      # workflow before. The job's per-issue `concurrency` group now serializes
-      # promotion sweeps per issue too — it only ever queues
-      # (`cancel-in-progress: false`), so no close loses its sweep.
+      # workflow before.
+      #
+      # The sweep now inherits this job's per-issue `concurrency` group, and
+      # that is NOT a pure queue. `cancel-in-progress: false` lets a run in
+      # progress finish, but GitHub keeps at most one PENDING run per group and
+      # cancels the one already pending when a newer run queues. So three
+      # events on the SAME issue inside one ~20 s run — reopen (executing),
+      # close (pending), reopen (pending, cancelling the close) — drop that
+      # close's sweep, where the separate workflow, which had no `concurrency`
+      # block, would have run it. The tick half of that loss is pre-existing:
+      # this group already guarded it.
+      #
+      # Tolerable because the sweep is global and stateless — it reads no event
+      # payload and re-examines every open issue — so the next close of ANY
+      # issue (~36/day) promotes whatever that run would have, and
+      # `scheduled-issue-completion.yml`'s 12 h promote mode is the backstop
+      # the event arm was built to pre-empt (#6635), not to replace.
       - name: Promote issues whose blockers are closed
         if: ${{ !cancelled() && github.event.action == 'closed' }}
         env:
