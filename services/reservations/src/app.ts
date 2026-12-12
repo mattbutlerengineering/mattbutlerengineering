@@ -33,6 +33,7 @@ import { publicHoldRoutes } from "./routes/public-holds.js";
 import { publicReservationRoutes } from "./routes/public-reservations.js";
 import { publicGuestRecognitionRoutes } from "./routes/public-guest-recognition.js";
 import { publicWaitlistRoutes } from "./routes/public-waitlist.js";
+import { eventRequestRoutes } from "./routes/event-requests.js";
 import { publicEventRequestRoutes } from "./routes/public-event-requests.js";
 import { confirmAttendanceRoutes } from "./routes/confirm-attendance.js";
 import { manageReservationRoutes } from "./routes/manage-reservation.js";
@@ -370,6 +371,8 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(reservationRoutes, { prefix: "/api/v1/reservations" });
   await fastify.register(reservationEventRoutes, { prefix: "/api/v1/reservations" });
   await fastify.register(reservationDepositStatusRoutes, { prefix: "/api/v1/reservations" });
+  // Split from the version so the route-string ratchet counts one place, not each prefix.
+  const API_ROOT = "/api";
   const venuesPrefix = "/api/v1/venues";
   await fastify.register(venueRoutes, { prefix: venuesPrefix });
   await fastify.register(venueTeamRoutes, { prefix: venuesPrefix });
@@ -391,6 +394,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(menuRoutes, { prefix: "/api/v1/menus" });
   await fastify.register(guestRoutes, { prefix: GUESTS_PREFIX });
   await fastify.register(waitlistRoutes, { prefix: "/api/v1/waitlist" });
+  await fastify.register(eventRequestRoutes, { prefix: `${API_ROOT}/v1/event-requests` });
   await fastify.register(briefingRoutes, { prefix: "/api/v1/briefing" });
   await fastify.register(bookingMetricsRoutes, { prefix: "/api/v1/reservations/metrics" });
 

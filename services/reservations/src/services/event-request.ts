@@ -1,4 +1,10 @@
-import type { EventRequestBody } from "@mbe/types/schemas";
+import type {
+  EventRequestBody,
+  EventRequestList,
+  EventRequestStatus,
+  EventRequestSummary,
+} from "@mbe/types/schemas";
+import type { EventRequest } from "../generated/prisma/index.js";
 import { prisma } from "./database.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
 
@@ -13,6 +19,28 @@ export interface EventRequestCreated {
   request: { id: string; status: "NEW" };
   /** False when an identical submission moments ago already stored the row. */
   created: boolean;
+}
+
+export interface ListEventRequestsOptions {
+  status?: EventRequestStatus;
+  page: number;
+  pageSize: number;
+}
+
+function toWire(row: EventRequest): EventRequestSummary {
+  return {
+    id: row.id,
+    guestName: row.guestName,
+    guestEmail: row.guestEmail,
+    guestPhone: row.guestPhone,
+    partySize: row.partySize,
+    requestedDate: row.requestedDate.toISOString().slice(0, 10),
+    occasion: row.occasion,
+    budgetBand: row.budgetBand,
+    notes: row.notes,
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+  };
 }
 
 /**
@@ -49,5 +77,38 @@ export const eventRequestService = {
       });
       return { request: { id: row.id, status: "NEW" }, created: true };
     });
+  },
+
+  /** The owner inbox: the venue's requests, newest first, one page at a time. */
+  async list(venueId: string, options: ListEventRequestsOptions): Promise<EventRequestList> {
+    const { status, page, pageSize } = options;
+    const where = status ? { venueId, status } : { venueId };
+    return inVenueTransaction(prisma, venueId, async (tx) => {
+      const [rows, total] = await Promise.all([
+        tx.eventRequest.findMany({
+          where,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        tx.eventRequest.count({ where }),
+      ]);
+      return { data: rows.map(toWire), meta: { page, pageSize, total } };
+    });
+  },
+
+  /** Null for an unknown id and for another venue's id alike, so existence never leaks. */
+  async getById(venueId: string, id: string): Promise<EventRequestSummary | null> {
+    const row = await inVenueTransaction(prisma, venueId, (tx) =>
+      tx.eventRequest.findFirst({ where: { id, venueId } })
+    );
+    return row ? toWire(row) : null;
+  },
+
+  /** Requests still awaiting the owner's response: the nav entry's unread count. */
+  async countNew(venueId: string): Promise<number> {
+    return inVenueTransaction(prisma, venueId, (tx) =>
+      tx.eventRequest.count({ where: { venueId, status: "NEW" } })
+    );
   },
 };

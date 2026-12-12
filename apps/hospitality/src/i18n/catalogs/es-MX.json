@@ -523,7 +523,8 @@
       "signOut": "Cerrar sesión",
       "chat": "Chat",
       "menus": "Menús",
-      "availability": "Disponibilidad"
+      "availability": "Disponibilidad",
+      "events": "Eventos"
     }
   },
   "layout": {
@@ -5374,6 +5375,57 @@
           "step2": "La reservación puede terminar como no presentado."
         }
       }
+    }
+  },
+  "events": {
+    "title": "Eventos",
+    "description": "Solicitudes de grupos más grandes que su máximo de reservación",
+    "loadFailed": "No se pudieron cargar las solicitudes de evento.",
+    "filter": {
+      "label": "Estado",
+      "all": "Todas"
+    },
+    "status": {
+      "NEW": "Nueva",
+      "PROPOSED": "Propuesta",
+      "ACCEPTED": "Aceptada",
+      "DECLINED": "Rechazada",
+      "EXPIRED": "Vencida"
+    },
+    "row": {
+      "partySize_one": "Grupo de {{count}}",
+      "partySize_many": "Grupo de {{count}}",
+      "partySize_other": "Grupo de {{count}}"
+    },
+    "empty": {
+      "heading": "Aún no hay solicitudes de evento",
+      "description": "Una solicitud de evento es un cliente que pide una mesa para un grupo más grande que su máximo de reservación. Cuando llegue una, aparecerá aquí y se le avisará."
+    },
+    "pager": {
+      "label": "Páginas",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "position": "Página {{page}} de {{total}}"
+    },
+    "nav": {
+      "new_one": "{{count}} nueva",
+      "new_many": "{{count}} nuevas",
+      "new_other": "{{count}} nuevas"
+    },
+    "detail": {
+      "back": "Todas las solicitudes de evento",
+      "loadFailed": "No se pudo cargar esta solicitud de evento.",
+      "notFound": "No se encontró esta solicitud de evento.",
+      "guest": "Cliente",
+      "email": "Correo",
+      "phone": "Teléfono",
+      "partySize": "Tamaño del grupo",
+      "date": "Fecha solicitada",
+      "occasion": "Ocasión",
+      "budget": "Presupuesto",
+      "notes": "Notas",
+      "received": "Recibida",
+      "none": "No indicado"
     }
   }
 }

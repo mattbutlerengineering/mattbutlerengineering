@@ -225,4 +225,27 @@ describe("buildNavSections", () => {
       expect(asNonAdmin.find((s) => s.label === "Admin")).toBeUndefined();
     });
   });
+
+  describe("Events entry (#11811)", () => {
+    const eventsItem = (options?: Parameters<typeof buildNavSections>[3]) =>
+      buildNavSections(OPERATIONAL_READINESS, false, undefined, options)
+        .flatMap((s) => s.items)
+        .find((i) => i.id === "events");
+
+    it("is absent unless the caller may see event requests", () => {
+      expect(eventsItem()).toBeUndefined();
+    });
+
+    it("links to /events with the unread count as its badge", () => {
+      expect(eventsItem({ events: { newCount: 3 } })).toMatchObject({
+        label: "Events",
+        action: { type: "route", path: "/events" },
+        badge: "3 new",
+      });
+    });
+
+    it("carries no badge when nothing is new", () => {
+      expect(eventsItem({ events: { newCount: 0 } })?.badge).toBeUndefined();
+    });
+  });
 });

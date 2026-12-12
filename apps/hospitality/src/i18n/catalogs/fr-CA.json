@@ -523,7 +523,8 @@
       "signOut": "Se déconnecter",
       "chat": "Clavardage",
       "menus": "Menus",
-      "availability": "Disponibilité"
+      "availability": "Disponibilité",
+      "events": "Événements"
     }
   },
   "layout": {
@@ -5374,6 +5375,57 @@
           "step2": "La réservation peut se terminer en absence."
         }
       }
+    }
+  },
+  "events": {
+    "title": "Événements",
+    "description": "Demandes de groupes plus grands que votre maximum de réservation",
+    "loadFailed": "Impossible de charger les demandes d'événement.",
+    "filter": {
+      "label": "Statut",
+      "all": "Toutes"
+    },
+    "status": {
+      "NEW": "Nouvelle",
+      "PROPOSED": "Proposée",
+      "ACCEPTED": "Acceptée",
+      "DECLINED": "Refusée",
+      "EXPIRED": "Expirée"
+    },
+    "row": {
+      "partySize_one": "Groupe de {{count}}",
+      "partySize_many": "Groupe de {{count}}",
+      "partySize_other": "Groupe de {{count}}"
+    },
+    "empty": {
+      "heading": "Aucune demande d'événement",
+      "description": "Une demande d'événement vient d'un client qui souhaite une table pour un groupe plus grand que votre maximum de réservation. Quand elle arrive, elle apparaît ici et vous êtes avisé."
+    },
+    "pager": {
+      "label": "Pages",
+      "previous": "Page précédente",
+      "next": "Page suivante",
+      "position": "Page {{page}} de {{total}}"
+    },
+    "nav": {
+      "new_one": "{{count}} nouvelle",
+      "new_many": "{{count}} nouvelles",
+      "new_other": "{{count}} nouvelles"
+    },
+    "detail": {
+      "back": "Toutes les demandes d'événement",
+      "loadFailed": "Impossible de charger cette demande d'événement.",
+      "notFound": "Cette demande d'événement est introuvable.",
+      "guest": "Client",
+      "email": "Courriel",
+      "phone": "Téléphone",
+      "partySize": "Taille du groupe",
+      "date": "Date demandée",
+      "occasion": "Occasion",
+      "budget": "Budget",
+      "notes": "Notes",
+      "received": "Reçue",
+      "none": "Non précisé"
     }
   }
 }

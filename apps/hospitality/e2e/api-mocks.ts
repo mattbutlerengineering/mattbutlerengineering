@@ -1209,6 +1209,33 @@ export async function mockApi(page: Page): Promise<SseMock> {
     );
   }
 
+  // Owner event-request inbox (#11811): the Events page, its detail view and the nav badge.
+  const mockEventRequest = {
+    id: "evr_e2e_1",
+    guestName: "Ada Lovelace",
+    guestEmail: "ada@example.com",
+    guestPhone: null,
+    partySize: 24,
+    requestedDate: "2026-06-20",
+    occasion: "Quarterly offsite",
+    budgetBand: "1k_to_2_5k",
+    notes: null,
+    status: "NEW",
+    createdAt: "2026-05-01T12:00:00.000Z",
+  };
+  await page.route("**/api/v1/event-requests/*", (route) => jsonOk(route, mockEventRequest));
+  await page.route("**/api/v1/event-requests?*", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [mockEventRequest],
+        meta: { page: 1, pageSize: 25, total: 1 },
+      }),
+    })
+  );
+  await page.route("**/api/v1/event-requests/new-count*", (route) => jsonOk(route, { count: 1 }));
+
   await page.route("**/api/v1/waitlist?*", (route) => jsonOk(route, waitingEntries()));
   await page.route("**/api/v1/waitlist", (route) => {
     let body: Record<string, unknown> = {};

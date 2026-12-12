@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from "vites
 import { buildApp } from "../app.js";
 import type { FastifyInstance } from "fastify";
 import type { DomainServices } from "../services/domain-services.js";
+import type { NotificationDispatcher } from "../notifications/index.js";
 
 const venueService = {
   list: vi.fn(),
@@ -14,6 +15,9 @@ const venueService = {
 const eventRequestService = {
   create: vi.fn(),
 } as unknown as DomainServices["eventRequestService"];
+const notificationPort = {
+  sendClosureEmail: vi.fn(),
+} as unknown as NotificationDispatcher;
 
 vi.mock("../services/database.js", async () => {
   const { createMockDatabaseService } = await import("@mbe/database/testing");
@@ -38,7 +42,7 @@ const mockVenue = {
   ianaTimezone: "America/Los_Angeles",
   currencyCode: "USD",
   operatingHours: null,
-  settings: { maxPartySize: 10 },
+  settings: { maxPartySize: 10, ownerNotificationEmail: "owner@example.com" },
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
@@ -59,7 +63,11 @@ describe("POST /public/v1/venues/:slug/event-requests", () => {
   const url = "/public/v1/venues/the-oak-table/event-requests";
 
   beforeAll(async () => {
-    app = await buildApp({ logger: false, services: { venueService, eventRequestService } });
+    app = await buildApp({
+      logger: false,
+      services: { venueService, eventRequestService },
+      notificationPort,
+    });
     await app.ready();
   });
 
@@ -75,6 +83,36 @@ describe("POST /public/v1/venues/:slug/event-requests", () => {
       request: { id: "evr-1", status: "NEW" },
       created: true,
     } as never);
+    vi.mocked(notificationPort.sendClosureEmail).mockResolvedValue(undefined);
+  });
+
+  it("emails the owner once for a new request", async () => {
+    await app.inject({ method: "POST", url, payload: validPayload });
+
+    expect(notificationPort.sendClosureEmail).toHaveBeenCalledTimes(1);
+    expect(notificationPort.sendClosureEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "owner@example.com" })
+    );
+  });
+
+  it("does not email again for a deduped double-submit", async () => {
+    vi.mocked(eventRequestService.create).mockResolvedValue({
+      request: { id: "evr-1", status: "NEW" },
+      created: false,
+    } as never);
+
+    const res = await app.inject({ method: "POST", url, payload: validPayload });
+
+    expect(res.statusCode).toBe(201);
+    expect(notificationPort.sendClosureEmail).not.toHaveBeenCalled();
+  });
+
+  it("still returns 201 when the notification fails", async () => {
+    vi.mocked(notificationPort.sendClosureEmail).mockRejectedValue(new Error("resend down"));
+
+    const res = await app.inject({ method: "POST", url, payload: validPayload });
+
+    expect(res.statusCode).toBe(201);
   });
 
   it("returns 201 and stores a NEW request scoped to the slug's venue", async () => {

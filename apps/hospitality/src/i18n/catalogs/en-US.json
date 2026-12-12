@@ -514,7 +514,8 @@
       "signOut": "Sign Out",
       "chat": "Chat",
       "menus": "Menus",
-      "availability": "Availability"
+      "availability": "Availability",
+      "events": "Events"
     }
   },
   "layout": {
@@ -5253,6 +5254,55 @@
           "step2": "The reservation can end as a no-show."
         }
       }
+    }
+  },
+  "events": {
+    "title": "Events",
+    "description": "Requests from parties larger than your booking maximum",
+    "loadFailed": "Couldn't load event requests.",
+    "filter": {
+      "label": "Status",
+      "all": "All"
+    },
+    "status": {
+      "NEW": "New",
+      "PROPOSED": "Proposed",
+      "ACCEPTED": "Accepted",
+      "DECLINED": "Declined",
+      "EXPIRED": "Expired"
+    },
+    "row": {
+      "partySize_one": "Party of {{count}}",
+      "partySize_other": "Party of {{count}}"
+    },
+    "empty": {
+      "heading": "No event requests yet",
+      "description": "An event request is a guest asking for a table for a party larger than your booking maximum. When one arrives it shows up here, and you are notified."
+    },
+    "pager": {
+      "label": "Pages",
+      "previous": "Previous page",
+      "next": "Next page",
+      "position": "Page {{page}} of {{total}}"
+    },
+    "nav": {
+      "new_one": "{{count}} new",
+      "new_other": "{{count}} new"
+    },
+    "detail": {
+      "back": "All event requests",
+      "loadFailed": "Couldn't load this event request.",
+      "notFound": "This event request wasn't found.",
+      "guest": "Guest",
+      "email": "Email",
+      "phone": "Phone",
+      "partySize": "Party size",
+      "date": "Requested date",
+      "occasion": "Occasion",
+      "budget": "Budget",
+      "notes": "Notes",
+      "received": "Received",
+      "none": "Not given"
     }
   }
 }

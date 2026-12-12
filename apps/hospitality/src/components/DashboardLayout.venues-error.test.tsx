@@ -46,6 +46,10 @@ vi.mock("../hooks/useSSESync.js", () => ({
 vi.mock("../hooks/useArrivalAlerts.js", () => ({ useArrivalAlerts: vi.fn() }));
 
 vi.mock("../hooks/useIsAdmin.js", () => ({ useIsAdmin: () => false }));
+vi.mock("../hooks/useIsManager.js", () => ({ useIsManager: () => false }));
+vi.mock("../hooks/useEventRequests.js", () => ({
+  useEventRequestNewCount: () => ({ data: undefined }),
+}));
 vi.mock("../hooks/useTables.js", () => ({ useTables: () => ({ data: undefined }) }));
 vi.mock("../hooks/useRefreshingChatStream.js", () => ({
   useRefreshingChatStream: () => vi.fn(),
