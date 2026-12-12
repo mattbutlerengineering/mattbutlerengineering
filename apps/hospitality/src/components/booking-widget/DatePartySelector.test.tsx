@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, within, cleanup } from "@testing-library/react";
 import { DatePartySelector } from "./DatePartySelector.js";
 import React from "react";
 
@@ -24,6 +24,14 @@ vi.mock("@mattbutlerengineering/rialto", async (importActual) => ({
   },
   Button: ({ children, ...props }: { children: React.ReactNode } & Record<string, unknown>) => (
     <button {...props}>{children}</button>
+  ),
+}));
+
+vi.mock("./EventRequestForm.js", () => ({
+  EventRequestForm: (props: { partySize: number; maxPartySize: number; date: string | null }) => (
+    <div data-testid="event-request-form">
+      {props.partySize}/{props.maxPartySize}/{props.date}
+    </div>
   ),
 }));
 
@@ -515,6 +523,37 @@ describe("DatePartySelector", () => {
       // 2026-12-13 is a Sunday past the feed's covered range: never confirmed
       // open or closed, so the weekly rule still protects it.
       expect(dayCell("2026-12-13").getAttribute("aria-disabled")).toBe("true");
+    });
+  });
+
+  describe("oversized party with a request path (The Big Table)", () => {
+    const api = { publicVenue: { requestEvent: vi.fn() } } as any;
+    const props = {
+      ...defaultProps,
+      selectedDate: "2026-12-20",
+      maxPartySize: 10,
+      phone: "+15550001111",
+      api,
+      venueSlug: "the-oak-table",
+    };
+
+    afterEach(() => cleanup());
+
+    it("shows the event request form instead of the call-us copy", () => {
+      render(<DatePartySelector {...props} partySize={24} />);
+      expect(screen.getByTestId("event-request-form").textContent).toBe("24/10/2026-12-20");
+      expect(screen.queryByText(/call us/i)).toBeNull();
+      expect(screen.queryByText(/contact the venue directly/i)).toBeNull();
+    });
+
+    it("does not show the form at or below the venue maximum", () => {
+      render(<DatePartySelector {...props} partySize={10} />);
+      expect(screen.queryByTestId("event-request-form")).toBeNull();
+    });
+
+    it("keeps the contact note when there is no request path (staff flows)", () => {
+      render(<DatePartySelector {...defaultProps} maxPartySize={10} partySize={24} />);
+      expect(screen.getByText(/contact the venue directly/i)).toBeDefined();
     });
   });
 });

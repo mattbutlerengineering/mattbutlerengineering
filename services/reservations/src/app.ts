@@ -32,6 +32,7 @@ import { publicHoldRoutes } from "./routes/public-holds.js";
 import { publicReservationRoutes } from "./routes/public-reservations.js";
 import { publicGuestRecognitionRoutes } from "./routes/public-guest-recognition.js";
 import { publicWaitlistRoutes } from "./routes/public-waitlist.js";
+import { publicEventRequestRoutes } from "./routes/public-event-requests.js";
 import { confirmAttendanceRoutes } from "./routes/confirm-attendance.js";
 import { manageReservationRoutes } from "./routes/manage-reservation.js";
 import { manageRebookRoutes } from "./routes/manage-rebook.js";
@@ -405,6 +406,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
     prefix: "/public/v1/venues",
   });
   await fastify.register(publicWaitlistRoutes, { prefix: "/public/v1/venues" });
+  await fastify.register(publicEventRequestRoutes, { prefix: "/public/v1/venues" });
   await fastify.register(confirmAttendanceRoutes);
   await fastify.register(manageReservationRoutes);
   await fastify.register(manageRebookRoutes);
