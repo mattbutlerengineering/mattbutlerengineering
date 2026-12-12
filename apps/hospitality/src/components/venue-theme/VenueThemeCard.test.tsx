@@ -8,8 +8,9 @@ import { VenueContext, type VenueContextValue } from "../../contexts/venue-conte
 import { VenueThemeCard } from "./VenueThemeCard.js";
 
 const update = vi.fn();
+const extractTheme = vi.fn();
 vi.mock("../../hooks/useApiClient.js", () => ({
-  useApiClient: () => ({ venues: { update } }),
+  useApiClient: () => ({ venues: { update, extractTheme } }),
 }));
 
 const readLogoPalette = vi.fn();
@@ -68,6 +69,14 @@ function pickLogo(container: HTMLElement, type = "image/png") {
 
 beforeEach(() => {
   update.mockReset().mockResolvedValue(venue);
+  extractTheme.mockReset().mockResolvedValue({
+    colors: [
+      { hex: "#7a1f3d", source: "css-variable" },
+      { hex: "#f2c94c", source: "frequent" },
+    ],
+    fonts: [],
+    logos: [],
+  });
   readLogoPalette.mockReset().mockResolvedValue({ ok: true, palette: ["#7a1f3d", "#1ec81e"] });
 });
 
@@ -180,5 +189,99 @@ describe("VenueThemeCard — palette from a logo", () => {
     pickLogo(container, "image/gif");
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
     expect(readLogoPalette).not.toHaveBeenCalled();
+  });
+});
+
+const urlInput = () => screen.getByLabelText("Your website");
+const findOut = () => screen.getByRole("button", { name: "Find brand colours" });
+
+async function extractFromSite() {
+  fireEvent.change(urlInput(), { target: { value: "https://example.com" } });
+  fireEvent.click(findOut());
+  await screen.findByRole("group", { name: "Colours from your website" });
+}
+
+describe("VenueThemeCard — match my website", () => {
+  it("shows candidates; picking one previews it and saves as extracted", async () => {
+    setup();
+    await extractFromSite();
+    expect(extractTheme).toHaveBeenCalledWith("v1", "https://example.com");
+    fireEvent.click(screen.getByRole("button", { name: "Use #7a1f3d" }));
+    expect(accent()).toHaveValue("#7a1f3d");
+    fireEvent.click(save());
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update).toHaveBeenCalledWith("v1", {
+      settings: {
+        maxPartySize: 8,
+        theme: expect.objectContaining({ accent: "#7a1f3d", source: "extracted" }),
+      },
+    });
+  });
+
+  it("a failed extract says so and leaves the manual path saving", async () => {
+    extractTheme.mockRejectedValue(new Error("boom"));
+    setup();
+    fireEvent.change(urlInput(), { target: { value: "https://example.com" } });
+    fireEvent.click(findOut());
+    expect(await screen.findByText(/couldn.t read that website/i)).toBeInTheDocument();
+    fireEvent.change(accent(), { target: { value: "#7a1f3d" } });
+    fireEvent.change(hover(), { target: { value: "#8c2a4a" } });
+    fireEvent.click(save());
+    await waitFor(() => expect(update).toHaveBeenCalled());
+  });
+
+  it("no candidates shows a thin-result message", async () => {
+    extractTheme.mockResolvedValue({ colors: [], fonts: [], logos: [] });
+    setup();
+    fireEvent.change(urlInput(), { target: { value: "https://example.com" } });
+    fireEvent.click(findOut());
+    expect(await screen.findByText(/no brand colours/i)).toBeInTheDocument();
+  });
+
+  it("a rate-limited extract asks to retry later", async () => {
+    extractTheme.mockRejectedValue({
+      category: "rateLimited",
+      name: "ApiClientError",
+      message: "429",
+      problemDetails: { status: 429 },
+    });
+    setup();
+    fireEvent.change(urlInput(), { target: { value: "https://example.com" } });
+    fireEvent.click(findOut());
+    expect(await screen.findByText(/try again in a minute/i)).toBeInTheDocument();
+  });
+
+  it("a failing-contrast candidate is flagged and an adjusted shade offered", async () => {
+    extractTheme.mockResolvedValue({
+      colors: [{ hex: "#808080", source: "frequent" }],
+      fonts: [],
+      logos: [],
+    });
+    setup();
+    await extractFromSite();
+    fireEvent.click(screen.getByRole("button", { name: "Use #808080" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/contrast/i);
+    expect(save()).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /Use a readable shade/ }));
+    expect(save()).toBeEnabled();
+    expect(accent()).not.toHaveValue("#808080");
+  });
+
+  it("ignores a stale response after the URL was edited", async () => {
+    let resolveFirst: (v: unknown) => void = () => {};
+    extractTheme.mockReturnValueOnce(new Promise((r) => (resolveFirst = r)));
+    setup();
+    fireEvent.change(urlInput(), { target: { value: "https://old.example" } });
+    fireEvent.click(findOut());
+    fireEvent.change(urlInput(), { target: { value: "https://new.example" } });
+    resolveFirst({ colors: [{ hex: "#7a1f3d", source: "frequent" }], fonts: [], logos: [] });
+    await waitFor(() => expect(findOut()).toBeEnabled());
+    expect(screen.queryByRole("group", { name: "Colours from your website" })).toBeNull();
+  });
+
+  it("has no axe violations with candidates showing", async () => {
+    const { container } = setup();
+    await extractFromSite();
+    expect((await axe(container, AXE)).violations).toEqual([]);
   });
 });
