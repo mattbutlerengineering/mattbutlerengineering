@@ -1679,6 +1679,36 @@
       "findTimes": "Buscar horarios disponibles",
       "dateHint": "Elige una fecha a partir de hoy para ver los horarios disponibles."
     },
+    "eventRequest": {
+      "heading": "¿Planeas algo más grande?",
+      "intro": "Un grupo de más de {{max}} personas necesita una mesa a la medida. Cuéntanos y el restaurante te responderá con una propuesta.",
+      "name": "Tu nombre",
+      "email": "Correo electrónico",
+      "phone": "Teléfono (opcional)",
+      "date": "Fecha",
+      "occasion": "Ocasión (opcional)",
+      "occasionPlaceholder": "Cumpleaños, cena de ensayo…",
+      "budget": "Presupuesto (opcional)",
+      "budgetPlaceholder": "Elige un rango",
+      "budgetBands": {
+        "under_1k": "Menos de 1,000",
+        "1k_to_2_5k": "De 1,000 a 2,500",
+        "2_5k_to_5k": "De 2,500 a 5,000",
+        "over_5k": "Más de 5,000"
+      },
+      "notes": "¿Algo más? (opcional)",
+      "partySize": "Grupo de {{count}}",
+      "submit": "Enviar solicitud",
+      "submitting": "Enviando…",
+      "nameRequired": "Escribe tu nombre para que el restaurante sepa a quién responder.",
+      "emailRequired": "Escribe tu correo para que el restaurante pueda responderte.",
+      "emailInvalid": "Escribe una dirección de correo completa, como nombre@ejemplo.com.",
+      "dateRequired": "Elige la fecha que tienes en mente.",
+      "rateLimited": "Demasiadas solicitudes en este momento. Espera un minuto y vuelve a enviarla.",
+      "failed": "No se envió tu solicitud. Revisa los datos e inténtalo de nuevo.",
+      "successHeading": "Solicitud enviada",
+      "successBody": "El restaurante responderá a {{email}} con una propuesta."
+    },
     "timeSlot": {
       "loading": "Un momento",
       "changeSearch": "← Cambiar fecha o número de personas",

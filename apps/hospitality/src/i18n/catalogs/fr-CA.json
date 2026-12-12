@@ -1679,6 +1679,36 @@
       "findTimes": "Voir les heures disponibles",
       "dateHint": "Choisissez une date à partir d’aujourd’hui pour voir les heures disponibles."
     },
+    "eventRequest": {
+      "heading": "Un grand événement en vue?",
+      "intro": "Un groupe de plus de {{max}} personnes demande une table sur mesure. Décrivez-nous votre projet et l’établissement vous répondra avec une proposition.",
+      "name": "Votre nom",
+      "email": "Courriel",
+      "phone": "Téléphone (facultatif)",
+      "date": "Date",
+      "occasion": "Occasion (facultatif)",
+      "occasionPlaceholder": "Anniversaire, souper de répétition…",
+      "budget": "Budget (facultatif)",
+      "budgetPlaceholder": "Choisir une fourchette",
+      "budgetBands": {
+        "under_1k": "Moins de 1 000",
+        "1k_to_2_5k": "1 000 à 2 500",
+        "2_5k_to_5k": "2 500 à 5 000",
+        "over_5k": "Plus de 5 000"
+      },
+      "notes": "Autre chose? (facultatif)",
+      "partySize": "Groupe de {{count}}",
+      "submit": "Envoyer la demande",
+      "submitting": "Envoi en cours…",
+      "nameRequired": "Entrez votre nom pour que l’établissement sache à qui répondre.",
+      "emailRequired": "Entrez votre courriel pour que l’établissement puisse vous répondre.",
+      "emailInvalid": "Entrez une adresse courriel complète, comme nom@exemple.com.",
+      "dateRequired": "Choisissez la date que vous avez en tête.",
+      "rateLimited": "Trop de demandes en ce moment. Patientez une minute, puis renvoyez-la.",
+      "failed": "Votre demande n’a pas été envoyée. Vérifiez les renseignements et réessayez.",
+      "successHeading": "Demande envoyée",
+      "successBody": "L’établissement répondra à {{email}} avec une proposition."
+    },
     "timeSlot": {
       "loading": "Un instant",
       "changeSearch": "← Changer la date ou le nombre de personnes",

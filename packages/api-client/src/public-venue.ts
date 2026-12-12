@@ -7,12 +7,14 @@ import type {
   DepositPaymentIntent,
   PublicMemberStatus,
 } from "@mbe/types";
+import type { EventRequestBody, EventRequestResult } from "@mbe/types/schemas";
 import {
   GuestRecognitionSchema,
   WaitlistJoinResultSchema,
   WaitlistEstimateSchema,
   DepositPaymentIntentSchema,
   PublicMemberStatusSchema,
+  EventRequestResultSchema,
 } from "@mbe/types";
 import { z } from "zod";
 import type { ApiClient } from "./client.js";
@@ -56,6 +58,17 @@ export class PublicVenueClient {
       `/public/v1/venues/${slug}/waitlist`,
       data,
       WaitlistJoinResultSchema
+    );
+  }
+
+  /**
+   * Request an event for a party larger than the venue maximum (The Big Table, #11562).
+   */
+  async requestEvent(slug: string, data: EventRequestBody): Promise<EventRequestResult> {
+    return this.client.postOne<EventRequestResult>(
+      `/public/v1/venues/${slug}/event-requests`,
+      data,
+      EventRequestResultSchema
     );
   }
 

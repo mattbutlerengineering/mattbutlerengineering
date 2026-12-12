@@ -1,0 +1,176 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { ApiClientError } from "@mbe/api-client";
+import { EventRequestForm } from "./EventRequestForm.js";
+import enUS from "../../i18n/catalogs/en-US.json";
+
+vi.mock("@mattbutlerengineering/rialto", () => ({
+  Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
+  Input: ({ label, error, hint, ref, ...props }: any) => (
+    <div>
+      <label>
+        {label}
+        <input ref={ref} aria-invalid={Boolean(error)} {...props} />
+      </label>
+      {hint && <span data-testid={error ? "field-error" : "field-hint"}>{hint}</span>}
+    </div>
+  ),
+  TextArea: ({ label, ...props }: any) => (
+    <label>
+      {label}
+      <textarea {...props} />
+    </label>
+  ),
+  Select: ({ label, options, value, onChange }: any) => (
+    <label>
+      {label}
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="" />
+        {options.map((o: any) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  ),
+  Alert: ({ children }: any) => <div role="alert">{children}</div>,
+  Heading: ({ children }: any) => <h3>{children}</h3>,
+  Text: ({ children }: any) => <p>{children}</p>,
+}));
+
+const copy = enUS.bookingWidget.eventRequest;
+const requestEvent = vi.fn();
+const api = { publicVenue: { requestEvent } } as any;
+
+function renderForm(props: Partial<React.ComponentProps<typeof EventRequestForm>> = {}) {
+  return render(
+    <EventRequestForm
+      api={api}
+      venueSlug="the-oak-table"
+      partySize={24}
+      maxPartySize={10}
+      date="2027-03-14"
+      {...props}
+    />
+  );
+}
+
+function fill(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function apiError(status: number, extra: Record<string, unknown> = {}) {
+  return new ApiClientError({
+    type: "about:blank",
+    title: "Error",
+    status,
+    detail: "nope",
+    ...extra,
+  });
+}
+
+describe("EventRequestForm", () => {
+  beforeEach(() => {
+    requestEvent.mockReset();
+  });
+
+  it("names the venue maximum and the party size", () => {
+    renderForm();
+    expect(screen.getByText(copy.intro.replace("{{max}}", "10"))).toBeDefined();
+    expect(screen.getByText("Party of 24")).toBeDefined();
+  });
+
+  it("submits the request and announces success in a live region", async () => {
+    requestEvent.mockResolvedValue({ id: "evr-1", status: "NEW" });
+    renderForm();
+    fill(copy.name, " Ada Lovelace ");
+    fill(copy.email, "ada@example.com");
+    fill(copy.occasion, "Birthday");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    await waitFor(() => expect(requestEvent).toHaveBeenCalledTimes(1));
+    expect(requestEvent).toHaveBeenCalledWith("the-oak-table", {
+      guestName: "Ada Lovelace",
+      guestEmail: "ada@example.com",
+      partySize: 24,
+      requestedDate: "2027-03-14",
+      occasion: "Birthday",
+    });
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toContain(copy.successHeading);
+    expect(status.textContent).toContain("ada@example.com");
+    expect(screen.queryByRole("button", { name: copy.submit })).toBeNull();
+  });
+
+  it("shows field errors inline and sends nothing for a missing name and email", () => {
+    renderForm();
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    const errors = screen.getAllByTestId("field-error").map((e) => e.textContent);
+    expect(errors).toContain(copy.nameRequired);
+    expect(errors).toContain(copy.emailRequired);
+    expect(requestEvent).not.toHaveBeenCalled();
+  });
+
+  it("flags an invalid email inline", () => {
+    renderForm();
+    fill(copy.name, "Ada");
+    fill(copy.email, "not-an-email");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    expect(screen.getByTestId("field-error").textContent).toBe(copy.emailInvalid);
+    expect(requestEvent).not.toHaveBeenCalled();
+  });
+
+  it("shows a server field error inline on a 422", async () => {
+    requestEvent.mockRejectedValue(apiError(422, { errors: { guestEmail: "Invalid email" } }));
+    renderForm();
+    fill(copy.name, "Ada");
+    fill(copy.email, "ada@example.com");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("field-error").textContent).toBe(copy.emailInvalid)
+    );
+    expect(screen.getByRole("button", { name: copy.submit })).toBeDefined();
+  });
+
+  it("asks the guest to retry after a 429, keeping the form", async () => {
+    requestEvent.mockRejectedValue(apiError(429));
+    renderForm();
+    fill(copy.name, "Ada");
+    fill(copy.email, "ada@example.com");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(copy.rateLimited);
+    expect((screen.getByLabelText(copy.name) as HTMLInputElement).value).toBe("Ada");
+  });
+
+  it("announces any other failure as an alert", async () => {
+    requestEvent.mockRejectedValue(apiError(500));
+    renderForm();
+    fill(copy.name, "Ada");
+    fill(copy.email, "ada@example.com");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(copy.failed);
+  });
+
+  it("disables submit while sending so a double click sends once", async () => {
+    let resolve!: (v: unknown) => void;
+    requestEvent.mockReturnValue(new Promise((r) => (resolve = r)));
+    renderForm();
+    fill(copy.name, "Ada");
+    fill(copy.email, "ada@example.com");
+    const submit = screen.getByRole("button", { name: copy.submit });
+    fireEvent.click(submit);
+    fireEvent.click(screen.getByRole("button", { name: copy.submitting }));
+
+    expect(requestEvent).toHaveBeenCalledTimes(1);
+    resolve({ id: "evr-1", status: "NEW" });
+    await screen.findByRole("status");
+  });
+});
