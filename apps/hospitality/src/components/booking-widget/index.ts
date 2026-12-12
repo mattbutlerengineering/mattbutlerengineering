@@ -23,3 +23,4 @@ export {
   useWidgetLocaleRuntime,
   type WidgetLocaleScopeProps,
 } from "./WidgetLocaleScope.js";
+export { VenueThemeScope, type VenueThemeScopeProps } from "./VenueThemeScope.js";
