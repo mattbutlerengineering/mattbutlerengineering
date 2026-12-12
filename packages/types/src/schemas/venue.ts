@@ -112,6 +112,17 @@ export const VenueThemeSchema = z.object({
 
 export type VenueTheme = z.infer<typeof VenueThemeSchema>;
 
+/**
+ * Projects a stored `settings.theme` onto what an unauthenticated caller may
+ * see. `VenueThemeSchema` is the allow-list (undeclared keys are stripped) and
+ * the projection fails closed: an absent, non-object or invalid stored theme
+ * yields `undefined`, so the guest page renders stock instead of erroring.
+ */
+export function toPublicVenueTheme(stored: unknown): VenueTheme | undefined {
+  const parsed = VenueThemeSchema.safeParse(stored);
+  return parsed.success ? parsed.data : undefined;
+}
+
 export const VenueGroupSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -196,6 +207,8 @@ export const PublicVenueConfigSchema = z.object({
    * service that predates it — the service always sends it, possibly `{}`.
    */
   profile: VenueProfileSchema.optional(),
+  /** Venue palette from `settings.theme`, through `toPublicVenueTheme`. Absent means stock rialto. */
+  theme: VenueThemeSchema.optional(),
 });
 
 export const DepositPaymentIntentSchema = z.object({

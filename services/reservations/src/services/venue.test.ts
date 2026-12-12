@@ -740,6 +740,42 @@ describe("venueService", () => {
       expect(result).not.toHaveProperty("venueGroupId");
     });
 
+    describe("settings.theme", () => {
+      const THEME = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" };
+
+      it("exposes a valid saved theme and no other settings keys", async () => {
+        vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+          makePrismaVenue({ settings: { theme: THEME, autoDepositAfterNoShows: 2 } }) as never
+        );
+
+        const result = await venueService.getPublicConfigBySlug("test-venue");
+
+        expect(result?.theme).toEqual(THEME);
+        expect(result?.settings).not.toHaveProperty("autoDepositAfterNoShows");
+      });
+
+      it("omits an invalid stored theme instead of failing", async () => {
+        vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+          makePrismaVenue({ settings: { theme: { ...THEME, accent: "red" } } }) as never
+        );
+
+        const result = await venueService.getPublicConfigBySlug("test-venue");
+
+        expect(result).not.toBeNull();
+        expect(result?.theme).toBeUndefined();
+      });
+
+      it("omits the theme when settings are null", async () => {
+        vi.mocked(prisma.venue.findFirst).mockResolvedValueOnce(
+          makePrismaVenue({ settings: null }) as never
+        );
+
+        const result = await venueService.getPublicConfigBySlug("test-venue");
+
+        expect(result?.theme).toBeUndefined();
+      });
+    });
+
     // #7250: `settings` is free-form JSON, so the profile must be projected
     // through the allow-list rather than spread. These pin the projection
     // itself; `routes/public-venues.test.ts` pins the route's serializer.

@@ -17,6 +17,7 @@ import {
   TableSchema,
   VenueTeamSchema,
   toPublicVenueProfile,
+  toPublicVenueTheme,
 } from "@mbe/types/schemas";
 import { localDay, onLocalDay } from "./local-day.js";
 import { createProblemDetails } from "@mbe/types";
@@ -188,6 +189,7 @@ export function buildPublicVenueConfigFixture(): PublicVenueConfig {
     // config carries it as a top-level, allow-listed field (#7250), exactly
     // as `venueService.getPublicConfigBySlug` projects it.
     profile: toPublicVenueProfile(venues.data[0].settings?.profile),
+    theme: toPublicVenueTheme(venues.data[0].settings?.theme),
     deposit: {
       enabled: false,
       depositType: null,
@@ -214,6 +216,7 @@ export function buildDepositEnabledPublicVenueConfigFixture(): PublicVenueConfig
   return PublicVenueConfigSchema.parse({
     ...venues.data[0],
     profile: toPublicVenueProfile(venues.data[0].settings?.profile),
+    theme: toPublicVenueTheme(venues.data[0].settings?.theme),
     deposit: {
       enabled: true,
       depositType: "flat",
