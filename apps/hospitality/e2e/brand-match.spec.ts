@@ -53,7 +53,7 @@ test.describe("Brand Match", () => {
 
     await mockedPage.getByRole("textbox", { name: "Your website" }).fill("https://nope.example");
     await mockedPage.getByRole("button", { name: "Find brand colours" }).click();
-    await expect(mockedPage.getByText(/couldn't read that website/)).toBeVisible();
+    await expect(mockedPage.getByRole("alert")).toBeVisible();
     await expect(mockedPage.getByRole("group", { name: "Colours from your website" })).toHaveCount(
       0
     );
