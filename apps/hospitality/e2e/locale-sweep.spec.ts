@@ -107,6 +107,7 @@ const SAME_AS_EN_US: Record<Locale, ReadonlySet<string>> = {
     "bookingWidget.confirmation.date",
     "bookingWidget.confirmation.table",
     "bookingWidget.dateParty.date",
+    "bookingWidget.eventRequest.date",
     "manageReservation.date",
   ]),
 };
