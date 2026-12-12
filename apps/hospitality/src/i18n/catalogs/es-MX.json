@@ -1697,7 +1697,10 @@
         "over_5k": "Más de 5,000"
       },
       "notes": "¿Algo más? (opcional)",
-      "partySize": "Grupo de {{count}}",
+      "partySize": "Número de personas",
+      "partySizeInvalid": "Escribe un número entero de personas entre {{min}} y {{max}}.",
+      "phoneInvalid": "Revisa el número de teléfono e inténtalo de nuevo.",
+      "notesInvalid": "Las notas son demasiado largas. Acórtalas e inténtalo de nuevo.",
       "submit": "Enviar solicitud",
       "submitting": "Enviando…",
       "nameRequired": "Escribe tu nombre para que el restaurante sepa a quién responder.",

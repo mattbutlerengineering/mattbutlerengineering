@@ -26,15 +26,21 @@ export interface EventRequestFormProps {
   date: string | null;
 }
 
-type FieldKey = "name" | "email" | "date";
+type FieldKey = "name" | "email" | "date" | "partySize" | "phone" | "notes";
 type FieldErrors = Partial<Record<FieldKey, string>>;
 type Phase = "editing" | "sending" | "sent";
+
+/** Mirrors `EventRequestBodySchema.partySize` max in @mbe/types. */
+const MAX_EVENT_PARTY_SIZE = 10_000;
 
 /** Server body field name to the form field it belongs under. */
 const SERVER_FIELD: Readonly<Record<string, FieldKey>> = {
   guestName: "name",
   guestEmail: "email",
   requestedDate: "date",
+  partySize: "partySize",
+  guestPhone: "phone",
+  notes: "notes",
 };
 
 function serverFieldNames(error: unknown): string[] {
@@ -53,6 +59,7 @@ export function EventRequestForm({
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [partySizeInput, setPartySizeInput] = useState(String(partySize));
   const [phone, setPhone] = useState("");
   const [dateInput, setDateInput] = useState<string | null>(null);
   const [occasion, setOccasion] = useState("");
@@ -65,12 +72,25 @@ export function EventRequestForm({
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
+  const partySizeRef = useRef<HTMLInputElement>(null);
 
   const requestedDate = dateInput ?? date ?? "";
+  const minPartySize = maxPartySize + 1;
+  const enteredPartySize = /^\d+$/.test(partySizeInput.trim()) ? Number(partySizeInput) : NaN;
 
   const validate = useCallback((): FieldErrors => {
     const trimmedEmail = email.trim();
+    const partySizeOk =
+      enteredPartySize >= minPartySize && enteredPartySize <= MAX_EVENT_PARTY_SIZE;
     return {
+      ...(partySizeOk
+        ? {}
+        : {
+            partySize: t("bookingWidget.eventRequest.partySizeInvalid", {
+              min: minPartySize,
+              max: MAX_EVENT_PARTY_SIZE,
+            }),
+          }),
       ...(name.trim() === "" ? { name: t("bookingWidget.eventRequest.nameRequired") } : {}),
       ...(trimmedEmail === ""
         ? { email: t("bookingWidget.eventRequest.emailRequired") }
@@ -79,7 +99,7 @@ export function EventRequestForm({
           : {}),
       ...(requestedDate === "" ? { date: t("bookingWidget.eventRequest.dateRequired") } : {}),
     };
-  }, [name, email, requestedDate, t]);
+  }, [name, email, requestedDate, enteredPartySize, minPartySize, t]);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -90,12 +110,13 @@ export function EventRequestForm({
       setSubmitError(null);
       if (errors.name) return nameRef.current?.focus();
       if (errors.email) return emailRef.current?.focus();
+      if (errors.partySize) return partySizeRef.current?.focus();
       if (errors.date) return dateRef.current?.focus();
 
       const body: EventRequestBody = {
         guestName: name.trim(),
         guestEmail: email.trim(),
-        partySize,
+        partySize: enteredPartySize,
         requestedDate,
         ...(phone.trim() ? { guestPhone: phone.trim() } : {}),
         ...(occasion.trim() ? { occasion: occasion.trim() } : {}),
@@ -122,6 +143,14 @@ export function EventRequestForm({
           if (key === "name") serverErrors.name = t("bookingWidget.eventRequest.nameRequired");
           if (key === "email") serverErrors.email = t("bookingWidget.eventRequest.emailInvalid");
           if (key === "date") serverErrors.date = t("bookingWidget.eventRequest.dateRequired");
+          if (key === "partySize") {
+            serverErrors.partySize = t("bookingWidget.eventRequest.partySizeInvalid", {
+              min: minPartySize,
+              max: MAX_EVENT_PARTY_SIZE,
+            });
+          }
+          if (key === "phone") serverErrors.phone = t("bookingWidget.eventRequest.phoneInvalid");
+          if (key === "notes") serverErrors.notes = t("bookingWidget.eventRequest.notesInvalid");
         }
         setFieldErrors(serverErrors);
         if (Object.keys(serverErrors).length === 0) {
@@ -134,7 +163,8 @@ export function EventRequestForm({
       validate,
       name,
       email,
-      partySize,
+      enteredPartySize,
+      minPartySize,
       requestedDate,
       phone,
       occasion,
@@ -173,9 +203,6 @@ export function EventRequestForm({
           <Text className={styles.intro}>
             {t("bookingWidget.eventRequest.intro", { max: maxPartySize })}
           </Text>
-          <Text className={styles.partySize}>
-            {t("bookingWidget.eventRequest.partySize", { count: partySize })}
-          </Text>
 
           {submitError && <Alert variant="error">{submitError}</Alert>}
 
@@ -202,8 +229,23 @@ export function EventRequestForm({
               autoComplete="email"
             />
             <Input
+              ref={partySizeRef}
+              label={t("bookingWidget.eventRequest.partySize")}
+              required
+              type="number"
+              inputMode="numeric"
+              min={minPartySize}
+              max={MAX_EVENT_PARTY_SIZE}
+              error={Boolean(fieldErrors.partySize)}
+              hint={fieldErrors.partySize}
+              value={partySizeInput}
+              onChange={(e) => setPartySizeInput(e.target.value)}
+            />
+            <Input
               label={t("bookingWidget.eventRequest.phone")}
               type="tel"
+              error={Boolean(fieldErrors.phone)}
+              hint={fieldErrors.phone}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               autoComplete="tel"
@@ -234,6 +276,8 @@ export function EventRequestForm({
             <TextArea
               label={t("bookingWidget.eventRequest.notes")}
               rows={3}
+              error={Boolean(fieldErrors.notes)}
+              hint={fieldErrors.notes}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />

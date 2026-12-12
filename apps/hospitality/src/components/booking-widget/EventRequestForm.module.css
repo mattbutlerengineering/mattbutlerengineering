@@ -21,12 +21,6 @@
   color: var(--rialto-text-secondary);
 }
 
-.partySize {
-  font-size: var(--rialto-text-sm);
-  font-weight: var(--rialto-weight-medium);
-  color: var(--rialto-text-primary);
-}
-
 .status:empty {
   display: none;
 }

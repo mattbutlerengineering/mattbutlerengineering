@@ -16,11 +16,14 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       {hint && <span data-testid={error ? "field-error" : "field-hint"}>{hint}</span>}
     </div>
   ),
-  TextArea: ({ label, ...props }: any) => (
-    <label>
-      {label}
-      <textarea {...props} />
-    </label>
+  TextArea: ({ label, error, hint, ...props }: any) => (
+    <div>
+      <label>
+        {label}
+        <textarea aria-invalid={Boolean(error)} {...props} />
+      </label>
+      {hint && <span data-testid={error ? "field-error" : "field-hint"}>{hint}</span>}
+    </div>
   ),
   Select: ({ label, options, value, onChange }: any) => (
     <label>
@@ -79,7 +82,50 @@ describe("EventRequestForm", () => {
   it("names the venue maximum and the party size", () => {
     renderForm();
     expect(screen.getByText(copy.intro.replace("{{max}}", "10"))).toBeDefined();
-    expect(screen.getByText("Party of 24")).toBeDefined();
+    expect((screen.getByLabelText(copy.partySize) as HTMLInputElement).value).toBe("24");
+  });
+
+  it("sends the party size the guest entered, not the overflow default", async () => {
+    requestEvent.mockResolvedValue({ id: "evr-1", status: "NEW" });
+    renderForm({ partySize: 11 });
+    fill(copy.name, "Ada");
+    fill(copy.email, "ada@example.com");
+    fill(copy.partySize, "40");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    await waitFor(() => expect(requestEvent).toHaveBeenCalledTimes(1));
+    expect(requestEvent.mock.calls[0]![1].partySize).toBe(40);
+  });
+
+  it.each(["10", "0", "", "abc", "10001", "12.5"])(
+    "shows an inline error and sends nothing for party size %j",
+    (value) => {
+      renderForm();
+      fill(copy.name, "Ada");
+      fill(copy.email, "ada@example.com");
+      fill(copy.partySize, value);
+      fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+      expect(screen.getByTestId("field-error").textContent).toBe(
+        copy.partySizeInvalid.replace("{{min}}", "11").replace("{{max}}", "10000")
+      );
+      expect(requestEvent).not.toHaveBeenCalled();
+    }
+  );
+
+  it("shows server phone and notes errors inline on a 422", async () => {
+    requestEvent.mockRejectedValue(
+      apiError(422, { errors: { guestPhone: "too long", notes: "too long" } })
+    );
+    renderForm();
+    fill(copy.name, "Ada");
+    fill(copy.email, "ada@example.com");
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+
+    await waitFor(() => expect(screen.getAllByTestId("field-error")).toHaveLength(2));
+    const errors = screen.getAllByTestId("field-error").map((e) => e.textContent);
+    expect(errors).toContain(copy.phoneInvalid);
+    expect(errors).toContain(copy.notesInvalid);
   });
 
   it("submits the request and announces success in a live region", async () => {

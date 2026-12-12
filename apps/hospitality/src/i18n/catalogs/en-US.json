@@ -1654,7 +1654,10 @@
         "over_5k": "Over 5,000"
       },
       "notes": "Anything else? (optional)",
-      "partySize": "Party of {{count}}",
+      "partySize": "Number of guests",
+      "partySizeInvalid": "Enter a whole number of guests from {{min}} to {{max}}.",
+      "phoneInvalid": "Check the phone number and try again.",
+      "notesInvalid": "Those notes are too long. Shorten them and try again.",
       "submit": "Send request",
       "submitting": "Sending…",
       "nameRequired": "Enter your name so the venue knows who to reply to.",
