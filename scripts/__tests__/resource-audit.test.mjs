@@ -1,5 +1,10 @@
 import { describe, test, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
+  filterLivePreviewWorkers,
+  PREVIEW_GRACE_HOURS,
   isAllowlisted,
   findOrphanedWorkers,
   findOrphanedDoApps,
@@ -11,6 +16,8 @@ import {
   refreshReopenedIssue,
   extractZoneId,
 } from "../resource-audit.mjs";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 describe("isAllowlisted", () => {
   test("matches a string entry by exact name", () => {
@@ -111,6 +118,114 @@ describe("findOrphanedDnsRecords", () => {
     const live = [{ id: "1", name: "staging.example.com", type: "A", content: "1.2.3.4" }];
     const withAllowlist = { dns_records: [{ name: "staging", type: "A" }] };
     expect(findOrphanedDnsRecords(live, known, withAllowlist, domain)).toEqual([]);
+  });
+});
+
+describe("findOrphanedDnsRecords: content_prefix allowlist rule (#4670)", () => {
+  const domain = "example.com";
+  const allowlist = {
+    dns_records: [
+      {
+        name: "@",
+        type: "TXT",
+        content_prefix: "google-site-verification=abc123",
+        reason: "Search Console ownership",
+      },
+    ],
+  };
+  const txt = (id, content) => ({ id, name: "example.com", type: "TXT", content });
+
+  test("a listed google-site-verification record is not reported (quoted, as CF returns it)", () => {
+    const live = [txt("1", '"google-site-verification=abc123"')];
+    expect(findOrphanedDnsRecords(live, [], allowlist, domain)).toEqual([]);
+  });
+
+  test("a listed record is not reported when CF returns it unquoted", () => {
+    const live = [txt("1", "google-site-verification=abc123")];
+    expect(findOrphanedDnsRecords(live, [], allowlist, domain)).toEqual([]);
+  });
+
+  test("an unlisted TXT record at the same name is still reported", () => {
+    const live = [
+      txt("1", '"google-site-verification=abc123"'),
+      txt("2", '"google-site-verification=other"'),
+      txt("3", '"v=spf1 include:example.net ~all"'),
+    ];
+    expect(findOrphanedDnsRecords(live, [], allowlist, domain).map((r) => r.id)).toEqual([
+      "2",
+      "3",
+    ]);
+  });
+
+  test("a content_prefix entry never matches a record with no content", () => {
+    const live = [{ id: "1", name: "example.com", type: "TXT" }];
+    expect(findOrphanedDnsRecords(live, [], allowlist, domain)).toEqual(live);
+  });
+});
+
+describe("shipped allowlist keeps the three Search Console TXT records (#4670)", () => {
+  const allowlist = JSON.parse(
+    readFileSync(resolve(__dirname, "../../infrastructure/resource-allowlist.json"), "utf-8")
+  );
+  const listed = [
+    "google-site-verification=Bt5eYOAykUoNGjjC0nw4U7wqEVBOtp8HEHK31hakgIs",
+    "google-site-verification=odAkQH3VUU0JwbHrZ8dvh7z2m90NaXpewhDiXTFHeSk",
+    "google-site-verification=voHsKalbUsOplXRz1fjME5Dpw8sdFKnMK4ju_IG3aho",
+  ];
+  const root = (content) => ({
+    id: "x",
+    name: "mattbutlerengineering.com",
+    type: "TXT",
+    content,
+  });
+
+  test.each(listed)("%s is allowlisted", (value) => {
+    expect(
+      findOrphanedDnsRecords([root(`"${value}"`)], [], allowlist, "mattbutlerengineering.com")
+    ).toEqual([]);
+  });
+
+  test("a different root TXT record is still reported", () => {
+    const stray = root('"google-site-verification=notOurs"');
+    expect(findOrphanedDnsRecords([stray], [], allowlist, "mattbutlerengineering.com")).toEqual([
+      stray,
+    ]);
+  });
+});
+
+describe("filterLivePreviewWorkers (#4670)", () => {
+  const now = Date.parse("2026-12-12T19:00:00Z");
+  const hoursAgo = (h) => new Date(now - h * 3_600_000).toISOString();
+
+  test("a preview of an open PR is not an orphan", () => {
+    const prInfo = new Map([[11789, { state: "OPEN" }]]);
+    expect(filterLivePreviewWorkers(["mbe-preview-11789-marketing"], prInfo, now)).toEqual([]);
+  });
+
+  test("a preview of a PR closed inside the grace window is not an orphan yet", () => {
+    const prInfo = new Map([[11833, { state: "MERGED", closedAt: hoursAgo(2) }]]);
+    expect(filterLivePreviewWorkers(["mbe-preview-11833-hospitality"], prInfo, now)).toEqual([]);
+  });
+
+  test("a preview of a PR closed past the grace window is still an orphan", () => {
+    const prInfo = new Map([
+      [11833, { state: "MERGED", closedAt: hoursAgo(PREVIEW_GRACE_HOURS + 1) }],
+    ]);
+    expect(filterLivePreviewWorkers(["mbe-preview-11833-hospitality"], prInfo, now)).toEqual([
+      "mbe-preview-11833-hospitality",
+    ]);
+  });
+
+  test("fails closed: unknown PR state or unparsable closedAt stays an orphan", () => {
+    const prInfo = new Map([[2, { state: "CLOSED", closedAt: "garbage" }]]);
+    const names = ["mbe-preview-1-marketing", "mbe-preview-2-marketing"];
+    expect(filterLivePreviewWorkers(names, prInfo, now)).toEqual(names);
+  });
+
+  test("non-preview workers pass through untouched", () => {
+    expect(filterLivePreviewWorkers(["mystery-worker"], new Map(), now)).toEqual([
+      "mystery-worker",
+    ]);
   });
 });
 

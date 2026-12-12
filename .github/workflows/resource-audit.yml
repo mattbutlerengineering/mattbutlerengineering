@@ -9,6 +9,8 @@ on:
 permissions:
   contents: read
   issues: write
+  # `gh pr view` — the audit skips previews of open or just-closed PRs (#4670).
+  pull-requests: read
 
 jobs:
   audit:
