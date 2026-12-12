@@ -22,6 +22,7 @@ import { lostDemandService } from "./lost-demand.js";
 import { accessTokenService } from "./access-token.js";
 import { accessTokenAuditService } from "./access-token-audit.js";
 import { eventRequestService } from "./event-request.js";
+import { eventProposalService } from "./eventProposal.js";
 
 /**
  * The reservations domain-service seam (issue #3357).
@@ -74,6 +75,7 @@ export interface DomainServices {
   accessTokenService: typeof accessTokenService;
   accessTokenAuditService: typeof accessTokenAuditService;
   eventRequestService: typeof eventRequestService;
+  eventProposalService: typeof eventProposalService;
 }
 
 /** The members with no module singleton: `buildApp` builds each over its adapters. */
@@ -108,4 +110,5 @@ export const defaultDomainServices: Omit<DomainServices, BuiltInApp> = {
   accessTokenService,
   accessTokenAuditService,
   eventRequestService,
+  eventProposalService,
 };
