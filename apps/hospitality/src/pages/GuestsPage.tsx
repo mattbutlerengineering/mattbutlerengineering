@@ -142,7 +142,7 @@ function AddGuestDialog({ open, onClose, onSubmit }: AddGuestDialogProps) {
         <Input
           label={t("guests.addDialog.phone")}
           type="tel"
-          placeholder="+1 (555) 000-0000"
+          placeholder={t("guests.addDialog.phonePlaceholder")}
           value={fields.phone}
           onChange={(e) => setField("phone", e.target.value)}
           error={Boolean(fieldErrors.phone)}
