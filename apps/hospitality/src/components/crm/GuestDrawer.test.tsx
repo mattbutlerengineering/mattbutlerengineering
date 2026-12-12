@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { GuestDrawer } from "./GuestDrawer.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
+import enUS from "../../i18n/catalogs/en-US.json";
 import type { Guest, Reservation } from "@mbe/types";
 import type {
   AlertProps,
@@ -186,6 +187,24 @@ describe("GuestDrawer", () => {
     );
     fireEvent.click(screen.getByText("Edit Guest"));
     await waitFor(() => expect(screen.getByText("Save")).toBeDefined());
+  });
+
+  it("takes the phone placeholder from the locale catalog, not a hardcoded US example", async () => {
+    render(
+      <GuestDrawer
+        guest={makeGuest()}
+        open={true}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        guestReservations={[]}
+        isLoadingHistory={false}
+      />
+    );
+    fireEvent.click(screen.getByText("Edit Guest"));
+    await waitFor(() => expect(screen.getByText("Save")).toBeDefined());
+    expect(screen.getByLabelText("Phone").getAttribute("placeholder")).toBe(
+      enUS.crm.drawer.phonePlaceholder
+    );
   });
 
   it("calls onSave with guest data when Save is clicked", async () => {

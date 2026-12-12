@@ -6,6 +6,7 @@ import { tableRoutes } from "./routes/tables.js";
 import { reservationRoutes } from "./routes/reservations.js";
 import { venueRoutes } from "./routes/venues.js";
 import { venueTeamRoutes } from "./routes/venue-team.js";
+import { venueThemeRoutes } from "./routes/venue-theme.js";
 import { accessTokenRoutes, currentAccessTokenRoutes } from "./routes/access-tokens.js";
 import { availabilityConfigRoutes } from "./routes/availability-config.js";
 import { availabilityChangesRoutes } from "./routes/availability-changes.js";
@@ -375,6 +376,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   const venuesPrefix = "/api/v1/venues";
   await fastify.register(venueRoutes, { prefix: venuesPrefix });
   await fastify.register(venueTeamRoutes, { prefix: venuesPrefix });
+  await fastify.register(venueThemeRoutes, { prefix: venuesPrefix });
   await fastify.register(accessTokenRoutes, { prefix: ACCESS_TOKENS_PREFIX });
   await fastify.register(currentAccessTokenRoutes, { prefix: CURRENT_ACCESS_TOKEN_PATH });
   await fastify.register(availabilityConfigRoutes, { prefix: AVAILABILITY_CONFIG_PREFIX });

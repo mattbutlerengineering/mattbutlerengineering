@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "//": "Package Configuration for @mbe/service-bootstrap. Root tasks.test(:coverage).inputs is $TURBO_DEFAULT$ (every tracked file in the package), so an edit to CLAUDE.md or docs/reference.md busted the cache and replayed the full 32-file suite with no code change (measured: dry-run hash moved from a one-line append to CLAUDE.md). No vitest file under src/ reads a .md file from disk, so excluding them cannot hide a real dependency. This package is a shared dependency of all three services (agent, reservations, users), so a docs-only edit here was costing a full suite replay on top of its own. Pinned by scripts/__tests__/turbo-task-inputs.test.mjs.",
+  "tasks": {
+    "test": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
+    },
+    "test:coverage": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.md"]
+    }
+  }
+}

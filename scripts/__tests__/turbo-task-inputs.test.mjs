@@ -1101,3 +1101,70 @@ describe("@mbe/types test/test:coverage hashes ignore its own docs", () => {
     }
   );
 });
+
+/**
+ * `@mbe/service-bootstrap` has no vitest file that reads either of its own
+ * `.md` files from disk (verified: `grep -rln "readFileSync.*\.md\|\.md['\"]"
+ * --include="*.test.*" packages/service-bootstrap/src` is empty). Root
+ * `tasks.test(:coverage).inputs` is bare `$TURBO_DEFAULT$`, so a docs-only
+ * edit to `CLAUDE.md` or `docs/reference.md` still replayed all 32 test
+ * files with no code change (measured: dry-run hash moved from a one-line
+ * append to `CLAUDE.md`). This package is a shared dependency of all three
+ * services (agent, reservations, users), so every docs edit here busts its
+ * own 32-file suite for nothing. Same defect and same fix shape as
+ * `@mbe/agent-core` and `@mbe/agent-service` above: `packages/service-bootstrap/turbo.json`
+ * narrows both tasks' inputs with a package-relative negation, not a blanket
+ * content exclusion (the second test below pins that a real source edit
+ * still reddens the cache).
+ */
+function serviceBootstrapTestHashes() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "test", "test:coverage", "--filter=@mbe/service-bootstrap", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  );
+  const { tasks } = JSON.parse(stdout);
+  const hashOf = (taskId) => {
+    const task = tasks.find((t) => t.taskId === taskId);
+    if (!task) throw new Error(`dry-run has no task ${taskId}`);
+    return task.hash;
+  };
+  return {
+    test: hashOf("@mbe/service-bootstrap#test"),
+    coverage: hashOf("@mbe/service-bootstrap#test:coverage"),
+  };
+}
+
+describe("@mbe/service-bootstrap test/test:coverage hashes ignore its own docs", () => {
+  const baseline = withTurboProbeLock(serviceBootstrapTestHashes);
+
+  it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
+    const target = join(ROOT, "packages/service-bootstrap/CLAUDE.md");
+    const mutated = withAppendedProbe(target, serviceBootstrapTestHashes);
+    expect(mutated).toEqual(baseline);
+  });
+
+  it(
+    "a markdown-only edit leaves the hash unchanged (docs/reference.md)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "packages/service-bootstrap/docs/reference.md");
+      const mutated = withAppendedProbe(target, serviceBootstrapTestHashes);
+      expect(mutated).toEqual(baseline);
+    }
+  );
+
+  it(
+    "a real source change still moves the hash (the exclusion is not a blanket one)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "packages/service-bootstrap/src/index.ts");
+      const mutated = withAppendedProbe(target, serviceBootstrapTestHashes);
+      expect(mutated.test).not.toBe(baseline.test);
+      expect(mutated.coverage).not.toBe(baseline.coverage);
+    }
+  );
+});

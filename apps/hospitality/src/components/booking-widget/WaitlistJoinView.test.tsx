@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ApiClientError } from "@mbe/api-client";
 import { WaitlistJoinView } from "./WaitlistJoinView.js";
 import { ERROR_COPY } from "../../lib/describe-api-error.js";
+import enUS from "../../i18n/catalogs/en-US.json";
 
 vi.mock("@mattbutlerengineering/rialto", () => ({
   Button: ({ children, disabled, ...props }: any) => (
@@ -109,6 +110,13 @@ describe("WaitlistJoinView", () => {
   it("renders phone number input", () => {
     render(<WaitlistJoinView {...DEFAULT_PROPS} />);
     expect(screen.getByTestId("input-phone")).toBeDefined();
+  });
+
+  it("takes the phone placeholder from the locale catalog, not a hardcoded US example", () => {
+    render(<WaitlistJoinView {...DEFAULT_PROPS} />);
+    expect(screen.getByTestId("input-phone").getAttribute("placeholder")).toBe(
+      enUS.bookingWidget.waitlist.phonePlaceholder
+    );
   });
 
   it("renders name input", () => {

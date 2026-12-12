@@ -367,3 +367,24 @@ describe("VenueGroupsClient", () => {
     });
   });
 });
+
+describe("VenuesClient.extractTheme", () => {
+  beforeEach(() => mockFetch.mockReset());
+
+  it("POSTs the site URL and returns the candidates", async () => {
+    const candidates = {
+      colors: [{ hex: "#0a7f5a", source: "theme-color" }],
+      fonts: ["Lato"],
+      logos: [],
+    };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: candidates }));
+
+    const out = await makeVenuesClient().extractTheme("v1", "https://example.com");
+
+    expect(out).toEqual(candidates);
+    const [url, init] = mockFetch.mock.calls[0]!;
+    expect(String(url)).toBe("https://api.test.com/api/v1/venues/v1/theme/extract");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({ url: "https://example.com" });
+  });
+});

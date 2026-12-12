@@ -227,7 +227,7 @@ function AddToWaitlistForm({
             <Input
               label={t("waitlist.form.guestPhone")}
               type="tel"
-              placeholder="(555) 123-4567"
+              placeholder={t("waitlist.form.phonePlaceholder")}
               disabled={isPending}
               {...register("guestPhone", {
                 required: t("waitlist.form.phoneRequired"),
