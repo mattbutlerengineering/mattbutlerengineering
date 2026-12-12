@@ -23,7 +23,8 @@
  * Exit code is 0 iff every check passed, non-zero otherwise.
  */
 
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
+import os from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -177,6 +178,26 @@ export const REPO_AUDIT_CHECKS = [
 ];
 
 /**
+ * Shared by `runAllChecks` and `runAllChecksParallel`: maps one check's raw
+ * `{ ok, detail }` outcome to the declared blocked/unverified/plain result.
+ *
+ * @param {{ name: string, blocked?: Record<number, string>, unverified?: Record<number, string> }} check
+ * @param {{ ok: boolean, detail?: string }} outcome
+ * @returns {{ name: string, ok: boolean, detail: string, blocked?: true, unverified?: true }}
+ */
+function classifyResult(check, { ok, detail = "" }) {
+  const code = /^exit (\d+)$/.exec(detail)?.[1];
+  const declared = (map) => (ok || code === undefined ? undefined : map?.[Number(code)]);
+  const reason = declared(check.blocked);
+  if (reason) return { name: check.name, ok, blocked: true, detail: reason };
+  // Unverified is not a failure: the run stays green (`ok: true`) but the
+  // check is never labelled or tallied as a pass.
+  const unverified = declared(check.unverified);
+  if (unverified) return { name: check.name, ok: true, unverified: true, detail: unverified };
+  return { name: check.name, ok, detail };
+}
+
+/**
  * Run every check, never short-circuiting. A check that throws is recorded as
  * a failure and the remaining checks still run.
  *
@@ -187,20 +208,48 @@ export const REPO_AUDIT_CHECKS = [
 export function runAllChecks(checks, runCheck) {
   return checks.map((check) => {
     try {
-      const { ok, detail = "" } = runCheck(check);
-      const code = /^exit (\d+)$/.exec(detail)?.[1];
-      const declared = (map) => (ok || code === undefined ? undefined : map?.[Number(code)]);
-      const reason = declared(check.blocked);
-      if (reason) return { name: check.name, ok, blocked: true, detail: reason };
-      // Unverified is not a failure: the run stays green (`ok: true`) but the
-      // check is never labelled or tallied as a pass.
-      const unverified = declared(check.unverified);
-      if (unverified) return { name: check.name, ok: true, unverified: true, detail: unverified };
-      return { name: check.name, ok, detail };
+      return classifyResult(check, runCheck(check));
     } catch (error) {
       return { name: check.name, ok: false, detail: error instanceof Error ? error.message : "" };
     }
   });
+}
+
+/**
+ * Same contract as `runAllChecks`, but runs up to `concurrency` checks at
+ * once instead of one at a time (#11822: the checks are independent — see
+ * this file's top comment — so nothing needs the previous check's process to
+ * have exited before the next one starts). Result order always matches
+ * `checks` order, regardless of which one finishes first.
+ *
+ * @param {ReadonlyArray<{ name: string, command: string, args: string[] }>} checks
+ * @param {(check: { name: string, command: string, args: string[] }) => Promise<{ ok: boolean, detail?: string }>} runCheckAsync
+ * @param {number} concurrency
+ * @returns {Promise<{ name: string, ok: boolean, detail: string, blocked?: true, unverified?: true }[]>}
+ */
+export async function runAllChecksParallel(checks, runCheckAsync, concurrency = checks.length) {
+  const results = new Array(checks.length);
+  let next = 0;
+
+  async function worker() {
+    while (next < checks.length) {
+      const i = next++;
+      const check = checks[i];
+      try {
+        results[i] = classifyResult(check, await runCheckAsync(check));
+      } catch (error) {
+        results[i] = {
+          name: check.name,
+          ok: false,
+          detail: error instanceof Error ? error.message : "",
+        };
+      }
+    }
+  }
+
+  const workerCount = Math.max(1, Math.min(concurrency, checks.length));
+  await Promise.all(Array.from({ length: workerCount }, worker));
+  return results;
 }
 
 /**
@@ -256,20 +305,40 @@ export function formatSummary(results) {
 
 /* c8 ignore start -- CLI entrypoint, exercised by running repo-audit itself */
 /**
+ * Each check's own stdout/stderr is captured (not inherited) so concurrent
+ * checks never interleave mid-line, then flushed as one block once that
+ * check exits — same per-check header as the old sequential runner.
+ *
  * @param {{ name: string, command: string, args: string[] }} check
- * @returns {{ ok: boolean, detail?: string }}
+ * @returns {Promise<{ ok: boolean, detail?: string }>}
  */
-function spawnCheck(check) {
-  process.stdout.write(`\n── repo-audit: ${check.name} ──\n`);
-  const result = spawnSync(check.command, check.args, { cwd: root, stdio: "inherit" });
-
-  if (result.error) return { ok: false, detail: result.error.message };
-  if (result.signal) return { ok: false, detail: `killed by ${result.signal}` };
-  return result.status === 0 ? { ok: true } : { ok: false, detail: `exit ${result.status}` };
+function spawnCheckAsync(check) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    const child = spawn(check.command, check.args, {
+      cwd: root,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child.stdout.on("data", (chunk) => chunks.push(chunk));
+    child.stderr.on("data", (chunk) => chunks.push(chunk));
+    child.on("error", (error) => {
+      process.stdout.write(`\n── repo-audit: ${check.name} ──\n`);
+      resolve({ ok: false, detail: error.message });
+    });
+    child.on("close", (code, signal) => {
+      process.stdout.write(`\n── repo-audit: ${check.name} ──\n${Buffer.concat(chunks)}`);
+      if (signal) return resolve({ ok: false, detail: `killed by ${signal}` });
+      resolve(code === 0 ? { ok: true } : { ok: false, detail: `exit ${code}` });
+    });
+  });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const results = runAllChecks(REPO_AUDIT_CHECKS, spawnCheck);
+  // I/O-bound (process spawn + module load), so oversubscribing past the
+  // core count still overlaps usefully; capped well below 37 to avoid
+  // thrashing a small runner.
+  const concurrency = Math.min(REPO_AUDIT_CHECKS.length, Math.max(4, os.cpus().length * 2));
+  const results = await runAllChecksParallel(REPO_AUDIT_CHECKS, spawnCheckAsync, concurrency);
   process.stdout.write(`\n${formatSummary(results)}\n`);
   process.exit(exitCodeFor(results));
 }
