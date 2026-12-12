@@ -2001,6 +2001,7 @@
     "cantMakeIt": "Je ne peux pas venir",
     "replied": "Merci, {{name}}. Votre réponse figure sur la liste.",
     "full": "Il ne reste plus de places pour cette invitation.",
+    "gone": "Cette invitation n'est plus disponible. Actualisez la page pour en savoir plus.",
     "error": "Une erreur s'est produite. Veuillez réessayer.",
     "endedHeading": "Cette invitation est terminée",
     "endedDescription": "La réservation a été annulée ou est déjà passée. Demandez les détails à la personne qui vous a invité.",

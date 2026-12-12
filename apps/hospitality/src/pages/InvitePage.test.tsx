@@ -167,6 +167,26 @@ describe("InvitePage", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/no spots left/i));
   });
 
+  it("shows a message when the invite is gone by the time the guest RSVPs", async () => {
+    mockFetch.mockResolvedValueOnce(json(200, { data: invite }));
+    renderPage();
+    await waitFor(() => expect(screen.getByText("The Oak Table")).toBeDefined());
+
+    fireEvent.change(screen.getByLabelText(/first name/i), { target: { value: "Jo" } });
+    mockFetch.mockResolvedValueOnce(
+      json(404, { type: "about:blank", title: "Not Found", status: 404 })
+    );
+    // The onError handler invalidates the invite query, which refetches it.
+    mockFetch.mockResolvedValueOnce(
+      json(404, { type: "about:blank", title: "Not Found", status: 404 })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "I'm in" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toMatch(/no longer available/i)
+    );
+  });
+
   it("renders the ended state on 410", async () => {
     mockFetch.mockResolvedValueOnce(
       json(410, { type: "about:blank", title: "Invitation Ended", status: 410 })

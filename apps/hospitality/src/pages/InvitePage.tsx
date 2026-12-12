@@ -128,7 +128,12 @@ function InvitePageContent() {
     onError: (err) => {
       const status = err instanceof ApiClientError ? err.statusCode : 0;
       if (status === 410 || status === 404) {
+        // Refetches so a page reload (or the guest trying again) lands on the
+        // ended/not-found state — but TanStack Query keeps the last-good
+        // `data` across a failed background refetch, so that alone leaves
+        // the form up with no sign the reply failed. Tell the guest.
         void queryClient.invalidateQueries({ queryKey });
+        setMessage({ kind: "error", text: t("invite.gone") });
         return;
       }
       setMessage({
