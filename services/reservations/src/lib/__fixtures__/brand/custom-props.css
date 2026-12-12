@@ -1,0 +1,9 @@
+:root {
+  --brand-primary: #b3261e;
+  --accent: rgb(20, 90, 160);
+  --muted: #cccccc;
+}
+body {
+  background: #ffffff;
+  color: #222222;
+}

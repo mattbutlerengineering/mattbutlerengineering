@@ -1,5 +1,6 @@
 import { expect } from "vitest";
 import { randomUUID } from "node:crypto";
+import { venueThemeEndpoints } from "@mbe/types";
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify";
 import {
   ACCESS_TOKENS_PREFIX,
@@ -1022,6 +1023,18 @@ const venueFixtures: Record<string, RouteFixture> = {
     });
     expectOk(await asAdmin(ctx, request(ctx.venueA.id)), "admin venue A");
     expectOk(await asMember(ctx, request(ctx.venueA.id)), "member venue A (own venue)");
+    expectDenied(await asMember(ctx, request(ctx.venueB.id)), "member venue B (not a member)");
+  }),
+  // Brand Match (#11825). Read-only and never touches the database. `localhost` is
+  // refused by the fetcher before any network call, so own-venue answers 422
+  // (reached the handler) and a non-member is denied at the venue scope.
+  "POST /api/v1/venues/:id/theme/extract": ok(async (ctx) => {
+    const request = (venueId: string) => ({
+      method: "POST" as const,
+      url: venueThemeEndpoints.extract.path.replace(":id", venueId),
+      payload: { url: "https://localhost/" },
+    });
+    expect((await asMember(ctx, request(ctx.venueA.id))).statusCode).toBe(422);
     expectDenied(await asMember(ctx, request(ctx.venueB.id)), "member venue B (not a member)");
   }),
 };

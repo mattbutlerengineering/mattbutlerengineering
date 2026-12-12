@@ -19,9 +19,15 @@ name: Promote Unblocked Issues
 # (.claude/rules/gotchas.md § CI) only bites workflows that create a PR or
 # push a commit.
 
+# The `issues: [closed]` arm lived here until #10009. Every one of its 125
+# `issues` runs over 2026-12-09T05:12Z..2026-12-12T16:31Z paired, within 60 s,
+# with a `tracking-checkbox.yml` run for the SAME close, and both jobs bill a
+# full minute for 9-10 s of work — 36.0 billed min/day of per-job rounding for
+# one webhook. `tracking-checkbox.yml` now runs this script as a second step of
+# the close it already pays a runner for; nothing about the sweep changed,
+# because it reads no event payload. A PR close starts no run of that workflow,
+# so this arm stays here.
 on:
-  issues:
-    types: [closed]
   pull_request:
     types: [closed]
 

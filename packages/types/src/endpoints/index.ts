@@ -23,6 +23,7 @@ export { depositEndpoints, DEPOSITS_PREFIX } from "./deposits.js";
 export { depositStatusEndpoints, RESERVATION_DEPOSIT_STATUS_PATH } from "./deposit-status.js";
 export { floorPlanSectionEndpoints, FLOOR_PLAN_SECTIONS_PREFIX } from "./floor-plan-sections.js";
 export { venueTeamEndpoints } from "./venue-team.js";
+export { venueThemeEndpoints } from "./venue-theme.js";
 export { menuEndpoints, MENUS_PREFIX } from "./menus.js";
 export { publicMenuEndpoints, PUBLIC_MENUS_PATH } from "./public-menus.js";
 export { publicAvailabilityEndpoints, PUBLIC_AVAILABILITY_PATH } from "./public-availability.js";
