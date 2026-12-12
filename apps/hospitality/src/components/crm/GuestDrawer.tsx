@@ -308,7 +308,7 @@ export function GuestDrawer({
               <Input
                 label={t("crm.drawer.phone")}
                 type="tel"
-                placeholder="+1 (555) 000-0000"
+                placeholder={t("crm.drawer.phonePlaceholder")}
                 value={fields.phone}
                 onChange={(e: ChangeEvent<HTMLInputElement>) => setField("phone", e.target.value)}
                 error={!isPhoneValid}

@@ -11,6 +11,7 @@ import { useReservations } from "../hooks/useReservations.js";
 import type { UseReservationsResult } from "../hooks/useReservations.js";
 import type { UseGuestDirectoryResult } from "../hooks/useGuestDirectory.js";
 import React from "react";
+import enUS from "../i18n/catalogs/en-US.json";
 
 /* ── Module mocks ─────────────────────────── */
 
@@ -408,6 +409,17 @@ describe("GuestsPage", () => {
     await waitFor(() => {
       expect(screen.getByTestId("dialog")).toBeDefined();
     });
+  });
+
+  it("takes the add-guest phone placeholder from the locale catalog, not a hardcoded US example", async () => {
+    renderPage({ guests: [makeGuest()] });
+    fireEvent.click(screen.getByText("Add Guest"));
+    await waitFor(() => {
+      expect(screen.getByTestId("dialog")).toBeDefined();
+    });
+    expect(screen.getByLabelText("Phone").getAttribute("placeholder")).toBe(
+      enUS.guests.addDialog.phonePlaceholder
+    );
   });
 });
 
