@@ -209,12 +209,6 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
     category: "Data Display",
   },
   {
-    id: "sticker-peel",
-    label: "Sticker Peel",
-    heading: "StickerPeel",
-    category: "Data Display",
-  },
-  {
     id: "kitchen-timer-loader",
     label: "Kitchen Timer Loader",
     heading: "KitchenTimerLoader",
