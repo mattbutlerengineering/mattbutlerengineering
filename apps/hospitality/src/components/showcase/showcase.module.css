@@ -432,15 +432,8 @@
 
 /* ── Hero ─────────────────────────────────────── */
 
-/* SilkFlow sits full-bleed behind the Hero, which paints on top in DOM order. */
 .heroWrapper {
   position: relative;
-}
-
-.heroWrapper .silkFlow {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
 }
 
 /* Links styled as buttons: an <a> may not wrap a <button>. */
