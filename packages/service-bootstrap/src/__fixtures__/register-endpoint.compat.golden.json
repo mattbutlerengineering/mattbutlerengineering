@@ -648,6 +648,18 @@
     "requestSha256": "96cfcbda02c064be2fc14796d8afa5d125192f5cbbc66939b3ac9164709aa7b0",
     "responseSha256": "aa34722ed5ca7767b129a5c5b3c86260ee5710d1eb9ac3ebda2bee77fca88935"
   },
+  "venueThemeEndpoints.extract": {
+    "method": "POST",
+    "url": "/api/v1/venues/:id/theme/extract",
+    "request": {
+      "params": ["id"],
+      "body": ["url"]
+    },
+    "configAbsent": true,
+    "schemaHeadersAbsent": true,
+    "requestSha256": "a249c88f3db2d3cd023f13c22b90f2c571a9eaa1b24d0ca05e8a2daecee6625a",
+    "responseSha256": "c4ef0a4af4a7b6bbe36398e3d20faf179339aae2505b6ad14fa4dd9f008ea5c7"
+  },
   "menuEndpoints.list": {
     "method": "GET",
     "url": "/api/v1/menus",

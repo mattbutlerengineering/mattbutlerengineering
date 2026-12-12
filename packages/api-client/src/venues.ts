@@ -9,6 +9,7 @@ import type {
   UpdateVenueRequest,
   CreateVenueGroupRequest,
   UpdateVenueGroupRequest,
+  ExtractThemeResponse,
 } from "@mbe/types";
 import {
   VenueSchema,
@@ -16,6 +17,7 @@ import {
   PublicVenueConfigSchema,
   paginatedResponseSchema,
   venueGroupEndpoints,
+  venueThemeEndpoints,
 } from "@mbe/types";
 import type { ApiClient, QueryParams } from "./client.js";
 
@@ -23,6 +25,19 @@ const venueListSchema: z.ZodSchema<PaginatedResponse<Venue>> = paginatedResponse
 
 export class VenuesClient {
   constructor(private client: ApiClient) {}
+
+  /**
+   * Brand Match: read colour, font and logo candidates off the venue's website.
+   * Nothing is saved; saving is `update` with the chosen theme.
+   */
+  async extractTheme(venueId: string, url: string): Promise<ExtractThemeResponse["data"]> {
+    return (
+      await this.client.call(venueThemeEndpoints.extract, {
+        params: { id: venueId },
+        body: { url },
+      })
+    ).data;
+  }
 
   /**
    * List venues with optional filters
