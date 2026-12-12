@@ -3,6 +3,9 @@ import { z } from "zod";
 /** Most tables one event arrangement can join. */
 export const EVENT_PROPOSAL_MAX_TABLES = 50;
 
+/** The Postgres INT ceiling the money columns share; larger values would 500 on insert. */
+const MAX_CENTS = 2_147_483_647;
+
 /**
  * Owner body to create or revise a proposal (The Big Table, #11562): the tables
  * snapped into one arrangement plus the terms. Money is integer cents.
@@ -13,9 +16,9 @@ export const EventProposalBodySchema = z.object({
     .min(1)
     .max(EVENT_PROPOSAL_MAX_TABLES)
     .refine((ids) => new Set(ids).size === ids.length, "A table can join an arrangement once"),
-  pricePerHeadCents: z.number().int().min(0).optional(),
-  minimumSpendCents: z.number().int().min(0).optional(),
-  depositCents: z.number().int().min(0),
+  pricePerHeadCents: z.number().int().min(0).max(MAX_CENTS).optional(),
+  minimumSpendCents: z.number().int().min(0).max(MAX_CENTS).optional(),
+  depositCents: z.number().int().min(0).max(MAX_CENTS),
 });
 
 export const EVENT_PROPOSAL_STATUSES = [

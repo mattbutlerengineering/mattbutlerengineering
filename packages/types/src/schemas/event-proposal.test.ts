@@ -33,4 +33,13 @@ describe("EventProposalBodySchema", () => {
     );
     expect(EventProposalBodySchema.safeParse({ ...ok, depositCents: -1 }).success).toBe(false);
   });
+
+  it("rejects money above what a 32-bit column can store", () => {
+    expect(
+      EventProposalBodySchema.safeParse({ ...ok, pricePerHeadCents: 3_000_000_000 }).success
+    ).toBe(false);
+    expect(EventProposalBodySchema.safeParse({ ...ok, depositCents: 2_147_483_648 }).success).toBe(
+      false
+    );
+  });
 });
