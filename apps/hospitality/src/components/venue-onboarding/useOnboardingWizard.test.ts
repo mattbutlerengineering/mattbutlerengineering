@@ -489,6 +489,7 @@ describe("buildOnboardingPayload", () => {
       settings: { defaultReservationDuration: "", maxPartySize: "", advanceBookingDays: "" },
       floorPlan: EMPTY_FLOOR_PLAN_DRAFT,
       hoursDraft: emptyDraft("s1"),
+      theme: null,
     });
     expect(payload).toEqual({
       name: "My Venue",
@@ -506,9 +507,24 @@ describe("buildOnboardingPayload", () => {
       settings: { defaultReservationDuration: "60", maxPartySize: "8", advanceBookingDays: "" },
       floorPlan: EMPTY_FLOOR_PLAN_DRAFT,
       hoursDraft: emptyDraft("s1"),
+      theme: null,
     });
     expect(payload.operatingHours).toEqual({ monday: { open: "09:00", close: "22:00" } });
     expect(payload.settings).toEqual({ defaultReservationDuration: 60, maxPartySize: 8 });
+  });
+
+  it("carries a chosen theme into the venue settings, and omits it when skipped", () => {
+    const theme = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" as const };
+    const base = {
+      basicInfo: { name: "My Venue", slug: "my-venue", venueGroupId: "" },
+      locationTime: { ianaTimezone: "UTC", currencyCode: "USD" },
+      operatingHours: {},
+      settings: { defaultReservationDuration: "", maxPartySize: "", advanceBookingDays: "" },
+      floorPlan: EMPTY_FLOOR_PLAN_DRAFT,
+      hoursDraft: emptyDraft("s1"),
+    };
+    expect(buildOnboardingPayload({ ...base, theme }).settings).toEqual({ theme });
+    expect(buildOnboardingPayload({ ...base, theme: null }).settings).toBeUndefined();
   });
 
   it("caps advancement at TOTAL_STEPS", () => {

@@ -284,6 +284,10 @@
       "intro": "Vos services et les jours où ils ont lieu. Modifiez-les en tout temps dans Disponibilité → Heures habituelles.",
       "atLeastOne": "Au moins un jour doit être ouvert"
     },
+    "theme": {
+      "heading": "Couleur de marque (facultatif)",
+      "intro": "Choisissez une couleur d'accent pour les boutons et les liens, ou passez cette étape et réglez-la plus tard dans Paramètres. La recherche à partir de votre site Web sera offerte une fois l'établissement créé."
+    },
     "settings": {
       "heading": "Paramètres de l’établissement",
       "intro": "Personnalisez le fonctionnement des réservations, ou utilisez nos valeurs par défaut recommandées.",
