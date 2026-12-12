@@ -58,8 +58,6 @@ describe("ShowcaseLanding", () => {
       activeNavigator: undefined,
     } as unknown as ReturnType<typeof useAuth>);
     observers = stubObservers();
-    // src/test/setup.ts stubs a text-measuring 2D context for axe. The hero's
-    // SilkFlow would try to paint on it, so it gets what real jsdom gives: none.
     noCanvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   });
 

@@ -1,8 +1,10 @@
+import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Hero, SilkFlow, Stack } from "@mattbutlerengineering/rialto";
-import styles from "./showcase.module.css";
+import { Button, Hero, Stack } from "@mattbutlerengineering/rialto";
+import { TourStills } from "./TourStills.js";
+import styles from "../showcase.module.css";
 
-interface ShowcaseHeroProps {
+interface TourHeroProps {
   onSignIn: () => void;
   /** True once the sign-in redirect has started. */
   signingIn: boolean;
@@ -12,17 +14,17 @@ interface ShowcaseHeroProps {
  * The top of the night. Carries the app's one "Sign In" button: the E2E
  * contract (auth.spec.ts) needs exactly one button with that name on the
  * signed-out root, so the closing scene words its own differently.
+ * Below the headline, the five stages of the papercraft tour sit in order
+ * with their captions.
  */
-export function ShowcaseHero({ onSignIn, signingIn }: ShowcaseHeroProps) {
+export function TourHero({ onSignIn, signingIn }: TourHeroProps): ReactElement {
   const { t } = useTranslation();
   return (
     <div id="hero" data-scene="hero" className={styles.heroWrapper}>
-      <SilkFlow className={styles.silkFlow} />
       <Hero
         eyebrow={t("showcase.hero.eyebrow")}
         title={t("showcase.scenes.hero.heading")}
         subtitle={t("showcase.scenes.hero.body")}
-        minHeight="90vh"
         actions={
           <Stack direction="row" gap="md" wrap align="center">
             <Button
@@ -40,6 +42,7 @@ export function ShowcaseHero({ onSignIn, signingIn }: ShowcaseHeroProps) {
           </Stack>
         }
       />
+      <TourStills />
     </div>
   );
 }
