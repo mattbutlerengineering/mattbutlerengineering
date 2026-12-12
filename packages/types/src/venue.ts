@@ -204,6 +204,8 @@ export interface PublicVenueConfig {
    * serializer drops anything the contract does not declare.
    */
   profile?: VenueProfile;
+  /** Allow-listed projection of `settings.theme` via `toPublicVenueTheme`; absent means stock rialto. */
+  theme?: VenueTheme;
 }
 
 /** Request body for `POST /public/v1/venues/:slug/deposits/payment-intent`. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VenueThemeSchema } from "./venue.js";
+import { VenueThemeSchema, toPublicVenueTheme } from "./venue.js";
 
 describe("VenueThemeSchema", () => {
   const base = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" } as const;
@@ -25,5 +25,24 @@ describe("VenueThemeSchema", () => {
 
   it("rejects an unknown source", () => {
     expect(VenueThemeSchema.safeParse({ ...base, source: "guess" }).success).toBe(false);
+  });
+});
+
+describe("toPublicVenueTheme", () => {
+  const theme = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" } as const;
+
+  it("returns a valid stored theme", () => {
+    expect(toPublicVenueTheme(theme)).toEqual(theme);
+  });
+
+  it("strips keys the schema does not declare", () => {
+    expect(toPublicVenueTheme({ ...theme, internalNote: "staff only" })).toEqual(theme);
+  });
+
+  it("fails closed to undefined on absent, non-object or invalid input", () => {
+    expect(toPublicVenueTheme(undefined)).toBeUndefined();
+    expect(toPublicVenueTheme(null)).toBeUndefined();
+    expect(toPublicVenueTheme("not an object")).toBeUndefined();
+    expect(toPublicVenueTheme({ ...theme, accent: "red" })).toBeUndefined();
   });
 });
