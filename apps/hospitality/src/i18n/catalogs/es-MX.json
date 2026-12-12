@@ -284,6 +284,10 @@
       "intro": "Tus servicios y los días en que funcionan. Cámbialo cuando quieras en Disponibilidad → Horario habitual.",
       "atLeastOne": "Al menos un día debe estar abierto"
     },
+    "theme": {
+      "heading": "Color de marca (opcional)",
+      "intro": "Elige un color de acento para botones y enlaces, u omite este paso y defínelo después en Configuración. La búsqueda desde tu sitio web estará disponible cuando se cree el local."
+    },
     "settings": {
       "heading": "Ajustes del local",
       "intro": "Personaliza cómo funcionan las reservas, o usa nuestros valores recomendados.",

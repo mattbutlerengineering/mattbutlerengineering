@@ -282,6 +282,10 @@
       "intro": "Your services and the days they run. Change them any time in Availability → Regular hours.",
       "atLeastOne": "At least one day must be open"
     },
+    "theme": {
+      "heading": "Brand colour (optional)",
+      "intro": "Pick an accent colour for buttons and links, or skip this and set it later in Settings. A website lookup becomes available once the venue is created."
+    },
     "settings": {
       "heading": "Venue Settings",
       "intro": "Customize how bookings work — or use our recommended defaults.",

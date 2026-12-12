@@ -5,6 +5,7 @@ import type {
   VenueSettings,
   CreateTableRequest,
 } from "@mbe/types";
+import { VenueThemeSchema, type VenueTheme } from "@mbe/types/schemas";
 import { localeRuntime } from "../../i18n/runtime.js";
 import { validateBasicInfo, type BasicInfoData, type SlugStatus } from "./BasicInfoStep.js";
 import { validateLocationTime, detectTimezone, type LocationTimeData } from "./LocationTimeStep.js";
@@ -44,6 +45,11 @@ export interface OnboardingWizardData {
    * reads this draft back after Back/Next instead of rebuilding from the open/close map.
    */
   hoursDraft: QuickSetupDraft;
+  /**
+   * The optional brand palette, held here until Launch writes it into the new venue's settings.
+   * `null` is the skipped state; only a readable palette is ever stored.
+   */
+  theme: VenueTheme | null;
 }
 
 export interface OnboardingWizardErrors {
@@ -70,6 +76,7 @@ type OnboardingWizardAction =
   | { type: "SET_STEP_DATA"; step: "hoursDraft"; data: QuickSetupDraft }
   | { type: "SET_STEP_DATA"; step: "settings"; data: SettingsData }
   | { type: "SET_STEP_DATA"; step: "floorPlan"; data: FloorPlanDraft }
+  | { type: "SET_STEP_DATA"; step: "theme"; data: VenueTheme | null }
   | { type: "NEXT" }
   | { type: "BACK" }
   | { type: "GO_TO_STEP"; step: number }
@@ -112,6 +119,7 @@ const INITIAL_STATE: OnboardingWizardState = {
     hoursDraft: INITIAL_HOURS_DRAFT,
     settings: INITIAL_SETTINGS,
     floorPlan: EMPTY_FLOOR_PLAN_DRAFT,
+    theme: null,
   },
   errors: {
     basicInfo: {},
@@ -160,6 +168,7 @@ function restoreData(stored: Record<string, unknown>): OnboardingWizardData {
       base.hoursDraft,
       (v) => Array.isArray(v.services) && Array.isArray(v.days)
     ),
+    theme: VenueThemeSchema.safeParse(stored["theme"]).data ?? null,
   };
 }
 
@@ -291,6 +300,8 @@ function reducer(
             data: { ...state.data, floorPlan: action.data },
             errors: { ...state.errors, floorPlan: null },
           };
+        case "theme":
+          return { ...state, data: { ...state.data, theme: action.data } };
         default:
           return state;
       }
@@ -503,6 +514,9 @@ export function useOnboardingWizard(userId?: string): OnboardingWizardResult {
         case "floorPlan":
           dispatch({ type: "SET_STEP_DATA", step: "floorPlan", data: data as FloorPlanDraft });
           return;
+        case "theme":
+          dispatch({ type: "SET_STEP_DATA", step: "theme", data: data as VenueTheme | null });
+          return;
       }
     },
     []
@@ -624,6 +638,10 @@ export function buildOnboardingPayload(data: OnboardingWizardData): CreateVenueR
   }
   if (data.settings.advanceBookingDays !== "") {
     venueSettings.maxAdvanceBooking = Number(data.settings.advanceBookingDays);
+  }
+
+  if (data.theme !== null) {
+    venueSettings.theme = data.theme;
   }
 
   if (Object.keys(venueSettings).length > 0) {
