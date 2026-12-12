@@ -482,6 +482,36 @@ const publicFunnelFixtures: Record<string, RouteFixture> = {
       );
     },
   },
+  // Venue A's maxPartySize is 12, so a party of 20 is an event request; the row
+  // lands under the slug-resolved venue's RLS context.
+  "POST /public/v1/venues/:slug/event-requests": {
+    kind: "ok",
+    run: async (ctx) => {
+      const payload = {
+        guestName: "RLS Sweep",
+        guestEmail: "rls-sweep@example.com",
+        partySize: 20,
+        requestedDate: "2027-03-14",
+      };
+      expectOk(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${ctx.venueA.slug}/event-requests`,
+          payload,
+        }),
+        "store an event request under the slug-resolved venue"
+      );
+
+      expectDenied(
+        await asAdmin(ctx, {
+          method: "POST",
+          url: `/public/v1/venues/${UNKNOWN_SLUG}/event-requests`,
+          payload,
+        }),
+        "unknown slug"
+      );
+    },
+  },
   // venue A has `depositEnabled: false` (seeded with no override) — reaching
   // this 422 business-rule branch, rather than a 500 from the tripwire,
   // proves the venue resolved and the policy lookup ran inside a real RLS

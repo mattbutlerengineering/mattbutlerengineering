@@ -1636,6 +1636,36 @@
       "findTimes": "Find Available Times",
       "dateHint": "Choose a date from today onward to see available times."
     },
+    "eventRequest": {
+      "heading": "Planning something bigger?",
+      "intro": "A party above {{max}} needs a custom table. Tell us about it and the venue will reply with a proposal.",
+      "name": "Your name",
+      "email": "Email",
+      "phone": "Phone (optional)",
+      "date": "Date",
+      "occasion": "Occasion (optional)",
+      "occasionPlaceholder": "Birthday, rehearsal dinner…",
+      "budget": "Budget (optional)",
+      "budgetPlaceholder": "Choose a range",
+      "budgetBands": {
+        "under_1k": "Under 1,000",
+        "1k_to_2_5k": "1,000 to 2,500",
+        "2_5k_to_5k": "2,500 to 5,000",
+        "over_5k": "Over 5,000"
+      },
+      "notes": "Anything else? (optional)",
+      "partySize": "Party of {{count}}",
+      "submit": "Send request",
+      "submitting": "Sending…",
+      "nameRequired": "Enter your name so the venue knows who to reply to.",
+      "emailRequired": "Enter your email so the venue can reply.",
+      "emailInvalid": "Enter a full email address, like name@example.com.",
+      "dateRequired": "Choose the date you have in mind.",
+      "rateLimited": "Too many requests right now. Wait a minute, then send it again.",
+      "failed": "Your request didn't go through. Check the details and try again.",
+      "successHeading": "Request sent",
+      "successBody": "The venue will reply to {{email}} with a proposal."
+    },
     "timeSlot": {
       "loading": "One moment",
       "changeSearch": "← Change date or party size",
