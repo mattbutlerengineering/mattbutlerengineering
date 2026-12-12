@@ -28,6 +28,24 @@
       "name": "resend._domainkey",
       "type": "TXT",
       "reason": "Resend outbound email (sending domain verification) — managed in the Resend dashboard"
+    },
+    {
+      "name": "@",
+      "type": "TXT",
+      "content_prefix": "google-site-verification=Bt5eYOAykUoNGjjC0nw4U7wqEVBOtp8HEHK31hakgIs",
+      "reason": "Google Search Console ownership record — Owner keeps it (#4670, #11321)"
+    },
+    {
+      "name": "@",
+      "type": "TXT",
+      "content_prefix": "google-site-verification=odAkQH3VUU0JwbHrZ8dvh7z2m90NaXpewhDiXTFHeSk",
+      "reason": "Google Search Console ownership record — Owner keeps it (#4670, #11321)"
+    },
+    {
+      "name": "@",
+      "type": "TXT",
+      "content_prefix": "google-site-verification=voHsKalbUsOplXRz1fjME5Dpw8sdFKnMK4ju_IG3aho",
+      "reason": "Google Search Console ownership record — gives the Search Console service account access; do not delete (#4670, #11321)"
     }
   ]
 }

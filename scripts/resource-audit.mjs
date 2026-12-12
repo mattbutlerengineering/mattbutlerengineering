@@ -20,11 +20,13 @@
  *   DRY_RUN=1              — print report to stdout instead of creating an issue
  */
 
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createGhClient } from "@mbe/gh-client";
 import { fileIssueViaGhClient } from "./lib/issue-filing.mjs";
+import { normalizePrState, parsePreviewWorkerName } from "./preview-worker-sweep.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
@@ -220,6 +222,46 @@ export function isAllowlisted(resource, category, allowlist) {
     // Object form — match on name (and optionally type for DNS)
     if (entry.name !== resource.name) return false;
     if (entry.type && resource.type && entry.type !== resource.type) return false;
+    // Optional narrowing for DNS records that share a name+type (many TXT
+    // records live at the root). Cloudflare returns TXT content quoted.
+    if (entry.content_prefix) {
+      const content = String(resource.content ?? "").replace(/^"/, "");
+      if (!content.startsWith(entry.content_prefix)) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * Hours a closed/merged PR's preview may linger before it counts as leaked.
+ * Teardown is the per-PR `closed` job plus a daily sweep
+ * (`preview-teardown.yml`), so a preview younger than that is in flight, not
+ * orphaned. The weekly audit used to flag these, reopening #4670 for workers
+ * the sweep was about to delete (#11789, #11803, #11833, #11834, #11840).
+ */
+export const PREVIEW_GRACE_HOURS = 36;
+
+/**
+ * Pure: drops preview Workers whose PR is open, or closed within the grace
+ * window. Fails closed: an unknown PR state or unparsable `closedAt` keeps the
+ * worker in the orphan list.
+ *
+ * @param {string[]} workers orphan candidates
+ * @param {Map<number, {state?: string, closedAt?: string}>} prInfo
+ * @param {number} nowMs
+ */
+export function filterLivePreviewWorkers(workers, prInfo, nowMs) {
+  return workers.filter((name) => {
+    const parsed = parsePreviewWorkerName(name);
+    if (!parsed) return true;
+    const info = prInfo.get(parsed.pr);
+    const state = normalizePrState(info?.state);
+    if (state === "open") return false;
+    if (state === "closed") {
+      const closedMs = Date.parse(info?.closedAt ?? "");
+      if (Number.isNaN(closedMs)) return true;
+      return nowMs - closedMs > PREVIEW_GRACE_HOURS * 3_600_000;
+    }
     return true;
   });
 }
@@ -228,6 +270,23 @@ export function findOrphanedWorkers(liveWorkers, knownWorkers, allowlist) {
   return liveWorkers
     .filter((name) => !knownWorkers.has(name))
     .filter((name) => !isAllowlisted({ name }, "workers", allowlist));
+}
+
+/** Looks up each preview PR once via `gh`; a failed lookup is simply absent (fail closed). */
+function getPreviewPrInfo(workers) {
+  const info = new Map();
+  const prs = new Set(workers.map((n) => parsePreviewWorkerName(n)?.pr).filter(Boolean));
+  for (const pr of prs) {
+    try {
+      const out = execFileSync("gh", ["pr", "view", String(pr), "--json", "state,closedAt"], {
+        encoding: "utf-8",
+      });
+      info.set(pr, JSON.parse(out));
+    } catch (err) {
+      console.error(`[resource-audit] could not read PR #${pr}: ${err.message}`);
+    }
+  }
+  return info;
 }
 
 export function findOrphanedDoApps(liveApps, knownApps, allowlist) {
@@ -245,7 +304,11 @@ export function findOrphanedDnsRecords(liveRecords, knownRecords, allowlist, dom
     })
     .filter((r) => {
       const normalized = r.name === domain ? "@" : r.name.replace(`.${domain}`, "");
-      return !isAllowlisted({ name: normalized, type: r.type }, "dns_records", allowlist);
+      return !isAllowlisted(
+        { name: normalized, type: r.type, content: r.content },
+        "dns_records",
+        allowlist
+      );
     });
 }
 
@@ -488,7 +551,12 @@ async function main() {
   console.log(`  Live DNS Records: ${liveDnsRecords.length} total`);
 
   console.log("\nComparing...");
-  const orphanedWorkers = findOrphanedWorkers(liveWorkers, knownWorkers, allowlist);
+  const candidateWorkers = findOrphanedWorkers(liveWorkers, knownWorkers, allowlist);
+  const orphanedWorkers = filterLivePreviewWorkers(
+    candidateWorkers,
+    getPreviewPrInfo(candidateWorkers),
+    Date.now()
+  );
   const orphanedApps = findOrphanedDoApps(liveDoApps, knownDoApps, allowlist);
   const orphanedDns = findOrphanedDnsRecords(liveDnsRecords, knownDnsRecords, allowlist, domain);
 
