@@ -1042,6 +1042,74 @@ describe("@mbe/rialto-web test/test:coverage hashes ignore its own docs", () => 
 });
 
 /**
+ * `@mattbutlerengineering/rialto` has no vitest file that reads a `.md` file
+ * from disk (verified: every `readFileSync`/`readFile(` call under
+ * `packages/rialto/src` whose line also mentions `.md` reads a `.css` or
+ * `.ts` fixture — `verification.md`/`ux.md`/`defect.md` are comment
+ * citations, not read paths — and `noise-floor-coverage.test.ts`'s
+ * `SPEC_PATH` resolves to `visual.spec.ts`, not a spec markdown file).
+ * `packages/rialto/turbo.json` only overrode the `build` task, so `test`/
+ * `test:coverage` fell through to root's bare `$TURBO_DEFAULT$`, hashing all
+ * 44 of the package's markdown files (`CLAUDE.md`, `README.md`,
+ * `CHANGELOG.md`, `docs/**`, 20 unread `specs/*.spec.md` files) into every
+ * run of its 293 test files. Same defect and same fix shape as
+ * `@mbe/rialto-web` above: the package `turbo.json` narrows both tasks'
+ * inputs with a markdown-negation glob (the second test below pins that a
+ * real source edit still reddens the cache).
+ */
+function rialtoTestHashes() {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "test", "test:coverage", "--filter=@mattbutlerengineering/rialto", "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  );
+  const { tasks } = JSON.parse(stdout);
+  const hashOf = (taskId) => {
+    const task = tasks.find((t) => t.taskId === taskId);
+    if (!task) throw new Error(`dry-run has no task ${taskId}`);
+    return task.hash;
+  };
+  return {
+    test: hashOf("@mattbutlerengineering/rialto#test"),
+    coverage: hashOf("@mattbutlerengineering/rialto#test:coverage"),
+  };
+}
+
+describe("@mattbutlerengineering/rialto test/test:coverage hashes ignore its own docs", () => {
+  const baseline = withTurboProbeLock(rialtoTestHashes);
+
+  it("a markdown-only edit leaves the hash unchanged (CLAUDE.md)", { timeout: 120_000 }, () => {
+    const target = join(ROOT, "packages/rialto/CLAUDE.md");
+    const mutated = withAppendedProbe(target, rialtoTestHashes);
+    expect(mutated).toEqual(baseline);
+  });
+
+  it(
+    "a markdown-only edit leaves the hash unchanged (a specs/*.spec.md file)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "packages/rialto/specs/badge.spec.md");
+      const mutated = withAppendedProbe(target, rialtoTestHashes);
+      expect(mutated).toEqual(baseline);
+    }
+  );
+
+  it(
+    "a real source change still moves the hash (the exclusion is not a blanket one)",
+    { timeout: 120_000 },
+    () => {
+      const target = join(ROOT, "packages/rialto/src/components/index.ts");
+      const mutated = withAppendedProbe(target, rialtoTestHashes);
+      expect(mutated.test).not.toBe(baseline.test);
+      expect(mutated.coverage).not.toBe(baseline.coverage);
+    }
+  );
+});
+
+/**
  * `@mbe/types` has no vitest file that reads a `.md` file (verified by
  * `grep -rl '\.md' --include='*.test.ts' packages/types/src`: the one hit,
  * `endpoints/guests.test.ts:8`, is a comment naming `defect.md`, not a file
