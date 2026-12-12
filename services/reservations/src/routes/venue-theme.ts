@@ -8,7 +8,7 @@ import { venueScoped } from "./venue-scope.js";
 
 const venueFromRouteId = { venue: { from: "params", field: "id" } } as const;
 
-export const THEME_EXTRACT_RATE_LIMIT = { max: 5, timeWindow: "1 minute" } as const;
+const THEME_EXTRACT_RATE_LIMIT = { max: 5, timeWindow: "1 minute" } as const;
 
 const UNREACHABLE_DETAIL =
   "We couldn't read that website. Check the address, or choose your colours by hand.";

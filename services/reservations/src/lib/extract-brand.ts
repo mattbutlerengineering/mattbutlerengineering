@@ -18,7 +18,7 @@ export interface BrandCandidates {
 }
 
 /** Only these Google Fonts families may be offered to a venue. */
-export const FONT_ALLOW_LIST: readonly string[] = [
+const FONT_ALLOW_LIST: readonly string[] = [
   "Inter",
   "Lato",
   "Roboto",
