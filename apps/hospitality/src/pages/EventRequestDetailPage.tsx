@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
-import { Card, Skeleton, Text } from "@mattbutlerengineering/rialto";
+import { Button, Card, Skeleton, Text } from "@mattbutlerengineering/rialto";
 import type { EventRequestSummary } from "@mbe/types/schemas";
+import { ProposalBuilder } from "../components/events/ProposalBuilder.js";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
 import { PageHeader } from "../components/PageHeader.js";
 import { useVenue } from "../contexts/VenueContext.js";
@@ -68,6 +69,7 @@ export function EventRequestDetailPage() {
   const { focusAfter } = useFocusAfter();
   useEffect(() => focusAfter({ kind: "pageHeading" }), [focusAfter]);
   const { data, isLoading, error, refetch } = useEventRequest({ venueId: selectedVenueId, id });
+  const [building, setBuilding] = useState(false);
 
   const back = (
     <Link to="/events" className={styles.back}>
@@ -110,6 +112,15 @@ export function EventRequestDetailPage() {
       {back}
       <PageHeader title={data.guestName} aside={<EventStatusBadge status={data.status} />} />
       <Fields request={data} />
+      {building && selectedVenueId ? (
+        <ProposalBuilder request={data} venueId={selectedVenueId} />
+      ) : (
+        <div>
+          <Button variant="primary" onClick={() => setBuilding(true)}>
+            {t("events.buildProposal")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

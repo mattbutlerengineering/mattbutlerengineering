@@ -5426,6 +5426,22 @@
       "notes": "Notes",
       "received": "Reçue",
       "none": "Non précisé"
-    }
+    },
+    "proposal": {
+      "title": "Créer une proposition",
+      "tables": "Tables de l’arrangement",
+      "tableOption": "{{name}} · {{seats}} places",
+      "seats": "{{seats}} places pour un groupe de {{party}}",
+      "short": "Cet arrangement compte moins de places que le groupe. Vous pouvez quand même l’envoyer.",
+      "price": "Prix par invité",
+      "minimum": "Dépense minimale",
+      "deposit": "Dépôt",
+      "saveDraft": "Enregistrer le brouillon",
+      "send": "Envoyer la proposition",
+      "saved": "Brouillon enregistré.",
+      "link": "Lien de la proposition",
+      "linkNote": "Copiez ce lien maintenant. Il s’affiche une seule fois et ne peut pas être récupéré plus tard."
+    },
+    "buildProposal": "Créer une proposition"
   }
 }

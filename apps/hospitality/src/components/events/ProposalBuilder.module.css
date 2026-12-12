@@ -1,0 +1,46 @@
+/* Proposal builder: one column that holds at 375px; the canvas scrolls inside its box. */
+.builder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-md);
+  padding: var(--rialto-space-md);
+}
+
+.canvas {
+  max-inline-size: 100%;
+  overflow: auto;
+}
+
+.tables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rialto-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.terms {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--rialto-space-sm);
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-xs);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rialto-space-sm);
+}
+
+@media (min-width: 640px) {
+  .terms {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
