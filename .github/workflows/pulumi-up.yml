@@ -1,6 +1,18 @@
 name: Pulumi Deploy
 
 on:
+  # Only the paths "Deploy Static Sites" does NOT watch (#10009). The seven
+  # `packages/**` entries that used to be here are all in that workflow's own
+  # `paths:` filter, so a push touching one fired BOTH arms for the same
+  # commit: this one at once, and the `workflow_run` arm below one to five
+  # minutes later. Measured over the newest 100 runs, on the 2.37 d where every
+  # push range is reconstructible: 10 of 12 `push`-arm runs were that duplicate,
+  # 31 billed runner-minutes, and five of them ran `pulumi up` to completion
+  # before the static deploy had finished — the ordering the comment below
+  # exists to guarantee. The other five were cancelled mid-flight by their own
+  # twin. Every shared path still reaches Pulumi through `workflow_run`, once,
+  # and in that documented order. Pinned by
+  # scripts/__tests__/pulumi-up-trigger-paths.test.mjs.
   push:
     branches: [main]
     paths:
@@ -8,13 +20,6 @@ on:
       - "infrastructure/pulumi/**"
       - "infrastructure/worker/**"
       - "apps/gen/**"
-      - "packages/rialto/**"
-      - "packages/rialto-catalog/**"
-      - "packages/auth/**"
-      - "packages/api-client/**"
-      - "packages/sentry/**"
-      - "packages/site-nav/**"
-      - "packages/types/**"
   # Run after static deploys so Service Binding targets exist before
   # Pulumi tries to reference them. Only triggers on successful completion.
   workflow_run:
