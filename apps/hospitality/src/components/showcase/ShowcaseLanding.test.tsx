@@ -58,8 +58,6 @@ describe("ShowcaseLanding", () => {
       activeNavigator: undefined,
     } as unknown as ReturnType<typeof useAuth>);
     observers = stubObservers();
-    // src/test/setup.ts stubs a text-measuring 2D context for axe. The hero's
-    // SilkFlow would try to paint on it, so it gets what real jsdom gives: none.
     noCanvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   });
 
@@ -76,6 +74,17 @@ describe("ShowcaseLanding", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(
       SCENES.slice(1).map((scene) => copy.scenes[scene.id].heading)
     );
+  });
+
+  it("opens with the tour: the hero holds the five stage captions in order", () => {
+    const { container } = render(<ShowcaseLanding />);
+    const hero = container.querySelector("#hero") as HTMLElement;
+    expect(hero).toHaveAttribute("data-scene", "hero");
+    expect(
+      within(hero)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent)
+    ).toEqual(Object.values(copy.tour.stages));
   });
 
   it("stamps each scene with its clock time", () => {

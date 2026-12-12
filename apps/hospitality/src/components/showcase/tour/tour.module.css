@@ -60,6 +60,13 @@
   list-style: none;
 }
 
+/* Five across where there is room, so the five stages read as one row. */
+@media (min-width: 1025px) {
+  .stillList {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 .still figure {
   display: grid;
   gap: var(--rialto-space-sm);

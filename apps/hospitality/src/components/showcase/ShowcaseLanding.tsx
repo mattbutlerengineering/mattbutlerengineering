@@ -4,7 +4,7 @@ import { useAuth } from "@mbe/auth/react";
 import { sceneById, skyThemeFor } from "./service-night.js";
 import { useActiveScene } from "./useActiveScene.js";
 import { TimeRail } from "./TimeRail.js";
-import { ShowcaseHero } from "./ShowcaseHero.js";
+import { TourHero } from "./tour/TourHero.js";
 import { PrepScene } from "./PrepScene.js";
 import { DoorsScene } from "./DoorsScene.js";
 import { RushScene } from "./RushScene.js";
@@ -74,7 +74,7 @@ export function ShowcaseLanding({ onSkyChange, preferredTheme }: ShowcaseLanding
       data-theme={sky}
     >
       <TimeRail scene={sceneById(activeScene)} />
-      <ShowcaseHero onSignIn={handleSignIn} signingIn={signingIn} />
+      <TourHero onSignIn={handleSignIn} signingIn={signingIn} />
       <PrepScene />
       <DoorsScene lit={sceneSky === "dark"} />
       <RushScene />

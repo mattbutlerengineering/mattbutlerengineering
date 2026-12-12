@@ -432,15 +432,16 @@
 
 /* ── Hero ─────────────────────────────────────── */
 
-/* SilkFlow sits full-bleed behind the Hero, which paints on top in DOM order. */
 .heroWrapper {
   position: relative;
 }
 
-.heroWrapper .silkFlow {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
+/* The tour's stills sit under the headline, as wide as the scenes below. */
+.tourStills {
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: 0 var(--rialto-space-lg) var(--rialto-space-3xl);
 }
 
 /* Links styled as buttons: an <a> may not wrap a <button>. */
