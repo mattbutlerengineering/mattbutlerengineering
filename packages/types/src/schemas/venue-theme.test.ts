@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VenueThemeSchema, toPublicVenueTheme } from "./venue.js";
+import { VENUE_THEME_FONTS, VenueThemeSchema, toPublicVenueTheme } from "./venue.js";
 
 describe("VenueThemeSchema", () => {
   const base = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" } as const;
@@ -25,6 +25,35 @@ describe("VenueThemeSchema", () => {
 
   it("rejects an unknown source", () => {
     expect(VenueThemeSchema.safeParse({ ...base, source: "guess" }).success).toBe(false);
+  });
+});
+
+describe("VenueThemeSchema font and logo", () => {
+  const base = { accent: "#7a1f3d", accentHover: "#8c2a4a", source: "manual" } as const;
+  const font = VENUE_THEME_FONTS[0];
+
+  it("round-trips an allow-listed font and an https logo", () => {
+    const theme = { ...base, fontFamily: font, logoUrl: "https://cdn.example.com/logo.png" };
+    expect(VenueThemeSchema.parse(theme)).toEqual(theme);
+  });
+
+  it("still parses a theme saved before font and logo existed", () => {
+    expect(VenueThemeSchema.parse(base)).toEqual(base);
+  });
+
+  it("rejects a font outside the allow-list, including a different casing", () => {
+    expect(VenueThemeSchema.safeParse({ ...base, fontFamily: "Comic Sans MS" }).success).toBe(
+      false
+    );
+    expect(VenueThemeSchema.safeParse({ ...base, fontFamily: font.toUpperCase() }).success).toBe(
+      false
+    );
+  });
+
+  it("rejects a non-https or script logo URL", () => {
+    for (const logoUrl of ["http://x.com/l.png", "javascript:alert(1)", "https://", "data:x"]) {
+      expect(VenueThemeSchema.safeParse({ ...base, logoUrl }).success).toBe(false);
+    }
   });
 });
 

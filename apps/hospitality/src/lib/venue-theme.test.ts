@@ -76,6 +76,16 @@ describe("themeToCssVars", () => {
   });
 });
 
+describe("themeToCssVars font", () => {
+  it("emits the rialto sans token for an allow-listed font only", () => {
+    const vars = themeToCssVars({ ...good, fontFamily: "Playfair Display" });
+    expect(vars["--rialto-font-sans"]).toBe(
+      '"Playfair Display", "DM Sans", system-ui, "Segoe UI", sans-serif'
+    );
+    expect(themeToCssVars(good)["--rialto-font-sans"]).toBeUndefined();
+  });
+});
+
 describe("deriveAccentHover", () => {
   it("shifts a dark accent toward the light text that sits on it", () => {
     expect(deriveAccentHover("#7a1f3d")).toBe("#8a3a54");
