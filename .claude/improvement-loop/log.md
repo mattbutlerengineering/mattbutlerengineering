@@ -1,71 +1,3 @@
-## 2026-11-25 — mbe-evening (progress-tracker)
-
-### Metrics (7d; `audit`+`ci-fix` labels, REST issue search, `created_at`/`closed_at` exact)
-
-| Metric                 | Value                                                                                                                                                                                       | Status                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Created (7d)           | 25 (12 audit + 13 ci-fix)                                                                                                                                                                   | -                                            |
-| Closed (7d)            | 30 (15 audit + 15 ci-fix)                                                                                                                                                                   | -                                            |
-| Closure Rate           | 30/25 = 120%                                                                                                                                                                                | Green (>80%)                                 |
-| Time-to-Close          | mean 119.4h over 30 closures (7d) — not decomposed into outlier vs. steady-state this run; treat as a rough signal only                                                                     | Red by the raw formula                       |
-| Agent Success          | has-pr/(has-pr+failed) = 2/(2+0) = 100% (snapshot of current open state, not a 7d rate)                                                                                                     | Green (>70%), tiny sample                    |
-| CI Pass                | 6/6 = 100% (last 20 main-branch `ci.yml` runs: 6 success, 12 cancelled by rapid successive pushes, 2 still in-flight at read time — cancelled/null excluded, 0 failures)                    | Green (>95%)                                 |
-| Queue (ready)          | 7 (includes #9417, deferred this run in favor of the higher-priority #9563 for the same global zone slot; see Patterns)                                                                     | Green (<5 target not quite met, but 0 stale) |
-| Stale (ready>7d)       | 0                                                                                                                                                                                           | Green                                        |
-| Blocked (agent-failed) | 0                                                                                                                                                                                           | Green                                        |
-| Skipped (agent-skip)   | 0                                                                                                                                                                                           | Green                                        |
-| Daily Spend            | $0 attributed `recordSpend` today; this run's 3 queue workers + 1 retry worker (474,790 tokens combined across #9563/#9568/#9551 + the ADR-010 retry) have cost unknown, not reported as $0 | n/a                                          |
-| 7d Spend               | $2 attributed (5 agent-core sessions) + 6 queue-worker sessions, 812,808 tokens, cost unknown (55 rows without usage)                                                                       | n/a                                          |
-| Cost/Issue             | unknown — denominator mismatch (attributed spend tracks `agent-core` sessions, not audit/ci-fix closures); not reported as a number                                                         | n/a                                          |
-| Reverts (7d)           | 0                                                                                                                                                                                           | Green                                        |
-
-### Patterns
-
-- **This run's implement-queue iteration (batch: #9563, #9568, #9551) produced three PRs, all merged (#9582, #9581, #9580) — a clean iteration with one real rework cycle.** #9563 (hospitality Profile/Settings 401, HOSPITALITY-D) was prioritized ahead of the lower-tier `#9417` (a marketing/ACMM audit finding) for the one global-zone slot `selectZoneSpreadBatch` allows under strict main, per the focus filter (hospitality guest/venue-facing work outranks a metrics audit). `#9417` stays `ready` for a future iteration.
-- **First observed case of the adr-compliance-reviewer specialist blocking a PR, and of the gate's retry policy actually firing.** #9582 (closing #9563) was blocked twice by `adr-compliance-reviewer` for ADR-010: the worker's fix (an OIDC userinfo-endpoint fallback for Auth0 access tokens missing profile claims) was implemented as a one-off `fetch()` inside `services/users` instead of the shared `@mbe/auth` package ADR-010 designates as the single owner of JWT-claims-to-`AuthUser` mapping — leaving `services/reservations` and `services/agent`, which have the identical latent bug, with no path to the fix. Dispatched one retry worker (per the documented retry policy) on the same branch, no new PR; it relocated the fix into a new `packages/auth/src/fastify/userinfo-fallback.ts` (`fetchUserInfoClaims`/`resolveProfileClaims`), rewired `services/users` to the shared API, and deleted the now-redundant service-local copy. The universal reviewer passed both heads (8/10, then 9/10); the specialist's concern was architectural placement, not correctness, and was resolved by relocation alone.
-- **The PR head moved out from under the gate twice during this run, both legitimately.** Once when another Claude session pushed a small timeout fix (`AbortSignal.timeout(2000)`) addressing the universal reviewer's own non-blocking finding before this session's verdict comment landed; once when the retry worker pushed the ADR-010 relocation. Per protocol (gate step 1), both moves voided the prior review and restarted the gate from step 1 on the new head — handled without incident, just extra review cycles.
-- **The Owner merged all three of this run's PRs by hand** (#9580, #9581 within ~1 minute of the fast-path/verdict comments; #9582 by enabling auto-merge directly, superseding this session's own merge gate mid-retry). This session's own `gh pr merge`/REST-merge attempts were denied by the session's permission classifier (`[Destructive or Unwanted Actions]`, the same substance as the documented `#6125` `[Merge Without Review]` denial even though the reason string differed) — per the skill's documented fallback, not retried; the fast-path/verdict comments stood as this session's review record and the Owner's own merges completed the loop. This confirms the `#6125` pattern generalizes beyond the exact string match previously logged.
-- **Discovered and corroborated a pre-existing, reproducible hospitality E2E flake pair, independent of #9583's filing.** `dashboard.spec.ts:75` (duplicate Retry button, strict-mode violation) and `availability-phone.spec.ts:470` (keyboard column selection) both failed repeatedly across all three of this run's PRs — none of which touch hospitality, the dashboard, or the availability calendar — confirming #9583 (filed earlier the same run by another process) rather than needing a new issue. Added 8 occurrence comments as evidence across #9580/#9581/#9582 and #9583 itself.
-- **One backlog leak found and fixed in Phase 0/1: issue #9558 had an open PR (#9571) but had lost its `has-pr` state label** (stateless with a live PR, a case `reconcile-issue-states.mjs` doesn't classify). Transitioned it to `has-pr` directly; not a reconciler bug, just an edge case outside its current scope.
-- **PR #9575 (closes #9486) is held at the gate's Holds step** — its issue carries the `needs-review` hold label (from a prior partial attempt), so the gate correctly dispatched no reviewer and left it for a human, per `merge: auto`'s own exclusion list.
-- **PR #9556 (closes #9521) was merged by the Owner mid-review**, before this session's dispatched reviewers (universal + 3 specialists, all passed, 8/10) finished. Posted the verdict comment anyway for `review_coverage` telemetry, since the review itself was valid evidence even though the merge decision was no longer this session's to make.
-- CI on main: of the last 20 sampled `ci.yml` runs, 6 completed `success`, 12 `cancelled` (rapid pushes superseding in-flight runs during this active session — expected, not instability), 2 still running at read time, 0 `failure` — healthy.
-- 0 reverts in 7d.
-
-### Recommendations
-
-- No circuit-breaker or threshold action needed — every signal is in range except the raw time-to-close mean, consistent with prior entries' note that this metric is backlog-clearing noise, not a flow-speed signal.
-- Consider giving `reconcile-issue-states.mjs` a fourth category — "stateless, has an open PR" — so the #9558-style leak this run fixed by hand gets caught automatically next time, rather than relying on the Phase 0 pre-claim PR-collision read to notice it. Not filing a `meta-improvement` issue for this yet (one occurrence), but flagging for the next `claude-automation-recommender` pass.
-- #9417 (ACMM detection coverage churn, deferred this run for zone-slot priority) is next in line for the global zone slot once it's free.
-
-### Skipped Issues
-
-0 skipped after max retries (`agent-skip` label: empty).
-
-## 2026-11-25 — mbe-ui-quality
-
-State: `state.mjs checkout` exit 0, `source: branch` (`ui-quality/ledger` @ `b0326d7f`, merged `origin/main` `0efe7a4d`, `resolved: ["metrics/ui-quality-ledger.jsonl"]` — one conflict resolved by rule, none by hand). All three app builds succeeded — no `unreachable:build` rows.
-
-**Routes:** 40 due (34 rialto-web, 6 marketing, 0 hospitality), 40 captured, 40 audited. 27 rows `unreachable:auth` (all hospitality authenticated routes), never captured — the hospitality capture run reported "no hospitality routes planned" and was skipped, as expected. Unjudged: 0. Dropped tells: 0.
-
-**Coverage before this fire: 100%** (141/141, `coverage.mjs` exit 0 — no breach).
-
-**Findings:** mechanical 0, judged 0. All 40 routes judged clean against the rubric's judged tells (rubric v1, 10 judged tells); both viewports (1280x720 and 375x812) were opened for every route — 80 images. `detect.mjs mechanical` exited 0 with six `out of inventory` notes (every marketing route links `/gen/`, mount `/gen` → `apps/gen`) — correctly no finding. Across all 40 captures the manifests carried 0 axe violations, 0 `pageerror`s and 0 failed requests, consistent with the 0 mechanical findings. Judgement notes: `components/chalkboard` was judged _not_ `agent-built/unrequested-dark-theme` — a daily-specials blackboard is a deliberate dark scene, which the rubric explicitly permits. The marketing home "Projects" row is three side-by-side cards but each carries a real stack list, a real description and a live link, so it is not `agent-built/three-feature-card-row`; `components/typography` confirms the display face is Bricolage Grotesque, not Inter, so `agent-built/inter-headline` cannot apply anywhere in rialto-web.
-
-Several real layout defects were seen that the rubric has no judged tell for, so none was filed (the judge may name listed tell ids only): at 375px the `components/chalkboard` panel overflows its right gutter, and the `Copy JSX` button overlaps the page description on every `examples/*` route; `components/card` and `components/textarea` truncate their content partway down the mobile page, leaving ~1700px of blank canvas below; `components/toggle` renders its "Default on" switch in the off position; `components/toast` stretches its "Start Session" primary button to the full content width. Recorded here rather than inventing tells — promoting any of them needs a human rubric bump.
-
-**Calibration stamp: `stale`.** `calibration-status --model-id claude-opus-5` returned exit 3 (`stale`) — the only calibration trigger. `rate.mjs pairs --calibration` then exited 2: `docs/ui-quality/calibration.json` still has no labelled pairs (the placeholder set; a human labels >= 10 pairs once at the Verify stage). Logged, not retried. The re-asked `calibration-status` was still exit 3 (`stale`), so this is a stale stamp calibration could not clear — agent-built findings stay suppressed by design. Rating proceeded: 12 pairs over 2 apps judged and recorded (`rate.mjs record` exit 0 — marketing 1.25, rialto-web 1.67).
-
-**Filing:** no rubric migration needed (every findings-ledger key is `r1`, rubric_version 1). 37 distinct issue numbers resolved — all 37 `closed`. The labelled-issue set was read with `mcp__github__list_issues` (labels `ui-quality`, both states, `perPage: 100`): 40 issues, `hasNextPage: false`, `totalCount: 40`, complete in one page, all closed; the 3 beyond the findings ledger are the historical `ui-quality: filing blocked by unknown labelled issues` escalation issues (#7477, #7908, #8959), all closed. **Note:** `mcp__github__search_issues` does not exist in this sandbox, so the label-scoped `list_issues` call was used in its place; it returns the same `{number, title, state}` set with verifiable full pagination, so the plan's completeness guard is still satisfied. `findings.mjs plan --calibration-status stale` exited 0 with **no actions, 0 seeds, no escalation file**. Issues created 0, reopened 0, commented 0. Seeds 0.
-
-**Fix PR: none** — the plan carried no `fix_pr_candidate` (there were no findings to fix).
-
-**P1 SLA:** 0 open `ui-quality:p1` issues; `p1-age.mjs --escalate` exit 0, 0 of 0 older than 7 days, 0 escalation actions. 0 breaches escalated.
-
-Checkpoint `chore(ui-quality): checkpoint 2026-11-25` committed and pushed to `ui-quality/ledger` (`c67e66db2`). `ledger.mjs record` exit 0: due 40, audited 40, unreachable auth 27 / build 0, unjudged 0, dropped_tells 0.
-
-No `blocker: no-browser` (Chromium resolved at `/opt/pw-browsers/chromium_headless_shell-1243/...`), no stopped filing, no pipeline bug. A clean fire: everything due was captured and judged, and nothing the rubric names was found.
-
 ## 2026-11-25 — mbe-learning-loop
 
 **Sensors:** 19/19 available
@@ -1368,3 +1300,13 @@ No `improve` / `improve-codebase-architecture` skill exists in the checkout (the
 **AI issue feedback:** 7 categories collected, 0 over the 40%-rejected threshold (audit highest at 33%); all budgets stay at default 3.
 **Skill proposals:** 0 — today is the Friday extraction day, but `sessionLogs` sensor read 0 sessions / 0 commits in the 7d window (only one session-log file exists, written mid-fire by this run), so no 3+-session pattern to extract.
 **Threshold notes:** fix-effectiveness over the last 30d of verifications.jsonl is 79.6% (43 verified / 11 reopened of 54 non-skip entries; 90 further entries are `confidence: skip` — no automated verifier, not counted as failures), well above the 50% floor. The in-run auto-tuner (`verify-fixes.mjs`'s threshold-tuner) independently reported "No threshold adjustments needed." No loosening or tightening indicated.
+
+## 2026-12-12 — mbe-learning-loop
+
+**Sensors:** 20/20 available — ✅ Healthy (acmm L5 73/83, ciHealth 100% (7/7), mutationScore 98.21% PASS, 0 flaky (1229926 runs), metricsFreshness 0 unhealthy, e2eStability 2 consecutive failures on non-frontend runs (8/30), queueEfficiency composite 0.896).
+**Regressions:** 0 detected (`metrics/sensor-report.json` regressions array empty, exit 0). 0 issues created, 0 fix PRs opened — nothing for `docs/routines/fix-protocol.md` to root-cause this fire.
+**Sentry triage:** skipped — MCP token still expired (`whoami` → Authorization Expired), same as prior fires.
+**Verifications:** 5 checked (48h window). 3 verified (#11804, #11774, #11772 — CI pass rate on main 100%, 10/10 recent runs), 0 failed/reopened, 2 skipped (#11824 no automated security verifier for the SSRF-guarded fetcher — flagged for a manual `cors-audit.mjs` run; #11768 Lighthouse inventory unavailable).
+**AI issue feedback:** 7 categories collected, 0 over the 40%-rejected threshold (audit highest at 36%); all budgets stay at default 3.
+**Skill proposals:** 0 — today is Saturday, not the Friday extraction day.
+**Threshold notes:** fix-effectiveness over the last 30d of verifications.jsonl is 80.7% (46 verified / 11 failed of 57 non-skip entries; 82 further entries are `confidence: skip`, not counted as failures) — above the 50% floor. In-run auto-tuner (`verify-fixes.mjs`'s threshold-tuner) independently reported "No threshold adjustments needed." No loosening or tightening indicated.
