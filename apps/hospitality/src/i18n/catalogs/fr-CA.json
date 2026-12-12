@@ -4950,7 +4950,15 @@
     "previewTitle": "Aperçu",
     "previewButton": "Réserver",
     "contrastFailed": "Ces couleurs n'offrent pas assez de contraste pour un texte lisible. Choisissez un accent plus foncé ou plus clair.",
-    "save": "Enregistrer le thème"
+    "save": "Enregistrer le thème",
+    "siteLabel": "Votre site Web",
+    "siteFind": "Trouver les couleurs de la marque",
+    "siteCandidates": "Couleurs de votre site Web",
+    "siteUse": "Utiliser {{hex}}",
+    "siteNoColours": "Aucune couleur de marque trouvée sur ce site. Saisissez une couleur ou utilisez un logo.",
+    "siteFailed": "Impossible de lire ce site Web. Vérifiez l'adresse, ou saisissez une couleur ou utilisez un logo.",
+    "siteRateLimited": "Trop d'essais. Réessayez dans une minute, ou choisissez vos couleurs autrement.",
+    "useReadable": "Utiliser une teinte lisible ({{hex}})"
   },
   "rehearsal": {
     "entry": {

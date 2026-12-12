@@ -69,6 +69,17 @@ export function paletteToTheme(palette: readonly string[]): VenueTheme | null {
   return { accent, accentHover: deriveAccentHover(accent), source: "extracted" };
 }
 
+/** Step toward black, 5% at a time, until the accent passes the gate; null if no shade can. */
+export function nearestReadableAccent(theme: VenueTheme): VenueTheme | null {
+  for (let step = 1; step <= 18; step++) {
+    const k = 1 - step * 0.05;
+    const accent = `#${[0, 2, 4].map((i) => toHexByte(channel(theme.accent, i) * k)).join("")}`;
+    const candidate = { ...theme, accent, accentHover: deriveAccentHover(accent) };
+    if (checkThemeContrast(candidate).ok) return candidate;
+  }
+  return null;
+}
+
 export type ThemeContrastFailure = "accent-text" | "accent-surface" | "text-surface";
 
 export interface ThemeContrastResult {
