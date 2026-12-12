@@ -88,7 +88,6 @@ export const RIALTO_ROUTES = [
   "/components/stat",
   "/components/steam",
   "/components/steps",
-  "/components/sticker-peel",
   "/components/surfaces",
   "/components/table",
   "/components/tabs",

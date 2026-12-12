@@ -68,7 +68,6 @@ vi.mock("../pages/data/PaperFoldPage.js", () => ({ PaperFoldPage: () => null }))
 vi.mock("../pages/data/PaperTicketPage.js", () => ({ PaperTicketPage: () => null }));
 vi.mock("../pages/data/PaperStampPage.js", () => ({ PaperStampPage: () => null }));
 vi.mock("../pages/data/PaperEnvelopePage.js", () => ({ PaperEnvelopePage: () => null }));
-vi.mock("../pages/data/StickerPeelPage.js", () => ({ StickerPeelPage: () => null }));
 vi.mock("../pages/data/KitchenTimerLoaderPage.js", () => ({ KitchenTimerLoaderPage: () => null }));
 vi.mock("../pages/data/PaperLoaderPage.js", () => ({ PaperLoaderPage: () => null }));
 vi.mock("../pages/data/PaperReceiptPage.js", () => ({ PaperReceiptPage: () => null }));
@@ -233,6 +232,11 @@ describe("PageRegistry — structure", () => {
         `${entry.id} has invalid path: ${entry.path}`
       ).toBe(true);
     }
+  });
+
+  it("has no Sticker Peel docs page (#11805; the component stays, only its page was removed)", () => {
+    expect(PAGE_REGISTRY.find((e) => e.id === "sticker-peel")).toBeUndefined();
+    expect(PAGE_REGISTRY.some((e) => e.path === "/components/sticker-peel")).toBe(false);
   });
 
   it("does not serve the Pit Wall demo a second time as an 'ACMM Dashboard' showcase page", () => {

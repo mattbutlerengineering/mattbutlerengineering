@@ -207,6 +207,13 @@ describe("unknown URLs (#9989)", () => {
     expect(isValidElement(route?.element) && route.element.type).toBe(NotFoundPage);
   });
 
+  it("/components/sticker-peel (page removed, #11805) renders the not-found page", () => {
+    const route = matchRoutes(routeTree, `${BASENAME}/components/sticker-peel`, BASENAME)?.at(
+      -1
+    )?.route;
+    expect(route?.path).toBe("*");
+  });
+
   it("renders inside the showcase shell so it gets the sidebar, header and skip link", () => {
     const matches = matchRoutes(routeTree, `${BASENAME}/no-such-page`, BASENAME);
     const shell = matches?.find((match) => {
