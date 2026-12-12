@@ -213,15 +213,30 @@ describe("every static app has a declared deploy owner", () => {
 
   it.each(PULUMI_DEPLOYED)("%s: every bundled package triggers Pulumi Deploy", (app) => {
     const dirs = workspaceDirs();
-    const paths = pushTriggerPaths("pulumi-up.yml", "workflow_run:");
+    const pulumiPaths = pushTriggerPaths("pulumi-up.yml", "workflow_run:");
+    // #10009: pulumi-up.yml also has a `workflow_run` arm on a successful
+    // "Deploy Static Sites", so a path in THAT workflow's push filter
+    // redeploys gen too. The seven `packages/**` entries that used to sit in
+    // both filters fired both arms for one commit; they now reach Pulumi by
+    // this route alone. The invariant is the union: every bundled package must
+    // redeploy gen somehow. Narrowing either filter without widening the other
+    // still fails here (mutation-tested both ways).
+    const staticPaths = pushTriggerPaths("deploy-static.yml", "jobs:");
+    const paths = [...new Set([...pulumiPaths, ...staticPaths])];
     const closure = runtimeClosure(app, dirs);
-    // Both sides must be non-trivial, or an empty closure (or an unparsed
+    // Every side must be non-trivial, or an empty closure (or an unparsed
     // trigger block) would make the assertion below pass having checked
     // nothing.
     expect(closure).toContain("packages/rialto");
-    expect(paths).toContain(`apps/${app}/**`);
+    expect(staticPaths.length).toBeGreaterThan(0);
+    // gen ships through Pulumi alone, so its own directory must stay on the
+    // push arm: deploy-static.yml never watches it.
+    expect(pulumiPaths).toContain(`apps/${app}/**`);
     const missing = closure.filter((dir) => !paths.includes(`${dir}/**`));
-    expect(missing, `pulumi-up.yml push trigger is missing: ${missing.join(", ")}`).toEqual([]);
+    expect(
+      missing,
+      `neither pulumi-up.yml's push trigger nor deploy-static.yml's covers: ${missing.join(", ")}`
+    ).toEqual([]);
   });
 
   // An edit to the deploy workflow itself must redeploy, as deploy-static.yml
