@@ -1,0 +1,182 @@
+/**
+ * Pure brand extraction (Brand Match): ranked colour, font and logo candidates
+ * from a fetched page's HTML and stylesheet text. Never throws on odd input; a
+ * page with nothing usable yields empty lists so the UI falls back to manual.
+ */
+
+export type ColorSource = "css-variable" | "theme-color" | "frequent";
+
+export interface ColorCandidate {
+  hex: string;
+  source: ColorSource;
+}
+
+export interface BrandCandidates {
+  colors: ColorCandidate[];
+  fonts: string[];
+  logos: string[];
+}
+
+/** Only these Google Fonts families may be offered to a venue. */
+export const FONT_ALLOW_LIST: readonly string[] = [
+  "Inter",
+  "Lato",
+  "Roboto",
+  "Open Sans",
+  "Montserrat",
+  "Poppins",
+  "Playfair Display",
+  "Lora",
+  "Merriweather",
+  "Raleway",
+  "Nunito",
+  "Source Sans 3",
+  "DM Sans",
+  "DM Serif Display",
+  "Cormorant Garamond",
+];
+
+const MAX_COLORS = 8;
+const COLOR_RE = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/g;
+const BRAND_VAR_RE = /--[\w-]*(?:primary|brand|accent)[\w-]*\s*:\s*([^;}]+)/gi;
+
+const toHex2 = (n: number) =>
+  Math.max(0, Math.min(255, Math.round(n)))
+    .toString(16)
+    .padStart(2, "0");
+
+function rgbToHex(r: number, g: number, b: number): string {
+  return `#${toHex2(r)}${toHex2(g)}${toHex2(b)}`;
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const sector = Math.floor((((h % 360) + 360) % 360) / 60);
+  const [r, g, b] = [
+    [c, x, 0],
+    [x, c, 0],
+    [0, c, x],
+    [0, x, c],
+    [x, 0, c],
+    [c, 0, x],
+  ][sector] as [number, number, number];
+  return rgbToHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
+}
+
+/** Normalises one colour literal to lowercase 6-digit hex, or null. */
+function normaliseColor(raw: string): string | null {
+  const s = raw.trim().toLowerCase();
+  if (s.startsWith("#")) {
+    if (s.length === 4) return `#${s[1]!}${s[1]!}${s[2]!}${s[2]!}${s[3]!}${s[3]!}`;
+    return s.length === 7 ? s : null;
+  }
+  const nums = (s.match(/-?\d+\.?\d*/g) ?? []).map(Number);
+  if (s.startsWith("rgb") && nums.length >= 3) return rgbToHex(nums[0]!, nums[1]!, nums[2]!);
+  if (s.startsWith("hsl") && nums.length >= 3) {
+    return hslToHex(nums[0]!, nums[1]! / 100, nums[2]! / 100);
+  }
+  return null;
+}
+
+/** Near-white, near-black and near-grey colours are not brand colours. */
+function isNeutral(hex: string): boolean {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [
+    number,
+    number,
+    number,
+  ];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+  return s < 0.25 || l > 0.92 || l < 0.08;
+}
+
+function firstColor(text: string): string | null {
+  const m = text.match(COLOR_RE);
+  return m ? normaliseColor(m[0]) : null;
+}
+
+function extractFonts(html: string): string[] {
+  const fonts: string[] = [];
+  for (const link of html.match(/<link\b[^>]*>/gi) ?? []) {
+    const href = /href\s*=\s*["']([^"']+)["']/i.exec(link)?.[1];
+    if (!href || !/fonts\.googleapis\.com/i.test(href)) continue;
+    for (const m of href.matchAll(/[?&]family=([^&:;"']+)/g)) {
+      const name = decodeURIComponent(m[1]!.replace(/\+/g, " "));
+      if (FONT_ALLOW_LIST.includes(name) && !fonts.includes(name)) fonts.push(name);
+    }
+  }
+  return fonts;
+}
+
+function attr(tag: string, name: string): string | undefined {
+  for (const m of tag.matchAll(/([\w:-]+)\s*=\s*["']([^"']*)["']/g)) {
+    if (m[1]!.toLowerCase() === name) return m[2];
+  }
+  return undefined;
+}
+
+function extractLogos(html: string, baseUrl?: string): string[] {
+  const byKind: Record<"icon" | "touch" | "og", string[]> = { icon: [], touch: [], og: [] };
+  const resolve = (href: string): string | null => {
+    try {
+      const u = baseUrl ? new URL(href, baseUrl) : new URL(href);
+      return u.protocol === "https:" ? u.href : null;
+    } catch {
+      return null;
+    }
+  };
+  for (const tag of html.match(/<(?:link|meta)\b[^>]*>/gi) ?? []) {
+    const rel = attr(tag, "rel")?.toLowerCase();
+    const prop = attr(tag, "property")?.toLowerCase();
+    let kind: keyof typeof byKind | null = null;
+    let url: string | undefined;
+    if (rel === "apple-touch-icon") [kind, url] = ["touch", attr(tag, "href")];
+    else if (rel === "icon" || rel === "shortcut icon") [kind, url] = ["icon", attr(tag, "href")];
+    else if (prop === "og:image") [kind, url] = ["og", attr(tag, "content")];
+    const resolved = kind && url ? resolve(url) : null;
+    if (kind && resolved && !byKind[kind].includes(resolved)) byKind[kind].push(resolved);
+  }
+  return [...byKind.icon, ...byKind.touch, ...byKind.og];
+}
+
+export function extractBrand(
+  html: string,
+  cssTexts: readonly string[],
+  baseUrl?: string
+): BrandCandidates {
+  const seen = new Set<string>();
+  const ranked: ColorCandidate[] = [];
+  const add = (hex: string | null, source: ColorSource) => {
+    if (hex && !seen.has(hex)) {
+      seen.add(hex);
+      ranked.push({ hex, source });
+    }
+  };
+
+  const css = [...cssTexts, ...(html.match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) ?? [])].join("\n");
+  for (const m of css.matchAll(BRAND_VAR_RE)) add(firstColor(m[1]!), "css-variable");
+
+  const theme = (html.match(/<meta\b[^>]*>/gi) ?? []).find(
+    (t) => attr(t, "name")?.toLowerCase() === "theme-color"
+  );
+  add(theme ? normaliseColor(attr(theme, "content") ?? "") : null, "theme-color");
+
+  const counts = new Map<string, number>();
+  for (const m of `${css}\n${html}`.matchAll(COLOR_RE)) {
+    const hex = normaliseColor(m[0]);
+    if (hex) counts.set(hex, (counts.get(hex) ?? 0) + 1);
+  }
+  const byCount = [...counts].sort((a, b) => b[1] - a[1]).map(([hex]) => hex);
+  for (const hex of byCount.filter((h) => !isNeutral(h))) add(hex, "frequent");
+  for (const hex of byCount.filter(isNeutral)) add(hex, "frequent");
+
+  return {
+    colors: ranked.slice(0, MAX_COLORS),
+    fonts: extractFonts(html),
+    logos: extractLogos(html, baseUrl),
+  };
+}

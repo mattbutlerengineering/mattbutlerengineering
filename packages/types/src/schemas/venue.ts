@@ -217,3 +217,22 @@ export const DepositPaymentIntentSchema = z.object({
   amountCents: z.number(),
   currency: z.string(),
 });
+
+/** Body of `POST /api/v1/venues/:id/theme/extract`: the venue's own website. */
+export const ExtractThemeRequestSchema = z.object({ url: z.string().url().max(2048) });
+export type ExtractThemeRequest = z.infer<typeof ExtractThemeRequestSchema>;
+
+/** Ranked brand candidates read off a venue's site. Nothing here is stored. */
+export const ExtractThemeResponseSchema = z.object({
+  data: z.object({
+    colors: z.array(
+      z.object({
+        hex: HexColorSchema,
+        source: z.enum(["css-variable", "theme-color", "frequent"]),
+      })
+    ),
+    fonts: z.array(z.string()),
+    logos: z.array(z.string()),
+  }),
+});
+export type ExtractThemeResponse = z.infer<typeof ExtractThemeResponseSchema>;
