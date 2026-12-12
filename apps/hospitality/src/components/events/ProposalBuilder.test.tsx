@@ -82,6 +82,19 @@ describe("ProposalBuilder", () => {
     expect(screen.getByRole("button", { name: "Send proposal" })).toBeEnabled();
   });
 
+  it("treats a comma as the decimal mark", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.type(screen.getByLabelText("Price per guest"), "95,50");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() =>
+      expect(saveProposal).toHaveBeenCalledWith(
+        expect.objectContaining({ body: expect.objectContaining({ pricePerHeadCents: 9550 }) })
+      )
+    );
+  });
+
   it("will not save an empty arrangement", () => {
     renderBuilder();
     expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();

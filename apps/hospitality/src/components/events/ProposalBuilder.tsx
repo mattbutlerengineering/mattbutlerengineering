@@ -16,7 +16,7 @@ export interface ProposalBuilderProps {
 
 /** Dollars typed by the owner to integer cents; undefined when blank or not a number. */
 function toCents(input: string): number | undefined {
-  const value = Number.parseFloat(input);
+  const value = Number.parseFloat(input.replace(",", "."));
   return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : undefined;
 }
 
@@ -164,6 +164,12 @@ export function ProposalBuilder({ request, venueId }: ProposalBuilderProps) {
           </div>
         ) : null}
 
+        {saved && !link ? (
+          <Text variant="caption" role="status">
+            {t("events.proposal.saved")}
+          </Text>
+        ) : null}
+
         <div className={styles.actions}>
           <Button variant="secondary" disabled={empty || busy} onClick={() => void run(false)}>
             {t("events.proposal.saveDraft")}
@@ -171,7 +177,6 @@ export function ProposalBuilder({ request, venueId }: ProposalBuilderProps) {
           <Button variant="primary" disabled={empty || busy} onClick={() => void run(true)}>
             {t("events.proposal.send")}
           </Button>
-          {saved && !link ? <Text variant="caption">{t("events.proposal.saved")}</Text> : null}
         </div>
       </section>
     </Card>

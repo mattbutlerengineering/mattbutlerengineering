@@ -110,17 +110,23 @@ export function EventRequestDetailPage() {
   return (
     <div className={styles.page}>
       {back}
-      <PageHeader title={data.guestName} aside={<EventStatusBadge status={data.status} />} />
+      <PageHeader
+        title={data.guestName}
+        aside={
+          <>
+            <EventStatusBadge status={data.status} />
+            {building ? null : (
+              <Button variant="primary" onClick={() => setBuilding(true)}>
+                {t("events.buildProposal")}
+              </Button>
+            )}
+          </>
+        }
+      />
       <Fields request={data} />
       {building && selectedVenueId ? (
         <ProposalBuilder request={data} venueId={selectedVenueId} />
-      ) : (
-        <div>
-          <Button variant="primary" onClick={() => setBuilding(true)}>
-            {t("events.buildProposal")}
-          </Button>
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }
