@@ -1954,6 +1954,7 @@
     "cantMakeIt": "Can't make it",
     "replied": "Thanks, {{name}}. Your reply is on the list.",
     "full": "This invitation has no spots left.",
+    "gone": "This invitation is no longer available. Refresh the page for details.",
     "error": "Something went wrong. Please try again.",
     "endedHeading": "This invitation has ended",
     "endedDescription": "The reservation was cancelled or has already passed. Ask the person who invited you for the details.",
