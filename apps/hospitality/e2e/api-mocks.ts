@@ -1872,3 +1872,71 @@ export async function mockNightOfManage(
     },
   };
 }
+
+export interface BrandMatchMock {
+  /** The `settings.theme` the venue PATCH last stored, or null before any save. */
+  readonly savedTheme: () => unknown;
+}
+
+/**
+ * Brand Match (#11827). Layer after `mockApi`: the extract endpoint answers with
+ * `colors` (or a 422 when `colors` is null), and a venue PATCH is stored so the
+ * staff venue GET and the public `PublicVenueConfig.theme` both serve the saved theme.
+ */
+export async function mockBrandMatch(
+  page: Page,
+  extract: { readonly colors: readonly string[] | null }
+): Promise<BrandMatchMock> {
+  let settings: Record<string, unknown> | null = null;
+  const baseVenue = () => loadStaffVenues().data[0] as Record<string, unknown>;
+  const withSettings = () => {
+    const venue = baseVenue();
+    return settings ? { ...venue, settings } : venue;
+  };
+
+  await page.route("**/api/v1/venues/*/theme/extract", (route) => {
+    if (extract.colors === null) {
+      return route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        body: JSON.stringify(
+          createProblemDetails(422, "Unprocessable Entity", "That site could not be read")
+        ),
+      });
+    }
+    return jsonOk(route, {
+      colors: extract.colors.map((hex) => ({ hex, source: "css-variable" })),
+      fonts: [],
+      logos: [],
+    });
+  });
+
+  await page.route(/\/api\/v1\/venues\/[^/?]+$/, (route) => {
+    const method = route.request().method();
+    if (method === "PATCH") {
+      const body = postBody(route);
+      settings = (body.settings ?? null) as Record<string, unknown> | null;
+    } else if (method !== "GET") {
+      return route.fallback();
+    }
+    return jsonOk(route, withSettings());
+  });
+
+  await page.route("**/api/v1/venues?*", (route) => {
+    const venues = loadStaffVenues();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...venues, data: [withSettings(), ...venues.data.slice(1)] }),
+    });
+  });
+
+  await page.route("**/public/v1/venues/*", (route) =>
+    jsonOk(route, {
+      ...buildPublicVenueConfigFixture(),
+      theme: toPublicVenueTheme(settings?.["theme"]),
+    })
+  );
+
+  return { savedTheme: () => settings?.["theme"] ?? null };
+}
