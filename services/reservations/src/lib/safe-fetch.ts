@@ -93,7 +93,7 @@ function parseIPv6(input: string): number[] | null {
 }
 
 /** True when the address must never be fetched. Unparseable input is blocked. */
-export function isBlockedAddress(addr: string): boolean {
+function isBlockedAddress(addr: string): boolean {
   const kind = isIP(addr.replace(/^\[|\]$/g, ""));
   if (kind === 4) {
     const o = parseIPv4(addr);
