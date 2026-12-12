@@ -1217,7 +1217,7 @@ export async function mockApi(page: Page): Promise<SseMock> {
     guestPhone: null,
     partySize: 24,
     requestedDate: "2026-06-20",
-    occasion: "Birthday",
+    occasion: "Quarterly offsite",
     budgetBand: "1k_to_2_5k",
     notes: null,
     status: "NEW",
