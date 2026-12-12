@@ -1,0 +1,46 @@
+/* One event request: a definition list that stacks label over value at 375px. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-md);
+}
+
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--rialto-space-lg);
+  color: inherit;
+}
+
+.back:focus-visible {
+  outline: none;
+  border-radius: var(--rialto-radius-default);
+  box-shadow: var(--rialto-shadow-focus);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--rialto-space-sm);
+  margin: 0;
+  padding: var(--rialto-space-md);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-2xs, 0.125rem);
+}
+
+.field dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (min-width: 640px) {
+  .fields {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

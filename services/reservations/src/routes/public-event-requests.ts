@@ -3,6 +3,7 @@ import type { ApiResponse } from "@mbe/types";
 import type { EventRequestResult } from "@mbe/types/schemas";
 import { createProblemDetails, eventRequestResultJsonSchema } from "@mbe/types";
 import { EventRequestBodySchema } from "@mbe/types/schemas";
+import { notifyOwnerOfEventRequest } from "../notifications.js";
 import { publicRateLimitHook } from "../middleware/public-rate-limit.js";
 import { publicVenueScoped } from "./public-venue-scope.js";
 
@@ -76,10 +77,25 @@ export const publicEventRequestRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       // venueId is the slug-resolved venue, never anything in the body.
-      const { request: stored } = await eventRequestService.create({
+      const { request: stored, created } = await eventRequestService.create({
         ...parsed.data,
         venueId: scope.venueId,
       });
+      if (created) {
+        // A failed email must never fail the request the guest already made.
+        try {
+          await notifyOwnerOfEventRequest(fastify.notificationPort, {
+            to: settings?.ownerNotificationEmail,
+            venueName: venue?.name ?? "your venue",
+            request: parsed.data,
+          });
+        } catch (error) {
+          request.log.error(
+            { err: error, eventRequestId: stored.id },
+            "event request notice failed"
+          );
+        }
+      }
       return reply.code(201).send({ data: stored });
     })
   );

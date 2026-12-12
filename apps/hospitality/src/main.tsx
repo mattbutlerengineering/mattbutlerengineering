@@ -66,6 +66,12 @@ const GuestsPage = lazy(() =>
 const WaitlistPage = lazy(() =>
   import("./pages/WaitlistPage.js").then((m) => ({ default: m.WaitlistPage }))
 );
+const EventsPage = lazy(() =>
+  import("./pages/EventsPage.js").then((m) => ({ default: m.EventsPage }))
+);
+const EventRequestDetailPage = lazy(() =>
+  import("./pages/EventRequestDetailPage.js").then((m) => ({ default: m.EventRequestDetailPage }))
+);
 const FloorPlansPage = lazy(() =>
   import("./pages/FloorPlansPage.js").then((m) => ({
     default: m.FloorPlansPage,
@@ -359,6 +365,22 @@ const router = createBrowserRouter(
               element: (
                 <Suspense fallback={<LoadingPage />}>
                   <WaitlistPage />
+                </Suspense>
+              ),
+            },
+            {
+              path: "events",
+              element: (
+                <Suspense fallback={<LoadingPage />}>
+                  <EventsPage />
+                </Suspense>
+              ),
+            },
+            {
+              path: "events/:id",
+              element: (
+                <Suspense fallback={<LoadingPage />}>
+                  <EventRequestDetailPage />
                 </Suspense>
               ),
             },

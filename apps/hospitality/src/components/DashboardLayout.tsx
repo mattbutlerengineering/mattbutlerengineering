@@ -33,6 +33,8 @@ import { useCommandPalette } from "../hooks/use-command-palette.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { useTheme } from "../hooks/use-theme.js";
 import { useVenueReadiness } from "../hooks/useVenueReadiness.js";
+import { useIsManager } from "../hooks/useIsManager.js";
+import { useEventRequestNewCount } from "../hooks/useEventRequests.js";
 import { buildNavSections, ACCOUNT_SECTION_ID } from "../nav-sections.js";
 import { runNavAction } from "../nav-actions.js";
 import type { NavAction } from "../nav-actions.js";
@@ -141,6 +143,17 @@ function DashboardLayoutInner() {
   const readiness = useVenueReadiness();
   const isAdmin = useIsAdmin();
   const { selectedVenue, venuesError, refetchVenues } = useVenue();
+  // The Events entry (The Big Table inbox) is Manager-only, like its API.
+  const canSeeEvents = useIsManager() || isAdmin;
+  const eventsNew = useEventRequestNewCount({
+    venueId: selectedVenue?.id,
+    enabled: canSeeEvents,
+  });
+  const newEventCount = eventsNew.data ?? 0;
+  const navOptions = useMemo(
+    () => (canSeeEvents ? { events: { newCount: newEventCount } } : {}),
+    [canSeeEvents, newEventCount]
+  );
   const chatRequestContext = useChatRequestContext();
   const chatSuggestions = useChatSuggestions();
   const describeChatAction = useDescribeChatAction();
@@ -287,7 +300,7 @@ function DashboardLayoutInner() {
 
   const sections = useMemo(
     () => [
-      ...buildNavSections(readiness, isAdmin, t).map((section) =>
+      ...buildNavSections(readiness, isAdmin, t, navOptions).map((section) =>
         section.id === ACCOUNT_SECTION_ID
           ? {
               ...section,
@@ -314,7 +327,7 @@ function DashboardLayoutInner() {
         ],
       },
     ],
-    [readiness, isAdmin, t]
+    [readiness, isAdmin, t, navOptions]
   );
 
   // Command palette state — receives dynamic sections so items stay in sync

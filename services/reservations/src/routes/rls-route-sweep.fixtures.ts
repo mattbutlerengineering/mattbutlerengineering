@@ -111,6 +111,9 @@ export interface RouteFixture {
   run: (ctx: SweepContext) => Promise<void>;
 }
 
+const API_ROOT = "/api";
+const EVENT_REQUESTS_URL = `${API_ROOT}/v1/event-requests`;
+
 export interface SweepContext {
   app: FastifyInstance;
   memberSub: string;
@@ -2289,6 +2292,20 @@ const waitlistFixtures: Record<string, RouteFixture> = {
     guestPhone: "+15550001111",
   })),
   "GET /api/v1/waitlist": okScopedByQuery("/api/v1/waitlist"),
+  // The Big Table owner inbox (#11811): a Manager-gated, venue-named read. The
+  // sweep seeds no event request, so the by-id read proves the venue resolves
+  // (an own-venue unknown id is a 404 from the handler, not a 403 or tripwire).
+  "GET /api/v1/event-requests": okScopedByQuery(EVENT_REQUESTS_URL),
+  "GET /api/v1/event-requests/new-count": okScopedByQuery(`${EVENT_REQUESTS_URL}/new-count`),
+  "GET /api/v1/event-requests/:id": ok(async (ctx) => {
+    const url = (venueId: string) => `${EVENT_REQUESTS_URL}/unknown-id?venueId=${venueId}`;
+    const own = await asMember(ctx, { method: "GET", url: url(ctx.venueA.id) });
+    expect(own.statusCode, `member venue A: expected 404, got ${own.statusCode}`).toBe(404);
+    expect(ctx.lastRlsErrorName, "member venue A: RLS tripwire fired").not.toBe(
+      "RlsUnscopedQueryError"
+    );
+    expectDenied(await asMember(ctx, { method: "GET", url: url(ctx.venueB.id) }), "member venue B");
+  }),
   "GET /api/v1/waitlist/:id": okEntityRead(
     (id) => `/api/v1/waitlist/${id}`,
     (ctx) => ctx.waitlistA,
