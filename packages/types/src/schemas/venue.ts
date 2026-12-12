@@ -100,6 +100,23 @@ export function toPublicVenueProfile(stored: unknown): VenueProfile {
 }
 const HexColorSchema = z.string().regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
 
+/** Google Fonts a venue theme may name. Matched exactly, case-sensitive: "inter" is not "Inter". */
+export const VENUE_THEME_FONTS = [
+  "Playfair Display",
+  "Cormorant Garamond",
+  "Lora",
+  "Merriweather",
+  "Libre Baskerville",
+  "Inter",
+  "Montserrat",
+  "Poppins",
+  "Work Sans",
+  "Raleway",
+] as const;
+
+/** https only — same `pattern`-not-`z.url()` reasoning as HTTP_URL_PATTERN above. */
+const HTTPS_URL_PATTERN = /^https:\/\/[^\s/?#]+(?:[/?#][^\s]*)?$/;
+
 /** Per-venue palette stored at `Venue.settings.theme` — applied over rialto's colour tokens. */
 export const VenueThemeSchema = z.object({
   accent: HexColorSchema,
@@ -107,6 +124,8 @@ export const VenueThemeSchema = z.object({
   surface: HexColorSchema.optional(),
   surfaceElevated: HexColorSchema.optional(),
   textPrimary: HexColorSchema.optional(),
+  fontFamily: z.enum(VENUE_THEME_FONTS).optional(),
+  logoUrl: z.string().max(500).regex(HTTPS_URL_PATTERN, "Must be an https URL").optional(),
   source: z.enum(["extracted", "manual"]),
 });
 

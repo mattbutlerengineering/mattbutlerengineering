@@ -124,5 +124,9 @@ export function themeToCssVars(theme: VenueTheme): Record<string, string> {
   if (theme.surface) vars["--rialto-surface"] = theme.surface;
   if (theme.surfaceElevated) vars["--rialto-surface-elevated"] = theme.surfaceElevated;
   if (theme.textPrimary) vars["--rialto-text-primary"] = theme.textPrimary;
+  if (theme.fontFamily) {
+    vars["--rialto-font-sans"] =
+      `"${theme.fontFamily}", "DM Sans", system-ui, "Segoe UI", sans-serif`;
+  }
   return vars;
 }
