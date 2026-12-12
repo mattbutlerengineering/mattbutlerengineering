@@ -10,11 +10,6 @@
   "digitalocean_apps": [],
   "dns_records": [
     {
-      "name": "@",
-      "type": "TXT",
-      "reason": "Google site verification (Search Console) — added in the Google dashboard, must stay"
-    },
-    {
       "name": "_dmarc",
       "type": "TXT",
       "reason": "Email DMARC policy — manually managed"
