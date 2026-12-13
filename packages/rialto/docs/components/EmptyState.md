@@ -33,3 +33,5 @@ Use inside the container that would hold the items (table body, list area). Hosp
 ## Gaps
 
 None found.
+
+Decision: [ADR-057](../../../../docs/adr/ADR-057-loading-success-and-failure-have-one-pattern-each.md) sets how loading, success and failure show.
