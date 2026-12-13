@@ -67,6 +67,16 @@ interface AcmmMetrics {
  */
 const COUNT_GATES: ReadonlySet<string> = new Set(["auto-qa-tuning-history"]);
 
+const GATE_ACRONYMS: ReadonlySet<string> = new Set(["ci", "pr", "qa", "ai", "e2e"]);
+
+// "ci-flake-rate" -> "CI Flake Rate", matching the Agent Performance card labels.
+function formatGateName(name: string): string {
+  return name
+    .split("-")
+    .map((w) => (GATE_ACRONYMS.has(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
 function formatGateNumber(gate: BehavioralGate, n: number): string {
   return !COUNT_GATES.has(gate.name) && n <= 1 ? formatRatio(n) : String(n);
 }
@@ -180,7 +190,7 @@ export function MetricsPage() {
           {metrics.behavioralGates.map((gate) => (
             <Card key={gate.name} className={styles.gateCard}>
               <div className={styles.gateHeader}>
-                <Text className={styles.gateName}>{gate.name.replace(/-/g, " ")}</Text>
+                <Text className={styles.gateName}>{formatGateName(gate.name)}</Text>
                 <Badge variant={gate.passed ? "success" : "error"} size="sm">
                   {gate.passed ? "Pass" : "Fail"}
                 </Badge>
