@@ -3,6 +3,15 @@ import playwright from "eslint-plugin-playwright";
 
 const LOCALIZED_FILES = ["src/**/*.{ts,tsx}"];
 
+// Files where every error-variant Alert carries a title (the audit behind
+// #11946 found ~66 title-less Alerts repo-wide — too many to ratchet at
+// once). Each file moves here as its error Alert(s) get one; the rule
+// becomes src/**/*.tsx once the sweep is done.
+const ALERT_TITLE_FILES = [
+  "src/components/manage-reservation/ChangeBookingDialog.tsx",
+  "src/components/manage-reservation/NightOfCard.tsx",
+];
+
 export default [
   ...reactConfig,
   {
@@ -54,6 +63,13 @@ export default [
     files: LOCALIZED_FILES,
     ignores: ["**/*.test.{ts,tsx}", "**/*.stories.tsx"],
     rules: { "mbe-local/no-literal-ui-strings": "error" },
+  },
+  {
+    // An error Alert with no title is thin (packages/rialto/docs/components/Alert.md
+    // § Accessibility: the icon is aria-hidden, so meaning rides on the title
+    // and body). See ALERT_TITLE_FILES above.
+    files: ALERT_TITLE_FILES,
+    rules: { "mbe-local/require-error-alert-title": "error" },
   },
   {
     // Playwright spec rules (#11913, ADR-056). Existing violations are

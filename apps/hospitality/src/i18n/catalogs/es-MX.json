@@ -1920,6 +1920,7 @@
       "confirming": "Cambiando…",
       "slotsFailed": "No pudimos cargar los horarios disponibles. Inténtalo de nuevo.",
       "callVenue": "Llamar al {{phone}}",
+      "errorTitle": "No pudimos cambiar tu reservación",
       "errors": {
         "SLOT_UNAVAILABLE": "Ese horario acaba de ocuparse. Tu reservación original no cambió; elige otro horario.",
         "HOLD_EXPIRED": "Tu apartado expiró. Tu reservación original no cambió; elige un horario de nuevo.",
@@ -1952,6 +1953,7 @@
       "outsideWindowAfterMidnight": "Los avisos se habilitan a la medianoche, pero no antes de 3 horas antes de tu reservación, y se cierran 45 minutos después de su hora.",
       "lateCapped": "Ya enviaste el máximo de avisos de retraso ({{max}}). Llama a {{venue}} si necesitas más tiempo.",
       "arrivedDone": "Ya avisaste a {{venue}} que llegaste.",
+      "errorTitle": "No pudimos enviar tu aviso",
       "errors": {
         "link": "No pudimos verificar este enlace. Vuelve a abrirlo desde tu correo de confirmación.",
         "expired": "Este enlace expiró. Llama a {{venue}}.",

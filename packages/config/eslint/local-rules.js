@@ -300,5 +300,43 @@ export default {
         };
       },
     },
+    "require-error-alert-title": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Require a title on an error-variant rialto Alert (the Alert guidance: a title states the situation in six words or fewer)",
+        },
+        schema: [],
+      },
+      create(context) {
+        const isErrorVariant = (attr) => {
+          const value = attr.value;
+          if (!value) return false;
+          if (value.type === "Literal") return value.value === "error";
+          if (value.type === "JSXExpressionContainer" && value.expression.type === "Literal") {
+            return value.expression.value === "error";
+          }
+          return false;
+        };
+
+        return {
+          JSXOpeningElement(node) {
+            if (node.name.type !== "JSXIdentifier" || node.name.name !== "Alert") return;
+            const attrs = node.attributes.filter((a) => a.type === "JSXAttribute");
+            const variant = attrs.find((a) => a.name.name === "variant");
+            if (!variant || !isErrorVariant(variant)) return;
+            const hasTitle = attrs.some((a) => a.name.name === "title");
+            if (!hasTitle) {
+              context.report({
+                node,
+                message:
+                  "An error Alert needs a title (states the situation in six words or fewer); the body text alone is thin. See packages/rialto/docs/components/Alert.md.",
+              });
+            }
+          },
+        };
+      },
+    },
   },
 };
