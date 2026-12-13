@@ -8,7 +8,7 @@ export default defineVitestConfig({
     "scripts/**/*.test.mjs",
     "vite.manualChunks.test.ts",
     "playwright-workers.test.ts",
-    "e2e/fixtures/**/*.test.ts",
+    "e2e/fixtures/**/*.test.{ts,tsx}",
     "e2e/journeys/**/*.test.ts",
     "e2e/workflow-coverage.test.ts",
     "e2e/ui-quality-invite-mock.test.ts",
@@ -19,6 +19,7 @@ export default defineVitestConfig({
   // not defined"): name it here, or follow the component and hook conventions below.
   domInclude: [
     "src/**/*.test.tsx",
+    "e2e/fixtures/chat-stream/*.test.tsx",
     "src/hooks/**/*.test.ts",
     "src/**/use*.test.ts",
     "src/constants/auth.test.ts",

@@ -1,0 +1,19 @@
+{
+  "description": "A read tool runs, then its form-fill result arrives as a card.",
+  "ending": "complete",
+  "lines": [
+    { "type": "tool_status", "tool": "list_tonight_changes", "status": "running" },
+    {
+      "type": "resource_card",
+      "cardId": "call-1",
+      "toolName": "list_tonight_changes",
+      "title": "Tonight's changes",
+      "fields": [
+        { "field": "guestName", "kind": "text", "label": "Guest", "value": "Ines Alvarez" },
+        { "field": "partySize", "kind": "partySize", "label": "Party size", "value": 4 }
+      ]
+    },
+    { "type": "tool_status", "tool": "list_tonight_changes", "status": "complete" },
+    { "type": "text", "content": "Here is what changed." }
+  ]
+}

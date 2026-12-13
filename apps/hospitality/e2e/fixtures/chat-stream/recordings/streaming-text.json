@@ -1,0 +1,8 @@
+{
+  "description": "Plain text arrives in deltas.",
+  "ending": "complete",
+  "lines": [
+    { "type": "text", "content": "Tonight you have " },
+    { "type": "text", "content": "42 covers booked." }
+  ]
+}
