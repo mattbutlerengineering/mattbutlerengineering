@@ -257,6 +257,8 @@ const RAW_PAGE_ENTRIES: RawPageEntry[] = [
   { id: "proposal-card", label: "Proposal Card", category: "Chat & Agent" },
   { id: "resource-card", label: "Resource Card", category: "Chat & Agent" },
   { id: "generative-ui", label: "Generative UI", category: "Chat & Agent" },
+  { id: "agent-activity", label: "Agent Activity", category: "Chat & Agent" },
+  { id: "plan-preview", label: "Plan Preview", category: "Chat & Agent" },
   // ── Overlays ────────────────────────────────────────────────────────────
   { id: "dialog", label: "Dialog", category: "Overlays" },
   { id: "confirm-dialog", label: "Confirm Dialog", category: "Overlays" },

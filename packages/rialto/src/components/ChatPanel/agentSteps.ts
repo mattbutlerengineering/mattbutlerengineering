@@ -18,7 +18,7 @@ export interface PlanState {
 }
 
 /** Folds one `tool_status` line into the steps so far. Returns a new list. */
-export function applyToolStatus(
+function applyToolStatus(
   steps: readonly ActivityStep[],
   line: Pick<NDJSONLine, "tool" | "status" | "failed">
 ): ActivityStep[] {
@@ -34,17 +34,14 @@ export function applyToolStatus(
 }
 
 /** Ends every step still running: its tool never reported back. */
-export function settleSteps(
-  steps: readonly ActivityStep[],
-  status: "done" | "failed"
-): ActivityStep[] {
+function settleSteps(steps: readonly ActivityStep[], status: "done" | "failed"): ActivityStep[] {
   return steps.some((s) => s.status === "running")
     ? steps.map((s) => (s.status === "running" ? { ...s, status } : s))
     : [...steps];
 }
 
 /** Wire data is untyped: a plan needs an id and at least one step with a string id and label. */
-export function toPlan(line: NDJSONLine): PlanState | null {
+function toPlan(line: NDJSONLine): PlanState | null {
   const { planId, steps } = line;
   if (typeof planId !== "string" || !planId || !Array.isArray(steps) || steps.length === 0) {
     return null;

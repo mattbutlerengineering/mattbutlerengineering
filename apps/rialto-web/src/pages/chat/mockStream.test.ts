@@ -38,4 +38,35 @@ describe("mockStream", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]?.type).toBe("text");
   });
+
+  it("proposes a plan with ordered steps for a move request", async () => {
+    const lines = await collect(say("Move tonight's 7pm bookings to 8pm"));
+    const plan = lines.find((l) => l.type === "plan");
+    expect(plan?.planId).toBe("demo-plan");
+    expect((plan?.steps as Array<{ id: string; label: string }>).map((s) => s.id)).toEqual([
+      "find",
+      "move",
+      "notify",
+    ]);
+  });
+
+  it("runs the plan's tools one after another when staff proceed", async () => {
+    const lines = await collect(say("Go ahead with the plan."));
+    const tools = lines.filter((l) => l.type === "tool_status");
+    expect(tools.map((l) => `${l.tool}:${l.status}`)).toEqual([
+      "find_bookings:running",
+      "find_bookings:complete",
+      "move_bookings:running",
+      "move_bookings:complete",
+      "notify_guests:running",
+      "notify_guests:complete",
+    ]);
+    expect(lines.at(-1)?.type).toBe("text");
+  });
+
+  it("acknowledges a cancelled plan without running tools", async () => {
+    const lines = await collect(say("Cancel the plan."));
+    expect(lines.some((l) => l.type === "tool_status")).toBe(false);
+    expect(lines.some((l) => l.type === "text")).toBe(true);
+  });
 });

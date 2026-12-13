@@ -24,7 +24,24 @@ function describeAction(action: PendingAction): ActionDescription {
   return { title: `Book ${name}`, details: [] };
 }
 
-const STARTERS = ["Book a table for 4 tonight at 7", "How many covers do we have tonight?"];
+const STARTERS = [
+  "Book a table for 4 tonight at 7",
+  "How many covers do we have tonight?",
+  "Move tonight's 7pm bookings to 8pm",
+];
+
+const TOOL_WORDS: Readonly<Record<string, string>> = {
+  get_covers: "Checking covers",
+  make_reservation: "Booking the table",
+  find_bookings: "Finding the 7:00 PM bookings",
+  move_bookings: "Moving them to 8:00 PM",
+  notify_guests: "Telling the guests",
+};
+
+/** The host's words for a running tool: what staff read in Agent Activity. */
+function describeTool(tool: string): string {
+  return TOOL_WORDS[tool] ?? tool.replace(/_/g, " ");
+}
 
 const STREAM_EVENTS: PropDef[] = [
   {
@@ -36,7 +53,13 @@ const STREAM_EVENTS: PropDef[] = [
     name: "tool_status",
     type: "{ tool, status, failed?, pending?, ... }",
     description:
-      "A tool started (running) or finished (complete). Drives the activity line and the saved state.",
+      "A tool started (running) or finished (complete). Drives Agent Activity and the saved state.",
+  },
+  {
+    name: "plan",
+    type: "{ planId, steps: [{ id, label }] }",
+    description:
+      "The steps of a multi-step action, shown as a Plan Preview. Proceed and Cancel go back as the next user turn.",
   },
   {
     name: "element",
@@ -133,6 +156,7 @@ export function ChatPanelPage() {
             getAccessToken={() => "demo"}
             suggestions={STARTERS}
             describeAction={describeAction}
+            describeTool={describeTool}
           />
         </div>
       </Section>
