@@ -2782,6 +2782,12 @@
             "md",
             "sm"
           ]
+        },
+        {
+          "name": "announce",
+          "type": "boolean | undefined",
+          "required": false,
+          "description": "Announce the placeholder politely to screen readers. Opt in only where the\nEmptyState replaces results after a user action (a filter that empties a list);\nleave off for an empty list present at page load."
         }
       ],
       "slots": [

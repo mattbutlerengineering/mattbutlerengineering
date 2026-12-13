@@ -51,6 +51,12 @@ export interface EmptyStateProps extends HTMLAttributes<HTMLDivElement> {
   variant?: "flat" | "elevated";
   /** Size — affects icon size, spacing, and typography */
   size?: "sm" | "md";
+  /**
+   * Announce the placeholder politely to screen readers. Opt in only where the
+   * EmptyState replaces results after a user action (a filter that empties a list);
+   * leave off for an empty list present at page load.
+   */
+  announce?: boolean;
 }
 
 /* ── Component ──────────────────────────────── */
@@ -63,6 +69,7 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(function E
     action,
     variant = "flat",
     size = "md",
+    announce,
     className = "",
     ...rest
   },
@@ -78,7 +85,13 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(function E
   );
 
   return (
-    <div ref={ref} className={classes} {...rest}>
+    <div
+      ref={ref}
+      className={classes}
+      aria-live={announce ? "polite" : undefined}
+      aria-atomic={announce ? true : undefined}
+      {...rest}
+    >
       {resolvedIcon && <div className={styles.icon}>{resolvedIcon}</div>}
 
       {heading && (

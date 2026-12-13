@@ -50,15 +50,16 @@ If no `icon` is provided, a default open-box line-art illustration renders autom
 
 > See `registry.json` for authoritative prop types.
 
-| Prop           | Type                   | Default              | Required | Description                                       |
-| -------------- | ---------------------- | -------------------- | -------- | ------------------------------------------------- |
-| `heading`      | `string`               | `undefined`          | No       | Primary message text (use `heading`, NOT `title`) |
-| `description`  | `string`               | `undefined`          | No       | Secondary explanatory text                        |
-| `icon`         | `ReactNode`            | Default open-box SVG | No       | Custom icon rendered above the heading            |
-| `action`       | `ReactNode`            | `undefined`          | No       | Action slot — typically a `Button`                |
-| `variant`      | `"flat" \| "elevated"` | `"flat"`             | No       | Surface variant                                   |
-| `size`         | `"sm" \| "md"`         | `"md"`               | No       | Controls icon size, spacing, and typography       |
-| `headingLevel` | `HeadingLevel`         | `2`                  | No       | Semantic heading level of the heading             |
+| Prop           | Type                   | Default              | Required | Description                                                 |
+| -------------- | ---------------------- | -------------------- | -------- | ----------------------------------------------------------- |
+| `heading`      | `string`               | `undefined`          | No       | Primary message text (use `heading`, NOT `title`)           |
+| `description`  | `string`               | `undefined`          | No       | Secondary explanatory text                                  |
+| `icon`         | `ReactNode`            | Default open-box SVG | No       | Custom icon rendered above the heading                      |
+| `action`       | `ReactNode`            | `undefined`          | No       | Action slot — typically a `Button`                          |
+| `variant`      | `"flat" \| "elevated"` | `"flat"`             | No       | Surface variant                                             |
+| `size`         | `"sm" \| "md"`         | `"md"`               | No       | Controls icon size, spacing, and typography                 |
+| `headingLevel` | `HeadingLevel`         | `2`                  | No       | Semantic heading level of the heading                       |
+| `announce`     | `boolean`              | `undefined`          | No       | Opt-in polite live region, for a filter that empties a list |
 
 ## Accessibility
 
