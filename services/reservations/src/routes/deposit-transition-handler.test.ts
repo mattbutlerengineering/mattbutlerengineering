@@ -166,6 +166,34 @@ describe("depositTransitionHandler", () => {
     );
   });
 
+  it("returns 409 when capturing an already applied deposit (same class as #11899)", async () => {
+    vi.mocked(depositService.getById).mockResolvedValueOnce({ id: "dep-1" } as never);
+    const transitionError = new DepositTransitionError("applied", "applied", [], "Deposit");
+    const transition = vi.fn().mockRejectedValueOnce(transitionError);
+    const reply = makeReply();
+
+    await handlerFor(transition)(makeRequest("dep-1"), reply);
+
+    expect(reply.code).toHaveBeenCalledWith(409);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 409, title: "Conflict", detail: transitionError.message })
+    );
+  });
+
+  it("returns 409 when forfeiting an already forfeited deposit (same class as #11899)", async () => {
+    vi.mocked(depositService.getById).mockResolvedValueOnce({ id: "dep-1" } as never);
+    const transitionError = new DepositTransitionError("forfeited", "forfeited", [], "Deposit");
+    const transition = vi.fn().mockRejectedValueOnce(transitionError);
+    const reply = makeReply();
+
+    await handlerFor(transition)(makeRequest("dep-1"), reply);
+
+    expect(reply.code).toHaveBeenCalledWith(409);
+    expect(reply.send).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 409, title: "Conflict", detail: transitionError.message })
+    );
+  });
+
   it("returns 409 when the transition throws DepositConcurrentUpdateError", async () => {
     vi.mocked(depositService.getById).mockResolvedValueOnce({ id: "dep-1" } as never);
     const raceError = new DepositConcurrentUpdateError("dep-1", "capture");
