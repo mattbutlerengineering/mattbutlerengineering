@@ -12,6 +12,10 @@ against it and files each tell below as an issue — avoid them at the source.
 The fix is almost always a rialto token: see `packages/rialto/CLAUDE.md`
 § Token Usage Rules.
 
+Before picking a component, consult the
+[component decision tree](../../packages/rialto/docs/decision-tree/index.md)
+(machine-readable: `packages/rialto/docs/decision-tree/decision-tree.json`).
+
 ## Agent-built tells — what a generated page looks like
 
 - [ ] `agent-built/unrequested-dark-theme` — no accidental dark canvas; a

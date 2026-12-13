@@ -1,0 +1,532 @@
+{
+  "$comment": "Single source of truth for the component decision tree (#11929). Rendered to decision-tree.md by scripts/render-decision-tree.mjs; checked by scripts/decision-tree.test.ts. Agents and ui-quality.md read this file.",
+  "groups": [
+    {
+      "id": "tell",
+      "title": "Tell the user something",
+      "flow": "flowchart TD\n  A[Tell the user something] --> B{Must they act before continuing?}\n  B -- yes --> C[Dialog]\n  B -- no --> D{How long does it matter?}\n  D -- a moment --> E[Toast]\n  D -- whole page --> F[Banner]\n  D -- one region --> G[Alert]\n  D -- one field --> H[FormField helper or error text]",
+      "rows": [
+        {
+          "need": "Confirm a quick result that needs no follow-up",
+          "use": ["Toast"],
+          "notThis": "Alert: it stays on the page and clutters the screen."
+        },
+        {
+          "need": "Warn about something affecting the whole page or account",
+          "use": ["Banner"],
+          "notThis": "Toast: it vanishes before staff can read it."
+        },
+        {
+          "need": "Explain a problem or note inside one region",
+          "use": ["Alert"],
+          "notThis": "Banner: it implies the whole page is affected."
+        },
+        {
+          "need": "Say what is wrong with one field",
+          "use": ["FormField"],
+          "notThis": "Toast: the message is detached from the field."
+        },
+        {
+          "need": "Interrupt for something that blocks the task",
+          "use": ["Dialog"],
+          "notThis": "Banner: it can be ignored."
+        },
+        {
+          "need": "Show a section has nothing in it yet",
+          "use": ["EmptyState"],
+          "notThis": "Alert: empty is not an error."
+        },
+        {
+          "need": "Catch a render crash and offer a retry",
+          "use": ["ErrorBoundary"],
+          "notThis": "Alert: it cannot catch thrown render errors."
+        },
+        {
+          "need": "Ask the user for feedback on the product",
+          "use": ["FeedbackDialog"],
+          "notThis": "Dialog: FeedbackDialog already has the form and states."
+        }
+      ]
+    },
+    {
+      "id": "confirm",
+      "title": "Ask the user to confirm or decide",
+      "flow": "flowchart TD\n  A[Ask the user to decide] --> B{Destructive or hard to undo?}\n  B -- yes --> C[ConfirmDialog]\n  B -- no --> D{Needs a form or long content?}\n  D -- short, blocks the task --> E[Dialog]\n  D -- keeps the page in view --> F[Drawer]\n  D -- a lot of room --> G[Own page]",
+      "rows": [
+        {
+          "need": "Confirm a delete, cancel or other hard-to-undo action",
+          "use": ["ConfirmDialog"],
+          "notThis": "Dialog: ConfirmDialog already wires focus, labels and the destructive button."
+        },
+        {
+          "need": "Collect a few fields and block until done",
+          "use": ["Dialog"],
+          "notThis": "Drawer: it hides that the task is blocking."
+        },
+        {
+          "need": "Edit details while the list stays visible",
+          "use": ["Drawer"],
+          "notThis": "Dialog: it covers the context the user is comparing against."
+        },
+        {
+          "need": "Offer a reversible action",
+          "use": ["Toast"],
+          "notThis": "ConfirmDialog: ask for confirmation only when undo is not possible; offer undo in a toast."
+        },
+        {
+          "need": "Run a command by name or shortcut",
+          "use": ["CommandPalette"],
+          "notThis": "DropdownMenu: it cannot search."
+        },
+        {
+          "need": "Transfer control to another staff member",
+          "use": ["MasterOverride"],
+          "notThis": "Dialog: MasterOverride carries the override semantics."
+        }
+      ]
+    },
+    {
+      "id": "choose",
+      "title": "Choose from options",
+      "flow": "flowchart TD\n  A[Choose from options] --> B{One or many?}\n  B -- many --> C{How many options?}\n  C -- up to 5 --> D[Checkbox]\n  C -- free text allowed --> E[TagsInput]\n  C -- more --> F[Listbox]\n  B -- one --> G{How many options?}\n  G -- 2 to 5 compact --> H[SegmentedControl]\n  G -- 2 to 5 described --> I[RadioGroup via Checkbox group]\n  G -- 5 to 15 --> J[Select]\n  G -- 15 or more or async --> K{Free text allowed?}\n  K -- no --> L[Combobox]\n  K -- yes --> M[Autocomplete]\n  A --> N{On or off?}\n  N -- applies now --> O[Toggle]\n  N -- on submit --> D",
+      "rows": [
+        {
+          "need": "On or off that applies immediately",
+          "use": ["Toggle"],
+          "notThis": "Checkbox: a checkbox implies a submit step."
+        },
+        {
+          "need": "On or off, or several picks, applied on submit",
+          "use": ["Checkbox"],
+          "notThis": "Toggle: a toggle implies immediate effect."
+        },
+        {
+          "need": "One of 2 to 5, compact and horizontal",
+          "use": ["SegmentedControl"],
+          "notThis": "Select: it hides options that fit on screen."
+        },
+        {
+          "need": "One of 5 to 15, short labels",
+          "use": ["Select"],
+          "notThis": "SegmentedControl: it overflows."
+        },
+        {
+          "need": "One of 15 or more, searchable or loaded async, fixed values",
+          "use": ["Combobox"],
+          "notThis": "Select: no search."
+        },
+        {
+          "need": "One value from suggestions where free text is allowed",
+          "use": ["Autocomplete"],
+          "notThis": "Combobox: it rejects values outside the list."
+        },
+        {
+          "need": "Pick from a visible list inside a panel",
+          "use": ["Listbox"],
+          "notThis": "Select: Select collapses the list behind a trigger."
+        },
+        {
+          "need": "Collect several free-text values",
+          "use": ["TagsInput"],
+          "notThis": "Input: it holds one value."
+        },
+        {
+          "need": "Pick a reservation time from open times",
+          "use": ["TimeSlots"],
+          "notThis": "TimePicker: TimeSlots only offers times that are open."
+        }
+      ]
+    },
+    {
+      "id": "enter",
+      "title": "Enter data",
+      "flow": "flowchart TD\n  A[Enter data] --> B{What kind?}\n  B -- short text --> C[Input]\n  B -- long text --> D[TextArea]\n  B -- number --> E{Exact?}\n  E -- exact --> F[NumberInput]\n  E -- approximate --> G[Slider]\n  B -- date --> H[DatePicker]\n  B -- date range --> I[DateRangePicker]\n  B -- time --> J[TimePicker]\n  B -- fixed code --> K[PinInput]\n  B -- file --> L[FileUpload]\n  B -- image --> M[ImageUpload]",
+      "rows": [
+        {
+          "need": "A short line of text",
+          "use": ["Input"],
+          "notThis": "TextArea: it invites an essay."
+        },
+        {
+          "need": "A prefix, suffix or attached button on a field",
+          "use": ["InputGroup"],
+          "notThis": "Absolute-positioned custom markup."
+        },
+        {
+          "need": "Several lines of text",
+          "use": ["TextArea"],
+          "notThis": "Input: it cannot wrap."
+        },
+        {
+          "need": "An exact number such as party size",
+          "use": ["NumberInput"],
+          "notThis": "Slider: it cannot hit an exact value reliably."
+        },
+        {
+          "need": "An approximate value on a range",
+          "use": ["Slider"],
+          "notThis": "NumberInput: exact entry is not needed."
+        },
+        {
+          "need": "A single date",
+          "use": ["DatePicker", "Calendar"],
+          "notThis": "Input: free-typed dates are error-prone."
+        },
+        {
+          "need": "A start and end date",
+          "use": ["DateRangePicker", "DateRange"],
+          "notThis": "Two DatePickers: they cannot enforce order."
+        },
+        {
+          "need": "A time of day",
+          "use": ["TimePicker"],
+          "notThis": "Input: free-typed times are error-prone."
+        },
+        {
+          "need": "A fixed-length code",
+          "use": ["PinInput"],
+          "notThis": "Input: no per-digit focus handling."
+        },
+        {
+          "need": "A document or file",
+          "use": ["FileUpload"],
+          "notThis": "Input type=file: no drag, progress or errors."
+        },
+        {
+          "need": "An image with preview",
+          "use": ["ImageUpload"],
+          "notThis": "FileUpload: no preview or crop."
+        },
+        {
+          "need": "A labelled field with helper and error text",
+          "use": ["FormField", "Form"],
+          "notThis": "A bare input with a custom label."
+        }
+      ]
+    },
+    {
+      "id": "show",
+      "title": "Show data",
+      "flow": "flowchart TD\n  A[Show data] --> B{Shape of the data?}\n  B -- columns, sort, filter --> C[DataTable]\n  B -- simple rows --> D[Table]\n  B -- label and value pairs --> E[DataList]\n  B -- hierarchy --> F[Tree]\n  B -- events in order --> G[Timeline]\n  B -- numbers over time --> H[BarChart]\n  B -- grouped content --> I[Card]\n  B -- one number --> J[Stat]",
+      "rows": [
+        {
+          "need": "Many rows with sorting, filtering or editing",
+          "use": ["DataTable"],
+          "notThis": "Table: it has no sort or filter behaviour."
+        },
+        {
+          "need": "A small static grid of rows and columns",
+          "use": ["Table"],
+          "notThis": "DataTable: it is more than the task needs."
+        },
+        {
+          "need": "Label and value pairs about one thing",
+          "use": ["DataList"],
+          "notThis": "Table: there is no column structure."
+        },
+        {
+          "need": "A hierarchy the user expands",
+          "use": ["Tree"],
+          "notThis": "Accordion: it does not nest deeply."
+        },
+        {
+          "need": "Events in time order",
+          "use": ["Timeline"],
+          "notThis": "Table: order is the point."
+        },
+        { "need": "Compare quantities", "use": ["BarChart"], "notThis": "Table: shape is lost." },
+        {
+          "need": "A self-contained group of content",
+          "use": ["Card"],
+          "notThis": "A bordered div."
+        },
+        {
+          "need": "A person's picture or initials",
+          "use": ["Avatar"],
+          "notThis": "Image: no fallback."
+        },
+        {
+          "need": "Today's reservations in a list",
+          "use": ["ReservationList"],
+          "notThis": "Table: ReservationList carries status, party size and vocabulary."
+        },
+        {
+          "need": "The floor plan across rooms and time",
+          "use": ["TapeChart"],
+          "notThis": "Timeline: it has no room axis."
+        },
+        {
+          "need": "Guest profiles with risk and visits",
+          "use": ["GuestCards"],
+          "notThis": "Card: GuestCards uses the shared guest vocabulary."
+        },
+        {
+          "need": "Arrivals and departures on a board",
+          "use": ["DepartureBoard"],
+          "notThis": "Table: the board is read at a distance."
+        }
+      ]
+    },
+    {
+      "id": "navigate",
+      "title": "Navigate",
+      "flow": "flowchart TD\n  A[Navigate] --> B{Where?}\n  B -- app sections --> C[Sidebar]\n  B -- top bar --> D[Navbar or GlobalNav]\n  B -- panels in one page --> E[Tabs]\n  B -- steps in order --> F[Steps]\n  B -- where am I --> G[Breadcrumb]\n  B -- pages of results --> H[Pagination]\n  B -- two views of the same data --> I[SegmentedControl]\n  B -- a menu of links --> J[NavigationMenu]",
+      "rows": [
+        {
+          "need": "Top-level sections of the app",
+          "use": ["Sidebar"],
+          "notThis": "Tabs: tabs are for panels inside a page."
+        },
+        {
+          "need": "A top bar with brand and global links",
+          "use": ["Navbar", "GlobalNav", "AppBar"],
+          "notThis": "Sidebar: keep one primary nav."
+        },
+        {
+          "need": "Switch panels within a page",
+          "use": ["Tabs"],
+          "notThis": "Sidebar: it implies page-level navigation."
+        },
+        {
+          "need": "A multi-step flow with order",
+          "use": ["Steps"],
+          "notThis": "Tabs: steps imply sequence."
+        },
+        {
+          "need": "Show the path to the current page",
+          "use": ["Breadcrumb"],
+          "notThis": "Sidebar: the path is not the structure."
+        },
+        {
+          "need": "Move through pages of results",
+          "use": ["Pagination"],
+          "notThis": "Infinite scroll: it loses the user's place."
+        },
+        {
+          "need": "Switch the view of the same data",
+          "use": ["SegmentedControl"],
+          "notThis": "Tabs: the content is the same."
+        },
+        {
+          "need": "A dropdown of grouped links",
+          "use": ["NavigationMenu"],
+          "notThis": "DropdownMenu: that menu is for actions, not links."
+        },
+        {
+          "need": "Page title and primary action",
+          "use": ["PageHeader"],
+          "notThis": "A custom heading row."
+        },
+        { "need": "Page footer links", "use": ["Footer"], "notThis": "Navbar." }
+      ]
+    },
+    {
+      "id": "progress",
+      "title": "Show progress and loading",
+      "flow": "flowchart TD\n  A[Show progress or loading] --> B{Duration known?}\n  B -- yes --> C[Progress]\n  B -- no --> D{What is loading?}\n  D -- content shape known --> E[Skeleton]\n  D -- a button --> F[Button loading]\n  D -- a branded wait --> G[PaperLoader or KitchenTimerLoader or WatchLoader]\n  A --> H{Multi-step?}\n  H -- yes --> I[Steps]\n  A --> J{A level, not a task?}\n  J -- yes --> K[Meter]",
+      "rows": [
+        {
+          "need": "A task with known completion",
+          "use": ["Progress"],
+          "notThis": "A spinner: it hides how long is left."
+        },
+        {
+          "need": "Content that will appear in a known shape",
+          "use": ["Skeleton"],
+          "notThis": "A spinner: it causes layout shift."
+        },
+        {
+          "need": "A button whose action is running",
+          "use": ["Button"],
+          "notThis": "A page loader: it blocks unrelated work."
+        },
+        {
+          "need": "A long unknown wait that may carry brand character",
+          "use": ["PaperLoader", "KitchenTimerLoader", "WatchLoader"],
+          "notThis": "These on dense staff screens: use Skeleton."
+        },
+        {
+          "need": "Where the user is in a multi-step flow",
+          "use": ["Steps"],
+          "notThis": "Progress: steps are discrete."
+        },
+        {
+          "need": "A level against a limit, such as capacity",
+          "use": ["Meter"],
+          "notThis": "Progress: a meter is not a task."
+        }
+      ]
+    },
+    {
+      "id": "reveal",
+      "title": "Reveal more detail",
+      "flow": "flowchart TD\n  A[Reveal more detail] --> B{How much?}\n  B -- a label --> C[Tooltip]\n  B -- a short preview on hover --> D[HoverCard]\n  B -- interactive content on click --> E[Popover]\n  B -- sections in the page --> F{One or many open?}\n  F -- one at a time --> G[Accordion]\n  F -- independent --> H[Collapsible]\n  B -- a lot, keep context --> I[Drawer]\n  B -- actions --> J[DropdownMenu or ContextMenu]",
+      "rows": [
+        {
+          "need": "A short label for an icon or truncated text",
+          "use": ["Tooltip"],
+          "notThis": "Popover: tooltips never take focus."
+        },
+        {
+          "need": "Why a control is disabled",
+          "use": ["DisabledTooltip"],
+          "notThis": "Tooltip: a disabled control cannot take hover or focus."
+        },
+        {
+          "need": "A rich preview on hover",
+          "use": ["HoverCard"],
+          "notThis": "Tooltip: it holds text only."
+        },
+        {
+          "need": "Interactive content next to a trigger",
+          "use": ["Popover"],
+          "notThis": "HoverCard: touch users cannot hover."
+        },
+        {
+          "need": "Grouped sections, one open at a time",
+          "use": ["Accordion"],
+          "notThis": "Collapsible: it has no group behaviour."
+        },
+        {
+          "need": "One section that expands in place",
+          "use": ["Collapsible"],
+          "notThis": "Accordion: it is more than the task needs."
+        },
+        {
+          "need": "A menu of actions from a button",
+          "use": ["DropdownMenu"],
+          "notThis": "NavigationMenu: it is for links."
+        },
+        {
+          "need": "Actions on right-click or long-press",
+          "use": ["ContextMenu"],
+          "notThis": "DropdownMenu: it needs a trigger button."
+        },
+        { "need": "A keyboard shortcut hint", "use": ["Kbd"], "notThis": "Plain text." },
+        {
+          "need": "A long list inside a fixed height",
+          "use": ["ScrollArea"],
+          "notThis": "A raw overflow container."
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "title": "Show status and counts",
+      "flow": "flowchart TD\n  A[Show status or count] --> B{What?}\n  B -- a status word --> C[Badge]\n  B -- a user-selectable label --> D[Tag]\n  B -- live on or off state --> E[StatusLED]\n  B -- a headline number --> F[Stat]\n  B -- a level --> G[Meter]",
+      "rows": [
+        {
+          "need": "A status word with a tone, such as Confirmed",
+          "use": ["Badge"],
+          "notThis": "Tag: it is interactive."
+        },
+        {
+          "need": "A label the user can add, select or remove",
+          "use": ["Tag"],
+          "notThis": "Badge: it is read-only."
+        },
+        {
+          "need": "A live or health indicator",
+          "use": ["StatusLED"],
+          "notThis": "Badge: no motion or pulse."
+        },
+        {
+          "need": "A headline number with a label",
+          "use": ["Stat"],
+          "notThis": "Card with custom text."
+        }
+      ]
+    },
+    {
+      "id": "layout",
+      "title": "Lay out and structure",
+      "flow": "flowchart TD\n  A[Lay out content] --> B{What?}\n  B -- space children --> C[Stack]\n  B -- heading --> D[Heading]\n  B -- body text --> E[Text]\n  B -- separate regions --> F[Divider]\n  B -- keep a ratio --> G[AspectRatio]\n  B -- landing hero --> H[Hero]\n  B -- toolbar of actions --> I[Toolbar]\n  B -- icon only action --> J[IconButton]\n  B -- text action --> K[Button]\n  B -- screen reader only text --> L[VisuallyHidden]",
+      "rows": [
+        {
+          "need": "Space children in a row or column",
+          "use": ["Stack"],
+          "notThis": "Margins on each child."
+        },
+        {
+          "need": "A heading with the right level",
+          "use": ["Heading"],
+          "notThis": "A hand-rolled h1 to h6."
+        },
+        { "need": "Body, caption or label text", "use": ["Text"], "notThis": "A bare span." },
+        { "need": "Separate two regions", "use": ["Divider"], "notThis": "A border on one child." },
+        { "need": "Keep media at a ratio", "use": ["AspectRatio"], "notThis": "Fixed heights." },
+        {
+          "need": "A landing or marketing hero",
+          "use": ["Hero"],
+          "notThis": "A staff screen: staff screens start with the task."
+        },
+        { "need": "A row of related actions", "use": ["Toolbar"], "notThis": "Loose buttons." },
+        {
+          "need": "A text action",
+          "use": ["Button"],
+          "notThis": "A link styled as a button when it navigates."
+        },
+        {
+          "need": "An icon-only action",
+          "use": ["IconButton"],
+          "notThis": "Button: IconButton requires an accessible name."
+        },
+        {
+          "need": "Text for assistive tech only",
+          "use": ["VisuallyHidden"],
+          "notThis": "display: none, which hides it from them too."
+        },
+        { "need": "Switch theme", "use": ["ThemeToggle"], "notThis": "A custom toggle." },
+        { "need": "A chat surface", "use": ["ChatPanel"], "notThis": "A custom message list." }
+      ]
+    },
+    {
+      "id": "decoration",
+      "title": "Decoration and ambient effects",
+      "flow": "flowchart TD\n  A[Add decoration] --> B{Dense staff screen or field being filled in?}\n  B -- yes --> C[None]\n  B -- no --> D{Reduced motion?}\n  D -- yes --> E[Static version only]\n  D -- no --> F[Ambient or paper component, paused offscreen]",
+      "rows": [
+        {
+          "need": "A quiet ambient backdrop on a guest or marketing surface",
+          "use": [
+            "Fireflies",
+            "DustMotes",
+            "Constellation",
+            "Steam",
+            "Ember",
+            "SilkFlow",
+            "Contour"
+          ],
+          "notThis": "Staff screens, or beside a field being filled in."
+        },
+        {
+          "need": "A paper-craft moment such as a receipt, ticket or stamp",
+          "use": [
+            "PaperEnvelope",
+            "PaperFold",
+            "PaperReceipt",
+            "PaperStamp",
+            "PaperTear",
+            "PaperTicket",
+            "StickerPeel",
+            "Handshake"
+          ],
+          "notThis": "Routine actions done 100 times a day."
+        },
+        {
+          "need": "A venue sign or board look",
+          "use": [
+            "NeonSign",
+            "Chalkboard",
+            "Champagne",
+            "Letterboard",
+            "SplitFlap",
+            "FlipDot",
+            "SplitScreenExit"
+          ],
+          "notThis": "Body content: decoration never carries the only copy of information."
+        }
+      ]
+    }
+  ],
+  "internal": []
+}

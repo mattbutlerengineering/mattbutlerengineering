@@ -99,6 +99,8 @@ Hierarchical and complex data.
 
 ### Decision Guides
 
+- [Component Decision Tree](decision-tree/index.md) — Start from the job (tell, confirm, choose, enter, show, navigate...); flowcharts and lookup tables per group
+
 - [Master Decision Tree](quick-reference/master-decision-tree.md) — Unified guide for choosing any component
 - [Selection Components](quick-reference/selection-components.md) — Form input selection logic
 - [Navigation Components](quick-reference/navigation-components.md) — Navigation pattern selection
