@@ -68,6 +68,8 @@ describe.each(ARMS)("apps-visual.yml %s paths (#10009)", (_arm, paths) => {
     for (const path of [
       "apps/hospitality/src/pages/TimelinePage.tsx",
       "apps/hospitality/src/components/availability/CompareServices.tsx",
+      "apps/hospitality/src/components/form-chat/FilledField.tsx",
+      "apps/hospitality/src/components/form-chat/FilledField.module.css",
       "apps/hospitality/src/components/ChatPanel/ChatPanel.module.css",
       "apps/hospitality/src/utils/seating.ts",
       "apps/hospitality/package.json",
@@ -81,6 +83,7 @@ describe.each(ARMS)("apps-visual.yml %s paths (#10009)", (_arm, paths) => {
   it("keeps the e2e/ carve-out, whatever a file under it is named", () => {
     for (const path of [
       "apps/hospitality/e2e/visual.spec.ts",
+      "apps/hospitality/e2e/chat-visual.spec.ts",
       "apps/hospitality/e2e/fixtures/seed.test.ts",
       "apps/hospitality/e2e/a11y.test.ts",
       "apps/hospitality/e2e/README.md",

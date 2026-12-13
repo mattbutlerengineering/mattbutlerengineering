@@ -32,7 +32,7 @@ process.env.TZ = "UTC";
 export default defineConfig({
   ...baseConfig,
   testIgnore: [],
-  testMatch: /visual\.spec\.ts$/,
+  testMatch: /(chat-)?visual\.spec\.ts$/,
   // Pinned, not inherited. The base config's `workers` is per-workflow now, so
   // a future `HOSPITALITY_E2E_WORKERS` set at workflow or job level would
   // otherwise give this pixel-baseline run two workers against one
@@ -67,7 +67,7 @@ export default defineConfig({
     },
     {
       name: "chromium",
-      testMatch: /visual\.spec\.ts$/,
+      testMatch: /(chat-)?visual\.spec\.ts$/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1280, height: 720 },

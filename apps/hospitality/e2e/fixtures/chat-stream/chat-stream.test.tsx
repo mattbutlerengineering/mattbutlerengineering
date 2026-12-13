@@ -65,4 +65,25 @@ describe("chat scripted stream", () => {
     expect(requests[1]?.body).toMatchObject({ messages: [{ role: "user" }] });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("renders exactly the fields a tool result changed, with their labels and values", async () => {
+    await ask("form-fill-result");
+    const card = await screen.findByRole("region", { name: "Tonight's changes" });
+    expect(within(card).getByText("Guest")).toBeInTheDocument();
+    expect(within(card).getByText("Ines Alvarez")).toBeInTheDocument();
+    expect(within(card).getByText("Party size")).toBeInTheDocument();
+    expect(within(card).getByText("4")).toBeInTheDocument();
+    expect(within(card).queryAllByText(/^(Guest|Party size)$/)).toHaveLength(2);
+  });
+
+  it("shows the refusal copy, not the server reason, when an action is refused", async () => {
+    await ask("refused-action");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Cancel reservation: chat is not allowed to do this. Do it yourself outside chat."
+    );
+    expect(alert).not.toHaveTextContent("cancel_reservation");
+    expect(alert).not.toHaveTextContent("internal policy detail");
+    expect(screen.queryByRole("button", { name: /confirm action/i })).not.toBeInTheDocument();
+  });
 });

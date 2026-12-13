@@ -52,7 +52,8 @@ describe.each(APPS)("%s visual spec + configs", (app) => {
   });
 
   it("the visual config collects only visual.spec.ts, into e2e/screenshots/", () => {
-    expect(visualConfig).toMatch(/testMatch:\s*\/visual\\\.spec\\\.ts\$\//);
+    // hospitality also collects chat-visual.spec.ts (#11916)
+    expect(visualConfig).toMatch(/testMatch:\s*\/(\(chat-\)\?)?visual\\\.spec\\\.ts\$\//);
     expect(visualConfig).toMatch(/testIgnore:\s*\[\]/);
     expect(visualConfig).toMatch(
       /snapshotPathTemplate:\s*"\{testDir\}\/screenshots\/\{arg\}\{ext\}"/
