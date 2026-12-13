@@ -1,11 +1,11 @@
 ---
 id: ADR-054
-title: Controls in a Row Share a Height From the Size Tokens
+title: Controls in a Row Use One Size Token and Meet a Touch Floor
 status: active
 date: 2026-12-12
 ---
 
-# ADR-054: Controls in a Row Share a Height From the Size Tokens
+# ADR-054: Controls in a Row Use One Size Token and Meet a Touch Floor
 
 Part of the 2026-12-12 hospitality polish pass (#11923). Builds on [ADR-050](ADR-050-hospitality-styles-use-tokens-for-every-scale.md).
 
@@ -32,8 +32,8 @@ The Owner reported uneven element sizes in rows and weak responsive behavior. A 
 
 ## Consequences
 
-- Every default Button grows from about 34px to 40px, and Inputs from 39px to 40px. Visual baselines move by a few pixels across many pages; the PR's baseline diff is read, then approved.
-- On touch devices all Buttons and Inputs become 44px. Dense toolbars on phones get taller. That is the intent.
+- Desktop (mouse) heights do not change: Buttons and Inputs keep their current density, so desktop visual baselines do not move from this rule.
+- On touch devices (`(pointer: coarse)`) all Buttons and Inputs become at least 44px. Dense toolbars on phones get taller. That is the intent.
 - Rialto source changed, so a patch changeset ships with it.
 - `IconButton` (28/36/44) and `Segmented` keep their own sizes for now. They are the next candidates once the audit shows their rows uneven.
 

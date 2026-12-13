@@ -1,4 +1,5 @@
 import reactConfig from "@mbe/config/eslint/react";
+import playwright from "eslint-plugin-playwright";
 
 const LOCALIZED_FILES = ["src/**/*.{ts,tsx}"];
 
@@ -53,5 +54,29 @@ export default [
     files: LOCALIZED_FILES,
     ignores: ["**/*.test.{ts,tsx}", "**/*.stories.tsx"],
     rules: { "mbe-local/no-literal-ui-strings": "error" },
+  },
+  {
+    // Playwright spec rules (#11913, ADR-056). Existing violations are
+    // recorded in eslint-suppressions.json (per-file, per-rule counts that
+    // can only shrink: `eslint --prune-suppressions` after fixing some); a new
+    // one fails lint. Pinned by playwright-rules.test.ts.
+    plugins: { playwright },
+    files: ["e2e/**/*.{ts,tsx}"],
+    ignores: ["e2e/fixtures/**", "e2e/**/*.test.{ts,tsx}"],
+    languageOptions: {
+      parserOptions: { project: "./tsconfig.e2e.json", tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      "playwright/missing-playwright-await": "error",
+      "playwright/no-networkidle": "error",
+      "playwright/no-page-pause": "error",
+      "playwright/no-useless-not": "error",
+      "playwright/valid-expect": "error",
+      "playwright/no-wait-for-timeout": "error",
+      "playwright/no-raw-locators": "error",
+      "playwright/no-focused-test": "error",
+      "playwright/no-skipped-test": "error",
+      "@typescript-eslint/no-floating-promises": "error",
+    },
   },
 ];
