@@ -4,12 +4,27 @@ import { Elements, CardElement, useStripe, useElements } from "@stripe/react-str
 import { loadStripe } from "@stripe/stripe-js/pure";
 import type { Stripe } from "@stripe/stripe-js";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Stack, Text } from "@mattbutlerengineering/rialto";
+import type { TFunction } from "i18next";
+import { Button, Stack, Text } from "@mattbutlerengineering/rialto";
 import { ApiClientError, type ProposalAcceptResult } from "@mbe/api-client";
+import { ErrorRetryBanner } from "../components/ErrorRetryBanner.js";
+import { describeApiError } from "../lib/describe-api-error.js";
 import { formatCurrencyFromCents } from "../utils/format.js";
 import styles from "./ProposalAccept.module.css";
 
 const STRIPE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY ?? "";
+
+/** What a guest sees when something went wrong: a sentence, and the raw text only behind details. */
+interface Failure {
+  detail: string;
+  raw?: string;
+  retryable: boolean;
+}
+
+function failureOf(err: unknown, t: TFunction): Failure {
+  const { detail, raw, retryable } = describeApiError(err, t);
+  return { detail, raw, retryable };
+}
 
 type PaymentDue = Extract<ProposalAcceptResult, { status: "PAYMENT_REQUIRED" }>;
 
@@ -25,7 +40,7 @@ export function ProposalAccept({ onAccept, onSettled }: ProposalAcceptProps) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [due, setDue] = useState<PaymentDue | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure | null>(null);
 
   const accept = useCallback(async () => {
     setBusy(true);
@@ -37,8 +52,9 @@ export function ProposalAccept({ onAccept, onSettled }: ProposalAcceptProps) {
     } catch (err) {
       const status = err instanceof ApiClientError ? err.statusCode : 0;
       if (status === 410) onSettled();
-      else
-        setError(status === 409 ? t("proposalPage.acceptConflict") : t("proposalPage.acceptError"));
+      else if (status === 409) {
+        setError({ detail: t("proposalPage.acceptConflict"), retryable: false });
+      } else setError(failureOf(err, t));
     } finally {
       setBusy(false);
     }
@@ -48,7 +64,13 @@ export function ProposalAccept({ onAccept, onSettled }: ProposalAcceptProps) {
 
   return (
     <Stack gap="sm">
-      {error ? <Alert variant="error">{error}</Alert> : null}
+      {error ? (
+        <ErrorRetryBanner
+          error={error.detail}
+          details={error.raw}
+          onRetry={error.retryable ? () => void accept() : undefined}
+        />
+      ) : null}
       <Button onClick={() => void accept()} disabled={busy}>
         {busy ? t("proposalPage.accepting") : t("proposalPage.accept")}
       </Button>
@@ -70,7 +92,7 @@ function CardForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
   const stripe = useStripe();
   const elements = useElements();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure | null>(null);
   const amount = formatCurrencyFromCents(
     due.amountCents,
     due.currency.toUpperCase(),
@@ -86,7 +108,7 @@ function CardForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
       payment_method: { card },
     });
     setBusy(false);
-    if (result.error) setError(result.error.message ?? t("bookingWidget.payment.failed"));
+    if (result.error) setError(failureOf(result.error, t));
     else onPaid();
   }, [stripe, elements, due.clientSecret, onPaid, t]);
 
@@ -95,7 +117,7 @@ function CardForm({ due, onPaid }: { due: PaymentDue; onPaid: () => void }) {
       <Text variant="caption" color="secondary">
         {t("bookingWidget.payment.authorizeNotice", { amount })}
       </Text>
-      {error ? <Alert variant="error">{error}</Alert> : null}
+      {error ? <ErrorRetryBanner error={error.detail} details={error.raw} /> : null}
       <Text variant="label" as="label" id="proposal-card-label">
         {t("bookingWidget.payment.cardDetails")}
       </Text>

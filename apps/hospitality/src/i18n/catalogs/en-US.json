@@ -1958,7 +1958,6 @@
     "accept": "Accept & pay deposit",
     "accepting": "Holding your tables...",
     "acceptConflict": "One of these tables is no longer available. Ask the venue to send you a new proposal.",
-    "acceptError": "We couldn't start your deposit. Nothing was charged. Please try again.",
     "confirmingDeposit": "Confirming your deposit. This page updates on its own.",
     "acceptedHeading": "Proposal accepted",
     "acceptedDescription": "This proposal has been accepted. The venue has your event on the books.",

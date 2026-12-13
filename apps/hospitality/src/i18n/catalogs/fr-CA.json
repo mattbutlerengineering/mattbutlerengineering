@@ -2006,7 +2006,6 @@
     "accept": "Accepter et payer le dépôt",
     "accepting": "Réservation de vos tables...",
     "acceptConflict": "L'une de ces tables n'est plus disponible. Demandez à l'établissement de vous envoyer une nouvelle proposition.",
-    "acceptError": "Nous n'avons pas pu lancer votre dépôt. Rien n'a été débité. Veuillez réessayer.",
     "confirmingDeposit": "Confirmation de votre dépôt. Cette page se met à jour automatiquement.",
     "acceptedHeading": "Proposition acceptée",
     "acceptedDescription": "Cette proposition a été acceptée. L'établissement a inscrit votre événement à son calendrier.",

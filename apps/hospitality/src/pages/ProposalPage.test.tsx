@@ -103,6 +103,24 @@ describe("ProposalPage", () => {
     expect(init.method).toBe("POST");
   });
 
+  it("shows the house sentence with Retry and the raw text only behind details on a server error", async () => {
+    mockFetch
+      .mockResolvedValueOnce(json(200, { data: proposal }))
+      .mockResolvedValueOnce(
+        json(500, { type: "about:blank", title: "Boom", status: 500, detail: "pg pool exhausted" })
+      )
+      .mockResolvedValueOnce(json(200, { data: { status: "ACCEPTED" } }))
+      .mockResolvedValueOnce(json(200, { data: { ...proposal, status: "ACCEPTED" } }));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /accept & pay deposit/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).not.toMatch(/500|POST \//);
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    await screen.findByText(/this proposal has been accepted/i);
+  });
+
   it("tells the guest when a table was taken (409) and leaves the button usable", async () => {
     mockFetch
       .mockResolvedValueOnce(json(200, { data: proposal }))
