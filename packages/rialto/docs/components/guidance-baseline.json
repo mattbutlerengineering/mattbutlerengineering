@@ -97,7 +97,6 @@
     "Tooltip",
     "Tree",
     "VisuallyHidden",
-    "WatchLoader",
-    "Wizard"
+    "WatchLoader"
   ]
 }
