@@ -14,6 +14,7 @@ import {
 } from "@mattbutlerengineering/rialto";
 import type { TeamMember, TeamRole, VenueTeam } from "@mbe/types";
 import { useVenue } from "../../contexts/VenueContext.js";
+import { useDelayedLoading } from "../../hooks/useDelayedLoading.js";
 import { useIsManager } from "../../hooks/useIsManager.js";
 import {
   useSetHostEmergencyClose,
@@ -165,6 +166,7 @@ export function TeamRolesCard() {
   const { t } = useTranslation();
   const { selectedVenueId } = useVenue();
   const { data: team, isLoading, error, refetch } = useVenueTeam({ venueId: selectedVenueId });
+  const showLoading = useDelayedLoading(isLoading);
 
   let body;
   if (!selectedVenueId) {
@@ -174,11 +176,11 @@ export function TeamRolesCard() {
       </Text>
     );
   } else if (isLoading) {
-    body = (
+    body = showLoading ? (
       <SkeletonGroup>
         <Skeleton variant="text" width="100%" height={96} />
       </SkeletonGroup>
-    );
+    ) : null;
   } else if (error || !team) {
     const failure = describeApiError(error);
     body = (

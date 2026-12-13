@@ -20,6 +20,7 @@ import {
   useMintAccessToken,
   useRevokeAccessToken,
 } from "../../hooks/useAccessTokens.js";
+import { useDelayedLoading } from "../../hooks/useDelayedLoading.js";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
 import { describeApiError } from "../../lib/describe-api-error.js";
 import { ErrorRetryBanner } from "../ErrorRetryBanner.js";
@@ -141,6 +142,7 @@ function MintedSecret({ minted, onDone }: MintedSecretProps) {
 export function AccessTokensCard() {
   const { t } = useTranslation();
   const { data: tokens, isLoading, error, refetch } = useAccessTokens();
+  const showLoading = useDelayedLoading(isLoading);
   const mint = useMintAccessToken();
   const revoke = useRevokeAccessToken();
 
@@ -200,11 +202,11 @@ export function AccessTokensCard() {
 
   let list;
   if (isLoading) {
-    list = (
+    list = showLoading ? (
       <SkeletonGroup>
         <Skeleton variant="text" width="100%" height={64} />
       </SkeletonGroup>
-    );
+    ) : null;
   } else if (error || !tokens) {
     const failure = describeApiError(error);
     list = (
