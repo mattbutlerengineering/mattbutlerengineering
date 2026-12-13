@@ -12,6 +12,7 @@ import { agentApiOrigin } from "./gen-agent.js";
 import { refusalOf, type ApiClient } from "./gen-tool-support.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
+import { projectMcpResult } from "./mcp-project.js";
 import { registerWriteTools } from "./mcp-write-tools.js";
 
 /**
@@ -143,7 +144,7 @@ function createMcpServer(
         const result = await (
           tool?.execute as ((i: unknown, o: unknown) => Promise<unknown>) | undefined
         )?.(input, { toolCallId: `mcp-${name}`, messages: [], context: undefined });
-        return text(result);
+        return text(projectMcpResult(name, result));
       }
     );
   }
