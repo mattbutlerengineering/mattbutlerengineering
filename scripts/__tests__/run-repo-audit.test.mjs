@@ -356,6 +356,7 @@ describe("REPO_AUDIT_CHECKS is the audit's source of truth", () => {
       "check-i18n-catalogs",
       "boundaries",
       "check-boundaries-coverage",
+      "check-route-tools-test-coverage",
     ]);
   });
 
