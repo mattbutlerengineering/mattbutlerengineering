@@ -102,6 +102,10 @@
       "types": "./dist/lib/components/Checkbox/index.d.ts",
       "import": "./dist/lib/components/Checkbox/index.js"
     },
+    "./ChoiceCard": {
+      "types": "./dist/lib/components/ChoiceCard/index.d.ts",
+      "import": "./dist/lib/components/ChoiceCard/index.js"
+    },
     "./Collapsible": {
       "types": "./dist/lib/components/Collapsible/index.d.ts",
       "import": "./dist/lib/components/Collapsible/index.js"
@@ -205,6 +209,10 @@
     "./FlipDot": {
       "types": "./dist/lib/components/FlipDot/index.d.ts",
       "import": "./dist/lib/components/FlipDot/index.js"
+    },
+    "./FollowUpChips": {
+      "types": "./dist/lib/components/FollowUpChips/index.d.ts",
+      "import": "./dist/lib/components/FollowUpChips/index.js"
     },
     "./Footer": {
       "types": "./dist/lib/components/Footer/index.d.ts",
@@ -345,6 +353,10 @@
     "./Progress": {
       "types": "./dist/lib/components/Progress/index.d.ts",
       "import": "./dist/lib/components/Progress/index.js"
+    },
+    "./PromptStarters": {
+      "types": "./dist/lib/components/PromptStarters/index.d.ts",
+      "import": "./dist/lib/components/PromptStarters/index.js"
     },
     "./ReservationList": {
       "types": "./dist/lib/components/ReservationList/index.d.ts",

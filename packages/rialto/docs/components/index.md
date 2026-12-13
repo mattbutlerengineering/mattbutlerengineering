@@ -40,5 +40,8 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [Combobox](Combobox.md)                 | Search and pick from a list        |
 | [Autocomplete](Autocomplete.md)         | Text with suggestions              |
 | [DatePicker](DatePicker.md)             | Pick one date                      |
+| [PromptStarters](PromptStarters.md)     | Starter cards on an empty chat     |
+| [FollowUpChips](FollowUpChips.md)       | Next steps after a reply           |
+| [ChoiceCard](ChoiceCard.md)             | Clarifying question with answers   |
 
 Every other component is listed in `guidance-baseline.json` and still needs a page, in batches by docs category (form-fields, feedback, layout, data-display, navigation, overlays). Tracking issue: #11925.
