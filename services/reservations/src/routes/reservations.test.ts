@@ -1282,7 +1282,7 @@ describe("Reservation Routes", () => {
       expect(response.statusCode).toBe(401);
     });
 
-    it("allows owner (guestEmail matches JWT email) to update reservation", async () => {
+    it("refuses owner (guestEmail matches JWT email) updating anything but a cancel", async () => {
       const ownerPayload = createMockJWTPayload({
         permissions: [],
         email: "john@example.com",
@@ -1296,10 +1296,6 @@ describe("Reservation Routes", () => {
       vi.mocked(reservationService.getById).mockResolvedValueOnce(
         createMockReservation({ guestEmail: "john@example.com" })
       );
-      vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
-        success: true,
-        reservation: createMockReservation({ id: "res-123", partySize: 6 }),
-      });
 
       const response = await app.inject({
         method: "PATCH",
@@ -1308,7 +1304,8 @@ describe("Reservation Routes", () => {
         payload: { partySize: 6 },
       });
 
-      expect(response.statusCode).toBe(200);
+      expect(response.statusCode).toBe(403);
+      expect(reservationService.updateWithConflictCheck).not.toHaveBeenCalled();
     });
 
     it("denies non-owner non-admin PATCH with 403", async () => {
@@ -1918,19 +1915,18 @@ describe("Reservation Routes", () => {
     });
 
     describe("PATCH /v1/reservations/:id", () => {
-      it("allows owner through and returns 200", async () => {
+      it("allows owner through to cancel and returns 200", async () => {
         setupOwnerJWT();
         vi.mocked(reservationService.getById).mockResolvedValueOnce(ownerReservation());
-        vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
-          success: true,
-          reservation: createMockReservation({ partySize: 3 }),
-        });
+        vi.mocked(reservationService.update).mockResolvedValueOnce(
+          createMockReservation({ status: "CANCELLED" })
+        );
 
         const response = await app.inject({
           method: "PATCH",
           url: "/api/v1/reservations/res-123",
           headers: { authorization: "Bearer valid-token" },
-          payload: { partySize: 3 },
+          payload: { status: "CANCELLED" },
         });
 
         expect(response.statusCode).toBe(200);
@@ -2147,6 +2143,154 @@ describe("Reservation Routes", () => {
 // the route was broken for every non-admin operator. These tests authenticate
 // through a real (mocked jose) JWT with an injected membership lookup instead
 // — the same pattern used by guests.test.ts's "staff authorization" suite.
+describe("PATCH /v1/reservations/:id — non-staff owner may only cancel", () => {
+  let app: FastifyInstance;
+  const originalEnv = process.env;
+  const ownerEmail = "john@example.com"; // createMockReservation() default guestEmail
+
+  beforeEach(() => {
+    vi.mocked(jwtVerify).mockReset();
+  });
+
+  afterEach(async () => {
+    await app?.close();
+    vi.clearAllMocks();
+    vi.mocked(resolveVenueId).mockResolvedValue("venue-1");
+    process.env = originalEnv;
+  });
+
+  async function buildAppWithMembership(lookup: VenueMembershipLookup): Promise<FastifyInstance> {
+    process.env = {
+      ...originalEnv,
+      AUTH_AUTHORITY: "https://test.auth0.com",
+      AUTH_AUDIENCE: "https://api.example.com",
+    };
+    const built = await buildApp({
+      services: {
+        reservationService,
+        guestService,
+        venueService,
+        depositService: injectedDeposits,
+      },
+      logger: false,
+      venueMembershipLookup: lookup,
+    });
+    await built.ready();
+    return built;
+  }
+
+  function signInAs(permissions: string[], email: string): void {
+    vi.mocked(jwtVerify).mockResolvedValue({
+      payload: createMockJWTPayload({
+        sub: "auth0|caller-1",
+        permissions,
+        email,
+        email_verified: true,
+      }),
+      protectedHeader: { alg: "RS256" },
+    } as never);
+  }
+
+  const patch = (payload: Record<string, unknown>) =>
+    app.inject({
+      method: "PATCH",
+      url: "/api/v1/reservations/res-123",
+      headers: { authorization: "Bearer valid-token" },
+      payload,
+    });
+
+  const reservation = () => createMockReservation({ guestEmail: ownerEmail, venueId: "venue-1" });
+
+  const changes: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+    ["partySize", { partySize: 3 }],
+    ["tableId", { tableId: "table-9" }],
+    ["date", { date: "2030-01-02" }],
+    [
+      "startTime and endTime",
+      { startTime: "2030-01-02T19:00:00.000Z", endTime: "2030-01-02T21:00:00.000Z" },
+    ],
+    ["status CONFIRMED", { status: "CONFIRMED" }],
+    ["status COMPLETED", { status: "COMPLETED" }],
+    ["status NO_SHOW", { status: "NO_SHOW" }],
+    ["override", { partySize: 3, override: { reason: "regular" } }],
+    ["notes", { notes: "changed" }],
+  ];
+
+  describe("as the owner without staff access", () => {
+    beforeEach(async () => {
+      signInAs([], ownerEmail);
+      app = await buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(false));
+    });
+
+    it("still cancels their own reservation", async () => {
+      vi.mocked(reservationService.getById).mockResolvedValueOnce(reservation());
+      vi.mocked(reservationService.update).mockResolvedValueOnce(
+        createMockReservation({ id: "res-123", status: "CANCELLED" })
+      );
+
+      expect((await patch({ status: "CANCELLED" })).statusCode).toBe(200);
+    });
+
+    it.each(changes)("refuses a change to %s with 403 and writes nothing", async (_name, body) => {
+      vi.mocked(reservationService.getById).mockResolvedValueOnce(reservation());
+
+      const response = await patch(body);
+
+      expect(response.statusCode).toBe(403);
+      expect(JSON.parse(response.body).title).toBe(ERROR_FORBIDDEN);
+      expect(reservationService.update).not.toHaveBeenCalled();
+      expect(reservationService.updateWithConflictCheck).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("as another guest", () => {
+    it("is refused with 403", async () => {
+      signInAs([], "stranger@example.com");
+      app = await buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(false));
+      vi.mocked(reservationService.getById).mockResolvedValueOnce(reservation());
+
+      expect((await patch({ partySize: 3 })).statusCode).toBe(403);
+      expect(reservationService.updateWithConflictCheck).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("as a venue member", () => {
+    beforeEach(async () => {
+      signInAs(["staff"], "staff@venue.example");
+      app = await buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(true));
+    });
+
+    it.each([
+      ["partySize", { partySize: 3 }],
+      ["tableId", { tableId: "table-9" }],
+    ] as const)("still updates %s", async (_name, body) => {
+      vi.mocked(reservationService.getById).mockResolvedValueOnce(
+        createMockReservation({ guestEmail: "someone@else.example", venueId: "venue-1" })
+      );
+      vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
+        success: true,
+        reservation: createMockReservation({ id: "res-123" }),
+      });
+
+      expect((await patch(body)).statusCode).toBe(200);
+    });
+  });
+
+  describe("as an admin", () => {
+    it("still updates a reservation", async () => {
+      signInAs(["admin"], "admin@example.com");
+      app = await buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(false));
+      vi.mocked(reservationService.getById).mockResolvedValueOnce(reservation());
+      vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
+        success: true,
+        reservation: createMockReservation({ id: "res-123", partySize: 3 }),
+      });
+
+      expect((await patch({ partySize: 3 })).statusCode).toBe(200);
+    });
+  });
+});
+
 describe("GET /v1/reservations — guestId venue resolution (#4865)", () => {
   let app: FastifyInstance;
   // Each test below only varies this callback, so the app (and its ~30

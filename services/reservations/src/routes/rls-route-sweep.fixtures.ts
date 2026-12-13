@@ -2212,13 +2212,13 @@ const reservationFixtures: Record<string, RouteFixture> = {
       ctx.venueA.id,
       ctx.reservationAGuestEmail
     );
-    expectOk(
+    expectDenied(
       await asDiner(ctx, {
         method: "PATCH",
         url: `/api/v1/reservations/${dinerOwned}`,
         payload: { notes: "sweep (diner)" },
       }),
-      "diner (owner)"
+      "diner (owner): only cancel is allowed"
     );
     const memberVenueRes = await createDisposableReservation(ctx, ctx.venueA.id);
     expectOk(

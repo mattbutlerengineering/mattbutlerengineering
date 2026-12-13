@@ -316,7 +316,8 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
     docs: {
       summary: "Update a reservation",
       operationId: "updateReservation",
-      description: "Update an existing reservation. Only provided fields will be updated.",
+      description:
+        "Update an existing reservation. Only provided fields will be updated. Venue staff and admins may change any field; the reservation's guest may only cancel it (status CANCELLED), and any other change by a guest answers 403.",
       tags: ["Reservations"],
     },
     preHandler: requireAuth,
@@ -350,6 +351,21 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
             }
             throw err;
           }
+        }
+
+        // The scope also admits the reservation's owner (guest email match).
+        // An owner may cancel (above); every other change belongs to staff, as
+        // guest-side edits go through the manage-token routes' own rules.
+        if (!isAdmin) {
+          return reply
+            .code(403)
+            .send(
+              createProblemDetails(
+                403,
+                "Forbidden",
+                "Only venue staff can change a reservation; guests can cancel their own."
+              )
+            );
         }
 
         if (request.body.status === "NO_SHOW") {
