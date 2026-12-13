@@ -2460,6 +2460,12 @@ describe("TimelinePage", () => {
       showOtherDay([makeReservation({ date: OTHER_DAY })]);
       renderPage([`/timeline?date=${OTHER_DAY}`]);
       const resBlock = await waitFor(() => screen.getByTestId("res-r1"));
+      // Hold every frame from here: #11360 and #11715 each faked rAF only after the Walk-in
+      // click, and the race still landed for real within that narrower window on main (rerun to
+      // green twice in the 30 days to 2026-12-12) — a real frame can fire during any `await`
+      // between opening the Drawer and the page's re-assertion, not only the one right before it.
+      // Faking from before the Drawer even opens leaves no such gap.
+      vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
       // The real app doesn't call .focus() either — a mouse click focuses a button in a real
       // browser. jsdom's fireEvent.click does not, so this pins what opened the Drawer (#11038).
       resBlock.focus();
@@ -2467,9 +2473,6 @@ describe("TimelinePage", () => {
       await waitFor(() => screen.getByTestId("drawer"));
       const walkIn = screen.getByRole("button", { name: "Walk-in" });
       fireEvent.click(walkIn);
-      // Hold every frame from here: real ones can fire between the Drawer's restore and the page's
-      // re-assertion, so what an assertion sees would depend on machine load (#11360, #11715).
-      vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
       const drawerRestore = vi.spyOn(resBlock, "focus");
       await seatNow();
       expect(screen.queryByTestId("drawer")).toBeNull();
