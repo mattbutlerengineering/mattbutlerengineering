@@ -27,6 +27,8 @@ import type { BarrelExportName } from "./component-fixtures";
  */
 const BARREL_COMPONENT_NAMES: readonly BarrelExportName[] = [
   "Accordion",
+  "AgentActivity",
+  "PlanPreview",
   "Alert",
   "AppBar",
   "AspectRatio",

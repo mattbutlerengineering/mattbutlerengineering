@@ -482,7 +482,17 @@
           "notThis": "display: none, which hides it from them too."
         },
         { "need": "Switch theme", "use": ["ThemeToggle"], "notThis": "A custom toggle." },
-        { "need": "A chat surface", "use": ["ChatPanel"], "notThis": "A custom message list." }
+        { "need": "A chat surface", "use": ["ChatPanel"], "notThis": "A custom message list." },
+        {
+          "need": "Show what an agent is doing, step by step",
+          "use": ["AgentActivity"],
+          "notThis": "A single spinner line, which hides what is happening."
+        },
+        {
+          "need": "Show an agent's steps for approval before they run",
+          "use": ["PlanPreview"],
+          "notThis": "AgentActivity: it reports work already under way."
+        }
       ]
     },
     {

@@ -38,6 +38,10 @@
       "types": "./dist/lib/components/Accordion/index.d.ts",
       "import": "./dist/lib/components/Accordion/index.js"
     },
+    "./AgentActivity": {
+      "types": "./dist/lib/components/AgentActivity/index.d.ts",
+      "import": "./dist/lib/components/AgentActivity/index.js"
+    },
     "./Alert": {
       "types": "./dist/lib/components/Alert/index.d.ts",
       "import": "./dist/lib/components/Alert/index.js"
@@ -337,6 +341,10 @@
     "./PinInput": {
       "types": "./dist/lib/components/PinInput/index.d.ts",
       "import": "./dist/lib/components/PinInput/index.js"
+    },
+    "./PlanPreview": {
+      "types": "./dist/lib/components/PlanPreview/index.d.ts",
+      "import": "./dist/lib/components/PlanPreview/index.js"
     },
     "./Popover": {
       "types": "./dist/lib/components/Popover/index.d.ts",

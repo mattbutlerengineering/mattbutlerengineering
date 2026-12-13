@@ -288,6 +288,34 @@ export interface RialtoMessages {
   readonly chat: string;
   /** ChatPanel tool denial: what was refused (from `describeTool`) and what to do instead. */
   readonly toolBlocked: (action: string) => string;
+  /** AgentActivity: accessible name of the list of steps the agent took. */
+  readonly agentActivity: string;
+  /** AgentActivity: status word on a step in progress. */
+  readonly agentStepRunning: string;
+  /** AgentActivity: status word on a step that finished. */
+  readonly agentStepDone: string;
+  /** AgentActivity: status word on a step that did not work. */
+  readonly agentStepFailed: string;
+  /** AgentActivity: the collapsed summary once every step is done. */
+  readonly agentActivityDone: (count: number) => string;
+  /** PlanPreview: heading above the steps the agent proposes. */
+  readonly planHeading: (count: number) => string;
+  /** PlanPreview: button that starts the plan. */
+  readonly planProceed: string;
+  /** PlanPreview: button that lets staff change the plan before it starts. */
+  readonly planEdit: string;
+  /** PlanPreview: button that drops the plan. */
+  readonly planCancel: string;
+  /** PlanPreview: status word on a step that finished. */
+  readonly planStepDone: string;
+  /** PlanPreview: status word on the step in progress. */
+  readonly planStepCurrent: string;
+  /** PlanPreview: status word on a step still to come. */
+  readonly planStepNext: string;
+  /** ChatPanel: the message sent for staff when they proceed with a plan. */
+  readonly planProceedMessage: string;
+  /** ChatPanel: the message sent for staff when they cancel a plan. */
+  readonly planCancelMessage: string;
   /** TapeChart list-row fallback name when a reservation has no guest. */
   readonly reservation: string;
   /** TapeChart list-row date span, e.g. "Mon, Jan 5 to Wed, Jan 7". */
@@ -479,6 +507,20 @@ export const enUS: RialtoMessages = {
   chat: "Chat",
   toolBlocked: (action) =>
     `${action}: chat is not allowed to do this. Do it yourself outside chat.`,
+  agentActivity: "Agent activity",
+  agentStepRunning: "Running",
+  agentStepDone: "Done",
+  agentStepFailed: "Failed",
+  agentActivityDone: (count) => (count === 1 ? "1 step done" : `${count} steps done`),
+  planHeading: (count) => (count === 1 ? "Plan: 1 step" : `Plan: ${count} steps`),
+  planProceed: "Proceed",
+  planEdit: "Edit",
+  planCancel: "Cancel",
+  planStepDone: "Done",
+  planStepCurrent: "In progress",
+  planStepNext: "Next",
+  planProceedMessage: "Go ahead with the plan.",
+  planCancelMessage: "Cancel the plan.",
   reservation: "Reservation",
   dateSpan: (start, end) => `${start} to ${end}`,
   selectPlaceholder: "Select…",

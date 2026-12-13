@@ -19,6 +19,8 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [Alert](Alert.md)                       | Inline message about one area      |
 | [Banner](Banner.md)                     | Page-level message                 |
 | [Toast](Toast.md)                       | Brief result message               |
+| [AgentActivity](AgentActivity.md)       | What the agent is doing, by step   |
+| [PlanPreview](PlanPreview.md)           | Steps to approve before they run   |
 | [EmptyState](EmptyState.md)             | Nothing to show yet                |
 | [Skeleton](Skeleton.md)                 | Loading placeholder                |
 | [DropdownMenu](DropdownMenu.md)         | List of actions from a trigger     |

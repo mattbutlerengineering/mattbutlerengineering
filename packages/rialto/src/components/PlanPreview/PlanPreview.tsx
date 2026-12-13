@@ -1,0 +1,132 @@
+import { forwardRef, useId, type HTMLAttributes } from "react";
+import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
+import { cn } from "../../utils/class-composer";
+import { Button } from "../Button/Button.js";
+import { Heading } from "../Heading/Heading.js";
+import styles from "./PlanPreview.module.css";
+
+/** One step of a multi-step plan the agent proposes, worded for staff. */
+export interface PlanStep {
+  id: string;
+  label: string;
+}
+
+/**
+ * The steps of a multi-step action, shown before it starts, with Proceed, Edit and
+ * Cancel. Once `progress` is set it shows how far the plan has got instead. It is
+ * not a live region: the host announces progress once, itself.
+ * @keyboard Enter / Space - Presses the focused button
+ */
+export interface PlanPreviewProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
+  steps: readonly PlanStep[];
+  /**
+   * Leave unset until staff proceed. Then the number of steps done: that step is
+   * in progress, the ones after it are next, and `steps.length` means all done.
+   */
+  progress?: number;
+  onProceed: () => void;
+  onCancel: () => void;
+  /** Lets staff change the plan before it starts. Without it the Edit button is left out. */
+  onEdit?: () => void;
+  /** Why the buttons cannot be pressed right now. Disables them, with this text beside them. */
+  heldReason?: string;
+  /** The heading's level, to follow the page's outline. Default 3. */
+  headingLevel?: 2 | 3;
+}
+
+type StepState = "done" | "current" | "next";
+
+function stateOf(index: number, progress: number): StepState {
+  if (index < progress) return "done";
+  return index === progress ? "current" : "next";
+}
+
+export const PlanPreview = forwardRef<HTMLElement, PlanPreviewProps>(function PlanPreview(
+  {
+    steps,
+    progress,
+    onProceed,
+    onCancel,
+    onEdit,
+    heldReason,
+    headingLevel = 3,
+    className,
+    ...rest
+  },
+  ref
+) {
+  const { messages: t } = useRialtoLocale();
+  const titleId = useId();
+  const heldId = useId();
+  const started = progress !== undefined;
+  const words: Record<StepState, string> = {
+    done: t.planStepDone,
+    current: t.planStepCurrent,
+    next: t.planStepNext,
+  };
+  const describedBy = heldReason ? heldId : undefined;
+
+  return (
+    <section ref={ref} aria-labelledby={titleId} className={cn(styles.root, className)} {...rest}>
+      <Heading level={headingLevel} size={6} id={titleId} className={styles.title}>
+        {t.planHeading(steps.length)}
+      </Heading>
+      <ol className={styles.steps}>
+        {steps.map((step, index) => {
+          const state = started ? stateOf(index, progress) : undefined;
+          return (
+            <li
+              key={step.id}
+              className={styles.step}
+              data-state={state}
+              aria-current={state === "current" ? "step" : undefined}
+            >
+              <span className={styles.marker} aria-hidden="true">
+                {state === "done" ? "✓" : index + 1}
+              </span>
+              <span className={styles.label}>{step.label}</span>
+              {state && <span className={styles.status}>{words[state]}</span>}
+            </li>
+          );
+        })}
+      </ol>
+      {heldReason && !started && (
+        <p id={heldId} className={styles.heldReason}>
+          {heldReason}
+        </p>
+      )}
+      {!started && (
+        <div className={styles.actions}>
+          <Button
+            variant="primary"
+            onClick={onProceed}
+            disabled={Boolean(heldReason)}
+            aria-describedby={describedBy}
+          >
+            {t.planProceed}
+          </Button>
+          {onEdit && (
+            <Button
+              variant="secondary"
+              onClick={onEdit}
+              disabled={Boolean(heldReason)}
+              aria-describedby={describedBy}
+            >
+              {t.planEdit}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            onClick={onCancel}
+            disabled={Boolean(heldReason)}
+            aria-describedby={describedBy}
+          >
+            {t.planCancel}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+});
+
+PlanPreview.displayName = "PlanPreview";
