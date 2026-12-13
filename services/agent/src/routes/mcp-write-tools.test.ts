@@ -56,6 +56,7 @@ function registerHandlers(api: ReturnType<typeof createMockApiClient>) {
     createApi: () => api as never,
     api: api as never,
     log: createMockLogger(),
+    tokenId: "deadbeef",
   };
   registerWriteTools(server as never, deps);
   return handlers;
