@@ -1,5 +1,17 @@
 # @mattbutlerengineering/rialto
 
+## 3.5.4
+
+### Patch Changes
+
+- [#11889](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11889) [`ef01c9d`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/ef01c9d81275b0786cf66966e791d655398d4af3) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Hero's eyebrow no longer fades in from opacity 0, so a stalled animation clock cannot leave it pale and illegible ([#11875](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/11875)).
+
+- [#11949](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11949) [`eb7a260`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/eb7a260ad832c6302a8e8eb5942cc7e17502e9cf) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - IconButton hides its icon from assistive technology so only the aria-label is announced ([#11945](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/11945)).
+
+- [#11948](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11948) [`4828b2f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/4828b2f1fca79f47e8471d856ae75876a0e8218c) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - New `Wizard` and `useWizard` for multi-step forms with conditional and dependent steps ([#11920](https://github.com/mattbutlerengineering/mattbutlerengineering/issues/11920)).
+
+- [#11937](https://github.com/mattbutlerengineering/mattbutlerengineering/pull/11937) [`1e4200f`](https://github.com/mattbutlerengineering/mattbutlerengineering/commit/1e4200f2985d7b1db76d0bcdff3d348db5444920) Thanks [@mattbutlerengineering](https://github.com/mattbutlerengineering)! - Touch devices get a 44px floor on every Button and Input size (ADR-054).
+
 ## 3.5.3
 
 ### Patch Changes
