@@ -39,3 +39,9 @@ export function unwrapMcpResult(text: string): unknown {
   if (!match || !text.startsWith(UNTRUSTED_NOTICE)) throw new Error("not an MCP data block");
   return JSON.parse(match[2]!);
 }
+
+/** "check_availability" becomes "Check availability": the human title every MCP tool declares. */
+export function mcpToolTitle(name: string): string {
+  const words = name.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

@@ -1,0 +1,32 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`MCP tool conformance (ADR-052) > read-only token > the tool definitions match the reviewed snapshot (rug-pull guard) 1`] = `
+{
+  "sha256": "f2bb951f2e5f87f86ae7ad8ff1329e41255e91f0d7838482c41ded750da32372",
+  "tools": [
+    "list_venues",
+    "check_availability",
+    "explain_availability",
+    "lookup_reservation",
+    "search_guests",
+    "list_today_reservations",
+  ],
+}
+`;
+
+exports[`MCP tool conformance (ADR-052) > write-scoped token > the tool definitions match the reviewed snapshot (rug-pull guard) 1`] = `
+{
+  "sha256": "14d566b028faa429960f6da809e60e4ad1deb4750d8d959912eabe9d1e4eeb26",
+  "tools": [
+    "list_venues",
+    "check_availability",
+    "explain_availability",
+    "lookup_reservation",
+    "search_guests",
+    "list_today_reservations",
+    "modify_reservation",
+    "pause_tables",
+    "resume_tables",
+  ],
+}
+`;

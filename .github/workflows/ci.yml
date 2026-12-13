@@ -582,6 +582,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm check:knip
 
+      # ADR-052: every MCP server has a conformance test; .mcp.json is pinned.
+      - name: MCP servers meet ADR-052
+        if: ${{ !cancelled() }}
+        run: pnpm check:mcp-servers
+
       - name: Architecture Audit - build CLI and its dependencies
         if: ${{ !cancelled() }}
         run: pnpm build --filter @mbe/cli...

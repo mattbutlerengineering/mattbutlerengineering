@@ -11,7 +11,7 @@ import { createAgentTools } from "./gen-agent-tools.js";
 import { agentApiOrigin } from "./gen-agent.js";
 import { refusalOf, type ApiClient } from "./gen-tool-support.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
-import { mcpResult } from "./mcp-result.js";
+import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { registerWriteTools } from "./mcp-write-tools.js";
 
 /**
@@ -50,7 +50,20 @@ export interface McpRoutesOptions {
   /** Builds the reservations API client for a token (tests inject a mock). */
   readonly createApi?: McpApiFactory;
   readonly rateLimit?: { readonly max: number; readonly timeWindow: string };
+  /**
+   * Browser origins allowed to call the endpoint. None by default: a request that
+   * carries an `Origin` header and is not listed here gets 403 (DNS-rebinding
+   * guard the transport spec requires). Clients without an `Origin` are unaffected.
+   */
+  readonly allowedOrigins?: readonly string[];
 }
+
+const READ_ONLY = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
 
 /** Under /api/gen, the prefix edge and ingress already route to the agent service. */
 export const MCP_PATH = "/api/gen/mcp";
@@ -82,7 +95,10 @@ function createMcpServer(
   server.registerTool(
     "list_venues",
     {
+      title: mcpToolTitle("list_venues"),
       description: "List the venues you belong to. Use a venue's id as venueId in the other tools.",
+      inputSchema: z.object({}).strict(),
+      annotations: READ_ONLY,
     },
     async () => {
       try {
@@ -107,8 +123,10 @@ function createMcpServer(
     server.registerTool(
       name,
       {
+        title: mcpToolTitle(name),
         description: `${template.description ?? name} ${NEEDS_STAFF_CHECK_CAVEAT.has(name) ? `${STAFF_CHECK_CAVEAT} ` : ""}Takes the venueId from list_venues.`,
-        inputSchema: { venueId: z.string().min(1).max(64), ...shape },
+        inputSchema: z.object({ venueId: z.string().min(1).max(64), ...shape }).strict(),
+        annotations: READ_ONLY,
       },
       async (args: Record<string, unknown>) => {
         const { venueId, ...input } = args as { venueId: string } & Record<string, unknown>;
@@ -186,7 +204,15 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (fastify, o
         )
       );
 
+  const allowedOrigins = new Set(options.allowedOrigins ?? []);
+
   fastify.post(MCP_PATH, async (request, reply) => {
+    const origin = request.headers.origin;
+    if (origin !== undefined && !allowedOrigins.has(origin)) {
+      return reply
+        .code(403)
+        .send(createProblemDetails(403, "Forbidden", "This origin is not allowed."));
+    }
     const token = tokenOf(request.headers.authorization);
     if (!PAT_SHAPE.test(token)) {
       return unauthorized(reply, "A personal access token is required.");

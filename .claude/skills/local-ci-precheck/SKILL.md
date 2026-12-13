@@ -27,6 +27,7 @@ In parallel, from the repo root:
 | 1    | `pnpm install --frozen-lockfile`                                                                                       | `prepare`                            |
 | 2    | `pnpm turbo run lint typecheck --continue`                                                                             | `static-checks` (Lint and Typecheck) |
 | 3    | `pnpm check:knip` (own lane; memory-heavy, skip with `--skip-knip`)                                                    | `static-checks` (knip step)          |
+| 3b   | `pnpm check:mcp-servers` (seconds; ADR-052 MCP conformance and `.mcp.json` pins)                                       | `static-checks` (MCP servers step)   |
 | 4    | `pnpm build --filter @mbe/cli... && pnpm --filter @mbe/cli start check-adr && pnpm --filter @mbe/cli start check-deps` | `static-checks` (Arch. Audit)        |
 | 5    | dep-graph regen + `git diff --exit-code` (see Drift lane)                                                              | `build` / `integrity` drift          |
 | 6    | `pnpm turbo run size:check --filter='...[origin/main]'` (affected packages only; see Size lane)                        | `build` bundle size budgets          |
@@ -85,7 +86,8 @@ fail=0
     pnpm check:knip 2>&1 | sed 's/^/[knip] /' &
     knip_pid=$!
   fi
-  ( pnpm build --filter @mbe/cli... && \
+  ( pnpm check:mcp-servers && \
+    pnpm build --filter @mbe/cli... && \
     pnpm --filter @mbe/cli start check-adr && \
     pnpm --filter @mbe/cli start check-deps ) 2>&1 | sed 's/^/[arch-audit] /' &
   arch_pid=$!

@@ -18,7 +18,7 @@ import {
 } from "./gen-agent-closure-support.js";
 import { refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
-import { mcpResult } from "./mcp-result.js";
+import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { signConfirm, verifyConfirm } from "./mcp-confirm.js";
 
 /**
@@ -274,6 +274,7 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
     server.registerTool(
       name,
       {
+        title: mcpToolTitle(name),
         description: `${tool.description} Takes the venueId from list_venues.`,
         inputSchema: z
           .object({
@@ -282,7 +283,12 @@ export function registerWriteTools(server: McpServer, deps: WriteToolDeps): void
             confirmToken: z.string().max(4096).optional(),
           })
           .strict(),
-        annotations: { readOnlyHint: false, destructiveHint: true },
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
       },
       async (args: Record<string, unknown>) => handle(name, deps, args)
     );
