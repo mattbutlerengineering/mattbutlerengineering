@@ -11,8 +11,9 @@
 # Behavior:
 #   - Only fires for a `git push` in command position (not a mention in text)
 #   - Runs `turbo run typecheck --filter=...[<upstream or origin/main>]` from the root of the tree being
-#     pushed — the payload's `cwd`, which for a worktree-isolated subagent is
-#     the linked worktree, not this hook's own CWD (the main checkout)
+#     pushed — a `git -C <dir>` / `cd <dir> &&` target in the command, else the
+#     payload's `cwd` (for a worktree-isolated subagent, the linked worktree),
+#     never this hook's own CWD (the main checkout)
 #   - Exit 0 → allow the push
 #   - Exit 2 → block (Claude Code halts the tool call and surfaces the message)
 #
@@ -33,7 +34,8 @@ cmd=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-inpu
 # comment, an echo) ran a 30-60s typecheck for nothing. Same heuristic as
 # verify-push-sha.sh, erring toward firing: `(` is in the class so
 # `x=$(git push ...)` still matches.
-push_re=$'(^|[;&|(){}\n])[[:space:]]*git[[:space:]]+push([[:space:]]|$)'
+target_re='("[^"]+"|'"'"'[^'"'"']+'"'"'|[^[:space:];&|]+)'
+push_re=$'(^|[;&|(){}\n])[[:space:]]*git([[:space:]]+-C[[:space:]]+'"$target_re"$')?[[:space:]]+push([[:space:]]|$)'
 [[ "$cmd" =~ $push_re ]] || exit 0
 
 # Skip on explicit bypass (env or --no-verify in the command).
@@ -51,6 +53,35 @@ fi
 # resolution). The hook's CWD is only the fallback for a payload naming none.
 tree=$(printf '%s' "$payload" | node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.mjs" cwd)
 [[ -n "$tree" && -d "$tree" ]] || tree=$(pwd)
+
+# The payload cwd is only where the SESSION is. The command can aim the push at
+# another tree: `cd <dir> && git push` or `git -C <dir> push` from a session
+# sitting in the main checkout, which then typechecked and diffed the wrong
+# tree (#12008). Apply each `cd <dir>` before the push in order, then a
+# `git -C <dir>` on the push itself; a target that is not a directory is
+# ignored, so the payload cwd stays the fallback.
+resolve_dir() { # <base> <raw target> -> prints an existing directory or nothing
+  local t="$2"
+  t="${t#\"}"; t="${t%\"}"; t="${t#\'}"; t="${t%\'}"
+  [[ "$t" == "~" || "$t" == "~/"* ]] && t="$HOME${t#\~}"
+  [[ "$t" == /* ]] || t="$1/$t"
+  [[ -d "$t" ]] && (cd "$t" && pwd -P)
+}
+cd_re=$'(^|[;&|(){}\n])[[:space:]]*cd[[:space:]]+'"$target_re"$'[[:space:]]*(&&|;|\n)'
+[[ "$cmd" =~ $push_re ]]
+push_at="${BASH_REMATCH[0]}"
+# The regex ate the push's leading separator char; put it back so a trailing
+# `&&` still reads as `&&` to cd_re.
+before="${cmd%%"$push_at"*}${BASH_REMATCH[1]}"
+while [[ "$before" =~ $cd_re ]]; do
+  dir=$(resolve_dir "$tree" "${BASH_REMATCH[2]}") && [[ -n "$dir" ]] && tree="$dir"
+  before="${before#*"${BASH_REMATCH[0]}"}"
+done
+c_re='git[[:space:]]+-C[[:space:]]+'"$target_re"'[[:space:]]+push([[:space:]]|$)'
+if [[ "$cmd" =~ $c_re ]]; then
+  dir=$(resolve_dir "$tree" "${BASH_REMATCH[1]}") && [[ -n "$dir" ]] && tree="$dir"
+fi
+
 repo_root=$(git -C "$tree" rev-parse --show-toplevel 2>/dev/null) || exit 0
 [[ -n "$repo_root" ]] || exit 0
 cd "$repo_root" || exit 0

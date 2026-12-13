@@ -1,0 +1,168 @@
+/**
+ * Regression test for #12008: `.claude/hooks/pre-push-typecheck.sh` typechecked
+ * the payload `cwd` (the main checkout) even when the command pushed another
+ * tree via `cd <dir> && git push` or `git -C <dir> push`.
+ *
+ * Real temp git repos (an origin, a main checkout, a linked worktree) plus a
+ * fake `pnpm` on PATH that records the cwd it ran in. The fake fails whenever
+ * it runs in the main checkout, standing in for that tree's broken WIP.
+ */
+
+import { describe, it, expect, afterEach } from "vitest";
+import { spawnSync } from "node:child_process";
+import {
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  existsSync,
+  chmodSync,
+  realpathSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const HOOK = join(REPO_ROOT, ".claude", "hooks", "pre-push-typecheck.sh");
+
+const GIT_ENV = {
+  GIT_AUTHOR_NAME: "t",
+  GIT_AUTHOR_EMAIL: "t@example.com",
+  GIT_COMMITTER_NAME: "t",
+  GIT_COMMITTER_EMAIL: "t@example.com",
+};
+
+function git(cwd, ...args) {
+  const result = spawnSync("git", ["-C", cwd, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, ...GIT_ENV },
+  });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+  return result.stdout.trim();
+}
+
+/** @param {{ worktreeFails?: boolean }} [options] */
+function makeFixture({ worktreeFails = false } = {}) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "pre-push-tc-")));
+  const origin = join(root, "origin.git");
+  const main = join(root, "main");
+  const worktree = join(root, "wt");
+
+  git(root, "init", "--bare", "--initial-branch=main", origin);
+  git(root, "clone", origin, main);
+  writeFileSync(join(main, "README.md"), "hi");
+  git(main, "add", "README.md");
+  git(main, "commit", "-m", "init");
+  git(main, "push", "origin", "HEAD:main");
+  git(main, "fetch", "origin");
+
+  git(main, "worktree", "add", "-b", "feat", worktree, "origin/main");
+  mkdirSync(join(worktree, "src"));
+  writeFileSync(join(worktree, "src", "a.ts"), "export const a = 1;");
+  git(worktree, "add", "src/a.ts");
+  git(worktree, "commit", "-m", "add ts");
+
+  // Both trees look installed; only the main checkout is "broken".
+  mkdirSync(join(main, "node_modules"));
+  mkdirSync(join(worktree, "node_modules"));
+
+  const bin = join(root, "bin");
+  mkdirSync(bin);
+  const cwdLog = join(root, "pnpm-cwd.log");
+  const fakePnpm = join(bin, "pnpm");
+  const brokenTree = worktreeFails ? worktree : main;
+  writeFileSync(
+    fakePnpm,
+    `#!/usr/bin/env bash\npwd -P >> "${cwdLog}"\n[ "$(pwd -P)" = "${brokenTree}" ] && exit 1\nexit 0\n`
+  );
+  chmodSync(fakePnpm, 0o755);
+
+  return { root, main, worktree, bin, cwdLog };
+}
+
+function runHook(fixture, command, { cwd = fixture.main, env = {} } = {}) {
+  const payload = JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd });
+  return spawnSync("bash", [HOOK], {
+    input: payload,
+    encoding: "utf8",
+    cwd: REPO_ROOT,
+    env: {
+      ...process.env,
+      CLAUDE_PROJECT_DIR: REPO_ROOT,
+      PATH: `${fixture.bin}:${process.env.PATH}`,
+      ...env,
+    },
+  });
+}
+
+const ranIn = (fixture) =>
+  existsSync(fixture.cwdLog) ? readFileSync(fixture.cwdLog, "utf8").trim().split("\n") : [];
+
+describe("pre-push-typecheck.sh target tree (#12008)", () => {
+  let fixture;
+
+  afterEach(() => {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+    fixture = undefined;
+  });
+
+  it("typechecks the worktree named by a leading `cd <dir> &&`", () => {
+    fixture = makeFixture();
+    const result = runHook(fixture, `cd ${fixture.worktree} && git push origin HEAD`);
+    expect(result.status).toBe(0);
+    expect(ranIn(fixture)).toEqual([fixture.worktree]);
+  });
+
+  it("typechecks the worktree named by `git -C <dir> push`", () => {
+    fixture = makeFixture();
+    const result = runHook(fixture, `git -C ${fixture.worktree} push origin HEAD`);
+    expect(result.status).toBe(0);
+    expect(ranIn(fixture)).toEqual([fixture.worktree]);
+  });
+
+  it("uses the last of several `cd` targets joined by && or ;", () => {
+    fixture = makeFixture();
+    const result = runHook(
+      fixture,
+      `cd ${fixture.main} && cd ${fixture.worktree}; git push origin HEAD`
+    );
+    expect(result.status).toBe(0);
+    expect(ranIn(fixture)).toEqual([fixture.worktree]);
+  });
+
+  it("still blocks (exit 2) on a type error in the pushed tree", () => {
+    fixture = makeFixture({ worktreeFails: true });
+    const result = runHook(fixture, `cd ${fixture.worktree} && git push origin HEAD`);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("typecheck failed");
+  });
+
+  it("falls back to payload cwd when the cd target does not exist", () => {
+    fixture = makeFixture();
+    const result = runHook(fixture, "cd /nonexistent/dir-12008 && git push origin HEAD", {
+      cwd: fixture.worktree,
+    });
+    expect(result.status).toBe(0);
+    expect(ranIn(fixture)).toEqual([fixture.worktree]);
+  });
+
+  it("keeps using payload cwd when the command names no tree", () => {
+    fixture = makeFixture();
+    const result = runHook(fixture, "git push origin HEAD", { cwd: fixture.worktree });
+    expect(result.status).toBe(0);
+    expect(ranIn(fixture)).toEqual([fixture.worktree]);
+  });
+
+  it("leaves non-push commands, --no-verify and SKIP_PUSH_TYPECHECK alone", () => {
+    fixture = makeFixture({ worktreeFails: true });
+    const wt = fixture.worktree;
+    expect(runHook(fixture, `cd ${wt} && git status`).status).toBe(0);
+    expect(runHook(fixture, `cd ${wt} && git push --no-verify`).status).toBe(0);
+    expect(
+      runHook(fixture, `cd ${wt} && git push`, { env: { SKIP_PUSH_TYPECHECK: "1" } }).status
+    ).toBe(0);
+    expect(ranIn(fixture)).toEqual([]);
+  });
+});
