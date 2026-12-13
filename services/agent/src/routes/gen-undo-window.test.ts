@@ -29,12 +29,18 @@ function source(items: object[] | Error) {
     if (items instanceof Error) throw items;
     return { total: items.length, offset: 0, items };
   });
-  return { api: { availability: { listChanges } } as never, venueId: "v1", listChanges };
+  return {
+    api: { availability: { listChanges } } as never,
+    venueId: "v1",
+    userId: "user-1",
+    listChanges,
+  };
 }
 
 const saved = { applied: true, outcome: "saved" as const };
 const change = (over: object = {}) => ({
   id: "chg_1",
+  actorId: "user-1",
   at: new Date(NOW).toISOString(),
   notifiedGuests: false,
   ...over,
@@ -102,6 +108,30 @@ describe("withUndoReport for an undoable tool", () => {
     const old = change({ at: new Date(NOW - 60 * 60 * 1000).toISOString() });
     const result = await withUndoReport("pause_tables", saved, source([old]), NOW);
     expect(result).toMatchObject({ undo: { undoable: false } });
+  });
+
+  it("is not undoable when a colleague's newer change sits inside the skew window", async () => {
+    const theirs = change({ id: "chg_theirs", actorId: "user-2" });
+    const result = await withUndoReport("pause_tables", saved, source([theirs]), NOW, NOW - 2000);
+    expect(result).toMatchObject({ undo: { undoable: false, reason: expect.any(String) } });
+    expect(JSON.stringify(result)).not.toContain("chg_theirs");
+  });
+
+  it("still offers the caller's own newest change", async () => {
+    const mine = change({ id: "chg_mine", actorId: "user-1" });
+    const result = await withUndoReport("pause_tables", saved, source([mine]), NOW, NOW - 2000);
+    expect(result).toMatchObject({ undo: { changeId: "chg_mine" } });
+  });
+
+  it("fails closed when the change carries no actorId or the caller is unknown", async () => {
+    const noActor = change({ actorId: undefined });
+    expect(await withUndoReport("pause_tables", saved, source([noActor]), NOW)).toMatchObject({
+      undo: { undoable: false },
+    });
+    const src = { ...source([change()]), userId: undefined };
+    expect(await withUndoReport("pause_tables", saved, src, NOW)).toMatchObject({
+      undo: { undoable: false },
+    });
   });
 
   it("is not undoable when the history lookup fails, and the save result stands", async () => {

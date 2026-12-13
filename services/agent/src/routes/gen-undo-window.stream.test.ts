@@ -33,7 +33,7 @@ function gated(toolName: string, execute: () => Promise<object>, listChanges = v
     async () => undefined,
     { actionId: "call-1", toolName, toolInput: {} },
     undefined,
-    { api, venueId: "v1" }
+    { api, venueId: "v1", userId: "user-1" }
   );
   return { run: () => wrapped[toolName]!.execute!({} as never, toolCtx as never) };
 }
@@ -60,7 +60,7 @@ describe("the confirmed write gate adds the undo report", () => {
   it("an undoable tool's saved result carries changeId and expiresAt", async () => {
     const at = new Date().toISOString();
     const listChanges = vi.fn().mockResolvedValue({
-      items: [{ id: "chg_9", at, notifiedGuests: false }],
+      items: [{ id: "chg_9", actorId: "user-1", at, notifiedGuests: false }],
     });
     const { run } = gated("pause_tables", async () => ({ outcome: "saved" }), listChanges);
 

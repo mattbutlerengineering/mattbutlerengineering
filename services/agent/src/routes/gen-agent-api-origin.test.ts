@@ -23,17 +23,22 @@ describe("createAgentApiClient", () => {
     const realFetch = globalThis.fetch;
     globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
       calls.push({ url: String(url), headers: new Headers(init?.headers) });
-      return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify({ data: { total: 0, offset: 0, items: [] } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
     }) as typeof fetch;
     try {
       const api = createAgentApiClient("tok_staff");
-      await api.availability
-        .listChanges({ query: { venueId: "v1", limit: 1 } } as never)
-        .catch(() => undefined);
+      // A real call: an error here fails the test rather than being swallowed.
+      await expect(api.availability.listChanges("v1", { limit: 1 })).resolves.toMatchObject({
+        total: 0,
+      });
     } finally {
       globalThis.fetch = realFetch;
     }
-    expect(calls.length).toBeGreaterThan(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toContain("/api/v1/");
     expect(calls[0]?.headers.get("x-acted-via")).toBe("agent");
     expect(calls[0]?.headers.get("authorization")).toBe("Bearer tok_staff");
   });

@@ -35,6 +35,14 @@ const GUEST_FACING_TOOLS: ReadonlySet<string> = new Set(["send_win_back", "notif
 /** Allowed clock difference between this service and the reservations API. */
 const CLOCK_SKEW_MS = 5000;
 
+/** What the undo offer needs: the caller's api-client, venue and staff user id. */
+export interface UndoSource {
+  readonly api: ApiClient;
+  readonly venueId: string | undefined;
+  /** The signed-in staff user making the write; an offer is made only for their own change. */
+  readonly userId: string | undefined;
+}
+
 export type UndoReport =
   | { readonly changeId: string; readonly expiresAt: string }
   | { readonly undoable: false; readonly reason: string };
@@ -49,7 +57,7 @@ const notUndoable = (reason: string): UndoReport => ({ undoable: false, reason }
 
 async function reportFor(
   toolName: string,
-  source: { api: ApiClient; venueId: string | undefined },
+  source: UndoSource,
   now: number,
   since: number
 ): Promise<UndoReport> {
@@ -68,6 +76,9 @@ async function reportFor(
     ) {
       return notUndoable(NO_CHANGE_REASON);
     }
+    // The newest change must be this user's own, or a colleague's change could be offered
+    // for undo when this write recorded nothing. A missing actor fails closed.
+    if (!source.userId || newest.actorId !== source.userId) return notUndoable(NO_CHANGE_REASON);
     if (newest.notifiedGuests) return notUndoable(GUESTS_TOLD_REASON);
     return {
       changeId: newest.id,
@@ -86,7 +97,7 @@ async function reportFor(
 export async function withUndoReport<T>(
   toolName: string,
   result: T,
-  source: { api: ApiClient; venueId: string | undefined },
+  source: UndoSource,
   now: number = Date.now(),
   since: number = 0
 ): Promise<T | (T & { undo: UndoReport })> {

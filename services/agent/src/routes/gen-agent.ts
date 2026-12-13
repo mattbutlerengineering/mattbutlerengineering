@@ -193,6 +193,7 @@ export const genAgentRoutes = createGenRoute({
           JSON.stringify([request.user?.id, parsed.venueId, confirmed.toolName, confirmed.actionId])
         ),
       venueId: parsed.venueId,
+      userId: request.user?.id,
       timeZone: parsed.timeZone,
       locale: parsed.locale,
       floorPlanId: parsed.focus?.kind === "floorPlan" ? parsed.focus.id : undefined,
