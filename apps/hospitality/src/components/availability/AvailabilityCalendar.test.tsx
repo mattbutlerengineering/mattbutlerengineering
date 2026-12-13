@@ -208,6 +208,18 @@ describe("AvailabilityCalendar", () => {
     expect(screen.getAllByRole("gridcell")).toHaveLength(7);
   });
 
+  it("announces a loading grid once: one status region around every day cell", () => {
+    renderCalendar({ days: undefined, isLoading: true });
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(within(status).getAllByRole("gridcell")).toHaveLength(7);
+  });
+
+  it("has no loading status region once the days are read", () => {
+    renderCalendar();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("shows no skeleton once the read has failed: nothing is coming (#7979)", () => {
     const { container } = renderCalendar({ days: undefined, loadFailed: true });
     expect(container.querySelector('[class*="skeleton" i]')).toBeNull();
