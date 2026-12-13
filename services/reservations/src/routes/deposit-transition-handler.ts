@@ -53,6 +53,11 @@ export function depositTransitionHandler(
         return { data: depositToWire(await transition(request.params.id)) };
       } catch (err) {
         if (err instanceof DepositTransitionError) {
+          // A repeat refund is a conflict with the deposit's current state, not
+          // an unprocessable request: it made no second Stripe call (#11899).
+          if (err.from === "refunded" && err.to === "refunded") {
+            return reply.code(409).send(createProblemDetails(409, "Conflict", err.message));
+          }
           return reply
             .code(422)
             .send(createProblemDetails(422, "Unprocessable Entity", err.message));
