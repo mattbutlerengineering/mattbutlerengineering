@@ -6,6 +6,8 @@
 >
 > **Path-scoped siblings** (load when a matching file is read): `gotchas-{pulumi,dependencies,releases,fastify,prisma,auth0-e2e,worker-shell,hooks,ci-authoring,ci-merge,cloud-sessions,deploy,typecheck-build,metrics,ui}.md`. Each section below names its sibling; headings are kept so `gotchas.md#<section>` links and `§` citations still resolve.
 >
+> **Lifecycle (add, pin, prove stale, remove):** [docs/gotchas-lifecycle.md](../../docs/gotchas-lifecycle.md); `node scripts/check-gotcha-staleness.mjs` lists candidates, report only.
+>
 > **Adding entries:** after an autonomous loop, run `/idea-to-prod:knowledge-base`'s harvest (`kb.py harvest <main checkout root> --days N`; a worktree path finds no transcripts) to propose bullets for human review.
 
 ## Pre-commit / lint
