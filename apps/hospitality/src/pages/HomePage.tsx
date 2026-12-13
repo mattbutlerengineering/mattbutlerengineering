@@ -4,7 +4,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useAuth } from "@mbe/auth/react";
-import { Button, NeonSign, Skeleton } from "@mattbutlerengineering/rialto";
+import { Button, NeonSign, Skeleton, SkeletonGroup } from "@mattbutlerengineering/rialto";
 import { PageHeader } from "../components/PageHeader";
 import { ErrorRetryBanner } from "../components/ErrorRetryBanner";
 import { describeApiError } from "../lib/describe-api-error.js";
@@ -65,11 +65,11 @@ function describeWinBackFailure(error: unknown, t: TFunction): { title: string; 
 
 function StatsLoading() {
   return (
-    <div className={styles.skeletonStats}>
+    <SkeletonGroup className={styles.skeletonStats}>
       {Array.from({ length: 4 }, (_, i) => (
         <Skeleton key={i} className={styles.skeletonStat} />
       ))}
-    </div>
+    </SkeletonGroup>
   );
 }
 
