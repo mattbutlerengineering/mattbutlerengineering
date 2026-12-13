@@ -185,6 +185,9 @@ const ManageReservationPage = lazy(() =>
     default: m.ManageReservationPage,
   }))
 );
+const ProposalPage = lazy(() =>
+  import("./pages/ProposalPage.js").then((m) => ({ default: m.ProposalPage }))
+);
 const InvitePage = lazy(() =>
   import("./pages/InvitePage.js").then((m) => ({ default: m.InvitePage }))
 );
@@ -285,6 +288,16 @@ const router = createBrowserRouter(
         <GuestSurface>
           <Suspense fallback={<LoadingPage />}>
             <InvitePage />
+          </Suspense>
+        </GuestSurface>
+      ),
+    },
+    {
+      path: "p/:token",
+      element: (
+        <GuestSurface>
+          <Suspense fallback={<LoadingPage />}>
+            <ProposalPage />
           </Suspense>
         </GuestSurface>
       ),

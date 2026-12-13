@@ -1,0 +1,43 @@
+.page {
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  padding: var(--rialto-space-lg);
+  background: var(--rialto-surface);
+}
+
+.column {
+  width: 100%;
+  max-width: 40rem;
+}
+
+.cardInset {
+  padding: var(--rialto-space-lg);
+}
+
+/* The canvas keeps its drawn size; at 375px it scrolls inside its own box. */
+.canvas {
+  max-inline-size: 100%;
+  overflow: auto;
+}
+
+.terms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rialto-space-sm);
+  margin: 0;
+}
+
+.termRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--rialto-space-md);
+}
+
+.termRow dd {
+  margin: 0;
+}
+
+.termValue {
+  text-align: end;
+}
