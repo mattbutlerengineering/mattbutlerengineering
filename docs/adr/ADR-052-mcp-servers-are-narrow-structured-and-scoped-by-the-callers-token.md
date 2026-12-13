@@ -9,7 +9,7 @@ date: 2026-12-12
 
 The Owner asked on 2026-12-12 for one place that records MCP best practice (context, data fetching, RAG against alternatives, authentication, authorization, evals) and for every future MCP server to meet it. This ADR covers our own server (`services/agent/src/routes/mcp.ts`, #9666) and the client servers in `.mcp.json`.
 
-**Spec target.** This ADR enforces revision **2025-11-25**, the newest one that `@modelcontextprotocol/sdk` 1.32.2 speaks. Revision 2026-07-28 is current but breaking (see "On SDK v2" below). Moving to it is #11865.
+**Spec target.** This ADR enforces revision **2026-07-28**, served by `@modelcontextprotocol/server` 2.5.0 (#11865), and still serves 2025-11-25 clients through the SDK's stateless legacy fallback (see "On SDK v2" below).
 
 **Sources and confidence.** A deep-research run on 2026-12-12 (15 findings, each confirmed 3 to 0 by independent checks) verified the rules marked **verified**. They come from the [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools.md), the [security best practices](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices), the [annotations post](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/), the [TypeScript SDK v2 docs](https://ts.sdk.modelcontextprotocol.io/v2/api/@modelcontextprotocol/server/server/middleware/originValidation.html), Anthropic's [writing tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents) and the [Claude Code MCP docs](https://code.claude.com/docs/en/mcp). Rules marked **guidance** come from an earlier, unverified pass over Anthropic's `code-execution-with-mcp` post, the `mcp-builder` skill and the OWASP MCP Security Cheat Sheet. The verified run found no surviving evidence for description writing, tool poisoning, rug pulls, SSRF, code execution with MCP, RAG against typed tools, or evals. Treat **guidance** rules as our judgment, not spec. Each rule says where it comes from and how it is enforced.
 
@@ -69,13 +69,13 @@ Retrieved text is untrusted data and goes through `mcpResult` (R1). This part is
 
 ### Transport
 
-| #   | Rule                                                                                                                                                                                                                             | Source                                                           | Enforcement                |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------- |
-| X1  | One endpoint accepts POST. A server with no session state answers GET and DELETE with 405.                                                                                                                                       | spec (MUST)                                                      | Enforced: conformance test |
-| X2  | A request carrying an `Origin` that is not in `allowedOrigins` gets 403 before any token check, including the opaque `Origin: null`. No `Origin` passes, because non-browser clients do not send one. The default list is empty. | spec (MUST), SDK v2 docs (**verified**)                          | Enforced: conformance test |
-| X3  | The server is stateless: a new server and transport per request, no session ids. Cross-call state, if ever needed, uses random handles bound to the verified user (see Z4).                                                      | spec 2025-11-25 allows it, 2026-07-28 requires it (**verified**) | Review. No test pins it    |
-| X4  | The deprecated HTTP+SSE transport is not adopted.                                                                                                                                                                                | spec                                                             | Review                     |
-| X5  | A local server uses stdio and reads credentials from the environment.                                                                                                                                                            | spec                                                             | Review                     |
+| #   | Rule                                                                                                                                                                                                                                       | Source                                                           | Enforcement                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- | -------------------------- |
+| X1  | One endpoint accepts POST. A server with no session state answers GET and DELETE with 405.                                                                                                                                                 | spec (MUST)                                                      | Enforced: conformance test |
+| X2  | A request carrying an `Origin` whose hostname is not in `allowedOrigins` gets 403 before any token check, including the opaque `Origin: null`. No `Origin` passes, because non-browser clients do not send one. The default list is empty. | spec (MUST), SDK v2 docs (**verified**)                          | Enforced: conformance test |
+| X3  | The server is stateless: a new server and transport per request, no session ids. Cross-call state, if ever needed, uses random handles bound to the verified user (see Z4).                                                                | spec 2025-11-25 allows it, 2026-07-28 requires it (**verified**) | Review. No test pins it    |
+| X4  | The deprecated HTTP+SSE transport is not adopted.                                                                                                                                                                                          | spec                                                             | Review                     |
+| X5  | A local server uses stdio and reads credentials from the environment.                                                                                                                                                                      | spec                                                             | Review                     |
 
 `allowedOrigins` stays empty today, so a browser-based client such as MCP Inspector in a browser is refused. That is intended. Add an origin to the option only with a PR that names the client.
 
@@ -168,15 +168,16 @@ Guidance, not verified spec (the research run found no surviving evidence on the
 
 ### On SDK v2 (revision 2026-07-28)
 
-Not enforced until #11865. Verified in the 2026-07-28 changelog, tools page and security best practices.
+The server runs `@modelcontextprotocol/server` 2.5.0 behind `createMcpHandler` and `@modelcontextprotocol/node` (#11865). Verified in the 2026-07-28 changelog, tools page and security best practices. Items marked "not used" are available but no tool needs them.
 
-- No protocol sessions, no `Mcp-Session-Id`, no `initialize` handshake. Every request carries its protocol version and client capabilities in `_meta`, and `server/discover` handles negotiation. A version mismatch returns `UnsupportedProtocolVersionError`.
+- Applied: no protocol sessions, no `Mcp-Session-Id`, no `initialize` handshake on the 2026-07-28 path. Every request carries its protocol version and client capabilities in `_meta`, and `server/discover` handles negotiation. A version mismatch returns `UnsupportedProtocolVersionError`. Pinned by `mcp-modern.test.ts`.
+- Applied: `inputSchema` is emitted as JSON Schema 2020-12 (`$schema` changed in the snapshot). Our tool schemas use no new keyword (not used).
 - `structuredContent` may be any JSON value. If a tool declares `outputSchema`, conforming `structuredContent` is required, and the serialized JSON should also be in a text block.
 - `inputSchema` allows any JSON Schema 2020-12 keyword. Declare properties at the root when using `oneOf` or `anyOf`.
 - `x-mcp-header` on a property mirrors its value into an HTTP header. Do not use it for sensitive values.
-- The SDK ships `validateOriginHeader` and `originValidationResponse`. Use them in place of our hand-rolled check.
+- Applied: X2 uses the SDK's `validateOriginHeader`. It matches the origin's hostname only (no scheme, no port), so `allowedOrigins` now lists hostnames.
 - Dynamic Client Registration is deprecated in favour of Client ID Metadata Documents, kept for at least 12 months from 2026-07-28.
-- Servers on 2025-11-25 may still need to serve older clients for a while.
+- Applied: 2025-11-25 clients are still served by the SDK's stateless legacy fallback (`legacy: 'stateless'`, the default), through the same server factory. Pinned by `mcp.test.ts`, which connects with the 1.x client.
 
 ## Consequences
 
