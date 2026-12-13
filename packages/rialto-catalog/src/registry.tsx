@@ -677,9 +677,9 @@ export const { registry, handlers, executeAction } = defineRegistry(catalog, {
         </Badge>
       ),
 
-      SourceChip: ({ props }: { props: ComponentProps<typeof SourceChip> }) => (
+      SourceChip: typed<ComponentProps<typeof SourceChip>>(({ props }) => (
         <SourceChip n={props.n} label={props.label} href={props.href} />
-      ),
+      )),
 
       Avatar: ({ props }: any) => (
         <Avatar
