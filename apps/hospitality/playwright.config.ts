@@ -53,6 +53,7 @@ export default defineConfig({
     "**/journeys/**",
     "**/workflow-coverage.test.ts",
     "**/ui-quality-invite-mock.test.ts",
+    "**/ui-quality-proposal-mock.test.ts",
     "**/launch-demo/*.test.ts",
     "**/visual.spec.ts",
   ],
