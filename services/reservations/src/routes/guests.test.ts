@@ -452,6 +452,25 @@ describe("Guest Routes", () => {
       const body = JSON.parse(response.body);
       expect(body.detail).toContain("already exists");
     });
+
+    it("returns 400 without email or phone", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(guestService.create).mockClear();
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/guests",
+        headers: { "x-auth-bypass": "true" },
+        payload: { venueId: "venue-123", name: "John Doe" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(JSON.parse(response.body).detail).toContain("email or phone");
+      expect(guestService.create).not.toHaveBeenCalled();
+    });
   });
 
   describe("POST /v1/guests/find-or-create", () => {

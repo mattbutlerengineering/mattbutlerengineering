@@ -174,6 +174,11 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
     },
     preHandler: requireAuth,
     handler: venueScoped({ venue: "body" }, async (request, reply) => {
+      if (!hasGuestContact(request.body)) {
+        return reply
+          .code(400)
+          .send(createProblemDetails(400, "Bad Request", GUEST_CONTACT_REQUIRED_MESSAGE));
+      }
       try {
         const guest = await guestService.create(request.body);
         return reply.code(201).send({ data: guest });

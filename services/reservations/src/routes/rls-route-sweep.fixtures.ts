@@ -471,7 +471,11 @@ async function createDisposableGuest(ctx: SweepContext, venueId: string): Promis
   const res = await asAdmin(ctx, {
     method: "POST",
     url: "/api/v1/guests",
-    payload: { venueId, name: `RLS Sweep Item-2 Guest ${randomUUID()}` },
+    payload: {
+      venueId,
+      name: `RLS Sweep Item-2 Guest ${randomUUID()}`,
+      email: `item2-${randomUUID()}@example.invalid`,
+    },
   });
   return extractId(res);
 }
@@ -1991,6 +1995,7 @@ const guestFixtures: Record<string, RouteFixture> = {
   "POST /api/v1/guests": okCreateByBody("/api/v1/guests", (venueId) => ({
     venueId,
     name: `RLS Sweep Guest ${randomUUID()}`,
+    email: `${randomUUID()}@example.com`,
   })),
   "POST /api/v1/guests/find-or-create": okCreateByBody(
     "/api/v1/guests/find-or-create",
