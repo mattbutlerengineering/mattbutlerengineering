@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { actedViaFrom, type ActedVia } from "../services/reservation-events.js";
 
-export const ACTED_VIA_HEADER = "x-acted-via";
+const ACTED_VIA_HEADER = "x-acted-via";
 
 declare module "fastify" {
   interface FastifyRequest {
