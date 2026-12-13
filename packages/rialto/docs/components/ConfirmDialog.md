@@ -34,3 +34,5 @@ Hospitality has 13 files using it; keep it the only confirmation component. Use 
 ## Gaps
 
 None found.
+
+Decision: [ADR-057](../../../../docs/adr/ADR-057-loading-success-and-failure-have-one-pattern-each.md) sets how loading, success and failure show.
