@@ -11,18 +11,6 @@ import { describe, expect, it } from "vitest";
 const BARE_SKELETON_BASELINE: Record<string, number> = {
   "components/availability/AvailabilityAgenda.tsx": 1,
   "components/availability/AvailabilityCalendar.tsx": 1,
-  "components/timeline/TimelineSkeleton.tsx": 2,
-  "pages/AvailabilityClosuresPage.tsx": 1,
-  "pages/AvailabilityExplainPage.tsx": 1,
-  "pages/AvailabilityHoursPage.tsx": 1,
-  "pages/AvailabilityHubPage.tsx": 1,
-  "pages/AvailabilitySeasonalComparePage.tsx": 1,
-  "pages/AvailabilitySeasonalEditorPage.tsx": 1,
-  "pages/AvailabilitySeasonalListPage.tsx": 1,
-  "pages/AvailabilitySpecialDatesPage.tsx": 1,
-  "pages/AvailabilityWalkPage.tsx": 1,
-  "pages/FloorPlanEditorPage.tsx": 2,
-  "pages/ReservationsPage.tsx": 1,
 };
 
 // Rule 2: a save, create or send is confirmed by a Toast, not an inline success
