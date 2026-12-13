@@ -213,3 +213,46 @@ describe("labels table covers the protocol's labels (#10816)", () => {
     expect(reference).toMatch(new RegExp(`^\\| \`${label}\`\\s+\\|`, "m"));
   });
 });
+
+describe("fix protocol closes the class of defect", () => {
+  const protocol = read(PROTOCOL);
+
+  it("asks every fix for a prevention mechanism with a named menu", () => {
+    const sec = /## 4b\. Close the class([\s\S]*?)\n## 5\./.exec(protocol);
+    expect(sec).not.toBeNull();
+    for (const kind of [
+      "ESLint rule",
+      "prohibited_patterns",
+      ".dependency-cruiser.cjs",
+      "docs/adr/",
+      "gotchas",
+    ]) {
+      expect(sec[1]).toContain(kind);
+    }
+  });
+
+  it("makes the mechanism prove it fails on the original defect", () => {
+    expect(protocol).toMatch(/Revert your fix locally and\s+confirm the new rule or test goes red/);
+  });
+
+  it("reports the mechanism in section 5", () => {
+    expect(/## 5\. Report([\s\S]*)$/.exec(protocol)[1]).toMatch(
+      /names the mechanism added under section 4b/
+    );
+  });
+});
+
+describe("routine prompts apply the prevention step", () => {
+  it("mbe-auditor carries unused lens budget forward and adds a mechanism commit", () => {
+    const prompt = promptOf("mbe-auditor");
+    expect(prompt).toMatch(/carry the unused budget to the next lens/);
+    expect(prompt).toMatch(/section 4b/);
+  });
+
+  it("mbe-hourly-fix falls back to the mechanism backlog and respects guardrail paths", () => {
+    const prompt = promptOf("mbe-hourly-fix");
+    expect(prompt).toMatch(/mechanism backlog/);
+    expect(prompt).toMatch(/section 4b/);
+    expect(prompt).toMatch(/cannot touch guardrail paths/);
+  });
+});
