@@ -482,6 +482,10 @@
       "types": "./dist/lib/components/Tree/index.d.ts",
       "import": "./dist/lib/components/Tree/index.js"
     },
+    "./UndoToast": {
+      "types": "./dist/lib/components/UndoToast/index.d.ts",
+      "import": "./dist/lib/components/UndoToast/index.js"
+    },
     "./VisuallyHidden": {
       "types": "./dist/lib/components/VisuallyHidden/index.d.ts",
       "import": "./dist/lib/components/VisuallyHidden/index.js"

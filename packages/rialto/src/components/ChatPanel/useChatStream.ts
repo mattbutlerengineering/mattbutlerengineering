@@ -622,7 +622,12 @@ export function useChatStream({
             settled = true;
             const action = { ...confirmed, fields: confirmed.fields };
             savedAfterRef.current = new Set([...savedAfterRef.current, after]);
-            setSaved((prev) => [...prev, { action, after }]);
+            const undoableUntil =
+              typeof line.undoableUntil === "string" ? line.undoableUntil : undefined;
+            setSaved((prev) => [
+              ...prev,
+              { action, after, ...(undoableUntil ? { undoableUntil } : {}) },
+            ]);
             setEntries((prev) => removePending(prev, actionId));
           }
           return false;

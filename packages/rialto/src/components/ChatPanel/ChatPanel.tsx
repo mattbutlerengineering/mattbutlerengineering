@@ -14,6 +14,7 @@ import {
 import { MessageMarkdown } from "./MessageMarkdown.js";
 import { ProposalCard } from "./ProposalCard.js";
 import { ResourceCard } from "./ResourceCard.js";
+import { UndoToast } from "../UndoToast/UndoToast.js";
 import { ContextChip } from "../ContextChip/ContextChip.js";
 import { ReplyFeedback } from "./ReplyFeedback.js";
 import { useReplyFeedback } from "./useReplyFeedback.js";
@@ -184,6 +185,12 @@ export interface ChatPanelProps {
    * on. Left out once staff remove the chip, so the venue in `requestContext` is still sent.
    */
   screenContext?: Readonly<Record<string, unknown>>;
+  /**
+   * Reverses a saved write by its action id. Rialto cannot undo anything itself: Undo shows
+   * only when this is given and the save report says the write is undoable (`undoableUntil`).
+   * Reject to say it failed.
+   */
+  onUndo?: (actionId: string) => Promise<void>;
   /** Called when staff stop sharing the screen with the agent. */
   onContextRemove?: () => void;
 }
@@ -209,6 +216,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     contextLabel,
     screenContext,
     onContextRemove,
+    onUndo,
   },
   ref
 ) {
@@ -258,6 +266,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     Readonly<Record<string, Readonly<Record<string, unknown>>>>
   >({});
   const feedback = useReplyFeedback(onFeedback);
+  // A finished undo toast leaves the log; the saved card it follows stays.
+  const [dismissedUndo, setDismissedUndo] = useState<ReadonlySet<string>>(new Set());
   const messagesRef = useRef<HTMLDivElement>(null);
   const savingId = useId();
   const elsewhereId = useId();
@@ -450,7 +460,7 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             ))}
             {saved
               .filter(({ after }) => after === i + 1)
-              .map(({ action }) => (
+              .map(({ action, undoableUntil }) => (
                 <div key={action.actionId} className={styles.card}>
                   <ResourceCard
                     headingLevel={cardHeadingLevel}
@@ -458,6 +468,16 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
                     fields={action.fields}
                     icon={resourceIcon?.(action)}
                   />
+                  {onUndo && undoableUntil && !dismissedUndo.has(action.actionId) && (
+                    <UndoToast
+                      what={describeAction(action).title}
+                      undoableUntil={undoableUntil}
+                      onUndo={() => onUndo(action.actionId)}
+                      onDismiss={() =>
+                        setDismissedUndo((current) => new Set(current).add(action.actionId))
+                      }
+                    />
+                  )}
                 </div>
               ))}
             {/* The reply still being written is not rated yet. */}

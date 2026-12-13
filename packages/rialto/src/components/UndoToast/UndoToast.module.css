@@ -1,0 +1,86 @@
+.toast {
+  composes: glass from "../../styles/surfaces.module.css";
+
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--rialto-radius-soft);
+  border-inline-start: 3px solid var(--rialto-accent);
+  padding: var(--rialto-space-sm) var(--rialto-space-md);
+}
+
+:global([data-theme="dark"]) .toast.toast {
+  background-color: var(--rialto-surface-elevated);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  color: var(--rialto-text-primary);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rialto-space-sm);
+  margin-block-start: var(--rialto-space-2xs);
+}
+
+.status {
+  margin: 0;
+  min-inline-size: 0;
+  font-size: var(--rialto-text-xs);
+  color: var(--rialto-text-secondary);
+  line-height: var(--rialto-leading-relaxed);
+}
+
+.undo {
+  composes: focusRing from "../../styles/surfaces.module.css";
+
+  flex-shrink: 0;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding: 0 var(--rialto-space-sm);
+  border: none;
+  border-radius: var(--rialto-radius-sharp);
+  background: none;
+  font: inherit;
+  font-size: var(--rialto-text-sm);
+  font-weight: var(--rialto-weight-medium);
+  color: var(--rialto-text-primary);
+  text-decoration: underline;
+  cursor: pointer;
+  transition: background var(--rialto-duration-fast) var(--rialto-ease-precision);
+}
+
+.undo:hover {
+  background: var(--rialto-surface-recessed);
+}
+
+.undo[aria-disabled="true"] {
+  color: var(--rialto-text-secondary);
+  text-decoration: none;
+  cursor: default;
+}
+
+.undo[aria-disabled="true"]:hover {
+  background: none;
+}
+
+/* The bar follows the real deadline. The words above it are what states the window. */
+.countdown {
+  position: absolute;
+  bottom: 0;
+  inset-inline-start: 0;
+  inline-size: 100%;
+  block-size: 2px;
+  background: var(--rialto-accent);
+  transform-origin: left;
+}
+
+[dir="rtl"] .countdown {
+  transform-origin: right;
+}

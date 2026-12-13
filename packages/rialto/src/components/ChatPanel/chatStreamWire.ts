@@ -47,6 +47,8 @@ export interface NDJSONLine {
   wontResend?: boolean;
   /** The call was held for confirmation: nothing ran. */
   pending?: boolean;
+  /** On a save report: ISO time until which the server can undo the write. Absent: it cannot. */
+  undoableUntil?: string;
 }
 
 /** Wire data is untyped: a card field must carry the keys ResourceCard reads. */

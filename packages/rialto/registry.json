@@ -1220,6 +1220,12 @@
           "description": "What the agent is told about that screen, merged into each request body while the chip is\non. Left out once staff remove the chip, so the venue in `requestContext` is still sent."
         },
         {
+          "name": "onUndo",
+          "type": "((actionId: string) => Promise<void>) | undefined",
+          "required": false,
+          "description": "Reverses a saved write by its action id. Rialto cannot undo anything itself: Undo shows\nonly when this is given and the save report says the write is undoable (`undoableUntil`).\nReject to say it failed."
+        },
+        {
           "name": "onContextRemove",
           "type": "(() => void) | undefined",
           "required": false,
@@ -8008,6 +8014,57 @@
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
+    },
+    {
+      "name": "UndoToast",
+      "description": "\"Agent saved X\" with an Undo button and a stated window (\"Undo until 3:42 PM\").\nRialto cannot undo anything: Undo shows only when the host gives `onUndo` and a\n`undoableUntil` still in the future. Without both it is a plain notice with no\nbutton and no promise of one.\n\nHosts place it inside a live region (ChatPanel's log) so its text is announced once;\nit adds none of its own and shows the window as a clock time, which never ticks.\nThe window itself follows the clock and does not pause; only dismissal pauses, on\nhover and while focus is inside.\n\nNot for: a notice the host raises from anywhere (use ToastProvider); that Toast has\nno Undo window and cannot hold itself open while it is focused.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "what",
+          "type": "string",
+          "required": true,
+          "description": "What was saved, in staff words (\"Table 4\"); shown as \"Agent saved Table 4\"."
+        },
+        {
+          "name": "undoableUntil",
+          "type": "string | undefined",
+          "required": false,
+          "description": "ISO time after which Undo no longer works. Read once, when the toast mounts."
+        },
+        {
+          "name": "onUndo",
+          "type": "(() => Promise<void>) | undefined",
+          "required": false,
+          "description": "Reverses the save. Reject to say it failed; Undo then stays on offer inside the window."
+        },
+        {
+          "name": "onDismiss",
+          "type": "(() => void) | undefined",
+          "required": false,
+          "description": "Called once the toast has done its job and nobody is hovering or focused on it."
+        },
+        {
+          "name": "duration",
+          "type": "number | undefined",
+          "required": false,
+          "description": "Milliseconds a finished toast stays before `onDismiss`. Default 6000.",
+          "default": "DEFAULT_LINGER_MS"
+        },
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter / Space",
+          "action": "Undoes the save"
+        }
+      ],
+      "focus": "While focus is inside, the toast is never dismissed"
     },
     {
       "name": "UseChatStreamReturn",

@@ -89,6 +89,7 @@ export * from "./Text";
 export * from "./ChatPanel";
 export * from "./AgentLabel";
 export * from "./ContextChip";
+export * from "./UndoToast";
 
 // ── Media ──────────────────────────────────────
 export * from "./FileUpload";

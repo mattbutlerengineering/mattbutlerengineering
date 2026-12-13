@@ -42,5 +42,6 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [DatePicker](DatePicker.md)             | Pick one date                      |
 | [AgentLabel](AgentLabel.md)             | Mark agent-written work            |
 | [ContextChip](ContextChip.md)           | Show what the agent can see        |
+| [UndoToast](UndoToast.md)               | Say the agent saved, with Undo     |
 
 Every other component is listed in `guidance-baseline.json` and still needs a page, in batches by docs category (form-fields, feedback, layout, data-display, navigation, overlays). Tracking issue: #11925.
