@@ -2,7 +2,7 @@
 
 **[Live Showcase](https://mattbutlerengineering.github.io/rialto/)** — Interactive demos of every component.
 
-This documentation helps you choose the right component and use it correctly.
+This documentation helps you choose the right component and use it correctly. Per-component usage, accessibility and consistency guidance: [components/](./components/index.md).
 
 ## Component Categories
 

@@ -145,6 +145,8 @@ Before writing any UI text (labels, buttons, errors, empty states), read the [co
 
 Before composing components into a screen (forms, confirmations, data tables, feedback), follow the [design patterns](./docs/patterns/index.md) and its [best practices](./docs/patterns/best-practices.md); a new pattern copies `docs/patterns/TEMPLATE.md`, and `scripts/patterns-structure.test.ts` checks its sections.
 
+Before using or changing a component, read its [component guidance](./docs/components/index.md) (when to use, accessibility owed, consistency, gaps). A new component copies `docs/components/TEMPLATE.md`; `scripts/component-guidance.test.ts` fails a component with no page unless it is in the shrinking `guidance-baseline.json`.
+
 Before writing any page UI, read `.claude/rules/ui-quality.md` — the tells the daily ui-quality loop files, each answered by a token rule above.
 
 ## Commands
