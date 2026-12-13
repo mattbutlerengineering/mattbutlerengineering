@@ -398,6 +398,11 @@ export const catalogMeta: Record<string, CatalogMeta> = {
       "Draggable single-value range control. Use to pick a number within a known range where precision matters less than feel, such as volume, brightness, or a budget. Provide a label, min, max, and defaultValue; set showValue to display the current number.",
     charLimits: { label: 40, disabledReason: 120 },
   },
+  SourceChip: {
+    name: "SourceChip",
+    description:
+      "Numbered inline citation that opens the venue record behind a claim. Give it the citation number, a label naming the record, and an optional same-origin or https href; without a safe href it is a plain chip.",
+  },
   SplitScreenExit: {
     name: "SplitScreenExit",
     description:

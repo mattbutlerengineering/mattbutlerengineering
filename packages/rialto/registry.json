@@ -1180,6 +1180,13 @@
       ]
     },
     {
+      "name": "ChatSource",
+      "description": "A venue record a reply cites, shown as a numbered `SourceChip`.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [],
+      "slots": []
+    },
+    {
       "name": "ChatStreamFn",
       "description": "Transport the host app injects: performs the request and yields each decoded\nNDJSON line. Rialto owns no HTTP client, so the app supplies one.",
       "importPath": "@mattbutlerengineering/rialto",
@@ -6222,6 +6229,43 @@
       "importPath": "@mattbutlerengineering/rialto",
       "props": [],
       "slots": []
+    },
+    {
+      "name": "SourceChip",
+      "description": "A numbered inline citation. As a link it opens the venue record behind a\nclaim, and its accessible name says which (\"Source 1: Reservation for Avery\nChen\"), not just the number.",
+      "importPath": "@mattbutlerengineering/rialto",
+      "props": [
+        {
+          "name": "n",
+          "type": "number",
+          "required": true,
+          "description": "The citation number shown on the chip (1-based)."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the record the chip points to, e.g. \"Reservation for Avery Chen\"."
+        },
+        {
+          "name": "href",
+          "type": "string | undefined",
+          "required": false,
+          "description": "The record to open: a same-origin relative path or an https URL. Anything else renders a plain, non-link chip."
+        },
+        {
+          "name": "className",
+          "type": "string | undefined",
+          "required": false
+        }
+      ],
+      "slots": [],
+      "keyboard": [
+        {
+          "press": "Enter",
+          "action": "Opens the record, when the chip is a link"
+        }
+      ]
     },
     {
       "name": "Spinner",

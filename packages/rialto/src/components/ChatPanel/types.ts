@@ -32,8 +32,19 @@ export interface ChatMessage {
   cards?: ResourceCardData[];
   /** A local outcome shown under the message (e.g. a cancelled action). */
   note?: string;
+  /** Records the reply cites. `[^1]` in `content` is the first entry, `[^2]` the second. Never sent back. */
+  sources?: ChatSource[];
   /** Server's trace id for the turn that wrote this reply. Never sent back. */
   traceId?: string;
+}
+
+/** A venue record a reply cites, shown as a numbered `SourceChip`. */
+export interface ChatSource {
+  id: string;
+  /** Names the record, e.g. "Reservation for Avery Chen". */
+  label: string;
+  /** Same-origin relative path or https URL; anything else renders a chip with no link. */
+  href?: string;
 }
 
 /** A thumbs up or down on one reply, named by the server's trace id for that turn. */
@@ -65,6 +76,8 @@ export interface FieldDescriptor {
     | "select";
   label: string;
   value?: unknown;
+  /** The value before this change. When present and different, a proposal shows before and after. */
+  previous?: unknown;
   options?: { value: string; label: string }[];
   error?: string;
 }

@@ -215,6 +215,11 @@
           "notThis": "Table: it has no sort or filter behaviour."
         },
         {
+          "need": "A numbered citation that opens the record behind a claim in a chat reply",
+          "use": ["SourceChip"],
+          "notThis": "Badge: it is a read-only label, not a link."
+        },
+        {
           "need": "A small static grid of rows and columns",
           "use": ["Table"],
           "notThis": "DataTable: it is more than the task needs."

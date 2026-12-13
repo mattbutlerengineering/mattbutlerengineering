@@ -177,6 +177,10 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/field-diff</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://mattbutlerengineering.com/rialto/components/file-upload</loc>
     <priority>0.6</priority>
   </url>
@@ -362,6 +366,10 @@
   </url>
   <url>
     <loc>https://mattbutlerengineering.com/rialto/components/slider</loc>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://mattbutlerengineering.com/rialto/components/source-chip</loc>
     <priority>0.6</priority>
   </url>
   <url>

@@ -24,6 +24,7 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [DropdownMenu](DropdownMenu.md)         | List of actions from a trigger     |
 | [Tag](Tag.md)                           | Removable or selectable label      |
 | [Badge](Badge.md)                       | Status or count label              |
+| [SourceChip](SourceChip.md)             | Cite the record behind a claim     |
 | [Wizard](Wizard.md)                     | Multi-step form                    |
 | [Toggle](Toggle.md)                     | Switch a setting on or off         |
 | [InputGroup](InputGroup.md)             | Join a field and its button        |

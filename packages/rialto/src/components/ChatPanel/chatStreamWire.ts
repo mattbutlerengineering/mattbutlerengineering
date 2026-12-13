@@ -2,6 +2,7 @@ import type {
   ChatMessage,
   ChatMessageElement,
   DomainContext,
+  ChatSource,
   FieldDescriptor,
   PendingAction,
 } from "./types.js";
@@ -23,6 +24,8 @@ export interface PermissionDenial {
 
 export interface NDJSONLine {
   fields?: FieldDescriptor[];
+  /** Records a reply cites: on a `sources` event, or riding along on a `text` line. */
+  sources?: unknown[];
   type:
     | "text"
     | "tool_status"
@@ -30,7 +33,8 @@ export interface NDJSONLine {
     | "action_request"
     | "resource_card"
     | "permission_denied"
-    | "trace";
+    | "trace"
+    | "sources";
   traceId?: string;
   cardId?: string;
   title?: string;
@@ -54,6 +58,27 @@ export function isFieldDescriptor(f: unknown): f is FieldDescriptor {
   if (typeof f !== "object" || f === null) return false;
   const { field, kind, label } = f as Record<string, unknown>;
   return typeof field === "string" && typeof kind === "string" && typeof label === "string";
+}
+
+/** Wire data is untyped: a source needs an id and a label. */
+function isChatSource(s: unknown): s is ChatSource {
+  if (typeof s !== "object" || s === null) return false;
+  const { id, label, href } = s as Record<string, unknown>;
+  return (
+    typeof id === "string" &&
+    typeof label === "string" &&
+    (href === undefined || typeof href === "string")
+  );
+}
+
+/** Adds the valid, not-yet-seen (by id) sources after those already kept. */
+export function mergeSources(kept: readonly ChatSource[], incoming: unknown[]): ChatSource[] {
+  return incoming
+    .filter(isChatSource)
+    .reduce<ChatSource[]>(
+      (all, source) => (all.some((s) => s.id === source.id) ? all : [...all, source]),
+      [...kept]
+    );
 }
 
 /** Lets a confirm watch its own reply for the outcome of the write. */

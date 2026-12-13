@@ -378,6 +378,10 @@
       "types": "./dist/lib/components/Slider/index.d.ts",
       "import": "./dist/lib/components/Slider/index.js"
     },
+    "./SourceChip": {
+      "types": "./dist/lib/components/SourceChip/index.d.ts",
+      "import": "./dist/lib/components/SourceChip/index.js"
+    },
     "./SplitFlap": {
       "types": "./dist/lib/components/SplitFlap/index.d.ts",
       "import": "./dist/lib/components/SplitFlap/index.js"
@@ -587,12 +591,12 @@
     {
       "name": "Locale es-MX (subpath)",
       "path": "dist/lib/i18n/locales/es-MX.js",
-      "limit": "2.75 kB"
+      "limit": "2.76 kB"
     },
     {
       "name": "Locale fr-CA (subpath)",
       "path": "dist/lib/i18n/locales/fr-CA.js",
-      "limit": "2.9 kB"
+      "limit": "2.92 kB"
     },
     {
       "name": "Button (subpath)",
