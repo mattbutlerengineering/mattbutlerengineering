@@ -482,6 +482,10 @@
       "types": "./dist/lib/components/WatchLoader/index.d.ts",
       "import": "./dist/lib/components/WatchLoader/index.js"
     },
+    "./Wizard": {
+      "types": "./dist/lib/components/Wizard/index.d.ts",
+      "import": "./dist/lib/components/Wizard/index.js"
+    },
     "./styles": {
       "types": "./dist/lib/styles.d.ts",
       "default": "./dist/lib/styles.css"

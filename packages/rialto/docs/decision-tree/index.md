@@ -164,18 +164,19 @@ flowchart TD
   B -- a menu of links --> J[NavigationMenu]
 ```
 
-| I need to...                          | Use                             | Not this, because...                               |
-| ------------------------------------- | ------------------------------- | -------------------------------------------------- |
-| Top-level sections of the app         | `Sidebar`                       | Tabs: tabs are for panels inside a page.           |
-| A top bar with brand and global links | `Navbar`, `GlobalNav`, `AppBar` | Sidebar: keep one primary nav.                     |
-| Switch panels within a page           | `Tabs`                          | Sidebar: it implies page-level navigation.         |
-| A multi-step flow with order          | `Steps`                         | Tabs: steps imply sequence.                        |
-| Show the path to the current page     | `Breadcrumb`                    | Sidebar: the path is not the structure.            |
-| Move through pages of results         | `Pagination`                    | Infinite scroll: it loses the user's place.        |
-| Switch the view of the same data      | `SegmentedControl`              | Tabs: the content is the same.                     |
-| A dropdown of grouped links           | `NavigationMenu`                | DropdownMenu: that menu is for actions, not links. |
-| Page title and primary action         | `PageHeader`                    | A custom heading row.                              |
-| Page footer links                     | `Footer`                        | Navbar.                                            |
+| I need to...                                                  | Use                             | Not this, because...                                         |
+| ------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------ |
+| Top-level sections of the app                                 | `Sidebar`                       | Tabs: tabs are for panels inside a page.                     |
+| A top bar with brand and global links                         | `Navbar`, `GlobalNav`, `AppBar` | Sidebar: keep one primary nav.                               |
+| Switch panels within a page                                   | `Tabs`                          | Sidebar: it implies page-level navigation.                   |
+| A multi-step flow with order                                  | `Steps`                         | Tabs: steps imply sequence.                                  |
+| A multi-step form where later steps depend on earlier answers | `Wizard`                        | Steps alone: it only draws progress and holds no form state. |
+| Show the path to the current page                             | `Breadcrumb`                    | Sidebar: the path is not the structure.                      |
+| Move through pages of results                                 | `Pagination`                    | Infinite scroll: it loses the user's place.                  |
+| Switch the view of the same data                              | `SegmentedControl`              | Tabs: the content is the same.                               |
+| A dropdown of grouped links                                   | `NavigationMenu`                | DropdownMenu: that menu is for actions, not links.           |
+| Page title and primary action                                 | `PageHeader`                    | A custom heading row.                                        |
+| Page footer links                                             | `Footer`                        | Navbar.                                                      |
 
 ## Show progress and loading
 

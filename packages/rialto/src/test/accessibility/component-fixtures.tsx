@@ -111,6 +111,7 @@ import { Stack } from "../../components/Stack/Stack";
 import { Stat } from "../../components/Stat/Stat";
 import { StatusLED } from "../../components/StatusLED/StatusLED";
 import { Steps } from "../../components/Steps/Steps";
+import { Wizard } from "../../components/Wizard/Wizard";
 import { Table } from "../../components/Table/Table";
 import { Tabs } from "../../components/Tabs/Tabs";
 import { Tag } from "../../components/Tag/Tag";
@@ -236,6 +237,7 @@ export type BarrelExportName =
   | "Stat"
   | "StatusLED"
   | "Steps"
+  | "Wizard"
   | "Table"
   | "Tabs"
   | "Tag"
@@ -901,6 +903,18 @@ export const COMPONENT_FIXTURES: Record<string, ComponentFixture> = {
 
   Steps: {
     element: <Steps currentStep={1} steps={[{ label: "Step 1" }, { label: "Step 2" }]} />,
+  },
+
+  Wizard: {
+    element: (
+      <Wizard
+        onSubmit={() => {}}
+        steps={[
+          { id: "a", title: "First", fields: ["a"], component: () => <p>First step</p> },
+          { id: "b", title: "Second", fields: ["b"], component: () => <p>Second step</p> },
+        ]}
+      />
+    ),
   },
 
   Table: {
