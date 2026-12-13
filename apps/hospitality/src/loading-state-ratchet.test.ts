@@ -8,10 +8,7 @@ import { describe, expect, it } from "vitest";
 
 // Rule 1: a loading placeholder is announced, so every <Skeleton> sits inside a
 // <SkeletonGroup> (role="status").
-const BARE_SKELETON_BASELINE: Record<string, number> = {
-  "components/availability/AvailabilityAgenda.tsx": 1,
-  "components/availability/AvailabilityCalendar.tsx": 1,
-};
+const BARE_SKELETON_BASELINE: Record<string, number> = {};
 
 // Rule 2: a save, create or send is confirmed by a Toast, not an inline success
 // Alert that stays on the page.

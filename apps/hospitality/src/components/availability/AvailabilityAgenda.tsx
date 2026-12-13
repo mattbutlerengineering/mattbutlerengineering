@@ -1,8 +1,8 @@
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Skeleton } from "@mattbutlerengineering/rialto";
 import type { AvailabilityDaySummary } from "@mbe/types";
 import { useVenueFormat } from "../../hooks/useVenueFormat.js";
+import { LoadingScope } from "./LoadingScope.js";
 import { presentDay } from "./day-summary.js";
 import type { ServiceFilter } from "./service-filter.js";
 import type { DateGestureHandlers } from "./useDateSelection.js";
@@ -58,7 +58,7 @@ export function AvailabilityAgenda(props: AvailabilityAgendaProps) {
   const { t } = useTranslation();
   const format = useVenueFormat();
 
-  return (
+  const list = (placeholder: ReactNode) => (
     <ul className={styles.agenda} aria-label={props.label}>
       {dates.map((date) => {
         const summary = byDate.get(date);
@@ -112,7 +112,7 @@ export function AvailabilityAgenda(props: AvailabilityAgendaProps) {
                 {holiday && <span className={styles.holiday}> {holiday}</span>}
               </span>{" "}
               {isLoading || !summary ? (
-                !props.loadFailed && <Skeleton variant="text" width="100%" height={16} />
+                !props.loadFailed && placeholder
               ) : (
                 <span className={styles.details} aria-hidden="true">
                   <span className={styles.label}>{view.label} </span>
@@ -135,4 +135,6 @@ export function AvailabilityAgenda(props: AvailabilityAgendaProps) {
       })}
     </ul>
   );
+
+  return <LoadingScope pending={isLoading && !props.loadFailed}>{list}</LoadingScope>;
 }
