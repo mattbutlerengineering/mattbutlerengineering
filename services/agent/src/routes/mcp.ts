@@ -10,7 +10,7 @@ import { z } from "zod";
 import { createAgentTools } from "./gen-agent-tools.js";
 import { agentApiOrigin } from "./gen-agent.js";
 import { refusalOf, type ApiClient } from "./gen-tool-support.js";
-import { mcpTokenId, startMcpCall } from "./mcp-call-log.js";
+import { mcpTokenId, startMcpCall, withoutErrorObjects } from "./mcp-call-log.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { projectMcpResult } from "./mcp-project.js";
@@ -149,7 +149,7 @@ function createMcpServer(
           return text({ error: "Couldn't reach the venue right now. Try again shortly." }, true);
         }
         try {
-          const tool = createAgentTools(log, api, { venueId, timeZone })[name];
+          const tool = createAgentTools(withoutErrorObjects(log), api, { venueId, timeZone })[name];
           const result = await (
             tool?.execute as ((i: unknown, o: unknown) => Promise<unknown>) | undefined
           )?.(input, { toolCallId: `mcp-${name}`, messages: [], context: undefined });
