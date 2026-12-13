@@ -59,7 +59,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-051](ADR-051-chat-tools-load-by-group-and-request-size-is-budgeted.md)             | Chat Tools Load by Group and Request Size Is Budgeted                                            | active                        | 2026-12-08 |
 | [ADR-052](ADR-052-mcp-servers-are-narrow-structured-and-scoped-by-the-callers-token.md) | MCP Servers Are Narrow, Structured and Scoped by the Caller's Token                              | active                        | 2026-12-12 |
 | [ADR-053](ADR-053-oauth-21-for-mcp-is-deferred-until-a-public-client-exists.md)         | OAuth 2.1 for MCP Is Designed Now, Built When a Public Client Exists                             | provisional                   | 2026-12-13 |
-| [ADR-054](ADR-054-controls-in-a-row-share-a-height-from-the-size-tokens.md)             | Controls in a Row Share a Height From the Size Tokens                                            | active                        | 2026-12-12 |
+| [ADR-054](ADR-054-controls-in-a-row-share-a-height-from-the-size-tokens.md)             | Controls in a Row Use One Size Token and Meet a Touch Floor                                      | active                        | 2026-12-12 |
 | [ADR-055](ADR-055-ui-polish-is-measured-at-four-widths-and-ratcheted.md)                | UI Polish Is Measured at Four Widths and Ratcheted                                               | active                        | 2026-12-12 |
 | [ADR-056](ADR-056-e2e-specs-follow-playwright-best-practices-enforced-by-lint.md)       | E2E Specs Follow Playwright Best Practices, Enforced by Lint                                     | active                        | 2026-12-13 |
 
