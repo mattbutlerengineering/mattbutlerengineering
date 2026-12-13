@@ -46,8 +46,15 @@ export default {
     // config resolves its `files` globs against the cwd, which silently turned
     // off every package-relative rule (e.g. `src/**`) and let `--fix` strip
     // their disable comments. ESLint 10 finds each file's nearest config itself.
-    for (const pkgFiles of groups.values()) {
-      commands.push(`eslint --fix ${quote(pkgFiles)}`);
+    //
+    // `pnpm --dir <pkgDir> exec` so ESLint's own cwd is the package, not the
+    // repo root: its suppressions feature (eslint-suppressions.json, e.g.
+    // apps/hospitality's) resolves that file relative to cwd with no override
+    // for reading, so running from root always missed it and reported every
+    // already-accepted violation as fresh on any commit touching the file.
+    for (const [pkgDir, pkgFiles] of groups.entries()) {
+      const relFiles = pkgFiles.map((f) => path.relative(pkgDir, f));
+      commands.push(`pnpm --dir ${pkgDir} exec eslint --fix ${quote(relFiles)}`);
     }
     // Every staged ts/tsx file, not just the ones `groupByPackage` matched.
     // That grouping only recognises apps/packages/services/tools, so the

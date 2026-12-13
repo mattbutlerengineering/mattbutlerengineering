@@ -35,6 +35,11 @@ vi.mock("@mattbutlerengineering/rialto", () => ({
       {children}
     </span>
   ),
+  SkeletonGroup: ({ children }: { children: React.ReactNode }) => (
+    <div role="status" data-testid="skeleton-group">
+      {children}
+    </div>
+  ),
   Skeleton: ({ variant, height, width }: { variant?: string; height?: string; width?: string }) => (
     <div data-testid="skeleton" data-variant={variant} data-height={height} data-width={width} />
   ),
@@ -68,6 +73,11 @@ describe("ReservationList", () => {
   it("should show skeleton when loading", () => {
     const { container } = render(<ReservationList reservations={[]} isLoading={true} />);
     expect(container.querySelector('[data-testid="skeleton"]')).toBeDefined();
+  });
+
+  it("announces the loading state through a SkeletonGroup", () => {
+    render(<ReservationList reservations={[]} isLoading={true} />);
+    expect(screen.getByTestId("skeleton-group")).toContainElement(screen.getByTestId("skeleton"));
   });
 
   it("should show 'No reservations today' when empty", () => {

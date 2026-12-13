@@ -868,8 +868,9 @@ test.describe("A confirmation stays with its party (#8031)", () => {
           save.release("fail");
 
           const guest = id === "res_e2e_002" ? "Bob Smith" : "Carol Davis";
+          const notifications = mockedPage.getByRole("region", { name: "Notifications" });
           await expect(
-            mockedPage.getByText(`The change to ${guest} did not go through.`)
+            notifications.getByText(`The change to ${guest} did not go through.`)
           ).toBeVisible();
         });
       }
@@ -913,8 +914,9 @@ test.describe("A seat stays with its party (#8031)", () => {
       await expect(mockedPage.locator('[role="dialog"][aria-modal="true"]')).toHaveCount(0);
 
       seat.release("fail");
+      const notifications = mockedPage.getByRole("region", { name: "Notifications" });
       await expect(
-        mockedPage.getByText(
+        notifications.getByText(
           "Seating Bob Smith did not finish. Check the reservation and the table."
         )
       ).toBeVisible();
@@ -938,8 +940,9 @@ test.describe("A seat stays with its party (#8031)", () => {
 
       seat.release("fail");
 
+      const notifications = mockedPage.getByRole("region", { name: "Notifications" });
       await expect(
-        mockedPage.getByText(
+        notifications.getByText(
           "Seating Bob Smith did not finish. Check the reservation and the table."
         )
       ).toBeVisible();
@@ -1013,7 +1016,12 @@ test.describe("A resize during a seat (#8031)", () => {
         }
         seat.release("fail");
 
-        await expect(mockedPage.getByText("Guest not seated.")).toBeVisible();
+        // The resize never changed which party is open, so the failure renders inline in
+        // whichever surface now holds Bob -- the dialog named by `surface`, or the sidebar.
+        const openSurface = surface
+          ? mockedPage.getByRole("dialog", { name: surface })
+          : mockedPage.getByTestId("reservation-detail-sidebar");
+        await expect(openSurface.getByText("Guest not seated.")).toBeVisible();
       });
     });
   }
@@ -1150,8 +1158,9 @@ test.describe("A failure after its dialog has gone, with the party open again (#
       await expect(mockedPage.getByTestId("reservation-detail-sidebar")).toContainText(guest);
       save.release("fail");
 
+      const notifications = mockedPage.getByRole("region", { name: "Notifications" });
       await expect(
-        mockedPage.getByText(`The change to ${guest} did not go through.`)
+        notifications.getByText(`The change to ${guest} did not go through.`)
       ).toBeVisible();
     });
   }
@@ -1161,6 +1170,7 @@ test.describe("A failure after its dialog has gone, with the party open again (#
 test.describe("A late seat failure's message (#8031)", () => {
   test.use({ viewport: DESKTOP });
   const SEAT_MESSAGE = "Seating Bob Smith did not finish. Check the reservation and the table.";
+  const notifications = (page: Page) => page.getByRole("region", { name: "Notifications" });
 
   test("stays long enough to read", async ({ mockedPage }) => {
     const seat = await holdRequests(mockedPage, BOB, "PATCH");
@@ -1171,9 +1181,9 @@ test.describe("A late seat failure's message (#8031)", () => {
     await block(mockedPage, "res_e2e_003").click();
     seat.release("fail");
 
-    await expect(mockedPage.getByText(SEAT_MESSAGE)).toBeVisible();
+    await expect(notifications(mockedPage).getByText(SEAT_MESSAGE)).toBeVisible();
     await mockedPage.waitForTimeout(6000);
-    await expect(mockedPage.getByText(SEAT_MESSAGE)).toBeVisible();
+    await expect(notifications(mockedPage).getByText(SEAT_MESSAGE)).toBeVisible();
   });
 
   test("does not claim nothing changed when only the table step failed", async ({ mockedPage }) => {
@@ -1185,7 +1195,7 @@ test.describe("A late seat failure's message (#8031)", () => {
     await block(mockedPage, "res_e2e_003").click();
     table.release("fail");
 
-    await expect(mockedPage.getByText(SEAT_MESSAGE)).toBeVisible();
+    await expect(notifications(mockedPage).getByText(SEAT_MESSAGE)).toBeVisible();
     await expect(mockedPage.getByText("did not go through")).toHaveCount(0);
   });
 });
