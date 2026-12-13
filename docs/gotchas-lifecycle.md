@@ -27,7 +27,7 @@ Remove in a PR of its own, listing each entry removed and the proof (candidate k
 
 ## Cadence
 
-Run `node scripts/check-gotcha-staleness.mjs` when `/claude-md-improver` runs, or before compressing for budget. It only reports and always exits 0.
+Run `pnpm check:gotcha-staleness` (a manual root script, deliberately not a CI gate) when `/claude-md-improver` runs, or before compressing for budget. It only reports and always exits 0.
 
 ## Not built yet
 
