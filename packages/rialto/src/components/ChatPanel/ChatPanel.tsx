@@ -12,6 +12,8 @@ import {
 } from "react";
 import { MessageMarkdown } from "./MessageMarkdown.js";
 import { ProposalCard } from "./ProposalCard.js";
+import { AgentActivity } from "../AgentActivity/AgentActivity.js";
+import { PlanPreview } from "../PlanPreview/PlanPreview.js";
 import { ResourceCard } from "./ResourceCard.js";
 import { ReplyFeedback } from "./ReplyFeedback.js";
 import { useReplyFeedback } from "./useReplyFeedback.js";
@@ -21,6 +23,7 @@ import type { ChatFeedback, DomainContext } from "./types.js";
 import type { ChatMessageElement, PendingAction } from "./useChatStream.js";
 import { sanitizeElementProps } from "./sanitize.js";
 import { noteText } from "./noteText.js";
+import type { ActivityStep, PlanState } from "./agentSteps.js";
 import styles from "./ChatPanel.module.css";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
@@ -114,6 +117,14 @@ function describeRawAction(action: PendingAction): ActionDescription {
       value: String(value),
     })),
   };
+}
+
+/** Where a plan stands: unset until staff proceed, then the steps the tools have finished. */
+function planProgress(plan: PlanState, activity: readonly ActivityStep[]): number | undefined {
+  if (plan.status === "proposed") return undefined;
+  if (plan.status === "done") return plan.steps.length;
+  const finished = activity.filter((step) => step.status !== "running").length;
+  return Math.min(finished, plan.steps.length - 1);
 }
 
 function describeRawTool(toolName: string): string {
@@ -210,6 +221,9 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
     saved,
     queued,
     activeTool,
+    activity,
+    plan,
+    answerPlan,
     permissionDenials,
     send,
     stop,
@@ -278,6 +292,8 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
   }, [
     messages,
     activeTool,
+    activity,
+    plan,
     pendingAction,
     proposals.length,
     saved.length,
@@ -496,10 +512,38 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
             <span className={styles.dot} aria-hidden />
           </div>
         )}
+        {/* The one live region for tool progress; AgentActivity below is the sight of it. */}
         {activeTool && (
           <div className={styles.toolStatus} role="status">
-            <span className={styles.dot} aria-hidden />
             {describeTool(activeTool)}...
+          </div>
+        )}
+        {activity.length > 0 && (
+          <AgentActivity
+            steps={activity.map(({ id, tool, status }) => ({
+              id,
+              label: sentenceCase(describeTool(tool)),
+              status,
+            }))}
+          />
+        )}
+        {plan && (
+          <div className={styles.card}>
+            <PlanPreview
+              headingLevel={cardHeadingLevel}
+              steps={plan.steps}
+              progress={planProgress(plan, activity)}
+              heldReason={isConfirmingElsewhere ? t.chatHeldElsewhere : undefined}
+              onProceed={() => {
+                followResult();
+                void answerPlan(plan.planId, "proceed");
+              }}
+              onEdit={focusComposer}
+              onCancel={() => {
+                followResult();
+                void answerPlan(plan.planId, "cancel");
+              }}
+            />
           </div>
         )}
         {permissionDenials.map((denial, i) => (
