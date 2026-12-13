@@ -10,7 +10,7 @@
   background: var(--rialto-accent-muted);
   color: var(--rialto-text-primary);
   font-family: var(--rialto-font-sans);
-  font-size: var(--rialto-text-xs);
+  font-size: var(--rialto-text-sm);
   line-height: var(--rialto-leading-tight);
 }
 

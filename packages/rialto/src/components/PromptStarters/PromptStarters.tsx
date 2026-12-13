@@ -49,11 +49,11 @@ export const PromptStarters = forwardRef<HTMLDivElement, PromptStartersProps>(
         className={cn(styles.starters, !reduced && styles.enter, className)}
         {...rest}
       >
-        {starters.map((entry) => {
+        {starters.map((entry, index) => {
           const starter: Starter = typeof entry === "string" ? { label: entry } : entry;
           return (
             <button
-              key={starter.label}
+              key={`${index}:${starter.label}`}
               type="button"
               className={styles.card}
               onClick={() => onSelect(starter.prompt ?? starter.label)}

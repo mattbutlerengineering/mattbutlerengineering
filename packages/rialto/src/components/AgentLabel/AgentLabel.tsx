@@ -36,7 +36,11 @@ export const AgentLabel = forwardRef<HTMLDivElement, AgentLabelProps>(function A
   const hasDetail = Boolean(did) || used.length > 0;
 
   if (!hasDetail) {
-    return <span className={cn(styles.badge, className)}>{text}</span>;
+    return (
+      <div ref={ref} className={cn(styles.badge, className)}>
+        {text}
+      </div>
+    );
   }
 
   return (

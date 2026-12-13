@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
@@ -82,9 +83,33 @@ describe("FieldDiff", () => {
     expect(onRevert).toHaveBeenCalledTimes(1);
   });
 
-  it("disables Revert once the current value is the previous one", () => {
-    renderDiff(MONEY, 2500);
-    expect(screen.getByRole("button", { name: "Revert Deposit" })).toBeDisabled();
+  it("marks Revert unavailable, without removing it from the tab order, once the value is the previous one", async () => {
+    const { onRevert } = renderDiff(MONEY, 2500);
+    const revert = screen.getByRole("button", { name: "Revert Deposit" });
+    expect(revert).toHaveAttribute("aria-disabled", "true");
+    expect(revert).not.toBeDisabled();
+    await userEvent.click(revert);
+    expect(onRevert).not.toHaveBeenCalled();
+  });
+
+  it("keeps keyboard focus on Revert after it is pressed", async () => {
+    // A disabled button loses focus to <body>: pressing Revert must not strand the user.
+    function Stateful() {
+      const [current, setCurrent] = useState<unknown>(MONEY.value);
+      return (
+        <FieldDiff
+          descriptor={MONEY}
+          current={current}
+          onRevert={() => setCurrent(MONEY.previous)}
+        />
+      );
+    }
+    render(<Stateful />);
+    const revert = screen.getByRole("button", { name: "Revert Deposit" });
+    revert.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(revert).toHaveAttribute("aria-disabled", "true");
+    expect(revert).toHaveFocus();
   });
 
   it("names the old value as not set when previous is empty", () => {

@@ -1,3 +1,4 @@
+import { createRef } from "react";
 /**
  * Unit tests for AgentLabel: a keyboard-reachable AI badge that explains what the agent did.
  */
@@ -60,5 +61,18 @@ describe("AgentLabel", () => {
   it("takes a custom badge text and ref", () => {
     render(<AgentLabel label="Agent" did="Booked a table" />);
     expect(screen.getByRole("button", { name: /Agent/ })).toBeInTheDocument();
+  });
+
+  it("forwards its ref with and without detail", () => {
+    const plain = createRef<HTMLDivElement>();
+    const detailed = createRef<HTMLDivElement>();
+    render(
+      <>
+        <AgentLabel ref={plain} />
+        <AgentLabel ref={detailed} did="Booked a table" />
+      </>
+    );
+    expect(plain.current).toBeInstanceOf(HTMLElement);
+    expect(detailed.current).toBeInstanceOf(HTMLElement);
   });
 });

@@ -78,3 +78,18 @@ describe("PromptStarters", () => {
     expect(ref.current?.className).toMatch(/mine/);
   });
 });
+
+describe("PromptStarters duplicate labels", () => {
+  it("renders two starters with the same label without a React key warning", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <PromptStarters
+        starters={["Book a table", { label: "Book a table", prompt: "Book for 4" }]}
+        onSelect={() => {}}
+      />
+    );
+    expect(screen.getAllByRole("button", { name: /Book a table/ })).toHaveLength(2);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+});

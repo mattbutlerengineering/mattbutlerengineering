@@ -357,10 +357,19 @@ export const ChatPanel = forwardRef<HTMLDivElement, ChatPanelProps>(function Cha
 
   const awaitingReply = isStreaming && !activeTool && messages.at(-1)?.role !== "assistant";
   const lastMessage = messages.at(-1);
+  // A reply can be a card or a question with no text: it is still a reply to announce.
+  const repliedWithSomething =
+    lastMessage?.role === "assistant" &&
+    Boolean(
+      lastMessage.content ||
+      lastMessage.question ||
+      lastMessage.cards?.length ||
+      lastMessage.elements?.length
+    );
   const announcement = useReplyAnnouncement({
     busy: isStreaming,
     progress: activeTool ? `${describeTool(activeTool)}...` : t.chatGenerating,
-    done: lastMessage?.role === "assistant" && lastMessage.content ? t.chatReplyReady : "",
+    done: repliedWithSomething ? t.chatReplyReady : "",
   });
   const showSuggestions = messages.length === 0 && !isStreaming && (suggestions?.length ?? 0) > 0;
   // The agent's next steps and question belong to the reply that is last, once it has finished.

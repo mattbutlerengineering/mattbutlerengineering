@@ -49,7 +49,7 @@
   border-radius: var(--rialto-radius-round);
   background: var(--rialto-surface-recessed);
   color: var(--rialto-text-secondary);
-  font-size: var(--rialto-text-xs);
+  font-size: var(--rialto-text-sm);
 }
 
 .step[data-state="current"] .marker {
@@ -73,13 +73,13 @@
 
 .status {
   flex-shrink: 0;
-  font-size: var(--rialto-text-xs);
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
 }
 
 .heldReason {
   margin: 0;
-  font-size: var(--rialto-text-xs);
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
 }
 

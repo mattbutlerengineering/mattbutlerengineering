@@ -81,6 +81,17 @@ describe("PlanPreview", () => {
     );
   });
 
+  it("is a named group, not a landmark, so several plans in one chat do not repeat a region", () => {
+    render(
+      <>
+        <PlanPreview steps={steps} onProceed={() => {}} onCancel={() => {}} />
+        <PlanPreview steps={steps} progress={0} onProceed={() => {}} onCancel={() => {}} />
+      </>
+    );
+    expect(screen.queryAllByRole("region")).toHaveLength(0);
+    expect(screen.getAllByRole("group", { name: "Plan: 3 steps" })).toHaveLength(2);
+  });
+
   it("is not a live region", () => {
     const { container } = render(
       <PlanPreview steps={steps} progress={1} onProceed={() => {}} onCancel={() => {}} />

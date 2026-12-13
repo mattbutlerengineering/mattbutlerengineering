@@ -34,7 +34,7 @@
 
 .hint {
   margin: 0;
-  font-size: var(--rialto-text-xs);
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
 }
 

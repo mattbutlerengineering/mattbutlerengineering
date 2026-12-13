@@ -69,7 +69,7 @@
 
 .status {
   flex-shrink: 0;
-  font-size: var(--rialto-text-xs);
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
 }
 
@@ -101,7 +101,7 @@
   margin: 0;
   padding-inline-start: calc(16px + var(--rialto-space-sm));
   padding-block-end: var(--rialto-space-xs);
-  font-size: var(--rialto-text-xs);
+  font-size: var(--rialto-text-sm);
   color: var(--rialto-text-secondary);
   overflow-wrap: anywhere;
 }

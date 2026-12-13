@@ -17,7 +17,7 @@ export interface PlanStep {
  * not a live region: the host announces progress once, itself.
  * @keyboard Enter / Space - Presses the focused button
  */
-export interface PlanPreviewProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
+export interface PlanPreviewProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
   steps: readonly PlanStep[];
   /**
    * Leave unset until staff proceed. Then the number of steps done: that step is
@@ -41,7 +41,7 @@ function stateOf(index: number, progress: number): StepState {
   return index === progress ? "current" : "next";
 }
 
-export const PlanPreview = forwardRef<HTMLElement, PlanPreviewProps>(function PlanPreview(
+export const PlanPreview = forwardRef<HTMLDivElement, PlanPreviewProps>(function PlanPreview(
   {
     steps,
     progress,
@@ -67,7 +67,13 @@ export const PlanPreview = forwardRef<HTMLElement, PlanPreviewProps>(function Pl
   const describedBy = heldReason ? heldId : undefined;
 
   return (
-    <section ref={ref} aria-labelledby={titleId} className={cn(styles.root, className)} {...rest}>
+    <div
+      ref={ref}
+      role="group"
+      aria-labelledby={titleId}
+      className={cn(styles.root, className)}
+      {...rest}
+    >
       <Heading level={headingLevel} size={6} id={titleId} className={styles.title}>
         {t.planHeading(steps.length)}
       </Heading>
@@ -125,7 +131,7 @@ export const PlanPreview = forwardRef<HTMLElement, PlanPreviewProps>(function Pl
           </Button>
         </div>
       )}
-    </section>
+    </div>
   );
 });
 
