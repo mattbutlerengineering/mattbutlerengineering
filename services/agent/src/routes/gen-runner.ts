@@ -12,6 +12,11 @@ import { catalog } from "@mbe/rialto-catalog/catalog";
 import { describeFields, type ProposalContext } from "./gen-field-descriptors.js";
 import type { DescribeProposal } from "./gen-proposal-context.js";
 import { describeReadResult } from "./gen-read-cards.js";
+import {
+  CONVERSATION_TOOL_NAMES,
+  conversationEventOfResult,
+  type ConversationEvent,
+} from "./gen-agent-conversation-tools.js";
 import { genTelemetryOptions } from "./gen-telemetry.js";
 import type { SavedSteps } from "./gen-tool-support.js";
 import { outcomeOfResult } from "./gen-write-outcome.js";
@@ -116,6 +121,7 @@ export type GenStreamEvent =
   | Readonly<ActionRequestEvent>
   | Readonly<ResourceCardEvent>
   | FloorPlanProposalEvent
+  | ConversationEvent
   | {
       readonly type: "tool_status";
       readonly tool: string;
@@ -248,6 +254,7 @@ export const GEN_READ_TOOL_NAMES = [
   "get_table_status",
   "list_today_reservations",
   "render_component",
+  ...CONVERSATION_TOOL_NAMES,
   "list_tonight_changes",
   "list_upcoming_changes",
   "explain_availability",
@@ -469,6 +476,8 @@ export function createGenRunner(config: GenRunnerConfig): GenRunner {
               ...card,
             });
           }
+          const conversationEvent = conversationEventOfResult(event.toolName, event.output);
+          if (conversationEvent) await onEvent(conversationEvent);
           if (event.toolName === "load_tools") continue;
           const saved = savedOfResult(event.output);
           const savedSteps = savedStepsOfResult(event.output);
