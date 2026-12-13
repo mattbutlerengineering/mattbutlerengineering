@@ -760,6 +760,16 @@ exports[`guests OpenAPI baseline > matches the recorded swagger paths for the gu
           },
           "description": "Guest updated",
         },
+        "400": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/def-4",
+              },
+            },
+          },
+          "description": "Invalid request",
+        },
         "404": {
           "content": {
             "application/json": {

@@ -563,6 +563,47 @@ describe("Guest Routes", () => {
 
       expect(response.statusCode).toBe(404);
     });
+
+    // Unlike POST /guests and /guests/find-or-create, this route never checked
+    // hasGuestContact — a PATCH clearing both fields left a guest no one could reach.
+    it("returns 400 and does not call update when clearing email would leave no contact", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(guestService.getById).mockResolvedValueOnce({ ...mockGuest, phone: null });
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/guests/guest-123",
+        headers: { "x-auth-bypass": "true" },
+        payload: { email: null },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const body = JSON.parse(response.body);
+      expect(body.detail).toContain("email or phone");
+      expect(guestService.update).not.toHaveBeenCalled();
+    });
+
+    it("allows clearing email when the guest's phone remains on file", async () => {
+      vi.mocked(jwtVerify).mockResolvedValueOnce({
+        payload: mockJWTPayload,
+        protectedHeader: { alg: "RS256" },
+      } as never);
+      vi.mocked(guestService.getById).mockResolvedValueOnce(mockGuest);
+      vi.mocked(guestService.update).mockResolvedValueOnce({ ...mockGuest, email: null });
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/guests/guest-123",
+        headers: { "x-auth-bypass": "true" },
+        payload: { email: null },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(guestService.update).toHaveBeenCalledWith("guest-123", { email: null });
+    });
   });
 
   describe("DELETE /v1/guests/:id", () => {

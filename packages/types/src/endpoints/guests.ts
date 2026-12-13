@@ -111,6 +111,7 @@ export const guestsEndpoints = {
     body: UpdateGuestBodySchema,
     responses: {
       200: { description: "Guest updated", body: guestEnvelope },
+      400: problem("Invalid request"),
       404: guestNotFound,
     },
   }),

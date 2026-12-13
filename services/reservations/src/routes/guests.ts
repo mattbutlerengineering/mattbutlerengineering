@@ -238,6 +238,19 @@ export const guestRoutes: FastifyPluginAsync = async (fastify) => {
         venue: { entity: "guest", key: (request) => request.params.id, notFound: GUEST_NOT_FOUND },
       },
       async (request, reply) => {
+        const { email, phone } = request.body;
+        if (email !== undefined || phone !== undefined) {
+          const current = await guestService.getById(request.params.id);
+          if (current) {
+            const nextEmail = email !== undefined ? email : current.email;
+            const nextPhone = phone !== undefined ? phone : current.phone;
+            if (!hasGuestContact({ email: nextEmail, phone: nextPhone })) {
+              return reply
+                .code(400)
+                .send(createProblemDetails(400, "Bad Request", GUEST_CONTACT_REQUIRED_MESSAGE));
+            }
+          }
+        }
         const guest = await guestService.update(request.params.id, request.body);
         if (!guest) {
           return reply.code(404).send(createProblemDetails(404, "Not Found", GUEST_NOT_FOUND));
