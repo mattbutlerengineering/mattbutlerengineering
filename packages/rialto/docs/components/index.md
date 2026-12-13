@@ -23,5 +23,6 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [DropdownMenu](DropdownMenu.md)   | List of actions from a trigger   |
 | [Tag](Tag.md)                     | Removable or selectable label    |
 | [Badge](Badge.md)                 | Status or count label            |
+| [Wizard](Wizard.md)               | Multi-step form                  |
 
 Every other component is listed in `guidance-baseline.json` and still needs a page, in batches by docs category (form-fields, feedback, layout, data-display, navigation, overlays). Tracking issue: #11925.
