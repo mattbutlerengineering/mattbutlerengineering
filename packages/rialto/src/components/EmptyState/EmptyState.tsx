@@ -78,7 +78,7 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(function E
   );
 
   return (
-    <div ref={ref} className={classes} role="status" {...rest}>
+    <div ref={ref} className={classes} role="alert" {...rest}>
       {resolvedIcon && <div className={styles.icon}>{resolvedIcon}</div>}
 
       {heading && (
