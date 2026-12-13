@@ -1330,3 +1330,15 @@ No `improve` / `improve-codebase-architecture` skill exists in the checkout (the
 ### Skipped Issues
 
 None open (`agent-skip`: 0).
+
+## 2026-12-13 — mbe-ui-quality
+
+- **State:** `state.mjs checkout` source `branch` (`ui-quality/ledger`, merged `origin/main` 4276c08; auto-resolved `metrics/ui-quality-ledger.jsonl`).
+- **Routes:** 40 due / 39 captured / 39 audited (36 `unreachable:auth`, 1 `unreachable:build`: rialto-web `*`, no fixture). Unjudged 0, dropped tells 0.
+- **Coverage before this fire:** 99.3% (155/156). `coverage.mjs` exit 1, a breach: hospitality `p/:token` uncovered.
+- **Mechanical:** 1 finding. hospitality `p/:token` bugs/failed-request (P2): `/public/v1/proposals/ui-quality-proposal` returns 502 in preview, and the page stays on "Loading your proposal…". Probably a missing capture fixture for that endpoint. Marketing `acmm`/`metrics`/`status` link `/gen/`, which is out of inventory, so no finding.
+- **Judged:** 1 tell across 39 routes. marketing `metrics` agent-built/gray-card-border was dropped by the plan because calibration failed.
+- **Calibration stamp:** `failed` (same key: agreement 0.4, 3 inversions vs 0.8/0). `rate.mjs pairs`/`record` were skipped and calibration was not re-run.
+- **Rubric migration:** `migrate --from 1|2 --to 3` rekeyed 0, retired 0.
+- **Filing:** created 1 (#11939), reopened 0, commented 0. Seeds 0. **Fix PRs:** none (no `fix_pr_candidate`). **P1 breaches escalated:** 0 (0 open P1).
+- **Not a rubric tell, noted for a human:** blank area below the content at the fold edge (content stops painting in the full-page capture) on rialto-web `components/letterboard`, `components/master-override`, `components/pin-input` (375) and `examples/reservations`, the same pattern as `examples/pricing-table` on 12-11. At 375 px, `components/navbar` renders its navbar over the top of the page, outside its "contained" demo frame, which is left empty.
