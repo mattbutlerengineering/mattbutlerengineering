@@ -562,6 +562,7 @@ function normalizeAcmm(sensors: Record<string, unknown>): AcmmMetrics {
 
 /** Owner-readable causes for the stable reason/state codes collectors write (#7581). */
 const SENSOR_GAP_EXPLANATIONS: Readonly<Record<string, string>> = {
+  no_spend_matched: "No spend rows matched yet (#5627).",
   inventory_missing:
     "Needs .audit-state/inventory.json, which only a local /site-audit run writes; scheduled runs never have it.",
   "report-missing":
@@ -582,6 +583,21 @@ export function describeSensorGap(sensor: Record<string, unknown>): string | nul
   const code = readString(sensor.reason) ?? readString(sensor.state);
   if (code != null) return SENSOR_GAP_EXPLANATIONS[code] ?? code;
   return readString(sensor.error);
+}
+
+/**
+ * The agent cost sensor reports Available once it ran, but the Cost / Issue card
+ * says "Not instrumented" when no spend rows matched (cost_coverage_n === 0).
+ * Surface the same gap on the sensor row so the two never contradict (#12037).
+ */
+function reconcileSensor(
+  key: string,
+  sensor: Record<string, unknown>,
+  sensors: Record<string, unknown>
+): Record<string, unknown> {
+  if (key !== "agentCost" || sensor.available !== true) return sensor;
+  const coverage = normalizeQueueEfficiency(sensors).costCoverage;
+  return coverage === 0 ? { ...sensor, available: false, reason: "no_spend_matched" } : sensor;
 }
 
 /** Normalizes a fetched sensor report (buildReport() shape) into safe display values. */
@@ -605,7 +621,9 @@ export function normalizeSensorReport(report: unknown): HealthMetrics {
     issuesOpen: readNumber(issues.open),
     sensorsAvailable: readNumber(summary.sensors_available),
     sensorsTotal: readNumber(summary.sensors_total),
-    sensorEntries: Object.entries(sensors).map(([key, value]) => [key, asRecord(value)] as const),
+    sensorEntries: Object.entries(sensors).map(
+      ([key, value]) => [key, reconcileSensor(key, asRecord(value), sensors)] as const
+    ),
     regressionLabels: regressions.map(formatRegressionLabel),
     queueEfficiency: normalizeQueueEfficiency(sensors),
     reviewBurden: normalizeReviewBurden(sensors),
