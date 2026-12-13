@@ -283,6 +283,8 @@ Rules:
   into every session and has a size budget (`scripts/check-instruction-budget.mjs`).
 - One mechanism per root cause. No speculative rules for defects you did not
   see.
+- A routine barred from guardrail paths (`.github/**`, `.claude/**`, `docs/adr/**`
+  and the like) picks a row that needs none, or files the rest as an issue.
 - If no mechanism fits, say so in the PR body in one line. That is a valid
   outcome.
 

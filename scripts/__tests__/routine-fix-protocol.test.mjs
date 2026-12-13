@@ -241,3 +241,18 @@ describe("fix protocol closes the class of defect", () => {
     );
   });
 });
+
+describe("routine prompts apply the prevention step", () => {
+  it("mbe-auditor carries unused lens budget forward and adds a mechanism commit", () => {
+    const prompt = promptOf("mbe-auditor");
+    expect(prompt).toMatch(/carry the unused budget to the next lens/);
+    expect(prompt).toMatch(/section 4b/);
+  });
+
+  it("mbe-hourly-fix falls back to the mechanism backlog and respects guardrail paths", () => {
+    const prompt = promptOf("mbe-hourly-fix");
+    expect(prompt).toMatch(/mechanism backlog/);
+    expect(prompt).toMatch(/section 4b/);
+    expect(prompt).toMatch(/cannot touch guardrail paths/);
+  });
+});
