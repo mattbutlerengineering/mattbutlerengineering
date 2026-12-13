@@ -12,7 +12,6 @@ const BARE_SKELETON_BASELINE: Record<string, number> = {
   "components/availability/AvailabilityAgenda.tsx": 1,
   "components/availability/AvailabilityCalendar.tsx": 1,
   "components/timeline/TimelineSkeleton.tsx": 2,
-  "pages/AdminPage.tsx": 1,
   "pages/AvailabilityClosuresPage.tsx": 1,
   "pages/AvailabilityExplainPage.tsx": 1,
   "pages/AvailabilityHoursPage.tsx": 1,
