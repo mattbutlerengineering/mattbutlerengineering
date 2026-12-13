@@ -1259,19 +1259,39 @@ describe("@mbe/service-bootstrap test/test:coverage hashes ignore its own docs",
  * `@mbe/api-client` was wrongly left out of that list in the same PR: its one
  * `.md` grep hit (`guests-query.test.ts`) is a comment citing "review.md", not
  * a `readFileSync`/`readFile` call, so the blanket negation applies to it too.
+ *
+ * mbe-hourly-fix mechanism-backlog audit (2026-12-13): nine more packages
+ * already carry the identical blanket `"!**\/*.md"` fix in their own
+ * `turbo.json` (one, `packages/types`, even says in its own comment "Pinned
+ * by scripts/__tests__/turbo-task-inputs.test.mjs" — a false claim until now)
+ * but were never added here, so a regression reintroducing `.md` as a hashed
+ * input would go uncaught. Verified empty the same way as the ten above, with
+ * the two cross-package exceptions noted: `packages/agent-core`'s
+ * `reviewer-read-only-clause.test.ts` and `agent-references.test.ts` do read
+ * `.claude/agents/*.md`, but from `REPO_ROOT`, outside this package, so the
+ * package-relative `!**\/*.md` glob here never touches those files.
  */
 const MD_INPUT_PACKAGES = [
+  "@mattbutlerengineering/rialto",
   "@mbe/acmm",
+  "@mbe/agent-core",
+  "@mbe/agent-service",
   "@mbe/api-client",
   "@mbe/auth",
   "@mbe/availability",
   "@mbe/cancellation-policy",
   "@mbe/config",
+  "@mbe/database",
   "@mbe/gh-client",
+  "@mbe/marketing",
   "@mbe/rialto-catalog",
+  "@mbe/rialto-web",
   "@mbe/sentry",
+  "@mbe/service-bootstrap",
   "@mbe/site-nav",
+  "@mbe/types",
   "@mbe/ui-quality-capture",
+  "@mbe/users-service",
 ];
 
 function resolvedTestInputPaths(pkg) {
