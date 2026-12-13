@@ -17,6 +17,7 @@ import {
   spanText,
 } from "./gen-agent-closure-support.js";
 import { refusalOf, todayIn, type ApiClient } from "./gen-tool-support.js";
+import { startMcpCall } from "./mcp-call-log.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { signConfirm, verifyConfirm } from "./mcp-confirm.js";
@@ -203,6 +204,8 @@ export interface WriteToolDeps {
   /** The same client the read tools use, to check venue membership. */
   readonly api: ApiClient;
   readonly log: FastifyBaseLogger;
+  /** Non-secret token id for the call log (`mcpTokenId`). */
+  readonly tokenId: string;
 }
 
 async function execute(
@@ -235,23 +238,42 @@ async function handle(name: WriteToolName, deps: WriteToolDeps, args: Record<str
     venueId: string;
     confirmToken?: string;
   } & Input;
+  const call = startMcpCall(deps.log, { tool: name, tokenId: deps.tokenId, venueId });
   let timeZone: string;
   try {
     timeZone = (await deps.api.venues.get(venueId)).ianaTimezone;
   } catch (err) {
     captureMcpToolError(err, name, venueId);
+    call.end(refusalOf(err) ? "refused" : "error");
     return json(failure(err, "reach the venue"), true);
   }
   const ctx: Ctx = { api: deps.createApi({ "Mbe-Tool": name }), venueId, timeZone };
 
   if (confirmToken !== undefined) {
     const verdict = verifyConfirm(deps.accessToken, confirmToken, name, venueId);
-    if (!verdict.ok) return json({ error: REFUSED[verdict.reason] }, true);
-    return execute(name, deps, ctx, verdict.input, verdict.nonce);
+    if (!verdict.ok) {
+      call.end("refused");
+      return json({ error: REFUSED[verdict.reason] }, true);
+    }
+    try {
+      const done = await execute(name, deps, ctx, verdict.input, verdict.nonce);
+      call.end(done.isError ? "refused" : "ok");
+      return done;
+    } catch (err) {
+      call.end("error");
+      throw err;
+    }
   }
 
   const input = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
-  const result = await TOOLS[name].preview(ctx, input);
+  let result: Preview;
+  try {
+    result = await TOOLS[name].preview(ctx, input);
+  } catch (err) {
+    call.end("error");
+    throw err;
+  }
+  call.end("error" in result ? "refused" : "ok");
   if ("error" in result) return json({ ...result, nothingChanged: true }, true);
   const { confirmToken: token, expiresAt } = signConfirm(deps.accessToken, {
     tool: name,

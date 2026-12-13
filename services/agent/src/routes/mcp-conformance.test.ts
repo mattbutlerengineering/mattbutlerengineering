@@ -98,12 +98,14 @@ describe("MCP tool conformance (ADR-052)", () => {
     }
   }
 
+  // Size ceilings for `JSON.stringify(tools).length` per scope, each the measured size plus 10%.
+  // Ceilings only go down; raising one needs a written reason (same rule as ADR-051).
   const scopes = [
-    { label: "read-only token", token: pat("reader"), writes: false },
-    { label: "write-scoped token", token: pat("writer"), writes: true },
+    { label: "read-only token", token: pat("reader"), writes: false, ceiling: 5617 },
+    { label: "write-scoped token", token: pat("writer"), writes: true, ceiling: 9644 },
   ] as const;
 
-  describe.each(scopes)("$label", ({ token, writes }) => {
+  describe.each(scopes)("$label", ({ token, writes, ceiling }) => {
     it("names are valid and unique, and the order is stable", async () => {
       const first = await listTools(token);
       const second = await listTools(token);
@@ -166,6 +168,11 @@ describe("MCP tool conformance (ADR-052)", () => {
           expect(a?.[hint as keyof typeof expected], `${tool.name} ${hint}`).toBe(value);
         }
       }
+    });
+
+    it("the tool list stays under its size ceiling (T9)", async () => {
+      const size = JSON.stringify(await listTools(token)).length;
+      expect(size, `tools/list is ${size} chars`).toBeLessThanOrEqual(ceiling);
     });
 
     it("the tool definitions match the reviewed snapshot (rug-pull guard)", async () => {
@@ -309,14 +316,16 @@ describe("MCP tool conformance (ADR-052)", () => {
 
   /**
    * ADR-052 R3: result size at the page cap. Measured on 2026-12-12 with
-   * full-field mock rows: 87,121 and 43,691 characters. The target is about
-   * 40,000 (Claude Code warns above 10,000 tokens and spills text over 50,000
-   * characters to a file). These ceilings are the measured size plus 10%; they
-   * only go down, and a lower one needs no reason.
+   * full-field mock rows: 87,121 and 43,691 characters before the MCP projection
+   * (#11866), 22,971 each after, and 26,321 once `localTime` and `localDateTime` were kept
+   * so a client states the venue-local time (the one written raise: the model needs those fields). The target is about 40,000 (Claude Code warns
+   * above 10,000 tokens and spills text over 50,000 characters to a file). These
+   * ceilings are the measured size plus 10%; they only go down, and a lower one
+   * needs no reason.
    */
   it.each([
-    ["lookup_reservation", 95_900],
-    ["list_today_reservations", 48_100],
+    ["lookup_reservation", 28_960],
+    ["list_today_reservations", 28_960],
   ] as const)("%s stays under its size ceiling at the page cap", async (name, ceiling) => {
     const client = new Client({ name: "conformance", version: "1.0.0" });
     await client.connect(

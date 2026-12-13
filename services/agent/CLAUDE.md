@@ -110,6 +110,10 @@ it("streams events as they occur", async () => {
 });
 ```
 
+## MCP tool eval
+
+`evals/mcp/` holds a labelled eval of whether a client model picks the right MCP tool, passes the right arguments and stops at the write confirmation step (ADR-052 E3). `cases.json` is for tuning; `cases.holdout.json` is never used to tune tool descriptions. `pnpm test` runs the pure scorer and a stub-model run of every case with no model calls. `pnpm eval:mcp [--holdout] [--model <id>]` runs the cases against a live model (needs `ANTHROPIC_API_KEY`, costs money, not in CI) and prints one JSON score per case plus a summary of passes, tool calls, tool errors and tokens.
+
 ## Commands
 
 ```bash
