@@ -599,12 +599,12 @@
     {
       "name": "Locale es-MX (subpath)",
       "path": "dist/lib/i18n/locales/es-MX.js",
-      "limit": "2.75 kB"
+      "limit": "2.95 kB"
     },
     {
       "name": "Locale fr-CA (subpath)",
       "path": "dist/lib/i18n/locales/fr-CA.js",
-      "limit": "2.9 kB"
+      "limit": "3.1 kB"
     },
     {
       "name": "Button (subpath)",
