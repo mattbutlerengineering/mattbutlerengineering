@@ -35,3 +35,5 @@ Use the variant that matches severity, not the colour you want. `onDismiss` with
 ## Gaps
 
 None found.
+
+Decision: [ADR-057](../../../../docs/adr/ADR-057-loading-success-and-failure-have-one-pattern-each.md) sets how loading, success and failure show.
