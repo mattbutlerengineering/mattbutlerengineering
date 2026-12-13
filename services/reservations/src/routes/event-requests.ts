@@ -58,6 +58,7 @@ const SEND_FAILURES = {
     title: "Conflict",
     detail: "This request was declined or has expired",
   },
+  invalid_tables: SAVE_FAILURES.invalid_tables,
 } as const;
 
 /** The inbox is the owner's: Manager access (owner or manager membership; Hosts get 403). */

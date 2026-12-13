@@ -158,6 +158,30 @@ describe("eventProposalService.send", () => {
     tx.eventProposal.findFirst.mockResolvedValue(row());
     tx.eventProposal.updateMany.mockResolvedValue({ count: 1 });
     tx.eventProposal.findUniqueOrThrow.mockResolvedValue(row({ status: "SENT" }));
+    tx.table.findMany.mockResolvedValue(tables);
+  });
+
+  it("refuses to send when a table was deactivated since the save", async () => {
+    tx.table.findMany.mockResolvedValue(tables.slice(0, 2));
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "invalid_tables",
+    });
+    expect(tx.table.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ["t1", "t2", "t3"] }, venueId: "v1", isActive: true },
+      })
+    );
+    expect(tx.eventProposal.updateMany).not.toHaveBeenCalled();
+    expect(tx.eventRequest.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses to send for a request that is neither NEW nor PROPOSED", async () => {
+    tx.eventRequest.findFirst.mockResolvedValue({ ...request, status: "ACCEPTED" });
+    expect(await eventProposalService.send("v1", "evr-1", "evp-1")).toEqual({
+      ok: false,
+      reason: "request_closed",
+    });
   });
 
   it("returns the link once and persists only its hash", async () => {

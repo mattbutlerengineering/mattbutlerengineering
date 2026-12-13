@@ -12,8 +12,8 @@ import { inVenueTransaction } from "./in-venue-transaction.js";
 /** A sent proposal's link stops working this long after it goes out. */
 const LINK_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
-/** A request the guest or the clock already closed: nothing more may be sent for it. */
-const CLOSED_REQUEST_STATUSES: ReadonlySet<string> = new Set(["DECLINED", "EXPIRED"]);
+/** Only an open request may have a proposal sent; anything else was closed or already settled. */
+const SENDABLE_REQUEST_STATUSES: ReadonlySet<string> = new Set(["NEW", "PROPOSED"]);
 
 export type SaveProposalResult =
   | { ok: true; proposal: EventProposalSummary }
@@ -26,7 +26,12 @@ export type SendProposalResult =
   | ({ ok: true } & EventProposalSent)
   | {
       ok: false;
-      reason: "proposal_not_found" | "already_accepted" | "already_sent" | "request_closed";
+      reason:
+        | "proposal_not_found"
+        | "already_accepted"
+        | "already_sent"
+        | "request_closed"
+        | "invalid_tables";
     };
 
 /** The one place a public token is hashed; only this digest is ever stored. */
@@ -121,9 +126,17 @@ export const eventProposalService = {
 
       const eventRequest = await tx.eventRequest.findFirst({ where: { id: requestId, venueId } });
       if (!eventRequest) return { ok: false, reason: "proposal_not_found" };
-      if (CLOSED_REQUEST_STATUSES.has(eventRequest.status)) {
+      if (!SENDABLE_REQUEST_STATUSES.has(eventRequest.status)) {
         return { ok: false, reason: "request_closed" };
       }
+
+      // A table may have been deactivated since the save: never mint a link to one.
+      const tableIds = tableIdsOf(found.arrangement);
+      const activeTables = await tx.table.findMany({
+        where: { id: { in: tableIds }, venueId, isActive: true },
+        select: { id: true },
+      });
+      if (activeTables.length !== tableIds.length) return { ok: false, reason: "invalid_tables" };
 
       const token = randomBytes(32).toString("base64url");
       // Claim the draft atomically: a replayed or concurrent send matches no row, so only one
