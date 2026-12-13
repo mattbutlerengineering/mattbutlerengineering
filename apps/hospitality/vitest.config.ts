@@ -8,6 +8,7 @@ export default defineVitestConfig({
     "scripts/**/*.test.mjs",
     "vite.manualChunks.test.ts",
     "playwright-workers.test.ts",
+    "playwright-rules.test.ts",
     "e2e/fixtures/**/*.test.{ts,tsx}",
     "e2e/journeys/**/*.test.ts",
     "e2e/workflow-coverage.test.ts",

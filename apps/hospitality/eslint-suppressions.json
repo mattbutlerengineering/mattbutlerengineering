@@ -1,0 +1,265 @@
+{
+  "e2e/auth.setup.ts": {
+    "playwright/no-useless-not": {
+      "count": 1
+    }
+  },
+  "e2e/auth.spec.ts": {
+    "playwright/no-useless-not": {
+      "count": 3
+    }
+  },
+  "e2e/availability-calm-week.spec.ts": {
+    "playwright/no-networkidle": {
+      "count": 1
+    }
+  },
+  "e2e/availability-close.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 6
+    }
+  },
+  "e2e/availability-dead-ends.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 11
+    }
+  },
+  "e2e/availability-draft.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    },
+    "playwright/no-wait-for-timeout": {
+      "count": 2
+    }
+  },
+  "e2e/availability-everyday.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 7
+    }
+  },
+  "e2e/availability-explain-day.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/availability-holidays-copy.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/availability-hub.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 6
+    }
+  },
+  "e2e/availability-interaction-baselines.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/availability-interaction-guards.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/availability-migrated-venue.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/availability-phone-tonight.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/availability-phone.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 21
+    },
+    "playwright/no-wait-for-timeout": {
+      "count": 1
+    }
+  },
+  "e2e/availability-quick-setup.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/availability-regular-week.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 4
+    }
+  },
+  "e2e/availability-scenarios.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 5
+    }
+  },
+  "e2e/availability-setup-hierarchy.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/availability-step-two-refusals.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/availability-tonight-decisions.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/booking-widget.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/chat-proposal-card.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/chat-theme-a11y.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/create-reservation.spec.ts": {
+    "playwright/no-useless-not": {
+      "count": 3
+    }
+  },
+  "e2e/dashboard.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/deposit-enabled-config.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/floor-plan-chat-proposal.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/floor-plan-status.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/floor-plan.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/fold-budget.spec.ts": {
+    "playwright/no-networkidle": {
+      "count": 1
+    }
+  },
+  "e2e/form-chat-forms.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/guests.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    },
+    "playwright/no-useless-not": {
+      "count": 1
+    }
+  },
+  "e2e/helpers/scenario-fixtures.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/journeys/journey-recorder.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/locale-sweep.spec.ts": {
+    "playwright/no-networkidle": {
+      "count": 2
+    },
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/offline-shell.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/realtime-collaboration.spec.ts": {
+    "playwright/no-useless-not": {
+      "count": 1
+    }
+  },
+  "e2e/rehearsal.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/reservations.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/special-requests.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    }
+  },
+  "e2e/timeline-focus-return.spec.ts": {
+    "playwright/no-wait-for-timeout": {
+      "count": 1
+    }
+  },
+  "e2e/timeline-intent.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 3
+    }
+  },
+  "e2e/timeline-phone-dialogs.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 26
+    },
+    "playwright/no-wait-for-timeout": {
+      "count": 33
+    }
+  },
+  "e2e/timeline-stale-focus.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 2
+    },
+    "playwright/no-wait-for-timeout": {
+      "count": 7
+    }
+  },
+  "e2e/ui-quality.capture.ts": {
+    "playwright/no-skipped-test": {
+      "count": 1
+    }
+  },
+  "e2e/visual.spec.ts": {
+    "playwright/no-networkidle": {
+      "count": 1
+    }
+  },
+  "e2e/waitlist.spec.ts": {
+    "playwright/no-raw-locators": {
+      "count": 1
+    }
+  },
+  "e2e/walkin.spec.ts": {
+    "playwright/no-useless-not": {
+      "count": 2
+    }
+  }
+}
