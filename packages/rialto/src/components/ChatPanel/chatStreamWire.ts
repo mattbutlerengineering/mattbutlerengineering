@@ -61,7 +61,7 @@ export function isFieldDescriptor(f: unknown): f is FieldDescriptor {
 }
 
 /** Wire data is untyped: a source needs an id and a label. */
-export function isChatSource(s: unknown): s is ChatSource {
+function isChatSource(s: unknown): s is ChatSource {
   if (typeof s !== "object" || s === null) return false;
   const { id, label, href } = s as Record<string, unknown>;
   return (

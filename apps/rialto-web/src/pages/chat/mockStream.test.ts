@@ -38,4 +38,27 @@ describe("mockStream", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]?.type).toBe("text");
   });
+
+  it("proposes a change with a previous value on the changed fields only", async () => {
+    const lines = await collect(say("Change Avery's booking to 6 people at 8"));
+    const request = lines.find((l) => l.type === "action_request");
+    const fields = request?.fields as Array<{ field: string; previous?: unknown }>;
+    expect(fields.filter((f) => f.previous !== undefined).map((f) => f.field)).toEqual([
+      "partySize",
+      "time",
+    ]);
+  });
+
+  it("answers with numbered citations and the sources they point to", async () => {
+    const lines = await collect(say("Who is Avery Chen?"));
+    const text = lines.find((l) => l.type === "text");
+    expect(text?.content).toMatch(/\[\^1\]/);
+    const sources = lines.find((l) => l.type === "sources")?.sources as Array<{
+      label: string;
+      href?: string;
+    }>;
+    expect(sources[0]?.label).toBe("Reservation for Avery Chen");
+    expect(sources[0]?.href).toMatch(/^\//);
+    expect(sources.some((source) => source.href === undefined)).toBe(true);
+  });
 });

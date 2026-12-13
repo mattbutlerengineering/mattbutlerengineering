@@ -291,6 +291,8 @@ describe("PageRegistry — Chat & Agent section (#11998)", () => {
     { id: "proposal-card", label: "Proposal Card" },
     { id: "resource-card", label: "Resource Card" },
     { id: "generative-ui", label: "Generative UI" },
+    { id: "field-diff", label: "Field Diff" },
+    { id: "source-chip", label: "Source Chip" },
   ] as const;
 
   it.each(CHAT_PAGES)("registers $id in the Chat & Agent category", (page) => {

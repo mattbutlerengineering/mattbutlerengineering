@@ -55,6 +55,12 @@ const STREAM_EVENTS: PropDef[] = [
     description: "A read result shown as a Resource Card.",
   },
   {
+    name: "sources",
+    type: "{ sources: [{ id, label, href? }] }",
+    description:
+      "Records the reply cites. [^1] in the text is the first one; see Source Chip. A sources field on a text line works too.",
+  },
+  {
     name: "permission_denied",
     type: "{ toolName, reason }",
     description: "The caller may not use a tool. Shown as an alert that says how to fix it.",

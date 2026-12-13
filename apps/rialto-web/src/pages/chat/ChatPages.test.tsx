@@ -2,9 +2,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { AgentDesignGuidePage } from "./AgentDesignGuidePage";
 import { ChatPanelPage } from "./ChatPanelPage";
+import { FieldDiffPage } from "./FieldDiffPage";
 import { GenerativeUIPage } from "./GenerativeUIPage";
 import { ProposalCardPage } from "./ProposalCardPage";
 import { ResourceCardPage } from "./ResourceCardPage";
+import { SourceChipPage } from "./SourceChipPage";
 
 beforeAll(() => {
   window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -16,6 +18,8 @@ const PAGES = [
   { name: "Proposal Card", Page: ProposalCardPage },
   { name: "Resource Card", Page: ResourceCardPage },
   { name: "Generative UI", Page: GenerativeUIPage },
+  { name: "Field Diff", Page: FieldDiffPage },
+  { name: "Source Chip", Page: SourceChipPage },
 ] as const;
 
 describe.each(PAGES)("$name page", ({ name, Page }) => {

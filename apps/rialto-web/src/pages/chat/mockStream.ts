@@ -29,6 +29,18 @@ const COVERS_FIELDS = [
   { field: "waitlist", kind: "number", label: "On waitlist", value: 6 },
 ] as const;
 
+const CHANGE_FIELDS = [
+  { field: "guestName", kind: "text", label: "Guest", value: "Avery Chen" },
+  { field: "partySize", kind: "partySize", label: "Party size", value: 6, previous: 4 },
+  { field: "date", kind: "date", label: "Date", value: "2026-12-18" },
+  { field: "time", kind: "time", label: "Time", value: "20:00", previous: "19:00" },
+] as const;
+
+const GUEST_SOURCES = [
+  { id: "res-42", label: "Reservation for Avery Chen", href: "/reservations/42" },
+  { id: "note-7", label: "Guest note from Avery Chen" },
+] as const;
+
 export const mockStream: ChatStreamFn = async function* mockStream(request) {
   const body = (request.body ?? {}) as Record<string, unknown>;
 
@@ -40,6 +52,28 @@ export const mockStream: ChatStreamFn = async function* mockStream(request) {
   }
 
   const text = lastUserText(body).toLowerCase();
+
+  if (/\b(change|update|move)\b/.test(text)) {
+    yield { type: "text", content: "I drafted the change. The old values are struck through." };
+    yield {
+      type: "action_request",
+      actionId: "demo-2",
+      toolName: MAKE_RESERVATION,
+      toolInput: { guestName: "Avery Chen", partySize: 6, date: "2026-12-18", time: "20:00" },
+      fields: CHANGE_FIELDS,
+    };
+    return;
+  }
+
+  if (/\b(who|source|sources|cite)\b/.test(text)) {
+    yield {
+      type: "text",
+      content:
+        "Avery Chen is booked for four on Friday at 7:00 PM.[^1] Avery is allergic to nuts.[^2]",
+    };
+    yield { type: "sources", sources: GUEST_SOURCES };
+    return;
+  }
 
   if (/\b(book|reserve|table)\b/.test(text)) {
     yield { type: "text", content: "I drafted this booking. Check it, then confirm." };
