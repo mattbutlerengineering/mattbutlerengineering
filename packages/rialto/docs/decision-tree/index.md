@@ -298,3 +298,5 @@ flowchart TD
 | A quiet ambient backdrop on a guest or marketing surface | `Fireflies`, `DustMotes`, `Constellation`, `Steam`, `Ember`, `SilkFlow`, `Contour`                                 | Staff screens, or beside a field being filled in.                    |
 | A paper-craft moment such as a receipt, ticket or stamp  | `PaperEnvelope`, `PaperFold`, `PaperReceipt`, `PaperStamp`, `PaperTear`, `PaperTicket`, `StickerPeel`, `Handshake` | Routine actions done 100 times a day.                                |
 | A venue sign or board look                               | `NeonSign`, `Chalkboard`, `Champagne`, `Letterboard`, `SplitFlap`, `FlipDot`, `SplitScreenExit`                    | Body content: decoration never carries the only copy of information. |
+
+Decision: [ADR-057](../../../../docs/adr/ADR-057-loading-success-and-failure-have-one-pattern-each.md) sets how loading, success and failure show.

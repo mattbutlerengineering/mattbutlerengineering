@@ -37,7 +37,10 @@ Rules:
 2. **Error is assertive, everything else polite.** Use `role="alert"` only for a failure the user must act on; `role="status"` for loading and success.
 3. **Error Alerts are not dismissible** (#11975). They clear when the cause clears.
 4. **A pending control stays focused and is `aria-disabled`**, with the click guarded. A pending dialog ignores Escape and backdrop.
-5. **Copy never shows a server reason or an internal tool name.** Say what happened and what to do.
+5. **Toast:** the default is 4000 ms; no action or undo in a Toast; a Toast that carries information the user needs to keep is an Alert instead. Success Toasts are polite.
+6. **Button and Badge announce only when `announce` is set**; `SkeletonGroup` carries the Skeleton announcement. Use `PaperLoader` and `Handshake` only for whole-app waits (auth, first boot), never inside a page.
+7. **The 200 ms delay is a target, not yet built**; follow-up #11992.
+8. **Copy never shows a server reason or an internal tool name.** Say what happened and what to do; wording follows `packages/rialto/docs/content/`.
 
 ## Consequences
 
@@ -52,4 +55,4 @@ Rules:
 
 ## See Also
 
-- `apps/hospitality/src/loading-state-ratchet.test.ts`, `packages/rialto/docs/components/{Alert,Banner,Skeleton,Button,ConfirmDialog,EmptyState}.md`, `docs/ui-quality/responsive.md`.
+- `packages/rialto/docs/decision-tree/index.md`, `packages/rialto/docs/feedback.md`, `apps/hospitality/src/loading-state-ratchet.test.ts`, `packages/rialto/docs/components/{Alert,Banner,Skeleton,Button,ConfirmDialog,EmptyState}.md`, `docs/ui-quality/responsive.md`.
