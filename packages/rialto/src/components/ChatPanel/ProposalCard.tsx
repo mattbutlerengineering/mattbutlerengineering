@@ -1,7 +1,8 @@
-import { forwardRef, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, forwardRef, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "../Button/Button.js";
 import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { CardHeader } from "./CardHeader.js";
+import { FieldDiff, hasDiff } from "./FieldDiff.js";
 import { FieldWidget } from "./FieldWidget.js";
 import type { FieldDescriptor } from "./useChatStream.js";
 import styles from "./ResourceCards.module.css";
@@ -93,6 +94,13 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
     setEdits(next);
     onEditsChange?.(next);
   };
+  // Bumped by a revert so an edit widget that holds its own draft text starts over from the restored value.
+  const [reverts, setReverts] = useState<Readonly<Record<string, number>>>({});
+  const revert = ({ field, previous }: FieldDescriptor) => {
+    submitted.current = false;
+    patchEdits({ [field]: previous, [draftKey(field)]: undefined });
+    setReverts((prev) => ({ ...prev, [field]: (prev[field] ?? 0) + 1 }));
+  };
   // A ref, not state: the second click of a double click can land before a re-render.
   const submitted = useRef(false);
 
@@ -116,26 +124,36 @@ export const ProposalCard = forwardRef<HTMLElement, ProposalCardProps>(function 
         <fieldset className={styles.controls} disabled={locked}>
           {fields.map((descriptor) => {
             const { field } = descriptor;
+            const current = field in edits ? edits[field] : descriptor.value;
             return (
-              <FieldWidget
-                key={field}
-                mode="edit"
-                descriptor={{
-                  ...descriptor,
-                  value: field in edits ? edits[field] : descriptor.value,
-                  error: errors?.[field] ?? descriptor.error,
-                }}
-                draft={
-                  typeof edits[draftKey(field)] === "string"
-                    ? (edits[draftKey(field)] as string)
-                    : undefined
-                }
-                onDraftChange={(draft) => patchEdits({ [draftKey(field)]: draft })}
-                onChange={(value) => {
-                  submitted.current = false;
-                  patchEdits({ [field]: value });
-                }}
-              />
+              <Fragment key={field}>
+                {hasDiff(descriptor) && (
+                  <FieldDiff
+                    descriptor={descriptor}
+                    current={current}
+                    onRevert={() => revert(descriptor)}
+                  />
+                )}
+                <FieldWidget
+                  key={`${field}:${reverts[field] ?? 0}`}
+                  mode="edit"
+                  descriptor={{
+                    ...descriptor,
+                    value: current,
+                    error: errors?.[field] ?? descriptor.error,
+                  }}
+                  draft={
+                    typeof edits[draftKey(field)] === "string"
+                      ? (edits[draftKey(field)] as string)
+                      : undefined
+                  }
+                  onDraftChange={(draft) => patchEdits({ [draftKey(field)]: draft })}
+                  onChange={(value) => {
+                    submitted.current = false;
+                    patchEdits({ [field]: value });
+                  }}
+                />
+              </Fragment>
             );
           })}
         </fieldset>

@@ -65,6 +65,8 @@ export interface FieldDescriptor {
     | "select";
   label: string;
   value?: unknown;
+  /** The value before this change. When present and different, a proposal shows before and after. */
+  previous?: unknown;
   options?: { value: string; label: string }[];
   error?: string;
 }

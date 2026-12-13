@@ -280,6 +280,16 @@ export interface RialtoMessages {
   readonly actionProposed: string;
   /** Read-only chat field with no value. */
   readonly notSet: string;
+  /** Proposal field diff: visually hidden word before the old value. */
+  readonly diffWas: string;
+  /** Proposal field diff: visually hidden word before the new value. */
+  readonly diffNow: string;
+  /** Proposal field diff: visible Revert button text. */
+  readonly diffRevert: string;
+  /** Proposal field diff: accessible name of the Revert button, naming the field. */
+  readonly diffRevertField: (label: string) => string;
+  /** SourceChip: accessible name of a numbered citation, naming the record it opens. */
+  readonly sourceLabel: (n: number, label: string) => string;
   /** Read-only chat boolean field that is on. */
   readonly yes: string;
   /** Read-only chat boolean field that is off. */
@@ -474,6 +484,11 @@ export const enUS: RialtoMessages = {
   actionWontResend: "This card won’t send it again. To retry, ask for the change again.",
   actionProposed: "Proposed for your confirmation.",
   notSet: "Not set",
+  diffWas: "was",
+  diffNow: "now",
+  diffRevert: "Revert",
+  diffRevertField: (label) => `Revert ${label}`,
+  sourceLabel: (n, label) => `Source ${n}: ${label}`,
   yes: "Yes",
   no: "No",
   chat: "Chat",
