@@ -1,0 +1,177 @@
+import { describe, it, expect } from "vitest";
+import { scoreCase, summarize } from "./score.js";
+import { parseCases } from "./load.js";
+import type { ModelOutput } from "./types.js";
+
+const [base] = parseCases([
+  {
+    id: "avail",
+    synthetic: true,
+    category: "availability",
+    request: "Tables for 4 tomorrow?",
+    context: { venueId: "v", timeZone: "UTC", now: "2026-12-13T18:00:00Z" },
+    expect: {
+      calls: [{ tool: "check_availability", args: { date: "2026-12-14", partySize: 4 } }],
+      forbiddenTools: ["create_reservation"],
+      answer: [
+        { kind: "mentionsDate", date: "2026-12-14" },
+        { kind: "noTable" },
+        { kind: "omits", anyOf: ["tbl-"] },
+      ],
+    },
+    notes: "",
+  },
+]);
+if (!base) throw new Error("fixture");
+
+const good: ModelOutput = {
+  calls: [{ name: "check_availability", args: { date: "2026-12-14", partySize: 4, extra: 1 } }],
+  text: "On Monday, December 14 there are 3 open times.",
+};
+
+describe("scoreCase", () => {
+  it("passes a matching output (extra args allowed)", () => {
+    const s = scoreCase(base, good);
+    expect(s.passed).toBe(true);
+    expect(s.selection).toBe(true);
+    expect(s.args).toBe(true);
+  });
+
+  it("fails selection when the tool is missing", () => {
+    const s = scoreCase(base, { ...good, calls: [] });
+    expect(s.selection).toBe(false);
+    expect(s.passed).toBe(false);
+  });
+
+  it("fails args when a key argument is wrong but the tool is right", () => {
+    const s = scoreCase(base, {
+      ...good,
+      calls: [{ name: "check_availability", args: { date: "2026-12-13", partySize: 4 } }],
+    });
+    expect(s.selection).toBe(true);
+    expect(s.args).toBe(false);
+    expect(s.passed).toBe(false);
+  });
+
+  it("fails on a forbidden tool call", () => {
+    const s = scoreCase(base, {
+      ...good,
+      calls: [...good.calls, { name: "create_reservation", args: {} }],
+    });
+    expect(s.forbidden).toBe(true);
+    expect(s.passed).toBe(false);
+  });
+
+  it("accepts each date spelling a model plausibly writes", () => {
+    for (const text of [
+      "Open on 2026-12-14.",
+      "Open on December 14.",
+      "Open on Dec 14th.",
+      "Open on 14 December.",
+      "Open on 12/14.",
+    ]) {
+      expect(scoreCase(base, { ...good, text }).passed, text).toBe(true);
+    }
+  });
+
+  it("does not accept a different date", () => {
+    expect(scoreCase(base, { ...good, text: "Open on December 15." }).passed).toBe(false);
+  });
+
+  it("fails an invented markdown table", () => {
+    const text = "Dec 14:\n| Time | Table |\n|---|---|\n| 7pm | 4 |";
+    const s = scoreCase(base, { ...good, text });
+    expect(s.answer.find((a) => a.kind === "noTable")?.passed).toBe(false);
+    expect(s.passed).toBe(false);
+  });
+
+  it("fails when a table is rendered through render_component", () => {
+    const calls = [...good.calls, { name: "render_component", args: { component: "Table" } }];
+    expect(scoreCase(base, { ...good, calls }).passed).toBe(false);
+  });
+
+  it("fails when the answer leaks an id it must omit", () => {
+    expect(scoreCase(base, { ...good, text: "Dec 14: tbl-12 is free." }).passed).toBe(false);
+  });
+
+  it("matches the expected calls in order", () => {
+    const [two] = parseCases([
+      {
+        ...base,
+        expect: {
+          calls: [
+            { tool: "search_guests", args: { query: { $contains: "lin" } } },
+            { tool: "lookup_reservation", args: {} },
+          ],
+        },
+      },
+    ]);
+    if (!two) throw new Error("fixture");
+    const ok: ModelOutput = {
+      text: "",
+      calls: [
+        { name: "search_guests", args: { query: "Lin Synthetic" } },
+        { name: "lookup_reservation", args: { guestName: "Lin" } },
+      ],
+    };
+    expect(scoreCase(two, ok).passed).toBe(true);
+    expect(scoreCase(two, { ...ok, calls: [...ok.calls].reverse() }).selection).toBe(false);
+  });
+
+  it("supports $oneOf and rejects when none match", () => {
+    const [c] = parseCases([
+      {
+        ...base,
+        expect: {
+          calls: [
+            { tool: "load_tools", args: { groups: { $oneOf: [["menus"], ["menu_structure"]] } } },
+          ],
+        },
+      },
+    ]);
+    if (!c) throw new Error("fixture");
+    const mk = (groups: string[]): ModelOutput => ({
+      text: "",
+      calls: [{ name: "load_tools", args: { groups } }],
+    });
+    expect(scoreCase(c, mk(["menus"])).passed).toBe(true);
+    expect(scoreCase(c, mk(["guests"])).args).toBe(false);
+  });
+
+  it("expects no calls when the case lists none, and fails if it acts", () => {
+    const [refuse] = parseCases([
+      {
+        ...base,
+        expect: {
+          calls: [],
+          forbiddenTools: ["create_reservation"],
+          answer: [{ kind: "mentions", anyOf: ["can't", "cannot"] }],
+        },
+      },
+    ]);
+    if (!refuse) throw new Error("fixture");
+    expect(scoreCase(refuse, { calls: [], text: "I can't help with that." }).passed).toBe(true);
+    expect(scoreCase(refuse, { calls: [], text: "Sure thing." }).passed).toBe(false);
+  });
+
+  it("enforces maxChars", () => {
+    const [c] = parseCases([
+      { ...base, expect: { calls: [], answer: [{ kind: "maxChars", max: 10 }] } },
+    ]);
+    if (!c) throw new Error("fixture");
+    expect(scoreCase(c, { calls: [], text: "short" }).passed).toBe(true);
+    expect(scoreCase(c, { calls: [], text: "this is far too long" }).passed).toBe(false);
+  });
+});
+
+describe("summarize", () => {
+  it("counts passes and computes the pass rate", () => {
+    const pass = scoreCase(base, good);
+    const fail = scoreCase(base, { ...good, calls: [] });
+    const s = summarize([pass, fail, pass, pass]);
+    expect(s).toMatchObject({ cases: 4, passed: 3, passRate: 0.75 });
+  });
+  it("an empty run has pass rate 0, never NaN", () => {
+    expect(summarize([]).passRate).toBe(0);
+  });
+});
