@@ -58,6 +58,7 @@ This directory contains Architecture Decision Records (ADRs) documenting signifi
 | [ADR-050](ADR-050-hospitality-styles-use-tokens-for-every-scale.md)                     | Hospitality Styles Use Tokens for Every Scale                                                    | active                        | 2026-12-01 |
 | [ADR-051](ADR-051-chat-tools-load-by-group-and-request-size-is-budgeted.md)             | Chat Tools Load by Group and Request Size Is Budgeted                                            | active                        | 2026-12-08 |
 | [ADR-052](ADR-052-mcp-servers-are-narrow-structured-and-scoped-by-the-callers-token.md) | MCP Servers Are Narrow, Structured and Scoped by the Caller's Token                              | active                        | 2026-12-12 |
+| [ADR-053](ADR-053-hospitality-e2e-specs-use-user-facing-locators-and-web-first-waits.md) | Hospitality E2E Specs Use User-Facing Locators and Web-First Waits | provisional | 2026-12-12 |
 | [ADR-053](ADR-053-oauth-21-for-mcp-is-deferred-until-a-public-client-exists.md)         | OAuth 2.1 for MCP Is Designed Now, Built When a Public Client Exists                             | provisional                   | 2026-12-13 |
 
 ## Format
