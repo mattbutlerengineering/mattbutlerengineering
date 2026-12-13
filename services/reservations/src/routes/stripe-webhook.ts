@@ -9,6 +9,7 @@ import { WebhookEventRouter } from "./webhook-event-router.js";
 import { resolveVenueId } from "../services/resolve-venue.js";
 import { markDoneRefundFailed } from "../services/closure-refund-store.js";
 import { runWithVenueContext } from "../services/venue-context-store.js";
+import { onEventDepositFailed, onEventDepositHeld } from "../services/eventAccept.js";
 
 /**
  * Narrow logger shape `onChargeRefunded` needs — satisfied by
@@ -99,6 +100,21 @@ async function holdIfPending(
     if (deposit.status === "pending") {
       await deps.deposits.hold(deposit.id, paymentIntentId);
     }
+    // A Big Table event's deposit (#11814): the proposal is accepted only once it is held. Runs on
+    // every delivery (finalize is idempotent), so a webhook that landed before the redirect and
+    // one that lands after reach the same state.
+    if (deposit.status === "pending" || deposit.status === "held") {
+      await onEventDepositHeld(deposit, deps.deposits);
+    }
+  });
+}
+
+/** A declined card or cancelled intent frees an event's held tables (#11814). */
+async function onPaymentIntentFailed(event: Stripe.Event, deps: WebhookDeps): Promise<void> {
+  const paymentIntent = event.data.object as Stripe.PaymentIntent;
+  await withDepositVenueContext(paymentIntent.id, event.type, async () => {
+    const deposit = await deps.deposits.getByPaymentIntentId(paymentIntent.id);
+    if (deposit?.status === "pending") await onEventDepositFailed(deposit);
   });
 }
 
@@ -131,6 +147,7 @@ async function onPaymentIntentCanceled(event: Stripe.Event, deps: WebhookDeps): 
     if (!deposit) return;
 
     // If pending, can't directly transition (no transition pending → uncollectable/refunded).
+    if (deposit.status === "pending") await onEventDepositFailed(deposit);
     if (deposit.status !== "held") return;
 
     // Stripe's `cancellation_reason` is the only reliable signal for WHY this
@@ -272,6 +289,7 @@ function createWebhookRouter(deps: WebhookDeps): WebhookEventRouter {
       onPaymentIntentAmountCapturableUpdated(event, deps)
     )
     .register("payment_intent.canceled", (event) => onPaymentIntentCanceled(event, deps))
+    .register("payment_intent.payment_failed", (event) => onPaymentIntentFailed(event, deps))
     .register("charge.refunded", (event) => onChargeRefunded(event, deps))
     .register("charge.refund.updated", (event) => onChargeRefundUpdated(event, deps));
 }

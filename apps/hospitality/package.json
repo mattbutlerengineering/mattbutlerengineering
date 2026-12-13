@@ -31,6 +31,11 @@
       "limit": "150 kB"
     },
     {
+      "name": "Public proposal route (lazy chunk: view plus Accept & pay; crossed the 5 kB coverage floor when the accept flow landed, #11814; ~2.7 kB gzipped, 7.2 kB raw)",
+      "path": "dist/assets/ProposalPage-*.js",
+      "limit": "3.2 kB"
+    },
+    {
       "name": "Event request detail route (lazy chunk: the page plus the proposal builder; crossed the 5 kB coverage floor when Build proposal was added, #11812; 2.19 kB brotlied measured)",
       "path": "dist/assets/EventRequestDetailPage-*.js",
       "limit": "2.6 kB"

@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, EmptyState, Stack, Text } from "@mattbutlerengineering/rialto";
 import type { FloorPlan, FloorPlanLayout, Table, TableShapeMetadata } from "@mbe/types";
-import { ApiClientError, type ProposalData } from "@mbe/api-client";
+import { ApiClientError, type ProposalAcceptResult, type ProposalData } from "@mbe/api-client";
+import { ProposalAccept } from "./ProposalAccept.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { PageHeader } from "../components/PageHeader.js";
@@ -94,6 +95,7 @@ function ProposalPageContent() {
   const { t, i18n } = useTranslation();
   const { token = "" } = useParams();
   const api = usePublicApiClient({ baseUrl: API_BASE, maxRetries: 3 });
+  const [awaiting, setAwaiting] = useState(false);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["proposal", token],
@@ -110,7 +112,13 @@ function ProposalPageContent() {
     },
     enabled: token !== "",
     retry: false,
+    // After paying, the deposit hold arrives by webhook: poll until the proposal turns ACCEPTED.
+    refetchInterval: (query) => (awaiting && query.state.data?.status === "SENT" ? 2000 : false),
   });
+  const settle = () => {
+    setAwaiting(true);
+    void refetch();
+  };
 
   useDocumentTitle(
     data
@@ -220,7 +228,14 @@ function ProposalPageContent() {
           </Stack>
         </Card>
 
-        <ProposalOutcome status={data.status} />
+        <ProposalOutcome
+          status={data.status}
+          onAccept={() => api.reservations.acceptProposal(token)}
+          onSettled={settle}
+        />
+        {awaiting && data.status === "SENT" ? (
+          <Alert variant="info">{t("proposalPage.confirmingDeposit")}</Alert>
+        ) : null}
       </Stack>
     </main>
   );
@@ -241,7 +256,15 @@ function TermRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ProposalOutcome({ status }: { status: ProposalData["status"] }) {
+function ProposalOutcome({
+  status,
+  onAccept,
+  onSettled,
+}: {
+  status: ProposalData["status"];
+  onAccept: () => Promise<ProposalAcceptResult>;
+  onSettled: () => void;
+}) {
   const { t } = useTranslation();
   if (status === "ACCEPTED") {
     return (
@@ -264,16 +287,7 @@ function ProposalOutcome({ status }: { status: ProposalData["status"] }) {
       </Alert>
     );
   }
-  return (
-    <Stack gap="sm">
-      <Button disabled aria-describedby="proposal-accept-note">
-        {t("proposalPage.accept")}
-      </Button>
-      <Text variant="caption" color="secondary" id="proposal-accept-note">
-        {t("proposalPage.acceptSoon")}
-      </Text>
-    </Stack>
-  );
+  return <ProposalAccept onAccept={onAccept} onSettled={onSettled} />;
 }
 
 ProposalPage.displayName = "ProposalPage";

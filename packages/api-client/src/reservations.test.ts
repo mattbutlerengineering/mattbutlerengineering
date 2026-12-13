@@ -874,6 +874,23 @@ describe("ReservationsClient invites", () => {
     expect(result).toEqual(proposal);
   });
 
+  it("POSTs /public/v1/proposals/:token/accept and returns the payment details", async () => {
+    const due = {
+      status: "PAYMENT_REQUIRED",
+      clientSecret: "pi_secret",
+      amountCents: 50000,
+      currency: "usd",
+    };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: due }));
+
+    const result = await makeClient().acceptProposal("tok/en");
+
+    const [url, options] = mockFetch.mock.calls[0]!;
+    expect(new URL(url as string).pathname).toBe("/public/v1/proposals/tok%2Fen/accept");
+    expect(options?.method).toBe("POST");
+    expect(result).toEqual(due);
+  });
+
   it("POSTs the first name and status to /public/v1/invites/:token/rsvp", async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: { ok: true } }, 201));
 

@@ -13,7 +13,14 @@ vi.mock("../services/public-proposal.js", () => ({
   getProposalPublicView: vi.fn(),
 }));
 
+vi.mock("../services/eventAccept.js", () => ({
+  acceptProposal: vi.fn(),
+  onEventDepositHeld: vi.fn(),
+  onEventDepositFailed: vi.fn(),
+}));
+
 import { getProposalPublicView } from "../services/public-proposal.js";
+import { acceptProposal } from "../services/eventAccept.js";
 
 function stubNotifications(): never {
   return {
@@ -99,5 +106,47 @@ describe("GET /public/v1/proposals/:token", () => {
       last = (await get(TOKEN, "10.0.0.41")).statusCode;
     }
     expect(last).toBe(429);
+  });
+
+  describe("POST /public/v1/proposals/:token/accept", () => {
+    const post = (token: string) =>
+      app.inject({ method: "POST", url: `/public/v1/proposals/${token}/accept` });
+
+    it.each([
+      [{ kind: "missing" }, 404],
+      [{ kind: "expired" }, 410],
+      [{ kind: "conflict" }, 409],
+      [{ kind: "payment_unavailable" }, 502],
+    ] as const)("maps %j to %i", async (outcome, status) => {
+      vi.mocked(acceptProposal).mockResolvedValue(outcome);
+      expect((await post(TOKEN)).statusCode).toBe(status);
+    });
+
+    it("answers ACCEPTED when no payment is needed", async () => {
+      vi.mocked(acceptProposal).mockResolvedValue({ kind: "accepted" });
+      const res = await post(TOKEN);
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ data: { status: "ACCEPTED" } });
+    });
+
+    it("returns only the client secret and amount when a deposit is due", async () => {
+      vi.mocked(acceptProposal).mockResolvedValue({
+        kind: "payment_required",
+        clientSecret: "pi_secret",
+        depositId: "dep-internal",
+        amountCents: 50_000,
+        currency: "usd",
+      });
+      const res = await post(TOKEN);
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({
+        data: {
+          status: "PAYMENT_REQUIRED",
+          clientSecret: "pi_secret",
+          amountCents: 50_000,
+          currency: "usd",
+        },
+      });
+    });
   });
 });

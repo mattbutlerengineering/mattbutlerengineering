@@ -35,6 +35,8 @@ vi.mock("../services/database.js", async () => {
         update: vi.fn(),
       },
       reservationEvent: { create: vi.fn() },
+      // Ordinary deposits belong to no Big Table event (#11814): no eventId, nothing to finalize.
+      reservation: { findUnique: vi.fn().mockResolvedValue({ venueId: "venue-1", eventId: null }) },
       closureOutcome: { updateMany: mockOutcomeUpdateMany, findFirst: mockOutcomeFindFirst },
     },
   });

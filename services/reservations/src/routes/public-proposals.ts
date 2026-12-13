@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createProblemDetails } from "@mbe/types";
 import { getProposalPublicView } from "../services/public-proposal.js";
+import { acceptProposal } from "../services/eventAccept.js";
 
 /**
  * Public Big Table proposal view (#11813). The link token alone authorises this read-only,
@@ -42,6 +43,63 @@ export const publicProposalRoutes: FastifyPluginAsync = async (fastify) => {
           })),
         },
       });
+    }
+  );
+
+  /**
+   * Accept (#11814): holds every arrangement table and starts the deposit. The proposal turns
+   * ACCEPTED only when the deposit is held (webhook), never from this response. The per-IP cap
+   * is tight: every call can reach Stripe.
+   */
+  fastify.post<{ Params: { token: string } }>(
+    "/public/v1/proposals/:token/accept",
+    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const outcome = await acceptProposal(request.params.token, {
+        payments: fastify.payments,
+        deposits: fastify.services.depositService,
+      });
+      switch (outcome.kind) {
+        case "missing":
+          return reply
+            .status(404)
+            .send(createProblemDetails(404, "Not Found", "This proposal was not found"));
+        case "expired":
+          return reply
+            .status(410)
+            .send(createProblemDetails(410, "Gone", "This proposal is no longer open"));
+        case "conflict":
+          return reply
+            .status(409)
+            .send(
+              createProblemDetails(
+                409,
+                "Conflict",
+                "One of the tables is no longer available. Ask the venue for a new proposal."
+              )
+            );
+        case "payment_unavailable":
+          return reply
+            .status(502)
+            .send(
+              createProblemDetails(
+                502,
+                "Bad Gateway",
+                "Could not start the deposit with the payment provider. Please try again."
+              )
+            );
+        case "accepted":
+          return reply.status(200).send({ data: { status: "ACCEPTED" } });
+        case "payment_required":
+          return reply.status(200).send({
+            data: {
+              status: "PAYMENT_REQUIRED",
+              clientSecret: outcome.clientSecret,
+              amountCents: outcome.amountCents,
+              currency: outcome.currency,
+            },
+          });
+      }
     }
   );
 };
