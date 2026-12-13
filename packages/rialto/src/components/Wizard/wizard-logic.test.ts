@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   pruneValues,
+  resolveStepId,
   validateStep,
   visibleSteps,
   type WizardErrors,
@@ -113,5 +114,21 @@ describe("validateStep", () => {
     };
     expect(validateStep(step, {})).toEqual({ email: "Required" });
     expect(validateStep(step, { email: "x" })).toEqual({});
+  });
+});
+
+describe("resolveStepId", () => {
+  it("keeps a visible step", () => {
+    expect(resolveStepId(steps, { partySize: 10 }, "room")).toBe("room");
+  });
+
+  it("moves to the next visible step at or after a hidden one", () => {
+    expect(resolveStepId(steps, { partySize: 2 }, "room")).toBe("contact");
+  });
+
+  it("falls back to the previous visible step, then the first", () => {
+    const tail: WizardStep[] = [steps[0]!, { ...steps[3]!, when: () => false }];
+    expect(resolveStepId(tail, {}, "contact")).toBe("party");
+    expect(resolveStepId(steps, {}, null)).toBe("party");
   });
 });

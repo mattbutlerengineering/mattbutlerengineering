@@ -80,3 +80,22 @@ export function validateStep(step: WizardStep, values: WizardValues): WizardErro
   }
   return errors;
 }
+
+/**
+ * The step to show for `stepId` once values change. A hidden (or unknown) step
+ * moves to the next visible step at or after its position, else the nearest
+ * one before; `null` means the first visible step. Assumes one step is visible.
+ */
+export function resolveStepId(
+  steps: readonly WizardStep[],
+  values: WizardValues,
+  stepId: string | null
+): string {
+  const live = visibleSteps(steps, values);
+  if (stepId !== null && live.some((s) => s.id === stepId)) return stepId;
+  const position = steps.findIndex((s) => s.id === stepId);
+  if (position === -1) return (live[0] as WizardStep).id;
+  const after = live.find((s) => steps.indexOf(s) >= position);
+  const before = live.filter((s) => steps.indexOf(s) < position).at(-1);
+  return ((after ?? before ?? live[0]) as WizardStep).id;
+}

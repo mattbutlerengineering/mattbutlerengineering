@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   pruneValues,
+  resolveStepId,
   validateStep,
   visibleSteps,
   type WizardErrors,
@@ -70,13 +71,15 @@ export function useWizard({
     };
   });
   const [errors, setErrors] = useState<WizardErrors>({});
+  // Bumped only when Next or Submit is blocked, so the view focuses the first invalid field then and not on each keystroke.
+  const [focusRequest, setFocusRequest] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitFailed, setSubmitFailed] = useState(false);
 
   const { values } = state;
   const live = visibleSteps(steps, values);
-  const found = live.findIndex((s) => s.id === state.stepId);
-  const index = found === -1 ? 0 : found;
+  const currentId = resolveStepId(steps, values, state.stepId);
+  const index = live.findIndex((s) => s.id === currentId);
   const step = live[index] as WizardStep;
 
   useEffect(() => {
@@ -96,10 +99,10 @@ export function useWizard({
 
   const setValue = useCallback(
     (field: string, value: unknown) => {
-      setState((prev) => ({
-        ...prev,
-        values: pruneValues(steps, { ...prev.values, [field]: value }),
-      }));
+      setState((prev) => {
+        const nextValues = pruneValues(steps, { ...prev.values, [field]: value });
+        return { values: nextValues, stepId: resolveStepId(steps, nextValues, prev.stepId) };
+      });
       setErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== field)));
     },
     [steps]
@@ -119,29 +122,42 @@ export function useWizard({
     if (index > 0) moveTo((live[index - 1] as WizardStep).id);
   };
 
+  const clearSaved = () => {
+    if (!storage || !persistKey) return;
+    try {
+      storage.removeItem(KEY_PREFIX + persistKey);
+    } catch {
+      // The submit already succeeded; a stale saved draft is the only cost.
+      return;
+    }
+  };
+
   const submit = async () => {
     const failing = live.find((s) => Object.keys(validateStep(s, values)).length > 0);
     if (failing) {
       moveTo(failing.id, validateStep(failing, values));
+      setFocusRequest((n) => n + 1);
       return;
     }
     setSubmitting(true);
     setSubmitFailed(false);
     try {
       await onSubmit(pruneValues(steps, values));
-      if (storage && persistKey) storage.removeItem(KEY_PREFIX + persistKey);
     } catch {
       // The handler owns its own reporting; the wizard only shows that it failed.
       setSubmitFailed(true);
-    } finally {
       setSubmitting(false);
+      return;
     }
+    setSubmitting(false);
+    clearSaved();
   };
 
   const next = async () => {
     const stepErrors = validateStep(step, values);
     if (Object.keys(stepErrors).length > 0) {
       setErrors(stepErrors);
+      setFocusRequest((n) => n + 1);
       return;
     }
     if (index < live.length - 1) {
@@ -154,6 +170,7 @@ export function useWizard({
   return {
     values,
     errors,
+    focusRequest,
     steps: live,
     step,
     index,

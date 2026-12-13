@@ -34,6 +34,12 @@ const steps: WizardStep[] = [
 - Focus moves to the new step heading, each change is announced ("Step 2 of 3: Room"), and Enter advances.
 - The step list is synchronous. For a server lookup, fetch first and put the result in `values` (or in a closure) so `when` stays pure.
 
+## Scope and decisions
+
+- **Component-hosted flows only.** `Wizard` owns its step state. Venue onboarding is not migrated: its steps are router routes under `OnboardingLayout`, its progress rail lives in a separate brand panel, and its progress is saved server-side, so an in-component step host does not fit. Moving it would be its own routing PR.
+- **No form library.** State is internal, and `schema` only needs a `safeParse`, so Zod works without a dependency.
+- **The step list is synchronous.** See Behavior for how to handle a server lookup.
+
 ## Strings
 
 Back, Next, Submit, the step announcement and the submit-failed alert come from the locale dictionary (`wizard*` keys, [ADR-028](../../../docs/adr/ADR-028-rialto-localization-through-context.md)). Step titles and step content belong to the consumer; app code passes translated strings.

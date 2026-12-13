@@ -128,4 +128,37 @@ describe("Wizard", () => {
     expect(screen.getByRole("button", { name: "Suivant" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Étape 1 sur 2 : Party");
   });
+
+  it("keeps focus where the user types after a blocked Next", async () => {
+    function Two({ errors, values, setValue }: WizardStepContext) {
+      return (
+        <>
+          {(["a", "b"] as const).map((name) => (
+            <input
+              key={name}
+              aria-label={name}
+              aria-invalid={errors[name] ? true : undefined}
+              value={String(values[name] ?? "")}
+              onChange={(e) => setValue(name, e.target.value)}
+            />
+          ))}
+        </>
+      );
+    }
+    const two: WizardStep[] = [
+      {
+        id: "two",
+        title: "Two",
+        fields: ["a", "b"],
+        component: Two,
+        validate: () => ({ a: "Need a", b: "Need b" }),
+      },
+    ];
+    render(<Wizard steps={two} onSubmit={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(screen.getByLabelText("a")).toHaveFocus());
+    await user.click(screen.getByLabelText("b"));
+    await user.keyboard("x");
+    expect(screen.getByLabelText("b")).toHaveFocus();
+  });
 });

@@ -149,4 +149,51 @@ describe("useWizard", () => {
     const { result } = setup({ persistKey: "t", storage });
     expect(result.current.step.id).toBe("party");
   });
+
+  it("moves to the nearest remaining step when the current one becomes hidden", () => {
+    const hiding: WizardStep[] = [
+      { id: "party", title: "Party", fields: ["partySize"], component: Noop },
+      {
+        id: "room",
+        title: "Room",
+        fields: ["room"],
+        component: Noop,
+        when: (v) => v.hideRoom !== true,
+      },
+      { id: "contact", title: "Contact", fields: ["email"], component: Noop },
+    ];
+    const { result } = renderHook(() => useWizard({ steps: hiding, onSubmit: vi.fn() }));
+    act(() => void result.current.next());
+    expect(result.current.step.id).toBe("room");
+    act(() => result.current.setValue("hideRoom", true));
+    expect(result.current.step.id).toBe("contact");
+    act(() => result.current.back());
+    expect(result.current.step.id).toBe("party");
+  });
+
+  it("does not report a successful submit as failed when clearing storage throws", async () => {
+    const storage = {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {
+        throw new Error("denied");
+      },
+    };
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() =>
+      useWizard({
+        steps,
+        onSubmit,
+        persistKey: "t",
+        storage,
+        initialValues: { partySize: 2, email: "a" },
+      })
+    );
+    act(() => result.current.goTo(1));
+    await act(async () => {
+      await result.current.next();
+    });
+    expect(onSubmit).toHaveBeenCalled();
+    expect(result.current.submitFailed).toBe(false);
+  });
 });

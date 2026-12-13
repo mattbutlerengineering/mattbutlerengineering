@@ -41,7 +41,7 @@ export const Wizard = forwardRef<HTMLDivElement, WizardProps>(
   ({ submitLabel, className, ...options }, ref) => {
     const { messages } = useRialtoLocale();
     const wizard = useWizard(options);
-    const { step, steps, index, errors } = wizard;
+    const { step, steps, index, errors, focusRequest } = wizard;
     const headingRef = useRef<HTMLHeadingElement>(null);
     const bodyRef = useRef<HTMLDivElement>(null);
     const mounted = useRef(false);
@@ -57,11 +57,12 @@ export const Wizard = forwardRef<HTMLDivElement, WizardProps>(
       headingRef.current?.focus();
     }, [step.id]);
 
-    // After a blocked Next, put focus on the first field the step marked invalid.
+    // After a blocked Next or Submit, focus the first field the step marked invalid.
+    // Keyed on the request counter, not `errors`, so typing never pulls focus back.
     useEffect(() => {
-      if (Object.keys(errors).length === 0) return;
+      if (focusRequest === 0) return;
       bodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-    }, [errors]);
+    }, [focusRequest]);
 
     const handleSubmit = (event: FormEvent) => {
       event.preventDefault();
