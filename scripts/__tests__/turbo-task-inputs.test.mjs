@@ -1236,3 +1236,60 @@ describe("@mbe/service-bootstrap test/test:coverage hashes ignore its own docs",
     }
   );
 });
+
+/**
+ * Ten more packages had the same defect as the ones above: root `test` /
+ * `test:coverage` inputs are a bare `$TURBO_DEFAULT$`, so every tracked `.md`
+ * file in the package busts the cache on an edit no test reads. Verified
+ * empty for all ten: `grep -rl '\.md' --include='*.test.ts' --include='*.test.tsx'
+ * --include='*.test.mjs' <dir>` (measured on `packages/rialto-catalog`: the
+ * `@mbe/rialto-catalog#test` dry-run hash moved from a one-line append to
+ * `CLAUDE.md` before the `turbo.json` fix in this PR). Unlike the hash-probe
+ * tests above, this asserts the resolved input set directly instead of
+ * mutating files, since the claim is "no `.md` path is ever hashed here", not
+ * "this one file doesn't move the hash".
+ *
+ * `@mbe/cli`, `@mbe/api-client`, `@mbe/hospitality`, `@mbe/infrastructure`,
+ * `@mbe/reservations-service`, `@mbe/gen` and `@mbe/scripts` are NOT in this
+ * list: each has at least one test that reads a `.md` file (e.g. `@mbe/gen`'s
+ * `TemplateGallery.coverage.test.tsx` reads `docs/template-coverage-audit.md`
+ * by path), so narrowing their inputs needs a per-file negation, not a
+ * blanket one — left for a future fire.
+ */
+const MD_INPUT_PACKAGES = [
+  "@mbe/acmm",
+  "@mbe/auth",
+  "@mbe/availability",
+  "@mbe/cancellation-policy",
+  "@mbe/config",
+  "@mbe/gh-client",
+  "@mbe/rialto-catalog",
+  "@mbe/sentry",
+  "@mbe/site-nav",
+  "@mbe/ui-quality-capture",
+];
+
+function resolvedTestInputPaths(pkg) {
+  const env = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
+  delete env.TURBO_TOKEN;
+  delete env.TURBO_TEAM;
+  const stdout = execFileSync(
+    TURBO_BIN,
+    ["run", "test", "test:coverage", `--filter=${pkg}`, "--dry-run=json"],
+    { cwd: ROOT, encoding: "utf8", env, maxBuffer: 64 * 1024 * 1024 }
+  );
+  const { tasks } = JSON.parse(stdout);
+  const byId = Object.fromEntries(tasks.map((t) => [t.taskId, t]));
+  return {
+    test: Object.keys(byId[`${pkg}#test`]?.inputs ?? {}),
+    coverage: Object.keys(byId[`${pkg}#test:coverage`]?.inputs ?? {}),
+  };
+}
+
+describe.each(MD_INPUT_PACKAGES)("%s test/test:coverage inputs ignore markdown", (pkg) => {
+  it("resolves no .md paths", { timeout: 120_000 }, () => {
+    const inputs = resolvedTestInputPaths(pkg);
+    expect(inputs.test.filter((p) => p.endsWith(".md"))).toEqual([]);
+    expect(inputs.coverage.filter((p) => p.endsWith(".md"))).toEqual([]);
+  });
+});
