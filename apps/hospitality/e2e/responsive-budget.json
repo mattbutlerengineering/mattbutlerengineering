@@ -1,0 +1,24 @@
+{
+  "default": {
+    "captures": 160,
+    "budget": {
+      "pageOverflow": 0,
+      "offscreen": 0,
+      "tapTarget": 58,
+      "unevenRow": 0,
+      "smallText": 144,
+      "clippedBox": 0
+    }
+  },
+  "stress": {
+    "captures": 160,
+    "budget": {
+      "pageOverflow": 0,
+      "offscreen": 0,
+      "tapTarget": 58,
+      "unevenRow": 0,
+      "smallText": 144,
+      "clippedBox": 0
+    }
+  }
+}

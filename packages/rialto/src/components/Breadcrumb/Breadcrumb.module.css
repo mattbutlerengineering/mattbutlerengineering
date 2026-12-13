@@ -87,3 +87,13 @@
   cursor: default;
   letter-spacing: 0.1em;
 }
+
+/* Touch devices: the link is a 44px target without moving the trail (WCAG 2.5.8, ADR-054). */
+@media (pointer: coarse) {
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    margin-block: 0;
+  }
+}

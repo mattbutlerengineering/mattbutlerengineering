@@ -280,3 +280,11 @@
 .drillPanel {
   padding: var(--rialto-space-xs) var(--rialto-space-xs) var(--rialto-space-md);
 }
+
+/* Touch devices: every nav row is a 44px target (WCAG 2.5.8, ADR-054). */
+@media (pointer: coarse) {
+  .navLink,
+  .sectionHeader {
+    min-block-size: 44px;
+  }
+}

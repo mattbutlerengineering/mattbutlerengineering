@@ -44,10 +44,11 @@
   padding: 0;
   border: none;
   border-radius: var(--rialto-radius-default);
-  background: var(--rialto-surface-elevated);
+  background: transparent;
   color: var(--rialto-text-secondary);
   cursor: pointer;
-  box-shadow: var(--rialto-shadow-sm);
+  /* Flat, like the site header's menu button above it, so the two read as one family. */
+  box-shadow: none;
   transition:
     color var(--rialto-duration-standard) ease,
     background-color var(--rialto-duration-standard) ease;
@@ -55,7 +56,7 @@
 
 .mobileSidebarToggle:hover {
   color: var(--rialto-text-primary);
-  background: var(--rialto-surface);
+  background: var(--rialto-surface-elevated);
 }
 
 .mobileSidebarToggle:focus-visible {
