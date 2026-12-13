@@ -683,6 +683,18 @@ const tokenRouteFixtures: Record<string, RouteFixture> = {
       expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
     },
   },
+  "GET /public/v1/proposals/:token": {
+    kind: "ok",
+    run: async (ctx) => {
+      // The token is venue-less, so the scope proof is that an unknown (well-formed) token
+      // resolves to no venue and answers 404 instead of erroring or entering a context.
+      const denied = await asAdmin(ctx, {
+        method: "GET",
+        url: `/public/v1/proposals/${"Z".repeat(43)}`,
+      });
+      expect(denied.statusCode, `expected 404, got ${denied.statusCode}: ${denied.body}`).toBe(404);
+    },
+  },
   "POST /public/v1/invites/:token/rsvp": {
     kind: "ok",
     run: async (ctx) => {

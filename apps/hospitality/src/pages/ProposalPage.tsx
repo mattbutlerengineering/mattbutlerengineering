@@ -1,0 +1,279 @@
+import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useParams } from "react-router";
+import { useTranslation } from "react-i18next";
+import { Alert, Button, Card, EmptyState, Stack, Text } from "@mattbutlerengineering/rialto";
+import type { FloorPlan, FloorPlanLayout, Table, TableShapeMetadata } from "@mbe/types";
+import { ApiClientError, type ProposalData } from "@mbe/api-client";
+import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
+import { PageHeader } from "../components/PageHeader.js";
+import { WidgetLocaleScope, WidgetLocalePicker } from "../components/booking-widget/index.js";
+import { FloorPlanCanvas } from "../components/floor-plan/index.js";
+import type { TableDisplayStatus } from "../components/floor-plan/table-status.js";
+import { formatCurrencyFromCents, formatLongDateWithYear } from "../utils/format.js";
+import styles from "./ProposalPage.module.css";
+
+const API_BASE = import.meta.env.VITE_API_URL ?? "";
+
+class ProposalLoadError extends Error {
+  constructor(public readonly type: "notFound" | "error") {
+    super(type);
+    this.name = "ProposalLoadError";
+  }
+}
+
+const NO_OP = () => undefined;
+
+function toFloorPlan(plan: NonNullable<ProposalData["floorPlan"]>): FloorPlan {
+  return {
+    id: plan.id,
+    venueId: "",
+    name: plan.name,
+    isActive: true,
+    layoutJson: plan.layoutJson as FloorPlanLayout,
+    createdAt: "",
+    updatedAt: "",
+  };
+}
+
+function toTable(table: ProposalData["tables"][number]): Table {
+  return {
+    id: table.id,
+    name: table.name,
+    tableNumber: null,
+    capacity: table.capacity,
+    minCovers: 1,
+    maxCovers: null,
+    location: null,
+    isActive: true,
+    priority: 0,
+    status: "AVAILABLE",
+    venueId: null,
+    floorPlanId: table.floorPlanId,
+    shapeMetadata: table.shapeMetadata as TableShapeMetadata | null,
+    createdAt: "",
+    updatedAt: "",
+  };
+}
+
+function StatePage({
+  heading,
+  description,
+  action,
+}: {
+  heading: string;
+  description: string;
+  action?: ReactNode;
+}) {
+  return (
+    <main>
+      <Stack align="center" justify="center" style={{ minHeight: "100vh", padding: "2rem" }}>
+        <EmptyState
+          variant="elevated"
+          headingLevel={1}
+          heading={heading}
+          description={description}
+          action={action}
+        />
+      </Stack>
+    </main>
+  );
+}
+
+/** Login-free proposal at /p/:token for The Big Table (#11813). Read-only; the token is the only credential. */
+export function ProposalPage() {
+  return (
+    <WidgetLocaleScope>
+      <ProposalPageContent />
+    </WidgetLocaleScope>
+  );
+}
+
+function ProposalPageContent() {
+  const { t, i18n } = useTranslation();
+  const { token = "" } = useParams();
+  const api = usePublicApiClient({ baseUrl: API_BASE, maxRetries: 3 });
+
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["proposal", token],
+    queryFn: async (): Promise<ProposalData> => {
+      try {
+        return await api.reservations.getProposal(token);
+      } catch (err) {
+        // A client error means the token itself is bad; a server or network failure is transient.
+        if (err instanceof ApiClientError && err.statusCode < 500) {
+          throw new ProposalLoadError("notFound");
+        }
+        throw new ProposalLoadError("error");
+      }
+    },
+    enabled: token !== "",
+    retry: false,
+  });
+
+  useDocumentTitle(
+    data
+      ? t("proposalPage.venueDocumentTitle", { venue: data.venue.name })
+      : t("proposalPage.documentTitle")
+  );
+
+  if (isLoading || (token !== "" && !data && !error)) {
+    return (
+      <main>
+        <div role="status">
+          <PageHeader title={t("proposalPage.loading")} />
+        </div>
+      </main>
+    );
+  }
+
+  if (!data) {
+    if (error instanceof ProposalLoadError && error.type === "notFound") {
+      return (
+        <StatePage
+          heading={t("proposalPage.notFoundHeading")}
+          description={t("proposalPage.notFoundDescription")}
+        />
+      );
+    }
+    return (
+      <StatePage
+        heading={t("proposalPage.errorHeading")}
+        description={t("proposalPage.errorDescription")}
+        action={<Button onClick={() => void refetch()}>{t("proposalPage.retry")}</Button>}
+      />
+    );
+  }
+
+  const money = (cents: number) =>
+    formatCurrencyFromCents(cents, data.venue.currencyCode, i18n.language);
+  const highlight = new Map<string, TableDisplayStatus>(
+    data.tables.map((table) => [table.id, "reserved-soon"])
+  );
+
+  return (
+    <main className={styles.page}>
+      <Stack gap="lg" className={styles.column}>
+        <Stack direction="row" justify="end">
+          <WidgetLocalePicker />
+        </Stack>
+
+        <PageHeader title={t("proposalPage.heading")} />
+
+        <Card
+          role="group"
+          aria-label={t("proposalPage.cardLabel", { venue: data.venue.name })}
+          data-testid="proposal-card"
+        >
+          <Stack gap="sm" className={styles.cardInset}>
+            <Text as="p" variant="display">
+              {data.venue.name}
+            </Text>
+            <Text variant="body">{formatLongDateWithYear(data.date, i18n.language)}</Text>
+            <Text variant="body" color="secondary">
+              {t("proposalPage.seats", { count: data.seatCount })}
+            </Text>
+          </Stack>
+        </Card>
+
+        {data.floorPlan ? (
+          <Card>
+            <div
+              className={styles.canvas}
+              role="group"
+              aria-label={t("proposalPage.arrangementLabel")}
+            >
+              <FloorPlanCanvas
+                floorPlan={toFloorPlan(data.floorPlan)}
+                tables={data.tables.map(toTable)}
+                tableStatuses={highlight}
+                onTableMove={NO_OP}
+                onTableSelect={NO_OP}
+                selectedTableId={null}
+                readOnly
+              />
+            </div>
+          </Card>
+        ) : null}
+
+        <Card>
+          <Stack gap="sm" className={styles.cardInset}>
+            <Text as="h2" variant="label">
+              {t("proposalPage.termsTitle")}
+            </Text>
+            <dl className={styles.terms}>
+              {data.pricePerHeadCents !== null ? (
+                <TermRow
+                  label={t("proposalPage.pricePerHead")}
+                  value={money(data.pricePerHeadCents)}
+                />
+              ) : null}
+              {data.minimumSpendCents !== null ? (
+                <TermRow
+                  label={t("proposalPage.minimumSpend")}
+                  value={money(data.minimumSpendCents)}
+                />
+              ) : null}
+              <TermRow label={t("proposalPage.deposit")} value={money(data.depositCents)} />
+            </dl>
+          </Stack>
+        </Card>
+
+        <ProposalOutcome status={data.status} />
+      </Stack>
+    </main>
+  );
+}
+
+function TermRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className={styles.termRow}>
+      <dt>
+        <Text variant="body" color="secondary">
+          {label}
+        </Text>
+      </dt>
+      <dd className={styles.termValue}>
+        <Text variant="body">{value}</Text>
+      </dd>
+    </div>
+  );
+}
+
+function ProposalOutcome({ status }: { status: ProposalData["status"] }) {
+  const { t } = useTranslation();
+  if (status === "ACCEPTED") {
+    return (
+      <Alert variant="success" title={t("proposalPage.acceptedHeading")}>
+        {t("proposalPage.acceptedDescription")}
+      </Alert>
+    );
+  }
+  if (status === "EXPIRED") {
+    return (
+      <Alert variant="warning" title={t("proposalPage.expiredHeading")}>
+        {t("proposalPage.expiredDescription")}
+      </Alert>
+    );
+  }
+  if (status === "DECLINED") {
+    return (
+      <Alert variant="info" title={t("proposalPage.declinedHeading")}>
+        {t("proposalPage.declinedDescription")}
+      </Alert>
+    );
+  }
+  return (
+    <Stack gap="sm">
+      <Button disabled aria-describedby="proposal-accept-note">
+        {t("proposalPage.accept")}
+      </Button>
+      <Text variant="caption" color="secondary" id="proposal-accept-note">
+        {t("proposalPage.acceptSoon")}
+      </Text>
+    </Stack>
+  );
+}
+
+ProposalPage.displayName = "ProposalPage";

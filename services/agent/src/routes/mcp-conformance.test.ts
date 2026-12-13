@@ -98,12 +98,14 @@ describe("MCP tool conformance (ADR-052)", () => {
     }
   }
 
+  // Size ceilings for `JSON.stringify(tools).length` per scope, each the measured size plus 10%.
+  // Ceilings only go down; raising one needs a written reason (same rule as ADR-051).
   const scopes = [
-    { label: "read-only token", token: pat("reader"), writes: false },
-    { label: "write-scoped token", token: pat("writer"), writes: true },
+    { label: "read-only token", token: pat("reader"), writes: false, ceiling: 5617 },
+    { label: "write-scoped token", token: pat("writer"), writes: true, ceiling: 9644 },
   ] as const;
 
-  describe.each(scopes)("$label", ({ token, writes }) => {
+  describe.each(scopes)("$label", ({ token, writes, ceiling }) => {
     it("names are valid and unique, and the order is stable", async () => {
       const first = await listTools(token);
       const second = await listTools(token);
@@ -166,6 +168,11 @@ describe("MCP tool conformance (ADR-052)", () => {
           expect(a?.[hint as keyof typeof expected], `${tool.name} ${hint}`).toBe(value);
         }
       }
+    });
+
+    it("the tool list stays under its size ceiling (T9)", async () => {
+      const size = JSON.stringify(await listTools(token)).length;
+      expect(size, `tools/list is ${size} chars`).toBeLessThanOrEqual(ceiling);
     });
 
     it("the tool definitions match the reviewed snapshot (rug-pull guard)", async () => {

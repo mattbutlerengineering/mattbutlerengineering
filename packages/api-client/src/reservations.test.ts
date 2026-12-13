@@ -852,6 +852,28 @@ describe("ReservationsClient invites", () => {
     expect(result).toEqual(invite);
   });
 
+  it("GETs /public/v1/proposals/:token with the URL-encoded token and unwraps data", async () => {
+    const proposal = {
+      venue: { name: "The Oak Table", slug: "the-oak-table", currencyCode: "USD" },
+      date: "2027-01-15",
+      status: "SENT",
+      seatCount: 16,
+      pricePerHeadCents: 9000,
+      minimumSpendCents: null,
+      depositCents: 50000,
+      arrangement: { tableIds: ["t1"] },
+      floorPlan: { id: "fp1", name: "Main", layoutJson: { width: 800, height: 600 } },
+      tables: [{ id: "t1", name: "T1", capacity: 8, floorPlanId: "fp1", shapeMetadata: null }],
+    };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: proposal }));
+
+    const result = await makeClient().getProposal("tok/en");
+
+    const [url] = mockFetch.mock.calls[0]!;
+    expect(new URL(url as string).pathname).toBe("/public/v1/proposals/tok%2Fen");
+    expect(result).toEqual(proposal);
+  });
+
   it("POSTs the first name and status to /public/v1/invites/:token/rsvp", async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: { ok: true } }, 201));
 

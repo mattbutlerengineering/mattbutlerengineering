@@ -42,6 +42,7 @@ import { cancelReservationRoutes } from "./routes/cancel-reservation.js";
 import { manageSignalRoutes } from "./routes/manage-signal.js";
 import { manageInviteRoutes } from "./routes/manage-invite.js";
 import { publicInviteRoutes } from "./routes/public-invites.js";
+import { publicProposalRoutes } from "./routes/public-proposals.js";
 import { modifyReservationRoutes } from "./routes/modify-reservation.js";
 import { depositRoutes } from "./routes/deposits.js";
 import { publicDepositRoutes } from "./routes/public-deposits.js";
@@ -420,6 +421,7 @@ export async function buildApp(options: ReservationsAppOptions = {}): Promise<Fa
   await fastify.register(manageSignalRoutes);
   await fastify.register(manageInviteRoutes);
   await fastify.register(publicInviteRoutes);
+  await fastify.register(publicProposalRoutes);
   await fastify.register(modifyReservationRoutes);
   await fastify.register(publicUnsubscribeRoutes);
 

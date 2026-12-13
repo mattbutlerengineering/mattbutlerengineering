@@ -70,6 +70,7 @@ export const NEUTRAL_ROUTES: readonly string[] = [
   "/book",
   "/menu",
   "/i",
+  "/p",
   // A guest page under /reservations must never inherit Reservation's tint.
   "/reservations/manage",
 ];
