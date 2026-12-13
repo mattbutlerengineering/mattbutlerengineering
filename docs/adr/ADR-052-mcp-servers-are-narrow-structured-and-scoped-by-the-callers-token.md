@@ -40,7 +40,7 @@ Every MCP server we build or configure follows the rules below. **Enforced** mea
 | T6  | A tool serves a user task, not one REST endpoint. Names are specific, parameters unambiguous (`venueId`, not `id`), and each description says when to use the tool.                                                  | Anthropic                              | Review                                                           |
 | T7  | Input schemas are reused from the chat tools so the surfaces cannot drift.                                                                                                                                           | local                                  | Enforced for the read tools by construction (`createAgentTools`) |
 | T8  | Tool definitions are pinned: a changed name, title, description, schema or annotation fails until the snapshot is updated in a reviewed commit.                                                                      | OWASP (rug pull)                       | Enforced: snapshot hash in the conformance test                  |
-| T9  | The tool list for a scope stays under a size ceiling and is filtered by scope, not by connection. `tools/list` is the same on every connection and has a deterministic order.                                        | spec (**verified**), ADR-051           | Enforced for chat. **Gap** for MCP size: #11867                  |
+| T9  | The tool list for a scope stays under a size ceiling and is filtered by scope, not by connection. `tools/list` is the same on every connection and has a deterministic order.                                        | spec (**verified**), ADR-051           | Enforced for chat and MCP (`mcp-conformance.test.ts`)            |
 | T10 | Past about 20 tools in one scope, load tools by group.                                                                                                                                                               | Anthropic, ADR-051                     | Review                                                           |
 
 ### Results and data fetching
@@ -183,7 +183,7 @@ Not enforced until #11865. Verified in the 2026-07-28 changelog, tools page and 
 - A new MCP tool needs a description, a strict schema, annotations and a title, or CI fails. A changed description needs a snapshot update, which a reviewer sees.
 - A new server file with no conformance test beside it fails `pnpm check:mcp-servers`. `.mcp.json` now pins Sentry to 4.8.0 and Playwright to 0.0.87, so a bump is a deliberate commit.
 - Browser-based MCP clients are refused until an origin is allowed on purpose.
-- Rules marked Review still depend on people. Rules marked Gap have no gate yet: T9 (#11867), R3 and R4 (#11866), E3 (#11868), O1 (#11869) and A5 (#11871).
+- Rules marked Review still depend on people. Rules marked Gap have no gate yet: R3 and R4 (#11866), E3 (#11868), O1 (#11869) and A5 (#11871).
 - The two deviations are A4 (token forwarded to our own API) and A5 (no OAuth metadata). Both are acceptable only while every client is a developer tool used by a known user.
 - Evals cost model calls. They run on a schedule and on changes to tool descriptions, not on every push.
 
