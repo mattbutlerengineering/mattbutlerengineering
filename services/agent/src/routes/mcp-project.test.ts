@@ -7,6 +7,7 @@ const row = (i: number) => ({
   startTime: "2026-12-13T01:30:00.000Z",
   endTime: "2026-12-13T03:00:00.000Z",
   localTime: "8:30 PM",
+  localDateTime: "Sat, Dec 12, 8:30 PM",
   partySize: 4,
   status: "CONFIRMED",
   notes: "n".repeat(500),
@@ -34,6 +35,8 @@ describe("projectMcpResult", () => {
       expect(r).not.toHaveProperty(key);
     }
     expect(r).toMatchObject({ id: "res-1", guestName: "Guest", table: { name: "Table 1" } });
+    // Without these an MCP client only has UTC times and can quote the wrong dinner time.
+    expect(r).toMatchObject({ localTime: "8:30 PM", localDateTime: "Sat, Dec 12, 8:30 PM" });
     expect((r?.notes as string).length).toBe(200);
   });
 

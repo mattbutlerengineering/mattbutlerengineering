@@ -22,6 +22,9 @@ const KEPT_FIELDS = [
   "date",
   "startTime",
   "endTime",
+  // The venue-local times the chat adds so the model states the right time, not the UTC one.
+  "localTime",
+  "localDateTime",
   "partySize",
   "status",
   "guestName",
