@@ -59,12 +59,132 @@ function registerHandlers(api: ReturnType<typeof createMockApiClient>) {
     tokenId: "deadbeef",
   };
   registerWriteTools(server as never, deps);
-  return handlers;
+  return Object.assign(handlers, { log: deps.log });
 }
 
 function body(result: Awaited<ReturnType<Handler>>): Record<string, unknown> {
   return unwrapMcpResult(result.content[0]!.text) as Record<string, unknown>;
 }
+
+function callLines(log: FastifyBaseLogger) {
+  return vi
+    .mocked(log.info)
+    .mock.calls.filter((c) => c[1] === "mcp tool call")
+    .map((c) => c[0] as Record<string, unknown>);
+}
+
+describe("mcp write call log (ADR-052 O1, #11900)", () => {
+  const RES = {
+    id: "res-1",
+    venueId: "venue-1",
+    guestName: "Ann Guestwell",
+    startTime: "2026-12-01T19:00:00Z",
+    endTime: "2026-12-01T21:00:00Z",
+    partySize: 2,
+    tableId: "t-1",
+  };
+  const refusal403 = () =>
+    Object.assign(new Error("403"), {
+      problemDetails: { type: "about:blank", title: "Refused", status: 403, detail: "No." },
+    });
+
+  it("logs ok for a preview, with the token id and no guest data or tokens", async () => {
+    const api = createMockApiClient();
+    api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+    api.reservations.get.mockResolvedValue(RES);
+    const handlers = registerHandlers(api);
+    const preview = body(
+      await handlers["modify_reservation"]!({
+        venueId: "venue-1",
+        reservationId: "res-1",
+        partySize: 4,
+      })
+    );
+    const lines = callLines(handlers.log);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      tool: "modify_reservation",
+      venueId: "venue-1",
+      tokenId: "deadbeef",
+      outcome: "ok",
+    });
+    const raw = JSON.stringify(vi.mocked(handlers.log.info).mock.calls);
+    expect(raw).not.toContain("Ann Guestwell");
+    expect(raw).not.toContain("test-access-token");
+    expect(raw).not.toContain(String(preview["confirmToken"]));
+  });
+
+  it("logs error, not refused, when the preview read hits an outage", async () => {
+    const api = createMockApiClient();
+    api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+    api.reservations.get.mockRejectedValue(new Error("db down"));
+    const handlers = registerHandlers(api);
+    await handlers["modify_reservation"]!({
+      venueId: "venue-1",
+      reservationId: "res-1",
+      partySize: 4,
+    });
+    expect(callLines(handlers.log)[0]).toMatchObject({ outcome: "error" });
+  });
+
+  it("logs refused when the preview is refused", async () => {
+    const api = createMockApiClient();
+    api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+    api.reservations.get.mockResolvedValue({ ...RES, venueId: "other" });
+    const handlers = registerHandlers(api);
+    await handlers["modify_reservation"]!({
+      venueId: "venue-1",
+      reservationId: "res-1",
+      partySize: 4,
+    });
+    expect(callLines(handlers.log)[0]).toMatchObject({ outcome: "refused" });
+  });
+
+  it("logs refused for a bad confirmToken", async () => {
+    const api = createMockApiClient();
+    api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+    const handlers = registerHandlers(api);
+    await handlers["modify_reservation"]!({ venueId: "venue-1", confirmToken: "nope" });
+    expect(callLines(handlers.log)[0]).toMatchObject({ outcome: "refused" });
+  });
+
+  async function confirmWith(updateErr: unknown) {
+    const api = createMockApiClient();
+    api.venues.get.mockResolvedValue({ ianaTimezone: "UTC" });
+    api.reservations.get.mockResolvedValue(RES);
+    api.reservations.update.mockRejectedValue(updateErr);
+    const handlers = registerHandlers(api);
+    const preview = body(
+      await handlers["modify_reservation"]!({
+        venueId: "venue-1",
+        reservationId: "res-1",
+        partySize: 4,
+      })
+    );
+    await handlers["modify_reservation"]!({
+      venueId: "venue-1",
+      confirmToken: preview["confirmToken"],
+    });
+    const line = callLines(handlers.log)[1];
+    const raw = JSON.stringify(vi.mocked(handlers.log.info).mock.calls);
+    // The confirm token and the guest name never reach the call-log line, whatever the outcome.
+    expect(raw).not.toContain(String(preview["confirmToken"]));
+    expect(raw).not.toContain("Ann Guestwell");
+    return line;
+  }
+
+  it("logs error when a confirmed write hits an outage", async () => {
+    expect(await confirmWith(new Error("timeout"))).toMatchObject({ outcome: "error" });
+  });
+
+  it("logs refused when a confirmed write is refused by the server", async () => {
+    expect(await confirmWith(refusal403())).toMatchObject({
+      tool: "modify_reservation",
+      tokenId: "deadbeef",
+      outcome: "refused",
+    });
+  });
+});
 
 describe("mcp write tools", () => {
   it("previews a reservation move without writing, and signs a confirmToken over it", async () => {

@@ -43,7 +43,10 @@ interface Ctx {
 }
 
 type Input = Record<string, unknown>;
-type Preview = { readonly preview: Record<string, unknown> } | { readonly error: string };
+/** `refused: true` marks an answer on purpose (bad input, a 4xx); any other `error` is an outage. */
+type Preview =
+  | { readonly preview: Record<string, unknown> }
+  | { readonly error: string; readonly refused?: boolean };
 
 interface WriteTool {
   readonly description: string;
@@ -68,9 +71,11 @@ const MOVE_FIELDS = {
 
 const MOVE_KEYS = ["date", "startTime", "endTime", "partySize", "tableId"] as const;
 
-const failure = (err: unknown, what: string): { error: string } => {
+const failure = (err: unknown, what: string): { error: string; refused?: true } => {
   const refusal = refusalOf(err);
-  return { error: refusal?.detail ?? `Couldn't ${what} right now. Nothing was changed.` };
+  return refusal
+    ? { refused: true, error: refusal.detail }
+    : { error: `Couldn't ${what} right now. Nothing was changed.` };
 };
 
 async function previewModify({ api, venueId }: Ctx, input: Input): Promise<Preview> {
@@ -78,12 +83,18 @@ async function previewModify({ api, venueId }: Ctx, input: Input): Promise<Previ
     MOVE_KEYS.filter((k) => input[k] !== undefined).map((k) => [k, input[k]])
   );
   if (Object.keys(changes).length === 0) {
-    return { error: "Say what to change: date, startTime, endTime, tableId or partySize." };
+    return {
+      refused: true,
+      error: "Say what to change: date, startTime, endTime, tableId or partySize.",
+    };
   }
   try {
     const r = await api.reservations.get(String(input["reservationId"]));
     if (r.venueId !== venueId) {
-      return { error: "That reservation does not belong to this venue. Nothing was changed." };
+      return {
+        refused: true,
+        error: "That reservation does not belong to this venue. Nothing was changed.",
+      };
     }
     return {
       preview: {
@@ -108,10 +119,10 @@ async function previewModify({ api, venueId }: Ctx, input: Input): Promise<Previ
 async function previewPause({ api, venueId, timeZone }: Ctx, input: Input): Promise<Preview> {
   const today = todayIn(timeZone);
   const end = checkUntil(String(input["until"]), today);
-  if ("error" in end) return end;
+  if ("error" in end) return { ...end, refused: true };
   try {
     const named = await namedTableIds(api, venueId, input["tables"] as string[]);
-    if ("error" in named) return named;
+    if ("error" in named) return { ...named, refused: true };
     const impact = await api.availability.getClosureImpact(
       venueId,
       tablePauseRule(named.ids, today, end.endsOn)
@@ -139,7 +150,7 @@ async function previewPause({ api, venueId, timeZone }: Ctx, input: Input): Prom
 async function previewResume({ api, venueId, timeZone }: Ctx, input: Input): Promise<Preview> {
   try {
     const found = await findTablePause(api, venueId, input["tables"] as string[], timeZone);
-    if ("error" in found) return found;
+    if ("error" in found) return { ...found, refused: true };
     return {
       preview: {
         action: "Resume tables",
@@ -229,8 +240,13 @@ async function execute(
     messages: [],
     context: undefined,
   });
-  if (!result) return json({ error: "That tool isn't available." }, true);
-  return json(result, "error" in result);
+  if (!result)
+    return {
+      response: json({ error: "That tool isn't available." }, true),
+      outcome: "error" as const,
+    };
+  const outcome = !("error" in result) ? "ok" : result["refused"] === true ? "refused" : "error";
+  return { response: json(result, "error" in result), outcome } as const;
 }
 
 async function handle(name: WriteToolName, deps: WriteToolDeps, args: Record<string, unknown>) {
@@ -257,8 +273,8 @@ async function handle(name: WriteToolName, deps: WriteToolDeps, args: Record<str
     }
     try {
       const done = await execute(name, deps, ctx, verdict.input, verdict.nonce);
-      call.end(done.isError ? "refused" : "ok");
-      return done;
+      call.end(done.outcome);
+      return done.response;
     } catch (err) {
       call.end("error");
       throw err;
@@ -273,7 +289,7 @@ async function handle(name: WriteToolName, deps: WriteToolDeps, args: Record<str
     call.end("error");
     throw err;
   }
-  call.end("error" in result ? "refused" : "ok");
+  call.end(!("error" in result) ? "ok" : result.refused === true ? "refused" : "error");
   if ("error" in result) return json({ ...result, nothingChanged: true }, true);
   const { confirmToken: token, expiresAt } = signConfirm(deps.accessToken, {
     tool: name,
