@@ -11,6 +11,7 @@ const BASELINE: Record<string, number> = {
   "components/timeline/TimelineSkeleton.tsx": 2,
   "pages/AdminPage.tsx": 1,
   "pages/AvailabilityClosuresPage.tsx": 1,
+  "pages/AvailabilityExplainPage.tsx": 1,
   "pages/AvailabilityHoursPage.tsx": 1,
   "pages/AvailabilityHubPage.tsx": 1,
   "pages/AvailabilitySeasonalComparePage.tsx": 1,
