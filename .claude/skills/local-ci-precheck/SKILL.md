@@ -122,8 +122,9 @@ fail=0
   # `pnpm turbo test:coverage --concurrency=2`, narrowed to affected packages.
   tests_pid=""
   if [[ " $* " == *" --include-tests "* ]]; then
-    ( pnpm --dir scripts test ; s1=$? ;
-      pnpm turbo test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' ; s2=$? ;
+    ( s1=0 s2=0
+      pnpm --dir scripts test || s1=$?
+      pnpm turbo test:coverage --concurrency=2 --filter='...[origin/main]' --filter='!@mbe/scripts' || s2=$?
       exit $(( s1 || s2 )) ) 2>&1 | sed 's/^/[tests] /' &
     tests_pid=$!
   fi
