@@ -17,7 +17,7 @@ Variants `flat` (default) and `elevated`; sizes `sm` and `md`. Default open-box 
 ## Accessibility
 
 - The `heading` renders through Heading; set `headingLevel` (default 2) so it fits the page outline.
-- The default illustration is `aria-hidden`. The root carries `role="alert"`, so appearing with the page or after a filter change is announced — `role` can be overridden where a caller needs a different one.
+- The default illustration is `aria-hidden`. No live region: it appears with the page or after a filter change, and does not announce itself.
 - Keyboard and focus: the `action` Button only.
 
 ## Consistency
@@ -32,4 +32,4 @@ Use inside the container that would hold the items (table body, list area). Hosp
 
 ## Gaps
 
-None found.
+- It does not announce when a filter change empties a list; a polite live region around the results is the caller's job and is not documented elsewhere.

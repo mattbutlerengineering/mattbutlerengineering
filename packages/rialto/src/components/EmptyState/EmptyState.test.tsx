@@ -92,23 +92,6 @@ describe("EmptyState", () => {
     });
   });
 
-  describe("announcing on appearance", () => {
-    it("has role=alert so a freshly-mounted appearance is announced to screen readers", () => {
-      // role="status" is unreliable here: EmptyState is born with its content
-      // already in the DOM, and per #4833, AT only reliably catches that on
-      // role="alert" — "status"/aria-live="polite" is reliable only when an
-      // always-mounted region's content changes afterward.
-      render(<EmptyState heading="No results" />);
-      expect(screen.getByRole("alert")).toHaveTextContent("No results");
-    });
-
-    it("lets a consumer override the role", () => {
-      render(<EmptyState heading="No results" role="region" aria-label="Results" />);
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-      expect(screen.getByRole("region", { name: "Results" })).toBeInTheDocument();
-    });
-  });
-
   describe("additional coverage", () => {
     it("forwards HTML attributes like data-testid", () => {
       render(<EmptyState data-testid="empty-state" heading="Test" />);
