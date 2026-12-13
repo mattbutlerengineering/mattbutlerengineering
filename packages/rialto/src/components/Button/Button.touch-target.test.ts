@@ -28,13 +28,11 @@ describe("Button coarse-pointer touch target", () => {
     expect(blockBody).toMatch(/\.sm\s*\{[^}]*min-block-size:\s*44px[^}]*\}/);
   });
 
-  it("keeps the .sm rule on the size token, not a 44px literal, outside the coarse-pointer query", () => {
+  it("does not change the .sm rule outside the coarse-pointer query", () => {
     const css = readFileSync(CSS_PATH, "utf-8");
     const withoutMediaQueries = css.replace(/@media[^{]*\{[\s\S]*?\n\}/g, "");
 
     const smRule = withoutMediaQueries.match(/\.sm\s*\{([^}]*)\}/);
-    // ADR-054: the compact size reads --rialto-button-sm-height; only touch devices get 44px.
-    expect(smRule?.[1] ?? "").toMatch(/min-block-size:\s*var\(--rialto-button-sm-height\)/);
-    expect(smRule?.[1] ?? "").not.toMatch(/44px/);
+    expect(smRule?.[1] ?? "").not.toMatch(/min-block-size/);
   });
 });

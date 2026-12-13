@@ -13,8 +13,6 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  /* A select-like control: level with Input (ADR-054), and 44px on touch. */
-  min-block-size: var(--rialto-input-md-height);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   background: var(--rialto-surface-recessed);
   border: 1px solid var(--rialto-border);

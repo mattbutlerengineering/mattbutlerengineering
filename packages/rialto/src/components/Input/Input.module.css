@@ -16,7 +16,6 @@
   composes: focusRing from "../../styles/surfaces.module.css";
 
   width: 100%;
-  min-block-size: var(--rialto-input-md-height);
   padding: var(--rialto-space-xs) var(--rialto-space-sm);
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);

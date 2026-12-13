@@ -5,7 +5,6 @@
   align-items: center;
   justify-content: center;
   gap: var(--rialto-space-xs);
-  min-block-size: var(--rialto-button-md-height);
   padding: var(--rialto-space-xs) var(--rialto-space-md);
   border-radius: var(--rialto-radius-default);
   font-family: var(--rialto-font-sans);
@@ -168,13 +167,11 @@
 
 /* ── Sizes ───────────────────────────────────── */
 .sm {
-  min-block-size: var(--rialto-button-sm-height);
   padding: var(--rialto-space-2xs) var(--rialto-space-sm);
   font-size: var(--rialto-text-xs);
 }
 
 .lg {
-  min-block-size: var(--rialto-button-lg-height);
   padding: var(--rialto-space-sm) var(--rialto-space-lg);
   font-size: var(--rialto-text-base);
 }

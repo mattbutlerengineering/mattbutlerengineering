@@ -6,7 +6,7 @@ Decisions: [ADR-054](../adr/ADR-054-controls-in-a-row-share-a-height-from-the-si
 the 150-row stress data, before opening the PR.
 
 - [ ] Controls on one row share a size token (`sm`/`md`/`lg`); no literal control
-      height in app CSS. Rialto `Button` and `Input` already read the tokens.
+      height in app CSS. Rialto `Button` and `Input` keep their natural mouse height; touch gets 44px.
 - [ ] Touch widths (1024 and under): every control at least 44px; text at least
       12px (`--rialto-text-xs` is the floor; keycap hints excepted).
 - [ ] A time, a name and a status never share one wrapping line on a phone: one
