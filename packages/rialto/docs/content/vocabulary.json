@@ -1,0 +1,58 @@
+{
+  "$comment": "One canonical term per concept (#11927). statusWords and riskWords mirror enUS in src/i18n/messages.ts, which booking-vocabulary.ts keys into; scripts/content-guide.test.ts pins them. banned terms are matched case-insensitively as whole words in the en-US dictionary's string literals only.",
+  "terms": [
+    {
+      "term": "reservation",
+      "meaning": "A guest's claim on a table at a time. Never a free-form appointment.",
+      "banned": ["booking", "appointment"]
+    },
+    {
+      "term": "walk-in",
+      "meaning": "A party that arrives without a reservation. Hyphenated, lower case mid-sentence.",
+      "banned": ["walkin", "walk in"]
+    },
+    {
+      "term": "party size",
+      "meaning": "The number of guests in one reservation. Written \"Party of 4\" in a row, \"4 guests\" in a sentence.",
+      "banned": ["pax", "head count", "headcount"]
+    },
+    {
+      "term": "cover",
+      "meaning": "One seated guest, used only in staff reports and totals (\"120 covers\"). Guest-facing text says guests.",
+      "banned": ["pax"]
+    },
+    {
+      "term": "guest",
+      "meaning": "A person who dines. Staff are staff or team members, never guests.",
+      "banned": ["customer", "patron", "diner"]
+    },
+    {
+      "term": "table",
+      "meaning": "A physical table, or a row on the tape chart. Not a seat, not a booth, unless the venue names it so.",
+      "banned": ["seatings"]
+    },
+    {
+      "term": "shift",
+      "meaning": "A named service period such as Lunch or Dinner. Not a session.",
+      "banned": ["session"]
+    },
+    {
+      "term": "No Show",
+      "meaning": "A confirmed guest who did not arrive. The status word is written exactly as in statusWords.",
+      "banned": ["noshow", "no-show"]
+    }
+  ],
+  "statusWords": {
+    "pending": "Pending",
+    "confirmed": "Confirmed",
+    "cancelled": "Cancelled",
+    "completed": "Completed",
+    "noShow": "No Show",
+    "seated": "Seated"
+  },
+  "riskWords": {
+    "trusted": "Trusted",
+    "standard": "Standard",
+    "risky": "Risky"
+  }
+}

@@ -41,6 +41,7 @@
 - [ ] **No hardcoded secrets or credentials**
 - [ ] ACMM compliance verified
 - [ ] Documentation updated (if applicable)
+- [ ] UI text follows the [content checklist](../packages/rialto/docs/content/index.md#content-checklist-also-in-the-pr-template) (UI changes only)
 
 Review rubric: [`docs/review-criteria.md`](../docs/review-criteria.md) | AI policy: [`docs/SECURITY-AI.md`](../docs/SECURITY-AI.md)
 
