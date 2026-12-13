@@ -1,7 +1,8 @@
 import { useParams, Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { EmptyState, Text } from "@mattbutlerengineering/rialto";
+import { EmptyState } from "@mattbutlerengineering/rialto";
+import { PageHeader } from "../components/PageHeader.js";
 import { WidgetLocaleScope } from "../components/booking-widget/index.js";
 import { usePublicApiClient } from "../hooks/usePublicApiClient.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
@@ -75,9 +76,7 @@ function PublicMenuPageContent() {
     return (
       <main className={styles.page}>
         <div className={styles.center}>
-          <Text variant="body" color="secondary">
-            {t("publicMenu.loading")}
-          </Text>
+          <PageHeader title={t("publicMenu.loading")} />
         </div>
       </main>
     );
