@@ -13,6 +13,7 @@ import { useRialtoLocale } from "../../i18n/RialtoLocaleProvider";
 import { useMotionPreset } from "../../providers/useMotionPreset";
 import { Alert } from "../Alert";
 import { Skeleton, SkeletonGroup } from "../Skeleton";
+import { VisuallyHidden } from "../VisuallyHidden";
 import { formatRelativeTime } from "./relative-time";
 import styles from "./ChatHistory.module.css";
 
@@ -190,6 +191,7 @@ export const ChatHistory = forwardRef<HTMLElement, ChatHistoryProps>(function Ch
   const { messages: t, locale } = useRialtoLocale();
   const { reduced } = useMotionPreset();
   const listId = useId();
+  const hintId = `${listId}-hint`;
   const [mountedAt] = useState(() => Date.now());
   const [query, setQuery] = useState("");
   const [stopId, setStopId] = useState<string | undefined>(undefined);
@@ -211,7 +213,7 @@ export const ChatHistory = forwardRef<HTMLElement, ChatHistoryProps>(function Ch
     [conversations]
   );
   const needle = query.trim().toLowerCase();
-  const rows = needle ? sorted.filter((r) => r.title.toLowerCase().includes(needle)) : sorted;
+  const rows = needle ? sorted.filter((r) => labelOf(r).toLowerCase().includes(needle)) : sorted;
 
   // The tab stop: the person's last pick, else the open thread, else the first row.
   const stop = [stopId, activeId].find((id) => rows.some((r) => r.id === id)) ?? rows[0]?.id;
@@ -305,33 +307,42 @@ export const ChatHistory = forwardRef<HTMLElement, ChatHistoryProps>(function Ch
     if (conversations.length === 0) return <p className={styles.note}>{t.chatHistoryEmpty}</p>;
     if (rows.length === 0) return <p className={styles.note}>{t.chatHistoryNoResults}</p>;
     return (
-      // Keyboard is handled on the list for its rows (roving tabindex, APG list pattern).
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-      <ul id={listId} className={styles.list} aria-label={t.chatHistory} onKeyDown={onListKeyDown}>
-        {rows.map((row) => (
-          <RowItem
-            key={row.id}
-            row={row}
-            label={labelOf(row)}
-            isActive={row.id === activeId}
-            isStop={row.id === stop}
-            confirming={row.id === confirmId}
-            registerOpen={(el) => {
-              if (el) openRefs.current.set(row.id, el);
-              else openRefs.current.delete(row.id);
-            }}
-            registerKeep={(el) => {
-              keepRef.current = el;
-            }}
-            onFocusRow={() => setStopId(row.id)}
-            onOpen={() => onOpen(row.id)}
-            onAskDelete={() => setConfirmId(row.id)}
-            onConfirm={() => confirmDelete(row.id)}
-            onKeep={() => keep(row.id)}
-            time={formatRelativeTime(row.time, nowMs, locale)}
-          />
-        ))}
-      </ul>
+      <>
+        <VisuallyHidden id={hintId}>{t.chatHistoryDeleteHint}</VisuallyHidden>
+        {/* Keyboard is handled on the list for its rows (roving tabindex, APG list pattern). */}
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+        <ul
+          id={listId}
+          className={styles.list}
+          aria-label={t.chatHistory}
+          aria-describedby={hintId}
+          onKeyDown={onListKeyDown}
+        >
+          {rows.map((row) => (
+            <RowItem
+              key={row.id}
+              row={row}
+              label={labelOf(row)}
+              isActive={row.id === activeId}
+              isStop={row.id === stop}
+              confirming={row.id === confirmId}
+              registerOpen={(el) => {
+                if (el) openRefs.current.set(row.id, el);
+                else openRefs.current.delete(row.id);
+              }}
+              registerKeep={(el) => {
+                keepRef.current = el;
+              }}
+              onFocusRow={() => setStopId(row.id)}
+              onOpen={() => onOpen(row.id)}
+              onAskDelete={() => setConfirmId(row.id)}
+              onConfirm={() => confirmDelete(row.id)}
+              onKeep={() => keep(row.id)}
+              time={formatRelativeTime(row.time, nowMs, locale)}
+            />
+          ))}
+        </ul>
+      </>
     );
   };
 

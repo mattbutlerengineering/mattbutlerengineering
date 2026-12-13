@@ -124,6 +124,7 @@ export const esMX: RialtoMessages = {
   chatHistoryDeleteAsk: "¿Eliminar este chat?",
   chatHistoryDeleteConfirm: "Eliminar",
   chatHistoryKeep: "Conservar",
+  chatHistoryDeleteHint: "Presiona Supr para eliminar un chat",
   choiceMultiHint: "Elige todas las que apliquen",
   choiceOther: "Otra",
   choiceOtherInput: "Tu respuesta",

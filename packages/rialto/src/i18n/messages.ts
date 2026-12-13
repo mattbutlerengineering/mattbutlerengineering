@@ -297,6 +297,8 @@ export interface RialtoMessages {
   readonly chatHistoryDeleteConfirm: string;
   /** ChatHistory button that keeps the chat instead of deleting it. */
   readonly chatHistoryKeep: string;
+  /** ChatHistory hidden hint that the Delete key removes the focused chat. */
+  readonly chatHistoryDeleteHint: string;
   /** ChoiceCard hint under a question that accepts several answers. */
   readonly choiceMultiHint: string;
   /** ChoiceCard label of the free-text option. */
@@ -602,6 +604,7 @@ export const enUS: RialtoMessages = {
   chatHistoryDeleteAsk: "Delete this chat?",
   chatHistoryDeleteConfirm: "Delete",
   chatHistoryKeep: "Keep",
+  chatHistoryDeleteHint: "Press Delete to remove a chat",
   choiceMultiHint: "Choose all that apply",
   choiceOther: "Other",
   choiceOtherInput: "Your answer",

@@ -169,6 +169,12 @@ describe("ChatHistory", () => {
     });
   });
 
+  it("describes the Delete key to keyboard users once, on the list", () => {
+    setup();
+    const list = screen.getByRole("list", { name: "Chat history" });
+    expect(list).toHaveAccessibleDescription("Press Delete to remove a chat");
+  });
+
   describe("delete", () => {
     it("asks inline before deleting and calls onDelete only on confirm", async () => {
       const { onDelete } = setup();
@@ -239,6 +245,15 @@ describe("ChatHistory", () => {
       await userEvent.type(screen.getByRole("searchbox", { name: "Search chats" }), "patio");
       expect(screen.getByRole("status")).toHaveTextContent("1 chat found");
       expect(screen.queryByText("Move the Chen party")).not.toBeInTheDocument();
+    });
+
+    it("matches the label a row displays, so an untitled thread is found by Untitled", async () => {
+      setup({
+        conversations: [...CONVERSATIONS, { id: "u", title: "", updatedAt: NOW }],
+      });
+      await userEvent.type(screen.getByRole("searchbox", { name: "Search chats" }), "untitled");
+      expect(screen.getAllByRole("listitem")).toHaveLength(1);
+      expect(screen.getByRole("status")).toHaveTextContent("1 chat found");
     });
 
     it("shows a no-results state when nothing matches", async () => {
@@ -315,5 +330,6 @@ describe("ChatHistory", () => {
     expect(screen.getByRole("button", { name: esMX.chatHistoryNew })).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: esMX.chatHistorySearch })).toBeInTheDocument();
     expect(screen.getByText("hace 1 hora")).toBeInTheDocument();
+    expect(screen.getByRole("list")).toHaveAccessibleDescription(esMX.chatHistoryDeleteHint);
   });
 });

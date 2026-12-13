@@ -121,6 +121,7 @@ export const frCA: RialtoMessages = {
   chatHistoryDeleteAsk: "Supprimer ce clavardage?",
   chatHistoryDeleteConfirm: "Supprimer",
   chatHistoryKeep: "Garder",
+  chatHistoryDeleteHint: "Appuyez sur Suppr pour supprimer un clavardage",
   choiceMultiHint: "Choisissez toutes les réponses qui s'appliquent",
   choiceOther: "Autre",
   choiceOtherInput: "Votre réponse",
