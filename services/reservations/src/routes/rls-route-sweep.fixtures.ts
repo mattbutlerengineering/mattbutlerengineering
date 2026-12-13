@@ -333,6 +333,23 @@ function notRls(run: RouteFixture["run"]): RouteFixture {
   return { kind: "not-rls", run };
 }
 
+/** Own-venue member write answers 404 (nothing seeded); the other venue is denied. */
+function okProposalWrite(suffix: string): RouteFixture {
+  const url = (venueId: string) => `${EVENT_REQUESTS_URL}/${suffix}?venueId=${venueId}`;
+  const payload = { tableIds: ["unknown-table"], pricePerHeadCents: 100, depositCents: 0 };
+  return ok(async (ctx) => {
+    const own = await asMember(ctx, { method: "POST", url: url(ctx.venueA.id), payload });
+    expect(own.statusCode, `member venue A: expected 404, got ${own.statusCode}`).toBe(404);
+    expect(ctx.lastRlsErrorName, "member venue A: RLS tripwire fired").not.toBe(
+      "RlsUnscopedQueryError"
+    );
+    expectDenied(
+      await asMember(ctx, { method: "POST", url: url(ctx.venueB.id), payload }),
+      "member venue B"
+    );
+  });
+}
+
 /**
  * Generic "ok" fixture for a `?venueId=`-filtered list route
  * (the route names its venue in the query and enters that venue's context itself):
@@ -2310,6 +2327,12 @@ const waitlistFixtures: Record<string, RouteFixture> = {
   // (an own-venue unknown id is a 404 from the handler, not a 403 or tripwire).
   "GET /api/v1/event-requests": okScopedByQuery(EVENT_REQUESTS_URL),
   "GET /api/v1/event-requests/new-count": okScopedByQuery(`${EVENT_REQUESTS_URL}/new-count`),
+  // The sweep seeds no event request, so own-venue writes prove the venue resolves
+  // (an unknown request or proposal id is a 404 from the service, not a 403 or tripwire).
+  "POST /api/v1/event-requests/:id/proposals": okProposalWrite("unknown-id/proposals"),
+  "POST /api/v1/event-requests/:id/proposals/:proposalId/send": okProposalWrite(
+    "unknown-id/proposals/unknown-proposal/send"
+  ),
   "GET /api/v1/event-requests/:id": ok(async (ctx) => {
     const url = (venueId: string) => `${EVENT_REQUESTS_URL}/unknown-id?venueId=${venueId}`;
     const own = await asMember(ctx, { method: "GET", url: url(ctx.venueA.id) });

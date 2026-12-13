@@ -5307,6 +5307,22 @@
       "notes": "Notes",
       "received": "Received",
       "none": "Not given"
-    }
+    },
+    "proposal": {
+      "title": "Build proposal",
+      "tables": "Tables in the arrangement",
+      "tableOption": "{{name}} · {{seats}} seats",
+      "seats": "{{seats}} seats for a party of {{party}}",
+      "short": "This arrangement has fewer seats than the party. You can still send it.",
+      "price": "Price per guest",
+      "minimum": "Minimum spend",
+      "deposit": "Deposit",
+      "saveDraft": "Save draft",
+      "send": "Send proposal",
+      "saved": "Draft saved.",
+      "link": "Proposal link",
+      "linkNote": "Copy this link now. It is shown once and cannot be retrieved later."
+    },
+    "buildProposal": "Build proposal"
   }
 }

@@ -1,4 +1,12 @@
-import type { EventRequestList, EventRequestStatus, EventRequestSummary } from "@mbe/types/schemas";
+import type {
+  EventProposalBody,
+  EventProposalSent,
+  EventProposalSummary,
+  EventRequestList,
+  EventRequestStatus,
+  EventRequestSummary,
+} from "@mbe/types/schemas";
+import { createMutationHook } from "./create-mutation-hook.js";
 import { createQueryHook } from "./create-query-hook.js";
 
 const EVENT_REQUESTS_QUERY_KEY = "eventRequests" as const;
@@ -48,4 +56,40 @@ export const useEventRequestNewCount = createQueryHook<number, UseEventRequestNe
   fetcher: async (params, api) =>
     params?.venueId ? api.eventRequests.newCount(params.venueId) : 0,
   getEnabled: (params) => Boolean(params?.venueId),
+});
+
+export interface SaveEventProposalVariables {
+  venueId: string;
+  requestId: string;
+  body: EventProposalBody;
+}
+
+/** Create or revise the draft proposal for a request (The Big Table builder). */
+export const useSaveEventProposal = createMutationHook<
+  SaveEventProposalVariables,
+  EventProposalSummary
+>({
+  invalidateKeys: [EVENT_REQUEST_QUERY_KEY],
+  mutationFn: (api, { venueId, requestId, body }) =>
+    api.eventRequests.saveProposal(venueId, requestId, body),
+});
+
+export interface SendEventProposalVariables {
+  venueId: string;
+  requestId: string;
+  proposalId: string;
+}
+
+/** Mint the proposal's public link; the request moves to PROPOSED. */
+export const useSendEventProposal = createMutationHook<
+  SendEventProposalVariables,
+  EventProposalSent
+>({
+  invalidateKeys: [
+    EVENT_REQUEST_QUERY_KEY,
+    EVENT_REQUESTS_QUERY_KEY,
+    EVENT_REQUEST_NEW_COUNT_QUERY_KEY,
+  ],
+  mutationFn: (api, { venueId, requestId, proposalId }) =>
+    api.eventRequests.sendProposal(venueId, requestId, proposalId),
 });

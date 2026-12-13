@@ -5430,6 +5430,22 @@
       "notes": "Notas",
       "received": "Recibida",
       "none": "No indicado"
-    }
+    },
+    "proposal": {
+      "title": "Crear propuesta",
+      "tables": "Mesas de la distribución",
+      "tableOption": "{{name}} · {{seats}} lugares",
+      "seats": "{{seats}} lugares para un grupo de {{party}}",
+      "short": "Esta distribución tiene menos lugares que el grupo. Aun así puedes enviarla.",
+      "price": "Precio por invitado",
+      "minimum": "Consumo mínimo",
+      "deposit": "Depósito",
+      "saveDraft": "Guardar borrador",
+      "send": "Enviar propuesta",
+      "saved": "Borrador guardado.",
+      "link": "Enlace de la propuesta",
+      "linkNote": "Copia este enlace ahora. Se muestra una sola vez y no se puede recuperar después."
+    },
+    "buildProposal": "Crear propuesta"
   }
 }

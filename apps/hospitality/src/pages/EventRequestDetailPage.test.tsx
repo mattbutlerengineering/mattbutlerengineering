@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import type { EventRequestSummary } from "@mbe/types/schemas";
 import { ApiClientError } from "@mbe/api-client";
@@ -8,6 +9,10 @@ const useEventRequest = vi.hoisted(() => vi.fn());
 vi.mock("../hooks/useEventRequests.js", () => ({ useEventRequest }));
 vi.mock("../contexts/VenueContext.js", () => ({
   useVenue: () => ({ selectedVenueId: "venue-1" }),
+}));
+
+vi.mock("../components/events/ProposalBuilder.js", () => ({
+  ProposalBuilder: () => <p>proposal-builder</p>,
 }));
 
 import { EventRequestDetailPage } from "./EventRequestDetailPage.js";
@@ -64,6 +69,16 @@ describe("EventRequestDetailPage", () => {
       "href",
       "/events"
     );
+  });
+
+  it("opens the proposal builder from Build proposal", async () => {
+    useEventRequest.mockReturnValue(loaded(request));
+    renderPage();
+    expect(screen.queryByText("proposal-builder")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Build proposal" }));
+
+    expect(screen.getByText("proposal-builder")).toBeInTheDocument();
   });
 
   it("says the request wasn't found for a 404", () => {

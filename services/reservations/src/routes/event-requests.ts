@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createProblemDetails } from "@mbe/types";
-import { EVENT_REQUEST_STATUSES } from "@mbe/types/schemas";
+import { EVENT_REQUEST_STATUSES, EventProposalBodySchema } from "@mbe/types/schemas";
 import type { EventRequestStatus } from "@mbe/types/schemas";
 import type { ListEventRequestsOptions } from "../services/event-request.js";
 import { requireAuth } from "@mbe/auth/fastify";
@@ -26,6 +26,30 @@ function parseListQuery(query: Record<string, unknown>): ListEventRequestsOption
   return known ? { status: status as EventRequestStatus, page, pageSize } : null;
 }
 
+const SAVE_FAILURES = {
+  request_not_found: { code: 404, title: "Not Found", detail: "Event request not found" },
+  invalid_tables: {
+    code: 422,
+    title: "Unprocessable Entity",
+    detail: "Every table must be an active table of this venue",
+  },
+  deposit_exceeds_total: {
+    code: 422,
+    title: "Unprocessable Entity",
+    detail: "The deposit cannot exceed the total price",
+  },
+  already_accepted: {
+    code: 409,
+    title: "Conflict",
+    detail: "The guest already accepted this proposal",
+  },
+} as const;
+
+const SEND_FAILURES = {
+  proposal_not_found: { code: 404, title: "Not Found", detail: "Proposal not found" },
+  already_accepted: SAVE_FAILURES.already_accepted,
+} as const;
+
 /** The inbox is the owner's: Manager access (owner or manager membership; Hosts get 403). */
 const ownerScope = { venue: "query", access: "manager" } as const;
 
@@ -34,7 +58,7 @@ const ownerScope = { venue: "query", access: "manager" } as const;
  * filters on it, so another venue's request id is a 404, never a 403.
  */
 export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
-  const { eventRequestService } = fastify.services;
+  const { eventRequestService, eventProposalService } = fastify.services;
 
   fastify.get<{ Querystring: { venueId: string } }>(
     "/",
@@ -81,6 +105,65 @@ export const eventRequestRoutes: FastifyPluginAsync = async (fastify) => {
           .send(createProblemDetails(404, "Not Found", "Event request not found"));
       }
       return { data: found };
+    })
+  );
+
+  fastify.post<{ Params: { id: string }; Querystring: { venueId: string } }>(
+    "/:id/proposals",
+    {
+      preHandler: requireAuth,
+      schema: {
+        summary: "Create or revise the proposal for an event request",
+        description:
+          "Stores the table arrangement and terms as a draft. Never changes the real floor plan.",
+        tags: ["Event requests"],
+      },
+    },
+    venueScoped(ownerScope, async (request, reply, { venueId }) => {
+      const parsed = EventProposalBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send(createProblemDetails(400, "Bad Request", "Invalid event proposal"));
+      }
+      const result = await eventProposalService.save(venueId, request.params.id, parsed.data);
+      if (result.ok) return { data: result.proposal };
+      return reply
+        .code(SAVE_FAILURES[result.reason].code)
+        .send(
+          createProblemDetails(
+            SAVE_FAILURES[result.reason].code,
+            SAVE_FAILURES[result.reason].title,
+            SAVE_FAILURES[result.reason].detail
+          )
+        );
+    })
+  );
+
+  fastify.post<{
+    Params: { id: string; proposalId: string };
+    Querystring: { venueId: string };
+  }>(
+    "/:id/proposals/:proposalId/send",
+    {
+      preHandler: requireAuth,
+      schema: {
+        summary:
+          "Send a proposal: mint its public link (returned once) and mark the request PROPOSED",
+        tags: ["Event requests"],
+      },
+    },
+    venueScoped(ownerScope, async (request, reply, { venueId }) => {
+      const result = await eventProposalService.send(
+        venueId,
+        request.params.id,
+        request.params.proposalId
+      );
+      if (result.ok) return { data: { proposal: result.proposal, link: result.link } };
+      const failure = SEND_FAILURES[result.reason];
+      return reply
+        .code(failure.code)
+        .send(createProblemDetails(failure.code, failure.title, failure.detail));
     })
   );
 };

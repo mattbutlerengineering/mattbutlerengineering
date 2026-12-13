@@ -1,0 +1,149 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { EventRequestSummary } from "@mbe/types/schemas";
+
+const useTables = vi.hoisted(() => vi.fn());
+const useFloorPlans = vi.hoisted(() => vi.fn());
+const saveProposal = vi.hoisted(() => vi.fn());
+const sendProposal = vi.hoisted(() => vi.fn());
+
+vi.mock("../../hooks/useTables.js", () => ({ useTables }));
+vi.mock("../../hooks/useFloorPlans.js", () => ({ useFloorPlans }));
+vi.mock("../../hooks/useEventRequests.js", () => ({
+  useSaveEventProposal: () => ({ mutateAsync: saveProposal, isPending: false }),
+  useSendEventProposal: () => ({ mutateAsync: sendProposal, isPending: false }),
+}));
+vi.mock("../floor-plan/index.js", () => ({
+  FloorPlanCanvas: ({ onTableSelect }: { onTableSelect: (id: string | null) => void }) => (
+    <button type="button" onClick={() => onTableSelect("t3")}>
+      canvas-table-3
+    </button>
+  ),
+}));
+vi.mock("../../contexts/VenueContext.js", () => ({
+  useVenue: () => ({ selectedVenue: { ianaTimezone: "UTC", currencyCode: "USD" } }),
+}));
+
+import { ProposalBuilder } from "./ProposalBuilder.js";
+
+const request = { id: "evr-1", partySize: 20, guestName: "Ada" } as EventRequestSummary;
+const tables = [
+  { id: "t1", name: "Table 1", capacity: 8, isActive: true },
+  { id: "t2", name: "Table 2", capacity: 8, isActive: true },
+  { id: "t3", name: "Table 3", capacity: 6, isActive: true },
+];
+const proposal = { id: "evp-1", requestId: "evr-1", status: "DRAFT" };
+
+function renderBuilder() {
+  return render(<ProposalBuilder request={request} venueId="v1" />);
+}
+
+describe("ProposalBuilder", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useTables.mockReturnValue({ data: tables, isLoading: false });
+    useFloorPlans.mockReturnValue({ data: [{ id: "fp1", isActive: true, layoutJson: {} }] });
+    saveProposal.mockResolvedValue(proposal);
+    sendProposal.mockResolvedValue({
+      proposal: { ...proposal, status: "SENT" },
+      link: "https://x.test/p/secret-token",
+    });
+  });
+
+  it("updates the seat count live as tables are added and removed, by keyboard", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    expect(screen.getByText("0 seats for a party of 20")).toBeInTheDocument();
+
+    const t1 = screen.getByRole("button", { name: /Table 1/ });
+    t1.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByText("8 seats for a party of 20")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Table 2/ }));
+    expect(screen.getByText("16 seats for a party of 20")).toBeInTheDocument();
+
+    await user.click(t1);
+    expect(screen.getByText("8 seats for a party of 20")).toBeInTheDocument();
+  });
+
+  it("toggles a table when it is picked on the floor plan", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: "canvas-table-3" }));
+    expect(screen.getByText("6 seats for a party of 20")).toBeInTheDocument();
+  });
+
+  it("warns when seats fall short of the party but still allows sending", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/fewer seats than the party/i);
+    expect(screen.getByRole("button", { name: "Send proposal" })).toBeEnabled();
+  });
+
+  it("treats a comma as the decimal mark", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.type(screen.getByLabelText("Price per guest"), "95,50");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() =>
+      expect(saveProposal).toHaveBeenCalledWith(
+        expect.objectContaining({ body: expect.objectContaining({ pricePerHeadCents: 9550 }) })
+      )
+    );
+  });
+
+  it("will not save an empty arrangement", () => {
+    renderBuilder();
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send proposal" })).toBeDisabled();
+  });
+
+  it("saves the arrangement and terms in integer cents", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: /Table 2/ }));
+    await user.type(screen.getByLabelText("Price per guest"), "95.50");
+    await user.type(screen.getByLabelText("Deposit"), "500");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() =>
+      expect(saveProposal).toHaveBeenCalledWith({
+        venueId: "v1",
+        requestId: "evr-1",
+        body: { tableIds: ["t1", "t2"], pricePerHeadCents: 9550, depositCents: 50000 },
+      })
+    );
+  });
+
+  it("saves then sends, and shows the link once", async () => {
+    const user = userEvent.setup();
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.type(screen.getByLabelText("Price per guest"), "90");
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+
+    await waitFor(() =>
+      expect(sendProposal).toHaveBeenCalledWith({
+        venueId: "v1",
+        requestId: "evr-1",
+        proposalId: "evp-1",
+      })
+    );
+    expect(await screen.findByDisplayValue("https://x.test/p/secret-token")).toBeInTheDocument();
+  });
+
+  it("shows an error and sends nothing when the save fails", async () => {
+    const user = userEvent.setup();
+    saveProposal.mockRejectedValueOnce(new Error("422"));
+    renderBuilder();
+    await user.click(screen.getByRole("button", { name: /Table 1/ }));
+    await user.click(screen.getByRole("button", { name: "Send proposal" }));
+
+    expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
+    expect(sendProposal).not.toHaveBeenCalled();
+  });
+});
