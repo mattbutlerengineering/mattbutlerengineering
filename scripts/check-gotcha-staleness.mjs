@@ -10,7 +10,7 @@
  *                     gotchas.md header says to shrink it to "pinned by `<test>`" or drop it
  * It never edits or deletes anything and always exits 0: a human reviews every candidate.
  *
- * Usage: node scripts/check-gotcha-staleness.mjs
+ * Usage: node scripts/check-gotcha-staleness.mjs [repo-root]
  */
 
 import { readFileSync } from "node:fs";
@@ -52,8 +52,13 @@ export function extractPathRefs(text) {
   return [...refs];
 }
 
-const exists = (ref, tracked, names, dirs) =>
-  tracked.has(ref) || dirs.has(ref) || (!ref.includes("/") && names.has(ref));
+// A cited path exists when tracked, a tracked directory, or a path-boundary suffix of a tracked
+// file. A bare name matches any same-named file (ambiguous by nature; entries cite `ci.yml` for .github/workflows).
+const exists = (ref, tracked, names, dirs) => {
+  if (tracked.has(ref) || dirs.has(ref)) return true;
+  if (ref.includes("/")) return [...tracked].some((p) => p.endsWith(`/${ref}`));
+  return names.has(ref);
+};
 
 /** Pure: `tracked` is the set of git-tracked paths. */
 export function findStaleCandidates(entries, tracked) {
@@ -69,12 +74,12 @@ export function findStaleCandidates(entries, tracked) {
   const findings = [];
   for (const { file, line, text } of entries) {
     const refs = extractPathRefs(text);
+    const has = (r) => exists(r, tracked, names, dirs);
     for (const ref of refs) {
-      if (!exists(ref, tracked, names, dirs))
-        findings.push({ kind: "missing-path", file, line, ref });
+      if (!has(ref)) findings.push({ kind: "missing-path", file, line, ref });
     }
     if (/pinned/i.test(text)) {
-      const test = refs.find((r) => TEST_REF.test(r) && exists(r, tracked, names, dirs));
+      const test = refs.find((r) => TEST_REF.test(r) && has(r));
       if (test) findings.push({ kind: "pinned-by-test", file, line, ref: test });
     }
   }
@@ -92,9 +97,9 @@ export function formatReport(findings) {
 
 export function collectFindings(root = DEFAULT_ROOT) {
   const git = (...args) =>
-    execFileSync("git", args, { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
-  const tracked = new Set(git("ls-files"));
-  const files = git("ls-files", "--", RULES_GLOB);
+    execFileSync("git", args, { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
+  const tracked = new Set(git("ls-files", "-z"));
+  const files = git("ls-files", "-z", "--", RULES_GLOB);
   const entries = files.flatMap((rel) =>
     extractEntries(readFileSync(join(root, rel), "utf8"), rel)
   );
@@ -102,5 +107,5 @@ export function collectFindings(root = DEFAULT_ROOT) {
 }
 
 if (process.argv[1] && process.argv[1].endsWith("check-gotcha-staleness.mjs")) {
-  process.stdout.write(`${formatReport(collectFindings())}\n`);
+  process.stdout.write(`${formatReport(collectFindings(process.argv[2] ?? DEFAULT_ROOT))}\n`);
 }
