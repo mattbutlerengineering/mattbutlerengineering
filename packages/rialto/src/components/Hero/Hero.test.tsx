@@ -95,10 +95,13 @@ describe("Hero", () => {
       expect(actions.style.transform).toContain("translateY");
     });
 
-    it("keeps the fade-up entrance on the decorative eyebrow", () => {
+    // The eyebrow is real text: a stalled animation clock left it pale and
+    // barely legible in audits (#11875). It settles into place, never fades.
+    it("renders the eyebrow at full opacity on mount, not faded from 0", () => {
       const { container } = render(<Hero title="Ships itself" eyebrow="Design System" />);
       const eyebrow = container.querySelector("p") as HTMLElement;
-      expect(eyebrow).toHaveStyle({ opacity: "0" });
+      expect(eyebrow).not.toHaveStyle({ opacity: "0" });
+      expect(eyebrow.style.transform).toContain("translateY");
     });
   });
 
