@@ -168,7 +168,7 @@ export function ChangeBookingDialog({
         )}
 
         {status === "error" && (
-          <Alert variant="error">
+          <Alert variant="error" title={t("manageReservation.change.errorTitle")}>
             {t(`manageReservation.change.errors.${errorKey}`)}
             {venue.phone && CONTACT_VENUE_ERRORS.includes(errorKey) ? (
               <>
