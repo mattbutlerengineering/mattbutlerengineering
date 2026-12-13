@@ -378,7 +378,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
             const result = await fastify.transitions.noShow(
               reservation,
               request.log,
-              isAdmin ? requestActor(request) : undefined
+              isVenueMember ? requestActor(request) : undefined
             );
 
             if (!result.success) {
@@ -433,7 +433,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
           const result = await fastify.transitions.updateByStaff(
             reservation,
             request.body,
-            isAdmin ? requestActor(request) : undefined
+            isVenueMember ? requestActor(request) : undefined
           );
 
           if (!result.success) return sendBookingRefusal(reply, result.refusal);

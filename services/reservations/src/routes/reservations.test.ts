@@ -2245,22 +2245,55 @@ describe("PATCH /v1/reservations/:id — non-staff owner may only cancel", () =>
   });
 
   describe("as the owner who is also a venue member", () => {
+    const lookup = vi.fn<VenueMembershipLookup>();
+
     beforeEach(async () => {
+      lookup.mockReset();
+      lookup.mockImplementation(async (_userId, venueId) => venueId === "venue-1");
       signInAs([], ownerEmail);
-      app = await buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(true));
+      app = await buildAppWithMembership(lookup);
     });
 
     it.each([
       ["partySize", { partySize: 3 }],
       ["tableId", { tableId: "table-9" }],
-    ] as const)("still updates %s", async (_name, body) => {
-      vi.mocked(reservationService.getById).mockResolvedValueOnce(reservation());
-      vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
-        success: true,
-        reservation: createMockReservation({ id: "res-123" }),
-      });
+    ] as const)(
+      "still updates %s, checks membership of the reservation's venue and records the staff actor",
+      async (_name, body) => {
+        vi.mocked(reservationService.getById).mockResolvedValueOnce(reservation());
+        vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
+          success: true,
+          reservation: createMockReservation({ id: "res-123" }),
+        });
 
-      expect((await patch(body)).statusCode).toBe(200);
+        expect((await patch(body)).statusCode).toBe(200);
+
+        const callerId = lookup.mock.calls[0]?.[0];
+        expect(callerId).toBeTruthy();
+        expect(lookup).toHaveBeenCalledWith(callerId, "venue-1");
+        expect(reservationService.updateWithConflictCheck).toHaveBeenCalledWith(
+          "res-123",
+          expect.objectContaining(body),
+          { type: "staff", id: callerId }
+        );
+      }
+    );
+  });
+
+  describe("as the owner who is a member of a different venue only", () => {
+    it("refuses a party-size change with 403 and writes nothing", async () => {
+      signInAs([], ownerEmail);
+      const lookup = vi
+        .fn<VenueMembershipLookup>()
+        .mockImplementation(async (_userId, venueId) => venueId === "venue-2");
+      app = await buildAppWithMembership(lookup);
+      vi.mocked(reservationService.getById).mockResolvedValueOnce(reservation());
+
+      const response = await patch({ partySize: 3 });
+
+      expect(response.statusCode).toBe(403);
+      expect(lookup).toHaveBeenCalledWith(expect.any(String), "venue-1");
+      expect(reservationService.updateWithConflictCheck).not.toHaveBeenCalled();
     });
   });
 
