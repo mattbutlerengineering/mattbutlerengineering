@@ -18,6 +18,7 @@ New component: copy [TEMPLATE.md](TEMPLATE.md) to `<Name>.md`. `scripts/componen
 | [ConfirmDialog](ConfirmDialog.md)       | Ask a yes or no question           |
 | [Alert](Alert.md)                       | Inline message about one area      |
 | [Banner](Banner.md)                     | Page-level message                 |
+| [Toast](Toast.md)                       | Brief result message               |
 | [EmptyState](EmptyState.md)             | Nothing to show yet                |
 | [Skeleton](Skeleton.md)                 | Loading placeholder                |
 | [DropdownMenu](DropdownMenu.md)         | List of actions from a trigger     |
