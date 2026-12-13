@@ -1,7 +1,7 @@
 import { defineVitestConfig } from "@mbe/config/vitest/node";
 
 export default defineVitestConfig({
-  include: ["src/**/*.test.ts"],
+  include: ["src/**/*.test.ts", "evals/**/*.test.ts"],
   coverage: {
     include: ["src/**/*.ts"],
     exclude: ["src/**/*.test.ts", "src/index.ts"],

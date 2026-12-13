@@ -13,6 +13,7 @@ import { refusalOf, type ApiClient } from "./gen-tool-support.js";
 import { mcpTokenId, startMcpCall } from "./mcp-call-log.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
+import { projectMcpResult } from "./mcp-project.js";
 import { registerWriteTools } from "./mcp-write-tools.js";
 
 /**
@@ -161,7 +162,7 @@ function createMcpServer(
                 : "error"
               : "ok"
           );
-          return text(result);
+          return text(projectMcpResult(name, result));
         } catch (err) {
           call.end("error");
           throw err;

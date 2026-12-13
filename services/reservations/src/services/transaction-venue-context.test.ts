@@ -22,6 +22,7 @@ import ts from "typescript";
 type UnscopedReason =
   | "all-venue cron"
   | "venue resolution by slug"
+  | "venue resolution by proposal token"
   | "platform admin"
   | "user-scoped cross-venue read"
   | "the scoping wrapper itself";
@@ -32,6 +33,7 @@ type UnscopedReason =
 const UNSCOPED_TRANSACTIONS: Readonly<Record<string, UnscopedReason>> = {
   "services/lapsed-guest-cron.ts:getAllVenueIds": "all-venue cron",
   "services/resolve-venue.ts:resolveVenueId": "venue resolution by slug",
+  "services/public-proposal.ts:resolveProposalVenueId": "venue resolution by proposal token",
   "services/venue.ts:list": "platform admin",
   "services/reservation.ts:listByUserId": "user-scoped cross-venue read",
   "services/venue-scoped-prisma.ts:get": "the scoping wrapper itself",

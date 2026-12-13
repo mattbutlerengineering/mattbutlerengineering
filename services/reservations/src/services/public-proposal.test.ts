@@ -1,0 +1,142 @@
+import { createHash } from "node:crypto";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const tx = {
+  $executeRawUnsafe: vi.fn(),
+  $executeRaw: vi.fn(),
+  $queryRaw: vi.fn(),
+  eventProposal: { findFirst: vi.fn() },
+  table: { findMany: vi.fn() },
+  floorPlan: { findFirst: vi.fn() },
+};
+
+vi.mock("./database.js", () => ({
+  prisma: { $transaction: vi.fn(async (work: (t: typeof tx) => unknown) => work(tx)) },
+}));
+vi.mock("../middleware/venue-context.js", () => ({ setVenueContext: vi.fn() }));
+
+import { getProposalPublicView } from "./public-proposal.js";
+
+const NOW = new Date("2026-12-13T12:00:00Z");
+const TOKEN = "A".repeat(43);
+const HASH = createHash("sha256").update(TOKEN).digest("hex");
+
+function proposal(over: Record<string, unknown> = {}) {
+  return {
+    tokenHash: HASH,
+    venueId: "v1",
+    status: "SENT",
+    expiresAt: new Date("2026-12-20T12:00:00Z"),
+    arrangement: { tableIds: ["t1", "t2"] },
+    seatCount: 16,
+    pricePerHeadCents: 9000,
+    minimumSpendCents: null,
+    depositCents: 50_000,
+    request: {
+      requestedDate: new Date("2027-01-15T00:00:00Z"),
+      guestName: "Jane Doe",
+      guestEmail: "jane@example.com",
+      notes: "internal",
+    },
+    venue: { name: "The Oak Table", slug: "the-oak-table", currencyCode: "USD" },
+    ...over,
+  };
+}
+
+const tables = [
+  { id: "t1", name: "T1", capacity: 8, floorPlanId: "fp1", shapeMetadata: { x: 1, y: 2 } },
+  { id: "t2", name: "T2", capacity: 8, floorPlanId: "fp1", shapeMetadata: { x: 3, y: 4 } },
+];
+
+describe("getProposalPublicView", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tx.$queryRaw.mockResolvedValue([{ app_resolve_proposal_venue_id: "v1" }]);
+    tx.eventProposal.findFirst.mockResolvedValue(proposal());
+    tx.table.findMany.mockResolvedValue(tables);
+    tx.floorPlan.findFirst.mockResolvedValue({
+      id: "fp1",
+      name: "Main",
+      layoutJson: { width: 800, height: 600 },
+      venueId: "v1",
+    });
+  });
+
+  it("returns the allow-listed view with no owner-only data", async () => {
+    const result = await getProposalPublicView(TOKEN, NOW);
+    expect(result.kind).toBe("ok");
+    if (result.kind !== "ok") return;
+    expect(Object.keys(result.view).sort()).toEqual([
+      "arrangement",
+      "date",
+      "depositCents",
+      "floorPlan",
+      "minimumSpendCents",
+      "pricePerHeadCents",
+      "seatCount",
+      "status",
+      "tables",
+      "venue",
+    ]);
+    expect(result.view.date).toBe("2027-01-15");
+    expect(result.view.venue).toEqual({
+      name: "The Oak Table",
+      slug: "the-oak-table",
+      currencyCode: "USD",
+    });
+    expect(result.view.status).toBe("SENT");
+    expect(JSON.stringify(result.view)).not.toMatch(/jane|internal|tokenHash/i);
+  });
+
+  it("looks the proposal up by the token hash, scoped to the resolved venue", async () => {
+    await getProposalPublicView(TOKEN, NOW);
+    expect(tx.eventProposal.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { tokenHash: HASH, venueId: "v1" } })
+    );
+    expect(tx.table.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ["t1", "t2"] }, venueId: "v1" } })
+    );
+  });
+
+  it.each([[""], ["short"], ["has spaces and !! symbols"], ["a".repeat(200)]])(
+    "treats malformed token %j as missing without touching the database",
+    async (token) => {
+      expect(await getProposalPublicView(token, NOW)).toEqual({ kind: "missing" });
+      expect(tx.$queryRaw).not.toHaveBeenCalled();
+    }
+  );
+
+  it("is missing when no venue owns the token", async () => {
+    tx.$queryRaw.mockResolvedValue([{ app_resolve_proposal_venue_id: null }]);
+    expect(await getProposalPublicView(TOKEN, NOW)).toEqual({ kind: "missing" });
+    expect(tx.eventProposal.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("is missing when the row is not found inside the resolved venue", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue(null);
+    expect(await getProposalPublicView(TOKEN, NOW)).toEqual({ kind: "missing" });
+  });
+
+  it("is missing when the stored hash does not match the presented token", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue(proposal({ tokenHash: "0".repeat(64) }));
+    expect(await getProposalPublicView(TOKEN, NOW)).toEqual({ kind: "missing" });
+  });
+
+  it("reports EXPIRED once a sent link is past its expiry, with no arrangement", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue(
+      proposal({ expiresAt: new Date("2026-12-13T11:00:00Z") })
+    );
+    const result = await getProposalPublicView(TOKEN, NOW);
+    expect(result.kind === "ok" && result.view.status).toBe("EXPIRED");
+    expect(result.kind === "ok" && result.view.tables).toEqual([]);
+    expect(result.kind === "ok" && result.view.floorPlan).toBeNull();
+  });
+
+  it("keeps ACCEPTED as accepted even past the link expiry", async () => {
+    tx.eventProposal.findFirst.mockResolvedValue(
+      proposal({ status: "ACCEPTED", expiresAt: new Date("2026-12-13T11:00:00Z") })
+    );
+    const result = await getProposalPublicView(TOKEN, NOW);
+    expect(result.kind === "ok" && result.view.status).toBe("ACCEPTED");
+  });
+});

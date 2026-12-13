@@ -19,6 +19,7 @@ const GUEST_ROUTES = [
   "menu/:venueSlug/:menuSlug",
   "reservations/manage",
   "i/:token",
+  "p/:token",
 ];
 
 describe("guest surfaces carry no identity", () => {

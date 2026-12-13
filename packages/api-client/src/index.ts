@@ -60,6 +60,7 @@ export { HealthClient } from "./health.js";
 export type {
   ManageReservationData,
   InviteData,
+  ProposalData,
   ManagedInviteSummary,
   InviteRsvp,
   ManagedRebookOffer,
