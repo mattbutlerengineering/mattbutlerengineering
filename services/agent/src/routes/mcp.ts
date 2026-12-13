@@ -10,6 +10,7 @@ import { z } from "zod";
 import { createAgentTools } from "./gen-agent-tools.js";
 import { agentApiOrigin } from "./gen-agent.js";
 import { refusalOf, type ApiClient } from "./gen-tool-support.js";
+import { mcpTokenId, startMcpCall } from "./mcp-call-log.js";
 import { captureMcpToolError } from "./mcp-sentry.js";
 import { mcpResult, mcpToolTitle } from "./mcp-result.js";
 import { projectMcpResult } from "./mcp-project.js";
@@ -89,6 +90,7 @@ const text = mcpResult;
 function createMcpServer(
   api: ApiClient,
   log: FastifyBaseLogger,
+  tokenId: string,
   write?: { readonly token: string; readonly createApi: McpApiFactory }
 ): McpServer {
   const server = new McpServer({ name: "mbe-venues", version: "1.0.0" });
@@ -102,14 +104,17 @@ function createMcpServer(
       annotations: READ_ONLY,
     },
     async () => {
+      const call = startMcpCall(log, { tool: "list_venues", tokenId });
       try {
         const { data } = await api.venues.list({ limit: 100 });
+        call.end("ok");
         return text({
           venues: data.map((v) => ({ id: v.id, name: v.name, ianaTimezone: v.ianaTimezone })),
         });
       } catch (err) {
         captureMcpToolError(err, "list_venues");
         const refusal = refusalOf(err);
+        call.end(refusal ? "refused" : "error");
         return text({ error: refusal?.detail ?? "Couldn't read your venues right now." }, true);
       }
     }
@@ -131,20 +136,37 @@ function createMcpServer(
       },
       async (args: Record<string, unknown>) => {
         const { venueId, ...input } = args as { venueId: string } & Record<string, unknown>;
+        const call = startMcpCall(log, { tool: name, tokenId, venueId });
         let timeZone: string;
         try {
           timeZone = (await api.venues.get(venueId)).ianaTimezone;
         } catch (err) {
           captureMcpToolError(err, name, venueId);
           const refusal = refusalOf(err);
+          call.end(refusal ? "refused" : "error");
           if (refusal) return text({ error: refusal.detail }, true);
           return text({ error: "Couldn't reach the venue right now. Try again shortly." }, true);
         }
-        const tool = createAgentTools(log, api, { venueId, timeZone })[name];
-        const result = await (
-          tool?.execute as ((i: unknown, o: unknown) => Promise<unknown>) | undefined
-        )?.(input, { toolCallId: `mcp-${name}`, messages: [], context: undefined });
-        return text(projectMcpResult(name, result));
+        try {
+          const tool = createAgentTools(log, api, { venueId, timeZone })[name];
+          const result = await (
+            tool?.execute as ((i: unknown, o: unknown) => Promise<unknown>) | undefined
+          )?.(input, { toolCallId: `mcp-${name}`, messages: [], context: undefined });
+          // A tool answers a failure as `{ error }`; `refused: true` marks the API's own refusal, so an
+          // error without it is an outage and must not be logged as a refusal.
+          const failed = typeof result === "object" && result !== null && "error" in result;
+          call.end(
+            failed
+              ? (result as { refused?: unknown }).refused === true
+                ? "refused"
+                : "error"
+              : "ok"
+          );
+          return text(projectMcpResult(name, result));
+        } catch (err) {
+          call.end("error");
+          throw err;
+        }
       }
     );
   }
@@ -154,6 +176,7 @@ function createMcpServer(
       createApi: (headers) => write.createApi(write.token, headers),
       api,
       log,
+      tokenId,
     });
   }
   return server;
@@ -250,7 +273,7 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (fastify, o
 
     // Stateless: a fresh server and transport per request, answered as plain JSON.
     const write = (await isWriteScoped(api)) ? { token, createApi } : undefined;
-    const server = createMcpServer(api, request.log, write);
+    const server = createMcpServer(api, request.log, mcpTokenId(token), write);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
