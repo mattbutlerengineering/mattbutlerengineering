@@ -2214,6 +2214,7 @@ describe("PATCH /v1/reservations/:id — non-staff owner may only cancel", () =>
     ["status NO_SHOW", { status: "NO_SHOW" }],
     ["override", { partySize: 3, override: { reason: "regular" } }],
     ["notes", { notes: "changed" }],
+    ["an empty body", {}],
   ];
 
   describe("as the owner without staff access", () => {
@@ -2240,6 +2241,26 @@ describe("PATCH /v1/reservations/:id — non-staff owner may only cancel", () =>
       expect(JSON.parse(response.body).title).toBe(ERROR_FORBIDDEN);
       expect(reservationService.update).not.toHaveBeenCalled();
       expect(reservationService.updateWithConflictCheck).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("as the owner who is also a venue member", () => {
+    beforeEach(async () => {
+      signInAs([], ownerEmail);
+      app = await buildAppWithMembership(vi.fn<VenueMembershipLookup>().mockResolvedValue(true));
+    });
+
+    it.each([
+      ["partySize", { partySize: 3 }],
+      ["tableId", { tableId: "table-9" }],
+    ] as const)("still updates %s", async (_name, body) => {
+      vi.mocked(reservationService.getById).mockResolvedValueOnce(reservation());
+      vi.mocked(reservationService.updateWithConflictCheck).mockResolvedValueOnce({
+        success: true,
+        reservation: createMockReservation({ id: "res-123" }),
+      });
+
+      expect((await patch(body)).statusCode).toBe(200);
     });
   });
 

@@ -323,7 +323,7 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
     preHandler: requireAuth,
     handler: venueScoped(
       ownerScope,
-      async (request, reply, { entity: reservation, isStaff: isAdmin }) => {
+      async (request, reply, { entity: reservation, isStaff: isAdmin, venueId }) => {
         if (request.body.status === "CANCELLED") {
           try {
             const result = await cancelReservationForRequest(
@@ -356,7 +356,12 @@ export const reservationRoutes: FastifyPluginAsync = async (fastify) => {
         // The scope also admits the reservation's owner (guest email match).
         // An owner may cancel (above); every other change belongs to staff, as
         // guest-side edits go through the manage-token routes' own rules.
-        if (!isAdmin) {
+        // The scope treats a caller whose email matches the booking as its owner
+        // before it reads membership, so a venue member who also holds the
+        // booking is checked here.
+        const isVenueMember =
+          isAdmin || (await request.server.venueMembershipLookup(request.user!.id, venueId));
+        if (!isVenueMember) {
           return reply
             .code(403)
             .send(
