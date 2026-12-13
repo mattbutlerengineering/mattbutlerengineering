@@ -65,7 +65,9 @@ resolve_dir() { # <base> <raw target> -> prints an existing directory or nothing
   t="${t#\"}"; t="${t%\"}"; t="${t#\'}"; t="${t%\'}"
   [[ "$t" == "~" || "$t" == "~/"* ]] && t="$HOME${t#\~}"
   [[ "$t" == /* ]] || t="$1/$t"
-  [[ -d "$t" ]] && (cd "$t" && pwd -P)
+  # A directory that is not inside a git work tree (a scoped `(cd /tmp && ls)`, say)
+  # is not a push target: ignoring it keeps the payload cwd, so the check is not skipped.
+  [[ -d "$t" ]] && git -C "$t" rev-parse --is-inside-work-tree >/dev/null 2>&1 && (cd "$t" && pwd -P)
 }
 cd_re=$'(^|[;&|(){}\n])[[:space:]]*cd[[:space:]]+'"$target_re"$'[[:space:]]*(&&|;|\n)'
 [[ "$cmd" =~ $push_re ]]
