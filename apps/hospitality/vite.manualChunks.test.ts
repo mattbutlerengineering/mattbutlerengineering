@@ -78,7 +78,7 @@ describe("manualChunks", () => {
     expect(manualChunks("/repo/packages/rialto/dist/lib/rialto.js")).toBe("rialto-vendor");
   });
 
-  it.each(["Hero", "SilkFlow", "Letterboard"])(
+  it.each(["Hero", "Letterboard"])(
     "leaves %s out of rialto-vendor: only the signed-out landing uses it, so it loads with that lazy chunk",
     (name) => {
       expect(manualChunks(rialtoChunk(name))).toBeUndefined();

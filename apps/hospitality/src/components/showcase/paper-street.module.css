@@ -1,0 +1,191 @@
+/* ── Paper street: the showcase hero's backdrop ──
+   Every shape names a tone; every tone is a Rialto token, so the page's
+   theme paints the paper (day surfaces, night charcoal). Lights are accent
+   used as light (ADR-033); the window sign is the neon token. */
+
+/* A band under the hero copy, never behind it: text stays on the page surface. */
+.paperStreet {
+  position: relative;
+  block-size: clamp(260px, 42vh, 480px);
+  margin-block-start: calc(-1 * var(--rialto-space-2xl));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  /* A cut edge catches the light; the sheet behind takes its shadow. */
+  filter: drop-shadow(0 -1px 0 color-mix(in srgb, var(--rialto-surface-elevated) 45%, transparent))
+    drop-shadow(0 5px 7px color-mix(in srgb, var(--rialto-text-on-accent) 22%, transparent));
+  animation: rise 1.4s var(--rialto-ease-smooth) both;
+  animation-delay: calc(var(--i) * 110ms);
+}
+
+.paperStreet :is(rect, path, circle, ellipse) {
+  fill: var(--paper);
+}
+
+.stroke,
+.paperStreet .stroke {
+  fill: none;
+  stroke: var(--paper);
+}
+
+/* ── Tones ── */
+.far {
+  --paper: var(--rialto-surface-recessed);
+}
+.mid {
+  --paper: var(--rialto-surface-matte);
+}
+.neighbour {
+  --paper: var(--rialto-surface-tinted);
+}
+.neighbourTrim {
+  --paper: var(--rialto-surface-matte);
+}
+.facade {
+  --paper: var(--rialto-surface-elevated);
+}
+.trim {
+  --paper: var(--rialto-surface-matte);
+}
+.velvet {
+  --paper: var(--rialto-surface-velvet);
+}
+.awningAlt {
+  --paper: var(--rialto-surface-elevated);
+}
+.ink {
+  --paper: var(--rialto-text-primary);
+}
+/* Silhouettes sit on lit glass in both themes, so they stay dark. */
+.silhouette {
+  --paper: var(--rialto-text-on-accent);
+}
+.pavement {
+  --paper: var(--rialto-surface-recessed);
+}
+.road {
+  --paper: var(--rialto-surface-deep);
+}
+.leaf {
+  --paper: var(--rialto-surface-deep);
+}
+.leafAlt {
+  --paper: var(--rialto-surface-matte);
+}
+.cloud {
+  --paper: var(--rialto-surface-elevated);
+}
+.glass {
+  --paper: var(--rialto-surface-deep);
+}
+/* Lamplight: the accent warmed toward the brightest text of the theme. */
+.light {
+  --paper: color-mix(in srgb, var(--rialto-accent) 72%, var(--rialto-text-primary));
+}
+.glow {
+  --paper: var(--rialto-accent-glow);
+  filter: blur(8px);
+}
+.neon {
+  --paper: var(--rialto-neon-pink);
+  opacity: 0.4;
+  transition: opacity 0.6s var(--rialto-ease-smooth);
+}
+
+/* ── Lights: off in the afternoon, on once the sky is dark ── */
+.paperStreet [data-motion="light"] {
+  opacity: 0;
+  transition: opacity 1.2s var(--rialto-ease-smooth);
+}
+
+.paperStreet[data-lit] [data-motion="light"],
+.paperStreet[data-lit] .neon {
+  opacity: 1;
+}
+
+.paperStreet[data-lit] .neon {
+  filter: drop-shadow(0 0 4px var(--rialto-neon-pink));
+}
+
+/* ── Ambient loops: slow, low-amplitude, paused off screen ── */
+.paperStreet [data-motion="sway"] {
+  transform-box: view-box;
+  animation: sway 6s var(--rialto-ease-smooth) infinite alternate;
+}
+
+.paperStreet [data-motion="bob"] {
+  animation: bob 7s var(--rialto-ease-smooth) infinite alternate;
+}
+
+.paperStreet [data-motion="fly"] {
+  animation: fly 28s linear infinite;
+}
+
+.paperStreet [data-motion="flap"] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: flap 0.8s var(--rialto-ease-smooth) infinite;
+}
+
+.paperStreet[data-paused] * {
+  animation-play-state: paused;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+}
+
+@keyframes sway {
+  from {
+    transform: rotate(-1.6deg);
+  }
+  to {
+    transform: rotate(1.6deg);
+  }
+}
+
+@keyframes bob {
+  from {
+    transform: translateY(-5px);
+  }
+  to {
+    transform: translateY(7px);
+  }
+}
+
+@keyframes fly {
+  from {
+    transform: translate(-900px, 30px);
+  }
+  to {
+    transform: translate(2700px, -60px);
+  }
+}
+
+@keyframes flap {
+  50% {
+    transform: scaleY(0.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer,
+  .paperStreet [data-motion] {
+    animation: none;
+    transition: none;
+  }
+
+  .paperStreet [data-motion="fly"] {
+    display: none;
+  }
+}

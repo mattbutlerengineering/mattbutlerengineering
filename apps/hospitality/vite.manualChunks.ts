@@ -9,7 +9,7 @@
  * signed-in screen renders uses that component.
  */
 const LANDING_ONLY_RIALTO_CHUNK =
-  /\/packages\/rialto\/dist\/lib\/chunks\/(Hero|SilkFlow|Letterboard)-[^/]+$/;
+  /\/packages\/rialto\/dist\/lib\/chunks\/(Hero|Letterboard)-[^/]+$/;
 
 export function manualChunks(id: string): string | undefined {
   if (id.includes("node_modules")) {

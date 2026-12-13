@@ -74,7 +74,7 @@ export function ShowcaseLanding({ onSkyChange, preferredTheme }: ShowcaseLanding
       data-theme={sky}
     >
       <TimeRail scene={sceneById(activeScene)} />
-      <ShowcaseHero onSignIn={handleSignIn} signingIn={signingIn} />
+      <ShowcaseHero onSignIn={handleSignIn} signingIn={signingIn} lit={sky === "dark"} />
       <PrepScene />
       <DoorsScene lit={sceneSky === "dark"} />
       <RushScene />
