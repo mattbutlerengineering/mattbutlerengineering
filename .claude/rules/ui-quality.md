@@ -10,7 +10,7 @@ Before writing or changing UI, read [the rubric prose](../../docs/ui-quality/rub
 (`docs/ui-quality/rubric.md`). The `mbe-ui-quality` routine judges every page
 against it and files each tell below as an issue — avoid them at the source.
 The fix is almost always a rialto token: see `packages/rialto/CLAUDE.md`
-§ Token Usage Rules. Also: pick components with the [decision tree](../../packages/rialto/docs/decision-tree/index.md), write text per the [content guide](../../packages/rialto/docs/content/index.md), compose screens per the [patterns](../../packages/rialto/docs/patterns/index.md).
+§ Token Usage Rules. Also: pick components with the [decision tree](../../packages/rialto/docs/decision-tree/index.md), write text per the [content guide](../../packages/rialto/docs/content/index.md), compose screens per the [patterns](../../packages/rialto/docs/patterns/index.md). Before opening a UI PR, run the [layout and responsive checklist](../../docs/ui-quality/responsive.md) (four widths, 44px touch floor, `responsive:check`).
 
 ## Agent-built tells — what a generated page looks like
 
@@ -46,29 +46,6 @@ The fix is almost always a rialto token: see `packages/rialto/CLAUDE.md`
 Bugs (`bugs/blank-render`, `bugs/unhandled-error`, `bugs/dead-in-app-link`,
 `bugs/failed-request`) are detected mechanically; every route must render
 content or an actionable error state, and every in-app link must match a route.
-
-## Layout and responsive — measured, not eyeballed
-
-Decisions: [ADR-054](../../docs/adr/ADR-054-controls-in-a-row-share-a-height-from-the-size-tokens.md)
-(sizes) and [ADR-055](../../docs/adr/ADR-055-ui-polish-is-measured-at-four-widths-and-ratcheted.md)
-(the audit). Look at every changed screen at 375, 768, 1024 and 1440 wide, with
-the 150-row stress data, before opening the PR.
-
-- [ ] Controls on one row share a size token (`sm`/`md`/`lg`); no literal control
-      height in app CSS. Rialto `Button` and `Input` already read the tokens.
-- [ ] Touch widths (1024 and under): every control at least 44px; text at least
-      12px (`--rialto-text-xs` is the floor; keycap hints excepted).
-- [ ] A time, a name and a status never share one wrapping line on a phone: one
-      per line or per cell.
-- [ ] No orphans: a wrapped row never strands one item alone (a button under a
-      two-field row, one stat card on its own line). Re-balance with a grid.
-- [ ] Lists survive 150 rows and a 60-character name: the page scrolls, long text
-      wraps or truncates with `data-truncate`, nothing is clipped in a fixed box.
-- [ ] Tablet is a real layout. 768 is not a stretched phone or a squeezed
-      desktop; check the sidebar leaves the content a usable width.
-- [ ] Run `pnpm --dir apps/hospitality responsive:check` before a UI PR. A
-      count above `e2e/responsive-budget.json` fails; lower the budget when a
-      fix drops a count (`node scripts/responsive-check.mjs --write`).
 
 ## Motion — not screenshot-judged, still a defect in review
 

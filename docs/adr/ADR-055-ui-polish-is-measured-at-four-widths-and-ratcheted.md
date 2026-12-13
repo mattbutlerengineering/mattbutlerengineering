@@ -19,7 +19,7 @@ Research on popular design skills (Impeccable, Anthropic `frontend-design`, Verc
 
 1. **A responsive audit measures rendered layout.** `apps/hospitality/e2e/responsive-audit.spec.ts` visits every ledger route at 375, 768, 1024 and 1440 and runs `responsive-probe.ts` in the page. The probe reports page overflow, off-screen elements, clipped text, controls under 44px at 1024 and below, controls on one row with heights 4px or more apart, and text under 12px. It signs in with a fake OIDC session and mocked API, so it needs no credentials.
 2. **A budget ratchets it.** `apps/hospitality/e2e/responsive-budget.json` holds the allowed count per finding type. `pnpm --dir apps/hospitality responsive:check` fails when a count rises and tells you to lower the budget when one falls. Budgets only shrink.
-3. **The rules are written where agents read them.** `.claude/rules/ui-quality.md` gains a Layout and responsive section that points at ADR-054 and the audit. The `polish` skill is the critique pass for a screen; run it against screenshots from the audit.
+3. **The rules are written where agents read them.** `.claude/rules/ui-quality.md` points at `docs/ui-quality/responsive.md`, the Layout and responsive checklist that cites ADR-054 and the audit. The `polish` skill is the critique pass for a screen; run it against screenshots from the audit.
 4. **Run it before UI PRs.** The audit runs locally (about 5 minutes). It is not a CI job: Actions are paid, and the budget plus the rialto unit test catch the regressions that matter. Revisit if the budget drifts.
 
 ## Consequences
