@@ -397,6 +397,86 @@ describe("guestService", () => {
     });
   });
 
+  describe("updateContactGuarded", () => {
+    /** A transaction-client mock with the methods updateContactGuarded needs. */
+    function makeTx(overrides: Record<string, unknown> = {}) {
+      return {
+        $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+        $executeRaw: vi.fn().mockResolvedValue(0),
+        $queryRaw: vi
+          .fn()
+          .mockResolvedValue([{ email: "guest@example.com", phone: "+15551234567" }]),
+        guest: { update: vi.fn().mockResolvedValue(makePrismaGuest()) },
+        ...overrides,
+      };
+    }
+
+    function useTxOnce(tx: unknown): void {
+      vi.mocked(prisma.$transaction).mockImplementationOnce(((
+        fn: (client: unknown) => Promise<unknown>
+      ) => fn(tx)) as never);
+    }
+
+    it("skips the transaction entirely when the patch touches neither email nor phone", async () => {
+      vi.mocked(prisma.guest.update).mockResolvedValueOnce(
+        makePrismaGuest({ name: "New Name" }) as never
+      );
+
+      const result = await guestService.updateContactGuarded("guest-1", { name: "New Name" });
+
+      expect(result).toEqual({ kind: "ok", guest: expect.objectContaining({ name: "New Name" }) });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    // The race this guards against (#11980 review): two concurrent patches each
+    // clearing a different field, both reading the pre-change row outside a
+    // lock, could each independently see the other field still populated and
+    // both pass. Locking the row (FOR UPDATE) and re-reading inside the same
+    // transaction that writes closes that window.
+    it("locks and re-reads the row inside one transaction before deciding", async () => {
+      const tx = makeTx({
+        $queryRaw: vi.fn().mockResolvedValue([{ email: null, phone: "+15551234567" }]),
+      });
+      useTxOnce(tx);
+
+      const result = await guestService.updateContactGuarded("guest-1", { phone: null });
+
+      expect(result).toEqual({ kind: "no_contact" });
+      expect(tx.guest.update).not.toHaveBeenCalled();
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    });
+
+    it("writes inside the same locked transaction when a contact method remains", async () => {
+      const tx = makeTx({
+        $queryRaw: vi
+          .fn()
+          .mockResolvedValue([{ email: "guest@example.com", phone: "+15551234567" }]),
+        guest: { update: vi.fn().mockResolvedValue(makePrismaGuest({ phone: null })) },
+      });
+      useTxOnce(tx);
+
+      const result = await guestService.updateContactGuarded("guest-1", { phone: null });
+
+      expect(result.kind).toBe("ok");
+      expect(tx.guest.update).toHaveBeenCalledWith({
+        where: { id: "guest-1" },
+        data: { phone: null },
+      });
+      // The un-transacted singleton must never be touched once a transaction opens.
+      expect(prisma.guest.update).not.toHaveBeenCalled();
+    });
+
+    it("returns ok with a null guest when the row is gone by the time it locks", async () => {
+      const tx = makeTx({ $queryRaw: vi.fn().mockResolvedValue([]) });
+      useTxOnce(tx);
+
+      const result = await guestService.updateContactGuarded("missing", { email: null });
+
+      expect(result).toEqual({ kind: "ok", guest: null });
+      expect(tx.guest.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe("delete", () => {
     it("returns true on success", async () => {
       vi.mocked(prisma.guest.delete).mockResolvedValueOnce(undefined as never);

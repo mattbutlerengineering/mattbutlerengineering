@@ -15,6 +15,7 @@ const guestService = {
   findOrCreate: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
+  updateContactGuarded: vi.fn(),
   delete: vi.fn(),
   recordVisit: vi.fn(),
   search: vi.fn(),
@@ -533,7 +534,10 @@ describe("Guest Routes", () => {
         protectedHeader: { alg: "RS256" },
       } as never);
       const updatedGuest = { ...mockGuest, name: "Jane Doe" };
-      vi.mocked(guestService.update).mockResolvedValueOnce(updatedGuest);
+      vi.mocked(guestService.updateContactGuarded).mockResolvedValueOnce({
+        kind: "ok",
+        guest: updatedGuest,
+      });
 
       const response = await app.inject({
         method: "PATCH",
@@ -552,7 +556,10 @@ describe("Guest Routes", () => {
         payload: mockJWTPayload,
         protectedHeader: { alg: "RS256" },
       } as never);
-      vi.mocked(guestService.update).mockResolvedValueOnce(null);
+      vi.mocked(guestService.updateContactGuarded).mockResolvedValueOnce({
+        kind: "ok",
+        guest: null,
+      });
 
       const response = await app.inject({
         method: "PATCH",
@@ -566,12 +573,15 @@ describe("Guest Routes", () => {
 
     // Unlike POST /guests and /guests/find-or-create, this route never checked
     // hasGuestContact — a PATCH clearing both fields left a guest no one could reach.
+    // The check lives in `guestService.updateContactGuarded` (lock + re-read +
+    // write in one transaction), not the route, so two concurrent patches
+    // clearing different fields can't each pass independently (#11980 review).
     it("returns 400 and does not call update when clearing email would leave no contact", async () => {
       vi.mocked(jwtVerify).mockResolvedValueOnce({
         payload: mockJWTPayload,
         protectedHeader: { alg: "RS256" },
       } as never);
-      vi.mocked(guestService.getById).mockResolvedValueOnce({ ...mockGuest, phone: null });
+      vi.mocked(guestService.updateContactGuarded).mockResolvedValueOnce({ kind: "no_contact" });
 
       const response = await app.inject({
         method: "PATCH",
@@ -591,8 +601,10 @@ describe("Guest Routes", () => {
         payload: mockJWTPayload,
         protectedHeader: { alg: "RS256" },
       } as never);
-      vi.mocked(guestService.getById).mockResolvedValueOnce(mockGuest);
-      vi.mocked(guestService.update).mockResolvedValueOnce({ ...mockGuest, email: null });
+      vi.mocked(guestService.updateContactGuarded).mockResolvedValueOnce({
+        kind: "ok",
+        guest: { ...mockGuest, email: null },
+      });
 
       const response = await app.inject({
         method: "PATCH",
@@ -602,7 +614,9 @@ describe("Guest Routes", () => {
       });
 
       expect(response.statusCode).toBe(200);
-      expect(guestService.update).toHaveBeenCalledWith("guest-123", { email: null });
+      expect(guestService.updateContactGuarded).toHaveBeenCalledWith("guest-123", {
+        email: null,
+      });
     });
   });
 
@@ -982,7 +996,7 @@ describe("Guest Routes — venue-scope pins", () => {
       status: 404,
       detail: "Guest not found",
     });
-    expect(guestService.update).not.toHaveBeenCalled();
+    expect(guestService.updateContactGuarded).not.toHaveBeenCalled();
   });
 
   it("lets a member update a guest of their venue", async () => {
@@ -990,7 +1004,10 @@ describe("Guest Routes — venue-scope pins", () => {
       .fn<VenueMembershipLookup>()
       .mockImplementation(async (_sub, venueId) => venueId === "venue-1");
     await buildAs(["staff"], lookup);
-    vi.mocked(guestService.update).mockResolvedValueOnce(mockGuest as never);
+    vi.mocked(guestService.updateContactGuarded).mockResolvedValueOnce({
+      kind: "ok",
+      guest: mockGuest as never,
+    });
 
     const response = await app.inject({
       method: "PATCH",
@@ -1000,7 +1017,7 @@ describe("Guest Routes — venue-scope pins", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(guestService.update).toHaveBeenCalledWith("guest-123", { name: "New" });
+    expect(guestService.updateContactGuarded).toHaveBeenCalledWith("guest-123", { name: "New" });
   });
 
   it("answers an admin who sends an empty venueId with today's exact 400 detail", async () => {

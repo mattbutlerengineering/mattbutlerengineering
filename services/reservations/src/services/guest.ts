@@ -9,7 +9,7 @@ import type {
   GuestSegment,
   PaginatedResponse,
 } from "@mbe/types";
-import { REPEAT_VISIT_THRESHOLD, VIP_TAG, VIP_VISIT_THRESHOLD } from "@mbe/types";
+import { REPEAT_VISIT_THRESHOLD, VIP_TAG, VIP_VISIT_THRESHOLD, hasGuestContact } from "@mbe/types";
 import { paginate, toPaginationMeta, isPrismaNotFound } from "@mbe/database";
 import { Prisma } from "../generated/prisma/index.js";
 import { inVenueTransaction } from "./in-venue-transaction.js";
@@ -17,6 +17,7 @@ import { prisma } from "./database.js";
 import { runLapsedGuestScan, type LapsedGuestScanDeps } from "./lapsed-guest-scan.js";
 import { buildGuestUpdateData } from "./guest-identity.js";
 import { assessGuestReliability } from "./guest-reliability.js";
+import { getCurrentVenueId } from "./venue-context-store.js";
 
 function mapPrismaGuest(guest: {
   id: string;
@@ -111,6 +112,21 @@ async function countVipAndNew(venueId: string): Promise<{ vip: number; fresh: nu
     ) AS g`;
   });
   return { vip: rows[0]?.vip ?? 0, fresh: rows[0]?.fresh ?? 0 };
+}
+
+/** The Prisma update payload for a `PATCH /guests/:id` body: replace, not merge. */
+function patchUpdateData(data: UpdateGuestRequest): Prisma.GuestUpdateInput {
+  const updateData: Prisma.GuestUpdateInput = {};
+  if (data.email !== undefined) updateData.email = data.email;
+  if (data.phone !== undefined) updateData.phone = data.phone;
+  if (data.name !== undefined) updateData.name = data.name;
+  if (data.notes !== undefined) updateData.notes = data.notes;
+  if (data.tags !== undefined) updateData.tags = data.tags as Prisma.InputJsonValue;
+  if (data.dietaryRestrictions !== undefined) {
+    updateData.dietaryRestrictions =
+      data.dietaryRestrictions === null ? Prisma.DbNull : data.dietaryRestrictions;
+  }
+  return updateData;
 }
 
 export const guestService = {
@@ -232,23 +248,44 @@ export const guestService = {
 
   async update(id: string, data: UpdateGuestRequest): Promise<Guest | null> {
     try {
-      const updateData: Prisma.GuestUpdateInput = {};
-      if (data.email !== undefined) updateData.email = data.email;
-      if (data.phone !== undefined) updateData.phone = data.phone;
-      if (data.name !== undefined) updateData.name = data.name;
-      if (data.notes !== undefined) updateData.notes = data.notes;
-      if (data.tags !== undefined) updateData.tags = data.tags as Prisma.InputJsonValue;
-      if (data.dietaryRestrictions !== undefined) {
-        updateData.dietaryRestrictions =
-          data.dietaryRestrictions === null ? Prisma.DbNull : data.dietaryRestrictions;
-      }
-
-      const guest = await prisma.guest.update({ where: { id }, data: updateData });
+      const guest = await prisma.guest.update({ where: { id }, data: patchUpdateData(data) });
       return mapPrismaGuest(guest);
     } catch (err: unknown) {
       if (isPrismaNotFound(err)) return null;
       throw err;
     }
+  },
+
+  /**
+   * Like `update`, but when the patch touches `email` or `phone`, locks the
+   * guest row and re-reads its current contact inside the same transaction
+   * before deciding, so two concurrent patches that each clear a different
+   * field (one clearing email, the other phone) can't both independently see
+   * the other field still populated and each pass the contact-required check
+   * — the race PR #11980's review caught in the separate read-then-write.
+   */
+  async updateContactGuarded(
+    id: string,
+    data: UpdateGuestRequest
+  ): Promise<{ kind: "ok"; guest: Guest | null } | { kind: "no_contact" }> {
+    if (data.email === undefined && data.phone === undefined) {
+      return { kind: "ok", guest: await this.update(id, data) };
+    }
+    return inVenueTransaction(prisma, getCurrentVenueId(), async (tx) => {
+      const [current] = await tx.$queryRaw<Array<{ email: string | null; phone: string | null }>>`
+        SELECT email, phone FROM guests WHERE id = ${id} FOR UPDATE
+      `;
+      if (!current) return { kind: "ok", guest: null };
+
+      const nextEmail = data.email !== undefined ? data.email : current.email;
+      const nextPhone = data.phone !== undefined ? data.phone : current.phone;
+      if (!hasGuestContact({ email: nextEmail, phone: nextPhone })) {
+        return { kind: "no_contact" };
+      }
+
+      const guest = await tx.guest.update({ where: { id }, data: patchUpdateData(data) });
+      return { kind: "ok", guest: mapPrismaGuest(guest) };
+    });
   },
 
   async delete(id: string): Promise<boolean> {
